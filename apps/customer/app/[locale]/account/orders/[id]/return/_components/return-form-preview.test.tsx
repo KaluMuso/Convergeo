@@ -23,9 +23,10 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 
-import { ReturnForm, type ReturnFormLabels } from "./return-form";
+import { ReturnForm } from "./return-form";
 
-const labels: ReturnFormLabels = {
+// Not annotated, so an extra label is allowed; `loadingPreview` arrives with #1693.
+const labels = {
   title: "Request a return",
   body: "Add a photo.",
   lane1Title: "Broken item",
@@ -47,6 +48,7 @@ const labels: ReturnFormLabels = {
   error: "Failed",
   evidenceRequired: "Add a photo first",
   openReturn: "Already open",
+  loadingPreview: "Loading",
 };
 
 afterEach(() => {
