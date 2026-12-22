@@ -27,7 +27,7 @@ One owner label per issue. Existing labels (`pilot-blocker`, `post-pilot`, `mone
 
 ## Slack
 
-- `#convergeo-dev`: Build. Use a real `@Build` mention.
+- `#convergeo-dev`: Build. Use a real `@Build` mention (see Grok Build rules below).
 - `#convergeo-codex`: ChatGPT/Codex. Use a real `@ChatGPT` mention.
 - `#king-decisions`: only items needing King's word, one line each with the exact reply word.
 
@@ -35,12 +35,20 @@ One owner label per issue. Existing labels (`pilot-blocker`, `post-pilot`, `mone
 
 1. **Claude alone merges** (the merger thread), into `release/*` and, after King's Approve, `master`. This supersedes rule 3 of `agent-board.md`. No other agent or thread merges, enables auto-merge, or reruns CI to force a pass.
 2. **Twice-daily summary at 07:00 and 19:00 Lusaka**: counts (open PRs, open issues, per column), what merged, and what needs King.
-3. **Cap: at most 4 agent tasks in flight per tool** (Grok Build, Codex, Duet, Grok Bot each).
+3. **Cap: at most 4 agent tasks in flight per tool** (Codex, Duet, Grok Bot each). Grok Build is capped lower, at 2 (see below).
 4. **Codex is only for** money, payouts, refunds, ledger, auth, RLS, security, migrations, WhatsApp and n8n. UI, copy, translations, docs, tests-only and read-only admin boards need green CI, an independent reviewer verdict and no open threads, not Codex.
 5. Money/auth/migration PRs go through the daily 13:00 slot with King's word. No `needs-king` item is merged on assumption.
 6. Money-moving n8n workflows need King's explicit acknowledgement before activation.
 7. Agents: draft PR first, mark ready when tests pass, link the issue with `Closes #N`, no secrets, no force-push, no branch deletion.
 8. Closing issues: close only when fixed on `master`, with the PR link as proof. Post-pilot ideas get the `post-pilot` label and the "Post-pilot" milestone. Duplicates are closed with a link to the original.
+
+## Grok Build rules (from 27 Dec)
+
+1. Every task starts with a real `@Build` mention and this line: `model=composer-2.5 [repo=KaluMuso/Convergeo]`. Never the fast variant or any other model.
+2. A new task is a new message, not a reply in an old thread.
+3. Max 2 Grok tasks at a time, one PR each, small and well described. No "read all issues" sweeps.
+4. Grok must run the related tests, mypy and lint before posting a PR.
+5. After the first task, check that the Grok usage page says `composer-2.5` before sending more.
 
 ## Release automation (approved 20 Dec)
 

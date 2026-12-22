@@ -3071,7 +3071,10 @@
       "whatsappOptIn": "Send new-order alerts on WhatsApp",
       "whatsappStopHint": "Reply STOP to opt out.",
       "whatsappSaving": "Saving…",
-      "whatsappSaveFailed": "Could not update WhatsApp alerts."
+      "whatsappSaveFailed": "Could not update WhatsApp alerts.",
+      "email": "Email",
+      "emailHelp": "Receipts and account alerts, and a backup when WhatsApp cannot reach you.",
+      "channelSaveFailed": "Could not update that preference. Try again."
     },
     "payout": {
       "heading": "Payout method",
@@ -3412,7 +3415,12 @@
     "title": "My businesses & shops",
     "intro": "Run every branch of your business from one account. Each shop has its own storefront, stock, payout number and plan.",
     "loading": "Loading your businesses…",
+    "errorTitle": "Could not load your businesses",
+    "retry": "Try again",
     "disabled": "Multiple shops are not available yet.",
+    "disabledTitle": "Multiple shops not available",
+    "emptyTitle": "No businesses yet",
+    "emptyBody": "Once your business profile is set up, you can manage shops and branches here.",
     "primary": "Main shop",
     "acting": "You are working here",
     "payoutHold": "Payouts for this shop are on hold until our team checks the shared Mobile Money number.",
