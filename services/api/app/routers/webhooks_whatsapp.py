@@ -486,9 +486,14 @@ def _write_notif_prefs(
             stop_query = stop_query.eq("phone", phone)
         response = stop_query.or_(consent.stop_marker_older_filter(stop_at_iso)).execute()
         return bool(getattr(response, "data", None))
-    except Exception:
+    except Exception as exc:
         # Column not deployed yet: the opt-out itself must still apply (safe direction).
-        logger.warning("whatsapp stop marker write failed; applying opt-out alone", exc_info=True)
+        # No exc_info: a Postgres error can quote the profile row (phone included).
+        logger.warning(
+            "whatsapp stop marker write failed; applying opt-out alone type=%s code=%s",
+            type(exc).__name__,
+            getattr(exc, "code", None),
+        )
         values.pop(consent.STOP_MARKER_COLUMN, None)
         fallback = client.table(PROFILES_TABLE).update(values).eq("id", profile_id)
         if phone:
