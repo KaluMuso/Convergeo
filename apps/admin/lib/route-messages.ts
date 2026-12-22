@@ -47,7 +47,7 @@ export const ROUTE_SPEC = {
   kyc: { admin: ["common", "kyc"] },
   "made-in-zambia": { admin: ["madeInZambia"] },
   merch: { admin: ["merch"] },
-  moderation: { admin: ["flags", "moderation"] },
+  moderation: { admin: ["flags", "hubs", "moderation"] },
   notifications: {},
   offers: { admin: ["offers"] },
   orders: { admin: ["boards", "common", "dispatch", "orders"], services: ["funding"] },
