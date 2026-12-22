@@ -101,7 +101,6 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
   useEffect(() => {
     let cancelled = false;
     async function loadPreview() {
-      setPreviewLoading(true);
       try {
         const lane1 = await apiClient.request<ReturnPreview>(
           `/returns/preview?order_item_id=${encodeURIComponent(orderItemId)}&lane=1`,

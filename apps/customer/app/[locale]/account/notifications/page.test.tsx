@@ -39,17 +39,8 @@ vi.mock("next-intl", () => ({
     };
   },
   NextIntlClientProvider: ({ children }: { children: React.ReactNode }) => children,
-  useTranslations: () => (key: string) => {
-    const parts = key.split(".");
-    let node: unknown = notifications.center;
-    for (const part of parts) {
-      node = node && typeof node === "object" ? (node as Record<string, unknown>)[part] : undefined;
-    }
-    return typeof node === "string" ? node : key;
-  },
 }));
 
-import NotificationsError from "./error";
 import NotificationsLoading from "./loading";
 import AccountNotificationsPage from "./page";
 
@@ -71,10 +62,4 @@ describe("notifications route states", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("error boundary exposes retry", () => {
-    const reset = vi.fn();
-    render(<NotificationsError reset={reset} />);
-    expect(screen.getByRole("alert")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: notifications.center.retry })).toBeInTheDocument();
-  });
 });

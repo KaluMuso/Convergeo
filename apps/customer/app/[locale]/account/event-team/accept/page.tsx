@@ -32,10 +32,7 @@ export default async function EventTeamAcceptPage({ params }: PageProps) {
   }) as unknown as (key: string) => string;
 
   return (
-    <main
-      id="event-team-accept-main"
-      className="mx-auto flex w-full max-w-xl flex-col gap-4 overflow-x-clip px-4 py-8"
-    >
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4 overflow-x-clip px-4 py-8">
       <header className="space-y-1">
         <h1 className="font-display text-xl text-display-ink">{t("teamAccept.title")}</h1>
         <p className="text-sm text-text-2">{t("teamAccept.intro")}</p>
@@ -43,6 +40,6 @@ export default async function EventTeamAcceptPage({ params }: PageProps) {
       <Suspense fallback={<EventTeamAcceptFallback />}>
         <EventTeamAcceptForm />
       </Suspense>
-    </main>
+    </div>
   );
 }
