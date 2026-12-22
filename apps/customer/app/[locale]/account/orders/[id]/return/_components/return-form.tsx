@@ -107,6 +107,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
         );
         if (!cancelled) {
           setPreview(lane1);
+          setPreviewLoading(false);
         }
         try {
           const lane2 = await apiClient.request<ReturnPreview>(
