@@ -38,6 +38,20 @@ REQUEST_COLUMNS = (
 )
 OPEN_STATUSES = ("requested", "quoted", "approved")
 
+# Catalogue rows that promise something the platform cannot deliver yet: there is
+# no sponsored placement in search or on category pages (ads run only in the home
+# feed and home carousel). They cannot be requested or accepted. A shop with an
+# open request still sees it, marked unavailable, so it can cancel.
+UNAVAILABLE_EXTRAS = frozenset({"sponsored_listings"})
+
+# Seeded wording that promises a placement which does not exist, and the wording
+# shown to vendors instead. Matched exactly, so an admin's own edit always wins.
+CORRECTED_DESCRIPTIONS = {
+    "A banner on the home or category pages. Pay as you go, from K150 per banner per week.": (
+        "A banner on the home page. Pay as you go, from K150 per banner per week."
+    ),
+}
+
 
 class ExtraOut(BaseModel):
     key: str
@@ -48,6 +62,7 @@ class ExtraOut(BaseModel):
     price_max_ngwee: int | None = None
     unit: Literal["one_off", "per_month", "per_item"]
     price_is_placeholder: bool = False
+    available: bool = True
 
 
 class ExtraRequestOut(BaseModel):
@@ -107,6 +122,33 @@ def extra_from_row(row: dict[str, Any]) -> ExtraOut:
         price_max_ngwee=_int(row.get("price_max_ngwee")),
         unit=row.get("unit") or "one_off",
         price_is_placeholder=row.get("price_is_placeholder") is True,
+    )
+
+
+def vendor_catalogue(rows: list[dict[str, Any]], requests: list[ExtraRequestOut]) -> list[ExtraOut]:
+    """The catalogue as one shop sees it: only what it can act on, honestly worded."""
+    open_keys = {r.extra_key for r in requests if r.status in OPEN_STATUSES}
+    extras: list[ExtraOut] = []
+    for row in rows:
+        extra = extra_from_row(row)
+        if extra.key in UNAVAILABLE_EXTRAS:
+            if extra.key not in open_keys:
+                continue
+            extra = extra.model_copy(update={"available": False, "description": ""})
+        elif extra.description in CORRECTED_DESCRIPTIONS:
+            extra = extra.model_copy(
+                update={"description": CORRECTED_DESCRIPTIONS[extra.description]}
+            )
+        extras.append(extra)
+    return extras
+
+
+def _extra_not_found() -> AppError:
+    return AppError(
+        code="not_found",
+        message="Extra not found",
+        http_status=404,
+        details={"message_key": "vendor.extras.errors.notFound"},
     )
 
 
@@ -180,7 +222,7 @@ def list_extras(
         requests = _list_requests(client, str(vendor["id"]))
         extras = catalogue.result()
     return ExtrasCatalogue(
-        extras=[extra_from_row(row) for row in extras],
+        extras=vendor_catalogue(extras, requests),
         requests=requests,
     )
 
@@ -202,13 +244,8 @@ def request_extra(
         .eq("active", True)
         .execute()
     )
-    if not extra:
-        raise AppError(
-            code="not_found",
-            message="Extra not found",
-            http_status=404,
-            details={"message_key": "vendor.extras.errors.notFound"},
-        )
+    if not extra or body.extra_key in UNAVAILABLE_EXTRAS:
+        raise _extra_not_found()
     open_rows = _rows(
         client.table("vendor_extras_requests")
         .select("id")
@@ -276,6 +313,8 @@ def _vendor_transition(
             http_status=404,
             details={"message_key": "vendor.extras.errors.notFound"},
         )
+    if to_status == "approved" and rows[0].get("extra_key") in UNAVAILABLE_EXTRAS:
+        raise _extra_not_found()
     try:
         client.rpc(
             "transition_vendor_extras_request",

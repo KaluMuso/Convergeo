@@ -26,7 +26,7 @@ export default async function ClipReportsPage({ params }: PageProps) {
   const t = await getAdminTranslator(locale, "admin.clips.reports");
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 max-w-full space-y-4 overflow-x-hidden">
       <header className="space-y-1">
         <h1 className="font-serif text-xl text-text">{t("title")}</h1>
         <p className="text-sm text-muted">{t("intro")}</p>
