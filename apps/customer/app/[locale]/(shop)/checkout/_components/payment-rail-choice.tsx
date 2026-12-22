@@ -8,6 +8,7 @@ type PaymentRailChoiceProps = {
   label: string;
   checked: boolean;
   onChange: () => void;
+  disabled?: boolean;
 };
 
 const RAIL_BRAND_CLASS: Record<MomoRail, string> = {
@@ -24,6 +25,7 @@ export function PaymentRailChoice({
   label,
   checked,
   onChange,
+  disabled = false,
 }: PaymentRailChoiceProps) {
   const id = `${name}-${rail}`;
 
@@ -31,8 +33,9 @@ export function PaymentRailChoice({
     <label
       htmlFor={id}
       className={[
-        "flex min-h-11 cursor-pointer items-center gap-3 rounded-card border px-3 py-2 transition-[border-color,background-color,box-shadow] duration-fast ease-std",
+        "flex min-h-11 items-center gap-3 rounded-card border px-3 py-2 transition-[border-color,background-color,box-shadow] duration-fast ease-std",
         "has-[:focus-visible]:shadow-focusRing",
+        disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
         checked
           ? "border-primary bg-primary/5"
           : "border-border bg-surface hover:border-primary/40",
@@ -46,6 +49,7 @@ export function PaymentRailChoice({
         name={name}
         value={rail}
         checked={checked}
+        disabled={disabled}
         onChange={onChange}
         className="sr-only"
       />
