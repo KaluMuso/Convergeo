@@ -11,7 +11,8 @@ from typing import Any
 import pytest
 from app.main import create_app
 from app.services.whatsapp import bindings, confirm, guard
-from app.services.whatsapp.dedupe_key import session_reply_entity_id
+from app.services.whatsapp.dedupe_key import dedupe_log_fields, session_reply_entity_id
+from app.services.whatsapp.phones import e164
 from fastapi.testclient import TestClient
 from tests.test_csv_import import (
     _apply_supabase_overrides,
@@ -276,6 +277,39 @@ def test_removing_the_number_drops_unconfirmed_actions() -> None:
     assert _take(db, code) is None
 
 
+@pytest.mark.parametrize("sender", ["", "US.13491208655", "kaluba", "ZM.260971715270"])
+def test_a_sender_without_a_phone_number_is_refused_without_counting(sender: str) -> None:
+    db = _bound()
+    assert guard.admit_vendor_message(db, phone=sender, message=_message(), now=NOW) is None
+    assert db.hits == {}
+
+
+@pytest.mark.parametrize("typed", ["+260 971 715-270", "(260) 971715270", SENDER, PHONE])
+def test_numbers_typed_with_spacing_or_a_plus_still_work(typed: str) -> None:
+    assert e164(typed) == PHONE
+
+
+def test_the_adapter_log_fields_never_hold_the_message_id() -> None:
+    fields = dedupe_log_fields("wa_vendor_session:wamid.HBgMMjYwOTcxNzE1MjcwABC123:whatsapp")
+    assert fields == {"dedupe_event_type": "wa_vendor_session", "dedupe_entity_tail": "ABC123"}
+
+
+def test_a_failed_pending_insert_logs_no_row_values(caplog: pytest.LogCaptureFixture) -> None:
+    class _Broken(FakeDb):
+        def table(self, name: str) -> _Query:
+            query = super().table(name)
+
+            def _insert(_payload: dict[str, Any]) -> _Query:
+                raise RuntimeError(f"Key (phone)=({PHONE}) already exists")
+
+            query.insert = _insert  # type: ignore[assignment,method-assign]
+            return query
+
+    assert _create(_Broken()) is None
+    assert "pending_action_insert_failed" in caplog.text
+    assert SENDER not in caplog.text
+
+
 # --- reply dedupe -----------------------------------------------------------
 
 
@@ -361,4 +395,22 @@ def test_moderator_cannot_read_bind_or_remove_a_number(moderator: TestClient, db
     assert put.status_code == 403
     assert moderator.get(URL, headers=_auth_headers()).status_code == 403
     assert moderator.delete(URL, headers=_auth_headers()).status_code == 403
+    assert db.tables["whatsapp_vendor_numbers"] == []
+
+
+@pytest.mark.parametrize("method", ["put", "delete"])
+def test_binding_routes_are_rate_limited_at_runtime(
+    admin: TestClient, db: FakeDb, monkeypatch: pytest.MonkeyPatch, method: str
+) -> None:
+    keys: list[str] = []
+
+    def _bump(**kwargs: Any) -> tuple[bool, int]:
+        keys.append(kwargs["key"])
+        return False, 60
+
+    monkeypatch.setattr("app.core.ratelimit_policies.bump_rate_counter", _bump)
+    body = {"json": {"phone": PHONE}} if method == "put" else {}
+    response = admin.request(method.upper(), URL, headers=_auth_headers(), **body)
+    assert response.status_code == 429, response.text
+    assert keys[0].startswith(f"{method.upper()} /vendors/{{vendor_id}}/whatsapp-number|")
     assert db.tables["whatsapp_vendor_numbers"] == []
