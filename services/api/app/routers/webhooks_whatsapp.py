@@ -231,7 +231,7 @@ def _maybe_enqueue_lifecycle_fallback(
     *,
     delivery_status: str,
 ) -> None:
-    """After a WhatsApp delivery failure webhook, queue SMS fallback if appropriate."""
+    """After a WhatsApp delivery failure webhook, queue the email fallback (SMS is parked)."""
     dedupe_key = str(row.get("dedupe_key", ""))
     event_type, entity_id = split_dedupe_key(dedupe_key)
     if not event_type or not entity_id:
@@ -295,7 +295,7 @@ def _maybe_enqueue_lifecycle_fallback(
         )
     except Exception:
         logger.warning(
-            "Failed to enqueue WhatsApp lifecycle SMS fallback",
+            "Failed to enqueue WhatsApp lifecycle fallback",
             exc_info=True,
             extra={"outbox_id": row.get("id"), "dedupe_key": dedupe_key},
         )

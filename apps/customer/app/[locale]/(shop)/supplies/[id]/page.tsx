@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { readPublicFeatureFlag } from "../../../../../lib/shops-pilot-display";
 import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
 import { SoldByVendorLabel } from "../../_components/seller-name-link";
 import { StandaloneListingBody } from "../../_components/standalone-listing/standalone-listing-body";
@@ -116,9 +117,10 @@ export default async function SupplyDetailPage({ params }: PageProps) {
     getCatalogTranslator(locale),
     getOptionalAccessToken(),
   ]);
-  const [result, storefrontConfig] = await Promise.all([
+  const [result, storefrontConfig, payAtDoor] = await Promise.all([
     fetchSupply(id, accessToken),
     fetchStorefrontConfig(),
+    readPublicFeatureFlag("pay_at_door"),
   ]);
 
   if (result.kind === "not_found") {
@@ -211,6 +213,7 @@ export default async function SupplyDetailPage({ params }: PageProps) {
           }}
           buyBoxLabels={buyBoxLabels(catalog)}
           pickupLabels={pickupLabels(catalog)}
+          showCashOnDelivery={payAtDoor}
         />
       ) : (
         <section

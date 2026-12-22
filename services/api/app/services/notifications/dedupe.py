@@ -4,7 +4,7 @@ from typing import Any
 
 from postgrest.exceptions import APIError
 
-DEFAULT_CHANNEL_ORDER: tuple[str, ...] = ("whatsapp", "sms", "email")
+DEFAULT_CHANNEL_ORDER: tuple[str, ...] = ("whatsapp", "email")  # SMS parked (21 Dec 2026)
 
 # Postgres unique_violation SQLSTATE — raised when the UNIQUE(dedupe_key) index
 # rejects a re-enqueue of an already-queued (event, entity, channel) notification.
