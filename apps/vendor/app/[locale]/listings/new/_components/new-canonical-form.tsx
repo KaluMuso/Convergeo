@@ -18,6 +18,7 @@ import { Button, FormField, Input, Spinner } from "../_lib/ui";
 import { buildCanonicalSpec, type DetailEntry } from "./canonical-details";
 import { CanonicalDetailsFields, type CanonicalDetailsLabels } from "./canonical-details-fields";
 import { CommissionBanner } from "./commission-banner";
+import { ElectronicsSpecFields, type ElectronicsSpecLabels } from "./electronics-spec-fields";
 import {
   DEFAULT_LISTING_FIELDS,
   ListingFields,
@@ -26,7 +27,6 @@ import {
   requiresListingEvidence,
   type ListingFieldValues,
 } from "./listing-fields";
-import { ElectronicsSpecFields, type ElectronicsSpecLabels } from "./electronics-spec-fields";
 import { PhotoDraftPanel, type PhotoDraftClient, type PhotoDraftLabels } from "./photo-draft-panel";
 
 import type { createListingClient } from "../_lib/listing-client";

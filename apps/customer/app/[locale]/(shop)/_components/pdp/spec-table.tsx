@@ -2,8 +2,8 @@
 
 import { useState, type HTMLAttributes } from "react";
 
-import { formatSpecKey, type SpecGroup } from "./spec-groups";
 import { formatSpecRowValue, resolveSpecRowLabel, type SpecDisplayLabels } from "./spec-display";
+import { formatSpecKey, type SpecGroup } from "./spec-groups";
 
 export type PdpSpecTableProps = {
   groups: SpecGroup[];

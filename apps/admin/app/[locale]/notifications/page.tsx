@@ -19,16 +19,28 @@ export default function AdminNotificationsPage() {
   const router = useRouter();
   const copy = useMemo(() => buildNotificationCopy(t), [t]);
 
+  const title = t("center.title");
+
   return (
-    <AdminPageClient title={t("center.title")} subtitle={t("center.pageDescription")}>
-      <NotificationList
-        api={adminNotificationsApi()}
-        locale={locale}
-        labels={copy.labels}
-        renderMessage={copy.renderMessage}
-        variant="page"
-        onNavigate={(href) => router.push(href)}
-      />
+    <AdminPageClient
+      title={title}
+      subtitle={t("center.pageDescription")}
+      data-testid="admin-notifications-page"
+      className="min-w-0 overflow-x-hidden"
+    >
+      <section aria-labelledby="admin-notifications-heading" className="min-w-0">
+        <h2 id="admin-notifications-heading" className="sr-only">
+          {title}
+        </h2>
+        <NotificationList
+          api={adminNotificationsApi()}
+          locale={locale}
+          labels={copy.labels}
+          renderMessage={copy.renderMessage}
+          variant="page"
+          onNavigate={(href) => router.push(href)}
+        />
+      </section>
     </AdminPageClient>
   );
 }

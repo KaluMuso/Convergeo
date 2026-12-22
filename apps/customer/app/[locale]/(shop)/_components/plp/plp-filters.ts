@@ -24,6 +24,13 @@ export function hasActivePlpFilters(state: PlpFilterState): boolean {
   return buildAppliedFilterChips(state).length > 0;
 }
 
+/** i18n key for the PLP empty body — cold shelf vs filtered-zero. */
+export function plpEmptyBodyMessageKey(
+  state: PlpFilterState,
+): "plp.emptyBodyNoFilters" | "plp.emptyBodyFiltered" {
+  return hasActivePlpFilters(state) ? "plp.emptyBodyFiltered" : "plp.emptyBodyNoFilters";
+}
+
 /** Stable chip list for the applied-filter summary bar. */
 export function buildAppliedFilterChips(state: PlpFilterState): AppliedFilterChip[] {
   const chips: AppliedFilterChip[] = [];

@@ -8,18 +8,19 @@ import threading
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
+from app.core.catalog_cache_gen import current_generation
 from app.core.ttl_cache import get_cached_json, set_cached_json
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.comparison import is_lusaka_delivery_available
 from app.schemas.offers import OfferBadgeOut
-from app.services.categories.public import list_public_categories
-from app.services.db_chunk import POSTGREST_PAGE_SIZE, chunked_in_query
-from app.services.listings.availability import is_listing_available
 from app.services.catalog.electronics_spec import (
     installation_facet_value,
     product_brand_value,
 )
+from app.services.categories.public import list_public_categories
+from app.services.db_chunk import POSTGREST_PAGE_SIZE, chunked_in_query
+from app.services.listings.availability import is_listing_available
 from app.services.listings.demo import fetch_demo_listing_ids
 from app.services.vendor_plans.canonical_photos import load_canonical_images
 from app.services.vendor_plans.resolver import shared_photos_enabled
@@ -942,7 +943,7 @@ def _catalog_candidates_cache_key(client: Any, category_path: str | None) -> str
         return None
     normalized = (category_path or "__all__").strip().strip("/") or "__all__"
     digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:24]
-    return f"{CATALOG_CANDIDATES_CACHE_PREFIX}{digest}"
+    return f"{CATALOG_CANDIDATES_CACHE_PREFIX}{current_generation()}:{digest}"
 
 
 _CANDIDATE_BUILD_LOCKS: dict[str, threading.Lock] = {}
@@ -950,8 +951,11 @@ _CANDIDATE_BUILD_LOCKS_GUARD = threading.Lock()
 
 
 def _candidate_build_lock(cache_key: str) -> threading.Lock:
+    # Lock per category digest (last key segment), not per generation, so the dict stays
+    # bounded by the number of categories however often listings change.
+    lock_key = cache_key.rsplit(":", 1)[-1]
     with _CANDIDATE_BUILD_LOCKS_GUARD:
-        return _CANDIDATE_BUILD_LOCKS.setdefault(cache_key, threading.Lock())
+        return _CANDIDATE_BUILD_LOCKS.setdefault(lock_key, threading.Lock())
 
 
 def _restore_cached_candidates(cache_key: str | None) -> list[_CatalogCandidate] | None:

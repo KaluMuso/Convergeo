@@ -31,7 +31,7 @@ export function RecentlyViewedPanel({ locale, labels }: Props) {
   const { entries, hydrated, clear, remove } = useRecentlyViewed();
 
   return (
-    <section className="space-y-4" data-testid="recently-viewed-panel">
+    <section className="min-w-0 space-y-4 overflow-x-hidden" data-testid="recently-viewed-panel">
       <header className="space-y-1">
         <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
         <p className="text-sm text-text-2">{labels.description}</p>
@@ -100,7 +100,7 @@ export function RecentlyViewedPanel({ locale, labels }: Props) {
                   </LinkButton>
                   <button
                     type="button"
-                    className="inline-flex min-h-11 items-center rounded border border-border px-3 text-sm font-medium text-text"
+                    className="inline-flex min-h-11 items-center rounded border border-border px-3 text-sm font-medium text-text focus-visible:outline-none focus-visible:shadow-focusRing"
                     aria-label={labels.removeLabel.replace("{name}", entry.name)}
                     onClick={() => remove(entry.slug)}
                   >

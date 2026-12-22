@@ -2,7 +2,6 @@
 
 import { glassClass } from "@vergeo/ui/src/glass";
 import { useFocusTrap } from "@vergeo/ui/src/modal";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   useCallback,
@@ -16,6 +15,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
+import { SecondaryLink } from "../../../../../lib/secondary-link";
 import { isPathAvailable } from "../../../../../lib/storefront-availability";
 
 import {
@@ -335,13 +335,13 @@ export default function MegaPanel({
             <>
               <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <h2 className="font-display text-h3 font-bold text-display-ink">{active.label}</h2>
-                <Link
+                <SecondaryLink
                   href={`/${locale}/search`}
                   onClick={onClose}
                   className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
                 >
                   {labels.browseFeatured}
-                </Link>
+                </SecondaryLink>
               </div>
               <ul className="m-0 grid list-none grid-cols-3 gap-3 p-0 xl:grid-cols-5 lg:grid-cols-4">
                 {active.dept ? (

@@ -41,6 +41,8 @@ export type BuyBoxListing = {
   id: string;
   title: string;
   priceNgwee: number;
+  /** Quantity tiers (wholesale supplies). Display only: the server re-derives the charged price. */
+  priceTiers?: ReadonlyArray<{ minQty: number; priceNgwee: number }>;
   condition: ListingCondition;
   productClass?: string;
   stockMode: "tracked" | "always_available";
@@ -104,6 +106,8 @@ export type BuyBoxProps = {
   compareLabel?: string;
   deliveryFeeNgwee?: number | null;
   codCapNgwee?: number;
+  /** Cash-on-delivery line. Off unless `pay_at_door` is on. */
+  showCashOnDelivery?: boolean;
   wishlistSlot?: ReactNode;
   /** Colour/size picker, rendered above pickup + quantity. */
   variantSlot?: ReactNode;
@@ -112,12 +116,27 @@ export type BuyBoxProps = {
   locale?: string;
 };
 
+/** Unit price at a quantity: the tier with the greatest threshold <= qty, else the base price. */
+export function unitPriceAtQuantity(listing: BuyBoxListing, qty: number): number {
+  let price = listing.priceNgwee;
+  let best = -1;
+  for (const tier of listing.priceTiers ?? []) {
+    if (tier.minQty <= qty && tier.minQty > best) {
+      best = tier.minQty;
+      price = tier.priceNgwee;
+    }
+  }
+  return price;
+}
+
 export function getMinimumQuantity(listing: BuyBoxListing): number {
   return Math.max(1, listing.moq, resolveMinimumSteps(listing.minSteps));
 }
 
 export function getMaxQuantity(listing: BuyBoxListing): number | null {
   const minimum = getMinimumQuantity(listing);
+  // Retail soft cap, lifted so a wholesale minimum order and its tiers stay reachable.
+  const softCap = Math.max(99, minimum, ...(listing.priceTiers ?? []).map((tier) => tier.minQty));
   if (!listing.inStock) {
     return minimum;
   }
@@ -126,13 +145,13 @@ export function getMaxQuantity(listing: BuyBoxListing): number | null {
     if (typeof capacity === "number" && capacity > 0) {
       return Math.max(minimum, capacity);
     }
-    return 99;
+    return softCap;
   }
   if (listing.stockMode === "always_available") {
-    return 99;
+    return softCap;
   }
   if (listing.stockQty === null) {
-    return 99;
+    return softCap;
   }
   return Math.max(minimum, listing.stockQty);
 }
@@ -189,6 +208,7 @@ export function BuyBox({
   compareAtNgwee,
   deliveryFeeNgwee,
   codCapNgwee = 50_000,
+  showCashOnDelivery = false,
   locale = "en",
 }: BuyBoxProps) {
   const t = useTranslations("catalog");
@@ -340,10 +360,12 @@ export function BuyBox({
   const onAdd = purchase?.handleAddToCart ?? (() => void handleAddToCart());
 
   const activeQty = purchase?.quantity ?? quantity;
-  const itemSubtotalNgwee = listing.priceNgwee * activeQty;
+  const unitPriceNgwee = unitPriceAtQuantity(listing, activeQty);
+  const itemSubtotalNgwee = unitPriceNgwee * activeQty;
   const deliveryLineNgwee = typeof deliveryFeeNgwee === "number" ? deliveryFeeNgwee : null;
   const totalPayNgwee = deliveryLineNgwee === null ? null : itemSubtotalNgwee + deliveryLineNgwee;
-  const codEligible = listing.inStock && (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
+  const codEligible =
+    showCashOnDelivery && listing.inStock && (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
 
   const hasSimilarItems = useHasSimilarItems();
   const stockPill = (
@@ -390,10 +412,10 @@ export function BuyBox({
         </p>
         {/* Unavailable: say so right beside the price instead of below the estimate. */}
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <PriceBlock ngwee={listing.priceNgwee} />
+          <PriceBlock ngwee={unitPriceNgwee} />
           {listing.inStock ? null : stockPill}
         </div>
-        {compareAtNgwee != null && compareAtNgwee > listing.priceNgwee ? (
+        {compareAtNgwee != null && compareAtNgwee > unitPriceNgwee ? (
           <p className="text-sm text-text-2" data-testid="pdp-compare-at">
             <span className="sr-only">{t("pdp.variants.wasPrice")} </span>
             <s>{formatK(compareAtNgwee)}</s>
@@ -406,7 +428,7 @@ export function BuyBox({
         ) : null}
         {/* Keep a test hook for the formatted price string used by existing tests. */}
         <p className="sr-only" data-testid="pdp-price">
-          {formatK(listing.priceNgwee)}
+          {formatK(unitPriceNgwee)}
         </p>
         {listing.inStock ? (
           <dl

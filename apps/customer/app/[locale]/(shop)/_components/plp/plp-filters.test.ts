@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { buildAppliedFilterChips, decodePlpFilters, hasActivePlpFilters } from "./plp-filters";
+import {
+  buildAppliedFilterChips,
+  decodePlpFilters,
+  hasActivePlpFilters,
+  plpEmptyBodyMessageKey,
+} from "./plp-filters";
 
 describe("buildAppliedFilterChips", () => {
   it("is empty for a blank filter state", () => {
@@ -47,5 +52,16 @@ describe("buildAppliedFilterChips", () => {
       "brand:Samsung",
     ]);
     expect(hasActivePlpFilters(decodePlpFilters(new URLSearchParams("condition=new")))).toBe(true);
+  });
+});
+
+describe("plpEmptyBodyMessageKey", () => {
+  it("branches cold-empty vs filtered-empty copy", () => {
+    expect(plpEmptyBodyMessageKey({ condition: [], availability: [] })).toBe(
+      "plp.emptyBodyNoFilters",
+    );
+    expect(
+      plpEmptyBodyMessageKey(decodePlpFilters(new URLSearchParams("availability=in_stock"))),
+    ).toBe("plp.emptyBodyFiltered");
   });
 });

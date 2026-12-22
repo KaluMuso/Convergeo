@@ -1,8 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { EMPTY_ELECTRONICS_SPEC } from "@vergeo/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { EMPTY_ELECTRONICS_SPEC } from "@vergeo/config";
 
 import { ElectronicsSpecFields } from "./electronics-spec-fields";
 
