@@ -52,7 +52,6 @@ import {
   type VendorDashboard,
 } from "./orders-queue-client";
 
-
 import type { BusinessType } from "../../_lib/business-type";
 import type { KycApplication } from "../../onboarding/_lib/types";
 
