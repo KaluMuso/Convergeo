@@ -324,7 +324,7 @@ def log_fallback_decision(
         "notification fallback decision",
         extra={
             "outbox_id": outbox_id,
-            "entity_id": entity_id,
+            "entity_tail": entity_id[-6:] if entity_id else None,
             "event_type": event_type,
             "from_channel": decision.from_channel,
             "to_channel": decision.next_channel,

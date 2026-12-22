@@ -29,6 +29,18 @@ def split_dedupe_key(dedupe_key: str) -> tuple[str, str]:
     return parts[0], ":".join(parts[1:-1])
 
 
+def dedupe_log_fields(dedupe_key: str | None) -> dict[str, str | None]:
+    """What a log may hold of an outbox key: the event type and the entity's last 6 chars.
+
+    The entity can be an inbound WhatsApp message id, which base64-encodes a phone number.
+    """
+    event_type, entity_id = split_dedupe_key(dedupe_key or "")
+    return {
+        "dedupe_event_type": event_type or None,
+        "dedupe_entity_tail": entity_id[-6:] or None,
+    }
+
+
 def is_pending_dispatch(row: dict[str, Any]) -> bool:
     """Return True when a row is eligible for adapter invocation."""
     status = row.get("status")

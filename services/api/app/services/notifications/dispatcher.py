@@ -752,7 +752,7 @@ class NotificationDispatcher:
                 log_fallback_decision(
                     decision,
                     outbox_id=row_id,
-                    event_type=str(fresh.get("dedupe_key", "")),
+                    event_type=split_dedupe_key(str(fresh.get("dedupe_key", "")))[0],
                 )
         if not is_marketing_template(template_name):
             # Transactional messages ignore a "email off" preference when nothing else is

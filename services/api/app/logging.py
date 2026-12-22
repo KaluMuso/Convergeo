@@ -37,6 +37,9 @@ class JsonFormatter(logging.Formatter):
             "duration_ms",
             "vendor_id",
             "rail",
+            # Outbox lines: the event type and a 6-character tail, never the key.
+            "dedupe_event_type",
+            "dedupe_entity_tail",
         ):
             value = getattr(record, field, None)
             if isinstance(value, (str, int, float)):
