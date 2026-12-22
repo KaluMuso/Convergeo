@@ -15,13 +15,17 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { getApiBaseUrl, resolveApiBaseUrl } from "../../../../../lib/api-base-url";
 import { fetchJson } from "../../../../../lib/fetch-json";
 import { categoryPlpRobots } from "../../../../../lib/seo/category-listing-eligibility";
-import { BackToTop } from "../../_components/back-to-top";
 import { CategoryBanner } from "../../_components/category-banner";
 import {
   fetchCategoryPresentations,
   resolveCategoryBanner,
 } from "../../_components/category-presentation";
-import { buildCategoryTree, categoryDisplayName } from "../../_components/category-tree";
+import {
+  buildCategoryBreadcrumbCrumbs,
+  buildCategoryTree,
+  categoryDisplayName,
+} from "../../_components/category-tree";
+import { LazyBackToTop } from "../../_components/lazy-back-to-top";
 import { fetchCategoriesResult } from "../../_components/merch-data";
 import { attachOfferBadges } from "../../_components/offers/attach-offer-badges";
 import { AppliedFilterBar } from "../../_components/plp/applied-filter-bar";
@@ -31,11 +35,11 @@ import {
   catalogDeliveryLabels,
   catalogMadeToOrderLabels,
 } from "../../_components/plp/delivery-labels";
-import { FacetPanel, type FacetCounts } from "../../_components/plp/facet-panel";
+import { type FacetCounts } from "../../_components/plp/facet-panel";
+import { LazyFacetPanel, LazyMobileFilterDrawer } from "../../_components/plp/lazy-plp-facets";
 import { type CatalogListing } from "../../_components/plp/listing-grid";
 import { PlpBrowseClient } from "../../_components/plp/load-more";
-import { MobileFilterDrawer } from "../../_components/plp/mobile-filter-drawer";
-import { decodePlpFilters } from "../../_components/plp/plp-filters";
+import { decodePlpFilters, plpEmptyBodyMessageKey } from "../../_components/plp/plp-filters";
 import { type CatalogSort, SortBar } from "../../_components/plp/sort-bar";
 
 import type { Metadata } from "next";
@@ -132,7 +136,7 @@ async function fetchCatalog(queryString: string): Promise<CatalogApiResponse | n
   const suffix = queryString ? `?${queryString}` : "";
   try {
     return await fetchJson<CatalogApiResponse>(`${baseUrl}/catalog/listings${suffix}`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: ["catalog-listings"] },
     });
   } catch {
     return null;
@@ -230,6 +234,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
   const filterState = decodePlpFilters(displaySearchParams);
   const sort = (resolvedSearch.sort as CatalogSort | undefined) ?? "relevance";
   const hasLocation = Boolean(filterState.lat && filterState.lng);
+  const plpEmptyBodyKey = plpEmptyBodyMessageKey(filterState);
 
   // W8: offer pills ("Buy 2 get 1 free") — one cached read; no-op when `bundles` is off.
   const listings = await attachOfferBadges((catalog?.items ?? []).map(mapListing));
@@ -270,6 +275,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     price: t("plp.facets.price"),
     minPrice: t("plp.facets.minPrice"),
     maxPrice: t("plp.facets.maxPrice"),
+    priceRangeInvalid: t("plp.facets.priceRangeInvalid"),
     condition: t("plp.facets.condition"),
     conditionNew: t("plp.facets.conditionNew"),
     conditionRefurbished: t("plp.facets.conditionRefurbished"),
@@ -318,9 +324,14 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     },
   };
 
+  const categoryRows = categoriesResult.ok ? categoriesResult.categories : [];
+  const breadcrumbCrumbs = buildCategoryBreadcrumbCrumbs(categoryRows, slug);
   const breadcrumbJsonLd = buildBreadcrumbListJsonLd(locale, [
     { name: tNav("shop.home"), path: "" },
-    { name: categoryName, path: `c/${slug.join("/")}` },
+    ...breadcrumbCrumbs.map((crumb) => ({
+      name: crumb.name,
+      path: `c/${crumb.slugParts.join("/")}`,
+    })),
   ]);
 
   const plpPathname = `/${locale}/c/${slug.join("/")}`;
@@ -336,7 +347,14 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
         LinkComponent={Link}
         items={[
           { key: "home", label: tNav("shop.home"), href: `/${locale}` },
-          { key: "category", label: categoryName },
+          ...breadcrumbCrumbs.map((crumb, index) => {
+            const isLast = index === breadcrumbCrumbs.length - 1;
+            return {
+              key: `category-${crumb.slug}`,
+              label: crumb.name,
+              ...(isLast ? {} : { href: `/${locale}/c/${crumb.slugParts.join("/")}` }),
+            };
+          }),
         ]}
       />
       {categoryBanner ? <CategoryBanner banner={categoryBanner} /> : null}
@@ -358,7 +376,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
 
       <div className="grid gap-3 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-4 xl:grid-cols-[15rem_minmax(0,1fr)]">
         <div className="hidden lg:block">
-          <FacetPanel labels={facetLabels} facets={facets} initialState={filterState} />
+          <LazyFacetPanel labels={facetLabels} facets={facets} initialState={filterState} />
         </div>
 
         <section className="flex min-w-0 flex-col gap-4">
@@ -381,7 +399,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
                 hasLocation={hasLocation}
               />
             </div>
-            <MobileFilterDrawer
+            <LazyMobileFilterDrawer
               labels={{
                 ...facetLabels,
                 openFilters: t("plp.facets.openFilters"),
@@ -428,7 +446,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
           ) : listings.length === 0 ? (
             <EmptyState
               title={t("plp.emptyTitle")}
-              body={t("plp.emptyBody")}
+              body={t(plpEmptyBodyKey)}
               data-testid="plp-empty"
             />
           ) : (
@@ -452,7 +470,9 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
           )}
         </section>
       </div>
-      {!catalogUnavailable && listings.length > 0 ? <BackToTop label={t("plp.backToTop")} /> : null}
+      {!catalogUnavailable && listings.length > 0 ? (
+        <LazyBackToTop label={t("plp.backToTop")} />
+      ) : null}
     </div>
   );
 }

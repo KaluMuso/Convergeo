@@ -21,7 +21,7 @@ permissions:
 
 concurrency:
   group: review-verdict-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false  # a cancelled synchronize run must not leave stale labels
 
 jobs:
   review-verdict:
@@ -46,6 +46,7 @@ jobs:
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           EVENT_ACTION: ${{ github.event.action }}
           RUN_ID: ${{ github.run_id }}
         run: python3 scripts/ci/review_verdict.py

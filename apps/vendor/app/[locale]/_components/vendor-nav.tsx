@@ -1,6 +1,7 @@
 "use client";
 
 import { BottomNav, type BottomNavItem } from "@vergeo/ui/src/bottom-nav";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import { glassClass } from "@vergeo/ui/src/glass";
 import { LcMenu } from "@vergeo/ui/src/lucide-icons";
 import Link from "next/link";
@@ -17,15 +18,19 @@ import {
   resolveVendorActiveItem,
   VENDOR_MORE_MENU_KEY,
   VENDOR_NAV_GROUPS,
+  applyBusinessTypeNavPriority,
   vendorItemHref,
 } from "./vendor-nav-config";
 import { VendorNavIcon } from "./vendor-nav-icons";
 
 import type { VendorNavCapabilities } from "../../../lib/nav-capabilities";
+import type { BusinessType } from "../_lib/business-type";
 
 type VendorNavProps = {
   locale: string;
   capabilities: VendorNavCapabilities;
+  /** Null (the default) keeps the standard order. */
+  businessType?: BusinessType | null;
 };
 
 function navLinkClass(active: boolean): string {
@@ -38,16 +43,18 @@ function navLinkClass(active: boolean): string {
 /** Tailwind hooks on BottomNav descendants — keep labels fully visible at 360px. */
 function vendorMobileBottomNavClassName(): string {
   return [
-    glassClass("bar-bottom"),
+    chromeClass("bottom"),
     "[&_ul]:h-auto [&_ul]:min-h-14 [&_ul]:items-stretch [&_ul]:py-0.5",
     "[&_.v-bottom-nav__icon]:mx-auto [&_.v-bottom-nav__icon]:h-8 [&_.v-bottom-nav__icon]:w-auto",
     "[&_[data-testid=icon-tile]]:!size-7",
     "[&_a]:min-h-11 [&_a]:gap-0.5 [&_a]:justify-center [&_a]:py-0.5",
     "[&_a>span:last-child]:w-full [&_a>span:last-child]:max-w-full [&_a>span:last-child]:text-center [&_a>span:last-child]:leading-tight [&_a>span:last-child]:whitespace-normal",
+    "[&_a]:focus-visible:outline-none [&_a]:focus-visible:shadow-focusRing",
+    "[&_button]:focus-visible:outline-none [&_button]:focus-visible:shadow-focusRing",
   ].join(" ");
 }
 
-export function VendorNav({ locale, capabilities }: VendorNavProps) {
+export function VendorNav({ locale, capabilities, businessType = null }: VendorNavProps) {
   const pathname = usePathname();
   const t = useTranslations("vendor");
   const menuId = useId();
@@ -55,8 +62,12 @@ export function VendorNav({ locale, capabilities }: VendorNavProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const navGroups = useMemo(
-    () => filterVendorNavGroups(capabilities, VENDOR_NAV_GROUPS),
-    [capabilities],
+    () =>
+      applyBusinessTypeNavPriority(
+        filterVendorNavGroups(capabilities, VENDOR_NAV_GROUPS),
+        businessType,
+      ),
+    [capabilities, businessType],
   );
   const moreMenuGroups = useMemo(() => buildVendorMoreMenuGroups(navGroups), [navGroups]);
   const visibleItems = useMemo(() => flattenVendorNavItems(navGroups), [navGroups]);
@@ -108,7 +119,7 @@ export function VendorNav({ locale, capabilities }: VendorNavProps) {
     <>
       <nav
         aria-label={t("shell.nav.desktopAriaLabel")}
-        className="hidden w-56 shrink-0 border-r border-border bg-surface lg:block"
+        className={`hidden w-56 shrink-0 lg:block ${chromeClass("side")}`}
       >
         <div className="sticky top-0 max-h-dvh overflow-y-auto px-3 py-4">
           {navGroups.map((group) => (
@@ -219,6 +230,7 @@ export function VendorNav({ locale, capabilities }: VendorNavProps) {
                             active
                               ? "border-primary bg-primary/10 text-primary"
                               : "border-border bg-bg text-text hover:border-primary",
+                            "focus-visible:outline-none focus-visible:shadow-focusRing",
                           ].join(" ")}
                           onClick={() => setMenuOpen(false)}
                         >

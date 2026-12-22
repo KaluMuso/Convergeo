@@ -118,6 +118,15 @@ def _other_customer(conn: PgConn) -> str:
 def _clear_pending(conn: PgConn) -> None:
     """Earlier cases leave pending sessions for the shared customer; settle them."""
     _supersede_own_pending_sessions(CUSTOMER_ID)
+    # The pilot allows one open COD order per account (#1530); earlier cases in this
+    # module place COD orders for the shared customer, so close them or later cases
+    # that place their own are refused.
+    closed = conn.run(
+        f"UPDATE public.orders SET status = 'cancelled' "
+        f"WHERE customer_id = '{CUSTOMER_ID}' AND cod AND status NOT IN "
+        f"('delivered', 'completed', 'cancelled');"
+    )
+    assert closed.ok, closed.error
 
 
 class TestSupersedeOwnPendingSessions:

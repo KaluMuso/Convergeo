@@ -20,7 +20,16 @@ describe("parseStorefrontConfig", () => {
       birthdays: false,
       servicesLive: false,
       eventsLive: false,
+      pilotMaxOrderNgwee: null,
+      productQuestionsEnabled: false,
     });
+  });
+
+  it("reads the pilot per-checkout cap when set", () => {
+    expect(parseStorefrontConfig({ pilot_max_order_ngwee: 100_000 }).pilotMaxOrderNgwee).toBe(
+      100_000,
+    );
+    expect(parseStorefrontConfig({ pilot_max_order_ngwee: 0 }).pilotMaxOrderNgwee).toBeNull();
   });
 
   it("reads growth flags only when explicitly true", () => {
@@ -32,6 +41,13 @@ describe("parseStorefrontConfig", () => {
     expect(config.coupons).toBe(true);
     expect(config.giftOrders).toBe(false);
     expect(config.birthdays).toBe(true);
+  });
+
+  it("enables product questions only when product_questions_enabled is true", () => {
+    expect(parseStorefrontConfig({}).productQuestionsEnabled).toBe(false);
+    expect(parseStorefrontConfig({ product_questions_enabled: true }).productQuestionsEnabled).toBe(
+      true,
+    );
   });
 
   it("keeps services and events coming soon unless the flags are explicitly true", () => {

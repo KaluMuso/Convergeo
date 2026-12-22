@@ -219,8 +219,18 @@ PENDING_REPAIR_VERSIONS = {
     "20261212030000",
     # COD typed-phone pilot flag (additive, documented down).
     "20261212170000",
-    # Read-only backup_reader role for the independent backup (additive, documented down).
+    # Trial clock starts at shop approval (additive, documented down).
     "20261212180000",
+    "20261212190000",
+    # Product Q&A questions start pending (additive, documented down).
+    "20261214180000",
+    "20261214200000",
+    "20261219200000",
+    "20261220120000",
+    # WhatsApp sign-in code send limit (additive, documented down).
+    "20261221220000",
+    "20261222161000",
+    "20261222175000",
 }
 
 

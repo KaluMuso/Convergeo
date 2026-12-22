@@ -122,9 +122,9 @@ class CoordinatorControls(unittest.TestCase):
         self.assertEqual(len(contract["f3"]), 7)
         self.assertEqual(len(contract["db"]), 26)
         self.assertEqual(len(contract["review_db"]), 18)
-        self.assertEqual(len(contract["ui"]), 6)
+        self.assertEqual(len(contract["ui"]), 8)
         self.assertEqual(len(contract["normal"]), 338)
-        self.assertEqual(len(contract["migrations"]), 232)
+        self.assertEqual(len(contract["migrations"]), 240)
         self.assertEqual(sum(map(len, financial.financial_identities().values())), 891)
 
     def test_local_host_rejected_before_resource_allocation(self) -> None:
@@ -158,7 +158,7 @@ class CoordinatorControls(unittest.TestCase):
         self.assertEqual(len(prefix), 131)
         self.assertIn("20260929120003_adopt_existing_service_obligations.sql", prefix)
         self.assertNotIn(gates.F3_MIGRATION, prefix)
-        self.assertEqual(len([n for n in contract["migrations"] if n > gates.F3_MIGRATION]), 100)
+        self.assertEqual(len([n for n in contract["migrations"] if n > gates.F3_MIGRATION]), 108)
 
     def test_mounted_false_success_partial_skip_duplicate_and_exit_are_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

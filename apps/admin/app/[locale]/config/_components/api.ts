@@ -42,6 +42,10 @@ export type BusyMode = {
   paused_features: string[];
 };
 
+export type PlatformTpin = {
+  tpin: string | null;
+};
+
 export type CategoryNode = {
   id: string;
   parent_id: string | null;

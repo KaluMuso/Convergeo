@@ -8,6 +8,7 @@ import secrets
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Annotated, Any, Literal
 
 import jwt
@@ -39,6 +40,7 @@ from app.services.cart.store import (
     fetch_active_cart_by_guest,
     fetch_listing,
     fetch_listings_for_items,
+    get_service_client,
     service_db_client,
 )
 from app.services.cart.tickets import (
@@ -66,7 +68,9 @@ from app.services.listings.variants import (
 )
 from app.services.offers.apply import OfferPricing, price_line_views, price_unified
 from app.services.payments.gate import payments_enabled
+from app.services.pilot_hide import WISHLIST_FLAG, require_pilot_hide
 from app.services.stock.revalidate import CartLineSnapshot, revalidate_lines
+from app.services.wholesale.access import wholesale_pricing_eligible
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request, Response
 from jwt.exceptions import InvalidTokenError
@@ -309,11 +313,17 @@ async def _optional_current_user(request: Request) -> CurrentUser | None:
 
 
 def _business_eligible_for_user(user_id: str | None) -> bool:
-    """Wholesale/tier pricing is vendor-app only (founder decision): no customer
-    cart is ever priced as a business buyer, whatever the account's business
-    status. Wholesale listings are therefore rejected and every line stays at
-    retail. Kept as one seam so no cart path can drift back to a status lookup."""
-    return False
+    """Wholesale/tier pricing applies only with the ``wholesale_buyer`` flag ON and
+    a verified business buyer (``app.services.wholesale.access``). Flag OFF keeps
+    the founder rule: every cart line is retail and wholesale listings are
+    rejected. Kept as one seam so no cart path can drift back to a status lookup."""
+    if not user_id:
+        return False
+    try:
+        service = get_service_client()
+    except Exception:
+        return False
+    return wholesale_pricing_eligible(service, user_id)
 
 
 def _resolve_guest_token(request: Request, settings: Settings) -> str | None:
@@ -1196,6 +1206,25 @@ def add_cart_item(
     )
 
 
+def _free_own_checkout_holds(owner: CartOwner) -> None:
+    """Release the signed-in buyer's own unordered checkout holds (#1550).
+
+    A cart edit (remove, lower qty, save for later) makes any open checkout
+    session stale. Without this its stock hold lingered until TTL and showed
+    "Out of stock" in the same buyer's cart. Only this buyer's pending, never
+    ordered and unpaid sessions are touched; best effort, the sweeper still
+    reclaims at TTL.
+    """
+    if not owner.user_id:
+        return
+    try:
+        from app.routers.checkout import _supersede_own_pending_sessions
+
+        _supersede_own_pending_sessions(owner.user_id)
+    except Exception:
+        logger.warning("cart.free_own_holds_failed", exc_info=True)
+
+
 @router.patch("/items/{listing_id}", response_model=CartResponse)
 def update_cart_item(
     listing_id: str,
@@ -1296,6 +1325,7 @@ def update_cart_item(
             details={"listing_id": listing_id},
         )
 
+    _free_own_checkout_holds(owner)
     items = _fetch_cart_items(client, cart_id)
     listings = fetch_listings_for_items(items)
     return _cart_response(
@@ -1337,6 +1367,7 @@ def remove_cart_item(
             details={"listing_id": listing_id},
         )
 
+    _free_own_checkout_holds(owner)
     items = _fetch_cart_items(client, cart_id)
     listings = fetch_listings_for_items(items)
     return _cart_response(
@@ -1429,13 +1460,12 @@ def save_cart_item_for_later(
             details={"listing_id": listing_id},
         )
 
-    client.table("cart_items").delete().eq("cart_id", cart_id).eq(
-        "listing_id", listing_id
-    ).execute()
-
     product_id: str | None = None
     product_slug: str | None = None
     service = service_db_client()
+    wishlist_svc = SimpleNamespace(client=service)
+    require_pilot_hide(wishlist_svc, WISHLIST_FLAG)
+
     listing_response = (
         service.table("vendor_listings")
         .select("product_id, products(id, slug)")
@@ -1452,6 +1482,11 @@ def save_cart_item_for_later(
             product_slug = str(raw_product.get("slug")).strip() if raw_product.get("slug") else None
         elif row.get("product_id"):
             product_id = str(row["product_id"])
+
+    client.table("cart_items").delete().eq("cart_id", cart_id).eq(
+        "listing_id", listing_id
+    ).execute()
+    _free_own_checkout_holds(owner)
 
     if owner.user_id and product_id:
         service.table("user_wishlist").upsert(

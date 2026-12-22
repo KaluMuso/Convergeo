@@ -12,6 +12,7 @@ import { VendorErrorState } from "../../_components/async-state";
 import { OrderDetailSkeleton } from "../../_components/vendor-skeletons";
 import { formatOrderCode } from "../../_lib/order-code";
 import { Badge, Button, FormField, Input, PriceBlock } from "../../listings/new/_lib/ui";
+import { cashToCollectNgwee } from "../_lib/order-guidance";
 
 import {
   CourierStatusCard,
@@ -19,6 +20,7 @@ import {
   type VendorDeliveryResponse,
 } from "./courier-status";
 import { OrderNextStepCard, OrderPaymentExplainer, OrderStatusTimeline } from "./order-guidance";
+import { SmartInvoiceField } from "./smart-invoice-field";
 
 export type VendorActionName =
   "confirm" | "reject" | "pack" | "ship" | "ready_for_pickup" | "ready_for_collection";
@@ -148,6 +150,10 @@ export function OrderActionBar({
   const [expandedAction, setExpandedAction] = useState<"reject" | "ship" | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [trackingNote, setTrackingNote] = useState("");
+  const [fieldError, setFieldError] = useState<{
+    field: "reject" | "ship";
+    message: string;
+  } | null>(null);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const ordersClient = useMemo(() => createOrdersClient(getToken), [getToken]);
@@ -161,6 +167,7 @@ export function OrderActionBar({
       return;
     }
     setPendingAction(action);
+    setFieldError(null);
     try {
       let response: OrderActionResponse;
       switch (action) {
@@ -169,7 +176,10 @@ export function OrderActionBar({
           break;
         case "reject":
           if (!rejectReason.trim()) {
-            onError(t("orders.errors.reasonRequired"));
+            setFieldError({
+              field: "reject",
+              message: t("orders.errors.reasonRequired"),
+            });
             return;
           }
           response = await ordersClient.reject(orderId, rejectReason.trim());
@@ -179,7 +189,10 @@ export function OrderActionBar({
           break;
         case "ship":
           if (!trackingNote.trim()) {
-            onError(t("orders.errors.trackingRequired"));
+            setFieldError({
+              field: "ship",
+              message: t("orders.errors.trackingRequired"),
+            });
             return;
           }
           response = await ordersClient.ship(orderId, trackingNote.trim());
@@ -196,18 +209,19 @@ export function OrderActionBar({
       setTrackingNote("");
       onActionComplete(response);
     } catch (error) {
+      let message = t("orders.errors.actionFailed");
       if (error instanceof ApiError) {
         if (error.code === "order_invalid_transition") {
-          onError(t("orders.errors.invalidTransition"));
+          message = t("orders.errors.invalidTransition");
         } else if (error.status === 403) {
-          onError(t("orders.errors.forbidden"));
-        } else {
-          onError(t("orders.errors.actionFailed"));
+          message = t("orders.errors.forbidden");
         }
-      } else {
-        onError(t("orders.errors.actionFailed"));
       }
-      notify.error(t("orders.errors.actionFailed"));
+      onError(message);
+      // The pop-up only repeats the generic text; skip it when a specific reason is shown.
+      if (message === t("orders.errors.actionFailed")) {
+        notify.error(message);
+      }
     } finally {
       setPendingAction(null);
     }
@@ -232,7 +246,11 @@ export function OrderActionBar({
       {expandedAction === "reject" ? (
         <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg-2 p-3">
           <p className="text-sm text-text-2">{t("orders.actions.rejectPrompt")}</p>
-          <FormField label={t("orders.actions.rejectLabel")} id="reject-reason">
+          <FormField
+            label={t("orders.actions.rejectLabel")}
+            id="reject-reason"
+            errorMessage={fieldError?.field === "reject" ? fieldError.message : undefined}
+          >
             <Input
               value={rejectReason}
               onChange={(event) => setRejectReason(event.target.value)}
@@ -266,7 +284,11 @@ export function OrderActionBar({
       {expandedAction === "ship" ? (
         <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg-2 p-3">
           <p className="text-sm text-text-2">{t("orders.actions.shipPrompt")}</p>
-          <FormField label={t("orders.actions.shipLabel")} id="tracking-note">
+          <FormField
+            label={t("orders.actions.shipLabel")}
+            id="tracking-note"
+            errorMessage={fieldError?.field === "ship" ? fieldError.message : undefined}
+          >
             <Input
               value={trackingNote}
               onChange={(event) => setTrackingNote(event.target.value)}
@@ -313,7 +335,11 @@ export function OrderActionBar({
               <Button
                 type="button"
                 variant={isDestructive ? "secondary" : "primary"}
-                className="min-h-12 w-full text-base"
+                className={
+                  isDestructive
+                    ? "min-h-12 w-full border-danger text-base text-danger"
+                    : "min-h-12 w-full text-base"
+                }
                 loading={pendingAction === action}
                 loadingLabel={t(ACTION_PENDING_KEYS[action])}
                 disabled={pendingAction !== null && pendingAction !== action}
@@ -345,13 +371,17 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [courier, setCourier] = useState<VendorCourierDispatch | null>(null);
+  const [courierEnabled, setCourierEnabled] = useState(false);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const ordersClient = useMemo(() => createOrdersClient(getToken), [getToken]);
 
   const statusLabel = useCallback(
-    (status: string) => {
-      const key = `orders.status.${status}` as const;
+    (status: string, fulfilment?: string) => {
+      const key =
+        status === "ready" && fulfilment === "delivery"
+          ? ("orders.status.readyForRider" as const)
+          : (`orders.status.${status}` as const);
       try {
         return t(key);
       } catch {
@@ -363,6 +393,7 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
 
   const loadOrder = useCallback(async () => {
     setLoading(true);
+    setCourierEnabled(false);
     try {
       const detail = await ordersClient.getOrder(orderId);
       setOrder(detail);
@@ -371,8 +402,15 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
         // Courier dispatch v1 — optional; never blocks the order view.
         ordersClient
           .getDelivery(orderId)
-          .then((delivery) => setCourier(delivery.dispatch))
-          .catch(() => setCourier(null));
+          .then((delivery) => {
+            setCourier(delivery.dispatch);
+            // Only an order with its own dispatch gets a buyer handover code.
+            setCourierEnabled(delivery.enabled && delivery.dispatch !== null);
+          })
+          .catch(() => {
+            setCourier(null);
+            setCourierEnabled(false);
+          });
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 403) {
@@ -415,7 +453,9 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
             ? "packed"
             : response.event === "ship"
               ? "shipped"
-              : "ready"
+              : response.event === "ready_for_collection"
+                ? "readyForRider"
+                : "ready"
     }` as const;
     setSuccess(t(successKey));
     notify.success(t(successKey));
@@ -456,49 +496,79 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
       ? t("orders.payment.paid")
       : t("orders.payment.unpaid");
 
+  const cashDueNgwee = cashToCollectNgwee(order);
+
   const fulfilmentLabel =
     order.fulfilment === "pickup" ? t("orders.fulfilment.pickup") : t("orders.fulfilment.delivery");
 
   return (
     <div className="flex flex-col gap-5 pb-8">
+      <Link
+        className="inline-flex min-h-11 items-center text-sm font-medium text-primary"
+        href={`/${locale}/orders`}
+        data-testid="vendor-order-back"
+      >
+        {t("orders.back")}
+      </Link>
       <header className="flex flex-col gap-2">
-        <p className="text-xs font-medium uppercase tracking-wide text-text-3">
-          {t("orders.title")}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <h1
-            className="text-lg font-semibold text-text"
-            data-testid="vendor-order-status"
-            data-status={order.status}
-          >
-            {statusLabel(order.status)}
-          </h1>
+        <h1 className="text-lg font-semibold text-text" data-testid="vendor-order-heading">
+          {t("orders.detail.orderCode", { code: formatOrderCode(order.id) })}
+        </h1>
+        <div
+          className="flex flex-wrap items-center gap-2"
+          data-testid="vendor-order-status"
+          data-status={order.status}
+        >
+          <Badge variant="public" label={statusLabel(order.status, order.fulfilment)} />
           <Badge variant="public" label={fulfilmentLabel} />
         </div>
-        <p className="text-sm text-text-2">
-          {t("orders.detail.orderCode", { code: formatOrderCode(order.id) })}
-        </p>
       </header>
 
-      {success ? (
-        <p className="rounded-md bg-success/10 px-3 py-2 text-sm text-success">{success}</p>
-      ) : null}
-      {error ? (
-        <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
-      ) : null}
+      <div aria-live="polite" role="status">
+        {success ? (
+          <p className="rounded-md bg-success/10 px-3 py-2 text-sm text-success">{success}</p>
+        ) : null}
+      </div>
+      <div aria-live="assertive" role="alert">
+        {error ? (
+          <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>
+        ) : null}
+      </div>
 
-      <OrderNextStepCard locale={locale} order={order} />
+      <OrderNextStepCard locale={locale} order={order} courierDispatchEnabled={courierEnabled} />
 
       <section className="flex flex-col gap-2 rounded-lg border border-border p-3">
         <h2 className="text-sm font-semibold text-text">{t("orders.payment.heading")}</h2>
         <p className="text-sm font-medium text-text">{paymentLabel}</p>
-        <OrderPaymentExplainer cod={order.cod} paid={order.paid} customerPhone={order.customer_phone} />
-        {order.delivery_fee_ngwee > 0 ? (
+        <OrderPaymentExplainer
+          cod={order.cod}
+          paid={order.paid}
+          customerPhone={order.customer_phone}
+        />
+        {order.cod ? (
+          // The rider (or the shop at its counter) collects items + delivery fee, so lead with
+          // that total; the fee alone looked like the amount due.
+          <div className="flex flex-col gap-1" data-testid="vendor-order-cash-to-collect">
+            <p className="text-xs text-text-2">{t("orders.payment.cashToCollect")}</p>
+            <p className="text-xl font-semibold text-text">
+              <PriceBlock ngwee={cashDueNgwee} />
+            </p>
+            {order.delivery_fee_ngwee > 0 ? (
+              <p className="text-xs text-text-2">
+                {t("orders.payment.includesFee")}: <PriceBlock ngwee={order.delivery_fee_ngwee} />
+              </p>
+            ) : null}
+          </div>
+        ) : order.delivery_fee_ngwee > 0 ? (
           <p className="text-sm text-text-2">
-            <PriceBlock ngwee={order.delivery_fee_ngwee} />
+            {t("orders.payment.deliveryFee")}: <PriceBlock ngwee={order.delivery_fee_ngwee} />
           </p>
         ) : null}
       </section>
+
+      {process.env.NEXT_PUBLIC_VENDOR_TAX_IDS_ENABLED === "true" ? (
+        <SmartInvoiceField order={order} />
+      ) : null}
 
       {courier ? <CourierStatusCard dispatch={courier} /> : null}
 
@@ -546,7 +616,10 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
         )}
       </section>
 
-      <OrderStatusTimeline order={order} statusLabel={statusLabel} />
+      <OrderStatusTimeline
+        order={order}
+        statusLabel={(status) => statusLabel(status, order.fulfilment)}
+      />
 
       <OrderActionBar
         orderId={orderId}

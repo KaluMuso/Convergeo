@@ -3,11 +3,12 @@ import { LinkButton } from "@vergeo/ui/src/link-button";
 import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
 import { ServiceCard } from "@vergeo/ui/src/service-card";
 import { VendorCard } from "@vergeo/ui/src/vendor-card";
+import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { bookAVisitPath } from "../../../../lib/book-a-visit";
 import { fetchJson } from "../../../../lib/fetch-json";
-import { ExternalUrlImage } from "../../../../lib/media/external-url-image";
 
 import { categoryDisplayName } from "./category-display-name";
 import { dealToListing, fetchDeals } from "./deals-data";
@@ -364,6 +365,8 @@ type HomeHeroBandProps = {
   t: CatalogTranslator;
   /** Brand wordmark — must remain the strongest first-viewport signal. */
   brandName: string;
+  /** Stock signals for curated hero slides (full flat category list). */
+  heroCategorySignals?: Pick<CategoryRow, "slug" | "has_listings">[];
   /** Sponsored carousel slides from `GET /home/feed` (first page only). */
   sponsoredSlides?: AdCreative[];
 };
@@ -372,10 +375,20 @@ type HomeHeroBandProps = {
  * Merch-first default hero (audit §4.1): rotating carousel with curated imagery,
  * brand + headline + CTAs on slide 1. Escrow ladder lives in HomeTrustStrip.
  */
-export function HomeHeroBand({ locale, brandName, sponsoredSlides }: HomeHeroBandProps) {
+export function HomeHeroBand({
+  locale,
+  brandName,
+  heroCategorySignals,
+  sponsoredSlides,
+}: HomeHeroBandProps) {
   return (
     <div data-testid="home-hero-band" className="v-home-hero-band">
-      <HomeHeroCarousel locale={locale} brandName={brandName} sponsoredSlides={sponsoredSlides} />
+      <HomeHeroCarousel
+        locale={locale}
+        brandName={brandName}
+        categories={heroCategorySignals}
+        sponsoredSlides={sponsoredSlides}
+      />
     </div>
   );
 }
@@ -456,7 +469,7 @@ export function HomeSellCta({ locale, t }: HomeSellCtaProps) {
         <p className="text-body text-panel-muted">{t("home.sellCta.body")}</p>
       </div>
       <LinkButton
-        href={`/${locale}/sell`}
+        href={bookAVisitPath(locale)}
         variant="onPanel"
         className="shrink-0 self-start rounded-pill px-6 text-sm font-semibold lg:self-center"
         LinkComponent={Link}
@@ -568,21 +581,6 @@ type HomeVendorsRailProps = {
   labels: VendorsRailLabels;
 };
 
-function vendorRailLogo(logoUrl: string) {
-  if (!logoUrl.startsWith("http://") && !logoUrl.startsWith("https://")) {
-    return (
-      <CloudinaryImageStatic
-        publicId={logoUrl}
-        alt=""
-        width={112}
-        ratio="1/1"
-        className="h-full w-full object-cover"
-      />
-    );
-  }
-  return <ExternalUrlImage src={logoUrl} alt="" className="h-full w-full object-cover" />;
-}
-
 export function HomeVendorsRail({
   id,
   title,
@@ -645,7 +643,8 @@ export function HomeVendorsRail({
                 name={vendor.displayName}
                 categoryLabel={categoryText}
                 locationLabel={vendor.landmark ?? labels.location}
-                avatar={vendor.logoUrl ? vendorRailLogo(vendor.logoUrl) : undefined}
+                avatar={<VendorLogo src={vendor.logoUrl} name={vendor.displayName} />}
+                avatarBare
                 trust={trust.trust}
                 trustLabel={trustLabel}
                 tier={commercial.tier}

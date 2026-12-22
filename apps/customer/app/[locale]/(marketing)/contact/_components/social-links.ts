@@ -36,7 +36,9 @@ export function normaliseSocialUrl(raw: string | undefined): string | null {
 export function getSocialLinks(): SocialLinks {
   return {
     facebook: normaliseSocialUrl(process.env.NEXT_PUBLIC_SOCIAL_FACEBOOK_URL),
-    twitter: normaliseSocialUrl(process.env.NEXT_PUBLIC_SOCIAL_TWITTER_URL),
+    // X link removed until there is an official Convergeo account (King, 11 Dec 2026).
+    // The env var is deliberately ignored so a stale Vercel value cannot show a personal handle.
+    twitter: null,
     instagram: normaliseSocialUrl(process.env.NEXT_PUBLIC_SOCIAL_INSTAGRAM_URL),
   };
 }

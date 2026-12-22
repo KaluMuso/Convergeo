@@ -1,7 +1,8 @@
 "use client";
 
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { dispatchCutoffState, type DispatchCutoffState } from "../../_lib/dispatch-cutoff";
@@ -94,13 +95,21 @@ export function OrderNextStepHint({ order }: { order: OrderGuidanceInput }) {
 type OrderNextStepCardProps = {
   locale: string;
   order: OrderGuidanceInput & { cod: boolean; paid: boolean };
+  /** Courier dispatch is on for this order: the buyer gets a handover code for the rider. */
+  courierDispatchEnabled?: boolean;
 };
 
 /** "What to do now" / "What happens next" — always tells the vendor where they stand. */
-export function OrderNextStepCard({ locale, order }: OrderNextStepCardProps) {
+export function OrderNextStepCard({
+  locale,
+  order,
+  courierDispatchEnabled = false,
+}: OrderNextStepCardProps) {
   const t = useTranslations("vendor");
   const cutoff = useDispatchCutoff();
   const step = orderNextStep(order);
+  // Only promise a handover code when courier dispatch is on; otherwise the buyer sees none.
+  const copyKey = step === "awaitDelivery" && courierDispatchEnabled ? "awaitDeliveryCode" : step;
   const actionNeeded = needsVendorAction(order);
   const showCutoff = isBoundByDispatchCutoff(order) && order.status !== "cancelled";
 
@@ -119,7 +128,7 @@ export function OrderNextStepCard({ locale, order }: OrderNextStepCardProps) {
       <h2 id="vendor-order-next-heading" className="text-base font-semibold text-text">
         {t(`orders.guide.steps.${step}.title`)}
       </h2>
-      <p className="text-sm text-text-2">{t(`orders.guide.steps.${step}.body`)}</p>
+      <p className="text-sm text-text-2">{t(`orders.guide.steps.${copyKey}.body`)}</p>
       {step === "awaitCollection" ? (
         <Link
           className="inline-flex min-h-11 items-center self-start rounded-md border border-border bg-surface px-4 text-sm font-medium text-primary"
@@ -178,8 +187,8 @@ type OrderStatusTimelineProps = {
 
 /** Full lifecycle with done / now / next markers (not only past events). */
 export function OrderStatusTimeline({ order, statusLabel }: OrderStatusTimelineProps) {
+  const locale = useLocale();
   const t = useTranslations("vendor");
-  const format = useFormatter();
   const steps = orderTimelineSteps(order);
 
   return (
@@ -209,13 +218,7 @@ export function OrderStatusTimeline({ order, statusLabel }: OrderStatusTimelineP
           if (step.at) {
             const date = new Date(step.at);
             if (!Number.isNaN(date.getTime())) {
-              when = format.dateTime(date, {
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-                timeZone: "Africa/Lusaka",
-              });
+              when = formatLusakaDateTime(date, locale);
             }
           }
           return (

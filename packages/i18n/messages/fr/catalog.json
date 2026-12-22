@@ -11,6 +11,8 @@
     "breadcrumbAria": "Fil d'Ariane",
     "results": "{count, plural, one {# annonce} other {# annonces}}",
     "emptyTitle": "Rien ici pour l'instant",
+    "emptyBodyNoFilters": "De nouveaux vendeurs arrivent chaque semaine. Parcourez les catégories ou revenez bientôt.",
+    "emptyBodyFiltered": "Effacez les filtres ou regardez une autre catégorie.",
     "emptyBody": "Effacez les filtres ou regardez une autre catégorie.",
     "unavailableTitle": "Impossible de charger cette page",
     "unavailableBody": "Vérifiez votre connexion et réessayez, ou utilisez la recherche.",
@@ -28,8 +30,8 @@
     "facets": {
       "heading": "Filtres",
       "price": "Prix (K)",
-      "minPrice": "Min",
-      "maxPrice": "Max",
+      "minPrice": "Minimum",
+      "maxPrice": "Maximum",
       "condition": "État",
       "conditionNew": "Neuf",
       "conditionRefurbished": "Reconditionné",
@@ -45,7 +47,8 @@
       "apply": "Appliquer les filtres",
       "clear": "Effacer les filtres",
       "openFilters": "Filtres",
-      "filtersActive": "Filtres (actifs)"
+      "filtersActive": "Filtres (actifs)",
+      "priceRangeInvalid": "Le prix minimum doit être inférieur ou égal au prix maximum."
     },
     "filters": {
       "appliedAria": "Filtres appliqués",
@@ -90,16 +93,17 @@
   "home": {
     "meta": {
       "title": "Découvrez la Zambie",
-      "description": "Comparez les vendeurs, réservez des services et trouvez des événements partout en Zambie sur Convergeo — paiement à la livraison, livraison à Lusaka, retrait dans tout le pays."
+      "titleProducts": "Découvrez la Zambie",
+      "description": "Comparez vendeurs et prix à travers la Zambie sur Convergeo — Mobile Money, carte et séquestre, livraison à Lusaka."
     },
     "serviceBar": {
       "ariaLabel": "Informations sur la livraison et le retrait",
-      "message": "Paiement à la livraison · Livraison à Lusaka · Retrait national"
+      "message": "Paiements Mobile Money et carte en séquestre · Livraison à Lusaka"
     },
     "hero": {
       "eyebrow": "La marketplace de la Zambie",
-      "fallbackTitle": "Achetez produits, services et événements partout en Zambie",
-      "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ou retrait partout en Zambie.",
+      "fallbackTitle": "Achetez des produits auprès de vendeurs partout en Zambie",
+      "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ; retrait lorsque la boutique le propose.",
       "primaryCta": "Commencer à parcourir",
       "secondaryCta": "Vendre sur Convergeo",
       "placeholder": {
@@ -114,7 +118,9 @@
         "previous": "Diapositive précédente",
         "next": "Diapositive suivante",
         "slideOf": "Diapositive {current} sur {total}",
-        "ariaLabel": "Carrousel hero de la page d'accueil"
+        "ariaLabel": "Carrousel hero de la page d'accueil",
+        "pause": "Pause",
+        "resume": "Reprendre"
       },
       "slides": {
         "fashion": {
@@ -138,8 +144,8 @@
     "trust": {
       "ariaLabel": "Pourquoi acheter sur Convergeo",
       "sellers": "Chaque boutique a sa page. Voyez à qui vous achetez.",
-      "fulfillment": "Livraison à Lusaka. Retrait partout en Zambie.",
-      "returns": "Article cassé ou incorrect ? Retournez-le sous 48 heures.",
+      "fulfillment": "Livraison à Lusaka. Retrait lorsque la boutique le propose.",
+      "returns": "Article défectueux ou erroné ? Article et livraison remboursés. Vous changez d'avis ? Article remboursé, et nous payons le retour.",
       "escrow": "Payez à la livraison — paiement en espèces pendant le pilote"
     },
     "demo": {
@@ -190,12 +196,17 @@
       },
       "recentTitle": "Vu récemment",
       "recentView": "Voir",
-      "recentViewProduct": "Voir {name}"
+      "recentViewProduct": "Voir {name}",
+      "wholesale": {
+        "title": "Vente en gros",
+        "body": "Vous achetez pour une boutique, une école ou une entreprise ? Ouvrez un compte professionnel pour commander en gros.",
+        "cta": "Ouvrir un compte professionnel"
+      }
     },
     "sellCta": {
       "title": "Vous voulez vendre sur Convergeo ?",
-      "body": "Créez un compte vendeur, vérifiez votre identité et commencez à publier. Voyez comment ça marche.",
-      "cta": "Comment vendre"
+      "body": "Pendant la phase pilote, vendre sur Convergeo se fait sur invitation. Planifiez une visite et notre équipe viendra dans votre boutique.",
+      "cta": "Planifier une visite"
     },
     "flash": {
       "defaultTag": "⚡ Offre flash",
@@ -247,13 +258,16 @@
     },
     "trustStrip": {
       "ariaLabel": "Pourquoi acheter sur Convergeo",
-      "cod": "Paiement à la livraison",
+      "cod": "Séquestre Mobile Money · Payez en ligne en toute sécurité",
       "verified": "Vendeurs vérifiés",
       "lusaka": "Livraison à Lusaka",
-      "returns": "Retours faciles"
+      "returns": "Politique de retour"
     },
     "dealsRail": {
       "title": "Offres du jour"
+    },
+    "merchPreview": {
+      "banner": "Aperçu brouillon — les modifications de mise en avant ne sont pas visibles tant que vous ne les publiez pas dans l'admin."
     }
   },
   "pdp": {
@@ -314,31 +328,31 @@
       "heading": "Consultés récemment"
     },
     "gallery": {
-      "empty": "No images yet",
+      "empty": "Aucune image pour le moment",
       "indicator": "Image {current} sur {total}",
-      "previous": "Previous image",
-      "next": "Next image",
-      "zoomOpen": "Enlarge image",
-      "zoomClose": "Close image viewer",
-      "zoomTitle": "Product images",
-      "zoomIn": "Zoom in",
-      "zoomOut": "Fit image",
-      "rolloverZoom": "Roll over image to zoom in",
-      "tapToExpand": "Tap to expand",
-      "openLightbox": "Open full-screen image viewer",
-      "thumbAria": "Image {current} of {total}",
-      "moreImages": "{count, plural, one {# more image} other {# more images}}"
+      "previous": "Image précédente",
+      "next": "Image suivante",
+      "zoomOpen": "Agrandir l'image",
+      "zoomClose": "Fermer la visionneuse d'images",
+      "zoomTitle": "Photos du produit",
+      "zoomIn": "Zoom avant",
+      "zoomOut": "Ajuster l'image",
+      "rolloverZoom": "Survolez l'image pour zoomer",
+      "tapToExpand": "Appuyez pour agrandir",
+      "openLightbox": "Ouvrir la visionneuse plein écran",
+      "thumbAria": "Image {current} sur {total}",
+      "moreImages": "{count, plural, one {# autre image} other {# autres images}}"
     },
     "specs": {
-      "heading": "Specifications",
-      "empty": "No specifications listed",
-      "seeMore": "See more",
-      "seeLess": "See less",
+      "heading": "Caractéristiques",
+      "empty": "Aucune caractéristique indiquée",
+      "seeMore": "Voir plus",
+      "seeLess": "Voir moins",
       "groups": {
-        "features": "Features & specs",
-        "details": "Item details",
-        "measurements": "Measurements",
-        "materials": "Materials & care"
+        "features": "Fonctionnalités et caractéristiques",
+        "details": "Détails de l'article",
+        "measurements": "Dimensions",
+        "materials": "Matériaux et entretien"
       }
     },
     "buyBox": {
@@ -381,10 +395,12 @@
         "loadError": "Impossible de charger les lieux de retrait. Vérifiez votre connexion et réessayez.",
         "unavailable": "Aucun lieu de retrait n'a cet article pour le moment",
         "required": "Choisissez d'abord le lieu de retrait"
-      }
+      },
+      "ariaLabel": "Options d'achat"
     },
     "stickyAtc": {
-      "ariaLabel": "Ajout rapide au panier"
+      "ariaLabel": "Ajout rapide au panier",
+      "stockMoqSeparator": "·"
     },
     "vendor": {
       "heading": "Vendeur",
@@ -399,7 +415,8 @@
       "delivery": "Livraison disponible pour ce vendeur",
       "pickup": "Retrait disponible pour ce vendeur",
       "returns": "Retours et remboursements",
-      "escrow": "Payez à la livraison en espèces pour les commandes éligibles. Le paiement en ligne arrive bientôt."
+      "escrow": "Les paiements Mobile Money et par carte sont placés en séquestre jusqu'à votre confirmation de livraison.",
+      "returnEligibility": "Article défectueux ou erroné ? Signalez-le sous 48 heures : article et livraison remboursés. Vous changez d'avis (si le vendeur l'accepte) ? Le prix de l'article est remboursé, pas la livraison initiale, nous payons le retour et il n'y a aucuns frais de restockage."
     },
     "condition": {
       "new": "Neuf",
@@ -408,6 +425,13 @@
       "authenticity": "État et authenticité"
     },
     "leadTime": "Nécessite {days} jours de délai",
+    "support": {
+      "heading": "Besoin d'aide de Convergeo ?",
+      "body": "Appelez-nous ou écrivez sur WhatsApp — du lundi au samedi, 08h00–18h00. Fermé les dimanches et jours fériés.",
+      "phone": "Appeler l'assistance",
+      "whatsapp": "Assistance WhatsApp",
+      "whatsappPrefill": "Bonjour Convergeo — j'ai besoin d'aide avec un produit sur le site."
+    },
     "reportListing": {
       "cta": "Signaler l'annonce",
       "heading": "Signaler cette annonce",
@@ -431,6 +455,7 @@
     "variants": {
       "groupLabel": "{group} : {value}",
       "choose": "Choisir {group}",
+      "selected": "Sélectionné : {value}",
       "soldOut": "{value} (épuisé)",
       "unavailable": "{value} (indisponible avec vos autres choix)",
       "required": "Choisissez {options} pour ajouter cet article au panier",
@@ -444,23 +469,106 @@
       }
     },
     "lightbox": {
-      "open": "View image full screen",
-      "dialog": "Image viewer",
-      "close": "Close image viewer",
-      "zoomIn": "Zoom in",
-      "zoomOut": "Zoom out",
+      "open": "Afficher l'image en plein écran",
+      "dialog": "Visionneuse d'images",
+      "close": "Fermer la visionneuse d'images",
+      "zoomIn": "Zoom avant",
+      "zoomOut": "Zoom arrière",
       "imagesTab": "Images"
     },
     "sectionNav": {
-      "top": "Top",
-      "about": "About this item",
-      "specs": "Specifications",
-      "reviews": "Reviews",
-      "similar": "Similar"
+      "top": "Haut",
+      "about": "À propos de cet article",
+      "specs": "Caractéristiques",
+      "reviews": "Avis",
+      "similar": "Similaires"
     },
     "about": {
-      "seeMore": "See more",
-      "seeLess": "See less"
+      "seeMore": "Voir plus",
+      "seeLess": "Voir moins"
+    },
+    "value": {
+      "totalPay": {
+        "codSuffix": "ou en espèces à la livraison",
+        "item": "Article × {qty}",
+        "delivery": "Livraison à Lusaka (estimation)",
+        "deliveryUnknown": "Calculé au paiement",
+        "deliveryFree": "Livraison gratuite",
+        "total": "Total à payer",
+        "momo": "Payez par Mobile Money (MTN ou Airtel)",
+        "totalUnknown": "—"
+      },
+      "madeToOrderDays": "Fabriqué sur commande, prêt sous {days} jours",
+      "vendor": {
+        "verified": "Vendeur vérifié",
+        "memberSince": "Vendeur depuis {date}"
+      },
+      "rating": {
+        "starsAria": "Note moyenne {rating} sur 5",
+        "summary": "{rating} · {count, plural, one {# avis} other {# avis}}",
+        "photoReviews": "{count, plural, one {# avis avec photos} other {# avis avec photos}}"
+      },
+      "priceDrop": {
+        "heading": "Prévenez-moi si le prix baisse",
+        "presetLegend": "M'alerter lorsque le prix baisse de",
+        "presets": {
+          "any": "Toute baisse",
+          "pct10": "10 % de moins",
+          "pct20": "20 % de moins"
+        },
+        "cta": "Créer une alerte prix",
+        "subscribed": "Nous vous préviendrons dès que le prix baissera"
+      }
+    },
+    "contactVendor": {
+      "cta": "Contacter le vendeur",
+      "dialogTitle": "Poser une question sur cet article",
+      "dialogHint": "Votre message est envoyé à {vendor}. Les réponses arrivent ici. Nous ne partageons jamais votre numéro de téléphone.",
+      "messageLabel": "Votre question",
+      "messagePlaceholder": "ex. Est-ce encore disponible ? Livrez-vous à Kabulonga ?",
+      "submit": "Envoyer le message",
+      "submitting": "Envoi en cours…",
+      "cancel": "Annuler",
+      "done": "Terminé",
+      "successTitle": "Message envoyé",
+      "successBody": "Le vendeur vous répondra ici. Nous vous préviendrons dès sa réponse.",
+      "successContinued": "Votre message a été ajouté à votre conversation existante avec ce vendeur.",
+      "signInPrompt": "Connectez-vous pour écrire au vendeur à propos de cet article.",
+      "signInCta": "Se connecter pour continuer",
+      "errors": {
+        "empty": "Écrivez un message avant d'envoyer.",
+        "tooLong": "Le message est trop long.",
+        "prohibited": "Ce message ne peut pas être envoyé. Retirez le contenu interdit et réessayez.",
+        "rateLimited": "Trop de messages. Veuillez patienter et réessayer.",
+        "ownListing": "Vous ne pouvez pas vous écrire au sujet de votre propre annonce.",
+        "generic": "Impossible d'envoyer votre message. Vérifiez votre connexion et réessayez.",
+        "signInRequired": "Connectez-vous pour contacter le vendeur."
+      }
+    },
+    "requestQuote": {
+      "cta": "Demander un devis",
+      "dialogTitle": "Demander un devis personnalisé",
+      "dialogHint": "Indiquez à {vendor} ce dont vous avez besoin. Il vous enverra un tarif à ajouter à votre panier.",
+      "detailsLabel": "De quoi avez-vous besoin ?",
+      "detailsPlaceholder": "ex. Taille personnalisée, couleur, quantité, zone de livraison, délai…",
+      "submit": "Envoyer la demande",
+      "submitting": "Envoi en cours…",
+      "cancel": "Annuler",
+      "done": "Terminé",
+      "successTitle": "Demande de devis envoyée",
+      "successBody": "Le vendeur vous répondra avec un devis officiel. Nous vous préviendrons dès qu'il sera prêt.",
+      "successContinued": "Vos informations ont été ajoutées à votre demande de devis existante pour cet article.",
+      "signInPrompt": "Connectez-vous pour demander un devis à ce vendeur.",
+      "signInCta": "Se connecter pour continuer",
+      "errors": {
+        "empty": "Décrivez votre besoin avant d'envoyer.",
+        "tooLong": "La description est trop longue.",
+        "prohibited": "Cette demande ne peut pas être envoyée. Retirez le contenu interdit et réessayez.",
+        "rateLimited": "Trop de demandes. Veuillez patienter et réessayer.",
+        "ownListing": "Vous ne pouvez pas demander un devis sur votre propre annonce.",
+        "generic": "Impossible d'envoyer votre demande. Vérifiez votre connexion et réessayez.",
+        "signInRequired": "Connectez-vous pour demander un devis."
+      }
     }
   },
   "returnableBadge": {
@@ -511,7 +619,15 @@
     "conditionRefurbished": "Reconditionné",
     "conditionUsed": "Occasion",
     "usingFallbackLocation": "Distances calculées depuis le centre-ville de Lusaka jusqu'à ce que vous partagiez votre position.",
-    "lowestPriceBadge": "Prix le plus bas"
+    "lowestPriceBadge": "Prix le plus bas",
+    "sortTotal": "Total le plus bas",
+    "deliveryFeeFree": "Livraison gratuite",
+    "deliveryFeePlus": "+ {fee} de livraison",
+    "chipCod": "Paiement à la livraison",
+    "chipEscrow": "Protégé par séquestre",
+    "readyIn": "Prêt en",
+    "distanceMeters": "{value} m",
+    "distanceKilometers": "{value} km"
   },
   "reviews": {
     "heading": "Avis des clients",
@@ -561,7 +677,7 @@
   "deals": {
     "metaTitle": "Offres du jour",
     "title": "Offres du jour",
-    "subtitle": "Prix à durée limitée de vendeurs vérifiés. Payez à la livraison.",
+    "subtitle": "Prix à durée limitée de vendeurs vérifiés.",
     "endsIn": "Se termine dans {time}",
     "ended": "Terminé",
     "off": "-{percent} %",
@@ -592,12 +708,12 @@
     "failed": "Impossible d'enregistrer cette recherche. Réessayez."
   },
   "delivery": {
-    "deliveryToday": "Livraison à Lusaka aujourd'hui",
-    "deliveryTomorrow": "Livraison à Lusaka demain",
-    "deliveryDays": "Livraison à Lusaka sous {min} à {max} jours",
     "pickupToday": "Retrait aujourd'hui",
     "pickupTomorrow": "Retrait demain",
-    "pickupDays": "Retrait sous {min} à {max} jours"
+    "pickupDays": "Retrait sous {min} à {max} jours",
+    "deliveryToday": "Quitte la boutique aujourd'hui. La plupart arrivent demain",
+    "deliveryTomorrow": "Quitte la boutique demain",
+    "deliveryDays": "Livraison à Lusaka sous {min}–{max} jours"
   },
   "offers": {
     "badge": {
@@ -629,5 +745,38 @@
       "months": "dans environ {count} mois"
     },
     "badge": "Fabriqué sur commande · prêt {when}"
+  },
+  "supplies": {
+    "metaTitle": "Supplies",
+    "metaDescription": "Bulk supplies from Zambian sellers, with prices that drop as you buy more.",
+    "title": "Supplies",
+    "intro": "Buying for a shop, school or business? Order in bulk. The price per item drops as you order more.",
+    "emptyTitle": "No supplies listed yet",
+    "emptyBody": "Sellers are adding bulk supplies. Please check back soon.",
+    "unavailableTitle": "Supplies unavailable",
+    "unavailableBody": "We could not load supplies right now. Check your connection and try again.",
+    "retry": "Try again",
+    "loadMore": "Show more",
+    "back": "All supplies",
+    "breadcrumbAria": "Breadcrumb",
+    "from": "From {price} each",
+    "minOrder": "Minimum order: {count}",
+    "inStock": "In stock",
+    "outOfStock": "Out of stock",
+    "soldBy": "Sold by {vendor}",
+    "tiers": {
+      "heading": "Bulk prices",
+      "quantity": "Quantity",
+      "unitPrice": "Price each",
+      "fromQty": "{count} or more",
+      "note": "Your cart applies the price for the quantity you order."
+    },
+    "gate": {
+      "title": "A verified business account is needed to buy",
+      "bodyNone": "Supplies are sold to verified businesses. Open a business account and we will review your details.",
+      "bodyPending": "Your business account is in review. You can buy supplies once it is verified.",
+      "bodyBlocked": "Your business account is not verified, so you cannot buy supplies yet. Open it to see why.",
+      "cta": "Open business account"
+    }
   }
 }

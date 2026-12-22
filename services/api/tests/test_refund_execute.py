@@ -473,6 +473,109 @@ class TestConcurrentAndRetry:
         assert len(fake.tables["payouts"].rows) == 1
         assert fake.tables["refunds"].rows[0]["status"] == "awaiting_payout"
 
+    def test_same_key_winner_appearing_before_cap_check_is_resumed_not_rejected(self) -> None:
+        # Race: the same-key winner inserts its row AFTER our first lookup but BEFORE
+        # our cumulative-cap check, so its row (full amount) counts against the cap.
+        # We must return/resume the winner, not reject our own refund as an overrun.
+        from app.services.refunds import execute as execute_mod
+
+        fake = FakeSupabaseClient()
+        _seed_order(fake, released=False)
+        winner_id = "c0ffee00-0000-0000-0000-000000000002"
+        fake.tables["refunds"].rows.append(
+            {
+                "id": winner_id,
+                "order_id": ORDER_ID,
+                "source_key": CALLER_KEY,
+                "lane": 1,
+                "amount_ngwee": 105_000,
+                "status": "processing",
+                "breakdown": {"phase": "pre_release", "idempotency_key": CALLER_KEY},
+            }
+        )
+        service = FakeServiceClient(fake)
+        ledger = IdempotentPostTransaction()
+        real_find = execute_mod._find_existing_refund
+        calls = {"n": 0}
+
+        def stale_first_lookup(*args: Any, **kwargs: Any) -> Any:
+            calls["n"] += 1
+            return None if calls["n"] == 1 else real_find(*args, **kwargs)
+
+        with (
+            patch("app.services.refunds.execute.post_transaction", ledger),
+            patch("app.services.refunds.execute._find_existing_refund", stale_first_lookup),
+            patch(
+                "app.services.refunds.execute.decide_refund_phase_under_gate",
+                side_effect=_gate_decision_for_fake(fake),
+            ),
+            patch(
+                "app.services.refunds.execute.summarize_order_release_ledger",
+                return_value=OrderReleaseLedgerSummary(
+                    order_id=ORDER_ID,
+                    charge_received_ngwee=0,
+                    commission_captured_ngwee=0,
+                    vendor_released_ngwee=0,
+                    refund_drained_ngwee=0,
+                ),
+            ),
+        ):
+            result = execute_refund(
+                service_client=service,
+                order_id=ORDER_ID,
+                lane=1,
+                customer_momo=CUSTOMER_MOMO,
+                idempotency_key=CALLER_KEY,
+            )
+
+        assert result.created is False
+        assert result.refund_id == winner_id
+        assert len(fake.tables["payouts"].rows) == 1
+
+    def test_different_key_overrun_still_rejected_by_cap(self) -> None:
+        # The same-key shortcut must not weaken the cap: a DIFFERENT key on an order
+        # already fully refunded is still refused.
+        fake = FakeSupabaseClient()
+        _seed_order(fake, released=False)
+        fake.tables["refunds"].rows.append(
+            {
+                "id": "c0ffee00-0000-0000-0000-000000000003",
+                "order_id": ORDER_ID,
+                "source_key": "some-other-key",
+                "lane": 1,
+                "amount_ngwee": 105_000,
+                "status": "processing",
+                "breakdown": {"phase": "pre_release"},
+            }
+        )
+        service = FakeServiceClient(fake)
+        with (
+            patch("app.services.refunds.execute.post_transaction", IdempotentPostTransaction()),
+            patch(
+                "app.services.refunds.execute.decide_refund_phase_under_gate",
+                side_effect=_gate_decision_for_fake(fake),
+            ),
+            patch(
+                "app.services.refunds.execute.summarize_order_release_ledger",
+                return_value=OrderReleaseLedgerSummary(
+                    order_id=ORDER_ID,
+                    charge_received_ngwee=0,
+                    commission_captured_ngwee=0,
+                    vendor_released_ngwee=0,
+                    refund_drained_ngwee=0,
+                ),
+            ),
+            pytest.raises(AppError) as exc_info,
+        ):
+            execute_refund(
+                service_client=service,
+                order_id=ORDER_ID,
+                lane=1,
+                customer_momo=CUSTOMER_MOMO,
+                idempotency_key=CALLER_KEY,
+            )
+        assert exc_info.value.code == "refund_exceeds_paid"
+
 
 class TestProcessingResume:
     def test_resume_processing_refund_completes_ledger_and_payout(self) -> None:

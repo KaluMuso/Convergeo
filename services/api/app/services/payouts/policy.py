@@ -1,9 +1,9 @@
-"""Payout policy (King, 7 Dec 2026): K150 threshold, fee deducted from the payout.
+"""Payout policy (King, 7 Dec 2026): K300 threshold, fee deducted from the payout.
 
 All values live in ``platform_config`` (no code change to tune them). Missing or
 invalid rows fall back to the defaults below; a bad value is logged, never trusted.
 
-* ``payout_threshold_ngwee``      auto-queue a payout once released balance >= this (15000).
+* ``payout_threshold_ngwee``      auto-queue a payout once released balance >= this (30000).
 * ``payout_transfer_fee_ngwee``   Lenco transfer fee charged per payout (850 = K8.50).
 * ``payout_fee_bearer``           ``vendor`` (default: fee deducted from the payout) or
                                   ``platform`` (platform absorbs it; used for the K17.26 test).
@@ -28,7 +28,7 @@ BEARER_KEY = "payout_fee_bearer"
 AUTO_KEY = "payout_auto_enabled"
 _KEYS = (THRESHOLD_KEY, FEE_KEY, BEARER_KEY, AUTO_KEY)
 
-DEFAULT_THRESHOLD_NGWEE = 15_000
+DEFAULT_THRESHOLD_NGWEE = 30_000
 DEFAULT_FEE_NGWEE = 850
 BEARER_VENDOR = "vendor"
 BEARER_PLATFORM = "platform"

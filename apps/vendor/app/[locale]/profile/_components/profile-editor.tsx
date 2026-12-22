@@ -25,6 +25,7 @@ import { CoverUpload } from "./cover-upload";
 import { HoursEditor } from "./hours-editor";
 import { LogoUpload } from "./logo-upload";
 import { SlugField } from "./slug-field";
+import { TpinFieldCard } from "./tpin-field-card";
 
 import type { ProfilePatchPayload, VendorProfile } from "../_lib/profile-client";
 import type { BrandTheme } from "@vergeo/ui/src/brand-theme";
@@ -340,6 +341,8 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
               <p className="text-xs text-text-3">{t("profile.fields.descriptionHelp")}</p>
             </section>
 
+            {process.env.NEXT_PUBLIC_VENDOR_TAX_IDS_ENABLED === "true" ? <TpinFieldCard /> : null}
+
             <section className="space-y-2">
               <h2 className="text-sm font-semibold text-text">{t("profile.sections.contact")}</h2>
               <FormField label={t("profile.fields.whatsappLabel")}>
@@ -370,6 +373,7 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
               <h2 className="text-sm font-semibold text-text">{t("profile.sections.logo")}</h2>
               <LogoUpload
                 logoUrl={logoUrl}
+                shopName={displayName}
                 disabled={saving}
                 getToken={getToken}
                 onUploaded={setLogoUrl}

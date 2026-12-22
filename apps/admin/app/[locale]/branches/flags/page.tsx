@@ -24,7 +24,7 @@ export default async function BranchFlagsPage({ params }: PageProps) {
   setRequestLocale(locale);
   const t = await getAdminTranslator(locale, "admin.branches.flags");
   return (
-    <AdminPage title={t("title")} subtitle={t("subtitle")}>
+    <AdminPage title={t("title")} subtitle={t("subtitle")} className="min-w-0 max-w-full">
       <FlagsBoard />
     </AdminPage>
   );

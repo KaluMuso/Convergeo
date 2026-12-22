@@ -6,6 +6,11 @@ const mocks = vi.hoisted(() => ({
   flagQueries: 0,
   user: { id: "user-1" } as { id: string } | null,
   vendorId: "vendor-1" as string | null,
+  archetype: null as string | null,
+  vendorHangs: false,
+  vendorLookupColumn: null as string | null,
+  vendorLookupUserId: null as string | null,
+  vendorLookupThrows: false,
   allowlist: JSON.stringify(["vendor-1"]) as unknown,
 }));
 
@@ -29,15 +34,36 @@ vi.mock("@vergeo/auth/server-client", () => ({
       if (table === "vendors") {
         return {
           select: () => ({
-            eq: () => ({
-              maybeSingle: async () => ({ data: mocks.vendorId ? { id: mocks.vendorId } : null }),
-            }),
+            eq: (column: string, userId: string) => {
+              mocks.vendorLookupColumn = column;
+              mocks.vendorLookupUserId = userId;
+              return {
+                maybeSingle: async () => {
+                  if (mocks.vendorHangs) {
+                    return new Promise(() => {});
+                  }
+                  if (mocks.vendorLookupThrows) {
+                    throw new Error("vendor lookup failed");
+                  }
+                  return {
+                    data: mocks.vendorId
+                      ? {
+                          id: mocks.vendorId,
+                          business_archetype: mocks.archetype,
+                        }
+                      : null,
+                  };
+                },
+              };
+            },
           }),
         };
       }
       return {
         select: () => ({
-          eq: () => ({ maybeSingle: async () => ({ data: { value: mocks.allowlist } }) }),
+          eq: () => ({
+            maybeSingle: async () => ({ data: { value: mocks.allowlist } }),
+          }),
         }),
       };
     },
@@ -52,6 +78,8 @@ import {
   isIntakeRouteAccessible,
   isShopStickerRouteAccessible,
   resetCapabilityFlagCache,
+  resolveVendorBusinessType,
+  BUSINESS_TYPE_BUDGET_MS,
 } from "./route-capabilities";
 
 beforeEach(() => {
@@ -67,6 +95,11 @@ beforeEach(() => {
   ];
   mocks.user = { id: "user-1" };
   mocks.vendorId = "vendor-1";
+  mocks.archetype = null;
+  mocks.vendorHangs = false;
+  mocks.vendorLookupColumn = null;
+  mocks.vendorLookupUserId = null;
+  mocks.vendorLookupThrows = false;
   mocks.allowlist = JSON.stringify(["vendor-1"]);
 });
 
@@ -104,6 +137,38 @@ describe("route capability flags", () => {
     mocks.flagError = null;
     expect(await isClipsRouteAccessible()).toBe(true);
     expect(mocks.flagQueries).toBe(2);
+  });
+});
+
+describe("resolveVendorIdForUser (via intake route)", () => {
+  beforeEach(() => {
+    mocks.flagRows = [{ flag: "waha_vendor_intake", enabled: true }];
+    resetCapabilityFlagCache();
+  });
+
+  it("queries vendors by owner_user_id for the signed-in user", async () => {
+    await isIntakeRouteAccessible();
+    expect(mocks.vendorLookupColumn).toBe("owner_user_id");
+    expect(mocks.vendorLookupUserId).toBe("user-1");
+  });
+
+  it("opens intake when the vendor is on the allowlist", async () => {
+    expect(await isIntakeRouteAccessible()).toBe(true);
+  });
+
+  it("closes intake when the vendor is not on the allowlist", async () => {
+    mocks.vendorId = "vendor-not-listed";
+    expect(await isIntakeRouteAccessible()).toBe(false);
+  });
+
+  it("closes intake when the vendor row is missing", async () => {
+    mocks.vendorId = null;
+    expect(await isIntakeRouteAccessible()).toBe(false);
+  });
+
+  it("fails closed when the vendor lookup throws", async () => {
+    mocks.vendorLookupThrows = true;
+    expect(await isIntakeRouteAccessible()).toBe(false);
   });
 });
 
@@ -150,5 +215,48 @@ describe("shop sticker flag (shop_sticker_qr)", () => {
     mocks.flagRows = [{ flag: "shop_sticker_qr", enabled: true }];
     mocks.flagError = new Error("boom");
     expect(await isShopStickerRouteAccessible()).toBe(false);
+  });
+});
+
+describe("resolveVendorBusinessType", () => {
+  it("is null while the vendor_business_types flag is OFF, even with an archetype set", async () => {
+    mocks.archetype = "importer_wholesaler";
+    expect(await resolveVendorBusinessType()).toBeNull();
+  });
+
+  it("maps the signed-in vendor's archetype once the flag is ON", async () => {
+    mocks.flagRows = [{ flag: "vendor_business_types", enabled: true }];
+    mocks.archetype = "importer_wholesaler";
+    expect(await resolveVendorBusinessType()).toBe("wholesaler");
+    expect(mocks.vendorLookupColumn).toBe("owner_user_id");
+    expect(mocks.vendorLookupUserId).toBe("user-1");
+  });
+
+  it("is null when nobody is signed in, there is no archetype, or the lookup fails", async () => {
+    mocks.flagRows = [{ flag: "vendor_business_types", enabled: true }];
+    mocks.archetype = "market_trader";
+    mocks.user = null;
+    expect(await resolveVendorBusinessType()).toBeNull();
+
+    mocks.user = { id: "user-1" };
+    mocks.archetype = null;
+    expect(await resolveVendorBusinessType()).toBeNull();
+
+    mocks.archetype = "market_trader";
+    mocks.vendorLookupThrows = true;
+    expect(await resolveVendorBusinessType()).toBeNull();
+  });
+});
+
+describe("resolveVendorBusinessType budget", () => {
+  it("returns null instead of holding the layout when Supabase is slow", async () => {
+    vi.useFakeTimers();
+    mocks.flagRows = [{ flag: "vendor_business_types", enabled: true }];
+    mocks.archetype = "market_trader";
+    mocks.vendorHangs = true;
+    const pending = resolveVendorBusinessType();
+    await vi.advanceTimersByTimeAsync(BUSINESS_TYPE_BUDGET_MS);
+    expect(await pending).toBeNull();
+    vi.useRealTimers();
   });
 });

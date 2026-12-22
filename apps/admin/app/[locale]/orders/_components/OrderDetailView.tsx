@@ -7,8 +7,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import { payoutsEnabled } from "../../../../lib/payout-posture";
 import { useAdminPermissions } from "../../../../lib/roles-api";
+import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
 import { CopyButton } from "../../_components/CopyButton";
 import { LoadingBlock } from "../../_components/StateBlocks";
+
+const backLinkClass =
+  "inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing rounded-sm";
 
 import { type OrderDetail, ordersApi } from "./api";
 import { DeliveryCard } from "./DeliveryCard";
@@ -62,21 +66,15 @@ export function OrderDetailView({ locale, orderId }: OrderDetailViewProps) {
 
   if (error || !order) {
     return (
-      <div className="space-y-2">
-        <p role="alert" className="text-sm text-danger">
-          {error ?? t("error")}
-        </p>
-        <button
-          type="button"
-          className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm"
-          onClick={() => {
-            setLoading(true);
-            void load();
-          }}
-        >
-          {t("retry")}
-        </button>
-      </div>
+      <AdminLoadFailure
+        permissionDenied={false}
+        message={error ?? t("error")}
+        retryLabel={t("retry")}
+        onRetry={() => {
+          setLoading(true);
+          void load();
+        }}
+      />
     );
   }
 
@@ -92,12 +90,9 @@ export function OrderDetailView({ locale, orderId }: OrderDetailViewProps) {
   const payoutsOn = payoutsEnabled();
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 overflow-x-hidden" data-testid="order-detail-view">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-          href={`/${locale}/orders`}
-        >
+        <Link className={backLinkClass} href={`/${locale}/orders`}>
           {t("back")}
         </Link>
         <span className="rounded-full bg-bg-2 px-3 py-1 text-xs font-medium uppercase tracking-wide text-muted">

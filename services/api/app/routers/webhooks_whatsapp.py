@@ -147,6 +147,17 @@ def _extract_data(response: object | None) -> Any:
     return getattr(response, "data", None)
 
 
+def _dedupe_log_fields(dedupe_key: str) -> dict[str, str | None]:
+    """Loggable parts of an outbox dedupe key: the event type and the last 6 chars of the middle.
+
+    The middle segment can be an inbound WhatsApp message id, which base64-encodes a phone number.
+    """
+    parts = dedupe_key.split(":")
+    event_type = parts[0] if parts and parts[0] else None
+    middle = ":".join(parts[1:-1]) if len(parts) >= 3 else ""
+    return {"dedupe_event_type": event_type, "dedupe_entity_tail": _id_tail(middle)}
+
+
 def _find_outbox_by_message_id(client: Any, message_id: str) -> dict[str, Any] | None:
     response = (
         client.table(OUTBOX_TABLE)
@@ -231,13 +242,13 @@ def _maybe_enqueue_lifecycle_fallback(
     *,
     delivery_status: str,
 ) -> None:
-    """After a WhatsApp delivery failure webhook, queue SMS fallback if appropriate."""
+    """After a WhatsApp delivery failure webhook, queue the email fallback (SMS is parked)."""
     dedupe_key = str(row.get("dedupe_key", ""))
     event_type, entity_id = split_dedupe_key(dedupe_key)
     if not event_type or not entity_id:
         logger.warning(
             "whatsapp lifecycle fallback skipped: malformed dedupe_key",
-            extra={"dedupe_key": dedupe_key, "outbox_id": row.get("id")},
+            extra={**_dedupe_log_fields(dedupe_key), "outbox_id": row.get("id")},
         )
         return
 
@@ -295,9 +306,9 @@ def _maybe_enqueue_lifecycle_fallback(
         )
     except Exception:
         logger.warning(
-            "Failed to enqueue WhatsApp lifecycle SMS fallback",
+            "Failed to enqueue WhatsApp lifecycle fallback",
             exc_info=True,
-            extra={"outbox_id": row.get("id"), "dedupe_key": dedupe_key},
+            extra={"outbox_id": row.get("id"), **_dedupe_log_fields(dedupe_key)},
         )
 
 
@@ -388,7 +399,7 @@ def _enqueue_opt_confirmation(
             exc_info=True,
             extra={
                 "profile_id": profile_id,
-                "inbound_message_id": inbound_message_id,
+                "inbound_message_id_tail": _id_tail(inbound_message_id),
                 "kind": kind,
             },
         )
@@ -400,12 +411,21 @@ def _write_notif_prefs(
     prefs: dict[str, bool],
     *,
     opted_in: bool,
+    phone: str | None = None,
 ) -> None:
     # START is an explicit opt-in (timestamped); STOP clears the recorded opt-in.
+    # The keyword came from ``phone``, so the write only lands while that is still the number on
+    # the profile: a START sent from a number that has since been replaced cannot consent the new
+    # one (a STOP needs no protection of its own, the replacement already withdrew consent).
     opt_in_at = datetime.now(UTC).isoformat() if opted_in else None
-    client.table(PROFILES_TABLE).update({"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at}).eq(
-        "id", profile_id
-    ).execute()
+    query = (
+        client.table(PROFILES_TABLE)
+        .update({"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at})
+        .eq("id", profile_id)
+    )
+    if phone:
+        query = query.eq("phone", phone)
+    query.execute()
 
 
 def _handle_opt_keyword(
@@ -431,13 +451,19 @@ def _handle_opt_keyword(
             "whatsapp support inbound",
             extra={
                 "event": "unknown_sender",
-                "from_phone": phone,
+                "from_phone_masked": _mask_phone(phone),
                 "keyword": normalized,
             },
         )
         return True
 
-    _write_notif_prefs(client, str(profile["id"]), prefs, opted_in=kind == "start")
+    _write_notif_prefs(
+        client,
+        str(profile["id"]),
+        prefs,
+        opted_in=kind == "start",
+        phone=profile.get("phone") if isinstance(profile.get("phone"), str) else None,
+    )
     if inbound_message_id:
         _enqueue_opt_confirmation(
             client,
@@ -457,22 +483,123 @@ def _handle_opt_keyword(
     return True
 
 
+def _mask_phone(phone: str) -> str:
+    """Last 3 digits only, for logs (never the full number)."""
+    digits = "".join(ch for ch in phone if ch.isdigit())
+    return f"***{digits[-3:]}" if digits else "unknown"
+
+
+def _id_tail(value: object) -> str | None:
+    """Last 6 characters of a WhatsApp message id. A wamid base64-encodes the phone number."""
+    return value[-6:] if isinstance(value, str) and value else None
+
+
 def _log_unknown_inbound(*, phone: str, message: dict[str, Any]) -> None:
-    body: str | None = None
+    """Log that an unmatched inbound message arrived, never what it said.
+
+    The message text is customer content and can hold names, numbers or addresses, so only its
+    length is logged. The type and masked sender are enough to count and triage.
+    """
+    body_length: int | None = None
     text = message.get("text")
     if isinstance(text, dict):
         raw_body = text.get("body")
         if isinstance(raw_body, str):
-            body = raw_body[:500]
+            body_length = len(raw_body)
     logger.info(
         "whatsapp support inbound",
         extra={
             "event": "unknown_inbound",
-            "from_phone": phone,
+            "from_phone_masked": _mask_phone(phone),
             "message_type": message.get("type"),
-            "body": body,
-            "message_id": message.get("id"),
+            "body_length": body_length,
+            "message_id_tail": _id_tail(message.get("id")),
         },
+    )
+
+
+_LOG_UNSAFE = re.compile(r"[^A-Za-z0-9 .,:;_()'/-]")
+_TAIL_UNSAFE = re.compile(r"[^A-Za-z0-9=+/_-]")
+# 7+ digits even when split by spaces or punctuation (a phone number typed any way).
+_DIGIT_RUN = re.compile(r"\d(?:[ .,:;_()'/-]*\d){6,}")
+_WAMID = re.compile(r"(?i)wamid\S*")
+
+
+def _log_safe(value: str, limit: int) -> str:
+    """Make Meta-supplied text safe to put in a log line.
+
+    A full message id is replaced first, then anything outside a plain-text allowlist is
+    dropped (no newlines, quotes, braces, ``=`` or control characters, so a title cannot forge
+    a second log line or extra key=value pairs), then any run of 7+ digits is masked even when
+    separated by spaces or punctuation (a phone number), and only then is it truncated.
+    """
+    cleaned = _WAMID.sub("id", value)
+    cleaned = _LOG_UNSAFE.sub(" ", cleaned)
+    cleaned = " ".join(cleaned.split())
+    cleaned = _DIGIT_RUN.sub("#", cleaned)
+    return cleaned[:limit]
+
+
+def _status_error_summary(item: dict[str, Any]) -> list[dict[str, Any]]:
+    """Meta error code + title for a status callback, safe to log.
+
+    Only the numeric code and the short title. Never recipient_id, the free-text message
+    or error_data.details (those can echo a phone number), and never any token.
+    """
+    errors = item.get("errors")
+    if not isinstance(errors, list):
+        return []
+    summary: list[dict[str, Any]] = []
+    for err in errors[:5]:
+        if not isinstance(err, dict):
+            continue
+        code = err.get("code")
+        title = err.get("title")
+        summary.append(
+            {
+                "code": code
+                if isinstance(code, int) and not isinstance(code, bool) and 0 <= code <= 9_999_999
+                else None,
+                "title": _log_safe(title, 120) if isinstance(title, str) else None,
+            }
+        )
+    return summary
+
+
+def _status_meta_timestamp(item: dict[str, Any]) -> int | None:
+    """Meta's own time for this status event (unix seconds), or None when absent."""
+    raw = item.get("timestamp")
+    try:
+        value = int(raw) if isinstance(raw, (str, int)) and not isinstance(raw, bool) else None
+    except ValueError:
+        return None
+    return value if value is not None and 0 < value <= 9_999_999_999 else None
+
+
+def _status_pricing_category(item: dict[str, Any]) -> str | None:
+    pricing = item.get("pricing")
+    if not isinstance(pricing, dict):
+        return None
+    category = pricing.get("category")
+    return _log_safe(category, 32).replace(" ", "_") if isinstance(category, str) else None
+
+
+def _unmatched_status_message(item: dict[str, Any], *, message_id: str, status: str) -> str:
+    """One-line, formatter-proof text for a status that matches no outbox row.
+
+    JsonFormatter prints only a fixed list of ``extra`` fields, so everything an operator
+    needs has to be in the message text itself. Only the 6-character id tail, Meta's own
+    status time, the pricing category and the numeric error code and short title go in. Never
+    the full message id (it encodes the phone number), recipient_id, error text or details.
+    """
+    errors = _status_error_summary(item)
+    rendered_errors = ",".join(f"{e['code']}:{e['title']}" for e in errors) or "none"
+    return (
+        "whatsapp status for unknown outbox message "
+        f"status={_log_safe(status.strip().lower(), 24).replace(' ', '_')} "
+        f"id_tail={_TAIL_UNSAFE.sub('_', _id_tail(message_id) or '')} "
+        f"meta_ts={_status_meta_timestamp(item)} category={_status_pricing_category(item)} "
+        f"meta_errors={rendered_errors}"
     )
 
 
@@ -487,8 +614,14 @@ def _process_statuses(client: Any, statuses: list[Any]) -> None:
         row = _find_outbox_by_message_id(client, message_id)
         if row is None:
             logger.warning(
-                "whatsapp status for unknown outbox message",
-                extra={"whatsapp_message_id": message_id, "status": status},
+                _unmatched_status_message(item, message_id=message_id, status=status),
+                extra={
+                    # A wamid base64-encodes the recipient number: keep only a short tail.
+                    "whatsapp_message_id_tail": _id_tail(message_id),
+                    "status": _log_safe(status.strip().lower(), 24).replace(" ", "_"),
+                    "meta_errors": _status_error_summary(item),
+                    "meta_timestamp": _status_meta_timestamp(item),
+                },
             )
             continue
         updated = _apply_status_update(client, row, status)

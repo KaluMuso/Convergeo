@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal, Protocol
 
 from app.schemas.base import StrictModel
 from app.services.search.embedding_client import format_vector_for_rpc
+from app.services.search.listing_fold import fold_listed_products
 
 PriceBucket = Literal["under_50k", "50k_200k", "200k_500k", "over_500k"]
 
@@ -13,6 +14,7 @@ _PRODUCT_ENTITY_KINDS = frozenset({"product", "listing"})
 
 class FacetHit(Protocol):
     entity_kind: str
+    entity_id: str
     category_path: str | None
     price_min_ngwee: int | None
     price_max_ngwee: int | None
@@ -125,8 +127,12 @@ def compute_search_facets[T: FacetHit](
     category_path: str | None = None,
     price_min_ngwee: int | None = None,
     price_max_ngwee: int | None = None,
+    listing_products: Mapping[str, str] | None = None,
 ) -> SearchFacets:
-    """Disjunctive facet counts from the RRF hit pool (top ~300 matches)."""
+    """Disjunctive facet counts from the RRF hit pool (top ~300 matches).
+
+    A product and its listing count once, folded after each dimension's filter.
+    """
     category_counts: dict[str, int] = {}
     price_counts: dict[str, int] = {
         "under_50k": 0,
@@ -135,20 +141,20 @@ def compute_search_facets[T: FacetHit](
         "over_500k": 0,
     }
 
-    for hit in hits:
-        if hit.entity_kind in _PRODUCT_ENTITY_KINDS and not _matches_price(
-            hit,
-            price_min_ngwee=price_min_ngwee,
-            price_max_ngwee=price_max_ngwee,
-        ):
-            continue
+    folds = listing_products or {}
+    priced = [
+        hit
+        for hit in hits
+        if hit.entity_kind not in _PRODUCT_ENTITY_KINDS
+        or _matches_price(hit, price_min_ngwee=price_min_ngwee, price_max_ngwee=price_max_ngwee)
+    ]
+    for hit in fold_listed_products(priced, folds):
         path = hit.category_path
         if path:
             category_counts[path] = category_counts.get(path, 0) + 1
 
-    for hit in _product_hits(hits):
-        if not _matches_category(hit, category_path):
-            continue
+    in_category = [hit for hit in hits if _matches_category(hit, category_path)]
+    for hit in _product_hits(fold_listed_products(in_category, folds)):
         # Unknown prices are not free offers and cannot populate a numeric bucket.
         if hit.price_min_ngwee is None:
             continue

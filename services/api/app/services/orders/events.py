@@ -10,6 +10,7 @@ from app.services.notifications.events import (
     Audience,
     emit_event,
 )
+from app.services.orders.email_context import build_order_email_context
 
 # Money fields (integer ngwee) copied into the notification payload when present.
 _MONEY_KEYS: tuple[str, ...] = (
@@ -17,6 +18,11 @@ _MONEY_KEYS: tuple[str, ...] = (
     "amount_ngwee",
     "delivery_fee_ngwee",
 )
+
+
+def _short_reference(order_id: str) -> str:
+    """Short order number customers see (``2D9521A0``); never the full UUID."""
+    return order_id.replace("-", "")[:8].upper()
 
 
 def _single_row(response: Any) -> dict[str, Any] | None:
@@ -86,12 +92,15 @@ def emit_order_lifecycle(
 
     payload: dict[str, Any] = {
         "order_id": order_id,
-        "order_reference": str(order_row.get("reference") or order_row.get("id") or ""),
+        "order_reference": str(order_row.get("reference") or _short_reference(order_id)),
     }
     for key in _MONEY_KEYS:
         value = order_row.get(key)
         if isinstance(value, int):
             payload[key] = value
+    if mapping.audience is Audience.CUSTOMER:
+        # Items, photo, address label and links for rich emails; {} on any failure.
+        payload.update(build_order_email_context(client, order_id))
     if extra:
         payload.update(extra)
 

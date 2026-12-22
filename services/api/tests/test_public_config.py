@@ -195,7 +195,19 @@ class FakePlatformConfigClient:
                 state["key"] = value
                 return query
 
+            def in_(column: str, keys: list[str]) -> MagicMock:
+                assert column == "key"
+                state["in_keys"] = keys
+                return query
+
             def execute() -> MagicMock:
+                if "in_keys" in state:
+                    rows = [
+                        {"key": key, "value": values[key]}
+                        for key in state["in_keys"]
+                        if key in values
+                    ]
+                    return MagicMock(data=rows)
                 key = state["key"]
                 if key in values:
                     return MagicMock(data={"value": values[key]})
@@ -203,6 +215,7 @@ class FakePlatformConfigClient:
 
             query.select.return_value = query
             query.eq.side_effect = eq
+            query.in_.side_effect = in_
             query.maybe_single.return_value = query
             query.execute.side_effect = execute
             return query
@@ -212,6 +225,9 @@ class FakePlatformConfigClient:
 
 
 def _storefront_client(monkeypatch: pytest.MonkeyPatch, values: dict[str, Any]) -> TestClient:
+    from app.services.pilot_limits import clear_pilot_limits_cache
+
+    clear_pilot_limits_cache()
     monkeypatch.setattr(
         "app.deps.get_supabase_service_client",
         lambda: FakePlatformConfigClient(values),
@@ -243,8 +259,21 @@ def test_storefront_config_returns_platform_config_values(
         "birthday_greetings_enabled": False,
         "services_live": False,
         "events_live": False,
+        "pilot_max_order_ngwee": None,
+        "product_questions_enabled": False,
     }
     assert "s-maxage" in response.headers.get("cache-control", "")
+
+
+def test_storefront_config_exposes_pilot_order_cap_when_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _storefront_client(
+        monkeypatch,
+        {"pilot_max_order_ngwee": 100_000},
+    )
+    body = client.get("/public/config/storefront").json()
+    assert body["pilot_max_order_ngwee"] == 100_000
 
 
 def test_storefront_config_defaults_match_server_enforcement(
@@ -259,6 +288,7 @@ def test_storefront_config_defaults_match_server_enforcement(
     assert body["free_delivery_threshold_ngwee"] == 0
     assert body["auto_free_delivery_threshold_ngwee"] == DEFAULT_AUTO_FREE_THRESHOLD_NGWEE
     assert body["low_stock_threshold"] == _DEFAULT_LOW_STOCK_THRESHOLD
+    assert body["pilot_max_order_ngwee"] is None
 
 
 def test_storefront_config_ignores_malformed_values(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -276,4 +306,6 @@ def test_storefront_config_ignores_malformed_values(monkeypatch: pytest.MonkeyPa
         "birthday_greetings_enabled": False,
         "services_live": False,
         "events_live": False,
+        "pilot_max_order_ngwee": None,
+        "product_questions_enabled": False,
     }

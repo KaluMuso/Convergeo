@@ -94,6 +94,14 @@ def _mock_service(
     return service
 
 
+@pytest.fixture(autouse=True)
+def _no_open_cod_order(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests use mocked clients; the open-COD read has its own tests."""
+    monkeypatch.setattr(
+        "app.routers.checkout_payment.enforce_one_open_cod_order", lambda *a, **k: None
+    )
+
+
 def _client_with_service(service: MagicMock) -> TestClient:
     app = create_app()
     app.dependency_overrides[get_current_user] = _current_user
@@ -687,7 +695,12 @@ class TestUnifiedCheckoutTicketsAreNeverCod:
         assert payload["cod_eligible"] is False
         assert "cod" not in payload["available_methods"]
 
-    def test_cod_is_refused_for_a_checkout_with_tickets(self) -> None:
+    def test_cod_is_refused_for_a_checkout_with_tickets(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            "app.routers.checkout_payment.require_events_live_for_group", lambda _s, _g: None
+        )
         session_id = str(uuid.uuid4())
         client = _client_with_service(
             _with_ticket_holds(
@@ -724,3 +737,69 @@ def test_cart_ticket_routes_require_sign_in() -> None:
     }
     assert client.post("/cart/tickets", json=body).status_code == 401
     assert client.delete(f"/cart/tickets/{uuid.uuid4()}").status_code == 401
+
+
+class TestOneOpenCodOrder:
+    def _post(self, method: str, monkeypatch: pytest.MonkeyPatch, *, blocked: bool):  # type: ignore[no-untyped-def]
+        calls: list[str] = []
+
+        def check(client: Any, *, customer_id: str, checkout_group_id: str) -> None:
+            calls.append(method)
+            if blocked:
+                raise AppError(
+                    code="checkout.cod_open_order_limit",
+                    message="open cod order",
+                    http_status=422,
+                    details={"message_key": "checkout.payment.codOpenOrderLimit"},
+                )
+
+        monkeypatch.setattr("app.routers.checkout_payment.enforce_one_open_cod_order", check)
+        session_id = str(uuid.uuid4())
+        client = _client_with_service(
+            _mock_service(
+                session_id=session_id,
+                subtotal=10_000,
+                delivery_fee=0,
+                total=10_000,
+                phone_confirmed=True,
+            )
+        )
+        body = {"session_id": session_id, "method": method}
+        if method == "momo":
+            body.update({"rail": "mtn", "payer_number": "+260961234567"})
+        response = client.post(
+            "/checkout/steps/payment",
+            json=body,
+            headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        )
+        return response, calls
+
+    def test_cod_refused_early_when_an_open_cod_order_exists(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        response, calls = self._post("cod", monkeypatch, blocked=True)
+        assert response.status_code == 422, response.text
+        assert response.json()["error"]["code"] == "checkout.cod_open_order_limit"
+        assert calls == ["cod"]
+
+    def test_mobile_money_is_not_checked(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        response, calls = self._post("momo", monkeypatch, blocked=True)
+        assert response.status_code == 200, response.text
+        assert calls == []
+
+
+class TestTicketCheckoutNeedsEventsLive:
+    def test_payment_step_is_refused_while_events_are_off(self) -> None:
+        session_id = str(uuid.uuid4())
+        client = _client_with_service(
+            _with_ticket_holds(
+                _mock_service(session_id=session_id, subtotal=10_000, delivery_fee=0, total=10_000)
+            )
+        )
+        response = client.post(
+            "/checkout/steps/payment",
+            json={"session_id": session_id, "method": "cod"},
+            headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        )
+        assert response.status_code == 403, response.text
+        assert response.json()["error"]["code"] == "pilot.coming_soon"

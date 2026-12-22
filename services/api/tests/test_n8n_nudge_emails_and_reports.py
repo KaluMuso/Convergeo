@@ -135,7 +135,12 @@ def test_ops_digest_has_counts_only(monkeypatch: pytest.MonkeyPatch) -> None:
     out = reports.build_ops_digest(_Client({"orders": [{"id": "1"}]}))
     assert out["gmv_ngwee"] == 100
     assert out["last_24h"]["orders_created"] == 1
-    assert set(out["totals"]) == {"active_vendors", "active_listings", "pending_notifications"}
+    assert set(out["totals"]) == {
+        "active_vendors",
+        "active_listings",
+        "pending_notifications",
+        "delivery_unknown_notifications",
+    }
 
 
 def test_funnel_abandon_sweep_only_looks_back_48_hours(monkeypatch: pytest.MonkeyPatch) -> None:

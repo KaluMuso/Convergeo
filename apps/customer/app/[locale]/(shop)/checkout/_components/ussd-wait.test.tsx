@@ -111,6 +111,7 @@ const pendingMessages = checkoutMessages.checkout.pending;
 
 const pendingLabels: PendingLabels = {
   pageTitle: pendingMessages.pageTitle,
+  neutralTitle: pendingMessages.neutralTitle,
   loading: pendingMessages.loading,
   error: pendingMessages.error,
   pollAria: pendingMessages.pollAria,
@@ -311,6 +312,18 @@ describe("PendingPaymentShell — provider success commits payment-confirming be
     // UX pass 4: COD stays on its confirmation (no auto-redirect) so the buyer
     // can read the order number and next steps.
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("a cash order never shows the pay-on-your-phone title, even while loading", async () => {
+    renderPendingShell(statusPayload({ status: "pending", cod: true }));
+    // Loading state: neutral heading, not the phone-payment one.
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      pendingMessages.neutralTitle,
+    );
+    expect(screen.queryByText(pendingMessages.pageTitle)).toBeNull();
+    await screen.findByTestId("payment-cod");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(pendingMessages.codTitle);
+    expect(screen.queryByText(pendingMessages.pageTitle)).toBeNull();
   });
 
   it("COD confirmation shows the order number, amount due and what happens next", async () => {

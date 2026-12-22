@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { Skeleton } from "@vergeo/ui/src/skeleton";
 import { orderStatusTone, StatusChip } from "@vergeo/ui/src/status-chip";
@@ -156,7 +156,6 @@ export function OrderSearch({ locale }: OrderSearchProps) {
     !applied.phone.trim() &&
     !applied.vendor.trim() &&
     !applied.status.trim();
-  const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
   const customerLabel = (item: OrderSearchItem) =>
     item.customer_display_name || item.customer_phone || t("unknownCustomer");
 
@@ -291,7 +290,7 @@ export function OrderSearch({ locale }: OrderSearchProps) {
                   </p>
                   <p className="text-xs text-muted">
                     {formatK(item.total_ngwee ?? 0)} ·{" "}
-                    {dateFormat.format(new Date(item.created_at))}
+                    {formatLusakaDateTime(new Date(item.created_at), locale)}
                   </p>
                 </div>
                 <StatusChip
@@ -353,7 +352,7 @@ export function OrderSearch({ locale }: OrderSearchProps) {
                     {formatK(item.total_ngwee ?? 0)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 text-muted">
-                    {dateFormat.format(new Date(item.created_at))}
+                    {formatLusakaDateTime(new Date(item.created_at), locale)}
                   </td>
                   <td className="px-3 py-3 text-right">
                     <button

@@ -173,6 +173,30 @@ describe("SearchInput autocomplete", () => {
   });
 });
 
+describe("ResultsTabs closed verticals", () => {
+  it("leaves out the Services and Events tabs when they are hidden", () => {
+    render(
+      <ResultsTabs
+        locale="en"
+        query="phone"
+        activeKind="all"
+        page={1}
+        response={sampleResponse}
+        tabCounts={{ all: 3, products: 2, services: 0, events: 0, vendors: 1 }}
+        hiddenKinds={["services", "events"]}
+        labels={resultsTabsLabels}
+        apiBaseUrl="https://api.example.test"
+      />,
+    );
+
+    expect(screen.getByTestId("search-tab-all")).toHaveTextContent("All (3)");
+    expect(screen.getByTestId("search-tab-products")).toBeInTheDocument();
+    expect(screen.getByTestId("search-tab-vendors")).toBeInTheDocument();
+    expect(screen.queryByTestId("search-tab-services")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("search-tab-events")).not.toBeInTheDocument();
+  });
+});
+
 describe("ResultsTabs tab counts", () => {
   it("renders tab labels with counts", () => {
     render(

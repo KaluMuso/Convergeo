@@ -4,6 +4,8 @@ const probe = vi.hoisted(() => ({ hang: true }));
 vi.mock("./api-route-probe", () => ({
   // Hangs by default: a slow API must not hold up the page.
   probeApiRoute: () => (probe.hang ? new Promise<boolean>(() => undefined) : Promise.resolve(true)),
+  // services_live on, events_live off: Services shows, Events stays hidden (#1605).
+  readStorefrontFlag: async (flag: string) => flag === "services_live",
 }));
 vi.mock("./route-capabilities", () => ({
   isClipsRouteAccessible: async () => true,
@@ -35,6 +37,9 @@ describe("resolveVendorNavCapabilities budget", () => {
     // Optional entries fail closed.
     expect(caps.rfq).toBe(false);
     expect(caps.clips).toBe(false);
+    // Pilot gate: services and events stay hidden until their flags are on (#1605).
+    expect(caps.services).toBe(false);
+    expect(caps.events).toBe(false);
   });
 
   it("reuses the last resolved nav when a later probe is slow, except per-vendor intake", async () => {
@@ -42,6 +47,8 @@ describe("resolveVendorNavCapabilities budget", () => {
     const first = await resolveVendorNavCapabilities();
     expect(first.rfq).toBe(true);
     expect(first.intake).toBe(true);
+    expect(first.services).toBe(true);
+    expect(first.events).toBe(false);
 
     probe.hang = true;
     vi.useFakeTimers();

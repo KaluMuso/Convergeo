@@ -152,14 +152,14 @@ test("each required sample gets a fresh browser; all runtime errors remain block
         ? { runtimeError: { code: "NO_NAVSTART" } }
         : {},
     async ({ reports, manifest, directory, launchedPorts, killedPorts, diagnostics }) => {
-      assert.equal(reports.length, 15);
-      assert.equal(manifest.length, 15);
+      assert.equal(reports.length, 18);
+      assert.equal(manifest.length, 18);
       assert.deepEqual(
         manifest.map(({ url, run }) => [url, run]),
         config.ci.collect.url.flatMap((url) => [0, 1, 2].map((run) => [url, run])),
       );
       assert.equal(manifest.filter((entry) => entry.runtimeError === "NO_NAVSTART").length, 2);
-      assert.equal(launchedPorts.length, 15);
+      assert.equal(launchedPorts.length, 18);
       assert.deepEqual(killedPorts, launchedPorts);
       assert.equal(diagnostics.length, 2);
       assert(diagnostics.every((line) => line.includes("NO_NAVSTART")));
@@ -484,9 +484,9 @@ test("low performance scores never trigger a retry", async () => {
           }
         : {},
     async ({ reports, manifest, launchedPorts, killedPorts }) => {
-      assert.equal(reports.length, 15);
-      assert.equal(manifest.length, 15);
-      assert.equal(launchedPorts.length, 15);
+      assert.equal(reports.length, 18);
+      assert.equal(manifest.length, 18);
+      assert.equal(launchedPorts.length, 18);
       assert.deepEqual(killedPorts, launchedPorts);
       assert.equal(assertReports(config, reports).passed, false);
     },
