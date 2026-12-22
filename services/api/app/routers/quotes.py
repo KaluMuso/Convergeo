@@ -600,9 +600,7 @@ def list_job_quotes(
     quote_rows = _rows(quotes_response)
 
     if is_owner:
-        visible_rows = [
-            row for row in quote_rows if _quote_is_compare_visible(row, now=read_now)
-        ]
+        visible_rows = [row for row in quote_rows if _quote_is_compare_visible(row, now=read_now)]
         items = _enrich_quotes_for_compare(client, visible_rows, now=read_now)
         return JobQuotesResponse(job_id=job_id, view="customer_compare", items=items)
 
