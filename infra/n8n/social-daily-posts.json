@@ -16,10 +16,7 @@
       "name": "Daily 18:00 Lusaka",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.3,
-      "position": [
-        0,
-        300
-      ]
+      "position": [0, 300]
     },
     {
       "parameters": {},
@@ -27,10 +24,7 @@
       "name": "Manual dry run",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [
-        0,
-        500
-      ]
+      "position": [0, 500]
     },
     {
       "parameters": {
@@ -42,10 +36,7 @@
       "name": "Load Recently Posted IDs",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        240,
-        300
-      ]
+      "position": [240, 300]
     },
     {
       "parameters": {
@@ -75,10 +66,7 @@
       "name": "Fetch 3 Real In-Stock Listings",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        480,
-        300
-      ],
+      "position": [480, 300],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -95,10 +83,7 @@
       "name": "One Item Per Listing",
       "type": "n8n-nodes-base.splitOut",
       "typeVersion": 1,
-      "position": [
-        720,
-        300
-      ]
+      "position": [720, 300]
     },
     {
       "parameters": {
@@ -110,10 +95,7 @@
       "name": "Build Caption Requests",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        960,
-        300
-      ]
+      "position": [960, 300]
     },
     {
       "parameters": {
@@ -133,10 +115,7 @@
       "name": "Kimi Writes Caption Hook",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        1200,
-        300
-      ],
+      "position": [1200, 300],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -155,10 +134,7 @@
       "name": "Assemble Captions With Real Prices",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1440,
-        300
-      ]
+      "position": [1440, 300]
     },
     {
       "parameters": {
@@ -170,10 +146,7 @@
       "name": "Build Preview Email",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1680,
-        300
-      ]
+      "position": [1680, 300]
     },
     {
       "parameters": {
@@ -193,10 +166,7 @@
       "name": "Email Preview To King Only",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        1920,
-        300
-      ],
+      "position": [1920, 300],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -241,10 +211,7 @@
       "name": "Wait For King Approval",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [
-        2160,
-        300
-      ]
+      "position": [2160, 300]
     },
     {
       "parameters": {
@@ -272,10 +239,7 @@
       "name": "Approved?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [
-        2400,
-        300
-      ]
+      "position": [2400, 300]
     },
     {
       "parameters": {
@@ -287,10 +251,7 @@
       "name": "Expand Approved Posts",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        2640,
-        200
-      ]
+      "position": [2640, 200]
     },
     {
       "parameters": {
@@ -316,10 +277,7 @@
       "name": "Get Page Access Token",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        2880,
-        200
-      ],
+      "position": [2880, 200],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -344,10 +302,7 @@
       "name": "Post Photo To Facebook Page",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        3120,
-        200
-      ],
+      "position": [3120, 200],
       "onError": "continueRegularOutput"
     },
     {
@@ -368,10 +323,7 @@
       "name": "Create Instagram Media Container",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        3360,
-        200
-      ],
+      "position": [3360, 200],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -390,10 +342,7 @@
       "name": "Wait 15s For Instagram",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [
-        3600,
-        200
-      ]
+      "position": [3600, 200]
     },
     {
       "parameters": {
@@ -413,10 +362,7 @@
       "name": "Publish Instagram Post",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        3840,
-        200
-      ],
+      "position": [3840, 200],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -435,10 +381,7 @@
       "name": "Record Posted And Build Summary",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        4080,
-        200
-      ]
+      "position": [4080, 200]
     },
     {
       "parameters": {
@@ -458,10 +401,7 @@
       "name": "Email Summary And Channel Text To King",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        4320,
-        200
-      ],
+      "position": [4320, 200],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -480,10 +420,7 @@
       "name": "Notes",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        -50,
-        250
-      ]
+      "position": [-50, 250]
     },
     {
       "parameters": {
@@ -521,10 +458,7 @@
       "name": "WAHA Channel Enabled?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.3,
-      "position": [
-        4560,
-        200
-      ]
+      "position": [4560, 200]
     },
     {
       "parameters": {
@@ -536,10 +470,7 @@
       "name": "Pick Max 2 Channel Posts Per Day",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        4800,
-        100
-      ]
+      "position": [4800, 100]
     },
     {
       "parameters": {
@@ -565,10 +496,7 @@
       "name": "Post To WhatsApp Channel (WAHA)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        5040,
-        100
-      ],
+      "position": [5040, 100],
       "onError": "continueRegularOutput",
       "credentials": {
         "httpHeaderAuth": {
