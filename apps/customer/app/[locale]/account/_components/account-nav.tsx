@@ -35,6 +35,11 @@ type AccountNavProps = {
   showRewards?: boolean;
   showSaved?: boolean;
   showBusiness?: boolean;
+  /** Off while `events_live` is off. */
+  showTickets?: boolean;
+  /** Off while `services_live` is off. Jobs and product quotes share that flag. */
+  showJobs?: boolean;
+  showQuotes?: boolean;
 };
 
 type NavItem = {
@@ -91,6 +96,9 @@ export function AccountNav({
   showRewards = false,
   showSaved = true,
   showBusiness = true,
+  showTickets = false,
+  showJobs = false,
+  showQuotes = false,
 }: AccountNavProps) {
   const pathname = usePathname() ?? `/${locale}/account`;
   const fromReturns = useSearchParams()?.get("from") === "returns";
@@ -295,6 +303,15 @@ export function AccountNav({
               return null;
             }
             if (item.key === "people" && (!showPeople || !labels.people)) {
+              return null;
+            }
+            if (item.key === "tickets" && !showTickets) {
+              return null;
+            }
+            if (item.key === "jobs" && !showJobs) {
+              return null;
+            }
+            if (item.key === "quotes" && !showQuotes) {
               return null;
             }
             const href = item.href(locale);

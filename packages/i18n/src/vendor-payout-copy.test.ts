@@ -123,10 +123,7 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
     };
     const vendor = read("vendor");
     const marketing = read("marketing");
-    const withFee = [
-      at(vendor, "payouts/feeNote"),
-      at(vendor, "requests/home/payoutsPilot/body"),
-    ];
+    const withFee = [at(vendor, "payouts/feeNote"), at(vendor, "requests/home/payoutsPilot/body")];
     const withThreshold = [
       ...withFee,
       at(vendor, "payouts/balances/ledgerNote"),
