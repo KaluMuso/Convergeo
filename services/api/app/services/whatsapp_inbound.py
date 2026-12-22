@@ -14,7 +14,7 @@ import logging
 import os
 import re
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 INBOUND_FLAG = "whatsapp_inbound"
 INBOUND_TABLE = "whatsapp_inbound_messages"
 MAX_BODY_CHARS = 2000
+RETENTION_DAYS = 90
 _FALLBACK_LOCALE = "en"
 
 _ORDER_STATUS_RE = re.compile(
@@ -231,3 +232,34 @@ def handle_inbound_message(
         client, wa_id, {"status": "auto_replied", "auto_replied_at": datetime.now(UTC).isoformat()}
     )
     return "auto_replied"
+
+
+def purge_old_inbound_messages(
+    client: Any,
+    *,
+    now: datetime | None = None,
+    retention_days: int = RETENTION_DAYS,
+) -> int:
+    """Delete inbound messages received more than ``retention_days`` ago; returns the count.
+
+    Message text and phone numbers are customer data, so they are not kept forever. Run
+    daily by an n8n schedule through ``POST /internal/privacy/whatsapp-inbound-purge-tick``.
+    """
+    cutoff = (now or datetime.now(UTC)) - timedelta(days=retention_days)
+    response = client.table(INBOUND_TABLE).delete().lt("received_at", cutoff.isoformat()).execute()
+    rows = getattr(response, "data", None)
+    return len(rows) if isinstance(rows, list) else 0
+
+
+def erase_inbound_for_account(client: Any, *, profile_id: str, phone: str | None) -> None:
+    """On account deletion: clear message text and phone numbers, keep the row for counts.
+
+    Matches rows linked to the profile and rows stored only by phone digits (a message from
+    a number that was not yet linked). The unique ``wa_message_id`` stays so a Meta retry of
+    the same message is still seen as a duplicate and not stored again.
+    """
+    cleared = {"body": None, "from_phone": ""}
+    client.table(INBOUND_TABLE).update(cleared).eq("profile_id", profile_id).execute()
+    digits = re.sub(r"\D", "", phone or "")
+    if digits:
+        client.table(INBOUND_TABLE).update(cleared).eq("from_phone", digits).execute()

@@ -109,6 +109,29 @@ def _sample_store(user_id: str) -> dict[str, list[dict[str, Any]]]:
                 "deleted_at": None,
             }
         ],
+        "whatsapp_inbound_messages": [
+            {
+                "id": "wm-1",
+                "wa_message_id": "wamid.A",
+                "profile_id": user_id,
+                "from_phone": "260971234567",
+                "body": "where is my order",
+            },
+            {
+                "id": "wm-2",
+                "wa_message_id": "wamid.B",
+                "profile_id": None,
+                "from_phone": "260971234567",
+                "body": "hello from before my number was linked",
+            },
+            {
+                "id": "wm-3",
+                "wa_message_id": "wamid.C",
+                "profile_id": "someone-else",
+                "from_phone": "260979999999",
+                "body": "not mine",
+            },
+        ],
         "addresses": [
             {
                 "id": "addr-1",
@@ -264,6 +287,13 @@ def test_deletion_cascade_per_table(
     assert response.json()["status"] == "deleted"
 
     assert store["addresses"] == []
+
+    inbound = {row["wa_message_id"]: row for row in store["whatsapp_inbound_messages"]}
+    for mine in ("wamid.A", "wamid.B"):
+        assert inbound[mine]["body"] is None
+        assert inbound[mine]["from_phone"] == ""
+    assert inbound["wamid.C"]["body"] == "not mine"
+    assert inbound["wamid.C"]["from_phone"] == "260979999999"
 
     profile = store["profiles"][0]
     assert profile["display_name"] == "Deleted User"
