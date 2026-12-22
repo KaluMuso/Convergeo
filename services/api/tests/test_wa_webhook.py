@@ -919,3 +919,13 @@ def test_failed_vendor_message_respects_vendor_sms_preference(
     _post_failed_status(webhook_client)
 
     assert not [row for row in store.outbox.values() if row["channel"] == "sms"]
+
+
+def test_dedupe_log_fields_never_hold_a_full_message_id() -> None:
+    from app.routers.webhooks_whatsapp import _dedupe_log_fields
+
+    wamid = "wamid.HBgMMjYwOTcxNzE1MjcwFQIAEhggQUJDREVGMTIzNDU2"
+    fields = _dedupe_log_fields(f"opt_confirmation:{wamid}:whatsapp")
+    assert fields == {"dedupe_event_type": "opt_confirmation", "dedupe_entity_tail": wamid[-6:]}
+    assert wamid not in str(fields)
+    assert _dedupe_log_fields("bad") == {"dedupe_event_type": "bad", "dedupe_entity_tail": None}
