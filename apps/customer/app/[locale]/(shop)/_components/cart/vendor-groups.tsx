@@ -511,6 +511,28 @@ function CartPageBody({
       delete root.dataset.cartSummary;
     };
   }, [hasSummary, cart]);
+  // While the full order summary is on screen the round Ask button would sit on top of its
+  // right-aligned amounts, so hide the button then (data-cart-summary-view, see globals.css).
+  const orderSummaryRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = orderSummaryRef.current;
+    if (!hasSummary || !el || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const root = document.documentElement;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        root.dataset.cartSummaryView = "on";
+      } else {
+        delete root.dataset.cartSummaryView;
+      }
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      delete root.dataset.cartSummaryView;
+    };
+  }, [hasSummary]);
   const { refresh, updateQty, removeItem, removeUnavailableItems, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [removingUnavailable, setRemovingUnavailable] = useState(false);
@@ -846,6 +868,7 @@ function CartPageBody({
 
       {cart ? (
         <aside
+          ref={orderSummaryRef}
           className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-1 lg:sticky lg:top-20"
           data-testid="cart-order-summary"
           style={{ borderRadius: "var(--r)" }}

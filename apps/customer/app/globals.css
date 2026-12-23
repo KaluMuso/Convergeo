@@ -272,6 +272,12 @@ body:has([data-testid="fab-footer-toggle"]) .v-back-to-top {
   :root[data-cart-summary="on"] .v-fab-stack.v-fab-stack--cart {
     bottom: calc(3.5rem + var(--cart-summary-h) + var(--sp-3) + env(safe-area-inset-bottom, 0px));
   }
+
+  /* The full order summary is on screen: its right-aligned amounts sit under the round
+     buttons, so tuck them away until it scrolls out again. */
+  :root[data-cart-summary-view="on"] .v-fab-stack.v-fab-stack--cart {
+    visibility: hidden;
+  }
 }
 
 @media (max-width: 47.99rem) {
