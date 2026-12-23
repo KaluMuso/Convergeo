@@ -1,3 +1,5 @@
+import { formatK } from "@vergeo/i18n";
+
 import { IconHeart, IconPlus } from "./icons";
 import { PriceBlock } from "./price-block";
 import { StarRating } from "./star-rating";
@@ -50,6 +52,9 @@ export type ProductCardProps = {
   /** Up to two signal badges under the title (parent enforces the cap). */
   signals?: ReactNode;
 };
+
+/** Longest formatted price (e.g. "K1,234.56") that still fits beside the plus at 360px. */
+const STACK_PRICE_CHARS = 9;
 
 function cx(...parts: Array<string | false | undefined>): string {
   return parts.filter(Boolean).join(" ");
@@ -115,6 +120,9 @@ export function ProductCard({
   }
 
   const compact = density === "compact";
+  // A price too wide to sit beside the 44px plus (about 98px at 360px) takes the full row and
+  // the plus drops underneath it, so the price is never squeezed or clipped.
+  const stackPrice = ngwee != null && formatK(ngwee).length > STACK_PRICE_CHARS;
 
   return (
     <Component
@@ -203,15 +211,19 @@ export function ProductCard({
         ) : null}
         {ngwee != null || onQuickAdd ? (
           <div
-            className="flex min-w-0 items-end justify-between gap-1"
+            className={cx(
+              "flex min-w-0 items-end justify-between gap-1",
+              stackPrice && "flex-wrap",
+            )}
             data-testid="product-card-price-row"
+            data-stacked={stackPrice ? "true" : undefined}
           >
             {ngwee != null ? (
               <PriceBlock
                 ngwee={ngwee}
                 oldNgwee={oldNgwee}
                 savingsLabel={savingsLabel}
-                className="min-w-0 flex-1"
+                className={cx("min-w-0 flex-1", stackPrice && "basis-full")}
               />
             ) : (
               <span className="flex-1" />
@@ -228,8 +240,7 @@ export function ProductCard({
                 data-testid="product-card-quick-add"
                 className={cx(
                   "v-card__action v-card__action--primary",
-                  // 44px touch target; negative margins keep the price row from growing taller.
-                  "-my-2 inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full p-0 shadow-1",
+                  "ml-auto inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full p-0 shadow-1",
                 )}
               >
                 <IconPlus className="h-6 w-6" />

@@ -156,8 +156,19 @@ describe("ProductCard", () => {
     render(
       <ProductCard {...baseProps} ngwee={123456789} oldNgwee={223456789} onQuickAdd={vi.fn()} />,
     );
-    expect(screen.getByTestId("price-block")).toHaveClass("min-w-0", "flex-1", "flex-wrap");
+    expect(screen.getByTestId("product-card-price-row")).toHaveAttribute("data-stacked", "true");
+    expect(screen.getByTestId("price-block")).toHaveClass(
+      "min-w-0",
+      "flex-1",
+      "flex-wrap",
+      "basis-full",
+    );
     expect(screen.getByTestId("product-card-quick-add")).toHaveClass("shrink-0", "h-11", "w-11");
+  });
+
+  it("keeps ordinary prices on one row with the plus", () => {
+    render(<ProductCard {...baseProps} ngwee={12500} oldNgwee={15900} onQuickAdd={vi.fn()} />);
+    expect(screen.getByTestId("product-card-price-row")).not.toHaveAttribute("data-stacked");
   });
 
   it("announces wishlist status changes via a polite live region", () => {
