@@ -152,18 +152,13 @@ describe("ProductCard", () => {
     expect(button.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("keeps long prices and was-prices in their own shrinkable column next to the plus", () => {
+  it("gives a very long price the full width and moves the plus onto the seller line", () => {
     render(
       <ProductCard {...baseProps} ngwee={123456789} oldNgwee={223456789} onQuickAdd={vi.fn()} />,
     );
     expect(screen.getByTestId("product-card-price-row")).toHaveAttribute("data-stacked", "true");
-    expect(screen.getByTestId("price-block")).toHaveClass(
-      "min-w-0",
-      "flex-1",
-      "flex-wrap",
-      "basis-full",
-    );
-    expect(screen.getByTestId("product-card-quick-add")).toHaveClass("shrink-0", "h-11", "w-11");
+    expect(screen.getByTestId("price-block")).toHaveClass("min-w-0", "flex-wrap", "col-span-2");
+    expect(screen.getByTestId("product-card-quick-add")).toHaveClass("h-11", "w-11", "row-start-2");
   });
 
   it("keeps ordinary prices on one row with the plus", () => {

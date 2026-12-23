@@ -54,7 +54,7 @@ export type ProductCardProps = {
 };
 
 /** Longest formatted price (e.g. "K1,234.56") that still fits beside the plus at 360px. */
-const STACK_PRICE_CHARS = 9;
+const STACK_PRICE_CHARS = 10;
 
 function cx(...parts: Array<string | false | undefined>): string {
   return parts.filter(Boolean).join(" ");
@@ -209,47 +209,46 @@ export function ProductCard({
             reviewCountLabel={reviewCountLabel}
           />
         ) : null}
-        {ngwee != null || onQuickAdd ? (
-          <div
-            className={cx(
-              "flex min-w-0 items-end justify-between gap-1",
-              stackPrice && "flex-wrap",
-            )}
-            data-testid="product-card-price-row"
-            data-stacked={stackPrice ? "true" : undefined}
-          >
-            {ngwee != null ? (
-              <PriceBlock
-                ngwee={ngwee}
-                oldNgwee={oldNgwee}
-                savingsLabel={savingsLabel}
-                className={cx("min-w-0 flex-1", stackPrice && "basis-full")}
-              />
-            ) : (
-              <span className="flex-1" />
-            )}
-            {onQuickAdd ? (
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onQuickAdd();
-                }}
-                aria-label={`${quickAddLabel}: ${title}`}
-                data-testid="product-card-quick-add"
-                className={cx(
-                  "v-card__action v-card__action--primary",
-                  "ml-auto inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full p-0 shadow-1",
-                )}
-              >
-                <IconPlus className="h-6 w-6" />
-              </button>
-            ) : null}
+        {/* Price and seller share one block; the 44px plus is centred on its height, so it adds
+            no row of its own. A price too wide to sit beside the plus takes the full width and
+            the plus moves down onto the seller's line. */}
+        <div
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-1"
+          data-testid="product-card-price-row"
+          data-stacked={stackPrice ? "true" : undefined}
+        >
+          {ngwee != null ? (
+            <PriceBlock
+              ngwee={ngwee}
+              oldNgwee={oldNgwee}
+              savingsLabel={savingsLabel}
+              className={cx("col-start-1 row-start-1 min-w-0", stackPrice && "col-span-2")}
+            />
+          ) : null}
+          <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-0.5 self-center">
+            <div className="v-card__vendor m-0 min-w-0 truncate">{vendorLabel}</div>
+            {meta ? <div className="text-xs text-text-2">{meta}</div> : null}
           </div>
-        ) : null}
-        <div className="v-card__vendor m-0 min-w-0 truncate">{vendorLabel}</div>
-        {meta ? <div className="text-xs text-text-2">{meta}</div> : null}
+          {onQuickAdd ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onQuickAdd();
+              }}
+              aria-label={`${quickAddLabel}: ${title}`}
+              data-testid="product-card-quick-add"
+              className={cx(
+                "v-card__action v-card__action--primary",
+                "col-start-2 -my-1 inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center self-center rounded-full p-0 shadow-1",
+                stackPrice ? "row-start-2" : "row-span-2 row-start-1",
+              )}
+            >
+              <IconPlus className="h-6 w-6" />
+            </button>
+          ) : null}
+        </div>
       </div>
     </Component>
   );
