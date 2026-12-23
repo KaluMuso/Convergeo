@@ -265,15 +265,40 @@ def purge_old_inbound_messages(
     return len(rows) if isinstance(rows, list) else 0
 
 
-def erase_inbound_for_account(client: Any, *, profile_id: str, phone: str | None) -> None:
-    """On account deletion: clear message text and phone numbers, keep the row for counts.
+ERASED_ID_PREFIX = "erased:"
+_ERASE_BATCH = 500
 
-    Matches rows linked to the profile and rows stored only by phone digits (a message from
-    a number that was not yet linked). The unique ``wa_message_id`` stays so a Meta retry of
-    the same message is still seen as a duplicate and not stored again.
+
+def erase_inbound_for_account(client: Any, *, profile_id: str, phone: str | None) -> None:
+    """On account deletion: remove every trace of the person's number from their messages.
+
+    Covers rows linked to the profile and rows stored only by phone digits (a message from a
+    number that was not yet linked), STOP/START rows included. Message text and the stored
+    number are cleared, and so is Meta's message id: a wamid base64-encodes the sender's phone,
+    so it is replaced by ``erased:<row id>`` (unique per row, so rows cannot collide). The row
+    itself stays for counts and as proof of an opt-out. Running it twice changes nothing.
     """
-    cleared = {"body": None, "from_phone": ""}
-    client.table(INBOUND_TABLE).update(cleared).eq("profile_id", profile_id).execute()
     digits = re.sub(r"\D", "", phone or "")
+    filters = [("profile_id", profile_id)]
     if digits:
-        client.table(INBOUND_TABLE).update(cleared).eq("from_phone", digits).execute()
+        filters.append(("from_phone", digits))
+    for column, value in filters:
+        for _ in range(1000):  # bounded: a failed write raises, so this always ends
+            rows = (
+                client.table(INBOUND_TABLE)
+                .select("id")
+                .eq(column, value)
+                .not_.like("wa_message_id", f"{ERASED_ID_PREFIX}%")
+                .limit(_ERASE_BATCH)
+                .execute()
+                .data
+            )
+            ids = [
+                r["id"] for r in rows or [] if isinstance(r, dict) and isinstance(r.get("id"), str)
+            ]
+            if not ids:
+                break
+            for row_id in ids:
+                client.table(INBOUND_TABLE).update(
+                    {"body": None, "from_phone": "", "wa_message_id": f"{ERASED_ID_PREFIX}{row_id}"}
+                ).eq("id", row_id).execute()
