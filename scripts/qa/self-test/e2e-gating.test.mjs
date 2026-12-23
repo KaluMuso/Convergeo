@@ -21,30 +21,19 @@ const HANDOFF_ADAPTER = path.join(REPO_ROOT, "scripts", "ci", "github_handoff_me
  * Everything genuinely optional must keep skipping.
  */
 
-describe("gating policy — paused phone sign-in journeys", () => {
-  const fixtures = ["E2E_CUSTOMER_TEST_OTP", "SMS_OTP_TRANSPORT", "WAHA_OTP_ENABLED"];
+describe("gating policy — phone sign-in journeys are not specially paused", () => {
+  const fixtures = ["E2E_CUSTOMER_TEST_OTP", "SMS_OTP_TRANSPORT"];
 
-  for (const strict of [true, false]) {
-    for (const kind of ["REQUIRED_STRICT", "OPTIONAL_GATE"]) {
-      it(`${kind} strict=${strict}: skips explicitly, names #1967, never fails`, () => {
-        const verdict = resolveGatePolicy({ kind, journey: "customer OTP verification", fixtures, strict });
-        assert.equal(verdict.action, "skip");
-        assert.equal(verdict.kind, "FEATURE_DISABLED");
-        assert.match(verdict.reason, /^FEATURE_DISABLED:/);
-        assert.match(verdict.reason, /skipped on purpose/);
-        assert.match(verdict.reason, /restore for WhatsApp sign-in: #1967/);
-      });
-    }
-  }
-
-  it("a strict journey that does not use phone sign-in still fails", () => {
-    const verdict = resolveGatePolicy({
-      kind: "REQUIRED_STRICT",
-      journey: "scanner",
-      fixtures: ["E2E_TICKET_PIN"],
-      strict: true,
-    });
+  it("a strict phone journey that cannot run FAILS in certification (never passes)", () => {
+    const verdict = resolveGatePolicy({ kind: "REQUIRED_STRICT", journey: "customer OTP", fixtures, strict: true });
     assert.equal(verdict.action, "fail");
+    assert.doesNotMatch(verdict.reason, /1967|paused/);
+  });
+
+  it("outside certification the same journey skips with its reason", () => {
+    const verdict = resolveGatePolicy({ kind: "REQUIRED_STRICT", journey: "customer OTP", fixtures, strict: false });
+    assert.equal(verdict.action, "skip");
+    assert.match(verdict.reason, /SMS_OTP_TRANSPORT/);
   });
 });
 
