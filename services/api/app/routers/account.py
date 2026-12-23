@@ -81,6 +81,9 @@ class NotificationPrefs(BaseModel):
     whatsapp: bool = True
     sms: bool = True
     email: bool = True
+    # "Send me offers": marketing email consent. Off until the customer switches it on
+    # themselves; the general ``email`` preference above never counts as agreeing to offers.
+    marketing_email: bool = False
 
 
 VALID_ONBOARDING_INTERESTS = frozenset(
@@ -103,6 +106,7 @@ class PreferencesPatchRequest(BaseModel):
     whatsapp: bool | None = None
     sms: bool | None = None
     email: bool | None = None
+    marketing_email: bool | None = None
 
 
 class OnboardingCompleteRequest(BaseModel):
@@ -159,6 +163,8 @@ def _normalize_notif_prefs(raw: Any) -> NotificationPrefs:
         whatsapp=bool(raw.get("whatsapp", True)),
         sms=bool(raw.get("sms", True)),
         email=bool(raw.get("email", True)),
+        # Strict: only an explicit True counts. Older rows have no key, so everyone starts off.
+        marketing_email=raw.get("marketing_email") is True,
     )
 
 
@@ -497,7 +503,12 @@ def patch_preferences(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service: Annotated[SupabaseServiceClient, Depends(get_supabase_client)],
 ) -> PreferencesResponse:
-    if body.whatsapp is None and body.sms is None and body.email is None:
+    if (
+        body.whatsapp is None
+        and body.sms is None
+        and body.email is None
+        and body.marketing_email is None
+    ):
         raise AppError(
             code="validation_error",
             message="At least one preference must be provided",
@@ -515,7 +526,15 @@ def patch_preferences(
             merged_channels["sms"] = body.sms
         if body.email is not None:
             merged_channels["email"] = body.email
+        if body.marketing_email is not None:
+            merged_channels["marketing_email"] = body.marketing_email
         merged = _merge_notif_prefs(raw_prefs, NotificationPrefs(**merged_channels))
+        if body.marketing_email is True and not (
+            isinstance(raw_prefs, dict) and raw_prefs.get("marketing_email") is True
+        ):
+            merged["marketing_email_opt_in_at"] = datetime.now(UTC).isoformat()
+        elif body.marketing_email is False:
+            merged.pop("marketing_email_opt_in_at", None)
 
         # The opt-in timestamp is consent evidence for the number on the profile right now.
         # It is written with the service-role client (the profiles trigger rejects owner
