@@ -147,3 +147,25 @@ describe("loadNamespace", () => {
     expect(home.flash?.defaultTag).toBeTruthy();
   });
 });
+
+describe("request config locale (#1969)", () => {
+  beforeEach(() => {
+    clearMessageCache();
+  });
+
+  it("uses the route's requestLocale when no explicit locale is passed", async () => {
+    const { buildRequestConfig } = await import("./request");
+    const config = await buildRequestConfig({ requestLocale: Promise.resolve("fr") });
+    expect(config.locale).toBe("fr");
+    const english = await loadNamespace("en", "common");
+    const french = (config.messages as { common: Record<string, unknown> }).common;
+    expect(french).not.toEqual(english);
+  });
+
+  it("prefers an explicit locale and falls back to English for unknown ones", async () => {
+    const { buildRequestConfig } = await import("./request");
+    expect((await buildRequestConfig({ locale: "bem" })).locale).toBe("bem");
+    expect((await buildRequestConfig({ requestLocale: Promise.resolve("xx") })).locale).toBe("en");
+    expect((await buildRequestConfig({})).locale).toBe("en");
+  });
+});

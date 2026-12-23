@@ -228,15 +228,33 @@ function isLocale(value: string): value is Locale {
   return (LOCALES as readonly string[]).includes(value);
 }
 
-export default getRequestConfig(async ({ locale }) => {
-  const resolvedLocale = locale && isLocale(locale) ? locale : DEFAULT_LOCALE;
+type RequestConfigParams = {
+  /** Only set when a caller passes one explicitly (e.g. getTranslations({ locale })). */
+  locale?: string;
+  /** next-intl 4 supplies the route's locale here; `locale` alone is usually undefined. */
+  requestLocale?: Promise<string | undefined>;
+};
+
+/** Resolves the locale for a request: explicit locale, else the route's, else English. */
+export async function resolveRequestLocale({
+  locale,
+  requestLocale,
+}: RequestConfigParams): Promise<Locale> {
+  const candidate = locale ?? (await requestLocale);
+  return candidate && isLocale(candidate) ? candidate : DEFAULT_LOCALE;
+}
+
+export async function buildRequestConfig(params: RequestConfigParams) {
+  const resolvedLocale = await resolveRequestLocale(params);
   const messages = await loadMessages(resolvedLocale, ["common"]);
 
   return {
     locale: resolvedLocale,
     messages,
-    getMessageFallback({ key }) {
+    getMessageFallback({ key }: { key: string }) {
       return key;
     },
   };
-});
+}
+
+export default getRequestConfig(buildRequestConfig);
