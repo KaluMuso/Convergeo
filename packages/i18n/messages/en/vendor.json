@@ -70,19 +70,19 @@
       "heading": "Five ways to grow",
       "products": {
         "title": "Products",
-        "description": "List on our canonical catalog — buyers compare prices across vendors."
+        "description": "List your products in our shared catalogue, where buyers compare prices across sellers."
       },
       "services": {
         "title": "Services",
-        "description": "Offer beauty, catering, repairs, printing, and more with RFQ support."
+        "description": "Offer beauty, catering, repairs, printing, and more and get quote requests from buyers."
       },
       "events": {
         "title": "Events",
-        "description": "Sell tickets with dynamic QR check-in. Free RSVP events at 0% commission."
+        "description": "Sell tickets and check guests in by scanning a QR code. Free RSVP events at 0% commission."
       },
       "supplies": {
         "title": "Supplies",
-        "description": "Wholesale tier pricing for verified businesses (T2+)."
+        "description": "Wholesale price tiers for verified businesses (Tier 2 and above)."
       },
       "directory": {
         "title": "Directory",
@@ -494,6 +494,23 @@
       "specHeading": "Product details",
       "publish": "Start selling",
       "publishing": "Publishing…"
+    },
+    "electronicsSpec": {
+      "heading": "Electronics and solar details",
+      "help": "These fields help buyers compare panels, batteries and gadgets. Use the maker's units. Leave blank if you are not sure.",
+      "warranty": "Warranty",
+      "warrantyPlaceholder": "e.g. 12 months",
+      "wattage": "Wattage",
+      "wattagePlaceholder": "e.g. 100 W",
+      "capacity": "Capacity",
+      "capacityPlaceholder": "e.g. 200 Ah",
+      "model": "Model",
+      "modelPlaceholder": "e.g. XYZ-100",
+      "installationAvailable": "Installation offered",
+      "installationUnset": "Not specified",
+      "installationYes": "Yes — we can install",
+      "installationNo": "No — supply only",
+      "extraDetailsHeading": "Other details (optional)"
     },
     "newCanonical": {
       "heading": "Add a new product",
