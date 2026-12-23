@@ -246,7 +246,33 @@
           "emptyBody": "Ajoutez un service pour que les clients puissent le découvrir et demander un devis.",
           "emptyCta": "Ajouter un service",
           "errorTitle": "Impossible de charger vos services",
-          "errorBody": "Vérifiez votre connexion, puis réessayez."
+          "errorBody": "Vérifiez votre connexion, puis réessayez.",
+          "emptyByType": {
+            "shop": {
+              "title": "Aucun service",
+              "body": "Ajoutez un service de réparation ou d'installation si vous en proposez un."
+            },
+            "wholesaler": {
+              "title": "Aucun service",
+              "body": "Facultatif : ajoutez des services professionnels si vous en proposez."
+            },
+            "service_provider": {
+              "title": "Aucun service en ligne",
+              "body": "Publiez un service avec des formules et vos disponibilités."
+            },
+            "event_organiser": {
+              "title": "Aucun service",
+              "body": "Services complémentaires facultatifs pour vos événements."
+            },
+            "transporter": {
+              "title": "Aucun service",
+              "body": "La livraison se gère depuis les missions."
+            },
+            "institution": {
+              "title": "Aucun service",
+              "body": "Ajoutez des services d'adhésion ou de programme si besoin."
+            }
+          }
         }
       }
     }

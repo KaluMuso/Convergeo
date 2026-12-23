@@ -1010,6 +1010,32 @@
       "installationYes": "Oui, nous pouvons installer",
       "installationNo": "Non, fourniture seule",
       "extraDetailsHeading": "Autres détails (facultatif)"
+    },
+    "emptyByType": {
+      "shop": {
+        "title": "Aucun produit pour l'instant",
+        "body": "Ajoutez votre première annonce pour que les acheteurs puissent commander. Commencez par vos meilleures ventes en stock aujourd'hui."
+      },
+      "wholesaler": {
+        "title": "Aucune ligne de gros",
+        "body": "Publiez des prix par palier et une quantité minimale sur votre première annonce en gros."
+      },
+      "service_provider": {
+        "title": "Aucun article au catalogue",
+        "body": "Les annonces sont facultatives pour les services : ajoutez plutôt une formule de service, ou une simple ligne de catalogue."
+      },
+      "event_organiser": {
+        "title": "Aucun produit de billetterie",
+        "body": "Créez un événement avec des types de billets quand vous êtes prêt à vendre."
+      },
+      "transporter": {
+        "title": "Aucune annonce de livraison",
+        "body": "Vous n'avez pas besoin d'annonces pour prendre des missions : consultez la page des missions."
+      },
+      "institution": {
+        "title": "Rien de publié pour l'instant",
+        "body": "Ajoutez des articles approuvés que vos membres ou étudiants peuvent commander."
+      }
     }
   },
   "profile": {
@@ -1632,6 +1658,44 @@
       "quiet": "Journée calme",
       "actionNeeded": "Action requise",
       "caughtUp": "À jour"
+    },
+    "firstWeek": {
+      "heading": "Votre première semaine",
+      "shop": {
+        "intro": "Préparez votre boutique pour la première vente.",
+        "one": "Ajoutez trois annonces avec des photos nettes",
+        "two": "Ajoutez votre numéro Mobile Money de paiement",
+        "three": "Vérifiez le profil de votre boutique"
+      },
+      "wholesaler": {
+        "intro": "Préparez la vente en gros avant la visite des acheteurs.",
+        "one": "Définissez des prix par palier sur une annonce",
+        "two": "Activez une quantité minimale ou des offres groupées",
+        "three": "Trouvez des fournisseurs"
+      },
+      "service_provider": {
+        "intro": "Facilitez la réservation de vos services.",
+        "one": "Publiez un service avec des formules",
+        "two": "Complétez le profil de votre boutique",
+        "three": "Surveillez les demandes de devis"
+      },
+      "event_organiser": {
+        "intro": "Lancez votre premier événement avec billets.",
+        "one": "Créez un événement et des types de billets",
+        "two": "Essayez le scanner de billets avant votre événement",
+        "three": "Vérifiez la page de votre événement"
+      },
+      "transporter": {
+        "intro": "Commencez à gagner avec les livraisons.",
+        "one": "Consultez les missions ouvertes",
+        "two": "Confirmez vos informations de paiement"
+      },
+      "institution": {
+        "intro": "Créez un catalogue digne de confiance.",
+        "one": "Complétez votre profil public",
+        "two": "Publiez des articles de catalogue approuvés",
+        "three": "Invitez du personnel à vous aider (si besoin)"
+      }
     }
   },
   "queue": {
@@ -2600,6 +2664,32 @@
       "invalidValidity": "Saisissez un nombre de jours valide (1–30).",
       "invalidStatus": "Cette demande ne peut plus recevoir de devis.",
       "submitFailed": "Impossible d'envoyer le devis. Réessayez."
+    },
+    "emptyByType": {
+      "shop": {
+        "title": "Aucune demande de devis",
+        "body": "Les demandes de devis concernent les articles sur mesure ou fabriqués à la commande."
+      },
+      "wholesaler": {
+        "title": "Aucune demande de devis",
+        "body": "Les acheteurs qui demandent un prix de gros sur vos annonces apparaissent ici."
+      },
+      "service_provider": {
+        "title": "Aucune demande de devis",
+        "body": "Proposez des services sur devis pour recevoir des demandes."
+      },
+      "event_organiser": {
+        "title": "Aucune demande de devis",
+        "body": "Les ventes de billets sont sur votre page Événements."
+      },
+      "transporter": {
+        "title": "Aucune demande de devis",
+        "body": "Les devis de livraison se conviennent sur les missions."
+      },
+      "institution": {
+        "title": "Aucune demande de devis",
+        "body": "Les demandes apparaissent ici quand des acheteurs demandent un prix."
+      }
     }
   },
   "jobs": {

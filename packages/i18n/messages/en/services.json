@@ -183,7 +183,33 @@
           "emptyBody": "Add a service listing so customers can browse and request quotes.",
           "emptyCta": "Add service",
           "errorTitle": "Could not load your services",
-          "errorBody": "Check your connection, then try again."
+          "errorBody": "Check your connection, then try again.",
+          "emptyByType": {
+            "shop": {
+              "title": "No services",
+              "body": "Add a repair or install service if you offer one."
+            },
+            "wholesaler": {
+              "title": "No services",
+              "body": "Optional — add trade services if you offer them."
+            },
+            "service_provider": {
+              "title": "No services live",
+              "body": "Publish a service with packages and your calendar availability."
+            },
+            "event_organiser": {
+              "title": "No services",
+              "body": "Optional add-on services for your events."
+            },
+            "transporter": {
+              "title": "No services",
+              "body": "Delivery is managed from jobs."
+            },
+            "institution": {
+              "title": "No services",
+              "body": "Add membership or programme services if needed."
+            }
+          }
         }
       }
     },
