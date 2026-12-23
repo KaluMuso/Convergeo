@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from app.errors import AppError
@@ -23,7 +23,9 @@ IDS = {
 
 class Q:
     def __init__(self, rows: list[dict[str, Any]], log: list[tuple[str, Any]]) -> None:
-        self.rows, self.log, self.mode, self.payload, self.flt = rows, log, "select", None, {}
+        self.rows, self.log, self.mode = rows, log, "select"
+        self.payload: dict[str, Any] | None = None
+        self.flt: dict[str, Any] = {}
 
     def select(self, *_a: Any) -> Q:
         return self
@@ -52,14 +54,15 @@ class Q:
             self.log.append((self.mode, self.payload or self.flt))
             if self.mode == "insert":
                 return SimpleNamespace(
-                    data=[{"id": IDS["c"], "listing_id": LISTING, **self.payload}]
+                    data=[{"id": IDS["c"], "listing_id": LISTING, **(self.payload or {})}]
                 )
         return SimpleNamespace(data=list(self.rows))
 
 
 class Client:
     def __init__(self, rows: list[dict[str, Any]]) -> None:
-        self.rows, self.log = rows, []
+        self.rows = rows
+        self.log: list[tuple[str, Any]] = []
         self.client = self
 
     def table(self, _name: str) -> Q:
@@ -124,6 +127,6 @@ def test_attach_refuses_an_illustration_id_in_any_slot(monkeypatch: pytest.Monke
     for position in (None, 1, 2):
         body = li.AttachImageRequest(cloudinary_public_id=ILLUS, position=position)
         with pytest.raises(AppError) as err:
-            li.attach_listing_image(LISTING, body, SimpleNamespace(id="u"), c)
+            li.attach_listing_image(LISTING, body, cast(Any, SimpleNamespace(id="u")), c)
         assert err.value.code == "illustration_not_a_photo"
     assert _writes(c, "insert") == []

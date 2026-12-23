@@ -32,7 +32,8 @@ class Q:
 
 class Db:
     def __init__(self, tables: dict[str, list[dict[str, Any]]]) -> None:
-        self.tables, self.inserted = tables, []
+        self.tables = tables
+        self.inserted: list[Any] = []
 
     def table(self, name: str) -> Q:
         return Q(self, name)

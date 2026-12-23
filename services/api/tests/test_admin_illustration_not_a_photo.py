@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 import pytest
@@ -47,7 +47,8 @@ class _Q:
 
 class _Client:
     def __init__(self, listing_rows: list[dict[str, Any]]) -> None:
-        self.listing_rows, self.inserted = listing_rows, []
+        self.listing_rows = listing_rows
+        self.inserted: list[Any] = []
 
     def table(self, name: str) -> _Q:
         return _Q(self.listing_rows if name == "listing_images" else [], self.inserted)
@@ -64,8 +65,8 @@ def _add(body: Any, client: _Client) -> Any:
         PRODUCT,
         body,
         SimpleNamespace(client=client),
-        SimpleNamespace(record=lambda **_k: None),
-        SimpleNamespace(id="admin-1"),
+        cast(Any, SimpleNamespace(record=lambda **_k: None)),
+        cast(Any, SimpleNamespace(id="admin-1")),
     )
 
 

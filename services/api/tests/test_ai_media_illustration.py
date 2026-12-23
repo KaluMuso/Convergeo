@@ -9,7 +9,9 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest
 from app.errors import AppError
+from app.services.admin_category_ai import clients, cost_log
 from app.services.ai_media import flags, illustration
+from app.services.ai_media.marker import is_illustration
 from fastapi.testclient import TestClient
 from tests.test_listing_ai_assist import (  # noqa: F401  (fixtures)
     AUTH,
@@ -25,6 +27,7 @@ OTHER = "22222222-2222-4222-8222-222222222222"
 LISTING = "33333333-3333-4333-8333-333333333333"
 SUGGESTION = "44444444-4444-4444-8444-444444444444"
 ACTOR = "actor-1"
+SPEND = MagicMock()
 REAL = f"listings/{VENDOR}/photo1"
 ILLUS = f"listings/{VENDOR}/illustration/ai_s_0"
 
@@ -101,8 +104,9 @@ def db(monkeypatch: pytest.MonkeyPatch) -> FakeDb:
     monkeypatch.setattr(illustration, "consume_daily_quota", lambda **_k: None)
     monkeypatch.setattr(illustration, "_vendor_quota", lambda *_a, **_k: None)
     monkeypatch.setattr(illustration, "estimate_cost_micros", lambda **_k: 40_000)
-    monkeypatch.setattr(illustration, "record_admin_ai_spend", MagicMock())
-    monkeypatch.setattr(illustration.cost_log, "write_cost_log", MagicMock())
+    monkeypatch.setattr(illustration, "record_admin_ai_spend", SPEND)
+    SPEND.reset_mock()
+    monkeypatch.setattr(cost_log, "write_cost_log", MagicMock())
     monkeypatch.setattr(illustration, "resolve_effective_plan", lambda *_a, **_k: None)
     return fake
 
@@ -113,7 +117,7 @@ def _gen(monkeypatch: pytest.MonkeyPatch, **kw: Any) -> AsyncMock:
         if kw
         else AsyncMock(return_value=[{"public_id": ILLUS, "session_id": "s", "option_index": "0"}])
     )
-    monkeypatch.setattr(illustration.clients, "generate_image_options", mock)
+    monkeypatch.setattr(clients, "generate_image_options", mock)
     return mock
 
 
@@ -124,9 +128,9 @@ async def _run(db: FakeDb, name: str = "Blue water bottle") -> dict[str, Any]:
 
 
 def test_is_illustration_only_matches_the_folder_segment() -> None:
-    assert illustration.is_illustration(ILLUS)
-    assert not illustration.is_illustration(REAL)
-    assert not illustration.is_illustration(f"listings/{VENDOR}/my-illustration-photo")
+    assert is_illustration(ILLUS)
+    assert not is_illustration(REAL)
+    assert not is_illustration(f"listings/{VENDOR}/my-illustration-photo")
 
 
 @pytest.mark.parametrize(
@@ -147,6 +151,7 @@ async def test_generates_a_proposal_and_leaves_the_listing_alone(
     assert out["public_id"] == ILLUS and out["suggestion_id"] == SUGGESTION
     # candidate only: no listing_images write, and the prompt carries only the cleaned name
     assert [t for t, _ in db.inserts] == ["ai_assist_suggestions"]
+    assert gen.await_args is not None
     prompt = gen.await_args.kwargs["prompt"]
     assert "Blue water bottle" in prompt
     assert gen.await_args.kwargs["public_id_folder"].endswith("/illustration")
@@ -241,7 +246,7 @@ async def test_unknown_provider_failures_still_count_the_estimate(
     with pytest.raises(AppError) as err:
         await _run(db)
     assert err.value.code == "ai_media.failed"
-    illustration.record_admin_ai_spend.assert_called_once()
+    SPEND.assert_called_once()
     assert db.tables["ai_assist_suggestions"] == []
 
 
@@ -253,7 +258,7 @@ async def test_a_200_without_a_public_id_still_counts_the_estimate(
     with pytest.raises(AppError) as err:
         await _run(db)
     assert err.value.code == "ai_media.failed"
-    illustration.record_admin_ai_spend.assert_called_once()
+    SPEND.assert_called_once()
     assert db.tables["ai_assist_suggestions"] == []
 
 
@@ -273,7 +278,7 @@ async def test_a_refusal_that_cannot_have_billed_costs_nothing(
     _gen(monkeypatch, side_effect=failure)
     with pytest.raises(AppError):
         await _run(db)
-    illustration.record_admin_ai_spend.assert_not_called()
+    SPEND.assert_not_called()
 
 
 @pytest.mark.anyio
