@@ -1,4 +1,4 @@
-import { formatK, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
+import { formatK, formatLusakaDate, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { LinkButton } from "@vergeo/ui/src/link-button";
 import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
@@ -129,7 +129,7 @@ export default async function AccountJobsPage({ params }: PageProps) {
                   <p className="text-sm font-medium text-display-ink">{job.description}</p>
                   <p className="text-xs text-text-2">
                     {t("quotes.list.posted", {
-                      date: new Date(job.created_at).toLocaleDateString(locale),
+                      date: formatLusakaDate(new Date(job.created_at), locale),
                     })}
                     {" · "}
                     {t("quotes.list.status", {

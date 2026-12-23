@@ -137,6 +137,7 @@ INVENTORY: tuple[Entry, ...] = (
         kind=_PHONE,
     ),
     _e("compliance_confirmation", "ops", "STOP/opt-out reply to WhatsApp", "n/a", kind=_PHONE),
+    _e("wa_session_text", "ops", "Reply inside a vendor's open WhatsApp chat", "n/a", kind=_PHONE),
     # --- Operational: sent to the founder/ops or recorded only -----------------------
     _e("courier_dispatch_request", "ops", "Courier job message", "n/a", kind=_OPS),
     _e("dispatch_stale_alert", "ops", "Courier did not accept", "n/a", kind=_OPS),

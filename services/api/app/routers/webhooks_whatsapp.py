@@ -651,6 +651,11 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
         ):
             continue
 
+        from app.services.whatsapp.inbound import handle_vendor_whatsapp
+
+        if handle_vendor_whatsapp(client, phone=sender, message=item):
+            continue
+
         _log_unknown_inbound(phone=sender, message=item)
 
 

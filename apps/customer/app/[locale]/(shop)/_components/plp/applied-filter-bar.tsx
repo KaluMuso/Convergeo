@@ -22,6 +22,9 @@ export type AppliedFilterBarLabels = {
   rating3Plus: string;
   nearMe: string;
   radiusKm: string;
+  installationYes?: string;
+  installationNo?: string;
+  brand?: string;
 };
 
 type AppliedFilterBarProps = {
@@ -32,16 +35,11 @@ type AppliedFilterBarProps = {
   labels: AppliedFilterBarLabels;
 };
 
-function chipLabel(
-  chip: AppliedFilterChip,
-  labels: AppliedFilterBarLabels,
-): string {
+function chipLabel(chip: AppliedFilterChip, labels: AppliedFilterBarLabels): string {
   switch (chip.kind) {
     case "price":
       if (chip.min && chip.max) {
-        return labels.priceRange
-          .replace("{min}", chip.min)
-          .replace("{max}", chip.max);
+        return labels.priceRange.replace("{min}", chip.min).replace("{max}", chip.max);
       }
       if (chip.min) {
         return labels.minPriceOnly.replace("{min}", chip.min);
@@ -51,17 +49,19 @@ function chipLabel(
       if (chip.value === "used") {
         return labels.conditionUsed;
       }
-      return chip.value === "refurbished"
-        ? labels.conditionRefurbished
-        : labels.conditionNew;
+      return chip.value === "refurbished" ? labels.conditionRefurbished : labels.conditionNew;
     case "availability":
       return chip.value === "out_of_stock" ? labels.outOfStock : labels.inStock;
     case "rating":
       return chip.value === "3" ? labels.rating3Plus : labels.rating4Plus;
     case "location":
-      return chip.radiusKm
-        ? labels.radiusKm.replace("{km}", chip.radiusKm)
-        : labels.nearMe;
+      return chip.radiusKm ? labels.radiusKm.replace("{km}", chip.radiusKm) : labels.nearMe;
+    case "installation":
+      return chip.value === "no"
+        ? (labels.installationNo ?? chip.value)
+        : (labels.installationYes ?? chip.value);
+    case "brand":
+      return (labels.brand ?? chip.value).replace("{brand}", chip.value);
     default:
       return "";
   }
@@ -112,6 +112,30 @@ function hrefWithoutChip(
       next.delete("lng");
       next.delete("radius_km");
       break;
+    case "installation": {
+      const values = (next.get("installation_available") ?? "")
+        .split(",")
+        .map((part) => part.trim())
+        .filter((part) => part && part !== chip.value);
+      if (values.length > 0) {
+        next.set("installation_available", values.join(","));
+      } else {
+        next.delete("installation_available");
+      }
+      break;
+    }
+    case "brand": {
+      const values = (next.get("brand") ?? "")
+        .split(",")
+        .map((part) => part.trim())
+        .filter((part) => part && part !== chip.value);
+      if (values.length > 0) {
+        next.set("brand", values.join(","));
+      } else {
+        next.delete("brand");
+      }
+      break;
+    }
   }
 
   const query = next.toString();
@@ -147,9 +171,7 @@ export function AppliedFilterBar({
       className="motion-fade flex flex-col gap-2 rounded-lg border border-border bg-surface px-3 py-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="m-0 text-sm font-semibold text-text-2">
-          {labels.ariaLabel}
-        </p>
+        <p className="m-0 text-sm font-semibold text-text-2">{labels.ariaLabel}</p>
         <Link
           href={clearAllHref(pathname, searchParams)}
           className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
@@ -157,10 +179,7 @@ export function AppliedFilterBar({
           {labels.clearAll}
         </Link>
       </div>
-      <ul
-        className="m-0 flex list-none flex-wrap gap-2 p-0"
-        aria-label={labels.ariaLabel}
-      >
+      <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label={labels.ariaLabel}>
         {chips.map((chip) => {
           const label = chipLabel(chip, labels);
           const removeLabel = labels.removeChip.replace("{filter}", label);
