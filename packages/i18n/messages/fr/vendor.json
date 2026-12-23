@@ -74,15 +74,15 @@
       },
       "services": {
         "title": "Services",
-        "description": "Proposez beauté, traiteur, réparations, impression et bien plus, avec la prise en charge des demandes de devis."
+        "description": "Proposez beauté, traiteur, réparations, impression et bien plus, et recevez les demandes de devis des acheteurs."
       },
       "events": {
         "title": "Événements",
-        "description": "Vendez des billets avec pointage QR dynamique. Événements gratuits sur inscription à 0 % de commission."
+        "description": "Vendez des billets et contrôlez les entrées en scannant un code QR. Événements gratuits sur inscription à 0 % de commission."
       },
       "supplies": {
         "title": "Fournitures",
-        "description": "Tarification de gros par paliers pour les entreprises vérifiées (T2+)."
+        "description": "Tarification de gros par paliers pour les entreprises vérifiées (niveau 2 et plus)."
       },
       "directory": {
         "title": "Annuaire",
@@ -157,6 +157,7 @@
     },
     "payout": {
       "promise": "Les clients peuvent payer par Mobile Money, par carte ou, pour les commandes éligibles jusqu’à K500, en espèces à la livraison.",
+      "promiseNoCash": "Les clients peuvent payer par Mobile Money ou par carte, avec un paiement conservé en séquestre jusqu’à la confirmation de la livraison.",
       "body": "Nous libérons les paiements en ligne vers votre solde lorsque l'acheteur confirme la livraison ou 48 heures après que la commande est marquée comme livrée. Si aucune livraison n'est enregistrée, nous libérons les fonds 7 jours après l'expédition. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement.",
       "heading": "Versements vers Mobile Money"
     },

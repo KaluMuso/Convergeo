@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDate } from "@vergeo/i18n";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -114,7 +114,7 @@ function CurrentAccountQuote({
         {thread.quote_valid_until ? (
           <p className="text-xs text-text-2">
             {t("detail.validUntil", {
-              date: new Date(thread.quote_valid_until).toLocaleDateString(locale),
+              date: formatLusakaDate(new Date(thread.quote_valid_until), locale),
             })}
           </p>
         ) : null}
