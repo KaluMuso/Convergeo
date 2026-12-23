@@ -51,6 +51,11 @@ class FakeQuery:
         self._limit = count
         return self
 
+    def is_(self, column: str, value: str) -> FakeQuery:
+        assert value == "null"
+        self._filters.append(("is_null", column, None))
+        return self
+
     def select(self, *_columns: str) -> FakeQuery:
         return self
 
@@ -80,6 +85,8 @@ class FakeQuery:
         for op, column, value in self._filters:
             if op == "eq":
                 rows = [row for row in rows if row.get(column) == value]
+            elif op == "is_null":
+                rows = [row for row in rows if row.get(column) is None]
             elif op == "not_prefix":
                 rows = [row for row in rows if not str(row.get(column, "")).startswith(value)]
 
@@ -517,3 +524,60 @@ def test_erasing_inbound_messages_twice_changes_nothing() -> None:
     once = [dict(row) for row in store["whatsapp_inbound_messages"]]
     erase_inbound_for_account(client, profile_id=USER_A, phone="+260971234567")
     assert store["whatsapp_inbound_messages"] == once
+
+
+def test_erasing_inbound_messages_keeps_another_profiles_rows_with_same_number() -> None:
+    from app.services.whatsapp_inbound import erase_inbound_for_account
+
+    store = _sample_store(USER_A)
+    store["whatsapp_inbound_messages"].append(
+        {
+            "id": "wm-4",
+            "wa_message_id": "wamid.D",
+            "profile_id": "someone-else",
+            "from_phone": "260971234567",
+            "body": "same saved number, different account",
+        }
+    )
+    erase_inbound_for_account(FakeClient(store), profile_id=USER_A, phone="+260971234567")
+    rows = {row["id"]: row for row in store["whatsapp_inbound_messages"]}
+    assert rows["wm-1"]["body"] is None and rows["wm-1"]["from_phone"] == ""
+    assert rows["wm-2"]["body"] is None and rows["wm-2"]["from_phone"] == ""
+    assert rows["wm-4"]["body"] == "same saved number, different account"
+    assert rows["wm-4"]["wa_message_id"] == "wamid.D"
+
+
+def test_message_arriving_during_deletion_is_erased_after_profile_update() -> None:
+    store = _sample_store(USER_A)
+
+    class LateMessageClient(FakeClient):
+        def table(self, name: str) -> FakeQuery:
+            query = super().table(name)
+            if name != "profiles":
+                return query
+            original_update = query.update
+
+            def update(payload: dict[str, Any]) -> FakeQuery:
+                # A message lands after the first erase, before the profile is marked deleted.
+                if payload.get("deleted_at"):
+                    store["whatsapp_inbound_messages"].append(
+                        {
+                            "id": "wm-late",
+                            "wa_message_id": "wamid.LATE",
+                            "profile_id": USER_A,
+                            "from_phone": "260971234567",
+                            "body": "sent while the account was being deleted",
+                        }
+                    )
+                return original_update(payload)
+
+            query.update = update  # type: ignore[method-assign]
+            return query
+
+    service = SupabaseServiceClient(LateMessageClient(store))  # type: ignore[arg-type]
+    anonymize_and_delete_account(service, user_id=USER_A)
+
+    late = next(r for r in store["whatsapp_inbound_messages"] if r["id"] == "wm-late")
+    assert late["body"] is None
+    assert late["from_phone"] == ""
+    assert late["wa_message_id"] == "erased:wm-late"

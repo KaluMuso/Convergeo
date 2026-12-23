@@ -440,11 +440,10 @@ def anonymize_and_delete_account(
     ).eq("buyer_id", user_id).execute()
 
     # WhatsApp messages the person sent us: text and phone numbers are cleared.
-    erase_inbound_for_account(
-        db,
-        profile_id=user_id,
-        phone=profile.get("phone") if profile and isinstance(profile.get("phone"), str) else None,
+    erase_phone = (
+        profile.get("phone") if profile and isinstance(profile.get("phone"), str) else None
     )
+    erase_inbound_for_account(db, profile_id=user_id, phone=erase_phone)
 
     db.table("profiles").update(
         {
@@ -454,6 +453,10 @@ def anonymize_and_delete_account(
             "deleted_at": now_iso,
         }
     ).eq("id", user_id).execute()
+
+    # A message can land between the first erase and the profile update; run it again so
+    # nothing stored with the number survives. It changes nothing when there is nothing new.
+    erase_inbound_for_account(db, profile_id=user_id, phone=erase_phone)
 
     if order_ids:
         db.table("orders").update(
