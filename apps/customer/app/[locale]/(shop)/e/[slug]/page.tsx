@@ -29,6 +29,7 @@ import { EventRefundPolicy } from "./_components/event-refund-policy";
 import { PrivateEventAccess } from "./_components/private-event-access";
 import { shouldShowEventStickyTicketCta } from "./_lib/event-ticket-cta";
 import { isPastEventInstance } from "./_lib/instance-time";
+import { addForDateLabel, countdownLabels } from "./_lib/template-labels";
 
 import type { Metadata } from "next";
 
@@ -382,12 +383,7 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
                     startsAt={featuredInstance.starts_at}
                     endsAt={featuredInstance.ends_at}
                     locale={locale}
-                    labels={{
-                      ended: t("detail.countdown.ended"),
-                      today: t("detail.countdown.today"),
-                      tomorrow: t("detail.countdown.tomorrow"),
-                      days: t("detail.countdown.days"),
-                    }}
+                    labels={countdownLabels(t)}
                   />
                 </>
               ) : null}
@@ -455,7 +451,7 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
             labels={{
               heading: t("detail.calendar.heading"),
               addSingle: t("detail.calendar.addSingle"),
-              addForDate: t("detail.calendar.addForDate"),
+              addForDate: addForDateLabel(t),
             }}
           />
 
