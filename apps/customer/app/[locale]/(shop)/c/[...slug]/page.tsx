@@ -10,6 +10,7 @@ import {
 } from "@vergeo/ui/src/seo/json-ld";
 import { buildSocialMetadata } from "@vergeo/ui/src/seo/metadata";
 import Link from "next/link";
+import { permanentRedirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
@@ -42,6 +43,8 @@ import { type CatalogListing } from "../../_components/plp/listing-grid";
 import { PlpBrowseClient } from "../../_components/plp/load-more";
 import { decodePlpFilters, plpEmptyBodyMessageKey } from "../../_components/plp/plp-filters";
 import { type CatalogSort, SortBar } from "../../_components/plp/sort-bar";
+
+import { childCategoryRedirectPath } from "./category-redirect";
 
 import type { Metadata } from "next";
 
@@ -222,6 +225,15 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     fetchCategoriesResult(),
     fetchCategoryPresentations(),
   ]);
+  const childRedirect = childCategoryRedirectPath(
+    locale,
+    slug,
+    categoriesResult.ok ? categoriesResult.categories : [],
+    resolvedSearch,
+  );
+  if (childRedirect) {
+    permanentRedirect(childRedirect);
+  }
   const categoryName =
     categoryDisplayName(
       categoriesResult.ok ? categoriesResult.categories : [],
