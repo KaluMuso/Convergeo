@@ -288,7 +288,11 @@ export function FeedSectionView({
                 locationLabel={vendor.landmark ?? ""}
                 cover={
                   vendor.cover_url ? (
-                    <VendorCoverImage coverUrl={vendor.cover_url} alt="" />
+                    <VendorCoverImage
+                      coverUrl={vendor.cover_url}
+                      alt=""
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                    />
                   ) : undefined
                 }
                 trust={

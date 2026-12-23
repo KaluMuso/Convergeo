@@ -650,7 +650,11 @@ export function HomeVendorsRail({
                 locationLabel={vendor.landmark ?? labels.location}
                 cover={
                   vendor.coverUrl ? (
-                    <VendorCoverImage coverUrl={vendor.coverUrl} alt="" />
+                    <VendorCoverImage
+                      coverUrl={vendor.coverUrl}
+                      alt=""
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                    />
                   ) : undefined
                 }
                 avatar={<VendorLogo src={vendor.logoUrl} name={vendor.displayName} />}

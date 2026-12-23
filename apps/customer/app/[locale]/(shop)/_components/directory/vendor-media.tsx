@@ -6,6 +6,10 @@ export function isCloudinaryPublicId(value: string): boolean {
   return !value.startsWith("http://") && !value.startsWith("https://");
 }
 
+export function isCloudinaryUploadUrl(value: string): boolean {
+  return /^https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/.+/.test(value);
+}
+
 const ALLOWED_IMAGE_HOSTS = new Set(["res.cloudinary.com"]);
 
 export function isAllowedVendorMediaUrl(value: string): boolean {
@@ -30,7 +34,7 @@ export function VendorCoverImage({
   priority?: boolean;
   sizes?: string;
 }) {
-  if (isCloudinaryPublicId(coverUrl)) {
+  if (isCloudinaryPublicId(coverUrl) || isCloudinaryUploadUrl(coverUrl)) {
     // Smart-crop (c_fill,g_auto) to the 21:9 banner; vendors keep text in the centre 60%.
     const src = cldCoverUrl(coverUrl, { width: 720 });
     if (!src) {

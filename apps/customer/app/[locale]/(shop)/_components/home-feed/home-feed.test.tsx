@@ -171,7 +171,9 @@ describe("FeedSectionView", () => {
     const { container, rerender } = render(
       <FeedSectionView section={section({ vendors: [vendor] })} locale="en" labels={labels} />,
     );
-    expect(container.querySelector("img")?.getAttribute("src")).toContain("cover.jpg");
+    const img = container.querySelector("img");
+    expect(img?.getAttribute("src")).toContain("c_fill,g_auto");
+    expect(img?.getAttribute("srcset")).toContain("360w");
 
     rerender(
       <FeedSectionView
