@@ -18,13 +18,13 @@
       "sampleListing": "Listing ya sample"
     },
     "hero": {
-      "escrowLine": "⚠ Pay cash when your order arrives. Online payment is coming soon.",
+      "escrowLine": "⚠ Pay with Mobile Money or card — held by Convergeo until you are happy.",
       "escrowStep1": "⚠ You order",
       "escrowStep2": "⚠ We deliver",
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
-      "fallbackSubtitle": "⚠ Compare sellers, arrange Lusaka delivery or collect from participating sellers, and find what is near you.",
-      "fallbackTitle": "Shiteni ifintu, services, no events mu Zambia",
+      "fallbackSubtitle": "⚠ Fikulanisheni abacushi no mitengo. Delivery ya Lusaka; pickup ilyo shop ipeela.",
+      "fallbackTitle": "Shiteni ifintu mu Zambia",
       "placeholder": {
         "subtitle": "Storefront yenu ya config ileisa apa ilyo merchandising slots fyaya live.",
         "title": "⚠ Mwaiseni pa Convergeo"
@@ -59,12 +59,13 @@
       }
     },
     "meta": {
-      "description": "⚠ Compare sellers, book services, and find events across Zambia on Convergeo — cash on delivery up to K500, Lusaka delivery.",
-      "title": "Sanga Zambia"
+      "description": "⚠ Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery.",
+      "title": "Sanga Zambia",
+      "titleProducts": "Shiteni ifintu mu Zambia"
     },
     "serviceBar": {
       "ariaLabel": "Amashiwi ya delivery no pickup",
-      "message": "⚠ Cash on delivery · Lusaka delivery · Collect from participating sellers"
+      "message": "⚠ Mobile Money and card payments held in escrow · Lusaka delivery"
     },
     "rails": {
       "departmentTitle": "Ifyapya mu {category}",
@@ -104,9 +105,9 @@
     },
     "trust": {
       "ariaLabel": "⚠ Cinshi muleshita pa Convergeo",
-      "escrow": "⚠ Pay when it arrives — cash on delivery during the pilot",
-      "fulfillment": "⚠ Delivery in Lusaka. Collect from participating sellers.",
-      "returns": "Amabuloshi ya returns no refunds ku ama-order ayasuminishwa",
+      "escrow": "⚠ You pay → Held by Convergeo → Released",
+      "fulfillment": "⚠ Delivery mu Lusaka. Pickup ilyo shop ipeela.",
+      "returns": "⚠ Faulty or wrong item? Item and delivery refunded. Changed your mind? Item refunded, and we pay the return trip.",
       "sellers": "Amaprofiles ya basellers no status mwingalola"
     },
     "feed": {
@@ -148,10 +149,10 @@
     },
     "trustStrip": {
       "ariaLabel": "⚠ Why shop on Convergeo",
-      "cod": "⚠ Mobile Money escrow · Cash on delivery up to K500",
+      "cod": "⚠ Mobile Money escrow · Pay safely online",
       "verified": "⚠ Verified sellers",
       "lusaka": "⚠ Lusaka delivery",
-      "returns": "⚠ Easy returns"
+      "returns": "⚠ Returns policy"
     },
     "dealsRail": {
       "title": "⚠ Today's deals"
@@ -288,7 +289,16 @@
         "details": "Ifintu fyakulondolola",
         "measurements": "Ukulinga",
         "materials": "Ubwali & ukusunga"
-      }
+      },
+      "keys": {
+        "warranty": "⚠ Warranty",
+        "wattage": "⚠ Wattage",
+        "capacity": "⚠ Capacity",
+        "model": "⚠ Model",
+        "installation_available": "⚠ Installation available"
+      },
+      "installationYes": "⚠ Yes",
+      "installationNo": "⚠ No"
     },
     "tabs": {
       "ariaLabel": "Ifya product",
@@ -298,12 +308,12 @@
     },
     "trust": {
       "delivery": "Delivery yaisa ku seller uyu",
-      "escrow": "⚠ Pay when it arrives with cash on delivery on eligible orders. Online payment is coming soon.",
+      "escrow": "⚠ Mobile Money and card payments are held in escrow until you confirm delivery.",
       "pickup": "Pickup yaisa ku seller uyu",
       "preferredSeller": "Seller preferred — {name}",
       "returns": "Returns no refunds",
       "seller": "Ashitisha {name}",
-      "returnEligibility": "⚠ Faulty or wrong item? Report it within 48 hours for a full refund."
+      "returnEligibility": "⚠ Faulty or wrong item? Report it within 48 hours and get the item and delivery refunded. Changed your mind (where the seller allows it)? The item price is refunded, the original delivery is not, we pay the return trip and there is no restocking fee."
     },
     "vendor": {
       "heading": "Ushitisha",
@@ -361,6 +371,13 @@
         "generic": "Tatwaishibe ukutuma request. Checkeni connection no wesheni limbi.",
         "signInRequired": "Ingileni mukati ukufwaya quote."
       }
+    },
+    "support": {
+      "heading": "⚠ Need help from Convergeo?",
+      "body": "⚠ Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00. Closed Sundays and public holidays.",
+      "phone": "⚠ Call support",
+      "whatsapp": "⚠ WhatsApp support",
+      "whatsappPrefill": "⚠ Hi Convergeo — I need help with a product on the site."
     },
     "reportListing": {
       "cta": "Reporteni listing",
@@ -476,6 +493,8 @@
       }
     },
     "defaultCategory": "Ifintu fyonse",
+    "emptyBodyNoFilters": "Abacushi bakwisa bululu umuli umo. Langeni categories nangu bweleni limbi.",
+    "emptyBodyFiltered": "Wesheni ukufuta filters nangu twaleni category yambi.",
     "emptyBody": "Wesheni ukufuta filters nangu twaleni category yambi.",
     "emptyTitle": "Takwaba listings",
     "filters": {
@@ -484,7 +503,10 @@
       "removeChip": "Futeni filter {filter}",
       "priceRange": "K{min} – K{max}",
       "minPriceOnly": "Ukufuma K{min}",
-      "maxPriceOnly": "Mpaka K{max}"
+      "maxPriceOnly": "Mpaka K{max}",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand: {brand}"
     },
     "loadMore": "Leteni fimbi",
     "loading": "Ilekete…",
@@ -497,7 +519,11 @@
     "facets": {
       "conditionUsed": "Yakale",
       "openFilters": "Ama-filters",
-      "filtersActive": "Ama-filters (yakonka)"
+      "filtersActive": "Ama-filters (yakonka)",
+      "installationAvailable": "⚠ Installation",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand"
     },
     "backToTop": "Bwelele pamo",
     "sort": {
@@ -544,7 +570,7 @@
   "deals": {
     "metaTitle": "Today's deals",
     "title": "Today's deals",
-    "subtitle": "⚠ Limited-time prices from verified sellers. Pay when it arrives.",
+    "subtitle": "⚠ Limited-time prices from verified sellers.",
     "endsIn": "Ends in {time}",
     "ended": "Ended",
     "off": "-{percent}%",
@@ -612,5 +638,38 @@
       "months": "⚠ in about {count} months"
     },
     "badge": "⚠ Made to order · ready {when}"
+  },
+  "supplies": {
+    "metaTitle": "⚠ Supplies",
+    "metaDescription": "⚠ Bulk supplies from Zambian sellers, with prices that drop as you buy more.",
+    "title": "⚠ Supplies",
+    "intro": "⚠ Buying for a shop, school or business? Order in bulk. The price per item drops as you order more.",
+    "emptyTitle": "⚠ No supplies listed yet",
+    "emptyBody": "⚠ Sellers are adding bulk supplies. Please check back soon.",
+    "unavailableTitle": "⚠ Supplies unavailable",
+    "unavailableBody": "⚠ We could not load supplies right now. Check your connection and try again.",
+    "retry": "⚠ Try again",
+    "loadMore": "⚠ Show more",
+    "back": "⚠ All supplies",
+    "breadcrumbAria": "⚠ Breadcrumb",
+    "from": "⚠ From {price} each",
+    "minOrder": "⚠ Minimum order: {count}",
+    "inStock": "⚠ In stock",
+    "outOfStock": "⚠ Out of stock",
+    "soldBy": "⚠ Sold by {vendor}",
+    "tiers": {
+      "heading": "⚠ Bulk prices",
+      "quantity": "⚠ Quantity",
+      "unitPrice": "⚠ Price each",
+      "fromQty": "⚠ {count} or more",
+      "note": "⚠ Your cart applies the price for the quantity you order."
+    },
+    "gate": {
+      "title": "⚠ A verified business account is needed to buy",
+      "bodyNone": "⚠ Supplies are sold to verified businesses. Open a business account and we will review your details.",
+      "bodyPending": "⚠ Your business account is in review. You can buy supplies once it is verified.",
+      "bodyBlocked": "⚠ Your business account is not verified, so you cannot buy supplies yet. Open it to see why.",
+      "cta": "⚠ Open business account"
+    }
   }
 }

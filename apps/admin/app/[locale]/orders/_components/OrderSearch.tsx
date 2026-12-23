@@ -129,6 +129,9 @@ export function OrderSearch({ locale }: OrderSearchProps) {
     [dateFrom, dateTo, sortColumn, sortDir],
   );
 
+  const listUrlRef = useRef(listUrlState);
+  listUrlRef.current = listUrlState;
+
   const runSearch = useCallback(
     async (
       override?: Partial<Filters>,
@@ -150,7 +153,7 @@ export function OrderSearch({ locale }: OrderSearchProps) {
         const page = Array.isArray(data) ? data : [];
         setResults((previous) => (cursor ? [...previous, ...page] : page));
         setApplied(filters);
-        if (!cursor) writeFiltersToUrl(filters, listUrlState);
+        if (!cursor) writeFiltersToUrl(filters, listUrlRef.current);
         setHasMore(canPage(filters) && page.length >= ORDERS_PAGE_SIZE);
       } catch {
         if (current !== generation.current) return;
@@ -164,7 +167,7 @@ export function OrderSearch({ locale }: OrderSearchProps) {
         }
       }
     },
-    [orderId, phone, vendor, status, listUrlState, t],
+    [orderId, phone, vendor, status, t],
   );
 
   // Filters live in the URL (?order_id=&phone=&vendor=&status=) so a refresh, a shared link
@@ -194,6 +197,12 @@ export function OrderSearch({ locale }: OrderSearchProps) {
       setSortColumn("date");
       setSortDir(list.sortDir);
     }
+    listUrlRef.current = {
+      ...listUrlRef.current,
+      dateFrom: list.dateFrom,
+      dateTo: list.dateTo,
+      ...(list.sort ? { sort: list.sort as SortColumn, sortDir: list.sortDir } : {}),
+    };
     void runSearch(fromUrl);
   }, [runSearch]);
 
@@ -385,39 +394,43 @@ export function OrderSearch({ locale }: OrderSearchProps) {
       ) : null}
 
       {!loading && displayedResults.length > 0 ? (
-        <ul className="space-y-3 md:hidden" data-testid="orders-results-cards">
-          {displayedResults.map((item) => (
-            <li key={item.id} className="space-y-2 rounded-lg border border-border bg-surface p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-medium text-text">{customerLabel(item)}</p>
-                  <p className="text-xs text-muted">
-                    {shortOrderRef(item.id)} · {item.vendor_display_name}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {formatK(item.total_ngwee ?? 0)} ·{" "}
-                    {formatLusakaDateTime(new Date(item.created_at), locale)}
-                  </p>
-                </div>
-                <StatusChip
-                  tone={orderStatusTone(item.status)}
-                  label={t(`statuses.${item.status}`)}
-                />
-              </div>
-              <button
-                type="button"
-                className="inline-flex min-h-11 items-center rounded-md border border-primary px-4 text-sm font-medium text-primary"
-                onClick={() => router.push(`/${locale}/orders/${item.id}`)}
-              >
-                {t("open")}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {!loading && displayedResults.length > 0 ? (
-        <AdminListTableShell data-testid="orders-results-table">
+        <AdminListTableShell
+          data-testid="orders-results-table"
+          mobile={
+            <ul className="space-y-3" data-testid="orders-results-cards">
+              {displayedResults.map((item) => (
+                <li
+                  key={item.id}
+                  className="space-y-2 rounded-lg border border-border bg-surface p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-text">{customerLabel(item)}</p>
+                      <p className="text-xs text-muted">
+                        {shortOrderRef(item.id)} · {item.vendor_display_name}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {formatK(item.total_ngwee ?? 0)} ·{" "}
+                        {formatLusakaDateTime(new Date(item.created_at), locale)}
+                      </p>
+                    </div>
+                    <StatusChip
+                      tone={orderStatusTone(item.status)}
+                      label={t(`statuses.${item.status}`)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center rounded-md border border-primary px-4 text-sm font-medium text-primary"
+                    onClick={() => router.push(`/${locale}/orders/${item.id}`)}
+                  >
+                    {t("open")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          }
+        >
           <table className="admin-data-table min-w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border text-xs uppercase tracking-wide text-muted">
@@ -516,7 +529,8 @@ export function OrderSearch({ locale }: OrderSearchProps) {
         </AdminListTableShell>
       ) : null}
 
-      {!loading && hasMore && displayedResults.length > 0 ? (
+      {/* The date range only filters loaded rows, so older matches stay reachable. */}
+      {!loading && hasMore ? (
         <button
           type="button"
           data-testid="orders-load-more"

@@ -1,18 +1,15 @@
 "use client";
 
 import { formatK } from "@vergeo/i18n";
-import { DataTableView } from "@vergeo/ui/src/data-table";
+import { Button } from "@vergeo/ui/src/button";
+import { SearchField } from "@vergeo/ui/src/search-field";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { rolesApi, useAdminPermissions } from "../../../lib/roles-api";
 
-import { AdminListLoading } from "./admin-list-kit/AdminListLoading";
-import { AdminListTableShell } from "./admin-list-kit/AdminListTableShell";
-import { AdminListToolbar } from "./admin-list-kit/AdminListToolbar";
-import { rowInDateRange } from "./admin-list-kit/filter-rows";
-import { readAdminListUrl, replaceAdminListUrl } from "./admin-list-kit/url-state";
-import { useAdminDataTableLabels } from "./admin-list-kit/use-data-table-labels";
+import { AdminStatusPill, adminStatusToneFromKey } from "./admin-status-pill";
+import { EmptyBlock, ErrorBlock, LoadingBlock } from "./StateBlocks";
 
 type Kind = "services" | "inventory";
 type Snapshot = {
@@ -31,13 +28,10 @@ type OversightPage = {
 export const OVERSIGHT_PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 300;
 
-const INVENTORY_STATUSES = ["active", "draft", "hidden"] as const;
-
-export function oversightPath(kind: Kind, search: string, status: string, offset: number): string {
+export function oversightPath(kind: Kind, search: string, offset: number): string {
   const params = new URLSearchParams({ limit: String(OVERSIGHT_PAGE_SIZE) });
   const term = search.trim();
   if (term) params.set("q", term);
-  if (kind === "inventory" && status.trim()) params.set("status", status.trim());
   if (offset > 0) params.set("offset", String(offset));
   return `/admin/${kind}?${params.toString()}`;
 }
@@ -51,8 +45,7 @@ function itemTitle(item: Record<string, unknown>): string | null {
 
 export function OversightList({ kind }: { kind: Kind }) {
   const t = useTranslations("admin.oversightUi");
-  const tKit = useTranslations("admin.listKit.toolbar");
-  const tableLabels = useAdminDataTableLabels();
+  const tStates = useTranslations("admin.boards.states.oversight");
   const grants = useAdminPermissions();
   const allowed =
     !!grants &&
@@ -61,32 +54,15 @@ export function OversightList({ kind }: { kind: Kind }) {
       (kind === "services" && grants.permissions.includes("services.manage")));
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [draft, setDraft] = useState(() =>
-    typeof window === "undefined" ? readAdminListUrl("") : readAdminListUrl(window.location.search),
-  );
-  const [applied, setApplied] = useState(draft);
-  const [debouncedQ, setDebouncedQ] = useState(draft.q);
+  const [search, setSearch] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
   const [loadingMore, setLoadingMore] = useState(false);
   const generation = useRef(0);
-  const urlReady = useRef(false);
 
   useEffect(() => {
-    if (urlReady.current) return;
-    urlReady.current = true;
-    const fromUrl = readAdminListUrl(window.location.search);
-    setDraft(fromUrl);
-    setApplied(fromUrl);
-    setDebouncedQ(fromUrl.q);
-  }, []);
-
-  useEffect(() => {
-    if (kind !== "services") return undefined;
-    const timer = window.setTimeout(() => setDebouncedQ(draft.q), SEARCH_DEBOUNCE_MS);
+    const timer = window.setTimeout(() => setAppliedSearch(search), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [draft.q, kind]);
-
-  const queryQ = kind === "services" ? debouncedQ : applied.q;
-  const queryStatus = kind === "inventory" ? applied.status : "";
+  }, [search]);
 
   useEffect(() => {
     setSnapshot(null);
@@ -94,7 +70,7 @@ export function OversightList({ kind }: { kind: Kind }) {
     let active = true;
     const current = ++generation.current;
     void rolesApi
-      .request<OversightPage>(oversightPath(kind, queryQ, queryStatus, 0), {
+      .request<OversightPage>(oversightPath(kind, appliedSearch, 0), {
         cache: "no-store",
       })
       .then(
@@ -122,7 +98,7 @@ export function OversightList({ kind }: { kind: Kind }) {
     return () => {
       active = false;
     };
-  }, [kind, allowed, attempt, queryQ, queryStatus]);
+  }, [kind, allowed, attempt, appliedSearch]);
 
   async function loadMore(from: Snapshot) {
     if (from.nextOffset === null || !from.items) return;
@@ -130,7 +106,7 @@ export function OversightList({ kind }: { kind: Kind }) {
     setLoadingMore(true);
     try {
       const result = await rolesApi.request<OversightPage>(
-        oversightPath(kind, queryQ, queryStatus, from.nextOffset),
+        oversightPath(kind, appliedSearch, from.nextOffset),
         { cache: "no-store" },
       );
       if (current !== generation.current || !Array.isArray(result?.items)) return;
@@ -148,143 +124,29 @@ export function OversightList({ kind }: { kind: Kind }) {
   }
 
   const current = snapshot?.kind === kind ? snapshot : null;
-
-  const visibleItems = useMemo(() => {
-    if (!current?.items) return [];
-    if (kind !== "inventory") return current.items;
-    return current.items.filter((item) => {
-      const updated =
-        typeof item.updated_at === "string"
-          ? item.updated_at
-          : typeof item.created_at === "string"
-            ? item.created_at
-            : undefined;
-      return rowInDateRange(updated, applied.dateFrom, applied.dateTo);
-    });
-  }, [applied.dateFrom, applied.dateTo, current?.items, kind]);
-
-  const inventoryColumns = useMemo(
-    () =>
-      kind === "inventory"
-        ? [
-            {
-              id: "title",
-              header: t("listingTitle"),
-              sortLabel: t("listingTitle"),
-              sortable: true,
-              getSortValue: (row: Record<string, unknown>) => itemTitle(row) ?? "",
-              cell: (row: Record<string, unknown>) => itemTitle(row) ?? t("untitled"),
-            },
-            {
-              id: "vendor",
-              header: t("vendorColumn"),
-              sortLabel: t("vendorColumn"),
-              sortable: true,
-              getSortValue: (row: Record<string, unknown>) =>
-                typeof row.vendor_display_name === "string" ? row.vendor_display_name : "",
-              cell: (row: Record<string, unknown>) =>
-                typeof row.vendor_display_name === "string"
-                  ? row.vendor_display_name
-                  : t("unknownVendor"),
-            },
-            {
-              id: "status",
-              header: tKit("status"),
-              sortLabel: tKit("status"),
-              sortable: true,
-              getSortValue: (row: Record<string, unknown>) => String(row.status ?? ""),
-              cell: (row: Record<string, unknown>) => String(row.status ?? "—"),
-            },
-            {
-              id: "price",
-              header: t("priceColumn"),
-              sortLabel: t("priceColumn"),
-              sortable: true,
-              getSortValue: (row: Record<string, unknown>) =>
-                typeof row.price_ngwee === "number" ? row.price_ngwee : -1,
-              cell: (row: Record<string, unknown>) =>
-                typeof row.price_ngwee === "number" ? formatK(row.price_ngwee) : "—",
-              cellClassName: "tabular-nums font-mono",
-            },
-            {
-              id: "stock",
-              header: t("stockColumn"),
-              sortLabel: t("stockColumn"),
-              sortable: true,
-              getSortValue: (row: Record<string, unknown>) =>
-                typeof row.stock_qty === "number" ? row.stock_qty : -1,
-              cell: (row: Record<string, unknown>) => String(row.stock_qty ?? t("unknownStock")),
-              cellClassName: "tabular-nums",
-            },
-          ]
-        : [],
-    [kind, t, tKit],
-  );
-
-  const applyInventoryFilters = () => {
-    setApplied(draft);
-    replaceAdminListUrl(draft);
-  };
+  const searchActive = appliedSearch.trim().length > 0;
 
   return (
-    <div className="space-y-3">
-      <h1 className="font-serif text-xl">{t(kind)}</h1>
-      <p className="text-sm text-muted">{t("subtitle")}</p>
-      {allowed && kind === "inventory" ? (
-        <AdminListToolbar
-          searchLabel={t("search")}
-          searchPlaceholder={t("searchInventory")}
-          searchValue={draft.q}
-          onSearchChange={(value) => setDraft((prev) => ({ ...prev, q: value }))}
-          statusLabel={tKit("status")}
-          statusValue={draft.status}
-          onStatusChange={(value) => setDraft((prev) => ({ ...prev, status: value }))}
-          statusOptions={[
-            { value: "", label: tKit("statusAny") },
-            ...INVENTORY_STATUSES.map((value) => ({
-              value,
-              label: t(`statuses.${value}`),
-            })),
-          ]}
-          dateFromLabel={tKit("dateFrom")}
-          dateFromValue={draft.dateFrom}
-          onDateFromChange={(value) => setDraft((prev) => ({ ...prev, dateFrom: value }))}
-          dateToLabel={tKit("dateTo")}
-          dateToValue={draft.dateTo}
-          onDateToChange={(value) => setDraft((prev) => ({ ...prev, dateTo: value }))}
-          submitLabel={tKit("apply")}
-          resetLabel={tKit("reset")}
-          onSubmit={applyInventoryFilters}
-          onReset={() => {
-            const cleared = {
-              q: "",
-              status: "",
-              dateFrom: "",
-              dateTo: "",
-              sort: "",
-              sortDir: "asc" as const,
-            };
-            setDraft(cleared);
-            setApplied(cleared);
-            replaceAdminListUrl(cleared);
-          }}
-        />
-      ) : null}
-      {allowed && kind === "services" ? (
+    <div className="max-w-full space-y-4 overflow-x-hidden">
+      <header className="space-y-1">
+        <h1 className="m-0 font-display text-h2 text-display-ink">{t(kind)}</h1>
+        <p className="m-0 text-sm text-text-2">{t("subtitle")}</p>
+      </header>
+      {allowed ? (
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <label className="block w-full max-w-md text-sm">
-            <span className="text-muted">{t("search")}</span>
-            <input
-              type="search"
-              value={draft.q}
-              placeholder={t("searchServices")}
-              onChange={(event) => setDraft((prev) => ({ ...prev, q: event.target.value }))}
-              className="min-h-11 w-full rounded-md border border-border bg-surface p-2"
+          <label className="block w-full min-w-0 max-w-md text-sm text-text">
+            <span className="mb-1 block font-medium">{t("search")}</span>
+            <SearchField
+              value={search}
+              placeholder={t(kind === "services" ? "searchServices" : "searchInventory")}
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label={t("search")}
               data-testid="oversight-search"
+              className="min-h-11"
             />
           </label>
           {current?.items && current.total !== null ? (
-            <p className="text-sm text-muted" data-testid="oversight-count">
+            <p className="text-sm text-text-2" data-testid="oversight-count">
               {t("showing", {
                 shown: current.items.length,
                 total: current.total,
@@ -294,71 +156,84 @@ export function OversightList({ kind }: { kind: Kind }) {
         </div>
       ) : null}
       {!allowed ? (
-        <p role="alert">{t("permissionDenied")}</p>
+        <p role="alert" className="text-sm text-danger">
+          {t("permissionDenied")}
+        </p>
       ) : current?.error ? (
-        <div>
-          <p role="alert">{t("loadFailed")}</p>
-          <button className="min-h-11 underline" onClick={() => setAttempt((value) => value + 1)}>
-            {t("retry")}
-          </button>
-        </div>
+        <ErrorBlock
+          title={t("loadFailed")}
+          body={tStates("errorBody")}
+          retryLabel={t("retry")}
+          onRetry={() => setAttempt((value) => value + 1)}
+        />
       ) : !current?.items ? (
-        <AdminListLoading label={t("loading")} testId="oversight-loading" rows={3} />
-      ) : visibleItems.length === 0 ? (
-        <p>{applied.q.trim() ? t("noMatches") : t("empty")}</p>
-      ) : kind === "inventory" ? (
-        <>
-          {current?.items && current.total !== null ? (
-            <p className="text-sm text-muted" data-testid="oversight-count">
-              {t("showing", {
-                shown: visibleItems.length,
-                total: current.total,
-              })}
-            </p>
-          ) : null}
-          <AdminListTableShell data-testid="inventory-oversight-table">
-            <DataTableView
-              rows={visibleItems}
-              columns={inventoryColumns}
-              rowKey={(row) => String(row.id)}
-              labels={tableLabels}
-              pageSize={20}
-              tableClassName="admin-data-table min-w-full"
-              empty={{ title: t("empty"), body: t("noMatches") }}
-            />
-          </AdminListTableShell>
-        </>
+        <LoadingBlock label={t("loading")} rows={5} />
+      ) : current.items.length === 0 ? (
+        searchActive ? (
+          <EmptyBlock
+            title={tStates("emptySearchTitle")}
+            body={tStates("emptySearchBody")}
+            illustration="no-results"
+          />
+        ) : (
+          <EmptyBlock
+            title={tStates("emptyTitle")}
+            body={tStates("emptyBody")}
+            illustration="no-products"
+          />
+        )
       ) : (
-        <ul className="space-y-2">
-          {visibleItems.map((item) => (
-            <li
-              key={String(item.id)}
-              className="rounded-lg border border-border bg-surface p-3 text-sm"
-            >
-              <strong>{itemTitle(item) ?? t("untitled")}</strong>
-              <span className="block text-muted">
-                {t("vendor", {
-                  vendorName:
-                    typeof item.vendor_display_name === "string"
-                      ? item.vendor_display_name
-                      : t("unknownVendor"),
-                  status: String(item.status),
-                })}
-              </span>
-              <PackageLines raw={item.packages} t={t} />
-            </li>
-          ))}
+        <ul className="space-y-2" aria-label={t(kind)}>
+          {current.items.map((item) => {
+            const status = String(item.status ?? "");
+            return (
+              <li
+                key={String(item.id)}
+                className="rounded-lg border border-border bg-surface p-3 text-sm"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <strong className="min-w-0 break-words font-medium text-text">
+                    {itemTitle(item) ?? t("untitled")}
+                  </strong>
+                  {status ? (
+                    <AdminStatusPill label={status} tone={adminStatusToneFromKey(status)} />
+                  ) : null}
+                </div>
+                <span className="mt-1 block text-text-2">
+                  {t("vendor", {
+                    vendorName:
+                      typeof item.vendor_display_name === "string"
+                        ? item.vendor_display_name
+                        : t("unknownVendor"),
+                    status,
+                  })}
+                  {kind === "inventory" && typeof item.price_ngwee === "number"
+                    ? ` · ${t("price", { price: formatK(item.price_ngwee) })}`
+                    : null}
+                  {kind === "inventory" && typeof item.product_name === "string"
+                    ? ` · ${t("product", { name: item.product_name })}`
+                    : null}
+                  {kind === "inventory"
+                    ? ` · ${t("stock", { quantity: String(item.stock_qty ?? t("unknownStock")) })}`
+                    : ""}
+                </span>
+                {kind === "services" ? <PackageLines raw={item.packages} t={t} /> : null}
+              </li>
+            );
+          })}
         </ul>
       )}
       {current?.items && current.nextOffset !== null ? (
-        <button
+        <Button
           type="button"
-          className="min-h-11 rounded-md border border-border px-4 text-sm font-medium"
-          disabled={loadingMore}
+          variant="secondary"
+          className="min-h-11 w-full sm:w-auto"
+          loading={loadingMore}
+          loadingLabel={t("loading")}
           onClick={() => void loadMore(current)}
         >
-          {loadingMore ? t("loading") : t("more")}
-        </button>
+          {t("more")}
+        </Button>
       ) : null}
     </div>
   );
@@ -382,10 +257,10 @@ function PackageLines({
 }) {
   const rows = Array.isArray(raw) ? (raw as ServicePackageRow[]) : [];
   return (
-    <span className="mt-1 block text-xs text-muted" data-testid="oversight-service-packages">
+    <span className="mt-1 block text-xs text-text-2" data-testid="oversight-service-packages">
       {t("packages", { count: rows.length })}
       {rows.map((row) => (
-        <span key={row.id} className="block">
+        <span key={row.id} className="block py-0.5">
           {t("packageLine", {
             name: row.name,
             price:

@@ -209,6 +209,11 @@ PUBLIC_OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/service-reviews"),
         ("GET", "/services"),
         ("GET", "/services/{slug}"),
+        # Wholesale supplies browse/detail (flag `wholesale_buyer`, fail-closed 404 when OFF).
+        # Public prices by design; `can_buy` on the detail derives from the optional bearer
+        # via get_business_access, and buying still needs a verified business buyer in cart.
+        ("GET", "/supplies"),
+        ("GET", "/supplies/{listing_id}"),
         # R02-P12b public derived licence badge: unauthenticated by design (storefront
         # trust signal). Discloses a boolean only — the vendor_licence_is_valid RPC
         # returns identical false for unknown vendors, so there is no existence oracle,

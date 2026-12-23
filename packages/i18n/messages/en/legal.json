@@ -15,6 +15,7 @@
       "vendorAgreement": "Vendor agreement",
       "help": "Help centre",
       "contact": "Contact us",
+      "whatsapp": "WhatsApp",
       "sell": "Start selling",
       "bookAVisit": "Book a visit"
     }
@@ -29,7 +30,7 @@
       },
       "marketplace": {
         "heading": "Marketplace role",
-        "body": "Convergeo is a discovery and commerce platform. Vendors list their own products, services, events, and supplies. We facilitate payments and escrow but are not the seller unless explicitly stated."
+        "body": "Convergeo is a discovery and commerce platform. During the pilot, vendors list their own products. We facilitate payments and escrow but are not the seller unless explicitly stated."
       },
       "escrow": {
         "heading": "Escrow & payments",
@@ -41,11 +42,12 @@
       },
       "orders": {
         "heading": "Orders & delivery",
-        "body": "When you place an order, you enter a contract with the vendor. Delivery options (Lusaka delivery or collect from the shop) depend on the listing. Track your order status in your account. Cash on delivery may be offered for eligible orders up to K500."
+        "body": "When you place an order, you enter a contract with the vendor. Delivery options (Lusaka delivery or collect from the shop) depend on the listing. Track your order status in your account.",
+        "codNote": "Cash on delivery for orders up to K500, including delivery."
       },
       "tax": {
         "heading": "Tax posture",
-        "body": "Convergeo is registered for Turnover Tax with ZRA. Receipts use ZRA-ready sequential numbering from day one. VAT is off at launch; receipts are architected for future Smart Invoice VSDC activation when VAT registration applies."
+        "body": "Convergeo is registered for Turnover Tax with ZRA. Receipts are numbered in sequence from day one, ready for ZRA. We do not charge VAT at launch; receipts are built so we can switch on ZRA Smart Invoice reporting when VAT registration applies."
       },
       "prohibited": {
         "heading": "Prohibited use",
@@ -129,35 +131,35 @@
     "sections": {
       "introduction": {
         "heading": "Overview",
-        "body": "Convergeo protects buyers with a clear two-lane returns policy aligned with CCPC expectations. Lane 1 covers faulty, wrong, or not-as-described items. Lane 2 covers change-of-mind returns where the vendor opts in per listing."
+        "body": "Convergeo protects buyers with a clear returns policy with two kinds of return, in line with Zambian consumer protection rules. The first covers faulty, wrong, or not-as-described items. The second covers change-of-mind returns where the seller allows them on a listing."
       },
       "lane1": {
-        "heading": "Lane 1 — Faulty, wrong, or not as described",
+        "heading": "Faulty, wrong, or not as described",
         "body": "Report the issue within 48 hours of delivery with photo evidence through your order page or support. If the shop is at fault (faulty, wrong or not as described), you get the item price and the delivery fee back in full. During our pilot, Convergeo pays the return trip. If buyer and vendor disagree, Convergeo admin arbitrates the dispute."
       },
       "lane1Steps": {
-        "heading": "Lane 1 — How to report",
+        "heading": "Faulty or wrong items — how to report",
         "body": "1. Open your order in Account → Orders. 2. Select Report a problem within 48 hours of delivery. 3. Upload clear photos showing the issue. 4. Keep the item in received condition until instructed. 5. Admin reviews and releases escrow refund or arranges return."
       },
       "lane2": {
-        "heading": "Lane 2 — Change of mind (vendor opt-in)",
+        "heading": "Change of mind (seller opt-in)",
         "body": "Some listings allow change-of-mind returns. The vendor sets returnable yes/no and a window between 48 hours and 7 days after delivery. Items must be unused and in original condition with tags/packaging where applicable."
       },
       "lane2Refund": {
-        "heading": "Lane 2 — What you get back",
-        "body": "If you change your mind, you get the item price back in full. Nothing is deducted: no restocking fee and no return transport cost. The delivery fee you paid is not refunded. Example: you bought a K1,000 item with K50 delivery and return it for change of mind. You get K1,000 back. If the shop had been at fault, you would get K1,050 back (item and delivery). During the pilot, refunds for cash and Mobile Money orders are paid to your Mobile Money number within 24 hours."
+        "heading": "Change of mind — what you get back",
+        "body": "If you change your mind, you get the item price back in full. Nothing is deducted: no restocking fee. The delivery fee you paid is not refunded. Convergeo pays the return trip. Example: you bought a K1,000 item with K50 delivery and return it for change of mind. You get K1,000 back. If the shop had been at fault, you would get K1,050 back (item and delivery). During the pilot, refunds for cash and Mobile Money orders are paid to your Mobile Money number within 24 hours."
       },
       "lane2Steps": {
-        "heading": "Lane 2 — How to return",
+        "heading": "Change of mind — how to return",
         "body": "1. Confirm the listing shows Returns accepted. 2. Request a return within the vendor's window. 3. Ship or drop off the item as instructed. 4. Vendor confirms receipt in original condition. 5. Your refund is paid as described above."
       },
       "escrow": {
         "heading": "Escrow & post-release refunds",
-        "body": "Refunds before escrow release come directly from held funds. After release to the vendor, refunds are clawed back from the vendor's next payouts. Our team coordinates returns and collection where needed."
+        "body": "Refunds before escrow release come directly from held funds. After the money has been released to the vendor, we take the refund back from the vendor's next payouts. Our team coordinates returns and collection where needed."
       },
       "exclusions": {
         "heading": "Exclusions",
-        "body": "Perishable goods, personalised items, digital event tickets after scan, and prohibited categories are generally not returnable unless Lane 1 applies. Event refund rules follow the event's stated policy."
+        "body": "Perishable goods, personalised items, digital event tickets after scan, and prohibited categories are generally not returnable unless the item is faulty, wrong, or not as described. Event refund rules follow the event's stated policy."
       },
       "contact": {
         "heading": "Need help?",
@@ -187,11 +189,11 @@
       },
       "returns": {
         "heading": "Returns obligations",
-        "body": "You must honour Lane 1 returns (faulty/wrong/not-as-described). Lane 2 change-of-mind returns are optional — enable per listing with your chosen window (48 hours to 7 days). The buyer gets the item price back with no deductions; the delivery fee is not refunded."
+        "body": "You must accept returns of faulty, wrong, or not-as-described items. Change-of-mind returns are optional — enable per listing with your chosen window (48 hours to 7 days). The buyer gets the item price back with no deductions; the delivery fee is not refunded. Convergeo pays the return trip and there is no restocking fee."
       },
       "prohibited": {
         "heading": "Prohibited items",
-        "body": "You may not list: second-hand clothing (salaula), used phones, fresh produce, alcohol, pharmaceuticals, live animals, or heavy building materials (cement, sand, heavy aggregates). Launch categories are limited to approved departments — see platform category tree."
+        "body": "You may not list: second-hand clothing (salaula), used phones, fresh produce, alcohol, pharmaceuticals, live animals, or heavy building materials (cement, sand, heavy aggregates). Launch categories are limited to approved departments."
       },
       "kyc": {
         "heading": "KYC & compliance",

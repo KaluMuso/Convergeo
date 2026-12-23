@@ -1,6 +1,7 @@
 "use client";
 
 import { EmptyState } from "@vergeo/ui/src/empty-state";
+import { ErrorState } from "@vergeo/ui/src/error-state";
 import { Skeleton } from "@vergeo/ui/src/skeleton";
 
 import type { ReactNode } from "react";
@@ -43,6 +44,30 @@ export function EmptyBlock({
       body={body}
       action={action}
       data-testid="admin-empty"
+    />
+  );
+}
+
+/** Shared recoverable error with optional retry CTA. */
+export function ErrorBlock({
+  title,
+  body,
+  retryLabel,
+  onRetry,
+}: {
+  title: string;
+  body?: string;
+  retryLabel: string;
+  onRetry: () => void;
+}) {
+  return (
+    <ErrorState
+      title={title}
+      body={body}
+      retryLabel={retryLabel}
+      onRetry={onRetry}
+      data-testid="admin-error"
+      className="w-full rounded-xl border border-border bg-surface"
     />
   );
 }

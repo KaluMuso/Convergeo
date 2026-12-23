@@ -14,8 +14,6 @@ export type ProfileFormLabels = {
   nameLabel: string;
   namePlaceholder: string;
   localeLabel: string;
-  phoneLabel: string;
-  phoneHelp: string;
   save: string;
   saving: string;
   updated: string;
@@ -90,10 +88,6 @@ export function ProfileForm({ locale, accessToken, initialProfile, labels }: Pro
             </option>
           ))}
         </Select>
-      </FormField>
-
-      <FormField label={labels.phoneLabel} helpText={labels.phoneHelp}>
-        <Input value={initialProfile.phone ?? ""} disabled readOnly aria-readonly="true" />
       </FormField>
 
       {status ? (

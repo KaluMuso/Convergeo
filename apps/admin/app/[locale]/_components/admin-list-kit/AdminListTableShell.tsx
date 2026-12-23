@@ -6,7 +6,8 @@ type AdminListTableShellProps = {
   children: ReactNode;
   className?: string;
   "data-testid"?: string;
-  mobile?: ReactNode;
+  /** Required: the table is hidden below `md`, so every list needs a phone view. */
+  mobile: ReactNode;
 };
 
 /**
@@ -21,7 +22,7 @@ export function AdminListTableShell({
 }: AdminListTableShellProps) {
   return (
     <>
-      {mobile ? <div className="md:hidden">{mobile}</div> : null}
+      <div className="md:hidden">{mobile}</div>
       <div
         className={`hidden overflow-x-auto rounded-lg border border-border bg-surface md:block ${className ?? ""}`}
         data-testid={dataTestId}

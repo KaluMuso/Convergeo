@@ -46,6 +46,8 @@ export type CategoryRow = {
 export type HomeMerchData = {
   slots: MerchSlotRow[];
   categories: CategoryRow[];
+  /** Full flat list with `has_listings` (hero slide gating). */
+  allCategories: CategoryRow[];
   /** True when `?merch_preview=` was present (draft overlay, not cached for SEO). */
   isPreviewMode?: boolean;
 };
@@ -440,11 +442,12 @@ export async function fetchCategoriesResult(): Promise<CategoriesLoadResult> {
   }
 
   const emptiness = await fetchCategoryEmptiness();
+  const withStock = categories.map((row) =>
+    emptiness.has(row.id) ? { ...row, has_listings: emptiness.get(row.id) } : row,
+  );
   return {
     ok: true,
-    categories: categories.map((row) =>
-      emptiness.has(row.id) ? { ...row, has_listings: emptiness.get(row.id) } : row,
-    ),
+    categories: withStock,
   };
 }
 
@@ -551,12 +554,14 @@ export async function loadHomeMerchData(
     fetchCategoryPresentations(),
   ]);
 
+  const categoriesWithStock = categories;
   return {
     slots: isPreviewMode ? rawSlots : filterActiveSlots(rawSlots),
-    categories: getTopLevelCategories(categories).map((category) => ({
+    categories: getTopLevelCategories(categoriesWithStock).map((category) => ({
       ...category,
       icon_public_id: presentations.get(category.slug)?.icon_public_id ?? null,
     })),
+    allCategories: categoriesWithStock,
     isPreviewMode,
   };
 }

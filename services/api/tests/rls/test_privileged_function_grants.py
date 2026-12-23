@@ -35,6 +35,7 @@ SERVICE_ROLE_ONLY_RPCS: tuple[tuple[str, str], ...] = (
         "ARRAY[]::text[], 'qa.question.review'",
     ),
     ("vendor_licence_is_valid", "'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid, 'general'"),
+    ("whatsapp_otp_try_acquire", "'x'::text, 3, 600, 200"),
 )
 
 VENDOR_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"

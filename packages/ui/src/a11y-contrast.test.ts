@@ -76,6 +76,25 @@ describe("a11y contrast (WCAG 1.4.11 / 1.4.3)", () => {
     }
   });
 
+  it("solid chrome re-points --price, --discount and --success so they read on black (AA 4.5:1)", () => {
+    const css = readFileSync(join(__dirname, "styles/base.css"), "utf8");
+    const block = css.match(/\n\.v-chrome \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(block).not.toBe("");
+    const chromeBg = block.match(/--chrome-bg:\s*(#[0-9a-fA-F]{6})/)?.[1];
+    const chromeInk = block.match(/--chrome-ink:\s*(#[0-9a-fA-F]{6})/)?.[1];
+    expect(chromeBg).toBeDefined();
+    expect(chromeInk).toBeDefined();
+    // Without this, light-theme price ink (#18181b) renders on black at about 1.2:1.
+    expect(block).toMatch(/--price:\s*var\(--chrome-ink\)/);
+    expect(ratio(chromeInk!, chromeBg!)).toBeGreaterThanOrEqual(4.5);
+    const discount = block.match(/--discount:\s*(#[0-9a-fA-F]{6})/)?.[1];
+    expect(discount).toBeDefined();
+    expect(ratio(discount!, chromeBg!)).toBeGreaterThanOrEqual(4.5);
+    const success = block.match(/--success:\s*(#[0-9a-fA-F]{6})/)?.[1];
+    expect(success).toBeDefined();
+    expect(ratio(success!, chromeBg!)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("border-input is >=3:1 on all grounds incl. surface-elevated", () => {
     for (const g of [...LIGHT_GROUNDS]) {
       expect(ratio(tokens.colors.borderInput, g)).toBeGreaterThanOrEqual(3);

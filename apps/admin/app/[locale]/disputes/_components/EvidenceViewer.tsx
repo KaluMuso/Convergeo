@@ -47,7 +47,7 @@ export function EvidenceViewer({ evidence, evidenceAvailable }: EvidenceViewerPr
           />
         ) : (
           <a
-            className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing rounded-sm"
             href={item.signed_url}
             rel="noopener noreferrer"
             target="_blank"
