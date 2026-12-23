@@ -79,7 +79,7 @@
   "ai.orderStatus.cancelled": "Annulée",
   "ai.orderStatus.unknown": "Mise à jour du statut",
   "ai.faq.delivery.q": "Livrez-vous ?",
-  "ai.faq.delivery.a": "Les vendeurs livrent à Lusaka, et les frais de livraison pour votre quartier s'affichent lors du paiement avant validation. Hors de Lusaka, choisissez le retrait en boutique auprès du vendeur.",
+  "ai.faq.delivery.a": "Les vendeurs livrent à Lusaka, et les frais de livraison pour votre quartier s'affichent lors du paiement avant validation. Pendant notre phase pilote, nous livrons uniquement à Lusaka. Certains vendeurs proposent aussi le retrait ; la page de paiement indique ce qui est disponible.",
   "ai.faq.pickup.q": "Puis-je retirer ma commande en boutique ?",
   "ai.faq.pickup.a": "Oui. Choisissez le retrait lors du paiement et récupérez votre commande dans la boutique du vendeur. Présentez le code de retrait figurant sur votre page de commande.",
   "ai.faq.escrow.q": "Mon argent est-il en sécurité ?",

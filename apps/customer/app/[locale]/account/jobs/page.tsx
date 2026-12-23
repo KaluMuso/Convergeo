@@ -82,13 +82,18 @@ export default async function AccountJobsPage({ params }: PageProps) {
   if (jobs.length === 0) {
     return (
       <AccountListBoundary accountId={accountId}>
-        <section className="space-y-4 rounded border border-border bg-surface p-4 py-8 text-center lg:p-5">
-          <h2 className="font-display text-h2 text-display-ink">{t("quotes.list.emptyTitle")}</h2>
+        <section
+          aria-labelledby="account-jobs-empty-heading"
+          className="space-y-4 overflow-x-clip rounded border border-border bg-surface p-4 py-8 text-center lg:p-5"
+        >
+          <h2 id="account-jobs-empty-heading" className="font-display text-h2 text-display-ink">
+            {t("quotes.list.emptyTitle")}
+          </h2>
           <p className="text-sm text-text-2">{t("quotes.list.emptyBody")}</p>
           <LinkButton
             href={`/${locale}/services/post-job`}
             variant="primary"
-            className="px-5 text-sm"
+            className="mx-auto w-full max-w-xs justify-center px-5 text-sm sm:w-auto"
             LinkComponent={Link}
           >
             {t("quotes.list.postJobCta")}
@@ -100,9 +105,14 @@ export default async function AccountJobsPage({ params }: PageProps) {
 
   return (
     <AccountListBoundary accountId={accountId}>
-      <section className="space-y-4 sm:space-y-6">
+      <section
+        aria-labelledby="account-jobs-heading"
+        className="space-y-4 overflow-x-clip sm:space-y-6"
+      >
         <header className="space-y-1">
-          <h2 className="font-display text-h2 text-display-ink">{t("quotes.list.title")}</h2>
+          <h2 id="account-jobs-heading" className="font-display text-h2 text-display-ink">
+            {t("quotes.list.title")}
+          </h2>
           <p className="text-sm text-text-2">{t("quotes.list.intro")}</p>
         </header>
 
@@ -127,8 +137,8 @@ export default async function AccountJobsPage({ params }: PageProps) {
                     })}
                   </p>
                 </div>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs text-text-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="min-w-0 text-xs text-text-2">
                     {job.budget_band_min_ngwee != null || job.budget_band_max_ngwee != null
                       ? t("quotes.list.budget", {
                           min:
@@ -145,7 +155,7 @@ export default async function AccountJobsPage({ params }: PageProps) {
                   <LinkButton
                     href={`/${locale}/account/jobs/${job.id}`}
                     variant="secondary"
-                    className="shrink-0 border-primary px-4 text-sm text-primary"
+                    className="w-full shrink-0 justify-center border-primary px-4 text-sm text-primary sm:w-auto"
                     LinkComponent={Link}
                   >
                     {t("quotes.list.compareCta")}

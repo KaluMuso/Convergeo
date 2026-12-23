@@ -496,6 +496,23 @@
       "publish": "Start selling",
       "publishing": "Publishing…"
     },
+    "electronicsSpec": {
+      "heading": "⚠ Electronics and solar details",
+      "help": "⚠ These fields help buyers compare panels, batteries and gadgets. Use the maker's units. Leave blank if you are not sure.",
+      "warranty": "⚠ Warranty",
+      "warrantyPlaceholder": "⚠ e.g. 12 months",
+      "wattage": "⚠ Wattage",
+      "wattagePlaceholder": "⚠ e.g. 100 W",
+      "capacity": "⚠ Capacity",
+      "capacityPlaceholder": "⚠ e.g. 200 Ah",
+      "model": "⚠ Model",
+      "modelPlaceholder": "⚠ e.g. XYZ-100",
+      "installationAvailable": "⚠ Installation offered",
+      "installationUnset": "⚠ Not specified",
+      "installationYes": "⚠ Yes — we can install",
+      "installationNo": "⚠ No — supply only",
+      "extraDetailsHeading": "⚠ Other details (optional)"
+    },
     "newCanonical": {
       "heading": "Tumizani new product",
       "intro": "Our team checks new products before buyers see them.",
