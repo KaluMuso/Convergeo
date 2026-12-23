@@ -7,11 +7,14 @@ on:
   push:
     branches:
       - master
+      # Releases are cut from an exact commit, so the release branch gets its own result.
+      - "release/pilot-*"
 
-# Supersede a pull request's older run when it is pushed again; master pushes get a
-# run-unique group so they are never cancelled.
+# Supersede a pull request's older run when it is pushed again. Pushes to the same branch
+# share one group and are not cancelled while running, so only the running run and the
+# newest queued one survive. A release cut gets its run from the release/pilot-* push.
 concurrency:
-  group: perf-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: perf-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
