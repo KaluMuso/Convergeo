@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from app.routers import account
 from app.services.notifications.adapters.email import render_email_html
 from app.services.notifications.email_blocks import build_recommendations_html
 from app.services.orders import email_recommendations as rec
@@ -263,47 +264,34 @@ def _profile(prefs: Any) -> _Client:
 
 
 @pytest.mark.parametrize(("flag", "expected"), [("true", 1), ("", 0)])
-def test_picks_are_only_queried_when_flag_is_on(
+def test_picks_are_only_queried_when_flag_is_on_and_customer_opted_in(
     monkeypatch: pytest.MonkeyPatch, flag: str, expected: int
 ) -> None:
-    calls, payload = _confirm(monkeypatch, flag=flag, client=_profile({"email": True}))
+    # Stands in for the real opt-in, which does not exist yet.
+    monkeypatch.setattr(order_events, "_agreed_to_marketing_email", lambda _c, _r: True)
+    calls, payload = _confirm(monkeypatch, flag=flag, client=_profile({}))
     assert len(calls) == expected
     assert ("recommendations" in payload) is bool(expected)
 
 
-def test_customer_who_agreed_to_marketing_email_sees_the_block(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _, payload = _confirm(monkeypatch, flag="true", client=_profile({"email": True}))
-    _, html_body, _, _ = render_email_html("order_confirmed", payload=payload)
-    assert "You may also like" in html_body
+def _stored_by_onboarding_and_whatsapp_save() -> dict[str, Any]:
+    """What the account API writes for someone who was never asked about email."""
+    onboarded = account._merge_notif_prefs({}, account._normalize_notif_prefs({}))
+    saved = account._normalize_notif_prefs(onboarded)
+    saved.whatsapp = True
+    return account._merge_notif_prefs(onboarded, saved)
 
 
 @pytest.mark.parametrize(
-    "client",
-    [
-        _profile({"email": False}),
-        _profile({"email": "true"}),
-        _profile({}),
-        _profile(None),
-        _Client({}),
-    ],
-    ids=["said-no", "not-a-boolean", "never-chose", "null", "no-profile"],
+    "prefs",
+    [{"email": True}, _stored_by_onboarding_and_whatsapp_save(), {}, None],
+    ids=["email-on", "onboarded-then-whatsapp-only", "never-chose", "null"],
 )
-def test_without_consent_the_order_email_still_goes_out_without_the_block(
-    monkeypatch: pytest.MonkeyPatch, client: _Client
+def test_nobody_sees_the_block_until_a_real_opt_in_exists(
+    monkeypatch: pytest.MonkeyPatch, prefs: Any
 ) -> None:
-    calls, payload = _confirm(monkeypatch, flag="true", client=client)
+    calls, payload = _confirm(monkeypatch, flag="true", client=_profile(prefs))
     assert calls == []
     _, html_body, _, _ = render_email_html("order_confirmed", payload=payload)
     assert "Your order is confirmed." in html_body
     assert "You may also like" not in html_body
-
-
-def test_failed_consent_lookup_means_no_block(monkeypatch: pytest.MonkeyPatch) -> None:
-    class _Boom:
-        def table(self, _n: str) -> Any:
-            raise RuntimeError("db down")
-
-    calls, payload = _confirm(monkeypatch, flag="true", client=_Boom())
-    assert calls == [] and "recommendations" not in payload
