@@ -101,7 +101,7 @@ body {
 
 @media (prefers-reduced-motion: no-preference) {
   html.motion-ready .shop-main {
-    animation: page-in var(--dur) var(--ease-out) both;
+    animation: page-in var(--dur) var(--ease-out) backwards;
   }
 }
 
@@ -229,6 +229,34 @@ body {
 
 .v-fab-stack--lifted:not(.v-fab-stack--raised):not(.v-fab-stack--account) {
   bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Back to top rides above the Ask button, and higher still where that stack is lifted or
+   carries the home footer toggle. */
+.v-back-to-top {
+  bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body:has(.v-fab-stack--lifted) .v-back-to-top {
+  bottom: calc(11.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+body:has([data-testid="fab-footer-toggle"]) .v-back-to-top {
+  bottom: calc(14rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Phones: while a fixed bottom bar shows, leave room under the footer so its last link can
+   scroll clear of the bar. */
+@media (max-width: 63.99rem) {
+  body:has([data-bottom-bar]) .v-footer::after {
+    content: "";
+    display: block;
+    height: 5rem;
+  }
+
+  body:has([data-bottom-bar="buy"]) .v-footer::after {
+    height: 9rem;
+  }
 }
 
 /* Cart (phones): the sticky order summary + Checkout card is published as
@@ -429,7 +457,7 @@ body {
   html.motion-ready .motion-stagger > *,
   html.motion-ready .animate-page-in {
     animation-name: page-in;
-    animation-fill-mode: both;
+    animation-fill-mode: backwards;
   }
 
   html.motion-ready .motion-fade {
