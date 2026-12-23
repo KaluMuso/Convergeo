@@ -182,6 +182,16 @@
       "count": "{count} formule(s) sur {max} proposée(s)",
       "limitReached": "Vous pouvez proposer jusqu'à {max} formules par service. Retirez-en une pour en ajouter une autre.",
       "codNote": "Aucun paiement n'est pris quand un client choisit une formule : il vous envoie une demande de devis et vous convenez du prix final dans la discussion.",
+      "depositFlagNote": "La réservation directe est activée — lorsque les acomptes seront en ligne, les clients pourront payer via Convergeo.",
+      "appointment": {
+        "intro": "Pour la beauté et les rendez-vous, indiquez la durée de chaque prestation.",
+        "durationLabel": "Durée (minutes)",
+        "durationHint": "Multiple de 5, entre 5 et 480.",
+        "menuGroupLabel": "Section du menu (facultatif)",
+        "menuGroupPlaceholder": "ex. Coiffure, Ongles",
+        "priceIsFrom": "Prix « à partir de »",
+        "homeVisit": "Visite à domicile possible"
+      },
       "offer": "Proposer cette formule",
       "archived": "Retirée — enregistrez pour la proposer à nouveau",
       "nameLabel": "Nom de la formule",
@@ -210,6 +220,7 @@
         "delivery": "Le délai doit être un nombre entier de jours entre 1 et 90.",
         "revisions": "Les révisions doivent être un nombre entier entre 0 et 10.",
         "includes": "8 éléments au maximum, de 120 caractères chacun au plus.",
+        "duration": "Durée entre 5 et 480 minutes, par pas de 5.",
         "prohibited": "Cette formule mentionne un élément non autorisé sur Convergeo.",
         "rateLimited": "Trop de modifications d'un coup. Patientez une minute puis réessayez.",
         "saveFailed": "Impossible d'enregistrer la formule.",
@@ -235,7 +246,33 @@
           "emptyBody": "Ajoutez un service pour que les clients puissent le découvrir et demander un devis.",
           "emptyCta": "Ajouter un service",
           "errorTitle": "Impossible de charger vos services",
-          "errorBody": "Vérifiez votre connexion, puis réessayez."
+          "errorBody": "Vérifiez votre connexion, puis réessayez.",
+          "emptyByType": {
+            "shop": {
+              "title": "Aucun service",
+              "body": "Ajoutez un service de réparation ou d'installation si vous en proposez un."
+            },
+            "wholesaler": {
+              "title": "Aucun service",
+              "body": "Facultatif : ajoutez des services professionnels si vous en proposez."
+            },
+            "service_provider": {
+              "title": "Aucun service en ligne",
+              "body": "Publiez un service avec des formules et vos disponibilités."
+            },
+            "event_organiser": {
+              "title": "Aucun service",
+              "body": "Services complémentaires facultatifs pour vos événements."
+            },
+            "transporter": {
+              "title": "Aucun service",
+              "body": "La livraison se gère depuis les missions."
+            },
+            "institution": {
+              "title": "Aucun service",
+              "body": "Ajoutez des services d'adhésion ou de programme si besoin."
+            }
+          }
         }
       }
     }
@@ -472,6 +509,8 @@
     "priceQuote": "Prix sur demande",
     "deliveryLabel": "Délai de livraison",
     "delivery": "{days, plural, one {Livré en # jour} other {Livré en # jours}}",
+    "durationLabel": "Durée",
+    "duration": "{minutes} min",
     "revisionsLabel": "Révisions",
     "revisions": "{count, plural, =0 {Aucune révision} one {# révision} other {# révisions}}",
     "revisionsNA": "Révisions non applicables",
