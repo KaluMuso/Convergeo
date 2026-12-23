@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ngweeToZmwInput } from "../../listings/[id]/edit/_lib/money";
+import { isAppointmentCategory } from "../_lib/archetype";
 import {
   MAX_PACKAGES,
   PACKAGE_LIMITS,
@@ -19,7 +20,14 @@ import {
 } from "../_lib/packages";
 import { Button, FormField, Input } from "../_lib/ui";
 
-type Props = { serviceId: string };
+import type { ServiceVertical } from "../_lib/services-client";
+
+type Props = {
+  serviceId: string;
+  category: ServiceVertical;
+  /** When true, show copy that a deposit may apply at booking (service-level flag). */
+  bookable?: boolean;
+};
 
 /** One row of the editor: a saved package, an archived one, or a new unsaved draft. */
 type Item = {
@@ -47,7 +55,8 @@ function apiErrorKey(error: unknown, fallback: string): string {
  * reorder. Validation mirrors the API so the vendor sees which field is wrong;
  * the API is still the gate (cap, ownership, content screen).
  */
-export function ServicePackagesEditor({ serviceId }: Props) {
+export function ServicePackagesEditor({ serviceId, category, bookable = false }: Props) {
+  const appointment = isAppointmentCategory(category);
   const t = useTranslations("services.vendor.packages");
   const { session } = useSession();
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
@@ -113,7 +122,7 @@ export function ServicePackagesEditor({ serviceId }: Props) {
   const save = useCallback(
     async (item: Item) => {
       if (!item.draft) return;
-      const verdict = validateDraft(item.draft);
+      const verdict = validateDraft(item.draft, { category });
       if (!verdict.ok) {
         patch(item.key, { errors: verdict.errors, message: null });
         return;
@@ -202,6 +211,8 @@ export function ServicePackagesEditor({ serviceId }: Props) {
         </h2>
         <p className="text-sm text-text-2">{t("intro", { max: MAX_PACKAGES })}</p>
         <p className="text-xs text-text-3">{t("codNote")}</p>
+        {appointment ? <p className="text-xs text-text-3">{t("appointment.intro")}</p> : null}
+        {bookable ? <p className="text-xs text-text-3">{t("depositFlagNote")}</p> : null}
         <p className="text-xs text-text-3">{t("guidance.fromPrice")}</p>
         <p role="status" className="text-sm font-medium text-text" data-testid="packages-count">
           {t("count", { count: activeCount, max: MAX_PACKAGES })}
@@ -352,32 +363,80 @@ export function ServicePackagesEditor({ serviceId }: Props) {
                   </FormField>
                 ) : null}
 
-                <FormField label={t("deliveryLabel")} errorMessage={fieldError("delivery")}>
-                  <Input
-                    value={draft.deliveryDays}
-                    inputMode="numeric"
-                    data-testid={`package-delivery-${id}`}
-                    onChange={(event) => setDraft({ deliveryDays: event.target.value })}
-                  />
-                </FormField>
+                {appointment ? (
+                  <>
+                    <FormField
+                      label={t("appointment.durationLabel")}
+                      helpText={t("appointment.durationHint")}
+                      errorMessage={fieldError("duration")}
+                    >
+                      <Input
+                        value={draft.durationMin}
+                        inputMode="numeric"
+                        data-testid={`package-duration-${id}`}
+                        onChange={(event) => setDraft({ durationMin: event.target.value })}
+                      />
+                    </FormField>
+                    <FormField label={t("appointment.menuGroupLabel")}>
+                      <Input
+                        value={draft.menuGroup}
+                        maxLength={30}
+                        placeholder={t("appointment.menuGroupPlaceholder")}
+                        data-testid={`package-group-${id}`}
+                        onChange={(event) => setDraft({ menuGroup: event.target.value })}
+                      />
+                    </FormField>
+                    <label className="flex min-h-11 items-center gap-2 text-sm text-text">
+                      <input
+                        type="checkbox"
+                        checked={draft.priceIsFrom}
+                        data-testid={`package-price-from-${id}`}
+                        onChange={(event) => setDraft({ priceIsFrom: event.target.checked })}
+                      />
+                      {t("appointment.priceIsFrom")}
+                    </label>
+                    <label className="flex min-h-11 items-center gap-2 text-sm text-text">
+                      <input
+                        type="checkbox"
+                        checked={draft.homeVisit}
+                        data-testid={`package-home-visit-${id}`}
+                        onChange={(event) => setDraft({ homeVisit: event.target.checked })}
+                      />
+                      {t("appointment.homeVisit")}
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <FormField label={t("deliveryLabel")} errorMessage={fieldError("delivery")}>
+                      <Input
+                        value={draft.deliveryDays}
+                        inputMode="numeric"
+                        data-testid={`package-delivery-${id}`}
+                        onChange={(event) => setDraft({ deliveryDays: event.target.value })}
+                      />
+                    </FormField>
 
-                <label className="flex min-h-11 items-center gap-2 text-sm text-text">
-                  <input
-                    type="checkbox"
-                    checked={!draft.revisionsApplicable}
-                    onChange={(event) => setDraft({ revisionsApplicable: !event.target.checked })}
-                  />
-                  {t("revisionsNA")}
-                </label>
-                {draft.revisionsApplicable ? (
-                  <FormField label={t("revisionsLabel")} errorMessage={fieldError("revisions")}>
-                    <Input
-                      value={draft.revisions}
-                      inputMode="numeric"
-                      onChange={(event) => setDraft({ revisions: event.target.value })}
-                    />
-                  </FormField>
-                ) : null}
+                    <label className="flex min-h-11 items-center gap-2 text-sm text-text">
+                      <input
+                        type="checkbox"
+                        checked={!draft.revisionsApplicable}
+                        onChange={(event) =>
+                          setDraft({ revisionsApplicable: !event.target.checked })
+                        }
+                      />
+                      {t("revisionsNA")}
+                    </label>
+                    {draft.revisionsApplicable ? (
+                      <FormField label={t("revisionsLabel")} errorMessage={fieldError("revisions")}>
+                        <Input
+                          value={draft.revisions}
+                          inputMode="numeric"
+                          onChange={(event) => setDraft({ revisions: event.target.value })}
+                        />
+                      </FormField>
+                    ) : null}
+                  </>
+                )}
 
                 <FormField
                   label={t("includesLabel")}

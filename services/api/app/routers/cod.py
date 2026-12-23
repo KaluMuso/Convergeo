@@ -11,6 +11,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
+from app.services.orders.cod_phone_confirm import confirm_cod_phone
 from app.services.orders.state import ActorRole, OrderTransitionError
 from app.services.payments.cod import (
     CodError,
@@ -47,6 +48,13 @@ class CodRefusalResponse(StrictModel):
     reversal_transaction_id: str
     from_status: str
     to_status: str
+    idempotent_replay: bool
+
+
+class CodPhoneConfirmResponse(StrictModel):
+    order_id: str
+    cod_phone_confirmed_at: str
+    cod_phone_confirmed_by: str | None
     idempotent_replay: bool
 
 
@@ -253,6 +261,34 @@ def admin_confirm_cod_collection(
         net_vendor_ngwee=result.net_vendor_ngwee,
         transaction_ids=list(result.transaction_ids),
         idempotent_replay=not result.created,
+    )
+
+
+@admin_router.post("/{order_id}/cod/confirm-phone", response_model=CodPhoneConfirmResponse)
+def admin_confirm_cod_phone(
+    order_id: str,
+    user: Annotated[CurrentUser, Depends(require_role("admin"))],
+    service: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+) -> CodPhoneConfirmResponse:
+    result = confirm_cod_phone(service, order_id=order_id, actor_id=user.id)
+    recorder.record(
+        action="admin.cod.confirm_phone",
+        entity_type="order",
+        entity_id=result["order_id"],
+        before=None,
+        after={
+            "cod_phone_confirmed_at": result["cod_phone_confirmed_at"],
+            "cod_phone_confirmed_by": result.get("cod_phone_confirmed_by"),
+            "idempotent_replay": result["idempotent_replay"],
+        },
+    )
+    confirmed_by = result.get("cod_phone_confirmed_by")
+    return CodPhoneConfirmResponse(
+        order_id=str(result["order_id"]),
+        cod_phone_confirmed_at=str(result["cod_phone_confirmed_at"]),
+        cod_phone_confirmed_by=str(confirmed_by) if confirmed_by is not None else None,
+        idempotent_replay=bool(result["idempotent_replay"]),
     )
 
 

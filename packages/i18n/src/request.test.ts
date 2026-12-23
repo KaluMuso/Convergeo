@@ -129,7 +129,7 @@ describe("loadNamespace", () => {
 
   it("loads bem auth overlay with translated login title", async () => {
     const auth = (await loadNamespace("bem", "auth")) as AuthMessages;
-    expect(auth.login.title).toBe("Ingilani");
+    expect(auth.login.title).toBe("Ingileni");
     expect(getLoadedNamespaceKeys()).toContain("bem:auth");
   });
 

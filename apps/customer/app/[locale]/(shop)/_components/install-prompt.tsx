@@ -136,7 +136,9 @@ export default function InstallPrompt() {
     }
   }, []);
 
-  if (!installVisible && !updateVisible) {
+  // Never offer installation during checkout: it sits over the Place order button.
+  const offerInstall = installVisible && !/\/checkout(\/|$)/.test(pathname);
+  if (!offerInstall && !updateVisible) {
     return null;
   }
 

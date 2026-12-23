@@ -16,6 +16,7 @@ from app.services.categories.taxonomy import cloudinary_image_url
 logger = logging.getLogger(__name__)
 
 MAX_EMAIL_ITEMS = 5
+_MAX_COUNTED_ITEMS = 100
 MIN_DISCOUNT_PERCENT = 5
 
 
@@ -69,12 +70,13 @@ def _address_label(client: Any, order: dict[str, Any]) -> str:
     return str(rows[0].get("landmark") or "").strip()[:160] if rows else ""
 
 
-def _build_items(client: Any, order_id: str) -> list[dict[str, Any]]:
+def _build_items(client: Any, order_id: str) -> tuple[list[dict[str, Any]], int]:
+    """The first ``MAX_EMAIL_ITEMS`` product lines, and how many product lines there are."""
     items = _rows(
         client.table("order_items")
         .select("id, qty, unit_price_ngwee, title_snapshot, item_kind")
         .eq("order_id", order_id)
-        .limit(MAX_EMAIL_ITEMS + 1)
+        .limit(_MAX_COUNTED_ITEMS)
         .execute()
     )
     out: list[dict[str, Any]] = []
@@ -139,7 +141,7 @@ def _build_items(client: Any, order_id: str) -> list[dict[str, Any]]:
                 "item_url": item_url,
             }
         )
-    return out
+    return out, sum(1 for item in items if item.get("item_kind") == "product")
 
 
 def build_order_email_context(client: Any, order_id: str) -> dict[str, Any]:
@@ -154,8 +156,9 @@ def build_order_email_context(client: Any, order_id: str) -> dict[str, Any]:
             .execute()
         )
         if orders:
+            context["fulfilment"] = str(orders[0].get("fulfilment") or "")
             context["address_label"] = _address_label(client, orders[0])
-        context["items"] = _build_items(client, order_id)
+        context["items"], context["item_count"] = _build_items(client, order_id)
         return context
     except Exception:
         logger.warning("order email context failed for %s", order_id, exc_info=True)

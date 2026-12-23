@@ -249,7 +249,7 @@ describe("HomeHeroBand", () => {
     expect(screen.getByTestId("hero-carousel")).toHaveAttribute("aria-roledescription", "carousel");
     expect(screen.getByTestId("home-hero-brand")).toHaveTextContent("Convergeo");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /Shop products from sellers across Zambia/i,
+      /Shop products from trusted Lusaka sellers/i,
     );
     expect(screen.getByTestId("hero-carousel-slide-0").querySelector("img")).not.toBeNull();
     expect(screen.queryByText("You pay")).not.toBeInTheDocument();

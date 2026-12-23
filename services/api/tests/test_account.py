@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from copy import deepcopy
+from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
@@ -529,6 +530,7 @@ def test_preferences_persist(account_client: TestClient) -> None:
         "whatsapp": True,
         "sms": True,
         "email": False,
+        "marketing_email": False,
     }
 
     patch_response = account_client.patch(
@@ -555,6 +557,7 @@ def test_preferences_defaults_when_empty_json(account_client: TestClient) -> Non
         "whatsapp": False,
         "sms": True,
         "email": True,
+        "marketing_email": False,
     }
     assert body["whatsapp_opt_in_at"] is None
     assert body["onboarding"] == {"interests": [], "completed_at": None}
@@ -698,3 +701,78 @@ def test_recently_viewed_post_and_get(account_client: TestClient) -> None:
     get = account_client.get("/account/recently-viewed", headers=auth_header(TOKEN_A))
     assert get.status_code == 200
     assert get.json()["items"][0]["product_id"] == PRODUCT_1
+
+
+def test_offers_setting_starts_off_even_when_general_email_is_on(
+    account_client: TestClient,
+) -> None:
+    # TOKEN_B has the general email preference on by default; that is not agreeing to offers.
+    body = account_client.get("/account/preferences", headers=auth_header(TOKEN_B)).json()
+    assert body["notif_prefs"]["email"] is True
+    assert body["notif_prefs"]["marketing_email"] is False
+
+
+def test_offers_setting_needs_an_explicit_choice_and_can_be_turned_off(
+    account_client: TestClient, account_store: FakeSupabaseStore
+) -> None:
+    on = account_client.patch(
+        "/account/preferences", headers=auth_header(TOKEN_B), json={"marketing_email": True}
+    )
+    assert on.status_code == 200
+    assert on.json()["notif_prefs"]["marketing_email"] is True
+    # Turning it on leaves the general email preference alone.
+    assert on.json()["notif_prefs"]["email"] is True
+    stored = account_store.profiles[USER_B]["notif_prefs"]
+    assert stored["marketing_email"] is True
+    assert stored["marketing_email_opt_in_source"] == "account_preferences"
+    assert datetime.fromisoformat(stored["marketing_email_opt_in_at"]).tzinfo is not None
+
+    off = account_client.patch(
+        "/account/preferences", headers=auth_header(TOKEN_B), json={"marketing_email": False}
+    )
+    assert off.json()["notif_prefs"]["marketing_email"] is False
+    stored = account_store.profiles[USER_B]["notif_prefs"]
+    assert "marketing_email_opt_in_at" not in stored
+    assert "marketing_email_opt_in_source" not in stored
+
+
+def test_offers_opt_in_time_and_source_cannot_be_set_by_the_client(
+    account_client: TestClient, account_store: FakeSupabaseStore
+) -> None:
+    response = account_client.patch(
+        "/account/preferences",
+        headers=auth_header(TOKEN_B),
+        json={
+            "marketing_email": True,
+            "marketing_email_opt_in_at": "2020-01-01T00:00:00+00:00",
+            "marketing_email_opt_in_source": "checkout",
+        },
+    )
+    assert response.status_code == 200
+    stored = account_store.profiles[USER_B]["notif_prefs"]
+    assert stored["marketing_email_opt_in_source"] == "account_preferences"
+    assert not stored["marketing_email_opt_in_at"].startswith("2020")
+
+
+def test_offers_setting_ignores_non_boolean_stored_values() -> None:
+    from app.routers.account import _normalize_notif_prefs
+
+    for raw in ({"email": True}, {"marketing_email": "true"}, {"marketing_email": 1}, None):
+        assert _normalize_notif_prefs(raw).marketing_email is False
+    assert _normalize_notif_prefs({"marketing_email": True}).marketing_email is True
+
+
+def test_offers_consent_helper_is_strict() -> None:
+    from app.services.notifications.fallback import offers_email_consented
+
+    assert offers_email_consented({"marketing_email": True}) is True
+    for prefs in ({}, {"email": True}, {"marketing_email": None}, {"marketing_email": "yes"}):
+        assert offers_email_consented(prefs) is False
+
+
+@pytest.mark.parametrize("value", ["yes", "on", 1, "true"])
+def test_offers_setting_rejects_non_boolean_values(account_client: TestClient, value: Any) -> None:
+    response = account_client.patch(
+        "/account/preferences", headers=auth_header(TOKEN_B), json={"marketing_email": value}
+    )
+    assert response.status_code == 422

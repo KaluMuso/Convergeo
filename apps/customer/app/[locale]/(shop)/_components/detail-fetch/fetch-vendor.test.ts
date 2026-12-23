@@ -24,6 +24,15 @@ describe("fetchVendorProfile", () => {
     expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ redirect: "manual" });
   });
 
+  it("uses no-store when revalidate is false", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ vendor: {} }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchVendorProfile("vergeo-tech", { revalidate: false });
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ cache: "no-store" });
+  });
+
   it("treats a redirect to itself as not found", async () => {
     vi.stubGlobal(
       "fetch",

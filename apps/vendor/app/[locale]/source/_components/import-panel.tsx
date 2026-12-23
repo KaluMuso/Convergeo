@@ -114,7 +114,7 @@ export function ImportPanel() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="import-form-title"
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4"
         >
           <form
             className={`${glassClass("overlay")} max-h-[92vh] w-full max-w-lg space-y-3 overflow-y-auto p-4`}

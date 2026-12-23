@@ -10,6 +10,7 @@ from app.services.privacy.export_purge import (
     ServiceRoleClient,
     run_export_purge,
 )
+from app.services.whatsapp_inbound import purge_old_inbound_messages
 from fastapi import APIRouter, Depends, Request
 
 router = APIRouter(prefix="/internal/privacy", tags=["internal-privacy"])
@@ -54,3 +55,14 @@ async def export_purge_tick(
     """Delete account-data-export bundles older than the retention TTL (daily n8n tick)."""
     result: ExportPurgeResult = run_export_purge(service)
     return {"scanned": result.scanned, "deleted": result.deleted}
+
+
+@router.post(
+    "/whatsapp-inbound-purge-tick",
+    dependencies=[Depends(require_internal_privacy_token)],
+)
+async def whatsapp_inbound_purge_tick(
+    service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> dict[str, int]:
+    """Delete WhatsApp inbound messages older than 90 days (daily n8n tick)."""
+    return {"deleted": purge_old_inbound_messages(service.client)}

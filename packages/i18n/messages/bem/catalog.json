@@ -24,7 +24,7 @@
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
       "fallbackSubtitle": "⚠ Fikulanisheni abacushi no mitengo. Delivery ya Lusaka; pickup ilyo shop ipeela.",
-      "fallbackTitle": "Shiteni ifintu mu Zambia",
+      "fallbackTitle": "Shiteni ifintu ku bashitisha ba mu Lusaka abacetekelwa",
       "placeholder": {
         "subtitle": "Storefront yenu ya config ileisa apa ilyo merchandising slots fyaya live.",
         "title": "⚠ Mwaiseni pa Convergeo"
@@ -120,7 +120,7 @@
       "retry": "Try again",
       "loadError": "Couldn't load more right now.",
       "forYouPersonal": "Picked from what you've been browsing",
-      "forYouTrending": "Trending with shoppers in Zambia",
+      "forYouTrending": "Trending mu Lusaka",
       "eventCapacity": "{filled}/{total} spots",
       "sections": {
         "forYou": "For you",
@@ -289,7 +289,16 @@
         "details": "Ifintu fyakulondolola",
         "measurements": "Ukulinga",
         "materials": "Ubwali & ukusunga"
-      }
+      },
+      "keys": {
+        "warranty": "⚠ Warranty",
+        "wattage": "⚠ Wattage",
+        "capacity": "⚠ Capacity",
+        "model": "⚠ Model",
+        "installation_available": "⚠ Installation available"
+      },
+      "installationYes": "⚠ Yes",
+      "installationNo": "⚠ No"
     },
     "tabs": {
       "ariaLabel": "Ifya product",
@@ -494,7 +503,10 @@
       "removeChip": "Futeni filter {filter}",
       "priceRange": "K{min} – K{max}",
       "minPriceOnly": "Ukufuma K{min}",
-      "maxPriceOnly": "Mpaka K{max}"
+      "maxPriceOnly": "Mpaka K{max}",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand: {brand}"
     },
     "loadMore": "Leteni fimbi",
     "loading": "Ilekete…",
@@ -507,7 +519,11 @@
     "facets": {
       "conditionUsed": "Yakale",
       "openFilters": "Ama-filters",
-      "filtersActive": "Ama-filters (yakonka)"
+      "filtersActive": "Ama-filters (yakonka)",
+      "installationAvailable": "⚠ Installation",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand"
     },
     "backToTop": "Bwelele pamo",
     "sort": {

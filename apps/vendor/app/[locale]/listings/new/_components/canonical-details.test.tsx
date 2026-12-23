@@ -135,4 +135,62 @@ describe("canonical detail authoring", () => {
       ),
     );
   });
+
+  describe("electronics categories", () => {
+    const electronicsClient = {
+      ...client,
+      listCategories: vi.fn(),
+    };
+    async function fillElectronicsForm() {
+      electronicsClient.listCategories.mockResolvedValue([
+        {
+          id: "solar",
+          parent_id: null,
+          name: "Solar",
+          commission_key: "electronics",
+          commission: { key: "electronics", rate_bps: 500 },
+        },
+      ]);
+      render(
+        <NextIntlClientProvider locale="en" messages={{ common }}>
+          <NewCanonicalForm
+            client={electronicsClient}
+            wholesaleEnabled={false}
+            showProductClassSelect={false}
+            onSuccess={vi.fn()}
+            onError={onError}
+            labels={{ ...labels, electronicsSpec: en.listings.electronicsSpec }}
+          />
+        </NextIntlClientProvider>,
+      );
+      await screen.findByRole("option", { name: "Solar" });
+      fireEvent.change(screen.getByRole("textbox", { name: labels.nameLabel }), {
+        target: { value: "Panel" },
+      });
+      fireEvent.change(screen.getByRole("combobox", { name: labels.categoryLabel }), {
+        target: { value: "solar" },
+      });
+      fireEvent.change(screen.getByLabelText(labels.fields.priceLabel), {
+        target: { value: "100" },
+      });
+    }
+
+    it("lists a product with every electronics field left blank", async () => {
+      await fillElectronicsForm();
+      fireEvent.click(screen.getByRole("button", { name: labels.submit }));
+      await waitFor(() => expect(client.createListing).toHaveBeenCalled());
+      expect(client.createListing.mock.calls[0]?.[0]).toMatchObject({ spec: {} });
+    });
+
+    it("rejects a half-filled extra row instead of dropping it", async () => {
+      await fillElectronicsForm();
+      fireEvent.click(screen.getByRole("button", { name: labels.details.add }));
+      fireEvent.change(screen.getByRole("textbox", { name: `${labels.details.name} 1` }), {
+        target: { value: "colour" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: labels.submit }));
+      expect(client.createListing).not.toHaveBeenCalled();
+      expect(onError).toHaveBeenCalledWith(labels.details.invalid);
+    });
+  });
 });
