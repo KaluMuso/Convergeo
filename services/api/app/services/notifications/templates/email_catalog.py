@@ -11,9 +11,75 @@ i18n-keyed registry shape. Placeholders are the ones ``render_email_html`` suppl
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 ORDERS = "orders"
 PAYMENTS = "payments"
 VENDORS = "vendors"
+
+
+class RichOrderItem(TypedDict, total=False):
+    """Item payload shape read by the rich order layout (ORDER_EMAILS_V2)."""
+
+    title: str
+    qty: int
+    unit_price_ngwee: int
+    price_ngwee: int
+    image_url: str
+    item_url: str
+    discount_percent: int
+    compare_at_ngwee: int
+
+
+# Status headline + lead for the shared rich layout (Convergeo body; subjects unchanged).
+RICH_ORDER_COPY: dict[str, dict[str, str]] = {
+    "payment_received": {
+        "status": "Payment received",
+        "lead": (
+            "We received your payment for order {order_id}. "
+            "Funds are held safely by Convergeo until delivery."
+        ),
+    },
+    "order_confirmed": {
+        "status": "Order confirmed",
+        # Also sent to cash-on-delivery orders, so no claim about money held (#1956).
+        "lead": "Your order {order_id} is confirmed.",
+    },
+    "order_packed": {
+        "status": "Being packed",
+        "lead": "The seller is packing your order {order_id}.",
+    },
+    "order_ready_pickup": {
+        "status": "Ready for pickup",
+        "lead": (
+            "Order {order_id} is ready to collect. For your safety we never put your pickup PIN "
+            "in email — open Convergeo, go to My orders, and show your PIN or QR to the seller."
+        ),
+    },
+    "order_shipped": {
+        "status": "On its way",
+        "lead": "Your order {order_id} is on its way.",
+    },
+    "order_delivered": {
+        "status": "Delivered",
+        "lead": "Order {order_id} was delivered. Thank you for shopping with Convergeo.",
+    },
+    "order_receipt": {
+        "status": "Order receipt",
+        "lead": "Here is your receipt for order {order_id}.",
+    },
+}
+
+RICH_ORDER_LABELS: dict[str, str] = {
+    "delivery": "Delivery address",
+    "track": "Track order",
+    "view_order": "View order",
+    "view_item": "View item",
+    "and_more": "and {count} more",
+    "qty": "Qty {qty}",
+    "order_total": "Order total",
+    "footer": "Convergeo · shop at vergeo5.com",
+}
 
 CATALOG: dict[str, tuple[str, str, str]] = {
     # --- Customer: order / support / events --------------------------------------

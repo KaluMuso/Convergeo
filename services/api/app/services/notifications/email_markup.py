@@ -50,17 +50,16 @@ def build_order_jsonld(template: str, payload: dict[str, Any]) -> str:
     track_url = str(payload.get("track_url") or "").strip()
     if status is None or not order_number or not track_url:
         return ""
+    pickup = template == "order_ready_pickup" or payload.get("fulfilment") == "pickup"
     delivery: dict[str, Any] = {
         "@type": "ParcelDelivery",
         "trackingUrl": track_url,
         "hasDeliveryMethod": (
-            "https://schema.org/OnSitePickup"
-            if template == "order_ready_pickup"
-            else "https://schema.org/ParcelService"
+            "https://schema.org/OnSitePickup" if pickup else "https://schema.org/ParcelService"
         ),
     }
     landmark = str(payload.get("address_label") or "").strip()
-    if landmark and template != "order_ready_pickup":
+    if landmark and not pickup:
         # Landmark text only; never phone or coordinates.
         delivery["deliveryAddress"] = {
             "@type": "PostalAddress",
