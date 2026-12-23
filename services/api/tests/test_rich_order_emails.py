@@ -196,3 +196,39 @@ def test_money_uses_ngwee_major_strings_only() -> None:
     )
     assert "K250.00" in html
     assert re.search(r"K250(?:\.0)?(?:[^0-9]|$)", html)
+
+
+@pytest.mark.parametrize("template", sorted(RICH_ORDER_EMAIL_TEMPLATES - {"payment_received"}))
+def test_no_money_held_claim_for_orders_that_may_be_unpaid(template: str) -> None:
+    _, html_body, _, _ = render_email_html(template, payload=RICH_PAYLOAD)
+    text = render_email_plain_text(template, payload=RICH_PAYLOAD)
+    assert "held" not in html_body and "held" not in text
+
+
+@pytest.mark.parametrize("template", ["order_confirmed", "order_delivered"])
+def test_pickup_orders_show_no_delivery_address(template: str) -> None:
+    payload = {**RICH_PAYLOAD, "fulfilment": "pickup", "address_label": "Pickup from the shop"}
+    _, html_body, _, _ = render_email_html(template, payload=payload)
+    text = render_email_plain_text(template, payload=payload)
+    for out in (html_body, text):
+        assert "Delivery address" not in out and "Pickup from the shop" not in out
+    assert "OnSitePickup" in html_body and "streetAddress" not in html_body
+
+
+def test_one_button_when_track_and_view_are_the_same_page() -> None:
+    payload = {**RICH_PAYLOAD, "order_url": RICH_PAYLOAD["track_url"]}
+    _, html_body, _, _ = render_email_html("order_shipped", payload=payload)
+    assert "Track order" in html_body and "View order" not in html_body
+    assert "View order" not in render_email_plain_text("order_shipped", payload=payload)
+
+
+def test_fallback_text_keeps_recommendation_links_on_their_own_lines() -> None:
+    picks = [
+        {"title": f"R{i}", "price_ngwee": 100, "item_url": f"https://vergeo5.com/en/p/r{i}"}
+        for i in range(4)
+    ]
+    text = render_email_plain_text("order_confirmed", payload={"recommendations": picks})
+    lines = text.splitlines()
+    for i in range(4):
+        assert any(f"R{i} (https://vergeo5.com/en/p/r{i}) K1.00" in line for line in lines)
+        assert sum(f"/en/p/r{i}" in line for line in lines) == 1

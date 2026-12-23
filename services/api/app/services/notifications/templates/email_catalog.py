@@ -42,10 +42,8 @@ RICH_ORDER_COPY: dict[str, dict[str, str]] = {
     },
     "order_confirmed": {
         "status": "Order confirmed",
-        "lead": (
-            "Your order {order_id} is confirmed. "
-            "Your money is held safely by Convergeo until delivery."
-        ),
+        # Also sent to cash-on-delivery orders, so no claim about money held (#1956).
+        "lead": "Your order {order_id} is confirmed.",
     },
     "order_packed": {
         "status": "Being packed",

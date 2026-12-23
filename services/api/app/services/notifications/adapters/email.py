@@ -652,6 +652,22 @@ def _tracking_info(template: str, payload: dict[str, Any]) -> str:
     return str(payload.get("tracking_info") or "").strip()
 
 
+def _delivery_address(payload: dict[str, Any]) -> str:
+    """Empty for pickup: there is no delivery address to show."""
+    if payload.get("fulfilment") == "pickup":
+        return ""
+    return str(payload.get("address_label") or "").strip()
+
+
+def _unlisted_count(payload: dict[str, Any], listed: int) -> int:
+    """Order lines beyond the ones shown; the payload only carries the first few."""
+    total = payload.get("item_count")
+    if not isinstance(total, int):
+        items = payload.get("items")
+        total = len(items) if isinstance(items, list) else listed
+    return max(total - listed, 0)
+
+
 def _has_amount(payload: dict[str, Any]) -> bool:
     return any(isinstance(payload.get(k), int) for k in ("amount_ngwee", "total_ngwee")) or (
         payload.get("amount") is not None
@@ -672,11 +688,11 @@ def build_rich_order_email_html(
     if isinstance(items_raw, list):
         items = [cast(RichOrderItem, row) for row in items_raw if isinstance(row, dict)]
     shown = items[:_MAX_RICH_ITEMS]
-    extra = max(len(items) - len(shown), 0)
+    extra = _unlisted_count(payload, len(shown))
     track_url = str(payload.get("track_url") or "").strip()
     order_url = str(payload.get("order_url") or "").strip()
     first_item_url = str(shown[0].get("item_url") or "").strip() if shown else ""
-    address = str(payload.get("address_label") or "").strip()
+    address = _delivery_address(payload)
     rows = "".join(_item_row_html(item, labels) for item in shown)
     tracking = _tracking_info(template, payload)
     tracking_line = ""
@@ -705,7 +721,7 @@ def build_rich_order_email_html(
         )
     buttons = (
         _bullet_button(labels["track"], track_url)
-        + _bullet_button(labels["view_order"], order_url)
+        + _bullet_button(labels["view_order"], "" if order_url == track_url else order_url)
         + _bullet_button(labels["view_item"], first_item_url, secondary=True)
     )
     total_line = (
@@ -768,10 +784,10 @@ def build_rich_order_email_plain(
             price = f"K{ngwee_to_major_str(price_ngwee)}" if price_ngwee is not None else "K0.00"
             lines.append(f"- {title} (Qty {qty if qty is not None else 1}) {price}")
             shown += 1
-        extra = len(items_raw) - shown
+        extra = _unlisted_count(payload, shown)
         if extra > 0:
             lines.append(labels["and_more"].format(count=extra))
-    address = str(payload.get("address_label") or "").strip()
+    address = _delivery_address(payload)
     if address:
         lines.extend(["", f"{labels['delivery']}: {address}"])
     if _has_amount(payload):
@@ -784,7 +800,7 @@ def build_rich_order_email_plain(
         first_item_url = str(items_raw[0].get("item_url") or "").strip()
     if track_url:
         lines.append(f"{labels['track']}: {track_url}")
-    if order_url:
+    if order_url and order_url != track_url:
         lines.append(f"{labels['view_order']}: {order_url}")
     if first_item_url:
         lines.append(f"{labels['view_item']}: {first_item_url}")
@@ -795,7 +811,10 @@ def _plain_text_from_html_body(html_body: str) -> str:
     # Order markup is data for mail clients, never readable text.
     text = re.sub(r"<script\b.*?</script>", "", html_body, flags=re.IGNORECASE | re.DOTALL)
     text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
-    text = re.sub(r"</p>", "\n\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</(p|h3|ul)>", "\n\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</li>", "\n", text, flags=re.IGNORECASE)
+    # Keep where each link goes.
+    text = re.sub(r'<a href="([^"]*)"[^>]*>(.*?)</a>', r"\2 (\1)", text, flags=re.DOTALL)
     text = re.sub(r"<[^>]+>", "", text)
     return re.sub(r"\n{3,}", "\n\n", html.unescape(text)).strip()
 
