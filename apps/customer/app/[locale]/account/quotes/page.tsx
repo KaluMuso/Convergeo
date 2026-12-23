@@ -29,7 +29,9 @@ async function fetchListingQuotes(accessToken: string): Promise<RfqThread[]> {
     return [];
   }
   const body = (await response.json()) as { items: RfqThread[] };
-  return (body.items ?? []).filter((thread) => thread.listing_id !== null);
+  return (body.items ?? []).filter(
+    (thread) => thread.listing_id != null || thread.service_id != null,
+  );
 }
 
 export async function generateMetadata({
