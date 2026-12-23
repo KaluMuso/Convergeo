@@ -11732,6 +11732,15 @@ export type Database = {
           success: boolean
         }[]
       }
+      flag_qa_item: {
+        Args: {
+          p_hide_at: number
+          p_item_id: string
+          p_kind: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
       geo_distance_m: {
         Args: { p_lat1: number; p_lat2: number; p_lng1: number; p_lng2: number }
         Returns: number

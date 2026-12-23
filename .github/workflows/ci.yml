@@ -1948,7 +1948,7 @@ jobs:
           import sys
           import xml.etree.ElementTree as ET
 
-          MIN_CASES = 7
+          MIN_CASES = 11
           try:
               cases = list(ET.parse("qa-flags.xml").getroot().iter("testcase"))
           except (OSError, ET.ParseError) as error:

@@ -1009,17 +1009,18 @@ def flag_qa(
     )
     if not rows or rows[0].get("status") == "pending":
         raise AppError(code="not_found", message="Item not found", http_status=404)
-    # One flag per person per item (#1526): record who flagged, count only a new flag.
-    seen = _rows(
-        supabase.client.table("qa_flags")
-        .select("user_id")
-        .eq("kind", kind)
-        .eq("item_id", item_id)
-        .eq("user_id", user.id)
-        .execute()
-    )
-    if seen:
-        return Response(status_code=204)
+    # One flag per person per item (#1526): saved and counted in one database step, so a
+    # repeat does nothing and a failed count never leaves a saved flag behind.
+    supabase.client.rpc(
+        "flag_qa_item",
+        {
+            "p_kind": kind,
+            "p_item_id": item_id,
+            "p_user_id": user.id,
+            "p_hide_at": AUTO_HIDE_FLAGS,
+        },
+    ).execute()
+    return Response(status_code=204)
     try:
         supabase.client.table("qa_flags").insert(
             {"kind": kind, "item_id": item_id, "user_id": user.id}

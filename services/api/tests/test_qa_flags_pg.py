@@ -39,6 +39,11 @@ CANDIDATE_DSNS = [
 ]
 ALICE = "00000000-0000-0000-0000-0000000000a1"
 BOB = "00000000-0000-0000-0000-0000000000a2"
+CAROL = "00000000-0000-0000-0000-0000000000a3"
+DAVE = "00000000-0000-0000-0000-0000000000a4"
+Q1 = "00000000-0000-0000-0000-00000000c001"
+Q2 = "00000000-0000-0000-0000-00000000c002"
+MISSING = "00000000-0000-0000-0000-00000000c999"
 ITEM = "00000000-0000-0000-0000-00000000f001"
 OTHER_ITEM = "00000000-0000-0000-0000-00000000f002"
 
@@ -102,7 +107,12 @@ def db() -> Generator[str, None, None]:
             "alter role service_role bypassrls; end $$;"
             "create schema if not exists auth;"
             "create table auth.users (id uuid primary key);"
-            f"insert into auth.users values ('{ALICE}'), ('{BOB}');"
+            f"insert into auth.users values ('{ALICE}'), ('{BOB}'), ('{CAROL}'), ('{DAVE}');"
+            "create table public.product_questions (id uuid primary key,"
+            " flag_count integer not null default 0, status text not null default 'published');"
+            "create table public.product_answers (id uuid primary key,"
+            " flag_count integer not null default 0, status text not null default 'published');"
+            f"insert into public.product_questions (id) values ('{Q1}'), ('{Q2}');"
             "grant usage on schema public, auth to anon, authenticated, service_role;"
         )
         assert _psql(dsn, setup).ok
@@ -158,3 +168,39 @@ def test_deleting_the_account_removes_their_flags(db: str) -> None:
     assert _psql(db, f"delete from auth.users where id='{BOB}'").ok
     left = _psql(db, f"select count(*) from public.qa_flags where user_id='{BOB}'")
     assert left.out == "0"
+
+
+def _rpc(who: str, item: str, hide_at: int = 3, kind: str = "questions") -> str:
+    return f"select public.flag_qa_item('{kind}', '{item}', '{who}', {hide_at});"
+
+
+def _state(db: str, item: str) -> str:
+    return _psql(
+        db, f"select flag_count || ',' || status from public.product_questions where id='{item}'"
+    ).out
+
+
+def test_function_counts_one_person_once_and_hides_at_the_limit(db: str) -> None:
+    run = lambda who: _psql(db, _as("service_role", _rpc(who, Q1))).out.splitlines()[-1]  # noqa: E731
+    assert run(ALICE) == "t"
+    assert run(ALICE) == "f"  # a repeat from the same person changes nothing
+    assert _state(db, Q1) == "1,published"
+    assert run(DAVE) == "t"
+    assert _state(db, Q1) == "2,published"
+    assert run(CAROL) == "t"
+    assert _state(db, Q1) == "3,hidden"
+
+
+def test_a_failed_count_rolls_the_flag_back(db: str) -> None:
+    before = _psql(db, "select count(*) from public.qa_flags").out
+    failed = _psql(db, _as("service_role", _rpc(ALICE, MISSING)))
+    assert not failed.ok and "not found" in failed.err
+    # The row for the missing item was not left behind, so a retry can still count.
+    assert _psql(db, "select count(*) from public.qa_flags").out == before
+    assert _psql(db, f"select count(*) from public.qa_flags where item_id='{MISSING}'").out == "0"
+
+
+@pytest.mark.parametrize("role", ["anon", "authenticated"])
+def test_clients_cannot_call_the_function(db: str, role: str) -> None:
+    result = _psql(db, _as(role, _rpc(ALICE, Q2)))
+    assert not result.ok and "permission denied" in result.err
