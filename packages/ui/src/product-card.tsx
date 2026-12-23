@@ -196,7 +196,7 @@ export function ProductCard({
           </span>
         ) : null}
       </div>
-      <div className="flex min-w-0 flex-col gap-0.5 p-[var(--card-pad,var(--sp-2))]">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 p-[var(--card-pad,var(--sp-2))]">
         <h3 className={cx("v-card__title m-0 line-clamp-2", compact && "v-card__title--compact")}>
           {title}
         </h3>
@@ -209,11 +209,11 @@ export function ProductCard({
             reviewCountLabel={reviewCountLabel}
           />
         ) : null}
-        {/* Price and seller share one block; the 44px plus is centred on its height, so it adds
-            no row of its own. A price too wide to sit beside the plus takes the full width and
+        {/* Price and seller share one block; the 44px plus is pinned to the bottom right of the card,
+            so it lines up across a row and adds no row of its own. A price too wide to sit beside the plus takes the full width and
             the plus moves down onto the seller's line. */}
         <div
-          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-1"
+          className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1fr] gap-x-1"
           data-testid="product-card-price-row"
           data-stacked={stackPrice ? "true" : undefined}
         >
@@ -225,7 +225,7 @@ export function ProductCard({
               className={cx("col-start-1 row-start-1 min-w-0", stackPrice && "col-span-2")}
             />
           ) : null}
-          <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-0.5 self-center">
+          <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-0.5 self-end">
             <div className="v-card__vendor m-0 min-w-0 truncate">{vendorLabel}</div>
             {meta ? <div className="text-xs text-text-2">{meta}</div> : null}
           </div>
@@ -241,7 +241,7 @@ export function ProductCard({
               data-testid="product-card-quick-add"
               className={cx(
                 "v-card__action v-card__action--primary",
-                "col-start-2 -my-1 inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center self-center rounded-full p-0 shadow-1",
+                "col-start-2 -mb-1 inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center self-end rounded-full p-0 shadow-1",
                 stackPrice ? "row-start-2" : "row-span-2 row-start-1",
               )}
             >

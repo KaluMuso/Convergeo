@@ -138,6 +138,8 @@ describe("ProductCard", () => {
     const row = screen.getByTestId("product-card-price-row");
     expect(row).toContainElement(screen.getByTestId("product-card-quick-add"));
     expect(row).toContainElement(screen.getByTestId("price-block"));
+    // Pinned to the bottom right so it lines up across a row.
+    expect(screen.getByTestId("product-card-quick-add")).toHaveClass("self-end", "col-start-2");
     expect(screen.getByTestId("product-card-wishlist").parentElement).not.toBe(row);
     expect(onQuickAdd).toHaveBeenCalledTimes(1);
     expect(onWishlistToggle).toHaveBeenCalledTimes(1);
