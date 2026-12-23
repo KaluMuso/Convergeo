@@ -54,23 +54,34 @@ describe("FloatingActions", () => {
     );
   });
 
-  it("tucks the buttons away while the page scrolls and brings them back after", () => {
+  it("rests tucked away, shows after a scroll up, tucks again, and hides on scroll down", () => {
     vi.useFakeTimers();
     try {
       nav.pathname = "/en/deals";
       render(<FloatingActions locale="en" labels={labels} footer={null} />);
       const stack = screen.getByTestId("floating-actions");
-      expect(stack).not.toHaveClass("v-fab-stack--scrolling");
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+      const scrollTo = (y: number) => {
+        Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+        act(() => {
+          window.dispatchEvent(new Event("scroll"));
+        });
+      };
+      scrollTo(400);
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+      scrollTo(300);
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
       act(() => {
-        window.dispatchEvent(new Event("scroll"));
+        vi.advanceTimersByTime(2600);
       });
-      expect(stack).toHaveClass("v-fab-stack--scrolling");
-      act(() => {
-        vi.advanceTimersByTime(500);
-      });
-      expect(stack).not.toHaveClass("v-fab-stack--scrolling");
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+      scrollTo(200);
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
+      scrollTo(260);
+      expect(stack).toHaveClass("v-fab-stack--tucked");
     } finally {
       vi.useRealTimers();
+      Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
     }
   });
 

@@ -231,11 +231,14 @@ body {
     transform 150ms ease-out;
 }
 
-/* Hidden while scrolling (set by floating-actions.tsx), back after the page settles. */
-.v-fab-stack--scrolling {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(8px);
+/* Phones: tucked away at rest (set by floating-actions.tsx) so they cover no text, price or
+   button. They come back for a moment after the shopper scrolls up, or while focused. */
+@media (max-width: 47.99rem) {
+  .v-fab-stack--tucked:not(:focus-within) {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+  }
 }
 
 /* Never float over an open sheet, modal or the photo viewer (it would cover their buttons). */
@@ -248,7 +251,7 @@ body:has(dialog[open], [aria-modal="true"]) .v-fab-stack {
     transition: none;
   }
 
-  .v-fab-stack--scrolling {
+  .v-fab-stack--tucked:not(:focus-within) {
     transform: none;
   }
 }

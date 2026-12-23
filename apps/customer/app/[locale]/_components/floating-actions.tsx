@@ -55,6 +55,10 @@ function getSpeechRecognition(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+/** Scroll up this far (px) to bring the round buttons back, and for how long (ms). */
+const REVEAL_AFTER_UP_PX = 40;
+const REVEAL_MS = 2500;
+
 const SPEECH_LANG: Record<string, string> = {
   en: "en-ZM",
   fr: "fr-FR",
@@ -125,7 +129,7 @@ export function FloatingActions({
 
   const [askOpen, setAskOpen] = useState(false);
   const [footerOpen, setFooterOpen] = useState(false);
-  const [scrolling, setScrolling] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const [query, setQuery] = useState("");
   const [listening, setListening] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
@@ -152,13 +156,27 @@ export function FloatingActions({
     }
   }, [askOpen]);
 
-  // Tuck the round buttons away while the page scrolls so they never sit over prices or buttons.
+  // Phones: the round buttons rest hidden so they never sit over prices, + buttons or text.
+  // They show for a moment after the shopper scrolls up (looking for them), then tuck away again.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastY = window.scrollY;
+    let upDistance = 0;
     const onScroll = () => {
-      setScrolling(true);
+      const y = window.scrollY;
+      const delta = y - lastY;
+      lastY = y;
+      if (delta >= 0) {
+        upDistance = 0;
+        setRevealed(false);
+        if (timer) clearTimeout(timer);
+        return;
+      }
+      upDistance -= delta;
+      if (upDistance < REVEAL_AFTER_UP_PX) return;
+      setRevealed(true);
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => setScrolling(false), 450);
+      timer = setTimeout(() => setRevealed(false), REVEAL_MS);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
@@ -248,7 +266,7 @@ export function FloatingActions({
             account ? "v-fab-stack--account" : "",
             lifted ? "v-fab-stack--lifted" : "",
             cart ? "v-fab-stack--cart" : "",
-            scrolling && !askOpen && !footerOpen ? "v-fab-stack--scrolling" : "",
+            !revealed && !askOpen && !footerOpen ? "v-fab-stack--tucked" : "",
           ]
             .filter(Boolean)
             .join(" ")}
