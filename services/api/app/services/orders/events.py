@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from app.services.analytics.funnel import record_event_best_effort
 from app.services.notifications.adapters.email import order_emails_v2_enabled
+from app.services.notifications.dispatcher import marketing_consent_ok
 from app.services.notifications.events import (
     EVENT_REGISTRY,
     Audience,
@@ -13,6 +15,8 @@ from app.services.notifications.events import (
 )
 from app.services.orders.email_context import build_order_email_context
 from app.services.orders.email_recommendations import related_picks
+
+logger = logging.getLogger(__name__)
 
 # Events whose email carries a 'You may also like' block.
 _RECOMMENDATION_EVENTS = frozenset({"order_confirmed", "order_delivered"})
@@ -65,6 +69,19 @@ def _resolve_recipient(
     return str(customer_id) if customer_id else None
 
 
+def _agreed_to_marketing_email(client: Any, recipient_id: str) -> bool:
+    """'You may also like' is marketing: only with an explicit yes, and no on any doubt."""
+    try:
+        row = _single_row(
+            client.table("profiles").select("notif_prefs").eq("id", recipient_id).limit(1).execute()
+        )
+        prefs = (row or {}).get("notif_prefs")
+        return isinstance(prefs, dict) and marketing_consent_ok("email", {}, prefs)
+    except Exception:
+        logger.warning("marketing consent lookup failed", exc_info=True)
+        return False
+
+
 def emit_order_lifecycle(
     client: Any,
     *,
@@ -106,7 +123,11 @@ def emit_order_lifecycle(
     if mapping.audience is Audience.CUSTOMER:
         # Items, photo, address label and links for rich emails; {} on any failure.
         payload.update(build_order_email_context(client, order_id))
-        if event in _RECOMMENDATION_EVENTS and order_emails_v2_enabled():
+        if (
+            event in _RECOMMENDATION_EVENTS
+            and order_emails_v2_enabled()
+            and _agreed_to_marketing_email(client, recipient_id)
+        ):
             picks = related_picks(client, order_id, template=mapping.template)
             if picks:
                 payload["recommendations"] = picks

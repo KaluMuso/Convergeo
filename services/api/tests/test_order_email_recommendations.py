@@ -235,10 +235,10 @@ def test_rendered_email_has_no_block_unless_flag_is_true(
     assert "You may also like" not in html_body
 
 
-@pytest.mark.parametrize(("flag", "expected"), [("true", 1), ("", 0)])
-def test_picks_are_only_queried_when_flag_is_on(
-    monkeypatch: pytest.MonkeyPatch, flag: str, expected: int
-) -> None:
+def _confirm(
+    monkeypatch: pytest.MonkeyPatch, *, flag: str, client: Any
+) -> tuple[list[str], dict[str, Any]]:
+    """Run the confirmed-order event; return which orders were queried and what was queued."""
     calls: list[str] = []
     emitted: list[dict[str, Any]] = []
 
@@ -252,7 +252,58 @@ def test_picks_are_only_queried_when_flag_is_on(
     monkeypatch.setattr(order_events, "_resolve_recipient", lambda *_a, **_k: "u1")
     monkeypatch.setattr(order_events, "emit_event", lambda _c, **kw: emitted.append(kw["payload"]))
 
-    order_events.emit_order_lifecycle(object(), event="order_confirmed", order_row={"id": "o1"})
+    order_events.emit_order_lifecycle(client, event="order_confirmed", order_row={"id": "o1"})
 
+    assert len(emitted) == 1
+    return calls, emitted[0]
+
+
+def _profile(prefs: Any) -> _Client:
+    return _Client({"profiles": [{"id": "u1", "notif_prefs": prefs}]})
+
+
+@pytest.mark.parametrize(("flag", "expected"), [("true", 1), ("", 0)])
+def test_picks_are_only_queried_when_flag_is_on(
+    monkeypatch: pytest.MonkeyPatch, flag: str, expected: int
+) -> None:
+    calls, payload = _confirm(monkeypatch, flag=flag, client=_profile({"email": True}))
     assert len(calls) == expected
-    assert ("recommendations" in emitted[0]) is bool(expected)
+    assert ("recommendations" in payload) is bool(expected)
+
+
+def test_customer_who_agreed_to_marketing_email_sees_the_block(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, payload = _confirm(monkeypatch, flag="true", client=_profile({"email": True}))
+    _, html_body, _, _ = render_email_html("order_confirmed", payload=payload)
+    assert "You may also like" in html_body
+
+
+@pytest.mark.parametrize(
+    "client",
+    [
+        _profile({"email": False}),
+        _profile({"email": "true"}),
+        _profile({}),
+        _profile(None),
+        _Client({}),
+    ],
+    ids=["said-no", "not-a-boolean", "never-chose", "null", "no-profile"],
+)
+def test_without_consent_the_order_email_still_goes_out_without_the_block(
+    monkeypatch: pytest.MonkeyPatch, client: _Client
+) -> None:
+    calls, payload = _confirm(monkeypatch, flag="true", client=client)
+    assert calls == []
+    _, html_body, _, _ = render_email_html("order_confirmed", payload=payload)
+    assert "Your order is confirmed." in html_body
+    assert "You may also like" not in html_body
+
+
+def test_failed_consent_lookup_means_no_block(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Boom:
+        def table(self, _n: str) -> Any:
+            raise RuntimeError("db down")
+
+    calls, payload = _confirm(monkeypatch, flag="true", client=_Boom())
+    assert calls == [] and "recommendations" not in payload
