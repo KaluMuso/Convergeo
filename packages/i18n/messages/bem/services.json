@@ -29,7 +29,13 @@
     "cleaning": "Cleaning",
     "tailoring": "Tailoring",
     "logistics": "Logistics",
-    "packaging": "Packaging"
+    "packaging": "Packaging",
+    "lodging": "Lodging",
+    "property": "Property",
+    "fitness": "Fitness",
+    "rentals": "Rentals",
+    "family-fun": "Family fun",
+    "staffing": "Staffing"
   },
   "badges": {
     "fast": "Asuka bwangu",

@@ -164,7 +164,7 @@ class TestPickupLocationsEndpoint:
         """Same D36 rule fetch_listing already enforces for cart mutations — a listing
         an ineligible caller can't see must not leak location data either."""
 
-        def _wholesale_forbidden(listing_id: str) -> dict[str, Any]:
+        def _wholesale_forbidden(listing_id: str, **_kwargs: Any) -> dict[str, Any]:
             raise AppError(
                 code="cart.listing_not_found",
                 message="Listing not found",

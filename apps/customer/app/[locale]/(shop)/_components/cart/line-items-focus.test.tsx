@@ -121,3 +121,43 @@ describe("CartLineItem focus on remove", () => {
     await waitFor(() => expect(document.activeElement?.tagName).toBe("H1"));
   });
 });
+
+describe("CartLineItem quantity cap", () => {
+  const base = {
+    id: "line-w",
+    listing_id: "listing-w",
+    vendor_id: "vendor-a",
+    unit_price_ngwee: 40_000,
+    line_total_ngwee: 8_000_000,
+    title_override: "Carton",
+  };
+
+  it("lets a wholesale line above 99 step down by one", async () => {
+    const user = userEvent.setup();
+    const onQtyChange = vi.fn().mockResolvedValue(undefined);
+    render(
+      <CartLineItem
+        locale="en"
+        labels={labels}
+        item={{ ...base, qty: 200, wholesale: true }}
+        onQtyChange={onQtyChange}
+        onRemove={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Decrease" }));
+    expect(onQtyChange).toHaveBeenCalledWith("listing-w", 199);
+  });
+
+  it("keeps the retail 99 cap", () => {
+    render(
+      <CartLineItem
+        locale="en"
+        labels={labels}
+        item={{ ...base, qty: 99, wholesale: false }}
+        onQtyChange={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Increase" })).toBeDisabled();
+  });
+});

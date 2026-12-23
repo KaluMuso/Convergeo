@@ -128,10 +128,10 @@ def test_overlapping_rows_resolve_deterministically_to_lowest_rate() -> None:
     assert resolve_active_overrides(list(reversed(rows)), now=NOW)[VENDOR] == (100, "b")
 
 
-def test_nonzero_override_still_stacks_supplies_surcharge() -> None:
+def test_nonzero_override_is_never_stacked_with_a_supplies_surcharge() -> None:
     snap = _snapshot((200, "o"))
     snap["lines"][0]["wholesale"] = True
-    assert compute_order_commission(snap).lines[0].effective_rate_bps == 500
+    assert compute_order_commission(snap).lines[0].effective_rate_bps == 200
 
 
 def test_placed_order_keeps_override_rate_after_it_expires() -> None:

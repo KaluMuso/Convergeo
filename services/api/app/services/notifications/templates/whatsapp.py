@@ -7,6 +7,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
 
+from app.core.site_url import public_site_url
 from app.schemas.base import parse_ngwee
 
 WhatsAppTemplateId = Literal[
@@ -143,7 +144,6 @@ def _map_order_confirmed(payload: Mapping[str, Any]) -> tuple[str, ...]:
 
 
 ORDER_TEMPLATES_V2_ENV = "WHATSAPP_ORDER_TEMPLATES_V2"
-_ORDERS_URL_FALLBACK = "https://vergeo5.com/en/account/orders"
 
 
 def order_templates_v2_enabled() -> bool:
@@ -170,7 +170,7 @@ def _map_out_for_delivery(payload: Mapping[str, Any]) -> tuple[str, ...]:
     return (
         _require_str(payload, "order_reference"),
         _require_str(payload, "tracking_info"),
-        _str_or(payload, "track_url", _ORDERS_URL_FALLBACK),
+        _str_or(payload, "track_url", f"{public_site_url()}/en/account/orders"),
     )
 
 

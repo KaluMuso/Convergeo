@@ -4,7 +4,7 @@ from functools import cached_property, lru_cache
 from typing import Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, ValidationError, model_validator
+from pydantic import Field, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.env_guards import (
@@ -74,6 +74,9 @@ class Settings(BaseSettings):
     sentry_environment: str = Field(alias="SENTRY_ENVIRONMENT", default="")
     sentry_release: str = Field(alias="SENTRY_RELEASE", default="")
     sentry_traces_sample_rate: float = Field(alias="SENTRY_TRACES_SAMPLE_RATE", default=0.0)
+    # Fraction of ERROR events sent (0-1). Default 1.0 = all (prod). Staging sets 0.05
+    # so it cannot burn the shared Sentry quota.
+    sentry_sample_rate: float = Field(alias="SENTRY_SAMPLE_RATE", default=1.0)
     # Non-secret build fingerprint (git SHA / image tag). Exposed on /fingerprint.
     git_sha: str = Field(alias="GIT_SHA", default="")
     api_image_tag: str = Field(alias="API_IMAGE_TAG", default="")
@@ -90,6 +93,13 @@ class Settings(BaseSettings):
     upstash_redis_rest_token: str = Field(alias="UPSTASH_REDIS_REST_TOKEN", default="")
     # T8 — pepper for phone discovery hashes (HMAC of client SHA-256). No default in prod.
     social_phone_pepper: str = Field(alias="SOCIAL_PHONE_PEPPER", default="")
+
+    @field_validator("sentry_sample_rate", mode="after")
+    @classmethod
+    def _clamp_sentry_sample_rate(cls, value: float) -> float:
+        if value != value:  # NaN -> keep the safe default (send everything)
+            return 1.0
+        return min(1.0, max(0.0, value))
 
     @model_validator(mode="after")
     def validate_cors_origins(self) -> Self:

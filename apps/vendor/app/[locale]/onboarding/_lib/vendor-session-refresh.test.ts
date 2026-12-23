@@ -50,7 +50,10 @@ describe("refreshSessionForVendorRole", () => {
   };
 
   it("an errored refresh does not use up the budget", async () => {
-    refreshSession.mockResolvedValue({ data: { session: null }, error: new Error("nope") });
+    refreshSession.mockResolvedValue({
+      data: { session: null },
+      error: new Error("nope"),
+    });
     for (let i = 0; i < 5; i += 1) {
       expect(await refreshSessionForVendorRole("u1")).toBe(false);
     }

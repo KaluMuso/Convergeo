@@ -23,6 +23,7 @@ import { BuyBox, type BuyBoxLabels, type BuyBoxListing } from "./buy-box";
 import { shouldShowComparison } from "./comparison-visibility";
 import { PdpGallery } from "./gallery";
 import { buildOfferPriceContext } from "./offer-price-context";
+import { PdpPlatformSupport, type PdpPlatformSupportProps } from "./pdp-platform-support";
 import { PdpWishlistButton } from "./pdp-wishlist-button";
 import { useListingPurchase } from "./use-listing-purchase";
 import {
@@ -158,6 +159,8 @@ export type PdpInteractiveBodyProps = {
   };
   comparisonCodCapNgwee: number;
   comparisonCodChipsEnabled: boolean;
+  /** Price-box cash line. Off unless `pay_at_door` is on. */
+  showCashOnDelivery?: boolean;
   trustLabels: {
     delivery: string;
     pickup: string;
@@ -175,6 +178,12 @@ export type PdpInteractiveBodyProps = {
   contactVendorEnabled: boolean;
   requestQuoteLabels: RequestQuoteLabels;
   reportListingLabels: ReportListingLabels;
+  platformSupport?:
+    | (Omit<PdpPlatformSupportProps, "phoneHref" | "whatsappHref"> & {
+        phoneHref: string | null;
+        whatsappHref: string | null;
+      })
+    | null;
   comparePageLabel: string;
   /** Product title block rendered at the top of the buy-box column. */
   headerSlot?: ReactNode;
@@ -213,12 +222,14 @@ export function PdpInteractiveBody({
   vendorLabels,
   comparisonCodCapNgwee,
   comparisonCodChipsEnabled,
+  showCashOnDelivery = false,
   trustLabels,
   wishlistLabels,
   contactVendorLabels,
   contactVendorEnabled,
   requestQuoteLabels,
   reportListingLabels,
+  platformSupport,
   comparePageLabel,
   headerSlot,
   relatedLabels,
@@ -439,6 +450,7 @@ export function PdpInteractiveBody({
             compareAtNgwee={selectedVariant?.compareAtNgwee ?? null}
             deliveryFeeNgwee={selectedDeliveryFeeNgwee}
             codCapNgwee={comparisonCodCapNgwee}
+            showCashOnDelivery={showCashOnDelivery}
             variantSlot={
               hasVariants ? (
                 <VariantPicker
@@ -560,6 +572,16 @@ export function PdpInteractiveBody({
             />
           ) : null}
           <ReportListing listingId={selectedListing.id} labels={reportListingLabels} />
+          {platformSupport ? (
+            <PdpPlatformSupport
+              heading={platformSupport.heading}
+              body={platformSupport.body}
+              phoneHref={platformSupport.phoneHref}
+              phoneLabel={platformSupport.phoneLabel}
+              whatsappHref={platformSupport.whatsappHref}
+              whatsappLabel={platformSupport.whatsappLabel}
+            />
+          ) : null}
         </div>
       ) : null}
 

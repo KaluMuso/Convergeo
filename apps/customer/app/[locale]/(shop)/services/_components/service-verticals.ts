@@ -9,4 +9,10 @@ export const SERVICE_VERTICALS = [
   "tailoring",
   "logistics",
   "packaging",
+  "lodging",
+  "property",
+  "fitness",
+  "rentals",
+  "family-fun",
+  "staffing",
 ] as const;

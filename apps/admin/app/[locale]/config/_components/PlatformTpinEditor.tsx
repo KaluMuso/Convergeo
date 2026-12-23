@@ -4,8 +4,14 @@ import { emitToastKey } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
+import { LoadingBlock } from "../../_components/StateBlocks";
+
 import { configApi, type PlatformTpin } from "./api";
 import { parseTpinInput } from "./platform-tpin";
+
+const actionButton =
+  "inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm focus-visible:outline-none focus-visible:shadow-focusRing";
 
 /** Convergeo's own Turnover Tax number (King enters it). Solid form surface, no glass. */
 export function PlatformTpinEditor() {
@@ -65,21 +71,17 @@ export function PlatformTpinEditor() {
   };
 
   if (loading) {
-    return <p className="text-sm text-muted">{t("common.loading")}</p>;
+    return <LoadingBlock label={t("common.loading")} rows={3} />;
   }
 
   if (error) {
     return (
-      <div className="space-y-2">
-        <p className="text-sm text-danger">{error}</p>
-        <button
-          type="button"
-          className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm"
-          onClick={() => void load()}
-        >
-          {t("common.retry")}
-        </button>
-      </div>
+      <AdminLoadFailure
+        permissionDenied={false}
+        message={error}
+        retryLabel={t("common.retry")}
+        onRetry={() => void load()}
+      />
     );
   }
 
@@ -88,7 +90,7 @@ export function PlatformTpinEditor() {
 
   return (
     <form
-      className="space-y-4"
+      className="min-w-0 space-y-4"
       data-testid="platform-tpin-editor"
       onSubmit={(event) => {
         event.preventDefault();
@@ -108,7 +110,7 @@ export function PlatformTpinEditor() {
           value={value}
           onChange={(event) => setValue(event.target.value)}
           aria-invalid={fieldError ? true : undefined}
-          className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-base text-text"
+          className="min-h-11 w-full max-w-full rounded-md border border-border bg-surface px-3 text-base text-text focus-visible:outline-none focus-visible:shadow-focusRing"
         />
       </label>
       <label className="block space-y-1">
@@ -119,7 +121,7 @@ export function PlatformTpinEditor() {
           maxLength={500}
           value={reason}
           onChange={(event) => setReason(event.target.value)}
-          className="min-h-11 w-full rounded-md border border-border bg-surface px-3 text-base text-text"
+          className="min-h-11 w-full max-w-full rounded-md border border-border bg-surface px-3 text-base text-text focus-visible:outline-none focus-visible:shadow-focusRing"
         />
         <span className="block text-xs text-muted">{t("platformTpin.reasonHint")}</span>
       </label>
@@ -132,7 +134,7 @@ export function PlatformTpinEditor() {
         <button
           type="submit"
           disabled={saving || unchanged}
-          className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] disabled:opacity-50"
+          className={`${actionButton} border-transparent bg-primary font-semibold text-[var(--primary-btn-fg)] disabled:opacity-50`}
         >
           {saving ? t("platformTpin.saving") : t("platformTpin.save")}
         </button>
@@ -141,7 +143,7 @@ export function PlatformTpinEditor() {
             type="button"
             disabled={saving}
             onClick={() => void save(true)}
-            className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm text-text disabled:opacity-50"
+            className={`${actionButton} text-text disabled:opacity-50`}
           >
             {t("platformTpin.clear")}
           </button>

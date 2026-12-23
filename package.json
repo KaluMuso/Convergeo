@@ -92,7 +92,8 @@
       "vite": "7.3.8",
       "semver@6.3.1": "6.3.2",
       "semver@7.8.5": "7.8.6",
-      "chromium-bidi>zod": "4.6.6"
+      "chromium-bidi>zod": "4.6.6",
+      "parse5@>=7.0.0 <8.1.1": "8.1.1"
     },
     "patchedDependencies": {
       "next@15.5.29": "patches/next.patch"

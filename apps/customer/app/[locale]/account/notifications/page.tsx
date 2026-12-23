@@ -33,7 +33,10 @@ export default async function AccountNotificationsPage({ params }: PageProps) {
   const t = createTranslator({ locale, messages, namespace: "notifications" });
 
   return (
-    <section aria-labelledby="notifications-heading" className="mt-6 flex flex-col gap-4">
+    <section
+      aria-labelledby="notifications-heading"
+      className="mt-6 flex w-full max-w-full flex-col gap-4 overflow-x-clip"
+    >
       <div>
         <h2 id="notifications-heading" className="font-display text-h2 text-display-ink">
           {t("center.title")}

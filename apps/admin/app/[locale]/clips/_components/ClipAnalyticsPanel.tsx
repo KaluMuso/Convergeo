@@ -20,6 +20,8 @@ import { formatUsdMicros, spendPercent } from "./cost";
  * `docs/ops/clip-cost-runbook.md`. It is shown only when the guard has actually
  * tripped — a permanently visible "turn the safety off" button is an invitation.
  */
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
+
 export function ClipAnalyticsPanel() {
   const t = useTranslations("admin.clips.analytics");
   const tRoot = useTranslations("admin.clips");
@@ -86,9 +88,14 @@ export function ClipAnalyticsPanel() {
   const percent = spendPercent(data.cost.spend_usd_micros, data.cost.cap_usd_micros);
 
   return (
-    <section className="flex flex-col gap-6" data-testid="clip-analytics">
-      <div className="flex flex-col gap-2 rounded-2 border border-border bg-surface p-4">
-        <h2 className="text-sm font-medium text-text">{t("costTitle")}</h2>
+    <section className="flex min-w-0 max-w-full flex-col gap-6" data-testid="clip-analytics">
+      <div
+        className="flex min-w-0 flex-col gap-2 rounded-2 border border-border bg-surface p-4"
+        aria-labelledby="clip-analytics-cost-title"
+      >
+        <h2 id="clip-analytics-cost-title" className="text-sm font-medium text-text">
+          {t("costTitle")}
+        </h2>
         <p className="text-h2 text-text" data-testid="clip-analytics-spend">
           {t("spendOfCap", {
             spend: formatUsdMicros(data.cost.spend_usd_micros),
@@ -113,7 +120,7 @@ export function ClipAnalyticsPanel() {
               disabled={busy}
               onClick={() => void onReset()}
               data-testid="clip-analytics-reset"
-              className="tap w-fit min-h-11 rounded-full border border-danger bg-surface px-4 py-2 text-sm text-danger disabled:opacity-50"
+              className={`tap w-fit min-h-11 rounded-full border border-danger bg-surface px-4 py-2 text-sm text-danger disabled:opacity-50 ${FOCUS_RING}`}
             >
               {t("reset")}
             </button>
@@ -125,9 +132,14 @@ export function ClipAnalyticsPanel() {
         )}
       </div>
 
-      <div className="flex flex-col gap-2 rounded-2 border border-border bg-surface p-4">
-        <h2 className="text-sm font-medium text-text">{t("funnelTitle")}</h2>
-        <dl className="grid grid-cols-2 gap-2 text-sm">
+      <div
+        className="flex min-w-0 flex-col gap-2 rounded-2 border border-border bg-surface p-4"
+        aria-labelledby="clip-analytics-funnel-title"
+      >
+        <h2 id="clip-analytics-funnel-title" className="text-sm font-medium text-text">
+          {t("funnelTitle")}
+        </h2>
+        <dl className="grid min-w-0 grid-cols-2 gap-2 text-sm">
           <div>
             <dt className="text-muted">{t("published")}</dt>
             <dd className="text-text">{data.funnel.published_clips}</dd>
