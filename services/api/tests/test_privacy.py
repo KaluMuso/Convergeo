@@ -545,3 +545,39 @@ def test_erasing_inbound_messages_keeps_another_profiles_rows_with_same_number()
     assert rows["wm-2"]["body"] is None and rows["wm-2"]["from_phone"] == ""
     assert rows["wm-4"]["body"] == "same saved number, different account"
     assert rows["wm-4"]["wa_message_id"] == "wamid.D"
+
+
+def test_message_arriving_during_deletion_is_erased_after_profile_update() -> None:
+    store = _sample_store(USER_A)
+
+    class LateMessageClient(FakeClient):
+        def table(self, name: str) -> FakeQuery:
+            query = super().table(name)
+            if name != "profiles":
+                return query
+            original_update = query.update
+
+            def update(payload: dict[str, Any]) -> FakeQuery:
+                # A message lands after the first erase, before the profile is marked deleted.
+                if payload.get("deleted_at"):
+                    store["whatsapp_inbound_messages"].append(
+                        {
+                            "id": "wm-late",
+                            "wa_message_id": "wamid.LATE",
+                            "profile_id": USER_A,
+                            "from_phone": "260971234567",
+                            "body": "sent while the account was being deleted",
+                        }
+                    )
+                return original_update(payload)
+
+            query.update = update  # type: ignore[method-assign]
+            return query
+
+    service = SupabaseServiceClient(LateMessageClient(store))  # type: ignore[arg-type]
+    anonymize_and_delete_account(service, user_id=USER_A)
+
+    late = next(r for r in store["whatsapp_inbound_messages"] if r["id"] == "wm-late")
+    assert late["body"] is None
+    assert late["from_phone"] == ""
+    assert late["wa_message_id"] == "erased:wm-late"
