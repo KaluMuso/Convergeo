@@ -14,6 +14,7 @@ from app.services.notifications.adapters.base import (
     SendResult,
     transport_failure_kind,
 )
+from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.templates.whatsapp import (
     DEFAULT_API_VERSION,
     WHATSAPP_ACCESS_TOKEN_ENV,
@@ -29,7 +30,6 @@ from app.services.notifications.whatsapp_guard import (
     whatsapp_recipient_allowed,
     whatsapp_send_enabled,
 )
-from app.services.whatsapp.dedupe_key import dedupe_log_fields
 from app.services.whatsapp.identity import phone_digits
 from app.services.whatsapp.reply import SESSION_TEMPLATE
 

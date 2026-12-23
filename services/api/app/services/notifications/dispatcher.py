@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
+from app.logging import error_fields
 from app.services.identity import lookup_user_email
 from app.services.notifications.adapters.base import (
     ChannelAdapter,
@@ -393,7 +394,7 @@ class NotificationDispatcher:
                 if isinstance(prefs, dict):
                     return prefs
         except Exception:
-            logger.debug("Failed to load notif_prefs for recipient", exc_info=True)
+            logger.debug("Failed to load notif_prefs for recipient", extra=error_fields())
         return {}
 
     def whatsapp_opt_in_required(self) -> bool:
@@ -414,7 +415,7 @@ class NotificationDispatcher:
                 and rows[0].get("enabled") is True
             )
         except Exception:
-            logger.debug("Failed to read whatsapp_opt_in_required flag", exc_info=True)
+            logger.debug("Failed to read whatsapp_opt_in_required flag", extra=error_fields())
             return False
 
     def fetch_recipient(self, recipient_id: str) -> dict[str, Any]:
@@ -431,7 +432,7 @@ class NotificationDispatcher:
             if isinstance(row, dict):
                 return row
         except Exception:
-            logger.debug("Failed to load recipient profile", exc_info=True)
+            logger.debug("Failed to load recipient profile", extra=error_fields())
         return {}
 
     def fetch_row(self, row_id: str) -> dict[str, Any] | None:
@@ -512,7 +513,7 @@ class NotificationDispatcher:
                 .execute()
             )
         except Exception:
-            logger.warning("Outbox claim failed; skipping row", exc_info=True)
+            logger.warning("Outbox claim failed; skipping row", extra=error_fields())
             return False
         data = response.data
         if not (isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict)):
@@ -616,7 +617,7 @@ class NotificationDispatcher:
                 attempts=attempts,
             )
         except Exception:
-            logger.warning("Failed to enqueue notification fallback row", exc_info=True)
+            logger.warning("Failed to enqueue notification fallback row", extra=error_fields())
 
     async def run_batch(self, *, now: datetime | None = None) -> DispatchStats:
         current = now or datetime.now(UTC)
@@ -752,7 +753,7 @@ class NotificationDispatcher:
                 log_fallback_decision(
                     decision,
                     outbox_id=row_id,
-                    event_type=str(fresh.get("dedupe_key", "")),
+                    event_type=split_dedupe_key(str(fresh.get("dedupe_key", "")))[0],
                 )
         if not is_marketing_template(template_name):
             # Transactional messages ignore a "email off" preference when nothing else is
@@ -982,7 +983,7 @@ class NotificationDispatcher:
         try:
             fresh_recipient = self.fetch_recipient(str(recipient_id))
         except Exception:
-            logger.warning("consent re-check failed; not sending", exc_info=True)
+            logger.warning("consent re-check failed; not sending", extra=error_fields())
             return False
         if not fresh_recipient:
             return False
