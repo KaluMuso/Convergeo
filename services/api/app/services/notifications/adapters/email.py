@@ -17,6 +17,7 @@ from app.services.notifications.adapters.base import (
     SendResult,
     transport_failure_kind,
 )
+from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.email_blocks import build_recommendations_html
 from app.services.notifications.email_markup import build_order_jsonld
 from app.services.notifications.templates.email_catalog import (
@@ -1151,7 +1152,7 @@ class ResendEmailAdapter:
                     extra={
                         "channel": "email",
                         "template": message.template,
-                        "dedupe_key": message.dedupe_key,
+                        **dedupe_log_fields(message.dedupe_key),
                     },
                 )
                 return SendResult(
@@ -1164,7 +1165,7 @@ class ResendEmailAdapter:
                 "Resend email sent",
                 extra={
                     "channel": "email",
-                    "dedupe_key": message.dedupe_key,
+                    **dedupe_log_fields(message.dedupe_key),
                     "template": message.template,
                     "subject_key": subject_key,
                     "body_key": body_key,

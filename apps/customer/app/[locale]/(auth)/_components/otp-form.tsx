@@ -151,12 +151,8 @@ export function OtpForm({
     const { error } = await supabase.auth.signInWithOtp({ phone });
 
     if (error) {
-      const parsed = parseAuthError(error);
-      if (parsed.code === "throttled" && parsed.retryAfterSeconds) {
-        setErrorMessage(labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds)));
-      } else {
-        setErrorMessage(labels.sendFailed);
-      }
+      // A resend 429 is the code limit (3 per 10 minutes) with no retry-after; do not invent a wait.
+      setErrorMessage(labels.sendFailed);
       throw error;
     }
   };

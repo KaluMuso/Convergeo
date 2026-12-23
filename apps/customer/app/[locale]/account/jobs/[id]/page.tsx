@@ -1,7 +1,7 @@
 "use client";
 
 import { ApiError, createApiClient } from "@vergeo/config";
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDate } from "@vergeo/i18n";
 import { Badge } from "@vergeo/ui/src/badge";
 import { Button } from "@vergeo/ui/src/button";
 import { FormField } from "@vergeo/ui/src/form-field";
@@ -271,7 +271,7 @@ function JobCompareContent({
               {quote.expires_at ? (
                 <p className="text-xs text-text-2">
                   {t("validUntil", {
-                    date: new Date(quote.expires_at).toLocaleDateString(locale),
+                    date: formatLusakaDate(new Date(quote.expires_at), locale),
                   })}
                 </p>
               ) : null}

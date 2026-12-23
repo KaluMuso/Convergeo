@@ -8,6 +8,7 @@ import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } f
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
+import { readPublicFeatureFlag } from "../../../../lib/shops-pilot-display";
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import {
   buildWhatsappLink,
@@ -17,7 +18,13 @@ import {
 import { SupportChannelLinks } from "../contact/_components/support-channel-links";
 
 import { HelpSearch } from "./_components/help-search";
-import { buildSearchIndex, getAllArticles, isHelpArticleVisible } from "./_lib/content";
+import {
+  buildSearchIndex,
+  getAllArticles,
+  isHelpArticleVisible,
+  PAY_AT_DOOR_FLAG,
+  resolveArticle,
+} from "./_lib/content";
 
 import type { Metadata } from "next";
 
@@ -75,10 +82,17 @@ export default async function HelpPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getMarketingTranslator(locale);
-  const availability = await getStorefrontAvailability();
-  // Pilot gate: hide event ticket articles while events_live is off.
+  const [storefront, payAtDoor] = await Promise.all([
+    getStorefrontAvailability(),
+    readPublicFeatureFlag(PAY_AT_DOOR_FLAG),
+  ]);
+  const availability = { ...storefront, payAtDoor };
+  // Pilot gates: hide event ticket articles while events_live is off, and cash-on-delivery
+  // claims while pay_at_door is off (fail closed).
   const index = buildSearchIndex(
-    getAllArticles().filter((article) => isHelpArticleVisible(article, availability)),
+    getAllArticles()
+      .filter((article) => isHelpArticleVisible(article, availability))
+      .map((article) => resolveArticle(article, payAtDoor)),
   );
   const clientMessages = await loadMarketing(locale);
   const phoneHref = getSupportPhoneTelHref();

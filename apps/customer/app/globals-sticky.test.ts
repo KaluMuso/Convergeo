@@ -21,3 +21,14 @@ describe("sticky bars (#1934)", () => {
     expect(css).not.toMatch(/(?:^|\n)html,\s*body\s*\{[^}]*overflow-x:\s*hidden/);
   });
 });
+
+describe("cart total bar", () => {
+  it("marks itself and keeps focused controls clear of it on phones", () => {
+    const groups = readFileSync(
+      resolve(import.meta.dirname, "[locale]/(shop)/_components/cart/vendor-groups.tsx"),
+      "utf8",
+    );
+    expect(groups).toContain("data-cart-sticky");
+    expect(css).toMatch(/html:has\(\[data-cart-sticky\]\)\s*\{\s*scroll-padding-bottom/);
+  });
+});

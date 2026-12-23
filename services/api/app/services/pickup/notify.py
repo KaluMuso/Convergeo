@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.logging import error_fields
 from app.services.pickup.tokens import derive_pin, verify_pin
 
 logger = logging.getLogger(__name__)
@@ -83,7 +84,7 @@ def resolve_pickup_secrets(client: Any, payload: dict[str, Any]) -> dict[str, An
         if not verify_pin(pin=pin, order_id=order_id, pin_hash=pin_hash):
             return None
     except Exception as exc:
-        logger.warning("pickup pin resolve failed", extra={"order_id": order_id}, exc_info=True)
+        logger.warning("pickup pin resolve failed", extra={**error_fields(), "order_id": order_id})
         raise PinResolveTransientError(str(exc)) from exc
 
     resolved = {k: v for k, v in payload.items() if k != PIN_REF_KEY}

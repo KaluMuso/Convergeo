@@ -111,6 +111,33 @@ describe("OrderSearch", () => {
     );
   });
 
+  it("keeps Load more when the date range hides every loaded order", async () => {
+    window.history.replaceState({}, "", "/en/orders?date_to=2020-01-01");
+    mocks.request.mockResolvedValue(
+      Array.from({ length: ORDERS_PAGE_SIZE }, (_, index) => order(index)),
+    );
+    await act(async () => root.render(<OrderSearch locale="en" />));
+    await vi.waitFor(() =>
+      expect(host.querySelector('[data-testid="orders-search-empty"]')).toBeTruthy(),
+    );
+    expect(host.querySelector('[data-testid="orders-load-more"]')).toBeTruthy();
+  });
+
+  it("keeps the restored date range and sort in the URL after the first search", async () => {
+    const query = "date_from=2026-11-01&date_to=2026-11-30&sort=total&sort_dir=desc";
+    window.history.replaceState({}, "", `/en/orders?${query}`);
+    mocks.request.mockResolvedValue([order(1)]);
+    await act(async () => root.render(<OrderSearch locale="en" />));
+    await vi.waitFor(() =>
+      expect(host.querySelector('[data-testid="orders-results-table"]')).toBeTruthy(),
+    );
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("date_from")).toBe("2026-11-01");
+    expect(params.get("date_to")).toBe("2026-11-30");
+    expect(params.get("sort")).toBe("total");
+    expect(params.get("sort_dir")).toBe("desc");
+  });
+
   it("builds query params from filters and the cursor", () => {
     expect(
       orderSearchParams(
