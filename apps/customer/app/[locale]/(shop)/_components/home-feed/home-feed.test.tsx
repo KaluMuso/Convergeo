@@ -154,6 +154,35 @@ describe("FeedSectionView", () => {
     expect(screen.getByRole("link", { name: labels.viewAll })).toHaveAttribute("href", "/en/c/all");
   });
 
+  it("shows a saved shop cover on the vendor card and none when it has no cover", () => {
+    const vendor = {
+      id: "v1",
+      slug: "vergeo-ltd",
+      display_name: "Vergeo Ltd",
+      logo_url: null,
+      cover_url: "https://res.cloudinary.com/demo/image/upload/vendors/vergeo/cover.jpg",
+      preferred_badge: false,
+      verified: false,
+      landmark: null,
+      rating_avg: null,
+      rating_count: 0,
+      listing_count: 3,
+    };
+    const { container, rerender } = render(
+      <FeedSectionView section={section({ vendors: [vendor] })} locale="en" labels={labels} />,
+    );
+    expect(container.querySelector("img")?.getAttribute("src")).toContain("cover.jpg");
+
+    rerender(
+      <FeedSectionView
+        section={section({ vendors: [{ ...vendor, cover_url: null }] })}
+        locale="en"
+        labels={labels}
+      />,
+    );
+    expect(container.querySelector("img")).toBeNull();
+  });
+
   it("marks sponsored placements accessibly and counts impression + click", () => {
     const sendBeacon = vi.fn(() => true);
     vi.stubGlobal("navigator", { ...navigator, sendBeacon, onLine: true });

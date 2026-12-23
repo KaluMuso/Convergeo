@@ -17,6 +17,7 @@ import {
   vendorTrustForCard,
   type VendorLadderLabels,
 } from "./directory/vendor-ladder-labels";
+import { VendorCoverImage } from "./directory/vendor-media";
 import { HomeHeroCarousel } from "./home-hero-carousel-lazy";
 import { ListingGrid, type CatalogListing } from "./plp/listing-grid";
 
@@ -87,6 +88,7 @@ export type VendorRailItem = {
   slug: string;
   displayName: string;
   logoUrl: string | null;
+  coverUrl?: string | null;
   preferredBadge: boolean;
   kycTier: number | null;
   commercialTier: string | null;
@@ -184,6 +186,7 @@ type VendorApiItem = {
   slug: string;
   display_name: string;
   logo_url: string | null;
+  cover_url?: string | null;
   preferred_badge: boolean;
   kyc_tier: number | null;
   commercial_tier: string | null;
@@ -218,6 +221,7 @@ async function fetchTopVendorsRail(limit: number): Promise<VendorRailItem[]> {
         slug: item.slug,
         displayName: item.display_name,
         logoUrl: item.logo_url,
+        coverUrl: item.cover_url ?? null,
         preferredBadge: item.preferred_badge,
         kycTier: item.kyc_tier,
         commercialTier: item.commercial_tier,
@@ -319,6 +323,7 @@ async function loadCoreHomeData(
             slug: item.slug,
             displayName: item.display_name,
             logoUrl: item.logo_url,
+            coverUrl: item.cover_url ?? null,
             preferredBadge: item.preferred_badge,
             kycTier: item.kyc_tier,
             commercialTier: item.commercial_tier,
@@ -643,6 +648,11 @@ export function HomeVendorsRail({
                 name={vendor.displayName}
                 categoryLabel={categoryText}
                 locationLabel={vendor.landmark ?? labels.location}
+                cover={
+                  vendor.coverUrl ? (
+                    <VendorCoverImage coverUrl={vendor.coverUrl} alt="" />
+                  ) : undefined
+                }
                 avatar={<VendorLogo src={vendor.logoUrl} name={vendor.displayName} />}
                 avatarBare
                 trust={trust.trust}

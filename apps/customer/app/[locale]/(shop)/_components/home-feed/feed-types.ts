@@ -60,6 +60,7 @@ export type FeedVendorWire = {
   slug: string;
   display_name: string;
   logo_url: string | null;
+  cover_url?: string | null;
   preferred_badge: boolean;
   verified: boolean;
   landmark: string | null;
