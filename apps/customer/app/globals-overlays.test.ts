@@ -25,6 +25,6 @@ describe("customer fixed overlays", () => {
   });
 
   it("opens the photo viewer above the tab bar and the floating buttons", () => {
-    expect(read("[locale]/(shop)/_components/pdp/lightbox.tsx")).toContain("z-[60]");
+    expect(read("[locale]/(shop)/_components/pdp/lightbox.tsx")).toContain("z-[90]");
   });
 });

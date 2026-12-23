@@ -20,6 +20,7 @@ from app.services.notifications.adapters.base import (
     OutboxMessage,
     SendResult,
 )
+from app.services.notifications.dedupe import dedupe_log_fields
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +64,7 @@ class AllowlistAdapter:
                 "staging allowlist blocked send",
                 extra={
                     "channel": message.channel,
-                    "dedupe_key": message.dedupe_key,
+                    **dedupe_log_fields(message.dedupe_key),
                     "recipient_tail": (recipients[0][-3:] if recipients else ""),
                 },
             )

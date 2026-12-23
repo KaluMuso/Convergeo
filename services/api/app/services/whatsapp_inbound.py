@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+from app.logging import error_fields
 from app.services.notifications.templates.whatsapp import (
     DEFAULT_API_VERSION,
     WHATSAPP_ACCESS_TOKEN_ENV,
@@ -26,6 +27,7 @@ from app.services.notifications.templates.whatsapp import (
     WHATSAPP_TOKEN_ENV,
 )
 from app.services.notifications.whatsapp_guard import mask_recipient, whatsapp_recipient_allowed
+from app.services.whatsapp_consent import has_active_stop
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +74,7 @@ def inbound_enabled(client: Any) -> bool:
             .data
         )
     except Exception:
-        logger.warning("whatsapp_inbound flag read failed", exc_info=True)
+        logger.warning("whatsapp_inbound flag read failed", extra=error_fields())
         return False
     return isinstance(data, dict) and data.get("enabled") is True
 
@@ -208,6 +210,10 @@ def handle_inbound_message(
         return "stored"
     if not _sender_owns_confirmed_phone(client, profile_id, sender):
         return "stored"
+    if has_active_stop(client, profile_id=profile_id):
+        # They sent STOP and have not started again: the message is kept for a person, but
+        # nothing is sent back automatically.
+        return "stored"
     if isinstance(body, str) and _EXPLICIT_ORDER_REF_RE.search(body):
         # They named a specific order; we only know their newest one, so a canned status could
         # describe the wrong order. Leave it open for a person.
@@ -246,20 +252,53 @@ def purge_old_inbound_messages(
     daily by an n8n schedule through ``POST /internal/privacy/whatsapp-inbound-purge-tick``.
     """
     cutoff = (now or datetime.now(UTC)) - timedelta(days=retention_days)
-    response = client.table(INBOUND_TABLE).delete().lt("received_at", cutoff.isoformat()).execute()
+    # STOP/START rows are the consent ledger, not message history: they are kept so a person's
+    # opt-out can still be proved.
+    response = (
+        client.table(INBOUND_TABLE)
+        .delete()
+        .lt("received_at", cutoff.isoformat())
+        .not_.like("message_type", "consent_%")
+        .execute()
+    )
     rows = getattr(response, "data", None)
     return len(rows) if isinstance(rows, list) else 0
 
 
-def erase_inbound_for_account(client: Any, *, profile_id: str, phone: str | None) -> None:
-    """On account deletion: clear message text and phone numbers, keep the row for counts.
+ERASED_ID_PREFIX = "erased:"
+_ERASE_BATCH = 500
 
-    Matches rows linked to the profile and rows stored only by phone digits (a message from
-    a number that was not yet linked). The unique ``wa_message_id`` stays so a Meta retry of
-    the same message is still seen as a duplicate and not stored again.
+
+def erase_inbound_for_account(client: Any, *, profile_id: str, phone: str | None) -> None:
+    """On account deletion: remove every trace of the person's number from their messages.
+
+    Covers rows linked to the profile and rows stored only by phone digits (a message from a
+    number that was not yet linked), STOP/START rows included. Message text and the stored
+    number are cleared, and so is Meta's message id: a wamid base64-encodes the sender's phone,
+    so it is replaced by ``erased:<row id>`` (unique per row, so rows cannot collide). The row
+    itself stays for counts and as proof of an opt-out. Running it twice changes nothing.
     """
-    cleared = {"body": None, "from_phone": ""}
-    client.table(INBOUND_TABLE).update(cleared).eq("profile_id", profile_id).execute()
     digits = re.sub(r"\D", "", phone or "")
+    filters = [("profile_id", profile_id)]
     if digits:
-        client.table(INBOUND_TABLE).update(cleared).eq("from_phone", digits).execute()
+        filters.append(("from_phone", digits))
+    for column, value in filters:
+        for _ in range(1000):  # bounded: a failed write raises, so this always ends
+            rows = (
+                client.table(INBOUND_TABLE)
+                .select("id")
+                .eq(column, value)
+                .not_.like("wa_message_id", f"{ERASED_ID_PREFIX}%")
+                .limit(_ERASE_BATCH)
+                .execute()
+                .data
+            )
+            ids = [
+                r["id"] for r in rows or [] if isinstance(r, dict) and isinstance(r.get("id"), str)
+            ]
+            if not ids:
+                break
+            for row_id in ids:
+                client.table(INBOUND_TABLE).update(
+                    {"body": None, "from_phone": "", "wa_message_id": f"{ERASED_ID_PREFIX}{row_id}"}
+                ).eq("id", row_id).execute()

@@ -72,7 +72,7 @@
   "versionId": "whatsapp-inbound-purge-v1",
   "meta": {
     "templateCredsSetupCompleted": false,
-    "note": "Daily DPA sweep: deletes WhatsApp inbound messages older than 90 days (whatsapp_inbound_messages). Idempotent + service-role. Auth via X-Internal-Token (INTERNAL_PRIVACY_TOKEN). Imported inactive."
+    "note": "Daily DPA sweep: deletes WhatsApp inbound messages older than 90 days (whatsapp_inbound_messages), except STOP/START rows, which are kept as proof of the opt-out. Idempotent + service-role. Auth via X-Internal-Token (INTERNAL_PRIVACY_TOKEN). Imported inactive."
   },
   "tags": [
     {

@@ -4,15 +4,9 @@ from __future__ import annotations
 
 from uuid import uuid4
 
+from app.services.notifications.dedupe import dedupe_log_fields
 
-def dedupe_log_fields(dedupe_key: str | None) -> dict[str, str | None]:
-    """Loggable parts of an outbox key: the event type and the entity's last 6 chars.
-
-    The middle can be an inbound WhatsApp message id, which encodes a phone number.
-    """
-    parts = (dedupe_key or "").split(":")
-    middle = ":".join(parts[1:-1])
-    return {"dedupe_event_type": parts[0] or None, "dedupe_entity_tail": middle[-6:] or None}
+__all__ = ["dedupe_log_fields", "session_reply_entity_id"]
 
 
 def session_reply_entity_id(inbound_message_id: str | None) -> str:

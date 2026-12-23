@@ -330,7 +330,7 @@ export function HeroCarousel({
                 position: "relative",
                 flex: "0 0 100%",
                 scrollSnapAlign: "start",
-                minHeight: "calc(clamp(22rem, 46vw, 30rem) + var(--hero-overlap, 0px))",
+                minHeight: "calc(clamp(15rem, 46vw, 30rem) + var(--hero-overlap, 0px))",
                 display: "grid",
                 alignItems: "end",
               }}
@@ -535,7 +535,7 @@ export function HeroCarousel({
                       background:
                         index === currentIndex
                           ? "var(--primary)"
-                          : "color-mix(in srgb, var(--panel-text) 72%, transparent)",
+                          : "color-mix(in srgb, var(--text) 55%, transparent)",
                       transition: prefersReducedMotion
                         ? undefined
                         : "width var(--dur) var(--ease-std)",

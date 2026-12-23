@@ -39,7 +39,7 @@
     "errors": {
       "loadFailed": "Tatwakwanisha ukulodisha your analytics. Esheni limbi.",
       "invalidWindow": "Choose a 7 or 30 day window.",
-      "authRequired": "Ingilani ukulolesha analytics.",
+      "authRequired": "Ingileni ukulolesha analytics.",
       "permissionDenied": "Tamuli na access to these analytics.",
       "retryHint": "Loleni connection yenu, then try again."
     },
@@ -1597,7 +1597,7 @@
     },
     "errors": {
       "loadFailed": "We couldn't open your home page. Check your internet and try again.",
-      "authRequired": "Ingilani ukulolesha your vendor home.",
+      "authRequired": "Ingileni ukulolesha your vendor home.",
       "permissionDenied": "Tamuli na access to this vendor dashboard.",
       "retryHint": "Loleni connection yenu, then try again."
     },
@@ -2732,7 +2732,7 @@
     "title": "Matched jobs",
     "intro": "Jobs broadcast to you — submit a quote before others expire.",
     "loading": "Ilelodisha jobs…",
-    "authRequired": "Ingilani ukulolesha matched jobs.",
+    "authRequired": "Ingileni ukulolesha matched jobs.",
     "empty": "No open jobs match your services right now.",
     "viewJob": "View job",
     "posted": "Posted {date}",

@@ -9,6 +9,8 @@ from app.services.whatsapp.confirmations import handle_confirmation
 from app.services.whatsapp.flags import VENDOR_FLAGS, flag_enabled
 from app.services.whatsapp.guard import admit_vendor_message
 from app.services.whatsapp.vendor_menu import handle_vendor_menu
+from app.services.whatsapp.vendor_product import handle_add_product
+from app.services.whatsapp.vendor_shop import handle_vendor_shop
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +37,31 @@ def handle_vendor_whatsapp(client: Any, *, phone: str, message: dict[str, Any]) 
             inbound_message_id=inbound_id,
         ):
             return True
-        return handle_vendor_menu(
+        if handle_vendor_menu(
+            client,
+            phone=phone,
+            text=text,
+            inbound_message_id=inbound_id,
+        ):
+            return True
+        image = message.get("image")
+        photo_id = None
+        caption = ""
+        if isinstance(image, dict):
+            raw_id = image.get("id")
+            photo_id = raw_id if isinstance(raw_id, str) else None
+            raw_caption = image.get("caption")
+            caption = raw_caption if isinstance(raw_caption, str) else ""
+        add_text = caption.strip() or text
+        if handle_add_product(
+            client,
+            phone=phone,
+            text=add_text,
+            inbound_message_id=inbound_id,
+            photo_id=photo_id,
+        ):
+            return True
+        return handle_vendor_shop(
             client,
             phone=phone,
             text=text,

@@ -22,6 +22,8 @@ import logging
 from datetime import UTC, datetime
 from typing import Any, Literal
 
+from app.logging import error_fields
+from app.services.notifications.dedupe import log_hash
 from postgrest.exceptions import APIError
 
 logger = logging.getLogger(__name__)
@@ -58,7 +60,7 @@ def read_stop_marker(client: Any, *, profile_id: str) -> tuple[bool, datetime | 
             .execute()
         )
     except Exception:
-        logger.warning("whatsapp stop marker read failed")
+        logger.warning("whatsapp stop marker read failed", extra=error_fields())
         return False, None
     row = getattr(response, "data", None)
     if not isinstance(row, dict):
@@ -68,6 +70,37 @@ def read_stop_marker(client: Any, *, profile_id: str) -> tuple[bool, datetime | 
         return True, None
     parsed = _parse_iso(raw)
     return (parsed is not None), parsed
+
+
+def has_active_stop(client: Any, *, profile_id: str) -> bool:
+    """True when the person's latest STOP is still in force (or we cannot tell).
+
+    A STOP is in force while the profile holds a STOP time and no later START has set a newer
+    opt-in. Anything unreadable counts as stopped: no automatic reply is better than one
+    after a STOP.
+    """
+    try:
+        response = (
+            client.table(PROFILES_TABLE)
+            .select(f"{STOP_MARKER_COLUMN},whatsapp_opt_in_at")
+            .eq("id", profile_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception:
+        logger.warning("whatsapp stop check failed; treating as stopped", extra=error_fields())
+        return True
+    row = getattr(response, "data", None)
+    if not isinstance(row, dict):
+        return True
+    raw_stop = row.get(STOP_MARKER_COLUMN)
+    if raw_stop is None:
+        return False
+    stop_at = _parse_iso(raw_stop)
+    if stop_at is None:
+        return True
+    opt_in_at = _parse_iso(row.get("whatsapp_opt_in_at"))
+    return opt_in_at is None or opt_in_at < stop_at
 
 
 def stop_marker_older_filter(stop_at_iso: str) -> str:
@@ -122,14 +155,10 @@ def record_consent_event(
         if getattr(exc, "code", None) == _UNIQUE_VIOLATION:
             return "duplicate"
         # Never exc_info: an APIError can quote the failing row (phone, wamid).
-        logger.warning(
-            "whatsapp consent event insert failed type=%s code=%s",
-            type(exc).__name__,
-            getattr(exc, "code", None),
-        )
+        logger.warning("whatsapp consent event insert failed", extra=error_fields())
         return "unavailable"
-    except Exception as exc:
-        logger.warning("whatsapp consent event insert failed type=%s", type(exc).__name__)
+    except Exception:
+        logger.warning("whatsapp consent event insert failed", extra=error_fields())
         return "unavailable"
     data = getattr(response, "data", None)
     return "recorded" if data else "duplicate"
@@ -148,7 +177,7 @@ def stop_at_or_after(client: Any, *, profile_id: str, occurred_at_iso: str) -> b
             .execute()
         )
     except Exception:
-        logger.warning("whatsapp consent lookup failed; treating as blocked")
+        logger.warning("whatsapp consent lookup failed; treating as blocked", extra=error_fields())
         return True
     data = getattr(response, "data", None)
     return not isinstance(data, list) or len(data) > 0
@@ -159,8 +188,8 @@ def release_consent_event(client: Any, *, wa_message_id: str) -> None:
     try:
         client.table(TABLE).delete().eq("wa_message_id", wa_message_id).execute()
     except Exception:
-        # A wamid encodes the sender's phone: log only its tail, never the exception text.
+        # A wamid encodes the sender's phone: log only a hash of it, never the error text.
         logger.warning(
-            "failed to release whatsapp consent event id_tail=%s",
-            wa_message_id[-6:],
+            "failed to release whatsapp consent event",
+            extra={**error_fields(), "dedupe_entity_hash": log_hash(wa_message_id)},
         )

@@ -59,6 +59,8 @@ class _Query:
             return _Result({"enabled": db.flag_on} if db.flag_on is not None else None)
         if self.table_name == "orders":
             return _Result(db.orders)
+        if self.table_name == "profiles":
+            return _Result(db.profile_row)
         if self.op == "upsert":
             key = self.payload["wa_message_id"]
             if key in db.rows:
@@ -83,6 +85,10 @@ class _FakeDb:
         self.flag_on = flag_on
         self.rows: dict[str, dict[str, Any]] = {}
         self.orders: list[dict[str, Any]] = [{"id": ORDER_ID, "status": "shipped"}]
+        self.profile_row: dict[str, Any] | None = {
+            "whatsapp_stop_at": None,
+            "whatsapp_opt_in_at": None,
+        }
         confirmed_at = "2026-01-01T00:00:00Z" if confirmed else None
         self.auth = SimpleNamespace(
             admin=SimpleNamespace(
@@ -261,3 +267,31 @@ def test_duplicate_profiles_phone_is_ambiguous_and_never_answered() -> None:
     assert _resolve_unique_profile_by_phone(_ProfilesClient([one, two]), "260971000001") is None
     assert _resolve_unique_profile_by_phone(_ProfilesClient([]), "260971000001") is None
     assert _resolve_unique_profile_by_phone(_ProfilesClient([one]), "260971000001") == one
+
+
+def test_no_automatic_reply_after_stop_but_the_message_is_kept() -> None:
+    db = _FakeDb()
+    db.profile_row = {"whatsapp_stop_at": "2026-12-20T10:00:00+00:00", "whatsapp_opt_in_at": None}
+    sent: list[tuple[str, str]] = []
+    assert _run(db, "Where is my order?", sent) == "stored"
+    assert sent == []
+    assert db.rows["wamid.1"]["status"] == "open"
+
+
+def test_a_later_start_lifts_the_stop_and_replies_resume() -> None:
+    db = _FakeDb()
+    db.profile_row = {
+        "whatsapp_stop_at": "2026-12-20T10:00:00+00:00",
+        "whatsapp_opt_in_at": "2026-12-21T10:00:00+00:00",
+    }
+    sent: list[tuple[str, str]] = []
+    assert _run(db, "Where is my order?", sent) == "auto_replied"
+    assert len(sent) == 1
+
+
+def test_unreadable_stop_state_means_no_automatic_reply() -> None:
+    db = _FakeDb()
+    db.profile_row = None
+    sent: list[tuple[str, str]] = []
+    assert _run(db, "Where is my order?", sent) == "stored"
+    assert sent == []
