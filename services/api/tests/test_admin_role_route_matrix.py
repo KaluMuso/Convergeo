@@ -257,6 +257,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "events.manage": frozenset(
         {
             # Admin catalog control (T4): events.
+            "GET /admin/boards/event-ticket-sales",
             "GET /admin/catalog/events",
             "PATCH /admin/catalog/events/{entity_id}",
             "POST /admin/catalog/events/{entity_id}/moderate",
