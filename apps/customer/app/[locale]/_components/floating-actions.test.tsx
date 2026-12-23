@@ -54,6 +54,26 @@ describe("FloatingActions", () => {
     );
   });
 
+  it("tucks the buttons away while the page scrolls and brings them back after", () => {
+    vi.useFakeTimers();
+    try {
+      nav.pathname = "/en/deals";
+      render(<FloatingActions locale="en" labels={labels} footer={null} />);
+      const stack = screen.getByTestId("floating-actions");
+      expect(stack).not.toHaveClass("v-fab-stack--scrolling");
+      act(() => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+      expect(stack).toHaveClass("v-fab-stack--scrolling");
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(stack).not.toHaveClass("v-fab-stack--scrolling");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hides Ask Vergeo when showAskVergeo is false", () => {
     nav.pathname = "/en/deals";
     render(<FloatingActions locale="en" labels={labels} footer={null} showAskVergeo={false} />);

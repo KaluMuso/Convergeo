@@ -10,6 +10,7 @@ import catalogMessages from "../../../../../../../packages/i18n/messages/en/cata
 import { recordAdEvent, resetAdEventsForTest } from "./ad-events";
 import { FeedSectionView } from "./feed-section";
 import {
+  hideRedundantTrending,
   isRenderableSection,
   localizeHref,
   resolveSectionTitle,
@@ -294,5 +295,43 @@ describe("shouldUseAdminFeed", () => {
     expect(
       shouldUseAdminFeed({ sections: withListing, carousel: [], next_cursor: null }, closed),
     ).toBe(true);
+  });
+});
+
+describe("hideRedundantTrending", () => {
+  const items = (ids: string[]) => ids.map((id) => ({ id }) as never) as FeedSection["listings"];
+  const trending = (ids: string[]) =>
+    section({
+      id: "trend",
+      key: "trending",
+      title_key: "home.feed.sections.trending",
+      listings: items(ids),
+    });
+  const forYou = (ids: string[]) =>
+    section({ id: "fy", key: "for_you", section_type: "for_you", listings: items(ids) });
+
+  it("hides Trending now with fewer than 4 products", () => {
+    const out = hideRedundantTrending([trending(["a", "b", "c"])]);
+    expect(out).toEqual([]);
+  });
+
+  it("keeps Trending now with 4 or more products that are not in For you", () => {
+    const out = hideRedundantTrending([forYou(["x", "y"]), trending(["a", "b", "c", "d"])]);
+    expect(out.map((s) => s.id)).toEqual(["fy", "trend"]);
+  });
+
+  it("hides Trending now when half or more of it repeats For you", () => {
+    const out = hideRedundantTrending([forYou(["a", "b", "x"]), trending(["a", "b", "c", "d"])]);
+    expect(out.map((s) => s.id)).toEqual(["fy"]);
+  });
+
+  it("never touches other sections", () => {
+    const rule = section({ id: "r", listings: items(["a"]) });
+    expect(hideRedundantTrending([rule])).toEqual([rule]);
+  });
+
+  it("is applied by restrictFeedSections", () => {
+    const out = restrictFeedSections([trending(["a"])], { services: true, events: true });
+    expect(out).toEqual([]);
   });
 });

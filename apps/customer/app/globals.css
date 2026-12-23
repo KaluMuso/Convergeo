@@ -225,6 +225,29 @@ body {
   gap: var(--sp-2);
 }
 
+.v-fab-stack {
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
+}
+
+/* Hidden while scrolling (set by floating-actions.tsx), back after the page settles. */
+.v-fab-stack--scrolling {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-fab-stack {
+    transition: none;
+  }
+
+  .v-fab-stack--scrolling {
+    transform: none;
+  }
+}
+
 .v-fab-stack--raised {
   bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px));
 }

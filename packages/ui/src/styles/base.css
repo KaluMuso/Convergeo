@@ -1117,9 +1117,12 @@
     calc(var(--sp-14) + var(--hero-overlap, 0px) + var(--hero-dots-clearance, 0px));
 }
 
-@media (max-width: 23.99rem) {
+/* Phones: a shorter hero so the first products show sooner (King 23 Dec). */
+@media (max-width: 47.99rem) {
   .v-hero__content {
-    padding-bottom: calc(var(--sp-16) + var(--hero-overlap, 0px) + var(--hero-dots-clearance, 0px));
+    gap: var(--sp-2);
+    padding-top: var(--sp-6);
+    padding-bottom: calc(var(--sp-10) + var(--hero-overlap, 0px) + var(--hero-dots-clearance, 0px));
   }
 }
 
@@ -1411,7 +1414,9 @@
   --glass-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent);
   --glass-shadow: 0 1px 2px rgba(15, 42, 33, 0.06), 0 8px 24px rgba(15, 42, 33, 0.1);
   --glass-bg-bar: color-mix(in srgb, var(--surface) 78%, transparent);
-  --glass-bg-overlay: color-mix(in srgb, var(--surface-elevated) 72%, transparent);
+  --glass-bg-overlay: var(
+    --surface-elevated
+  ); /* solid: sheets, modals and the photo viewer must stay readable over busy photos (King 23 Dec) */
   --glass-bg-card: color-mix(in srgb, var(--surface) 64%, transparent);
   --glass-bg-fallback: var(--glass-bg);
   --glass-bg-strip: color-mix(in srgb, var(--surface) 82%, transparent);
@@ -1422,7 +1427,7 @@
   --glass-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent);
   --glass-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.45);
   --glass-bg-bar: color-mix(in srgb, var(--surface) 70%, transparent);
-  --glass-bg-overlay: color-mix(in srgb, var(--surface-elevated) 66%, transparent);
+  --glass-bg-overlay: var(--surface-elevated);
   --glass-bg-card: color-mix(in srgb, var(--surface) 58%, transparent);
   --glass-bg-strip: color-mix(in srgb, var(--surface) 76%, transparent);
 }
@@ -1465,12 +1470,12 @@
 
 /* Dim + lightly frosted scrim behind glass modals and sheets. */
 .v-glass-scrim {
-  background-color: color-mix(in srgb, var(--panel) 55%, transparent);
+  background-color: color-mix(in srgb, #000000 72%, transparent);
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .v-glass-scrim {
-    background-color: color-mix(in srgb, var(--panel) 40%, transparent);
+    background-color: color-mix(in srgb, #000000 62%, transparent);
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
   }
@@ -1478,7 +1483,7 @@
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .v-glass-scrim {
-    background-color: color-mix(in srgb, var(--panel) 70%, transparent);
+    background-color: color-mix(in srgb, #000000 78%, transparent);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -1501,6 +1506,18 @@
   .v-shop-header {
     transition: none;
   }
+}
+
+/* Neutral cover placeholder for shops with no cover photo (replaces the near-black brand gradient). */
+.v-cover-fallback {
+  background-color: var(--bg-2);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--border) 55%, transparent) 0,
+    color-mix(in srgb, var(--border) 55%, transparent) 1px,
+    transparent 1px,
+    transparent 14px
+  );
 }
 
 /* ── Solid chrome (header, bottom bar, sidebars) ─────────────────────────────

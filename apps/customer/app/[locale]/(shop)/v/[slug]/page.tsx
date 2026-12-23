@@ -614,10 +614,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
               sizes="(max-width: 360px) 100vw, 960px"
             />
           ) : (
-            <div
-              aria-hidden
-              className="h-full w-full bg-gradient-to-br from-primary via-primary to-accent"
-            />
+            <div aria-hidden className="v-cover-fallback h-full w-full" />
           )}
         </div>
         <div className="flex flex-col gap-3 px-1 pt-3 sm:flex-row sm:items-end sm:gap-4 sm:px-4">

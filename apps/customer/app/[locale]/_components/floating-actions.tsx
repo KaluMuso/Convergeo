@@ -125,6 +125,7 @@ export function FloatingActions({
 
   const [askOpen, setAskOpen] = useState(false);
   const [footerOpen, setFooterOpen] = useState(false);
+  const [scrolling, setScrolling] = useState(false);
   const [query, setQuery] = useState("");
   const [listening, setListening] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
@@ -150,6 +151,21 @@ export function FloatingActions({
       inputRef.current?.focus();
     }
   }, [askOpen]);
+
+  // Tuck the round buttons away while the page scrolls so they never sit over prices or buttons.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onScroll = () => {
+      setScrolling(true);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setScrolling(false), 450);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   const stopListening = useCallback(() => {
     recognitionRef.current?.stop();
@@ -232,6 +248,7 @@ export function FloatingActions({
             account ? "v-fab-stack--account" : "",
             lifted ? "v-fab-stack--lifted" : "",
             cart ? "v-fab-stack--cart" : "",
+            scrolling && !askOpen && !footerOpen ? "v-fab-stack--scrolling" : "",
           ]
             .filter(Boolean)
             .join(" ")}

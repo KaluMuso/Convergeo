@@ -37,7 +37,7 @@ type ShopDirectoryGridProps = {
   labels: ShopDirectoryGridLabels;
 };
 
-const COVER_BAND = "bg-gradient-to-br from-primary via-primary to-accent";
+const COVER_BAND = "v-cover-fallback";
 
 export function ShopDirectoryGrid({ locale, vendors, labels }: ShopDirectoryGridProps) {
   return (

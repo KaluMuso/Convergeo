@@ -338,11 +338,11 @@ export function Lightbox({
       aria-label={labels.dialog}
       data-testid="pdp-lightbox"
       onKeyDown={onKeyDown}
-      className="v-glass-scrim fixed inset-0 z-[60] text-text"
+      className="v-glass-scrim fixed inset-0 z-[90] text-text"
     >
       <div
         data-testid="pdp-lightbox-panel"
-        className={`${glassClass("overlay")} absolute inset-2 flex flex-col overflow-hidden rounded-2xl sm:inset-4`}
+        className={`${glassClass("overlay")} absolute inset-0 flex flex-col overflow-hidden`}
       >
         <div className={`${chromeClass("top")} flex items-center justify-between gap-2 px-3 py-2`}>
           <div className="flex min-w-0 flex-col">

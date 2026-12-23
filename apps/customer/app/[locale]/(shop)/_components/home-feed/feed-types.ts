@@ -214,6 +214,35 @@ export function localizeHref(href: string, locale: string): string {
   return repairServiceVerticalHref(localized, locale);
 }
 
+/** A "Trending now" rail needs at least this many products to look like a rail. */
+export const MIN_TRENDING_LISTINGS = 4;
+
+function isTrendingSection(section: FeedSection): boolean {
+  return (
+    section.section_type !== "for_you" &&
+    (section.key === "trending" || section.title_key === `${SECTION_KEY_PREFIX}trending`)
+  );
+}
+
+/**
+ * Hides the "Trending now" rail when it has fewer than four products, or when at least half
+ * of its products already show in the "For you" rail of the same page (so the shopper does
+ * not see the same cards twice).
+ */
+export function hideRedundantTrending(sections: FeedSection[]): FeedSection[] {
+  const forYouIds = new Set(
+    sections
+      .filter((section) => section.section_type === "for_you")
+      .flatMap((section) => section.listings.map((listing) => listing.id)),
+  );
+  return sections.filter((section) => {
+    if (!isTrendingSection(section)) return true;
+    if (section.listings.length < MIN_TRENDING_LISTINGS) return false;
+    const repeated = section.listings.filter((listing) => forYouIds.has(listing.id)).length;
+    return repeated * 2 < section.listings.length;
+  });
+}
+
 /**
  * Removes closed verticals from admin-governed feed sections: whole services/events
  * sections go, and service/event items inside mixed sections are dropped.
@@ -222,7 +251,7 @@ export function restrictFeedSections(
   sections: FeedSection[],
   availability: { services: boolean; events: boolean },
 ): FeedSection[] {
-  return sections
+  return hideRedundantTrending(sections)
     .filter(
       (section) =>
         !(section.section_type === "services" && !availability.services) &&

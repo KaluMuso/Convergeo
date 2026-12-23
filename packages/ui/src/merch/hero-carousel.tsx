@@ -330,7 +330,7 @@ export function HeroCarousel({
                 position: "relative",
                 flex: "0 0 100%",
                 scrollSnapAlign: "start",
-                minHeight: "calc(clamp(22rem, 46vw, 30rem) + var(--hero-overlap, 0px))",
+                minHeight: "calc(clamp(15rem, 46vw, 30rem) + var(--hero-overlap, 0px))",
                 display: "grid",
                 alignItems: "end",
               }}
