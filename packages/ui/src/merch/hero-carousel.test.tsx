@@ -275,4 +275,25 @@ describe("HeroCarousel", () => {
     });
     expect(stripScrollTo).toHaveBeenCalledTimes(1);
   });
+
+  it("shows the pause control as a small icon with a screen reader label and a 44px target", () => {
+    render(<HeroCarousel slides={slides} labels={labels} autoAdvanceMs={1000} />);
+    const pause = screen.getByTestId("hero-carousel-pause");
+    expect(pause.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(pause).toHaveAccessibleName("Pause");
+    expect(pause.style.minWidth).toBe("44px");
+    expect(pause.style.minHeight).toBe("44px");
+  });
+
+  it("steps long headlines down one size so they hold two lines on phones", () => {
+    const long = "Shiteni ifintu ku bashitisha ba mu Lusaka abacetekelwa";
+    render(
+      <HeroCarousel
+        slides={[{ ...slides[0]!, title: long }, ...slides.slice(1)]}
+        labels={labels}
+      />,
+    );
+    expect(screen.getByText(long)).toHaveClass("v-hero__title--long");
+    expect(screen.getByText(slides[1]!.title as string)).not.toHaveClass("v-hero__title--long");
+  });
 });

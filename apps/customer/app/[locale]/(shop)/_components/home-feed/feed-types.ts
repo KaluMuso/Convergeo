@@ -303,6 +303,9 @@ export type HomeStreamPage = {
 /** Small pages: ~6 cards is ~3 rows at 360px and a modest JSON payload on 3G. */
 export const HOME_STREAM_PAGE_SIZE = 6;
 
+/** "You're all caught up" only shows once the shopper has seen at least this many products. */
+export const MIN_PRODUCTS_FOR_END = 8;
+
 export type StreamLabels = {
   title: string;
   loadMore: string;

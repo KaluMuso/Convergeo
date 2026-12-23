@@ -131,6 +131,7 @@ export function HomeFeed({
         hideEnd={streamFollows}
         availability={availability}
         forYouIds={forYouIds}
+        initialProductCount={sections.reduce((sum, section) => sum + section.listings.length, 0)}
       />
     </div>
   );
