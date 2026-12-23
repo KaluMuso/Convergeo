@@ -261,8 +261,7 @@ def _aggregate_vendor_ratings(
 
     ratings = load_public_ratings(client, "vendor", vendor_ids)
     return {
-        vendor_id: (rating.rating_avg, rating.rating_count)
-        for vendor_id, rating in ratings.items()
+        vendor_id: (rating.rating_avg, rating.rating_count) for vendor_id, rating in ratings.items()
     }
 
 

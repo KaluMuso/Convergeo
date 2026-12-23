@@ -30,6 +30,7 @@ def _mask_public_text(text: str | None, limit: int = 4000) -> str | None:
         return None
     return strip_contacts(text, PUBLIC_NOTICE).clean_text.strip()[:limit]
 
+
 REVIEW_SELECT_COLUMNS = (
     "id, job_id, provider_vendor_id, customer_id, rating, body, vendor_reply, "
     "vendor_reply_at, status, created_at, updated_at"

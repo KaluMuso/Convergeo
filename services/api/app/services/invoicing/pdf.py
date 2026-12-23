@@ -279,9 +279,7 @@ def render_invoice_pdf(
     if payment.get("paid_at"):
         payment_lines += _ROW
     if series.startswith("RCT"):
-        payment_lines += _ROW * len(
-            _wrap(canvas, _ESCROW_NOTE, "Helvetica", 9, _RIGHT - _MARGIN)
-        )
+        payment_lines += _ROW * len(_wrap(canvas, _ESCROW_NOTE, "Helvetica", 9, _RIGHT - _MARGIN))
     layout.ensure(totals_need + payment_lines, lambda layout: None)
     canvas.setFont("Helvetica", 10)
 

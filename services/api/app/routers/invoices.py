@@ -85,9 +85,7 @@ def sign_invoice_token(
     return f"{encoded}.{signature}"
 
 
-def verify_invoice_token(
-    token: str, *, order_id: str, kind: str | None = None
-) -> tuple[str, str]:
+def verify_invoice_token(token: str, *, order_id: str, kind: str | None = None) -> tuple[str, str]:
     """Return ``(subject_id, role)`` for a valid, unexpired token bound to ``order_id`` and kind.
 
     Raises ``AppError`` (403) for tampered, malformed, expired, or order-mismatched tokens.
