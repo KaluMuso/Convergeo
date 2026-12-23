@@ -2,7 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { ApiError, createApiClient } from "@vergeo/config";
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDate } from "@vergeo/i18n";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -30,6 +30,13 @@ type RfqThread = {
   quoted_at: string | null;
   last_message_at: string | null;
   created_at: string;
+  package_id?: string | null;
+  package_snapshot?: {
+    package_id: string;
+    name: string;
+    price_ngwee: number | null;
+    attributes?: Record<string, unknown>;
+  } | null;
 };
 
 type QuoteDraft = {
@@ -325,11 +332,23 @@ export default function VendorRfqPage({ params }: PageProps) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge variant="public" label={rfqStatusLabel(thread.status, t, tR)} />
                   <time className="text-sm text-text-3" dateTime={thread.created_at}>
-                    {new Date(thread.created_at).toLocaleDateString(locale)}
+                    {formatLusakaDate(new Date(thread.created_at), locale)}
                   </time>
                 </div>
                 {subject ? (
                   <p className="mt-2 text-sm font-medium text-display-ink">{subject}</p>
+                ) : null}
+                {thread.package_snapshot?.name ? (
+                  <p className="mt-1 text-sm text-text-2">
+                    {tR("packageLabel", { name: thread.package_snapshot.name })}
+                  </p>
+                ) : null}
+                {typeof thread.package_snapshot?.attributes?.duration_min === "number" ? (
+                  <p className="mt-1 text-sm text-text-2">
+                    {tR("packageDuration", {
+                      minutes: thread.package_snapshot.attributes.duration_min,
+                    })}
+                  </p>
                 ) : null}
                 <p className="mt-1 text-sm text-text-2">
                   {tR("buyerRef", { ref: formatOrderCode(thread.customer_id) })}
@@ -337,7 +356,7 @@ export default function VendorRfqPage({ params }: PageProps) {
                 {thread.quote_valid_until ? (
                   <p className="mt-1 text-sm text-text-2">
                     {tR("validUntil", {
-                      date: new Date(thread.quote_valid_until).toLocaleDateString(locale),
+                      date: formatLusakaDate(new Date(thread.quote_valid_until), locale),
                     })}
                   </p>
                 ) : null}

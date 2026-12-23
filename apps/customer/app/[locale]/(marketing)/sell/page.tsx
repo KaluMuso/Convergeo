@@ -4,6 +4,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
+import { readPublicFeatureFlag } from "../../../../lib/shops-pilot-display";
 
 import { fetchCommissionRates } from "./_components/commission-rates";
 import { CommissionTable } from "./_components/commission-table";
@@ -86,6 +87,8 @@ export default async function SellPage({ params }: PageProps) {
   const t = await getPitchTranslator(locale);
   const faqSchema = buildFaqSchema(t);
   const commissionRates = await fetchCommissionRates();
+  // Fail closed: a missing flag row or read error counts as OFF (no cash claim).
+  const payAtDoor = await readPublicFeatureFlag("pay_at_door");
 
   return (
     <>
@@ -98,7 +101,7 @@ export default async function SellPage({ params }: PageProps) {
         <CommissionTable locale={locale} rates={commissionRates} t={t} />
         <HowItWorks t={t} />
         <KycExplainer t={t} />
-        <PayoutPromise t={t} />
+        <PayoutPromise t={t} payAtDoor={payAtDoor} />
         <Faq t={t} />
         <Cta locale={locale} t={t} />
       </main>

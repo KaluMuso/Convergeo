@@ -158,6 +158,7 @@
     "payout": {
       "heading": "⚠ Payouts to Mobile Money",
       "promise": "⚠ Customers can pay by Mobile Money or card. Cash on delivery is available for eligible orders up to K500.",
+      "promiseNoCash": "⚠ Customers can pay by Mobile Money or card, held safely in escrow until they confirm delivery.",
       "body": "⚠ We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
@@ -3741,6 +3742,8 @@
       "validUntil": "Quote valid until {date}",
       "unknownListing": "Product (loading name…)",
       "unknownService": "Service (loading name…)",
+      "packageLabel": "⚠ Package: {name}",
+      "packageDuration": "⚠ Duration: {minutes} min",
       "declineConfirm": "Decline this quote request? The customer will not hear from you on this thread.",
       "declining": "Declining…",
       "status": {

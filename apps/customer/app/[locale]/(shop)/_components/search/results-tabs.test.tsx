@@ -170,4 +170,44 @@ describe("ResultsTabs listing hits", () => {
     expect(screen.getByTestId("search-result-row")).toBeInTheDocument();
     expect(screen.queryByTestId("search-product-card")).not.toBeInTheDocument();
   });
+  it("names the category from the category tree, not the raw slug", () => {
+    render(
+      <SearchProductCard
+        hit={{ ...baseHit, category_path: "office-stationery/paper-notebooks" }}
+        locale="en"
+        labels={{
+          ...LABELS,
+          categoryNames: { "office-stationery/paper-notebooks": "Paper & Notebooks" },
+        }}
+      />,
+    );
+    expect(screen.getByText("Paper & Notebooks")).toBeInTheDocument();
+    expect(screen.queryByText("paper notebooks")).not.toBeInTheDocument();
+  });
+
+  it("capitalises the slug when the category is not in the tree", () => {
+    render(
+      <SearchProductCard
+        hit={{ ...baseHit, category_path: "office-stationery/paper-notebooks" }}
+        locale="en"
+        labels={LABELS}
+      />,
+    );
+    expect(screen.getByText("Paper notebooks")).toBeInTheDocument();
+  });
+
+  it("does not show Closed on a product card, only on a shop", () => {
+    renderHits([{ ...baseHit, is_open_now: false }]);
+    expect(screen.queryByText("Closed")).not.toBeInTheDocument();
+    cleanup();
+    renderHits([
+      {
+        ...baseHit,
+        entity_kind: "vendor",
+        slug: null,
+        is_open_now: false,
+      },
+    ]);
+    expect(screen.getByText("Closed")).toBeInTheDocument();
+  });
 });
