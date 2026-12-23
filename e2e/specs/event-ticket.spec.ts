@@ -180,6 +180,12 @@ test.describe("event · ticket lifecycle", () => {
       });
       enforceGate(gate);
       test.info().annotations.push({ type: "founder-gated", description: gate.reason });
+      if (gate.kind === "FEATURE_DISABLED") {
+        // Paused on purpose (phone sign-in): skip before any signed-out visit,
+        // which vendor middleware would redirect to /login.
+        test.skip(true, gate.reason);
+        return;
+      }
       await page.goto(urlOn(vendorOrigin, scanRoute));
       await expect(
         page
