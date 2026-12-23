@@ -605,7 +605,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
       {/* The sign (§8.3): the business's own cover, logo and name come first;
           Convergeo is the street, not the shop sign. */}
       <header className="relative">
-        <div className="relative aspect-[21/9] w-full overflow-hidden rounded-lg sm:max-h-52">
+        <div className="v-cover-fallback relative aspect-[21/9] w-full overflow-hidden rounded-lg sm:max-h-52">
           {vendor.cover_url ? (
             <VendorCoverImage
               coverUrl={vendor.cover_url}

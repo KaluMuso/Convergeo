@@ -25,12 +25,15 @@ async function readAccessToken(): Promise<string | null> {
   }
 }
 
+const NO_IDS: readonly string[] = [];
+
 export function HomeFeedLoader({
   initialCursor,
   locale,
   labels,
   hideEnd = false,
   availability = { services: true, events: true },
+  forYouIds = NO_IDS,
 }: {
   initialCursor: string | null;
   locale: string;
@@ -38,6 +41,8 @@ export function HomeFeedLoader({
   /** True when a listing stream follows: it owns the single end-of-feed message. */
   hideEnd?: boolean;
   availability?: { services: boolean; events: boolean };
+  /** Product ids in the "For you" rail of the first page (so a later "Trending now" can be hidden). */
+  forYouIds?: readonly string[];
 }) {
   const [cursor, setCursor] = useState<string | null>(initialCursor);
   const [sections, setSections] = useState<FeedSection[]>([]);
@@ -64,9 +69,15 @@ export function HomeFeedLoader({
       const page = await mod.fetchFeedPage(cursor, locale, await readAccessToken());
       setSections((current) => {
         const seen = new Set(current.map((section) => section.id));
+        const earlierForYouIds = [
+          ...forYouIds,
+          ...current
+            .filter((section) => section.section_type === "for_you")
+            .flatMap((section) => section.listings.map((listing) => listing.id)),
+        ];
         return [
           ...current,
-          ...restrictFeedSections(page.sections, availability).filter(
+          ...restrictFeedSections(page.sections, availability, earlierForYouIds).filter(
             (section) => !seen.has(section.id),
           ),
         ];
@@ -78,7 +89,7 @@ export function HomeFeedLoader({
     } finally {
       inFlight.current = false;
     }
-  }, [cursor, locale, availability.services, availability.events]);
+  }, [cursor, locale, availability.services, availability.events, forYouIds]);
 
   useEffect(() => {
     const node = sentinelRef.current;

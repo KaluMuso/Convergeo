@@ -158,8 +158,14 @@ export function FloatingActions({
 
   // Phones: the round buttons rest hidden so they never sit over prices, + buttons or text.
   // They show for a moment after the shopper scrolls up (looking for them), then tuck away again.
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const reveal = useCallback(() => {
+    setRevealed(true);
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setRevealed(false), REVEAL_MS);
+  }, []);
+
   useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
     let lastY = window.scrollY;
     let upDistance = 0;
     const onScroll = () => {
@@ -169,21 +175,19 @@ export function FloatingActions({
       if (delta >= 0) {
         upDistance = 0;
         setRevealed(false);
-        if (timer) clearTimeout(timer);
+        if (hideTimer.current) clearTimeout(hideTimer.current);
         return;
       }
       upDistance -= delta;
       if (upDistance < REVEAL_AFTER_UP_PX) return;
-      setRevealed(true);
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => setRevealed(false), REVEAL_MS);
+      reveal();
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
-      if (timer) clearTimeout(timer);
+      if (hideTimer.current) clearTimeout(hideTimer.current);
     };
-  }, []);
+  }, [reveal]);
 
   const stopListening = useCallback(() => {
     recognitionRef.current?.stop();
@@ -194,8 +198,10 @@ export function FloatingActions({
   const closeAsk = useCallback(() => {
     stopListening();
     setAskOpen(false);
+    // Keep the button on screen for a moment so focus has somewhere visible to land.
+    reveal();
     askTriggerRef.current?.focus();
-  }, [stopListening]);
+  }, [stopListening, reveal]);
 
   useEffect(() => {
     if (!askOpen && !footerOpen) {

@@ -99,6 +99,9 @@ export function HomeFeed({
   availability?: { services: boolean; events: boolean };
 }) {
   const sections = restrictFeedSections(page.sections, availability).filter(isRenderableSection);
+  const forYouIds = sections
+    .filter((section) => section.section_type === "for_you")
+    .flatMap((section) => section.listings.map((listing) => listing.id));
   let listingSectionsSeen = 0;
   return (
     <div className="flex flex-col gap-6 lg:gap-10" data-testid="home-feed">
@@ -127,6 +130,7 @@ export function HomeFeed({
         labels={labels}
         hideEnd={streamFollows}
         availability={availability}
+        forYouIds={forYouIds}
       />
     </div>
   );

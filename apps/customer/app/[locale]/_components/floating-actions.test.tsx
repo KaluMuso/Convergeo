@@ -85,6 +85,25 @@ describe("FloatingActions", () => {
     }
   });
 
+  it("shows the button briefly after Ask closes so focus lands on something visible", () => {
+    vi.useFakeTimers();
+    try {
+      nav.pathname = "/en/deals";
+      render(<FloatingActions locale="en" labels={labels} footer={null} />);
+      const stack = screen.getByTestId("floating-actions");
+      fireEvent.click(screen.getByTestId("fab-ask"));
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
+      act(() => {
+        vi.advanceTimersByTime(2600);
+      });
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hides Ask Vergeo when showAskVergeo is false", () => {
     nav.pathname = "/en/deals";
     render(<FloatingActions locale="en" labels={labels} footer={null} showAskVergeo={false} />);

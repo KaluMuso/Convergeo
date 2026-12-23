@@ -232,12 +232,18 @@ body {
 }
 
 /* Phones: tucked away at rest (set by floating-actions.tsx) so they cover no text, price or
-   button. They come back for a moment after the shopper scrolls up, or while focused. */
+   button. They come back for a moment after the shopper scrolls up. While tucked they are
+   hidden from taps, the keyboard and screen readers too (visibility, after the fade). */
 @media (max-width: 47.99rem) {
-  .v-fab-stack--tucked:not(:focus-within) {
+  .v-fab-stack--tucked {
     opacity: 0;
     pointer-events: none;
+    visibility: hidden;
     transform: translateY(8px);
+    transition:
+      opacity 150ms ease-out,
+      transform 150ms ease-out,
+      visibility 0s linear 150ms;
   }
 }
 
@@ -251,8 +257,9 @@ body:has(dialog[open], [aria-modal="true"]) .v-fab-stack {
     transition: none;
   }
 
-  .v-fab-stack--tucked:not(:focus-within) {
+  .v-fab-stack--tucked {
     transform: none;
+    transition: none;
   }
 }
 

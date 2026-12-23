@@ -62,7 +62,7 @@ export function ShopDirectoryGrid({ locale, vendors, labels }: ShopDirectoryGrid
           >
             <article className="flex h-full flex-col overflow-hidden rounded-xl">
               <div className="relative">
-                <div className="aspect-[21/9] w-full overflow-hidden">
+                <div className="v-cover-fallback aspect-[21/9] w-full overflow-hidden">
                   {vendor.coverUrl ? (
                     <VendorCoverImage
                       coverUrl={vendor.coverUrl}

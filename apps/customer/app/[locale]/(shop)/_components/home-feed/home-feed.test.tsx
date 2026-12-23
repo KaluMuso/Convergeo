@@ -330,6 +330,14 @@ describe("hideRedundantTrending", () => {
     expect(hideRedundantTrending([rule])).toEqual([rule]);
   });
 
+  it("hides a Trending now that arrives on a later page and repeats the earlier For you", () => {
+    const later = [trending(["a", "b", "c", "d"])];
+    expect(hideRedundantTrending(later, ["a", "b", "x"])).toEqual([]);
+    expect(hideRedundantTrending(later, ["x", "y"]).map((s) => s.id)).toEqual(["trend"]);
+    const out = restrictFeedSections(later, { services: true, events: true }, ["a", "b", "c"]);
+    expect(out).toEqual([]);
+  });
+
   it("is applied by restrictFeedSections", () => {
     const out = restrictFeedSections([trending(["a"])], { services: true, events: true });
     expect(out).toEqual([]);

@@ -226,15 +226,20 @@ function isTrendingSection(section: FeedSection): boolean {
 
 /**
  * Hides the "Trending now" rail when it has fewer than four products, or when at least half
- * of its products already show in the "For you" rail of the same page (so the shopper does
- * not see the same cards twice).
+ * of its products already show in a "For you" rail, on the same page or an earlier one (so the
+ * shopper does not see the same cards twice). Home loads the feed a few sections at a time, so
+ * "Trending now" usually arrives on a later page than "For you".
  */
-export function hideRedundantTrending(sections: FeedSection[]): FeedSection[] {
-  const forYouIds = new Set(
-    sections
-      .filter((section) => section.section_type === "for_you")
-      .flatMap((section) => section.listings.map((listing) => listing.id)),
-  );
+export function hideRedundantTrending(
+  sections: FeedSection[],
+  /** Product ids already shown in a "For you" rail on an earlier page. */
+  earlierForYouIds: readonly string[] = [],
+): FeedSection[] {
+  const forYouIds = new Set<string>(earlierForYouIds);
+  for (const section of sections) {
+    if (section.section_type !== "for_you") continue;
+    for (const listing of section.listings) forYouIds.add(listing.id);
+  }
   return sections.filter((section) => {
     if (!isTrendingSection(section)) return true;
     if (section.listings.length < MIN_TRENDING_LISTINGS) return false;
@@ -250,8 +255,9 @@ export function hideRedundantTrending(sections: FeedSection[]): FeedSection[] {
 export function restrictFeedSections(
   sections: FeedSection[],
   availability: { services: boolean; events: boolean },
+  earlierForYouIds: readonly string[] = [],
 ): FeedSection[] {
-  return hideRedundantTrending(sections)
+  return hideRedundantTrending(sections, earlierForYouIds)
     .filter(
       (section) =>
         !(section.section_type === "services" && !availability.services) &&

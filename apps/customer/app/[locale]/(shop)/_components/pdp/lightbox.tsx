@@ -190,8 +190,12 @@ export function Lightbox({
           applyZoom(MIN_ZOOM);
           return;
         case "Tab": {
-          const nodes = dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE);
-          if (!nodes || nodes.length === 0) {
+          const all = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+          // Skip hidden controls (the desktop-only side panel on phones). Where nothing reports a
+          // layout box (jsdom), keep the full list.
+          const shown = all.filter((node) => node.getClientRects().length > 0);
+          const nodes = shown.length > 0 ? shown : all;
+          if (nodes.length === 0) {
             return;
           }
           const first = nodes[0];
