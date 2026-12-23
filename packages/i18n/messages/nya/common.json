@@ -4,9 +4,9 @@
     "tagline": "⚠ Zambia's marketplace — Mobile Money & escrow"
   },
   "meta": {
-    "defaultDescription": "⚠ Gulani zinthu, bookani ma-service, ndipo pezani ma-event mu Zambia pa Convergeo.",
-    "defaultTitle": "⚠ Convergeo — Zambia marketplace",
-    "defaultDescriptionProducts": "⚠ Shop products from trusted Lusaka sellers on Convergeo.",
+    "defaultDescription": "⚠ Shop products, book services, and find events across Zambia on Convergeo — Zambia's multivendor marketplace.",
+    "defaultTitle": "⚠ Convergeo — Shop, services & events in Zambia",
+    "defaultDescriptionProducts": "⚠ Shop products from trusted Lusaka sellers on Convergeo — Zambia's multivendor marketplace.",
     "defaultTitleProducts": "⚠ Convergeo — Shop products in Zambia"
   },
   "common": {
@@ -25,11 +25,11 @@
   "greeting": "Moni, {name}!",
   "install": {
     "action": "Ika app",
-    "body": "⚠ Onjezani Convergeo pa home screen kuti mufike mwachangu ndi app ya full-screen.",
+    "body": "⚠ Add Convergeo to your home screen for faster access and a full-screen app.",
     "dismiss": "Osati pano",
-    "title": "⚠ Ikani Convergeo",
+    "title": "⚠ Install Convergeo",
     "updateAction": "Reload kuti mu-update",
-    "updateBody": "⚠ Version yatsopano ya Convergeo yalipo."
+    "updateBody": "⚠ A new version of Convergeo is ready."
   },
   "offline": {
     "body": "Palibe connection pano. Mapeji omwe mwaonako kale amagwirabe ntchito — connectaninso kuti muone zonse.",
@@ -65,8 +65,8 @@
   "utilityBar": {
     "ariaLabel": "Chilankhulo, contact, ndi social links",
     "socialAria": "Social media",
-    "facebookAria": "⚠ Convergeo pa Facebook",
-    "instagramAria": "⚠ Convergeo pa Instagram",
+    "facebookAria": "⚠ Convergeo on Facebook",
+    "instagramAria": "⚠ Convergeo on Instagram",
     "emailAria": "⚠ Email Convergeo",
     "countryCode": "ZM"
   },

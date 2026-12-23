@@ -123,7 +123,7 @@
     "voiceDenied": "Le microphone est bloqué. Autorisez-le dans les paramètres du navigateur, ou tapez votre question."
   },
   "paymentTrust": {
-    "footerSeal": "Payez en espèces à l'arrivée de votre commande",
+    "footerSeal": "Vous payez → Retenu par Convergeo → Libéré",
     "footerPaymentNote": "Mobile Money et cartes avec séquestre"
   },
   "codTrust": {

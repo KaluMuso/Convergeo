@@ -169,3 +169,27 @@ describe("request config locale (#1969)", () => {
     expect((await buildRequestConfig({})).locale).toBe("en");
   });
 });
+
+describe("common text that must not newly appear in draft or cash wording (#1983)", () => {
+  beforeEach(() => {
+    clearMessageCache();
+  });
+
+  it("keeps bem/nya draft entries showing English until a native speaker signs off", async () => {
+    const english = (await loadNamespace("en", "common")) as Record<string, any>;
+    for (const locale of ["bem", "nya"] as const) {
+      const common = (await loadNamespace(locale, "common")) as Record<string, any>;
+      expect(common.install.title).toBe(english.install.title);
+      expect(common.install.body).toBe(english.install.body);
+      expect(common.install.updateBody).toBe(english.install.updateBody);
+      expect(common.utilityBar.facebookAria).toBe(english.utilityBar.facebookAria);
+      expect(common.utilityBar.instagramAria).toBe(english.utilityBar.instagramAria);
+      expect(common.meta.defaultDescription).toBe(english.meta.defaultDescription);
+    }
+  });
+
+  it("does not tell French shoppers to pay cash in the footer seal", async () => {
+    const fr = (await loadNamespace("fr", "common")) as Record<string, any>;
+    expect(fr.paymentTrust.footerSeal).not.toMatch(/espèces|livraison/i);
+  });
+});
