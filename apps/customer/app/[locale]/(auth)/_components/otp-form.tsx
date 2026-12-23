@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { CodeNotArriving } from "../../_components/code-not-arriving";
+
 import { parseAuthError, parseRetryAfterFromResponse, RESEND_COOLDOWN_SECONDS } from "./auth-utils";
 import { navigateAfterPortalAuth } from "./post-auth-navigation";
 import { ResendCountdown } from "./resend-countdown";
@@ -26,6 +28,9 @@ type OtpFormLabels = {
   throttled: string;
   generic: string;
   sendFailed: string;
+  sayHiHint?: string;
+  sayHiLink?: string;
+  otherSignIn?: string;
 };
 
 type OtpFormProps = {
@@ -68,7 +73,7 @@ export function OtpForm({
    * call in the same tick, so acquiring it before the first `await` closes the
    * window. This is the same guarantee OtpField already gives its own
    * `onComplete` via `completedRef` — the form just never applied it here.
-  */
+   */
   const verifyingRef = useRef(false);
   // Supabase OTPs are single-use. Once accepted, a later cart reconciliation
   // failure may be retried, but the spent code must never be submitted again.
@@ -199,6 +204,15 @@ export function OtpForm({
         resendLabel={labels.resend}
         resendInLabel={labels.resendIn}
         loadingLabel={labels.loading}
+      />
+
+      <CodeNotArriving
+        hint={labels.sayHiHint}
+        linkLabel={labels.sayHiLink}
+        other={{
+          href: `/${locale}${loginPath}${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""}`,
+          label: labels.otherSignIn,
+        }}
       />
 
       <Link

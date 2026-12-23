@@ -125,7 +125,10 @@ describe("PhoneForm", () => {
     render(
       <PhoneForm
         locale="en"
-        labels={{ ...phoneLabels, phoneHelp: "We will send a code to your phone. No code?" }}
+        labels={{
+          ...phoneLabels,
+          phoneHelp: "We will send a code to your phone. No code?",
+        }}
         otpPath="/otp"
         emailFallbackLabel="Use email instead"
         onEmailFallback={onEmailFallback}
@@ -134,7 +137,9 @@ describe("PhoneForm", () => {
 
     const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
     await user.click(
-      within(help as HTMLElement).getByRole("button", { name: "Use email instead" }),
+      within(help as HTMLElement).getByRole("button", {
+        name: "Use email instead",
+      }),
     );
 
     expect(onEmailFallback).toHaveBeenCalledTimes(1);
@@ -246,6 +251,32 @@ describe("PhoneForm", () => {
 });
 
 describe("OtpForm", () => {
+  it("offers the say-Hi link only while phone sign-in is on", () => {
+    vi.stubEnv("NEXT_PUBLIC_WHATSAPP_SENDER", "+260900000001");
+    const form = (
+      <OtpForm
+        locale="en"
+        phone="+260971234567"
+        labels={{
+          ...otpLabels,
+          sayHiHint: "Code not arriving?",
+          sayHiLink: "Say Hi",
+        }}
+        loginPath="/login"
+        defaultNextPath="/en"
+      />
+    );
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "false");
+    const off = render(form);
+    expect(screen.queryByRole("link", { name: "Say Hi" })).not.toBeInTheDocument();
+    off.unmount();
+
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+    render(form);
+    expect(screen.getByRole("link", { name: "Say Hi" })).toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
   async function fillOtp(user: ReturnType<typeof userEvent.setup>) {
     const group = screen.getByRole("group", { name: "Verification code" });
     const inputs = group.querySelectorAll("input");
