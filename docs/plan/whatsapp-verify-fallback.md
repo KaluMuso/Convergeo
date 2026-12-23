@@ -16,7 +16,7 @@ its time limit stay as they are until then.
 
 In this order, on the code screen and the checkout code step:
 
-1. "Code not arriving? Open WhatsApp on your phone, check you are online, then tap Resend."
+1. "Code not arriving? Open WhatsApp on your phone, check you are online, then tap Send a new code."
 2. A "Send us Hi" link to our business number. It is something to try, not a promise or a required
    step.
 3. "Use email or Google". Left out for a buyer who is already signed in that way.
