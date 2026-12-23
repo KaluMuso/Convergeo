@@ -55,6 +55,10 @@ function getSpeechRecognition(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+/** Scroll up this far (px) to bring the round buttons back, and for how long (ms). */
+const REVEAL_AFTER_UP_PX = 40;
+const REVEAL_MS = 2500;
+
 const SPEECH_LANG: Record<string, string> = {
   en: "en-ZM",
   fr: "fr-FR",
@@ -125,6 +129,7 @@ export function FloatingActions({
 
   const [askOpen, setAskOpen] = useState(false);
   const [footerOpen, setFooterOpen] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const [query, setQuery] = useState("");
   const [listening, setListening] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
@@ -151,6 +156,39 @@ export function FloatingActions({
     }
   }, [askOpen]);
 
+  // Phones: the round buttons rest hidden so they never sit over prices, + buttons or text.
+  // They show for a moment after the shopper scrolls up (looking for them), then tuck away again.
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const reveal = useCallback(() => {
+    setRevealed(true);
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => setRevealed(false), REVEAL_MS);
+  }, []);
+
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let upDistance = 0;
+    const onScroll = () => {
+      const y = window.scrollY;
+      const delta = y - lastY;
+      lastY = y;
+      if (delta >= 0) {
+        upDistance = 0;
+        setRevealed(false);
+        if (hideTimer.current) clearTimeout(hideTimer.current);
+        return;
+      }
+      upDistance -= delta;
+      if (upDistance < REVEAL_AFTER_UP_PX) return;
+      reveal();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    };
+  }, [reveal]);
+
   const stopListening = useCallback(() => {
     recognitionRef.current?.stop();
     recognitionRef.current = null;
@@ -160,8 +198,10 @@ export function FloatingActions({
   const closeAsk = useCallback(() => {
     stopListening();
     setAskOpen(false);
+    // Keep the button on screen for a moment so focus has somewhere visible to land.
+    reveal();
     askTriggerRef.current?.focus();
-  }, [stopListening]);
+  }, [stopListening, reveal]);
 
   useEffect(() => {
     if (!askOpen && !footerOpen) {
@@ -232,6 +272,7 @@ export function FloatingActions({
             account ? "v-fab-stack--account" : "",
             lifted ? "v-fab-stack--lifted" : "",
             cart ? "v-fab-stack--cart" : "",
+            !revealed && !askOpen && !footerOpen ? "v-fab-stack--tucked" : "",
           ]
             .filter(Boolean)
             .join(" ")}

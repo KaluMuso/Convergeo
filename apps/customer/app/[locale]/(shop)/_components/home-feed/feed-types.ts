@@ -215,6 +215,40 @@ export function localizeHref(href: string, locale: string): string {
   return repairServiceVerticalHref(localized, locale);
 }
 
+/** A "Trending now" rail needs at least this many products to look like a rail. */
+export const MIN_TRENDING_LISTINGS = 4;
+
+function isTrendingSection(section: FeedSection): boolean {
+  return (
+    section.section_type !== "for_you" &&
+    (section.key === "trending" || section.title_key === `${SECTION_KEY_PREFIX}trending`)
+  );
+}
+
+/**
+ * Hides the "Trending now" rail when it has fewer than four products, or when at least half
+ * of its products already show in a "For you" rail, on the same page or an earlier one (so the
+ * shopper does not see the same cards twice). Home loads the feed a few sections at a time, so
+ * "Trending now" usually arrives on a later page than "For you".
+ */
+export function hideRedundantTrending(
+  sections: FeedSection[],
+  /** Product ids already shown in a "For you" rail on an earlier page. */
+  earlierForYouIds: readonly string[] = [],
+): FeedSection[] {
+  const forYouIds = new Set<string>(earlierForYouIds);
+  for (const section of sections) {
+    if (section.section_type !== "for_you") continue;
+    for (const listing of section.listings) forYouIds.add(listing.id);
+  }
+  return sections.filter((section) => {
+    if (!isTrendingSection(section)) return true;
+    if (section.listings.length < MIN_TRENDING_LISTINGS) return false;
+    const repeated = section.listings.filter((listing) => forYouIds.has(listing.id)).length;
+    return repeated * 2 < section.listings.length;
+  });
+}
+
 /**
  * Removes closed verticals from admin-governed feed sections: whole services/events
  * sections go, and service/event items inside mixed sections are dropped.
@@ -222,8 +256,9 @@ export function localizeHref(href: string, locale: string): string {
 export function restrictFeedSections(
   sections: FeedSection[],
   availability: { services: boolean; events: boolean },
+  earlierForYouIds: readonly string[] = [],
 ): FeedSection[] {
-  return sections
+  return hideRedundantTrending(sections, earlierForYouIds)
     .filter(
       (section) =>
         !(section.section_type === "services" && !availability.services) &&
