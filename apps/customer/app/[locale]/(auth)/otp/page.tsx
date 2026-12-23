@@ -43,7 +43,10 @@ export default async function OtpPage({ params, searchParams }: PageProps) {
   setRequestLocale(locale);
   const baseMessages = await getMessages();
   const authMessages = await loadNamespace(locale as Locale, "auth");
-  const messages = { ...baseMessages, auth: authMessages } as AbstractIntlMessages;
+  const messages = {
+    ...baseMessages,
+    auth: authMessages,
+  } as AbstractIntlMessages;
 
   const t = createTranslator({ locale, messages, namespace: "auth" });
   // These labels cross the server→client boundary, so they must be serializable
@@ -67,6 +70,9 @@ export default async function OtpPage({ params, searchParams }: PageProps) {
     throttled,
     generic: t("errors.generic"),
     sendFailed: t("errors.sendFailed"),
+    sayHiHint: String(t.raw("otp.sayHiHint")).replace("{resend}", t("otp.resend")),
+    sayHiLink: t("otp.sayHiLink"),
+    otherSignIn: t("otp.otherSignIn"),
   };
 
   return (
