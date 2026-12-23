@@ -82,7 +82,7 @@ afterEach(() => {
 describe("PayoutMethodForm", () => {
   it("sends an email OTP when Send code is clicked", async () => {
     const user = userEvent.setup();
-    render(<PayoutMethodForm locale="en" />);
+    render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
 
     await user.click(screen.getByRole("button", { name: "payouts.method.sendCode" }));
 
@@ -102,7 +102,7 @@ describe("PayoutMethodForm", () => {
       payout_hold_until: "2026-12-07T10:00:00+00:00",
     });
     const user = userEvent.setup();
-    render(<PayoutMethodForm locale="en" />);
+    render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
 
     await user.type(screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"), "0761359005");
     const otp = screen.getByPlaceholderText("payouts.method.otpPlaceholder");
@@ -119,7 +119,7 @@ describe("PayoutMethodForm", () => {
 
   it("auto-selects the network from the number prefix", async () => {
     const user = userEvent.setup();
-    render(<PayoutMethodForm locale="en" />);
+    render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
     const select = screen.getByRole("combobox");
     expect(select).toHaveValue("mtn");
 
@@ -129,7 +129,7 @@ describe("PayoutMethodForm", () => {
 
   it("blocks Save when the chosen network does not match the number", async () => {
     const user = userEvent.setup();
-    render(<PayoutMethodForm locale="en" />);
+    render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
     await user.type(screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"), "0971715270");
     await user.selectOptions(screen.getByRole("combobox"), "mtn");
 
@@ -139,7 +139,7 @@ describe("PayoutMethodForm", () => {
   });
 
   it("hides the 24h hold banner and saved number when no number is saved", async () => {
-    render(<PayoutMethodForm locale="en" />);
+    render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
     await waitFor(() => expect(getBalances).toHaveBeenCalled());
     expect(screen.queryByTestId("payout-hold-notice")).not.toBeInTheDocument();
     expect(screen.queryByTestId("payout-saved-number")).not.toBeInTheDocument();
@@ -152,7 +152,7 @@ describe("PayoutMethodForm", () => {
       payout_msisdn: "0761359005",
       payout_rail: "mtn",
     });
-    render(<PayoutMethodForm locale="en" />);
+    render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
     expect(await screen.findByTestId("payout-saved-number")).toHaveTextContent("9005");
     expect(screen.queryByTestId("payout-hold-notice")).not.toBeInTheDocument();
   });
@@ -164,7 +164,7 @@ describe("PayoutMethodForm", () => {
       payout_msisdn: "0761359005",
       payout_rail: "mtn",
     });
-    render(<PayoutMethodForm locale="en" />);
+    render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
     expect(await screen.findByTestId("payout-hold-notice")).toBeInTheDocument();
   });
 
@@ -175,8 +175,68 @@ describe("PayoutMethodForm", () => {
       payout_msisdn: "0761359005",
       payout_rail: "mtn",
     });
-    render(<PayoutMethodForm locale="en" />);
+    render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
     const body = await screen.findByTestId("payout-hold-notice-body");
     expect(body).toHaveTextContent("Mon, 7 Dec, 08:51");
+  });
+
+  describe("Zamtel payout flag", () => {
+    it("hides Zamtel in the network list when the flag is off", async () => {
+      render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
+      await waitFor(() => expect(getBalances).toHaveBeenCalled());
+      const options = screen
+        .getAllByRole("option")
+        .map((node) => (node as HTMLOptionElement).value);
+      expect(options).toEqual(["mtn", "airtel"]);
+    });
+
+    it("shows Zamtel when the flag is on", async () => {
+      render(<PayoutMethodForm locale="en" payoutZamtelEnabled />);
+      await waitFor(() => expect(getBalances).toHaveBeenCalled());
+      const options = screen
+        .getAllByRole("option")
+        .map((node) => (node as HTMLOptionElement).value);
+      expect(options).toEqual(["mtn", "airtel", "zamtel"]);
+    });
+
+    it("keeps MTN and Airtel auto-select when Zamtel is off", async () => {
+      const user = userEvent.setup();
+      render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
+      const select = screen.getByTestId("payout-rail-select");
+      await user.type(
+        screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"),
+        "0971715270",
+      );
+      expect(select).toHaveValue("airtel");
+      await user.clear(screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"));
+      await user.type(
+        screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"),
+        "0761359005",
+      );
+      expect(select).toHaveValue("mtn");
+    });
+
+    it("blocks Zamtel prefixes when the flag is off", async () => {
+      const user = userEvent.setup();
+      render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
+      await user.type(
+        screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"),
+        "0951234567",
+      );
+      expect(screen.getByTestId("payout-rail-select")).toHaveValue("mtn");
+      expect(screen.getByTestId("payout-network-mismatch")).toBeInTheDocument();
+    });
+
+    it("shows a read-only note when a Zamtel number is already saved and the flag is off", async () => {
+      getBalances.mockResolvedValue({
+        payouts_blocked: false,
+        payout_hold_until: null,
+        payout_msisdn: "260951234567",
+        payout_rail: "zamtel",
+      });
+      render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
+      expect(await screen.findByTestId("payout-saved-zamtel-readonly")).toBeInTheDocument();
+      expect(screen.queryByTestId("payout-saved-number")).not.toBeInTheDocument();
+    });
   });
 });

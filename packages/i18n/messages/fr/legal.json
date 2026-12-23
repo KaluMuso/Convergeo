@@ -6,7 +6,6 @@
     "legalHeading": "Mentions légales",
     "helpHeading": "Aide",
     "sellHeading": "Vendre sur Convergeo",
-    "paymentNote": "Mobile Money (MTN ou Airtel) · Carte",
     "copyright": "© {year} {appName}. Tous droits réservés.",
     "links": {
       "terms": "Conditions d'utilisation",
@@ -15,8 +14,10 @@
       "vendorAgreement": "Contrat vendeur",
       "help": "Centre d'aide",
       "contact": "Nous contacter",
-      "sell": "Commencer à vendre"
-    }
+      "sell": "Commencer à vendre",
+      "bookAVisit": "Planifier une visite"
+    },
+    "paymentNote": "Mobile Money (MTN et Airtel)"
   },
   "terms": {
     "title": "Conditions d'utilisation",
@@ -28,7 +29,7 @@
       },
       "marketplace": {
         "heading": "Rôle de la place de marché",
-        "body": "Convergeo est une plateforme de découverte et de commerce. Les vendeurs publient eux-mêmes leurs produits, services, événements et fournitures. Nous facilitons les paiements et le séquestre, mais nous ne sommes pas le vendeur sauf mention explicite contraire."
+        "body": "Convergeo est une plateforme de découverte et de commerce. Pendant le pilote, les vendeurs publient leurs propres produits. Nous facilitons les paiements et le séquestre, mais nous ne sommes pas le vendeur sauf mention explicite contraire."
       },
       "escrow": {
         "heading": "Séquestre et paiements",
@@ -40,11 +41,12 @@
       },
       "orders": {
         "heading": "Commandes et livraison",
-        "body": "Lorsque vous passez une commande, vous concluez un contrat avec le vendeur. Les options de livraison (expédition à Lusaka, retrait dans tout le pays, ou fret par transporteur) dépendent de l'annonce. Suivez le statut de votre commande dans votre compte. Le paiement à la livraison peut être proposé pour les commandes éligibles jusqu'à K500."
+        "body": "Lorsque vous passez une commande, vous concluez un contrat avec le vendeur. Les options de livraison (expédition à Lusaka, retrait auprès des vendeurs participants, ou fret par transporteur) dépendent de l'annonce. Suivez le statut de votre commande dans votre compte.",
+        "codNote": "Paiement à la livraison pour les commandes jusqu'à K500, livraison comprise."
       },
       "tax": {
         "heading": "Régime fiscal",
-        "body": "Convergeo démarre sous le régime de la Turnover Tax (5 %, en dessous du seuil de K5M) avec une numérotation séquentielle des reçus conforme ZRA dès le premier jour. La TVA est désactivée au lancement ; les reçus sont conçus pour l'activation future de Smart Invoice VSDC lorsque l'immatriculation à la TVA s'appliquera."
+        "body": "Convergeo est enregistré auprès de la ZRA pour la Turnover Tax. Les reçus utilisent une numérotation séquentielle conforme ZRA dès le premier jour. La TVA est désactivée au lancement ; les reçus sont conçus pour l'activation future de Smart Invoice VSDC lorsque l'immatriculation à la TVA s'appliquera."
       },
       "prohibited": {
         "heading": "Usage interdit",
@@ -132,7 +134,7 @@
       },
       "lane1": {
         "heading": "Volet 1 — Défectueux, erroné ou non conforme à la description",
-        "body": "Signalez le problème dans les 48 heures suivant la livraison avec des photos à l'appui, via la page de votre commande ou le support. Vous recevez un remboursement intégral, frais de livraison inclus, depuis le séquestre. Les frais de retour sont à la charge du vendeur. En cas de désaccord entre acheteur et vendeur, l'administration Convergeo arbitre le litige."
+        "body": "Signalez le problème dans les 48 heures suivant la livraison avec des photos à l'appui, via la page de votre commande ou le support. Si la boutique est en tort (article défectueux, erroné ou non conforme à la description), vous récupérez le prix de l'article et les frais de livraison. Pendant le pilote, Convergeo prend en charge le trajet retour. En cas de désaccord entre acheteur et vendeur, l'administration Convergeo arbitre le litige."
       },
       "lane1Steps": {
         "heading": "Volet 1 — Comment signaler",
@@ -143,12 +145,12 @@
         "body": "Certaines annonces autorisent les retours pour changement d'avis. Le vendeur définit si l'article est retournable et une fenêtre entre 48 heures et 7 jours après la livraison. Les articles doivent être non utilisés et dans leur état d'origine, étiquettes et emballage compris le cas échéant."
       },
       "lane2Refund": {
-        "heading": "Volet 2 — Calcul du remboursement",
-        "body": "Remboursement = prix de l'article moins les frais de livraison aller moins le coût de transport retour moins des frais de remise en stock de 10 % (ajustables entre 5 % et 15 % selon les paramètres de la plateforme). Les remboursements sont versés sur votre numéro mobile money ou en crédit boutique instantané lorsque la fonctionnalité portefeuille sera disponible."
+        "heading": "Volet 2 — Ce que vous récupérez",
+        "body": "Si vous changez d'avis, le prix de l'article vous est remboursé en totalité. Rien n'est déduit : pas de frais de remise en stock. Les frais de livraison payés ne sont pas remboursés. Convergeo prend en charge le trajet retour. Exemple : vous achetez un article à K1 000 avec K50 de livraison et le retournez par changement d'avis. Vous récupérez K1 000. Si la boutique avait été en tort, vous récupéreriez K1 050 (article et livraison). Pendant le pilote, les remboursements des commandes payées en espèces ou par Mobile Money sont versés sur votre numéro Mobile Money sous 24 heures."
       },
       "lane2Steps": {
         "heading": "Volet 2 — Comment retourner",
-        "body": "1. Vérifiez que l'annonce indique Retours acceptés. 2. Demandez un retour dans la fenêtre définie par le vendeur. 3. Expédiez ou déposez l'article comme indiqué. 4. Le vendeur confirme la réception en état d'origine. 5. Le remboursement est traité selon la formule ci-dessus."
+        "body": "1. Vérifiez que l'annonce indique Retours acceptés. 2. Demandez un retour dans la fenêtre définie par le vendeur. 3. Expédiez ou déposez l'article comme indiqué. 4. Le vendeur confirme la réception en état d'origine. 5. Votre remboursement est versé comme indiqué ci-dessus."
       },
       "escrow": {
         "heading": "Séquestre et remboursements après versement",
@@ -178,7 +180,7 @@
       },
       "payouts": {
         "heading": "Versements et règlement",
-        "body": "Les fonds sont libérés du séquestre lorsque le client confirme la livraison, ou après confirmation automatique 48 heures après le statut livré (avec un repli à 7 jours après l'expédition). Dès que votre solde libéré atteint K150, nous mettons en file un versement de la totalité du solde vers votre numéro de versement vérifié. Les soldes inférieurs sont reportés jusqu'à K150. Les frais de transfert que notre prestataire de paiement, Lenco, facture pour chaque versement (actuellement K8,50) sont déduits du versement et affichés sur votre tableau de bord, dans votre message de versement et dans votre historique de versements, par exemple : Versement K150,00 − Frais de transfert K8,50 = K141,50 envoyés. Si vous quittez Convergeo, nous versons tout solde supérieur aux frais de transfert. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi. Convergeo prend en charge les frais des remboursements clients. Les remboursements dus après la libération sont déduits de votre prochain versement."
+        "body": "Les fonds sont libérés du séquestre lorsque le client confirme la livraison, ou après confirmation automatique 48 heures après le statut livré (avec un repli à 7 jours après l'expédition). Dès que votre solde libéré atteint K300, nous envoyons la totalité du solde vers votre numéro de versement vérifié dans un délai de 24 heures. Les soldes inférieurs sont reportés jusqu'à K300. Les frais de transfert que notre prestataire de paiement, Lenco, facture pour chaque versement (actuellement K8,50) sont déduits du versement et affichés sur votre tableau de bord, dans votre message de versement et dans votre historique de versements, par exemple : Versement K300,00 − Frais de transfert K8,50 = K291,50 envoyés. Si vous quittez Convergeo, nous versons tout solde supérieur aux frais de transfert. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi. Convergeo prend en charge les frais des remboursements clients. Les remboursements dus après la libération sont déduits de votre prochain versement."
       },
       "listing": {
         "heading": "Normes d'annonces",
@@ -186,7 +188,7 @@
       },
       "returns": {
         "heading": "Obligations de retour",
-        "body": "Vous devez honorer les retours du Volet 1 (défectueux/erroné/non conforme à la description). Les retours pour changement d'avis du Volet 2 sont optionnels — activez-les par annonce avec la fenêtre de votre choix (48 heures à 7 jours). Les frais de remise en stock suivent la configuration de la plateforme (10 % par défaut, plage 5 à 15 %)."
+        "body": "Vous devez honorer les retours du Volet 1 (défectueux/erroné/non conforme à la description). Les retours pour changement d'avis du Volet 2 sont optionnels — activez-les par annonce avec la fenêtre de votre choix (48 heures à 7 jours). L'acheteur récupère le prix de l'article sans déduction ; les frais de livraison ne sont pas remboursés. Convergeo prend en charge le trajet retour et il n'y a pas de frais de remise en stock."
       },
       "prohibited": {
         "heading": "Articles interdits",

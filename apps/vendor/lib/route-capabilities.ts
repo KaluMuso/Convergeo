@@ -1,6 +1,8 @@
 import { createServerClient } from "@vergeo/auth/server-client";
 import { cookies } from "next/headers";
 
+import { businessTypeFromArchetype, type BusinessType } from "../app/[locale]/_lib/business-type";
+
 import { parseStringAllowlist } from "./feature-flags";
 
 const INTAKE_FLAG = "waha_vendor_intake";
@@ -8,8 +10,17 @@ const INTAKE_ALLOWLIST_KEY = "waha_intake_vendor_allowlist";
 const CLIPS_FLAG = "clips";
 const BUNDLES_FLAG = "bundles";
 const COUPONS_FLAG = "coupons";
+const SHOP_STICKER_FLAG = "shop_sticker_qr";
+const BUSINESS_TYPES_FLAG_KEY = "vendor_business_types";
 
-const CAPABILITY_FLAGS = [CLIPS_FLAG, BUNDLES_FLAG, COUPONS_FLAG, INTAKE_FLAG] as const;
+const CAPABILITY_FLAGS = [
+  CLIPS_FLAG,
+  BUNDLES_FLAG,
+  COUPONS_FLAG,
+  INTAKE_FLAG,
+  SHOP_STICKER_FLAG,
+  BUSINESS_TYPES_FLAG_KEY,
+] as const;
 
 /**
  * `feature_flags` is world-readable (RLS `feature_flags_select_public`) and flips rarely,
@@ -83,7 +94,7 @@ async function resolveVendorIdForUser(
     const { data } = await supabase
       .from("vendors")
       .select("id")
-      .eq("owner_id", userId)
+      .eq("owner_user_id", userId)
       .maybeSingle();
     return typeof data?.id === "string" ? data.id : null;
   } catch {
@@ -101,9 +112,19 @@ async function flagAccessible(flag: string): Promise<boolean> {
   }
 }
 
+/** Whether vendor business types (flag `vendor_business_types`) are on; fail closed. */
+export async function isBusinessTypesEnabled(): Promise<boolean> {
+  return flagAccessible(BUSINESS_TYPES_FLAG_KEY);
+}
+
 /** Whether the vendor Clips studio route may render (server-side, fail closed). */
 export async function isClipsRouteAccessible(): Promise<boolean> {
   return flagAccessible(CLIPS_FLAG);
+}
+
+/** Whether the shop window sticker (QR to the storefront) may render (flag `shop_sticker_qr`, fail closed). */
+export async function isShopStickerRouteAccessible(): Promise<boolean> {
+  return flagAccessible(SHOP_STICKER_FLAG);
 }
 
 /** Whether the vendor offers (W8 bundles) route may render (server-side, fail closed). */
@@ -149,4 +170,50 @@ export async function isIntakeRouteAccessible(): Promise<boolean> {
 /** Whether the vendor coupons page may render (`feature_flags.coupons`, fail closed). */
 export async function isCouponsRouteAccessible(): Promise<boolean> {
   return flagAccessible(COUPONS_FLAG);
+}
+
+/** Personalisation is optional: past this budget the standard app renders (null). */
+export const BUSINESS_TYPE_BUDGET_MS = 2000;
+
+/**
+ * The signed-in vendor's business type, or null when the `vendor_business_types` flag is
+ * OFF (the default), nobody is signed in, the vendor has no archetype yet, or anything
+ * fails. Null means "show the standard app", so this can never take a screen away.
+ */
+export async function resolveVendorBusinessType(): Promise<BusinessType | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const budget = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), BUSINESS_TYPE_BUDGET_MS);
+  });
+  try {
+    return await Promise.race([lookupVendorBusinessType(), budget]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function lookupVendorBusinessType(): Promise<BusinessType | null> {
+  try {
+    const cookieStore = await cookies();
+    const supabase = createServerClient(cookieStore);
+    if (!(await readCapabilityFlag(supabase, BUSINESS_TYPES_FLAG_KEY))) {
+      return null;
+    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return null;
+    }
+    const { data } = await supabase
+      .from("vendors")
+      .select("business_archetype")
+      .eq("owner_user_id", user.id)
+      .maybeSingle();
+    return businessTypeFromArchetype(
+      typeof data?.business_archetype === "string" ? data.business_archetype : null,
+    );
+  } catch {
+    return null;
+  }
 }

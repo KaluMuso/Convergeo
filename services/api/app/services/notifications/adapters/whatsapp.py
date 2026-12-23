@@ -12,6 +12,7 @@ from app.services.notifications.adapters.base import (
     FailureKind,
     OutboxMessage,
     SendResult,
+    transport_failure_kind,
 )
 from app.services.notifications.templates.whatsapp import (
     DEFAULT_API_VERSION,
@@ -23,6 +24,12 @@ from app.services.notifications.templates.whatsapp import (
     build_cloud_api_template,
     render_whatsapp_template,
 )
+from app.services.notifications.whatsapp_guard import (
+    mask_recipient,
+    whatsapp_recipient_allowed,
+    whatsapp_send_enabled,
+)
+from app.services.whatsapp.dedupe_key import dedupe_log_fields
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +51,10 @@ _PERMANENT_ERROR_CODES: frozenset[int] = frozenset(
     }
 )
 
-_RETRYABLE_HTTP_STATUS: frozenset[int] = frozenset({408, 425, 429, 500, 502, 503, 504})
+_RETRYABLE_HTTP_STATUS: frozenset[int] = frozenset({425, 429, 503})
+#: Gateway/server errors can arrive after Meta already accepted the message, so a resend could
+#: reach the customer twice: park for reconciliation instead of retrying.
+_UNCERTAIN_HTTP_STATUS: frozenset[int] = frozenset({408, 500, 502, 504})
 
 
 def _resolve_access_token(token_env: str) -> str:
@@ -81,7 +91,8 @@ def whatsapp_configured() -> bool:
         or os.environ.get(WHATSAPP_ACCESS_TOKEN_ENV, "").strip()
     )
     phone_number_id = os.environ.get(WHATSAPP_PHONE_NUMBER_ID_ENV, "").strip()
-    return bool(token and phone_number_id)
+    # The master switch (default off) keeps credentials from putting real users on WhatsApp.
+    return bool(token and phone_number_id and whatsapp_send_enabled())
 
 
 def classify_whatsapp_error(
@@ -91,7 +102,9 @@ def classify_whatsapp_error(
     error_subcode: int | None,
     error_message: str | None,
 ) -> FailureKind:
-    """Map Cloud API errors to retryable vs permanent failure taxonomy."""
+    """Map Cloud API errors to retryable vs permanent vs uncertain failure taxonomy."""
+    if http_status is not None and http_status in _UNCERTAIN_HTTP_STATUS:
+        return FailureKind.UNCERTAIN
     if http_status is not None and http_status in _RETRYABLE_HTTP_STATUS:
         return FailureKind.RETRYABLE
 
@@ -149,6 +162,22 @@ def _extract_error_fields(body: Any) -> tuple[int | None, int | None, str | None
     return parsed_code, parsed_subcode, parsed_message
 
 
+def _extract_message_id(response: httpx.Response) -> str | None:
+    """Pull the ``wamid`` from a Cloud API send response (``messages[0].id``)."""
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    if not isinstance(body, dict):
+        return None
+    messages = body.get("messages")
+    if isinstance(messages, list) and messages and isinstance(messages[0], dict):
+        value = messages[0].get("id")
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
 @dataclass
 class WhatsAppAdapter:
     """Send outbox messages via the official WhatsApp Cloud API."""
@@ -174,6 +203,23 @@ class WhatsAppAdapter:
 
         try:
             rendered = render_whatsapp_template(message.template, message.payload)
+            if not whatsapp_recipient_allowed(rendered.to_e164):
+                # Fail closed: master switch off or number not allowlisted. Permanent so
+                # the existing fallback delivers by SMS/email instead.
+                logger.info(
+                    "WhatsApp send blocked by production guard",
+                    extra={
+                        "template": message.template,
+                        **dedupe_log_fields(message.dedupe_key),
+                        "to": mask_recipient(rendered.to_e164),
+                        "enabled": whatsapp_send_enabled(),
+                    },
+                )
+                return SendResult(
+                    success=False,
+                    failure_kind=FailureKind.PERMANENT,
+                    message="whatsapp_blocked_by_guard",
+                )
             api_body = build_cloud_api_template(rendered)
             phone_number_id = self.phone_number_id or _resolve_phone_number_id(
                 rendered.phone_number_id_env
@@ -202,10 +248,13 @@ class WhatsAppAdapter:
                     "WhatsApp template sent",
                     extra={
                         "template": message.template,
-                        "dedupe_key": message.dedupe_key,
+                        **dedupe_log_fields(message.dedupe_key),
                     },
                 )
-                return SendResult(success=True)
+                return SendResult(
+                    success=True,
+                    provider_message_id=_extract_message_id(response),
+                )
 
             error_code, error_subcode, error_message = _extract_error_fields(response.json())
             failure_kind = classify_whatsapp_error(
@@ -219,7 +268,7 @@ class WhatsAppAdapter:
                 "WhatsApp send failed",
                 extra={
                     "template": message.template,
-                    "dedupe_key": message.dedupe_key,
+                    **dedupe_log_fields(message.dedupe_key),
                     "http_status": response.status_code,
                     "error_code": error_code,
                     "error_subcode": error_subcode,
@@ -230,11 +279,11 @@ class WhatsAppAdapter:
         except httpx.HTTPError as exc:
             logger.warning(
                 "WhatsApp transport error",
-                extra={"template": message.template, "dedupe_key": message.dedupe_key},
+                extra={"template": message.template, **dedupe_log_fields(message.dedupe_key)},
             )
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message=str(exc),
             )
         finally:

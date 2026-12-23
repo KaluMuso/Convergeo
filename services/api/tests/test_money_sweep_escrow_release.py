@@ -148,12 +148,12 @@ def test_already_released_requires_ok_and_row(monkeypatch: pytest.MonkeyPatch) -
 
 
 def test_dispute_lookup_failure_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:
-    def boom(_o: str) -> bool:
+    def boom(_o: str, **_k: object) -> bool:
         raise ReleaseAccountingError("down")
 
     monkeypatch.setattr(rel, "order_has_open_dispute", boom)
     assert rel._has_open_dispute(ORDER) is None
-    monkeypatch.setattr(rel, "order_has_open_dispute", lambda _o: True)
+    monkeypatch.setattr(rel, "order_has_open_dispute", lambda _o, **_k: True)
     assert rel._has_open_dispute(ORDER) is True
 
 
@@ -178,7 +178,7 @@ def test_release_idempotency_key_is_per_order() -> None:
 @pytest.fixture
 def wired(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     state: dict[str, Any] = {"ctx": _ctx(), "posted": [], "blocked": None}
-    monkeypatch.setattr(rel, "_load_order_context", lambda _o: state["ctx"])
+    monkeypatch.setattr(rel, "_load_order_context", lambda _o, **_k: state["ctx"])
     monkeypatch.setattr(rel, "_read_config_int", lambda _k, d: d)
     monkeypatch.setattr(rel, "release_blocked_reason", lambda **_k: state["blocked"])
     monkeypatch.setattr(
@@ -194,7 +194,7 @@ def _go() -> rel.ReleaseResult:
 
 
 def test_missing_order(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(rel, "_load_order_context", lambda _o: None)
+    monkeypatch.setattr(rel, "_load_order_context", lambda _o, **_k: None)
     r = _go()
     assert (r.outcome, r.reason) == ("not_eligible", "order_not_found")
 

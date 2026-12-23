@@ -53,6 +53,8 @@ DELIVERY_PATH: tuple[str, ...] = (
     "payment",
     "confirmed",
     "processing",
+    # Packed and waiting at the shop. "On the way" is `shipped`, after pickup.
+    "ready",
     "shipped",
     "delivered",
     "completed",
@@ -63,9 +65,9 @@ STATUS_RANK: dict[str, int] = {
     "confirmed": 1,
     "processing": 2,
     "ready": 3,
-    "shipped": 3,
-    "delivered": 4,
-    "completed": 5,
+    "shipped": 4,
+    "delivered": 5,
+    "completed": 6,
     "cancelled": -1,
 }
 
@@ -441,6 +443,13 @@ def build_customer_timeline(
                 escrow_copy_key=_escrow_copy_for_step(step_key),
             )
         )
+
+    # The order exists, so "Placed" is always done. Nothing else is promoted:
+    # "current" here means the latest stage reached, and the seller has not
+    # confirmed yet, so no later step may claim to be live.
+    placed_step = next((step for step in steps if step.step_key == "placed"), None)
+    if placed_step is not None and placed_step.state == "current":
+        placed_step.state = "completed"
 
     if status == "cancelled":
         steps.append(

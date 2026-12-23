@@ -31,6 +31,10 @@ export type ReturnFormLabels = {
   success: string;
   error: string;
   evidenceRequired: string;
+  /** Shown instead of the form while a return on this item is already open (#1602). */
+  openReturn: string;
+  /** Shown while the return preview request is in flight. */
+  loadingPreview: string;
 };
 
 type ReturnPreview = {
@@ -45,6 +49,7 @@ type ReturnPreview = {
   };
   lane2_eligible?: boolean;
   lane2_reason?: string | null;
+  open_return_status?: string | null;
 };
 
 type SubmitReturnResponse = {
@@ -86,6 +91,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | undefined>();
   const [evidenceError, setEvidenceError] = useState<string | undefined>();
+  const [previewLoading, setPreviewLoading] = useState(true);
 
   const apiClient = createApiClient({
     baseUrl: getApiBaseUrl(),
@@ -101,6 +107,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
         );
         if (!cancelled) {
           setPreview(lane1);
+          setPreviewLoading(false);
         }
         try {
           const lane2 = await apiClient.request<ReturnPreview>(
@@ -117,6 +124,10 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
       } catch {
         if (!cancelled) {
           setFormError(labels.error);
+        }
+      } finally {
+        if (!cancelled) {
+          setPreviewLoading(false);
         }
       }
     }
@@ -225,11 +236,22 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
     !submitted && preview?.within_window === true && evidencePaths.length >= 1 && !submitting;
 
   return (
-    <section className="space-y-6">
+    <section
+      aria-labelledby="return-form-heading"
+      className="w-full max-w-full space-y-6 overflow-x-clip"
+    >
       <div className="space-y-1">
-        <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
+        <h2 id="return-form-heading" className="font-display text-h2 text-display-ink">
+          {labels.title}
+        </h2>
         <p className="text-sm text-text-2">{labels.body}</p>
       </div>
+
+      {previewLoading ? (
+        <p className="text-sm text-text-2" role="status" aria-live="polite">
+          {labels.loadingPreview}
+        </p>
+      ) : null}
 
       <div className="space-y-2 rounded border border-border bg-surface p-4">
         <h3 className="font-display text-h3 text-display-ink">{labels.lane1Title}</h3>
@@ -274,7 +296,11 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
         <p className="text-xs text-text-2">{labels.lane2Unavailable}</p>
       )}
 
-      {submitted ? (
+      {preview?.open_return_status ? (
+        <p className="text-sm font-medium text-display-ink" role="status">
+          {labels.openReturn}
+        </p>
+      ) : submitted ? (
         <p className="text-sm font-medium text-display-ink" role="status">
           {labels.success}
         </p>

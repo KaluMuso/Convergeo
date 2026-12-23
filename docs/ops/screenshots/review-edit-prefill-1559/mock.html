@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=360, initial-scale=1" />
+    <title>Review edit mock</title>
+    <style>
+      :root,
+      [data-theme="light"] {
+        --bg: #f6f4ef;
+        --surface: #ffffff;
+        --border: #d9d4c8;
+        --display-ink: #1a1814;
+        --text-2: #5c574c;
+        --text-3: #8a8478;
+        --warning: #c48a00;
+      }
+      [data-theme="dark"] {
+        --bg: #12100e;
+        --surface: #1c1916;
+        --border: #3a3530;
+        --display-ink: #f4f0e8;
+        --text-2: #b8b2a6;
+        --text-3: #8a8478;
+        --warning: #e8b020;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        width: 360px;
+        font-family: system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--display-ink);
+        padding: 12px;
+      }
+      section {
+        border: 1px solid var(--border);
+        background: var(--surface);
+        border-radius: 4px;
+        padding: 16px;
+      }
+      h3 {
+        margin: 0 0 4px;
+        font-size: 1.125rem;
+      }
+      .muted {
+        color: var(--text-2);
+        font-size: 0.875rem;
+        margin: 0 0 12px;
+      }
+      label {
+        display: block;
+        font-size: 0.875rem;
+        font-weight: 600;
+        margin: 12px 0 6px;
+      }
+      .stars {
+        color: var(--warning);
+        font-size: 1.25rem;
+        letter-spacing: 2px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 96px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--display-ink);
+        border-radius: 4px;
+        padding: 8px 12px;
+        font-size: 0.875rem;
+        resize: vertical;
+      }
+      button {
+        margin-top: 12px;
+        width: 100%;
+        min-height: 44px;
+        border: none;
+        border-radius: 4px;
+        background: var(--display-ink);
+        color: var(--bg);
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <section>
+      <h3>Leave a review</h3>
+      <p class="muted">Tell us how it went</p>
+      <p class="muted">You can edit for 7 days</p>
+      <p style="font-size: 0.875rem; font-weight: 600">Power bank</p>
+      <label>Rating</label>
+      <div class="stars" aria-hidden="true">★★★★☆</div>
+      <label>Your review</label>
+      <textarea id="body" placeholder="Optional details"></textarea>
+      <button type="button">Submit review</button>
+    </section>
+    <script>
+      const params = new URLSearchParams(location.search);
+      document.documentElement.dataset.theme = params.get("theme") || "light";
+      const body = params.get("body") ?? "";
+      document.getElementById("body").value = body;
+    </script>
+  </body>
+</html>

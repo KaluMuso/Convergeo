@@ -2,7 +2,7 @@ const LUSAKA_TZ = "Africa/Lusaka";
 
 /** Intl has no bem/nya data; use Zambian English date/time formats. */
 function intlLocale(locale: string): string {
-  return locale === "fr" || locale === "zh" ? locale : "en-ZM";
+  return locale === "fr" || locale === "zh" || locale === "sw" ? locale : "en-ZM";
 }
 
 export function formatDate(date: Date, locale: string): string {
@@ -10,6 +10,19 @@ export function formatDate(date: Date, locale: string): string {
     year: "numeric",
     month: "short",
     day: "numeric",
+  }).format(date);
+}
+
+/** Calendar date on the Lusaka day boundary, e.g. "12 Dec 2026". */
+export function formatLusakaDate(date: Date, locale: string): string {
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+  return new Intl.DateTimeFormat(intlLocale(locale), {
+    timeZone: LUSAKA_TZ,
+    day: "numeric",
+    month: "short",
+    year: "numeric",
   }).format(date);
 }
 

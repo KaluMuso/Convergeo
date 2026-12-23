@@ -379,12 +379,25 @@ jobs:
           node --test scripts/ci/lighthouse-budget.test.mjs
           pnpm perf:lighthouse --config=lighthouserc.json
 
+      - name: Cache Playwright browsers
+        # CI-SPEED: skip the ~150MB chromium download on a cache hit.
+        id: pw_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('e2e/package.json') }}
+
       - name: Install a11y smoke deps (standalone e2e package)
         if: ${{ !cancelled() && steps.cart_local_stack.outcome == 'success' && steps.cart_head_build.outcome == 'success' }}
         working-directory: e2e
         run: |
           npm install --no-package-lock
-          npx playwright install --with-deps chromium
+          # The runner image ships a packages.microsoft.com apt source whose
+          # signing is currently rejected (403 / "no longer signed"), which makes
+          # the apt-get update inside --with-deps exit 100. Chromium's system
+          # libraries all come from the Ubuntu archive, so drop only that source.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          npx playwright install --with-deps chromium  # no-op download on a cache hit
 
       - name: Verify 360px and 390px accessibility smoke coverage (no browser)
         env:

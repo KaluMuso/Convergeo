@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   EVENT_TICKET_PICKER_ID,
@@ -7,9 +7,12 @@ import {
   type EventStickyCtaProps,
 } from "./event-sticky-cta";
 export function EventPageSticky(props: Omit<EventStickyCtaProps, "observeRef">) {
-  const observeRef = useRef<HTMLElement | null>(null);
+  // A new ref object once the picker is found: the bar's effect runs before this
+  // one, so filling a stable ref here would never start the observer.
+  const [picker, setPicker] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    observeRef.current = document.getElementById(EVENT_TICKET_PICKER_ID);
+    setPicker(document.getElementById(EVENT_TICKET_PICKER_ID));
   }, []);
+  const observeRef = useMemo(() => ({ current: picker }), [picker]);
   return <EventStickyCta {...props} observeRef={observeRef} />;
 }

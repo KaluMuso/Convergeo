@@ -146,6 +146,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "DELETE /cart/items/{listing_id}": CART_WRITE,
     "DELETE /merch/slots/{slot_id}": ADMIN_WRITE,
     # Admin-governed home feed + advertising (admin sub-router, un-prefixed keys).
+    "POST /admin/vendors/{vendor_id}/listing-pack": ADMIN_WRITE,
+    "POST /admin/vendors/{vendor_id}/listing-pack/preview": ADMIN_WRITE,
     "POST /home-feed/sections": ADMIN_WRITE,
     "PATCH /home-feed/sections/{section_id}": ADMIN_WRITE,
     "DELETE /home-feed/sections/{section_id}": ADMIN_WRITE,
@@ -199,11 +201,13 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /ai-assist/reset-text-kill": ADMIN_WRITE,
     "POST /ai-assist/suggestions/{suggestion_id}/decision": ADMIN_WRITE,
     "POST /vendor/ai-assist/suggest": SENSITIVE_WRITE,
+    "POST /vendor/ai-media/photo-listing": SENSITIVE_WRITE,
     "POST /vendor/ai-assist/suggestions/{suggestion_id}/decision": STANDARD_WRITE,
     "PATCH /config/commissions/{category_key}": ADMIN_WRITE,
     "PATCH /config/delivery-zones/{zone_key}": ADMIN_WRITE,
     "PATCH /config/flags/{flag}": ADMIN_WRITE,
     "PUT /config/busy-mode": ADMIN_WRITE,
+    "PUT /config/platform-tpin": ADMIN_WRITE,
     # Courier dispatch v1 (admin_dispatch.py). The handover-code endpoint is
     # SENSITIVE (brute-force surface) and additionally enforces a tighter
     # per-admin ceiling in-router plus a per-dispatch lockout in the service.
@@ -259,9 +263,13 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /account/event-team/accept": SENSITIVE_WRITE,
     "PUT /account/wishlist": STANDARD_WRITE,
     "POST /admin/ai-spend/reset-kill-switch": ADMIN_WRITE,
+    "POST /config/vendor-commission-overrides": SENSITIVE_WRITE,
+    "POST /config/vendor-commission-overrides/{override_id}/revoke": SENSITIVE_WRITE,
     "POST /admin/business/{buyer_id}/reject": ADMIN_WRITE,
     "POST /admin/business/{buyer_id}/verify": ADMIN_WRITE,
     "POST /admin/echo": ADMIN_WRITE,
+    "PUT /vendors/{vendor_id}/whatsapp-number": ADMIN_WRITE,
+    "DELETE /vendors/{vendor_id}/whatsapp-number": ADMIN_WRITE,
     "POST /admin/roles": ADMIN_WRITE,
     "PATCH /admin/roles/{key}": ADMIN_WRITE,
     "DELETE /admin/roles/{key}": ADMIN_WRITE,
@@ -354,6 +362,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /internal/intake/purge-messages": INTERNAL_CRON,
     "POST /internal/job-completion/auto-confirm": INTERNAL_CRON,
     "POST /internal/jobs/expire-tick": INTERNAL_CRON,
+    "POST /internal/jobs/expire-quotes-tick": INTERNAL_CRON,
     "POST /internal/n8n/abandoned-carts/tick": INTERNAL_CRON,
     "POST /internal/n8n/dispatch-stale/tick": INTERNAL_CRON,
     "POST /internal/logistics/sla-watch/tick": INTERNAL_CRON,
@@ -390,6 +399,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     # Product Q&A free text — SENSITIVE like comments.
     "POST /products/{slug}/questions": SENSITIVE_WRITE,
     "POST /questions/{question_id}/answers": SENSITIVE_WRITE,
+    "POST /questions/{question_id}/review": SENSITIVE_WRITE,
     "POST /qa/{kind}/{item_id}/flag": SENSITIVE_WRITE,
     # Admin flash deals + Q&A moderation (admin sub-router, un-prefixed keys).
     "POST /flash-deals": ADMIN_WRITE,

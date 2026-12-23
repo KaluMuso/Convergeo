@@ -213,6 +213,9 @@ describe("listing view telemetry", () => {
     expect(surfaceFromPath("/en/search")).toBe("plp");
     expect(surfaceFromPath("/v/acme")).toBe("storefront");
     expect(surfaceFromPath("/fr/p/iphone-15")).toBe("pdp");
+    expect(surfaceFromPath("/sw/p/iphone-15")).toBe("pdp");
+    expect(surfaceFromPath("/sw")).toBe("home");
+    expect(surfaceFromPath("/zh/search")).toBe("plp");
     expect(surfaceFromPath("/en/account")).toBe("unknown");
     expect(surfaceFromPath(null)).toBe("unknown");
   });

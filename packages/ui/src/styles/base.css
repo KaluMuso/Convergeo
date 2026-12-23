@@ -11,6 +11,8 @@
   --surface: #ffffff;
   --surface-elevated: #ffffff;
   --border: #e4e4e7;
+  /* Form-control edge: >=3:1 vs surface/bg (WCAG 1.4.11). --border stays decorative. */
+  --border-input: #85858e;
 
   /* ── Dark panels ── */
   --panel: #18181b;
@@ -35,6 +37,8 @@
   --success: #1e7a4c;
   --danger: #b3261e;
   --warning: #b7791f;
+  /* Text-safe warning (>=4.5:1 on its own 10% tint). --warning is for fills/borders only. */
+  --warning-ink: #7a4f0a;
   --info: #1d5e8c;
   --on-danger: #ffffff;
   --price: #18181b;
@@ -107,7 +111,7 @@
   --shadow-1: 0 1px 2px rgba(15, 42, 33, 0.06), 0 2px 8px rgba(15, 42, 33, 0.05);
   --shadow-2: 0 2px 4px rgba(15, 42, 33, 0.06), 0 8px 24px rgba(15, 42, 33, 0.1);
   --shadow-3: 0 4px 8px rgba(15, 42, 33, 0.06), 0 20px 48px rgba(15, 42, 33, 0.16);
-  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px rgba(24, 24, 27, 0.45);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px #18181b;
   --ds-tracking-display: -0.02em;
 
   /* ── Motion ── */
@@ -142,6 +146,8 @@
   --surface: #18181b;
   --surface-elevated: #27272a;
   --border: rgba(255, 255, 255, 0.1);
+  --border-input: #8a8a93;
+  --warning-ink: #f2c066;
   --text: #fafafa;
   --text-2: #a1a1aa;
   --text-3: #a1a1aa;
@@ -160,7 +166,7 @@
   --shadow-1: 0 1px 4px rgba(0, 0, 0, 0.3);
   --shadow-2: 0 4px 24px rgba(0, 0, 0, 0.4);
   --shadow-3: 0 12px 48px rgba(0, 0, 0, 0.55);
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgba(250, 250, 250, 0.35);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #fafafa;
 
   color-scheme: dark;
 }
@@ -185,7 +191,7 @@
   --panel-text: #f3f0e8;
   --panel-muted: #a9bfb4;
   --price: #15201b;
-  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px rgba(11, 93, 69, 0.55);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px #0b5d45;
 }
 
 [data-theme="dark"][data-accent="green"] {
@@ -206,7 +212,7 @@
   --price: #e4e8e5;
   --primary-btn-fg: #121614;
   --primary-btn-hover: #78d0ad;
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgba(95, 196, 156, 0.6);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #5fc49c;
 }
 
 [data-accent="blue"] {
@@ -220,7 +226,7 @@
   --panel-2: #1e3a8a;
   --panel-text: #eff6ff;
   --panel-muted: #93c5fd;
-  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px rgba(37, 99, 235, 0.45);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px #2563eb;
 }
 
 [data-theme="dark"][data-accent="blue"] {
@@ -234,7 +240,7 @@
   --panel-2: #1e3a8a;
   --primary-btn-fg: #0a0a0b;
   --primary-btn-hover: #93c5fd;
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgba(96, 165, 250, 0.45);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #60a5fa;
 }
 
 [data-accent="gold"] {
@@ -248,7 +254,7 @@
   --panel-2: #78350f;
   --panel-text: #fffbeb;
   --panel-muted: #fcd34d;
-  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px rgba(217, 119, 6, 0.45);
+  --focus-ring: 0 0 0 2px var(--surface), 0 0 0 4px #b45309;
 }
 
 [data-theme="dark"][data-accent="gold"] {
@@ -262,7 +268,7 @@
   --panel-2: #78350f;
   --primary-btn-fg: #0a0a0b;
   --primary-btn-hover: #fcd34d;
-  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px rgba(251, 191, 36, 0.45);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #fbbf24;
 }
 
 @media (min-width: 64rem) {
@@ -1212,6 +1218,22 @@
   color: var(--panel-text);
 }
 
+.v-hero__pause {
+  border: 0;
+  border-radius: var(--r-pill);
+  padding: var(--sp-1) var(--sp-3);
+  color: var(--panel-text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.v-hero__pause:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 /* Frosted overlay on hero photography (panel ink stays on --panel-text). */
 .v-hero__slide-scrim {
   position: absolute;
@@ -1232,6 +1254,25 @@
     );
 }
 
+@media (max-width: 23.99rem) {
+  .v-hero__slide-scrim {
+    background:
+      linear-gradient(
+        0deg,
+        color-mix(in srgb, var(--panel) 94%, transparent) 0%,
+        color-mix(in srgb, var(--panel) 72%, transparent) 42%,
+        color-mix(in srgb, var(--panel) 35%, transparent) 68%,
+        transparent 88%
+      ),
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--panel) 96%, transparent) 0%,
+        color-mix(in srgb, var(--panel) 68%, transparent) 55%,
+        transparent 92%
+      );
+  }
+}
+
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .v-hero__slide-scrim::after {
     content: "";
@@ -1243,6 +1284,12 @@
     backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
     mask-image: linear-gradient(to top, black 0%, transparent 100%);
     -webkit-mask-image: linear-gradient(to top, black 0%, transparent 100%);
+  }
+
+  @media (max-width: 23.99rem) {
+    .v-hero__slide-scrim::after {
+      height: 55%;
+    }
   }
 }
 
@@ -1456,8 +1503,103 @@
   }
 }
 
+/* ── Solid chrome (header, bottom bar, sidebars) ─────────────────────────────
+   King 11 Dec 2026: site chrome is solid black in light AND dark themes, no blur,
+   no translucency. Glass stays only for buttons floating over photos (.v-glass--card).
+   Re-points the neutral tokens inside the scope so nested links, inputs and icons
+   read correctly on black. --primary inverts to white (CTA fill) for contrast on black;
+   vendor-coloured main buttons are a follow-up via the onPanel Button variant (#1508). */
+.v-chrome {
+  /* Chrome palette: defined once here. Dark-theme values of the #1508 tokens are used for
+     --border-input and --warning-ink; --focus-ring repeats the dark-theme literal (ring colour
+     is a per-theme literal, not a token; the light ring would vanish on black). */
+  --chrome-bg: #000000;
+  --chrome-line: rgba(255, 255, 255, 0.16);
+  --chrome-ink: #fafafa;
+  --surface: var(--chrome-bg);
+  --surface-elevated: #18181b;
+  --bg: var(--chrome-bg);
+  --bg-2: #09090b;
+  --border: var(--chrome-line);
+  --border-input: #8a8a93;
+  --warning-ink: #f2c066;
+  --text: var(--chrome-ink);
+  --text-2: #d4d4d8;
+  --text-3: #a1a1aa;
+  --display-ink: var(--chrome-ink);
+  /* Price, discount and success inks were left at the page theme (dark ink on black, 1.2:1 / 3.9:1). */
+  --price: var(--chrome-ink);
+  --discount: #ef8a80;
+  --success: #3fb27f;
+  --primary: var(--chrome-ink);
+  --primary-deep: #e4e4e7;
+  --primary-tint: #52525b;
+  --accent: #d4d4d8;
+  --accent-deep: #f4f4f5;
+  --accent-tint: #27272a;
+  --primary-btn-fg: #000000;
+  --primary-btn-hover: #e4e4e7;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #fafafa;
+  /* theme.css resolves --shadow-focusRing at :root, so repoint it inside the scope too. */
+  --shadow-focusRing: var(--focus-ring);
+  background: var(--chrome-bg);
+  color: var(--chrome-ink);
+  border: 0 solid var(--chrome-line);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color-scheme: dark;
+}
+
+.v-chrome--top {
+  border-block-end-width: 1px;
+}
+
+.v-chrome--bottom {
+  border-block-start-width: 1px;
+}
+
+.v-chrome--side {
+  border-inline-end-width: 1px;
+}
+
+/* Mobile-only chrome: from lg up the block drops back to the page theme (sticky bars that
+   become static inline sections on desktop). Custom props are inherited from the parent. */
+@media (min-width: 64rem) {
+  .v-chrome--lg-off {
+    --surface: inherit;
+    --surface-elevated: inherit;
+    --bg: inherit;
+    --bg-2: inherit;
+    --border: inherit;
+    --border-input: inherit;
+    --warning-ink: inherit;
+    --text: inherit;
+    --text-2: inherit;
+    --text-3: inherit;
+    --display-ink: inherit;
+    --price: inherit;
+    --discount: inherit;
+    --success: inherit;
+    --primary: inherit;
+    --primary-deep: inherit;
+    --primary-tint: inherit;
+    --accent: inherit;
+    --accent-deep: inherit;
+    --accent-tint: inherit;
+    --primary-btn-fg: inherit;
+    --primary-btn-hover: inherit;
+    --focus-ring: inherit;
+    --shadow-focusRing: inherit;
+    background: transparent;
+    color: inherit;
+    border-width: 0;
+    color-scheme: inherit;
+  }
+}
+
 /* ── Mobile bottom nav (bottom-nav.tsx) — native-feeling tab bar ─────────── */
-/* Surface comes from .v-glass .v-glass--bar (glassClass("bar-bottom")). */
+/* Surface comes from solid chrome (.v-chrome, chromeClass("bottom")). */
 .v-bottom-nav {
   isolation: isolate;
 }
@@ -1471,6 +1613,18 @@
 
 .v-bottom-nav [aria-current="page"] > .v-bottom-nav__icon {
   background: var(--primary-tint);
+}
+
+/* Active tab on solid chrome: 2px top indicator in the chrome ink (>= 3:1 on black),
+   so state never rests on the pill tint alone. */
+.v-bottom-nav.v-chrome [aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 25%;
+  top: 0;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--chrome-ink);
 }
 
 .v-bottom-nav [aria-current="page"] {
@@ -1544,4 +1698,32 @@ img[data-broken="true"] {
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Button variant for dark panels: inverted fill, panel-coloured text, panel-aware focus ring. */
+.v-btn-on-panel {
+  background: var(--panel-text);
+  color: var(--panel);
+}
+.v-btn-on-panel:hover:not([aria-disabled="true"]):not(:disabled) {
+  background: var(--panel-muted);
+}
+.v-btn-on-panel:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--panel-text);
+}
+.v-btn-on-panel:disabled,
+.v-btn-on-panel[aria-disabled="true"] {
+  background: var(--panel-muted);
+  color: var(--panel);
+}
+
+/* Shared Button while loading: stays focusable (aria-disabled) but must look inert.
+   Mirrors the `disabled:` look; plain CSS because packages/ui utilities are not
+   scanned by the apps' Tailwind builds. */
+button[aria-busy="true"] {
+  opacity: 0.7;
+  cursor: progress;
+  transform: none;
 }
