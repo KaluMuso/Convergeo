@@ -29,7 +29,7 @@ class FakeConnection:
             return [
                 {
                     "id": "row-1",
-                    "dedupe_key": "order_confirmed:ord-1:whatsapp",
+                    "dedupe_key_hash": "1a2b3c4d",
                     "channel": "whatsapp",
                     "template": "order_confirmed",
                     "status": "sent",
@@ -117,6 +117,21 @@ class StagingWhatsAppOutboxTests(TestCase):
             with self.subTest(sql=sql):
                 with self.assertRaises(mod.StagingWhatsAppOutboxError):
                     mod.assert_select_only(sql)
+
+    def test_outbox_query_never_selects_the_raw_dedupe_key(self) -> None:
+        """Chat-reply dedupe keys embed the full wamid (which encodes the recipient number)."""
+        self.assertIn("left(md5(dedupe_key), 8) as dedupe_key_hash", mod.OUTBOX_SQL)
+        self.assertNotRegex(mod.OUTBOX_SQL, r"(?m)^\s*dedupe_key,")
+        wamid = "wamid.HBgMMjYwOTcxMjM0NTY3"
+        report = mod.render_report(
+            masked_phone="+260XXXXX4567",
+            project_ref=mod.STAGING_SUPABASE_PROJECT_REF,
+            outbox_rows=[{"template": "t", "status": "sent", "attempts": 1,
+                          "dedupe_key_hash": "1a2b3c4d", "dedupe_key": f"chat:{wamid}"}],
+            inbound_rows=[],
+        )
+        self.assertNotIn(wamid, report)
+        self.assertIn("dedupe_key_hash=1a2b3c4d", report)
 
     def test_inbound_query_never_selects_the_full_message_id(self) -> None:
         """A WhatsApp message id encodes the recipient's number, so only a 6-char tail is read."""
@@ -226,7 +241,7 @@ class SafeErrorReasonTests(TestCase):
                 "status": "failed",
                 "attempts": 1,
                 "error_reason": raw,
-                "dedupe_key": "k",
+                "dedupe_key_hash": "k",
                 "created_at": None,
                 "updated_at": None,
             }

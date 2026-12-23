@@ -1,6 +1,6 @@
 # Staging WhatsApp test checklist (Batch N)
 
-Manual operator runbook for proving Meta Cloud API outbound + inbound on the **staging plane only**. No production credentials in git, Slack, or agent logs — King sets values on the OCI host.
+Manual operator runbook for proving Meta Cloud API outbound + inbound on the **staging plane only**. No production credentials in git, Slack, or agent logs — King sets values on the staging host (the Hetzner box).
 
 **Scope:** docs + `scripts/ops/staging_whatsapp_outbox.py` (read-only). Does not merge app logic, migrations, or secrets.
 
@@ -27,7 +27,7 @@ Business WhatsApp number used for inbound callback tests (message _to_ the platf
 
 ## 1. Staging API env (names only)
 
-Edit **`~/vergeo5-api-staging.env`** on the OCI host (see `infra/staging/.env.staging.example`). Set **names only** below — never paste token values into tickets, PRs, or chat.
+Edit **`~/vergeo5-api-staging.env`** on the staging host (see `infra/staging/.env.staging.example`). Set **names only** below — never paste token values into tickets, PRs, or chat.
 
 | Variable                        | Purpose                                                                                                             |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -71,7 +71,7 @@ Merged guard ([#1547](https://github.com/KaluMuso/Convergeo/pull/1547)): when `E
 
 ## 3. Restart staging API + health
 
-From the repo on the OCI host (or with `redeploy-api-staging.sh` copied):
+From the repo on the staging host (or with `redeploy-api-staging.sh` copied):
 
 ```bash
 # Replace <git-sha> with the staging image you intend to exercise (full 40-char SHA).
@@ -97,7 +97,7 @@ curl -fsS https://api.staging.vergeo5.com/fingerprint
 
 ## 4. Outbound order walkthrough (King's number)
 
-1. On **staging customer** (Preview or `customer.staging.vergeo5.com` when wired), place a **COD or sandbox MoMo** test order using King's profile/checkout phone (his test phone) (use synthetic staging catalog — `scripts/seed_staging.py` personas if needed).
+1. On **staging customer** (Preview or `customer.staging.vergeo5.com` when wired), place a **COD or sandbox Mobile Money** test order using King's profile/checkout phone (his test phone) (use synthetic staging catalog — `scripts/seed_staging.py` personas if needed).
 2. In **staging vendor**, confirm/accept the order so the customer lifecycle notification fires.
 3. On King's WhatsApp, expect:
    - **Vendor leg:** utility template **`vendor_new_order`** (maps from internal `order_placed`).
@@ -125,7 +125,7 @@ Confirm recent `notification_outbox` rows show `channel=whatsapp`, templates `ve
 
 ## 5. Inbound test (temporary Meta webhook → staging)
 
-**Window:** Only while actively testing. **Must** complete §6 before Sunday's production deploy.
+**Window:** Only while actively testing. **Must** complete §6 before the next production deploy.
 
 1. Meta Developer / WhatsApp → Configuration → Webhook callback URL:  
    `https://api.staging.vergeo5.com/webhooks/whatsapp`  
@@ -144,13 +144,13 @@ Confirm recent `notification_outbox` rows show `channel=whatsapp`, templates `ve
 
 ---
 
-## 6. Restore production Meta callback (before Sunday deploy)
+## 6. Restore production Meta callback (before the next production deploy)
 
 In Meta WhatsApp Configuration, set the callback back to production:
 
 **`https://api.vergeo5.com/webhooks/whatsapp`**
 
-Re-run the GET verify challenge if Meta prompts. Do **not** leave staging pointed at production traffic over the weekend deploy.
+Re-run the GET verify challenge if Meta prompts. Do **not** leave staging pointed at production traffic through a production deploy.
 
 | Step                                                                                            | Pass |
 | ----------------------------------------------------------------------------------------------- | ---- |

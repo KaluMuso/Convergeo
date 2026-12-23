@@ -7,8 +7,9 @@ Usage (needs staging session pooler DSN — never production):
     STAGING_SUPABASE_DB_URL='<session-pooler-dsn>' \\
     uv run --project services/api python3 scripts/ops/staging_whatsapp_outbox.py '<the test phone number>'
 
-Prints masked phone numbers and only the last 6 characters of a WhatsApp message id (the full
-id encodes the recipient's number, so it never leaves the database). SELECT-only; refuses
+Prints masked phone numbers and only the last 6 characters of a WhatsApp message id and a short hash of
+the outbox dedupe key (chat-reply keys contain the full message id, which encodes the
+recipient's number, so neither ever leaves the database). SELECT-only; refuses
 production refs.
 """
 
@@ -82,7 +83,7 @@ def safe_error_reason(value: object) -> str | None:
 OUTBOX_SQL = """
 select
   id::text,
-  dedupe_key,
+  left(md5(dedupe_key), 8) as dedupe_key_hash,
   channel,
   template,
   status,
@@ -287,7 +288,7 @@ def render_report(
             f"template={row.get('template')!s} status={row.get('status')!s} "
             f"attempts={row.get('attempts')!s} "
             f"error_reason={safe_error_reason(row.get('error_reason'))!r} "
-            f"dedupe_key={row.get('dedupe_key')!s} "
+            f"dedupe_key_hash={row.get('dedupe_key_hash')!s} "
             f"created_at={_format_ts(row.get('created_at'))} "
             f"updated_at={_format_ts(row.get('updated_at'))}"
         )
