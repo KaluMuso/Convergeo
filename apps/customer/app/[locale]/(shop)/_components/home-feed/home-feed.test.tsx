@@ -253,7 +253,33 @@ describe("HomeFeed infinite loading", () => {
       expect(screen.getByRole("heading", { name: "Trending" })).toBeInTheDocument(),
     );
     expect(fetchFeedPage).toHaveBeenCalledWith("v1.4", "en", null);
-    expect(screen.getByTestId("home-feed-end")).toHaveTextContent(labels.end);
+    // Two products in total: too few for an "all caught up" claim.
+    expect(screen.queryByTestId("home-feed-end")).not.toBeInTheDocument();
+  });
+
+  it("shows the end state once at least 8 products were shown", async () => {
+    const many = Array.from({ length: 4 }, (_, i) => ({ ...listing, id: `l-${i}` }));
+    fetchFeedPage.mockResolvedValueOnce({
+      sections: [
+        section({
+          id: "s2",
+          key: "trending_now",
+          title: "Trending",
+          listings: many.map((item) => ({ ...item, id: `t-${item.id}` })),
+        }),
+      ],
+      carousel: [],
+      next_cursor: null,
+    });
+    render(
+      <HomeFeed
+        page={{ sections: [section({ listings: many })], carousel: [], next_cursor: "v1.4" }}
+        locale="en"
+        labels={labels}
+      />,
+    );
+    await act(async () => FakeObserver.instances.at(-1)?.trigger());
+    await waitFor(() => expect(screen.getByTestId("home-feed-end")).toHaveTextContent(labels.end));
   });
 
   it("offers retry after a failed page load", async () => {

@@ -134,7 +134,13 @@ describe("ProductCard", () => {
 
     await user.click(screen.getByTestId("product-card-quick-add"));
     await user.click(screen.getByTestId("product-card-wishlist"));
-    expect(screen.getByTestId("product-card-quick-add")).toHaveClass("v-card__reveal");
+    // Quick add sits beside the price, not on the photo (only the heart overlays it).
+    const row = screen.getByTestId("product-card-price-row");
+    expect(row).toContainElement(screen.getByTestId("product-card-quick-add"));
+    expect(row).toContainElement(screen.getByTestId("price-block"));
+    // Pinned to the bottom right so it lines up across a row.
+    expect(screen.getByTestId("product-card-quick-add")).toHaveClass("self-end", "col-start-2");
+    expect(screen.getByTestId("product-card-wishlist").parentElement).not.toBe(row);
     expect(onQuickAdd).toHaveBeenCalledTimes(1);
     expect(onWishlistToggle).toHaveBeenCalledTimes(1);
   });
@@ -146,6 +152,20 @@ describe("ProductCard", () => {
     expect(button).toHaveClass("h-11", "w-11", "rounded-full");
     expect(button).toHaveTextContent("");
     expect(button.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("gives a very long price the full width and moves the plus onto the seller line", () => {
+    render(
+      <ProductCard {...baseProps} ngwee={123456789} oldNgwee={223456789} onQuickAdd={vi.fn()} />,
+    );
+    expect(screen.getByTestId("product-card-price-row")).toHaveAttribute("data-stacked", "true");
+    expect(screen.getByTestId("price-block")).toHaveClass("min-w-0", "flex-wrap", "col-span-2");
+    expect(screen.getByTestId("product-card-quick-add")).toHaveClass("h-11", "w-11", "row-start-2");
+  });
+
+  it("keeps ordinary prices on one row with the plus", () => {
+    render(<ProductCard {...baseProps} ngwee={12500} oldNgwee={15900} onQuickAdd={vi.fn()} />);
+    expect(screen.getByTestId("product-card-price-row")).not.toHaveAttribute("data-stacked");
   });
 
   it("announces wishlist status changes via a polite live region", () => {
