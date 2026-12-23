@@ -4,9 +4,11 @@ type PitchTranslator = {
 
 type PayoutPromiseProps = {
   t: PitchTranslator;
+  /** `pay_at_door` reading. Anything but `true` hides the cash-on-delivery claim. */
+  payAtDoor?: boolean;
 };
 
-export function PayoutPromise({ t }: PayoutPromiseProps) {
+export function PayoutPromise({ t, payAtDoor = false }: PayoutPromiseProps) {
   return (
     <section
       aria-labelledby="payout-heading"
@@ -16,7 +18,9 @@ export function PayoutPromise({ t }: PayoutPromiseProps) {
         <h2 id="payout-heading" className="font-display text-h2">
           {t("payout.heading")}
         </h2>
-        <p className="text-h3 font-semibold">{t("payout.promise")}</p>
+        <p className="text-h3 font-semibold">
+          {t(payAtDoor ? "payout.promise" : "payout.promiseNoCash")}
+        </p>
         <p className="text-body leading-relaxed text-surface/90">{t("payout.body")}</p>
       </div>
     </section>

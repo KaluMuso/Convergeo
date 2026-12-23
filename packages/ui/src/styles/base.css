@@ -1527,6 +1527,10 @@
   --text-2: #d4d4d8;
   --text-3: #a1a1aa;
   --display-ink: var(--chrome-ink);
+  /* Price, discount and success inks were left at the page theme (dark ink on black, 1.2:1 / 3.9:1). */
+  --price: var(--chrome-ink);
+  --discount: #ef8a80;
+  --success: #3fb27f;
   --primary: var(--chrome-ink);
   --primary-deep: #e4e4e7;
   --primary-tint: #52525b;
@@ -1574,6 +1578,9 @@
     --text-2: inherit;
     --text-3: inherit;
     --display-ink: inherit;
+    --price: inherit;
+    --discount: inherit;
+    --success: inherit;
     --primary: inherit;
     --primary-deep: inherit;
     --primary-tint: inherit;

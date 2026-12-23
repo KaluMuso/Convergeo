@@ -42,7 +42,7 @@
       "orders": {
         "heading": "Commandes et livraison",
         "body": "Lorsque vous passez une commande, vous concluez un contrat avec le vendeur. Les options de livraison (expédition à Lusaka, retrait auprès des vendeurs participants, ou fret par transporteur) dépendent de l'annonce. Suivez le statut de votre commande dans votre compte.",
-        "codNote": "Le paiement à la livraison peut être proposé pour les commandes éligibles jusqu'à K500."
+        "codNote": "Paiement à la livraison pour les commandes jusqu'à K500, livraison comprise."
       },
       "tax": {
         "heading": "Régime fiscal",
