@@ -43,7 +43,9 @@ def _rows(response: Any) -> list[dict[str, Any]]:
 def _orders(client: Any, vendor_id: str) -> list[dict[str, Any]]:
     response = (
         client.table("orders")
-        .select("id, status, fulfilment, delivery_fee_ngwee, order_items(qty, unit_price_ngwee)")
+        .select(
+            "id, status, fulfilment, delivery_fee_ngwee, order_items(qty, unit_price_ngwee)"
+        )
         .eq("vendor_id", vendor_id)
         .in_("status", list(_OPEN_STATUSES))
         .order("created_at")

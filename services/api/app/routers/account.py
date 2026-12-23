@@ -11,7 +11,7 @@ from app.errors import AppError
 from app.services.pilot_hide import WISHLIST_FLAG, require_pilot_hide
 from app.services.profile_consent import update_profile_if_unchanged
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 from supabase import Client
 
 
@@ -109,7 +109,7 @@ class PreferencesPatchRequest(BaseModel):
     whatsapp: bool | None = None
     sms: bool | None = None
     email: bool | None = None
-    marketing_email: bool | None = None
+    marketing_email: StrictBool | None = None
 
 
 class OnboardingCompleteRequest(BaseModel):

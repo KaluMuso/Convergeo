@@ -55,4 +55,6 @@ def fold_listed_products[T: _Hit](hits: list[T], listing_products: Mapping[str, 
         for hit in hits
         if hit.entity_kind == "listing" and hit.entity_id in listing_products
     }
-    return [hit for hit in hits if not (hit.entity_kind == "product" and hit.entity_id in covered)]
+    return [
+        hit for hit in hits if not (hit.entity_kind == "product" and hit.entity_id in covered)
+    ]

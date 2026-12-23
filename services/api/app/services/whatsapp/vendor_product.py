@@ -89,7 +89,9 @@ def _shop_category(client: Any, vendor_id: str) -> str | None:
 
 def _draft_exists(client: Any, listing_id: str) -> bool:
     return bool(
-        _rows(client.table("vendor_listings").select("id").eq("id", listing_id).limit(1).execute())
+        _rows(
+            client.table("vendor_listings").select("id").eq("id", listing_id).limit(1).execute()
+        )
     )
 
 

@@ -768,3 +768,11 @@ def test_offers_consent_helper_is_strict() -> None:
     assert offers_email_consented({"marketing_email": True}) is True
     for prefs in ({}, {"email": True}, {"marketing_email": None}, {"marketing_email": "yes"}):
         assert offers_email_consented(prefs) is False
+
+
+@pytest.mark.parametrize("value", ["yes", "on", 1, "true"])
+def test_offers_setting_rejects_non_boolean_values(account_client: TestClient, value: Any) -> None:
+    response = account_client.patch(
+        "/account/preferences", headers=auth_header(TOKEN_B), json={"marketing_email": value}
+    )
+    assert response.status_code == 422
