@@ -289,7 +289,16 @@
         "details": "Ifintu fyakulondolola",
         "measurements": "Ukulinga",
         "materials": "Ubwali & ukusunga"
-      }
+      },
+      "keys": {
+        "warranty": "⚠ Warranty",
+        "wattage": "⚠ Wattage",
+        "capacity": "⚠ Capacity",
+        "model": "⚠ Model",
+        "installation_available": "⚠ Installation available"
+      },
+      "installationYes": "⚠ Yes",
+      "installationNo": "⚠ No"
     },
     "tabs": {
       "ariaLabel": "Ifya product",
@@ -494,7 +503,10 @@
       "removeChip": "Futeni filter {filter}",
       "priceRange": "K{min} – K{max}",
       "minPriceOnly": "Ukufuma K{min}",
-      "maxPriceOnly": "Mpaka K{max}"
+      "maxPriceOnly": "Mpaka K{max}",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand: {brand}"
     },
     "loadMore": "Leteni fimbi",
     "loading": "Ilekete…",
@@ -507,7 +519,11 @@
     "facets": {
       "conditionUsed": "Yakale",
       "openFilters": "Ama-filters",
-      "filtersActive": "Ama-filters (yakonka)"
+      "filtersActive": "Ama-filters (yakonka)",
+      "installationAvailable": "⚠ Installation",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand"
     },
     "backToTop": "Bwelele pamo",
     "sort": {
