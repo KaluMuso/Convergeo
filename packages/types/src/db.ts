@@ -6705,6 +6705,8 @@ export type Database = {
           address_id: string | null
           checkout_group_id: string
           cod: boolean
+          cod_phone_confirmed_at: string | null
+          cod_phone_confirmed_by: string | null
           commission_snapshot: Json
           coupon_discount_ngwee: number
           coupon_funder: string | null
@@ -6738,6 +6740,8 @@ export type Database = {
           address_id?: string | null
           checkout_group_id: string
           cod?: boolean
+          cod_phone_confirmed_at?: string | null
+          cod_phone_confirmed_by?: string | null
           commission_snapshot?: Json
           coupon_discount_ngwee?: number
           coupon_funder?: string | null
@@ -6771,6 +6775,8 @@ export type Database = {
           address_id?: string | null
           checkout_group_id?: string
           cod?: boolean
+          cod_phone_confirmed_at?: string | null
+          cod_phone_confirmed_by?: string | null
           commission_snapshot?: Json
           coupon_discount_ngwee?: number
           coupon_funder?: string | null

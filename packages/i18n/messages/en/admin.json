@@ -1281,6 +1281,18 @@
       "missing": "—"
     },
     "openDispatchBoard": "Courier dispatch board",
+    "codPhoneConfirm": {
+      "title": "COD phone confirmation",
+      "pending": "Call the customer to confirm this cash-on-delivery order before you dispatch.",
+      "confirmed": "Confirmed by phone {at}",
+      "confirmButton": "Confirmed by phone",
+      "confirming": "Saving…",
+      "success": "Phone confirmation recorded.",
+      "failure": "Could not save phone confirmation.",
+      "permissionDenied": "You do not have permission to record phone confirmation.",
+      "requiredForDispatch": "Confirm this COD order by phone before dispatch.",
+      "notApplicable": "Not a cash-on-delivery order."
+    },
     "delivery": {
       "title": "Delivery and cash",
       "titlePickup": "Pickup and cash",
@@ -2309,7 +2321,8 @@
       "cashCap": "This courier already holds too much cash. Record their remittance first.",
       "attemptsExhausted": "Two attempts failed. Return the parcel to the shop.",
       "returnNotAllowed": "A return is only possible after a failed delivery.",
-      "vendorSelfDelivery": "The shop delivers this order itself."
+      "vendorSelfDelivery": "The shop delivers this order itself.",
+      "codPhoneConfirmRequired": "Confirm this COD order by phone on the order detail page before dispatch."
     },
     "couriers": {
       "title": "Couriers",

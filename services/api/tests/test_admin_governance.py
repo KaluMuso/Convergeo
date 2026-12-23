@@ -476,6 +476,7 @@ def test_courier_dispatch_requires_consent(monkeypatch: pytest.MonkeyPatch) -> N
         "status": "confirmed",
         "fulfilment": "delivery",
         "cod": True,
+        "cod_phone_confirmed_at": "2026-12-22T00:00:00+00:00",
         "paid": False,
         "delivery_consent": False,
         "cod_amount_ngwee": 0,

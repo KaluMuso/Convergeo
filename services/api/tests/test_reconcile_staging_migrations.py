@@ -233,6 +233,7 @@ PENDING_REPAIR_VERSIONS = {
     # Inbound WhatsApp messages / admin support inbox (additive, documented down).
     "20261222170000",
     "20261222172000",
+    "20261222173000",
 }
 
 

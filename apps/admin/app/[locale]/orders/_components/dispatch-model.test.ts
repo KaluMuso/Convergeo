@@ -26,6 +26,7 @@ describe("dispatch-model (D16 manual dispatch)", () => {
         courierOther: "Local rider",
         trackingNote: "Plate ABC",
         confirmedManual: false,
+        codPhoneConfirmed: true,
       }),
     ).toBe(false);
 
@@ -35,6 +36,7 @@ describe("dispatch-model (D16 manual dispatch)", () => {
         courierOther: "Local rider",
         trackingNote: "Plate ABC",
         confirmedManual: true,
+        codPhoneConfirmed: true,
       }),
     ).toBe(true);
 
@@ -44,6 +46,7 @@ describe("dispatch-model (D16 manual dispatch)", () => {
         courierOther: "",
         trackingNote: "Plate ABC",
         confirmedManual: true,
+        codPhoneConfirmed: true,
       }),
     ).toBe(true);
 
@@ -53,6 +56,19 @@ describe("dispatch-model (D16 manual dispatch)", () => {
         courierOther: "  ",
         trackingNote: "Plate ABC",
         confirmedManual: true,
+        codPhoneConfirmed: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("blocks dispatch when COD phone is not confirmed", () => {
+    expect(
+      isDispatchFormReady({
+        courier: "yango",
+        courierOther: "",
+        trackingNote: "Plate ABC",
+        confirmedManual: true,
+        codPhoneConfirmed: false,
       }),
     ).toBe(false);
   });

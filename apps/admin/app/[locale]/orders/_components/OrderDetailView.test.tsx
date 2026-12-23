@@ -13,9 +13,12 @@ const request = vi.fn();
 
 vi.mock("next-intl", () => {
   const detail = (key: string, values?: Record<string, unknown>) =>
-    values ? `admin.orders.detail.${key}:${JSON.stringify(values)}` : `admin.orders.detail.${key}`;
+    values
+      ? `admin.orders.detail.${key}:${JSON.stringify(values)}`
+      : `admin.orders.detail.${key}`;
   const funding = (key: string) => `services.funding.${key}`;
   return {
+    useFormatter: () => ({ dateTime: (value: Date) => value.toISOString() }),
     useTranslations: (ns?: string) => {
       if (ns === "services.funding") return funding;
       return detail;
@@ -37,7 +40,9 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-vi.mock("../../../../lib/payout-posture", () => ({ payoutsEnabled: () => false }));
+vi.mock("../../../../lib/payout-posture", () => ({
+  payoutsEnabled: () => false,
+}));
 vi.mock("../../../../lib/roles-api", () => ({
   useAdminPermissions: () => ({ unrestricted: false, permissions: [] }),
 }));
@@ -57,6 +62,8 @@ const order: OrderDetail = {
   status: "paid",
   fulfilment: "delivery",
   cod: false,
+  cod_phone_confirmed_at: null,
+  cod_phone_confirmed_by: null,
   delivery_fee_ngwee: 1500,
   checkout_group_id: "cg-1",
   vendor_id: "v1",
@@ -113,8 +120,12 @@ describe("OrderDetailView", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(document.body.querySelector("[data-testid='order-detail-view']")).toBeTruthy();
-    const back = document.body.querySelector('a[href="/en/orders"]') as HTMLAnchorElement;
+    expect(
+      document.body.querySelector("[data-testid='order-detail-view']"),
+    ).toBeTruthy();
+    const back = document.body.querySelector(
+      'a[href="/en/orders"]',
+    ) as HTMLAnchorElement;
     expect(back?.className).toContain("min-h-11");
     expect(document.body.textContent).toContain("ord-abc");
   });
@@ -127,6 +138,8 @@ describe("OrderDetailView", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(document.body.querySelector("[data-testid='admin-load-error']")).toBeTruthy();
+    expect(
+      document.body.querySelector("[data-testid='admin-load-error']"),
+    ).toBeTruthy();
   });
 });
