@@ -134,7 +134,11 @@ describe("ProductCard", () => {
 
     await user.click(screen.getByTestId("product-card-quick-add"));
     await user.click(screen.getByTestId("product-card-wishlist"));
-    expect(screen.getByTestId("product-card-quick-add")).toHaveClass("v-card__reveal");
+    // Quick add sits beside the price, not on the photo (only the heart overlays it).
+    const row = screen.getByTestId("product-card-price-row");
+    expect(row).toContainElement(screen.getByTestId("product-card-quick-add"));
+    expect(row).toContainElement(screen.getByTestId("price-block"));
+    expect(screen.getByTestId("product-card-wishlist").parentElement).not.toBe(row);
     expect(onQuickAdd).toHaveBeenCalledTimes(1);
     expect(onWishlistToggle).toHaveBeenCalledTimes(1);
   });
@@ -146,6 +150,14 @@ describe("ProductCard", () => {
     expect(button).toHaveClass("h-11", "w-11", "rounded-full");
     expect(button).toHaveTextContent("");
     expect(button.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("keeps long prices and was-prices in their own shrinkable column next to the plus", () => {
+    render(
+      <ProductCard {...baseProps} ngwee={123456789} oldNgwee={223456789} onQuickAdd={vi.fn()} />,
+    );
+    expect(screen.getByTestId("price-block")).toHaveClass("min-w-0", "flex-1", "flex-wrap");
+    expect(screen.getByTestId("product-card-quick-add")).toHaveClass("shrink-0", "h-11", "w-11");
   });
 
   it("announces wishlist status changes via a polite live region", () => {

@@ -95,6 +95,8 @@ async function intersect() {
   });
 }
 
+const SEVEN_SEEN = Array.from({ length: 7 }, (_, i) => `ssr-${i + 1}`);
+
 function mount(fetcher: StreamFetcher, props: { cursor?: string | null; seen?: string[] } = {}) {
   return render(
     <HomeStreamClient
@@ -187,7 +189,7 @@ describe("HomeStreamClient", () => {
 
   it("shows the end-of-feed message and no Load more once the cursor is exhausted", async () => {
     const fetcher = vi.fn<StreamFetcher>().mockResolvedValue(page(["z"], null));
-    mount(fetcher);
+    mount(fetcher, { seen: SEVEN_SEEN });
     await intersect();
     expect(await screen.findByText("Title z")).toBeInTheDocument();
     expect(screen.getByTestId("home-stream-end-of-results")).toHaveTextContent(
@@ -196,9 +198,22 @@ describe("HomeStreamClient", () => {
     expect(screen.queryByTestId("home-stream-load-more")).toBeNull();
   });
 
+  it("hides the end message when fewer than 8 products were shown in total", async () => {
+    const fetcher = vi.fn<StreamFetcher>().mockResolvedValue(page(["z"], null));
+    mount(fetcher, { seen: SEVEN_SEEN.slice(0, 6) });
+    await intersect();
+    expect(await screen.findByText("Title z")).toBeInTheDocument();
+    expect(screen.queryByTestId("home-stream-end-of-results")).toBeNull();
+  });
+
   it("is already at the end when the server batch had no next cursor", () => {
-    mount(vi.fn<StreamFetcher>(), { cursor: null });
+    mount(vi.fn<StreamFetcher>(), { cursor: null, seen: [...SEVEN_SEEN, "ssr-8"] });
     expect(screen.getByTestId("home-stream-end-of-results")).toBeInTheDocument();
+  });
+
+  it("does not claim the end of a feed with fewer than 8 products", () => {
+    mount(vi.fn<StreamFetcher>(), { cursor: null, seen: ["ssr-1", "ssr-2"] });
+    expect(screen.queryByTestId("home-stream-end-of-results")).toBeNull();
     expect(screen.queryByTestId("home-stream-load-more")).toBeNull();
   });
 

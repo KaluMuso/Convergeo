@@ -3,7 +3,12 @@
 import { Skeleton } from "@vergeo/ui/src/skeleton";
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 
-import { restrictFeedSections, type FeedLabels, type FeedSection } from "./feed-types";
+import {
+  MIN_PRODUCTS_FOR_END,
+  restrictFeedSections,
+  type FeedLabels,
+  type FeedSection,
+} from "./feed-types";
 
 /**
  * Infinite-scroll trigger for the home feed. Deliberately tiny: the renderer +
@@ -34,6 +39,7 @@ export function HomeFeedLoader({
   hideEnd = false,
   availability = { services: true, events: true },
   forYouIds = NO_IDS,
+  initialProductCount = 0,
 }: {
   initialCursor: string | null;
   locale: string;
@@ -43,6 +49,8 @@ export function HomeFeedLoader({
   availability?: { services: boolean; events: boolean };
   /** Product ids in the "For you" rail of the first page (so a later "Trending now" can be hidden). */
   forYouIds?: readonly string[];
+  /** Products already on the page from the first feed page (the end message needs a real feed). */
+  initialProductCount?: number;
 }) {
   const [cursor, setCursor] = useState<string | null>(initialCursor);
   const [sections, setSections] = useState<FeedSection[]>([]);
@@ -108,6 +116,9 @@ export function HomeFeedLoader({
     return () => observer.disconnect();
   }, [loadNext, status]);
 
+  const productCount =
+    initialProductCount + sections.reduce((sum, section) => sum + section.listings.length, 0);
+
   return (
     <>
       {Pages && sections.length > 0 ? (
@@ -140,7 +151,7 @@ export function HomeFeedLoader({
             </button>
           </div>
         ) : null}
-        {status === "done" && !hideEnd ? (
+        {status === "done" && !hideEnd && productCount >= MIN_PRODUCTS_FOR_END ? (
           <p className="py-4 text-center text-sm text-muted" data-testid="home-feed-end">
             {labels.end}
           </p>

@@ -187,24 +187,6 @@ export function ProductCard({
             {wishlistStatusAnnouncement}
           </span>
         ) : null}
-        {onQuickAdd ? (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              onQuickAdd();
-            }}
-            aria-label={`${quickAddLabel}: ${title}`}
-            data-testid="product-card-quick-add"
-            className={cx(
-              "v-card__action v-card__action--primary v-card__reveal",
-              "absolute bottom-2 right-2 z-[1] inline-flex h-11 min-h-11 w-11 min-w-11 items-center justify-center rounded-full p-0 shadow-1",
-            )}
-          >
-            <IconPlus className="h-6 w-6" />
-          </button>
-        ) : null}
       </div>
       <div className="flex min-w-0 flex-col gap-0.5 p-[var(--card-pad,var(--sp-2))]">
         <h3 className={cx("v-card__title m-0 line-clamp-2", compact && "v-card__title--compact")}>
@@ -219,8 +201,41 @@ export function ProductCard({
             reviewCountLabel={reviewCountLabel}
           />
         ) : null}
-        {ngwee != null ? (
-          <PriceBlock ngwee={ngwee} oldNgwee={oldNgwee} savingsLabel={savingsLabel} />
+        {ngwee != null || onQuickAdd ? (
+          <div
+            className="flex min-w-0 items-end justify-between gap-1"
+            data-testid="product-card-price-row"
+          >
+            {ngwee != null ? (
+              <PriceBlock
+                ngwee={ngwee}
+                oldNgwee={oldNgwee}
+                savingsLabel={savingsLabel}
+                className="min-w-0 flex-1"
+              />
+            ) : (
+              <span className="flex-1" />
+            )}
+            {onQuickAdd ? (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  onQuickAdd();
+                }}
+                aria-label={`${quickAddLabel}: ${title}`}
+                data-testid="product-card-quick-add"
+                className={cx(
+                  "v-card__action v-card__action--primary",
+                  // 44px touch target; negative margins keep the price row from growing taller.
+                  "-my-2 inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full p-0 shadow-1",
+                )}
+              >
+                <IconPlus className="h-6 w-6" />
+              </button>
+            ) : null}
+          </div>
         ) : null}
         <div className="v-card__vendor m-0 min-w-0 truncate">{vendorLabel}</div>
         {meta ? <div className="text-xs text-text-2">{meta}</div> : null}
