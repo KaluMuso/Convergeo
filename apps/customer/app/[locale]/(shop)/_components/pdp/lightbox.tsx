@@ -190,8 +190,12 @@ export function Lightbox({
           applyZoom(MIN_ZOOM);
           return;
         case "Tab": {
-          const nodes = dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE);
-          if (!nodes || nodes.length === 0) {
+          const all = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
+          // Skip hidden controls (the desktop-only side panel on phones). Where nothing reports a
+          // layout box (jsdom), keep the full list.
+          const shown = all.filter((node) => node.getClientRects().length > 0);
+          const nodes = shown.length > 0 ? shown : all;
+          if (nodes.length === 0) {
             return;
           }
           const first = nodes[0];
@@ -338,11 +342,11 @@ export function Lightbox({
       aria-label={labels.dialog}
       data-testid="pdp-lightbox"
       onKeyDown={onKeyDown}
-      className="v-glass-scrim fixed inset-0 z-50 text-text"
+      className="v-glass-scrim fixed inset-0 z-[90] text-text"
     >
       <div
         data-testid="pdp-lightbox-panel"
-        className={`${glassClass("overlay")} absolute inset-2 flex flex-col overflow-hidden rounded-2xl sm:inset-4`}
+        className={`${glassClass("overlay")} absolute inset-0 flex flex-col overflow-hidden`}
       >
         <div className={`${chromeClass("top")} flex items-center justify-between gap-2 px-3 py-2`}>
           <div className="flex min-w-0 flex-col">

@@ -16,9 +16,7 @@ function database(overrides: Record<string, unknown> = {}) {
       status: "pending",
       total_ngwee: 52_500,
     },
-    orders: [
-      { id: ORDER, checkout_group_id: GROUP, customer_id: USER, cod: false },
-    ],
+    orders: [{ id: ORDER, checkout_group_id: GROUP, customer_id: USER, cod: false }],
     order_items: [
       {
         id: ITEM,
@@ -46,8 +44,7 @@ function database(overrides: Record<string, unknown> = {}) {
         return query;
       },
       maybeSingle: async () => result,
-      then: (resolve: (value: typeof result) => unknown) =>
-        Promise.resolve(result).then(resolve),
+      then: (resolve: (value: typeof result) => unknown) => Promise.resolve(result).then(resolve),
     };
     return query;
   });
@@ -64,23 +61,33 @@ describe("ticket checkout source contract", () => {
       qty: 2,
       totalNgwee: 52_500,
       status: "pending",
+      eventTitle: null,
+      startsAt: null,
     });
     expect(eq).toHaveBeenCalledWith("checkout_groups", "customer_id", USER);
     expect(eq).toHaveBeenCalledWith("orders", "checkout_group_id", GROUP);
     expect(eq).toHaveBeenCalledWith("order_items", "order_id", ORDER);
-    expect(eq).toHaveBeenCalledWith(
-      "order_item_tickets",
-      "order_item_id",
-      ITEM,
-    );
+    expect(eq).toHaveBeenCalledWith("order_item_tickets", "order_item_id", ITEM);
+  });
+
+  it("adds the event name and start when the buyer can read them", async () => {
+    const { db } = database({
+      event_instances: {
+        id: "instance-1",
+        event_id: "event-1",
+        starts_at: "2026-12-24T18:00:00+02:00",
+      },
+      events: { id: "event-1", title: "Pilot showcase" },
+    });
+    await expect(loadTicketOrder(db, GROUP, USER)).resolves.toMatchObject({
+      eventTitle: "Pilot showcase",
+      startsAt: "2026-12-24T18:00:00+02:00",
+    });
   });
 
   it.each([
     ["missing group", { checkout_groups: null }],
-    [
-      "completed group",
-      { checkout_groups: { status: "completed", total_ngwee: 52_500 } },
-    ],
+    ["completed group", { checkout_groups: { status: "completed", total_ngwee: 52_500 } }],
     ["free group", { checkout_groups: { status: "pending", total_ngwee: 0 } }],
     ["no order", { orders: [] }],
     [
@@ -93,10 +100,7 @@ describe("ticket checkout source contract", () => {
       },
     ],
     ["COD order", { orders: [{ id: ORDER, cod: true }] }],
-    [
-      "product line",
-      { order_items: [{ item_kind: "product", qty: 1, unit_price_ngwee: 10 }] },
-    ],
+    ["product line", { order_items: [{ item_kind: "product", qty: 1, unit_price_ngwee: 10 }] }],
     ["multiple lines", { order_items: [{ id: ITEM }, { id: "other" }] }],
     ["missing ticket detail", { order_item_tickets: null }],
     [
@@ -191,12 +195,10 @@ describe("ticket checkout source contract", () => {
         total_ngwee: 52_500,
       },
     });
-    await expect(loadTicketOrder(db, GROUP, USER, true)).resolves.toMatchObject(
-      {
-        groupId: GROUP,
-        orderId: ORDER,
-        status: "completed",
-      },
-    );
+    await expect(loadTicketOrder(db, GROUP, USER, true)).resolves.toMatchObject({
+      groupId: GROUP,
+      orderId: ORDER,
+      status: "completed",
+    });
   });
 });

@@ -23,6 +23,8 @@ import { canApprove, canReject, canTakeDown, decisionErrorKey } from "./clip-rev
  * place in the product where an unpublished clip is watchable, and it stops
  * being watchable when the links expire.
  */
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
+
 export function ClipDecisionPanel({ clipId, locale }: { clipId: string; locale: string }) {
   const t = useTranslations("admin.clips.detail");
   const tActions = useTranslations("admin.clips.actions");
@@ -84,6 +86,14 @@ export function ClipDecisionPanel({ clipId, locale }: { clipId: string; locale: 
     );
   }
 
+  if (error && !detail) {
+    return (
+      <p role="alert" className="text-sm text-danger" data-testid="admin-clip-load-error">
+        {error}
+      </p>
+    );
+  }
+
   if (!detail) {
     return (
       <p role="alert" className="text-sm text-danger">
@@ -95,12 +105,21 @@ export function ClipDecisionPanel({ clipId, locale }: { clipId: string; locale: 
   const renditions = Object.entries(detail.preview_urls);
 
   return (
-    <section className="flex flex-col gap-4" data-testid="admin-clip-detail">
-      <Link href={`/${locale}/clips`} className="text-sm text-primary">
+    <section
+      className="flex min-w-0 max-w-full flex-col gap-4"
+      data-testid="admin-clip-detail"
+      aria-labelledby="admin-clip-detail-title"
+    >
+      <Link
+        href={`/${locale}/clips`}
+        className={`inline-flex min-h-11 items-center text-sm text-primary ${FOCUS_RING}`}
+      >
         {t("back")}
       </Link>
 
-      <h1 className="font-serif text-xl text-text">{t("title")}</h1>
+      <h1 id="admin-clip-detail-title" className="font-serif text-xl text-text">
+        {t("title")}
+      </h1>
 
       {/* Preview of a clip that is NOT public — short-lived links only. */}
       <div className="flex flex-col gap-2">
@@ -125,7 +144,7 @@ export function ClipDecisionPanel({ clipId, locale }: { clipId: string; locale: 
         </p>
       </div>
 
-      <dl className="grid grid-cols-1 gap-2 text-sm">
+      <dl className="grid min-w-0 grid-cols-1 gap-2 text-sm">
         <div>
           <dt className="text-muted">{t("caption")}</dt>
           {/* Untrusted vendor text — rendered as a text node, never as HTML. */}
@@ -187,7 +206,7 @@ export function ClipDecisionPanel({ clipId, locale }: { clipId: string; locale: 
           placeholder={tActions("reasonPlaceholder")}
           data-testid="admin-clip-reason"
           onChange={(event) => setReason(event.target.value)}
-          className="min-h-20 rounded-2 border border-border bg-surface p-2"
+          className={`min-h-20 w-full max-w-full rounded-2 border border-border bg-surface p-2 ${FOCUS_RING}`}
         />
       </label>
 
@@ -197,7 +216,7 @@ export function ClipDecisionPanel({ clipId, locale }: { clipId: string; locale: 
           disabled={busy || !canApprove(detail)}
           onClick={() => void act("approve")}
           data-testid="admin-clip-approve"
-          className="tap min-h-11 rounded-full bg-primary px-4 py-2 text-sm font-medium text-surface disabled:opacity-50"
+          className={`tap min-h-11 rounded-full bg-primary px-4 py-2 text-sm font-medium text-surface disabled:opacity-50 ${FOCUS_RING}`}
         >
           {busy ? tActions("approving") : tActions("approve")}
         </button>
@@ -206,7 +225,7 @@ export function ClipDecisionPanel({ clipId, locale }: { clipId: string; locale: 
           disabled={busy || !canReject(detail, reason)}
           onClick={() => void act("reject")}
           data-testid="admin-clip-reject"
-          className="tap min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text disabled:opacity-50"
+          className={`tap min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text disabled:opacity-50 ${FOCUS_RING}`}
         >
           {busy ? tActions("rejecting") : tActions("reject")}
         </button>
@@ -216,7 +235,7 @@ export function ClipDecisionPanel({ clipId, locale }: { clipId: string; locale: 
             disabled={busy || !canTakeDown(detail, reason)}
             onClick={() => void act("takedown")}
             data-testid="admin-clip-takedown"
-            className="tap min-h-11 rounded-full border border-danger bg-surface px-4 py-2 text-sm text-danger disabled:opacity-50"
+            className={`tap min-h-11 rounded-full border border-danger bg-surface px-4 py-2 text-sm text-danger disabled:opacity-50 ${FOCUS_RING}`}
           >
             {tActions("takedown")}
           </button>

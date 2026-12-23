@@ -14,7 +14,6 @@ import {
   forwardableNextParam,
   isValidZambianMobile,
   normalizeNationalNumber,
-  parseAuthError,
   parseRetryAfterFromResponse,
 } from "./auth-utils";
 
@@ -105,12 +104,9 @@ export function PhoneForm({
       });
 
       if (error) {
-        const parsed = parseAuthError(error);
-        if (parsed.code === "throttled" && parsed.retryAfterSeconds) {
-          setFormError(labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds)));
-        } else {
-          setFormError(labels.sendFailed);
-        }
+        // The WhatsApp sign-in code limit is 3 codes per 10 minutes and Auth gives no retry-after,
+        // so a "wait 60 seconds" count would be wrong. sendFailed points to email or Google.
+        setFormError(labels.sendFailed);
         return;
       }
 

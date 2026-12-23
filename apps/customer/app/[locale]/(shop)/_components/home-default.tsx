@@ -17,6 +17,7 @@ import {
   vendorTrustForCard,
   type VendorLadderLabels,
 } from "./directory/vendor-ladder-labels";
+import { VendorCoverImage } from "./directory/vendor-media";
 import { HomeHeroCarousel } from "./home-hero-carousel-lazy";
 import { ListingGrid, type CatalogListing } from "./plp/listing-grid";
 
@@ -87,6 +88,7 @@ export type VendorRailItem = {
   slug: string;
   displayName: string;
   logoUrl: string | null;
+  coverUrl?: string | null;
   preferredBadge: boolean;
   kycTier: number | null;
   commercialTier: string | null;
@@ -184,6 +186,7 @@ type VendorApiItem = {
   slug: string;
   display_name: string;
   logo_url: string | null;
+  cover_url?: string | null;
   preferred_badge: boolean;
   kyc_tier: number | null;
   commercial_tier: string | null;
@@ -218,6 +221,7 @@ async function fetchTopVendorsRail(limit: number): Promise<VendorRailItem[]> {
         slug: item.slug,
         displayName: item.display_name,
         logoUrl: item.logo_url,
+        coverUrl: item.cover_url ?? null,
         preferredBadge: item.preferred_badge,
         kycTier: item.kyc_tier,
         commercialTier: item.commercial_tier,
@@ -319,6 +323,7 @@ async function loadCoreHomeData(
             slug: item.slug,
             displayName: item.display_name,
             logoUrl: item.logo_url,
+            coverUrl: item.cover_url ?? null,
             preferredBadge: item.preferred_badge,
             kycTier: item.kyc_tier,
             commercialTier: item.commercial_tier,
@@ -365,6 +370,8 @@ type HomeHeroBandProps = {
   t: CatalogTranslator;
   /** Brand wordmark — must remain the strongest first-viewport signal. */
   brandName: string;
+  /** Stock signals for curated hero slides (full flat category list). */
+  heroCategorySignals?: Pick<CategoryRow, "slug" | "has_listings">[];
   /** Sponsored carousel slides from `GET /home/feed` (first page only). */
   sponsoredSlides?: AdCreative[];
 };
@@ -373,10 +380,20 @@ type HomeHeroBandProps = {
  * Merch-first default hero (audit §4.1): rotating carousel with curated imagery,
  * brand + headline + CTAs on slide 1. Escrow ladder lives in HomeTrustStrip.
  */
-export function HomeHeroBand({ locale, brandName, sponsoredSlides }: HomeHeroBandProps) {
+export function HomeHeroBand({
+  locale,
+  brandName,
+  heroCategorySignals,
+  sponsoredSlides,
+}: HomeHeroBandProps) {
   return (
     <div data-testid="home-hero-band" className="v-home-hero-band">
-      <HomeHeroCarousel locale={locale} brandName={brandName} sponsoredSlides={sponsoredSlides} />
+      <HomeHeroCarousel
+        locale={locale}
+        brandName={brandName}
+        categories={heroCategorySignals}
+        sponsoredSlides={sponsoredSlides}
+      />
     </div>
   );
 }
@@ -631,6 +648,15 @@ export function HomeVendorsRail({
                 name={vendor.displayName}
                 categoryLabel={categoryText}
                 locationLabel={vendor.landmark ?? labels.location}
+                cover={
+                  vendor.coverUrl ? (
+                    <VendorCoverImage
+                      coverUrl={vendor.coverUrl}
+                      alt=""
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                    />
+                  ) : undefined
+                }
                 avatar={<VendorLogo src={vendor.logoUrl} name={vendor.displayName} />}
                 avatarBare
                 trust={trust.trust}

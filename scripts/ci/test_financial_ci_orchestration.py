@@ -110,8 +110,8 @@ class FinancialOrchestrationControls(unittest.TestCase):
         # + 1 reviewed: RLS helper functions moved to private schema.
         # + 1 reviewed: COD typed-phone pilot flag.
         # + 1 reviewed: trial clock starts at shop approval.
-        self.assertEqual(len(runner.FORWARD), 108)
-        self.assertEqual(len(set(runner.FORWARD)), 108)
+        self.assertEqual(len(runner.FORWARD), 114)
+        self.assertEqual(len(set(runner.FORWARD)), 114)
         self.assertEqual(len(runner.RELATED), 4)
         self.assertEqual(len((HERE.parents[1] / "docs/ops/lenco/f2-required-nodes.txt")
                              .read_text().splitlines()), 43)

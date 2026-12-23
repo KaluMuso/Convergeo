@@ -76,13 +76,14 @@ async function renderVendorLoginPage(
  * shell-level unit test that never touches the actual page wiring.
  */
 describe("vendor login page", () => {
-  it("renders email/password by default while phone OTP is off, with the phone option shown as coming soon", async () => {
+  it("renders email/password by default while phone OTP is off, and no phone option", async () => {
     vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "");
     await renderVendorLoginPage();
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /phone sign-in \(coming soon\)/i })).toBeDisabled();
+    expect(screen.queryByTestId("phone-signin-toggle")).not.toBeInTheDocument();
+    expect(screen.queryByText(/coming soon/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
   });
 

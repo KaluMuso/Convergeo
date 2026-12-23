@@ -84,6 +84,7 @@ export function HeroCarousel({
   const carouselId = useId();
   const stripRef = useRef<HTMLDivElement>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [mediaLoaded, setMediaLoaded] = useState<Set<number>>(() => new Set([0]));
   const [liveMessage, setLiveMessage] = useState("");
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
@@ -96,6 +97,18 @@ export function HeroCarousel({
   const prefersReducedData = usePrefersReducedData();
 
   const total = slides.length;
+
+  useEffect(() => {
+    setMediaLoaded((prev) => {
+      if (prev.has(currentIndex)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.add(currentIndex);
+      return next;
+    });
+  }, [currentIndex]);
+
   const canAutoAdvance =
     total > 1 && !prefersReducedMotion && !prefersReducedData && autoAdvanceMs > 0;
 
@@ -317,7 +330,7 @@ export function HeroCarousel({
                 position: "relative",
                 flex: "0 0 100%",
                 scrollSnapAlign: "start",
-                minHeight: "calc(clamp(22rem, 46vw, 30rem) + var(--hero-overlap, 0px))",
+                minHeight: "calc(clamp(15rem, 46vw, 30rem) + var(--hero-overlap, 0px))",
                 display: "grid",
                 alignItems: "end",
               }}
@@ -330,7 +343,18 @@ export function HeroCarousel({
                   overflow: "hidden",
                 }}
               >
-                {slide.media}
+                {mediaLoaded.has(index) ? (
+                  slide.media
+                ) : (
+                  <div
+                    aria-hidden
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      background: "var(--bg-2)",
+                    }}
+                  />
+                )}
                 <div className="v-hero__slide-scrim" aria-hidden />
               </div>
 
@@ -511,7 +535,7 @@ export function HeroCarousel({
                       background:
                         index === currentIndex
                           ? "var(--primary)"
-                          : "color-mix(in srgb, var(--panel-text) 72%, transparent)",
+                          : "color-mix(in srgb, var(--text) 55%, transparent)",
                       transition: prefersReducedMotion
                         ? undefined
                         : "width var(--dur) var(--ease-std)",

@@ -371,7 +371,7 @@ export function CategoryMegaMenu({
                         {category.children.map((child) => (
                           <li key={child.id} className="min-w-0">
                             <Link
-                              href={previewHref(`/${locale}/c/${child.slug}`)}
+                              href={previewHref(`/${locale}/c/${category.slug}/${child.slug}`)}
                               onClick={closeMenu}
                               className="block truncate text-sm text-text-2 transition-colors hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
                             >

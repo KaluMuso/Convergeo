@@ -224,6 +224,13 @@ describe("per-route admin message payloads", () => {
     expect(missing).toEqual([]);
   });
 
+  it("services route ships admin.boards for OpenRequestsBoard copy", async () => {
+    const admin = await loadAdmin();
+    const picked = pickMessages(admin, ROUTE_SPEC.services.admin) as Tree;
+    expect(hasPath(picked, "boards.views.serviceRequests")).toBe(true);
+    expect(hasPath(picked, "boards.views.serviceRequests.quotes")).toBe(true);
+  });
+
   it("keeps the base payload well under the full catalogs", async () => {
     const admin = await loadAdmin();
     const notifications = (await loadNamespace("en" as Locale, "notifications")) as Tree;

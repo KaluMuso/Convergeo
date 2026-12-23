@@ -11,12 +11,9 @@ type BackToTopProps = {
 
 /**
  * Fixed return-to-top control for long browse surfaces (PLP, search).
- * Sits above the shop bottom nav + safe area.
+ * Sits above the floating action buttons (see .v-back-to-top in globals.css).
  */
-export function BackToTop({
-  label,
-  thresholdPx = DEFAULT_THRESHOLD_PX,
-}: BackToTopProps) {
+export function BackToTop({ label, thresholdPx = DEFAULT_THRESHOLD_PX }: BackToTopProps) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -29,9 +26,7 @@ export function BackToTop({
   }, [thresholdPx]);
 
   const scrollToTop = useCallback(() => {
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     window.scrollTo({
       top: 0,
       behavior: prefersReducedMotion ? "auto" : "smooth",
@@ -48,8 +43,7 @@ export function BackToTop({
       onClick={scrollToTop}
       aria-label={label}
       data-testid="back-to-top"
-      className="tap fixed right-4 z-40 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-border bg-surface text-text shadow-2 transition-opacity duration-fast ease-std motion-reduce:transition-none focus-visible:outline-none focus-visible:shadow-focusRing lg:right-6"
-      style={{ bottom: "calc(3.75rem + env(safe-area-inset-bottom, 0px))" }}
+      className="v-back-to-top tap fixed right-4 z-40 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-border bg-surface text-text shadow-2 transition-opacity duration-fast ease-std motion-reduce:transition-none focus-visible:outline-none focus-visible:shadow-focusRing lg:right-6"
     >
       <svg
         xmlns="http://www.w3.org/2000/svg"

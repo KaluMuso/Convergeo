@@ -10,6 +10,7 @@ import catalogMessages from "../../../../../../../packages/i18n/messages/en/cata
 import { recordAdEvent, resetAdEventsForTest } from "./ad-events";
 import { FeedSectionView } from "./feed-section";
 import {
+  hideRedundantTrending,
   isRenderableSection,
   localizeHref,
   resolveSectionTitle,
@@ -154,6 +155,37 @@ describe("FeedSectionView", () => {
     expect(screen.getByRole("link", { name: labels.viewAll })).toHaveAttribute("href", "/en/c/all");
   });
 
+  it("shows a saved shop cover on the vendor card and none when it has no cover", () => {
+    const vendor = {
+      id: "v1",
+      slug: "vergeo-ltd",
+      display_name: "Vergeo Ltd",
+      logo_url: null,
+      cover_url: "https://res.cloudinary.com/demo/image/upload/vendors/vergeo/cover.jpg",
+      preferred_badge: false,
+      verified: false,
+      landmark: null,
+      rating_avg: null,
+      rating_count: 0,
+      listing_count: 3,
+    };
+    const { container, rerender } = render(
+      <FeedSectionView section={section({ vendors: [vendor] })} locale="en" labels={labels} />,
+    );
+    const img = container.querySelector("img");
+    expect(img?.getAttribute("src")).toContain("c_fill,g_auto");
+    expect(img?.getAttribute("srcset")).toContain("360w");
+
+    rerender(
+      <FeedSectionView
+        section={section({ vendors: [{ ...vendor, cover_url: null }] })}
+        locale="en"
+        labels={labels}
+      />,
+    );
+    expect(container.querySelector("img")).toBeNull();
+  });
+
   it("marks sponsored placements accessibly and counts impression + click", () => {
     const sendBeacon = vi.fn(() => true);
     vi.stubGlobal("navigator", { ...navigator, sendBeacon, onLine: true });
@@ -294,5 +326,51 @@ describe("shouldUseAdminFeed", () => {
     expect(
       shouldUseAdminFeed({ sections: withListing, carousel: [], next_cursor: null }, closed),
     ).toBe(true);
+  });
+});
+
+describe("hideRedundantTrending", () => {
+  const items = (ids: string[]) => ids.map((id) => ({ id }) as never) as FeedSection["listings"];
+  const trending = (ids: string[]) =>
+    section({
+      id: "trend",
+      key: "trending",
+      title_key: "home.feed.sections.trending",
+      listings: items(ids),
+    });
+  const forYou = (ids: string[]) =>
+    section({ id: "fy", key: "for_you", section_type: "for_you", listings: items(ids) });
+
+  it("hides Trending now with fewer than 4 products", () => {
+    const out = hideRedundantTrending([trending(["a", "b", "c"])]);
+    expect(out).toEqual([]);
+  });
+
+  it("keeps Trending now with 4 or more products that are not in For you", () => {
+    const out = hideRedundantTrending([forYou(["x", "y"]), trending(["a", "b", "c", "d"])]);
+    expect(out.map((s) => s.id)).toEqual(["fy", "trend"]);
+  });
+
+  it("hides Trending now when half or more of it repeats For you", () => {
+    const out = hideRedundantTrending([forYou(["a", "b", "x"]), trending(["a", "b", "c", "d"])]);
+    expect(out.map((s) => s.id)).toEqual(["fy"]);
+  });
+
+  it("never touches other sections", () => {
+    const rule = section({ id: "r", listings: items(["a"]) });
+    expect(hideRedundantTrending([rule])).toEqual([rule]);
+  });
+
+  it("hides a Trending now that arrives on a later page and repeats the earlier For you", () => {
+    const later = [trending(["a", "b", "c", "d"])];
+    expect(hideRedundantTrending(later, ["a", "b", "x"])).toEqual([]);
+    expect(hideRedundantTrending(later, ["x", "y"]).map((s) => s.id)).toEqual(["trend"]);
+    const out = restrictFeedSections(later, { services: true, events: true }, ["a", "b", "c"]);
+    expect(out).toEqual([]);
+  });
+
+  it("is applied by restrictFeedSections", () => {
+    const out = restrictFeedSections([trending(["a"])], { services: true, events: true });
+    expect(out).toEqual([]);
   });
 });

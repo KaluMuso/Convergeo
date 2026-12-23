@@ -253,7 +253,7 @@ export function AuthLoginShell({
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
 
-      {phoneEnabled && method === "email" ? (
+      {phoneEnabled && otpEnabled && method === "email" ? (
         <button
           type="button"
           className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-text-3 disabled:no-underline"
@@ -286,7 +286,7 @@ export function AuthLoginShell({
           {labels.signupPrompt}{" "}
           <Link
             href={`/${locale}${signupPath}${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""}`}
-            className="font-medium text-primary underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
           >
             {labels.signupLink}
           </Link>
@@ -395,7 +395,7 @@ export function AuthSignupShell({
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
 
-      {method === "email" ? (
+      {otpEnabled && method === "email" ? (
         <button
           type="button"
           className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-text-3 disabled:no-underline"

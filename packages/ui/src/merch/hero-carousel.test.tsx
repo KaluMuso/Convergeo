@@ -95,6 +95,25 @@ describe("HeroCarousel", () => {
     expect(screen.getByTestId("hero-carousel-live")).toHaveTextContent("Slide 3 of 3");
   });
 
+  it("mounts slide media lazily: only the active slide until the carousel advances", () => {
+    HTMLElement.prototype.scrollTo = vi.fn() as unknown as HTMLElement["scrollTo"];
+
+    render(<HeroCarousel slides={slides} labels={labels} />);
+
+    expect(screen.getByTestId("slide-media-0")).toBeTruthy();
+    expect(screen.queryByTestId("slide-media-1")).toBeNull();
+    expect(screen.queryByTestId("slide-media-2")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("hero-carousel-next"));
+    expect(screen.getByTestId("slide-media-1")).toBeTruthy();
+    expect(screen.queryByTestId("slide-media-2")).toBeNull();
+
+    // Once loaded, media stays mounted when the carousel moves on.
+    fireEvent.click(screen.getByTestId("hero-carousel-dot-2"));
+    expect(screen.getByTestId("slide-media-0")).toBeTruthy();
+    expect(screen.getByTestId("slide-media-2")).toBeTruthy();
+  });
+
   it("scrolls only the strip, never the window (no jump back to the hero)", () => {
     const stripScrollTo = vi.fn();
     HTMLElement.prototype.scrollTo = stripScrollTo as unknown as HTMLElement["scrollTo"];

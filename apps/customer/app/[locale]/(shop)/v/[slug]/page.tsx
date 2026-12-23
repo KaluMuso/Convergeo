@@ -605,7 +605,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
       {/* The sign (§8.3): the business's own cover, logo and name come first;
           Convergeo is the street, not the shop sign. */}
       <header className="relative">
-        <div className="relative aspect-[21/9] w-full overflow-hidden rounded-lg sm:max-h-52">
+        <div className="v-cover-fallback relative aspect-[21/9] w-full overflow-hidden rounded-lg sm:max-h-52">
           {vendor.cover_url ? (
             <VendorCoverImage
               coverUrl={vendor.cover_url}
@@ -614,10 +614,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
               sizes="(max-width: 360px) 100vw, 960px"
             />
           ) : (
-            <div
-              aria-hidden
-              className="h-full w-full bg-gradient-to-br from-primary via-primary to-accent"
-            />
+            <div aria-hidden className="v-cover-fallback h-full w-full" />
           )}
         </div>
         <div className="flex flex-col gap-3 px-1 pt-3 sm:flex-row sm:items-end sm:gap-4 sm:px-4">
@@ -652,9 +649,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
                 </span>
               ) : null}
               {show.products ? (
-                <span>
-                  {listings.length} {t("profile.statListings").toLowerCase()}
-                </span>
+                <span>{t("profile.statListingsCount", { count: listings.length })}</span>
               ) : null}
               {firstBranch ? <span>{firstBranch.landmark}</span> : null}
               {!hasAnyStat ? (

@@ -583,12 +583,8 @@ export function StepContact({
         options: { shouldCreateUser: true },
       });
       if (error) {
-        const parsed = parseAuthError(error);
-        if (parsed.code === "throttled" && parsed.retryAfterSeconds) {
-          setErrorMessage(labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds)));
-        } else {
-          setErrorMessage(labels.sendFailed);
-        }
+        // The phone code limit sends no retry-after, so do not invent a wait; sendFailed says what to do.
+        setErrorMessage(labels.sendFailed);
         return;
       }
       setPhone(e164);

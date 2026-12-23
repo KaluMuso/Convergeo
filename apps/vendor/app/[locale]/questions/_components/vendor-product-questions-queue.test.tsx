@@ -9,8 +9,12 @@ import { VendorProductQuestionsQueue } from "./vendor-product-questions-queue";
 
 const request = vi.fn();
 
+const sessionState = vi.hoisted(() => ({
+  current: { session: { access_token: "tok" } as { access_token: string } | null, loading: false },
+}));
+
 vi.mock("@vergeo/auth/use-session", () => ({
-  useSession: () => ({ session: { access_token: "tok" } }),
+  useSession: () => sessionState.current,
 }));
 
 vi.mock("@vergeo/config", async (importOriginal) => {
@@ -60,6 +64,7 @@ vi.mock("next-intl", () => ({
 describe("VendorProductQuestionsQueue", () => {
   beforeEach(() => {
     request.mockReset();
+    sessionState.current = { session: { access_token: "tok" }, loading: false };
   });
 
   afterEach(() => {
@@ -72,6 +77,13 @@ describe("VendorProductQuestionsQueue", () => {
     await waitFor(() => {
       expect(screen.getByTestId("vendor-questions-empty")).toBeInTheDocument();
     });
+  });
+
+  it("keeps the skeleton, not the empty state, while the session is still loading", () => {
+    sessionState.current = { session: null, loading: true };
+    render(<VendorProductQuestionsQueue locale="en" />);
+    expect(screen.queryByTestId("vendor-questions-empty")).not.toBeInTheDocument();
+    expect(request).not.toHaveBeenCalled();
   });
 
   it("approves a pending question", async () => {
