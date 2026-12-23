@@ -21,6 +21,33 @@ const HANDOFF_ADAPTER = path.join(REPO_ROOT, "scripts", "ci", "github_handoff_me
  * Everything genuinely optional must keep skipping.
  */
 
+describe("gating policy — paused phone sign-in journeys", () => {
+  const fixtures = ["E2E_CUSTOMER_TEST_OTP", "SMS_OTP_TRANSPORT", "WAHA_OTP_ENABLED"];
+
+  for (const strict of [true, false]) {
+    for (const kind of ["REQUIRED_STRICT", "OPTIONAL_GATE"]) {
+      it(`${kind} strict=${strict}: skips explicitly, names #1967, never fails`, () => {
+        const verdict = resolveGatePolicy({ kind, journey: "customer OTP verification", fixtures, strict });
+        assert.equal(verdict.action, "skip");
+        assert.equal(verdict.kind, "FEATURE_DISABLED");
+        assert.match(verdict.reason, /^FEATURE_DISABLED:/);
+        assert.match(verdict.reason, /skipped on purpose/);
+        assert.match(verdict.reason, /restore for WhatsApp sign-in: #1967/);
+      });
+    }
+  }
+
+  it("a strict journey that does not use phone sign-in still fails", () => {
+    const verdict = resolveGatePolicy({
+      kind: "REQUIRED_STRICT",
+      journey: "scanner",
+      fixtures: ["E2E_TICKET_PIN"],
+      strict: true,
+    });
+    assert.equal(verdict.action, "fail");
+  });
+});
+
 describe("gating policy — REQUIRED_STRICT", () => {
   const required = { kind: "REQUIRED_STRICT", journey: "vendor authenticated sell flow" };
 
