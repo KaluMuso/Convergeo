@@ -8,6 +8,7 @@ import pytest
 from app.services.notifications.adapters.email import render_email_html
 from app.services.notifications.email_blocks import build_recommendations_html
 from app.services.orders import email_recommendations as rec
+from app.services.orders import events as order_events
 
 
 class _Resp:
@@ -180,8 +181,46 @@ def test_non_https_links_are_dropped() -> None:
     assert build_recommendations_html("order_confirmed", {"recommendations": bad}) == ""
 
 
-def test_rendered_confirmed_email_includes_the_block() -> None:
+def test_rendered_confirmed_email_includes_the_block(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ORDER_EMAILS_V2", "true")
     _, html_body, _, _ = render_email_html(
         "order_confirmed", payload={"order_reference": "ABCD1234", "recommendations": _picks(5)}
     )
     assert html_body.count("You may also like") == 1
+
+
+@pytest.mark.parametrize("flag", [None, "false", "1"])
+def test_rendered_email_has_no_block_unless_flag_is_true(
+    monkeypatch: pytest.MonkeyPatch, flag: str | None
+) -> None:
+    if flag is None:
+        monkeypatch.delenv("ORDER_EMAILS_V2", raising=False)
+    else:
+        monkeypatch.setenv("ORDER_EMAILS_V2", flag)
+    _, html_body, _, _ = render_email_html(
+        "order_confirmed", payload={"order_reference": "ABCD1234", "recommendations": _picks(5)}
+    )
+    assert "You may also like" not in html_body
+
+
+@pytest.mark.parametrize(("flag", "expected"), [("true", 1), ("", 0)])
+def test_picks_are_only_queried_when_flag_is_on(
+    monkeypatch: pytest.MonkeyPatch, flag: str, expected: int
+) -> None:
+    calls: list[str] = []
+    emitted: list[dict[str, Any]] = []
+
+    def _related(_client: Any, order_id: str, *, template: str) -> list[dict[str, Any]]:
+        calls.append(order_id)
+        return _picks(4)
+
+    monkeypatch.setenv("ORDER_EMAILS_V2", flag)
+    monkeypatch.setattr(order_events, "related_picks", _related)
+    monkeypatch.setattr(order_events, "build_order_email_context", lambda _c, _o: {})
+    monkeypatch.setattr(order_events, "_resolve_recipient", lambda *_a, **_k: "u1")
+    monkeypatch.setattr(order_events, "emit_event", lambda _c, **kw: emitted.append(kw["payload"]))
+
+    order_events.emit_order_lifecycle(object(), event="order_confirmed", order_row={"id": "o1"})
+
+    assert len(calls) == expected
+    assert ("recommendations" in emitted[0]) is bool(expected)

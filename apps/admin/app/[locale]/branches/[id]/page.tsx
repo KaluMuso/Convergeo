@@ -17,5 +17,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function BranchReviewPage({ params }: PageProps) {
   const { locale, id } = await params;
   setRequestLocale(locale);
-  return <BranchReview locale={locale} branchId={id} />;
+  return (
+    <div className="min-w-0 max-w-full overflow-x-hidden">
+      <BranchReview locale={locale} branchId={id} />
+    </div>
+  );
 }

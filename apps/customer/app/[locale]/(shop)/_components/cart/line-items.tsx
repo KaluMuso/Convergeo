@@ -82,7 +82,10 @@ export function CartLineItem({
     typeof item.list_line_total_ngwee === "number"
       ? Math.max(0, item.list_line_total_ngwee - item.line_total_ngwee)
       : 0;
-  const maxQty = notice?.kind === "qty_reduced" ? (notice.available_qty ?? item.qty) : 99;
+  // Retail soft cap of 99. Wholesale lines (MOQ/tiers above 99) must stay editable; the
+  // server still enforces stock and MOQ on every change.
+  const softCap = item.wholesale ? 9_999 : 99;
+  const maxQty = notice?.kind === "qty_reduced" ? (notice.available_qty ?? item.qty) : softCap;
   const saleUnit = resolveSaleUnit(item.sale_unit);
   const minimum = resolveMinimumSteps(item.min_steps);
   const formatQuantity = (qty: number) =>

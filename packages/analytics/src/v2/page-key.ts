@@ -5,7 +5,7 @@
 
 import type { ReferrerKind } from "./envelope";
 
-const LOCALE_RE = /^\/(en|bem|nya|fr|zh)(?=\/|$)/;
+const LOCALE_RE = /^\/(en|bem|nya|fr|zh|sw)(?=\/|$)/;
 
 /** First path segment → page key. Unlisted segments map to "other". */
 const SEGMENT_KEYS: Record<string, string> = {

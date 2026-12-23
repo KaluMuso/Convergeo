@@ -4,6 +4,7 @@ import { Rail } from "@vergeo/ui/src/rail";
 import Link from "next/link";
 
 import { defaultCategoryImage } from "./category-imagery";
+import { filterHomeCategoryTiles } from "./home-category-stock";
 
 import type { CategoryRow, MerchSlotRow } from "./merch-data";
 
@@ -76,7 +77,8 @@ type CategoryGridProps = {
 };
 
 export function CategoryGrid({ slot, categories, locale, t }: CategoryGridProps) {
-  if (categories.length === 0) {
+  const visibleCategories = filterHomeCategoryTiles(categories);
+  if (visibleCategories.length === 0) {
     return null;
   }
 
@@ -104,7 +106,7 @@ export function CategoryGrid({ slot, categories, locale, t }: CategoryGridProps)
         className="flex list-none gap-2 p-0 pb-1 md:grid md:grid-cols-6 md:gap-3 md:overflow-visible md:pb-0 md:snap-none lg:grid-cols-8 xl:grid-cols-10"
         data-testid="home-category-grid"
       >
-        {categories.map((category, index) => {
+        {visibleCategories.map((category, index) => {
           const fill = pastelForIndex(index);
           // Campaign art (merch payload) > admin-set icon > built-in photography.
           const imagePublicId =

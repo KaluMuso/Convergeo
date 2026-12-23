@@ -2376,6 +2376,8 @@ EXPECTATIONS: TableExpectations = {
         },
     },
     "rate_counters": client_invisible(),
+    "whatsapp_pending_actions": client_invisible(),
+    "whatsapp_vendor_numbers": client_invisible(),
     # Append-only F3 reports: authenticated SELECT is filtered to admins;
     # every client write is revoked, including admin writes.
     "reconciliation_report_versions": {
@@ -3292,6 +3294,8 @@ EXPECTATIONS: TableExpectations = {
     # D3 provider evidence is service-only, including for authenticated admins.
     # Quarantine visibility and replay go through the protected API.
     "webhook_events": client_invisible(),
+    # WhatsApp sign-in code send limit: hashed numbers, service_role only via whatsapp_otp_try_acquire.
+    "whatsapp_otp_attempts": client_invisible_noop_update(),
     "payment_collection_receipts": client_invisible(),
     "payment_collection_exceptions": client_invisible(),
     # Organiser advance undertakings and debts: service_role only (no client grant).

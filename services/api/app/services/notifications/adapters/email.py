@@ -4,6 +4,7 @@ import html
 import logging
 import os
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,8 +15,10 @@ from app.services.notifications.adapters.base import (
     FailureKind,
     OutboxMessage,
     SendResult,
+    transport_failure_kind,
 )
 from app.services.notifications.email_blocks import build_recommendations_html
+from app.services.notifications.email_markup import build_order_jsonld
 from app.services.notifications.templates.email_catalog import CATALOG
 from app.services.payments.money import ngwee_to_major_str
 
@@ -459,6 +462,14 @@ _ORDER_STATUS_LABELS = {
 }
 
 
+def order_status_label(payload: Mapping[str, Any]) -> str:
+    """Buyer-facing status phrase. Delivery `ready` is waiting for a rider, not in transit."""
+    status = str(payload.get("to_status") or "")
+    if status == "ready" and str(payload.get("fulfilment") or "") == "delivery":
+        return "waiting for a rider to collect it"
+    return _ORDER_STATUS_LABELS.get(status, "updated")
+
+
 def _format_amount(payload: dict[str, Any]) -> str:
     for key in ("amount_ngwee", "total_ngwee"):
         value = payload.get(key)
@@ -498,6 +509,14 @@ def _ngwee_field(payload: dict[str, Any], key: str) -> str:
     return ngwee_to_major_str(value) if isinstance(value, int) else "0.00"
 
 
+ORDER_EMAILS_V2_ENV = "ORDER_EMAILS_V2"
+
+
+def order_emails_v2_enabled() -> bool:
+    """New order-email content (rich order emails, B2 to B5 of #1387); default OFF."""
+    return os.environ.get(ORDER_EMAILS_V2_ENV, "").strip().lower() == "true"
+
+
 def render_email_html(
     template: str | None,
     *,
@@ -511,6 +530,12 @@ def render_email_html(
     if not template or template not in EMAIL_TEMPLATES:
         raise UnknownEmailTemplateError(f"no email template for {template!r}")
     template_name = template
+    if (
+        template_name == "order_status_changed"
+        and payload.get("to_status") == "processing"
+        and order_emails_v2_enabled()
+    ):
+        template_name = "order_packed"  # dedicated "packed" copy; the outbox row is unchanged
     locale_templates = EMAIL_TEMPLATES[template_name]
     strings = locale_templates.get(locale) or locale_templates["en"]
 
@@ -568,9 +593,7 @@ def render_email_html(
     msisdn_digits = "".join(ch for ch in str(payload.get("payout_msisdn") or "") if ch.isdigit())
     vars_map.update(
         {
-            "status_label": html.escape(
-                _ORDER_STATUS_LABELS.get(str(payload.get("to_status") or ""), "updated")
-            ),
+            "status_label": html.escape(order_status_label(payload)),
             "venue": html.escape(str(payload.get("venue") or "see the Convergeo app")),
             "event_date": html.escape(str(payload.get("event_date") or "to be confirmed")),
             "note": html.escape(str(payload.get("note") or "")),
@@ -612,9 +635,12 @@ def render_email_html(
     body = strings["body"].format(**vars_map)
     subject_key = strings["subject_key"]
     body_key = strings["body_key"]
+    v2 = order_emails_v2_enabled()
+    markup = build_order_jsonld(template, payload) if v2 else ""
+    also_like = build_recommendations_html(template, payload) if v2 else ""
     wrapped = (
         '<div style="font-family:DM Sans,Arial,sans-serif;color:#1a1a1a;max-width:560px">'
-        f"{body}{build_recommendations_html(template, payload)}"
+        f"{markup}{body}{also_like}"
         '<p style="color:#666;font-size:12px">Convergeo · shop at vergeo5.com</p>'
         '<p style="color:#666;font-size:12px">'
         "Questions? Email support@vergeo5.com or call +260 761 359 005 "
@@ -780,16 +806,16 @@ class ResendEmailAdapter:
                 },
             )
             return SendResult(success=True)
-        except httpx.TimeoutException:
+        except httpx.TimeoutException as exc:
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message="Resend timeout",
             )
         except httpx.HTTPError as exc:
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message=str(exc),
             )
         finally:
