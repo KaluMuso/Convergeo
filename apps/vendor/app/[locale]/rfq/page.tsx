@@ -29,6 +29,13 @@ type RfqThread = {
   quoted_at: string | null;
   last_message_at: string | null;
   created_at: string;
+  package_id?: string | null;
+  package_snapshot?: {
+    package_id: string;
+    name: string;
+    price_ngwee: number | null;
+    attributes?: Record<string, unknown>;
+  } | null;
 };
 
 type QuoteDraft = {
@@ -328,6 +335,18 @@ export default function VendorRfqPage({ params }: PageProps) {
                 </div>
                 {subject ? (
                   <p className="mt-2 text-sm font-medium text-display-ink">{subject}</p>
+                ) : null}
+                {thread.package_snapshot?.name ? (
+                  <p className="mt-1 text-sm text-text-2">
+                    {tR("packageLabel", { name: thread.package_snapshot.name })}
+                  </p>
+                ) : null}
+                {typeof thread.package_snapshot?.attributes?.duration_min === "number" ? (
+                  <p className="mt-1 text-sm text-text-2">
+                    {tR("packageDuration", {
+                      minutes: thread.package_snapshot.attributes.duration_min,
+                    })}
+                  </p>
                 ) : null}
                 <p className="mt-1 text-sm text-text-2">
                   {tR("buyerRef", { ref: formatOrderCode(thread.customer_id) })}

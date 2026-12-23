@@ -3577,6 +3577,8 @@
       "validUntil": "Devis valable jusqu'au {date}",
       "unknownListing": "Produit (chargement du nom…)",
       "unknownService": "Service (chargement du nom…)",
+      "packageLabel": "Formule : {name}",
+      "packageDuration": "Durée : {minutes} min",
       "declineConfirm": "Refuser cette demande de devis ? Le client ne recevra plus de réponse de votre part sur ce fil.",
       "declining": "Refus en cours…",
       "status": {

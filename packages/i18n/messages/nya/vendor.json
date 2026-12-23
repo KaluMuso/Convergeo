@@ -3652,6 +3652,8 @@
       "validUntil": "Quote valid until {date}",
       "unknownListing": "Product (loading name…)",
       "unknownService": "Service (loading name…)",
+      "packageLabel": "⚠ Package: {name}",
+      "packageDuration": "⚠ Duration: {minutes} min",
       "declineConfirm": "Decline this quote request? The customer will not hear from you on this thread.",
       "declining": "Declining…",
       "status": {
