@@ -238,6 +238,11 @@ body {
   transform: translateY(8px);
 }
 
+/* Never float over an open sheet, modal or the photo viewer (it would cover their buttons). */
+body:has(dialog[open], [aria-modal="true"]) .v-fab-stack {
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .v-fab-stack {
     transition: none;
