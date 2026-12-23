@@ -15,6 +15,8 @@ import { usePrefersReducedData } from "../use-prefers-reduced-data";
 
 const DEFAULT_AUTO_ADVANCE_MS = 5000;
 const CONTROL_MIN_SIZE_PX = 44;
+/** Titles longer than this step down one size on phones so they hold to two lines. */
+const HERO_LONG_TITLE_CHARS = 42;
 
 export type HeroCarouselSlide = {
   key: string;
@@ -369,7 +371,18 @@ export function HeroCarousel({
                       {slide.eyebrow}
                     </p>
                   ) : null}
-                  {slide.title ? <p className="v-hero__title font-display">{slide.title}</p> : null}
+                  {slide.title ? (
+                    <p
+                      className={`v-hero__title font-display${
+                        typeof slide.title === "string" &&
+                        slide.title.length > HERO_LONG_TITLE_CHARS
+                          ? " v-hero__title--long"
+                          : ""
+                      }`}
+                    >
+                      {slide.title}
+                    </p>
+                  ) : null}
                   {slide.subtitle ? <p className="v-hero__subtitle">{slide.subtitle}</p> : null}
                   {slide.cta ? (
                     <div
@@ -492,7 +505,22 @@ export function HeroCarousel({
                   pointerEvents: "auto",
                 }}
               >
-                {isPaused ? labels.resume : labels.pause}
+                <svg
+                  aria-hidden
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  fill="currentColor"
+                  focusable="false"
+                  data-testid="hero-carousel-pause-icon"
+                >
+                  {isPaused ? (
+                    <path d="M8 5.5v13l11-6.5-11-6.5Z" />
+                  ) : (
+                    <path d="M7 5h3.5v14H7V5Zm6.5 0H17v14h-3.5V5Z" />
+                  )}
+                </svg>
+                <span className="sr-only">{isPaused ? labels.resume : labels.pause}</span>
               </button>
             ) : null}
             <div
