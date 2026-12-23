@@ -1934,6 +1934,37 @@ jobs:
           print(f"OK: {len(cases)} marketing email evidence guard cases passed (0 skipped).")
           PY
 
+      - name: Q&A flags one per person (real Postgres)
+        # #1526: one row per person per item; clients cannot read or change flags.
+        env:
+          QA_FLAGS_PG_DSN: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          QA_FLAGS_PG_REQUIRED: "1"
+        run: uv run pytest tests/test_qa_flags_pg.py -q --junit-xml=qa-flags.xml
+
+      - name: Prove the Q&A flags tests ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          MIN_CASES = 7
+          try:
+              cases = list(ET.parse("qa-flags.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          bad = [
+              case.get("name")
+              for case in cases
+              if any(case.find(kind) is not None for kind in ("skipped", "failure", "error"))
+          ]
+          if bad:
+              sys.exit(f"FAIL: skipped/failed/errored: {sorted(bad)}")
+          if len(cases) < MIN_CASES:
+              sys.exit(f"FAIL: only {len(cases)} cases ran, expected at least {MIN_CASES}")
+          print(f"OK: {len(cases)} Q&A flags cases passed (0 skipped).")
+          PY
+
       - name: Cart hold release + checkout reentry (real Postgres, each isolated)
         # #1550: a cart edit frees the buyer's own unordered hold, never another buyer's,
         # never a group that has orders/payments (incl. the two-connection prepaid race).
