@@ -70,19 +70,19 @@
       "heading": "Five ways to grow",
       "products": {
         "title": "Products",
-        "description": "List on our canonical catalog — buyers compare prices across vendors."
+        "description": "List your products in our shared catalogue, where buyers compare prices across sellers."
       },
       "services": {
         "title": "Services",
-        "description": "Offer beauty, catering, repairs, printing, and more with RFQ support."
+        "description": "Offer beauty, catering, repairs, printing, and more and get quote requests from buyers."
       },
       "events": {
         "title": "Events",
-        "description": "Sell tickets with dynamic QR check-in. Free RSVP events at 0% commission."
+        "description": "Sell tickets and check guests in by scanning a QR code. Free RSVP events at 0% commission."
       },
       "supplies": {
         "title": "Supplies",
-        "description": "Wholesale tier pricing for verified businesses (T2+)."
+        "description": "Wholesale price tiers for verified businesses (Tier 2 and above)."
       },
       "directory": {
         "title": "Directory",
