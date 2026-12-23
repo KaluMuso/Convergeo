@@ -135,25 +135,43 @@ def _rows(response: Any) -> list[dict[str, Any]]:
 def _load_vendor_for_owner(
     service_client: _ServiceRoleClient,
     owner_user_id: str,
+    order_vendor_id: str | None = None,
 ) -> dict[str, Any]:
-    response = (
-        scope_owner_vendor_query(
-            service_client.client.table("vendors")
-            .select("id, owner_user_id, status, archetype, business_archetype")
-            .eq("owner_user_id", owner_user_id)
-        )
-        .maybe_single()
-        .execute()
-    )
-    row = _single_row(response)
-    if row is None:
+    """Return the owner's shop that is acting on a vendor order.
+
+    An owner of several shops that sends no ``X-Vendor-Branch`` header matches more than
+    one ``vendors`` row, so ``maybe_single()`` raised a postgrest 406 and the request
+    ended as a 500. Read the rows instead and, when the order's shop is one of them, act
+    as that shop. Without a header and without a matching shop the caller gets a clear
+    400 asking for the shop to be picked; the ownership check on the order is unchanged.
+    """
+    response = scope_owner_vendor_query(
+        service_client.client.table("vendors")
+        .select("id, owner_user_id, status, archetype, business_archetype")
+        .eq("owner_user_id", owner_user_id)
+    ).execute()
+    rows = _rows(response)
+    if not rows:
         raise AppError(
             code="forbidden",
             message="Authenticated user does not own a vendor profile",
             http_status=403,
             details={"message_key": "vendor.errors.not_found"},
         )
-    return row
+    if len(rows) == 1:
+        return rows[0]
+    if order_vendor_id is not None:
+        for row in rows:
+            if str(row.get("id")) == order_vendor_id:
+                return row
+        # None of the owner's shops matches: _assert_vendor_owns_order answers 403.
+        return rows[0]
+    raise AppError(
+        code="validation_error",
+        message="Choose which shop you are acting for",
+        http_status=400,
+        details={"message_key": "vendor.errors.branch_required"},
+    )
 
 
 def _gift_recipient_for_order(
@@ -632,8 +650,10 @@ def get_vendor_order(
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> OrderDetailResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
     order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
     return _build_order_detail(service_client, order_row)
 
@@ -644,8 +664,10 @@ def confirm_vendor_order(
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> OrderActionResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
     order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
     return _execute_vendor_action(
         service_client=service_client,
@@ -664,8 +686,10 @@ def reject_vendor_order(
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> OrderActionResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
     order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
     return _execute_vendor_action(
         service_client=service_client,
@@ -683,8 +707,10 @@ def pack_vendor_order(
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> OrderActionResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
     order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
     return _execute_vendor_action(
         service_client=service_client,
@@ -703,8 +729,10 @@ def ship_vendor_order(
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> OrderActionResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
     order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
     if str(order_row.get("fulfilment")) == "delivery" and courier_dispatch_owns_shipping(
         str(order_row["id"])
@@ -732,8 +760,10 @@ def ready_for_collection_vendor_order(
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> OrderActionResponse:
     """Delivery order: parcel sealed and waiting at the branch for the rider."""
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
     order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
     return _execute_vendor_action(
         service_client=service_client,
@@ -751,8 +781,10 @@ def ready_for_pickup_vendor_order(
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> OrderActionResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
     order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
     action = _execute_vendor_action(
         service_client=service_client,
