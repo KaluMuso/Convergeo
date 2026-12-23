@@ -105,7 +105,7 @@ def _confirmed_order_extras(client: Any, order_id: str, vendor_id: str | None) -
     total = sum(int(row["qty"]) * int(row["unit_price_ngwee"]) for row in items)
     order = _one(
         client.table("orders")
-        .select("delivery_fee_ngwee, coupon_discount_ngwee")
+        .select("delivery_fee_ngwee, coupon_discount_ngwee, cod")
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -119,6 +119,11 @@ def _confirmed_order_extras(client: Any, order_id: str, vendor_id: str | None) -
     # The links are set here too: the email-context lookup is best effort and can come back
     # empty, and the WhatsApp message cannot render without its track link.
     extras: dict[str, Any] = {"total_ngwee": total, **order_links(order_id)}
+    # Whether the customer pays cash on delivery. The message only says the money is held when
+    # this is known to be False; missing means no claim at all (#1956).
+    cod = (order or {}).get("cod")
+    if isinstance(cod, bool):
+        extras["cod"] = cod
     if vendor_id:
         vendor = _one(
             client.table("vendors")
