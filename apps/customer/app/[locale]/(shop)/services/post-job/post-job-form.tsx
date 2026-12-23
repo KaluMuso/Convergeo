@@ -253,14 +253,23 @@ export function PostJobForm({ locale, initialCategory }: PostJobFormProps) {
 
   if (sessionLoading) {
     return (
-      <p className="font-body text-sm text-text-3" aria-live="polite">
+      <p
+        className="font-body text-sm text-text-3"
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+      >
         {t("postJob.submitting")}
       </p>
     );
   }
 
   return (
-    <form className="mx-auto flex w-full max-w-[360px] flex-col gap-4" onSubmit={handleSubmit}>
+    <form
+      className="mx-auto flex w-full min-w-0 max-w-[360px] flex-col gap-4"
+      onSubmit={handleSubmit}
+      aria-label={t("postJob.title")}
+    >
       <header className="space-y-1">
         <h1 className="font-display text-h1 text-display-ink">{t("postJob.title")}</h1>
         <p className="font-body text-sm text-text-2">{t("postJob.subtitle")}</p>
@@ -273,7 +282,7 @@ export function PostJobForm({ locale, initialCategory }: PostJobFormProps) {
           </p>
           <Link
             href={`/${locale}/login?next=/${locale}/services/post-job`}
-            className="mt-2 inline-flex min-h-11 items-center font-body text-sm font-medium text-primary underline underline-offset-2"
+            className="mt-2 inline-flex min-h-11 items-center rounded-sm font-body text-sm font-medium text-primary underline underline-offset-2 focus-visible:outline-none focus-visible:shadow-focusRing"
           >
             {t("postJob.authCta")}
           </Link>
@@ -283,7 +292,7 @@ export function PostJobForm({ locale, initialCategory }: PostJobFormProps) {
       <FormField id="post-job-category" label={t("postJob.category.label")}>
         <select
           id="post-job-category"
-          className="min-h-11 w-full rounded-md border border-border bg-surface px-3 font-body text-sm text-text"
+          className="min-h-11 w-full rounded-md border border-border bg-surface px-3 font-body text-sm text-text focus-visible:outline-none focus-visible:shadow-focusRing"
           value={category}
           onChange={(event) => setCategory(event.target.value as ServiceCategory)}
           required
@@ -330,7 +339,7 @@ export function PostJobForm({ locale, initialCategory }: PostJobFormProps) {
       <FormField id="post-job-budget" label={t("postJob.budgetBand.label")}>
         <select
           id="post-job-budget"
-          className="min-h-11 w-full rounded-md border border-border bg-surface px-3 font-body text-sm text-text"
+          className="min-h-11 w-full rounded-md border border-border bg-surface px-3 font-body text-sm text-text focus-visible:outline-none focus-visible:shadow-focusRing"
           value={budgetBand}
           onChange={(event) => setBudgetBand(event.target.value as BudgetBand)}
           required

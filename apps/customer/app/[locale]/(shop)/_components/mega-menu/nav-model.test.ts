@@ -9,7 +9,7 @@ describe("nav model", () => {
     expect(model.products[0]).toMatchObject({
       group: "products",
       href: "/fr/c/dept-1",
-      children: [{ href: "/fr/c/dept-1-phones" }, { href: "/fr/c/dept-1-laptops" }],
+      children: [{ href: "/fr/c/dept-1/dept-1-phones" }, { href: "/fr/c/dept-1/dept-1-laptops" }],
     });
     expect(model.services.group).toBe("services");
     expect(model.services.children).toHaveLength(8);
