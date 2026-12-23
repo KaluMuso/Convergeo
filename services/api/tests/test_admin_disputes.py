@@ -350,12 +350,29 @@ def test_sla_badge_thresholds() -> None:
     assert badge == "overdue"
 
 
+def test_foreign_evidence_path_is_not_signed(fake_client: FakeSupabaseClient) -> None:
+    service_wrapper = MagicMock()
+    service_wrapper.client = fake_client
+    rogue = f"orders/{CUSTOMER_ID}/{ORDER_B_ID}/evidence-1.jpg"
+    documents, available = sign_evidence_documents(
+        service_wrapper,
+        [rogue],
+        order_id=ORDER_ID,
+        customer_id=CUSTOMER_ID,
+    )
+    assert available is True
+    assert not fake_client.storage.bucket.calls
+    assert documents[0].signed_url is None
+
+
 def test_signed_evidence_url_ttl(fake_client: FakeSupabaseClient) -> None:
     service_wrapper = MagicMock()
     service_wrapper.client = fake_client
     documents, available = sign_evidence_documents(
         service_wrapper,
         [f"orders/{CUSTOMER_ID}/{ORDER_ID}/evidence-1.jpg"],
+        order_id=ORDER_ID,
+        customer_id=CUSTOMER_ID,
     )
     assert available is True
     assert fake_client.storage.bucket.calls

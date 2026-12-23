@@ -24,6 +24,14 @@ pytest_plugins = ["tests.support.prepaid_settlement", "tests.test_ledger"]
 
 
 @pytest.fixture(autouse=True)
+def whatsapp_guard_open_for_tests(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Open the production WhatsApp guard so adapter tests can send. Guard tests
+    (tests/test_whatsapp_prod_guard.py) override these to prove the closed default."""
+    monkeypatch.setenv("WHATSAPP_SEND_ENABLED", "true")
+    monkeypatch.setenv("WHATSAPP_PROD_ALLOWLIST", "*")
+
+
+@pytest.fixture(autouse=True)
 def reset_caches() -> Generator[None, None, None]:
     from app.settings import get_settings
     from app.supabase_client import get_supabase_service_client

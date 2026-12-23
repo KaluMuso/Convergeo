@@ -19,7 +19,7 @@ VENDORS = "vendors"
 
 
 class RichOrderItem(TypedDict, total=False):
-    """Optional B1 payload shape for AliExpress-style order emails (stubs until B1 merges)."""
+    """Item payload shape read by the rich order layout (ORDER_EMAILS_V2)."""
 
     title: str
     qty: int
@@ -90,6 +90,14 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "Update on your Convergeo order {order_id}",
         "<p>Your order <strong>{order_id}</strong> is now: <strong>{status_label}</strong>.</p>"
         "<p>Open Convergeo and go to My orders for the details.</p>",
+    ),
+    # Rendered for ``order_status_changed`` when the vendor moves the order to processing.
+    "order_packed": (
+        ORDERS,
+        "Your Convergeo order {order_id} is being packed",
+        "<p>Good news: your order <strong>{order_id}</strong> is being packed by the seller.</p>"
+        "<p>We will email you again when it is ready for pickup or on its way. "
+        "Track it any time in My orders at vergeo5.com.</p>",
     ),
     "order_refund_required": (
         ORDERS,

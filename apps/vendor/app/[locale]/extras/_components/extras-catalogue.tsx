@@ -39,7 +39,11 @@ export function ExtrasCatalogue() {
   const tokenRef = useRef<string | null>(null);
   tokenRef.current = token;
   const client = useMemo(
-    () => createApiClient({ baseUrl: getApiBaseUrl(), getToken: () => tokenRef.current }),
+    () =>
+      createApiClient({
+        baseUrl: getApiBaseUrl(),
+        getToken: () => tokenRef.current,
+      }),
     [],
   );
   const hasToken = token !== null;
@@ -126,6 +130,7 @@ function ExtraCard({
   onCancel: (id: string) => void;
 }) {
   const t = useTranslations("vendor.extras");
+  const available = extra.available !== false;
   return (
     <li
       className="space-y-2 rounded-lg border border-border bg-surface p-4 shadow-1"
@@ -133,26 +138,34 @@ function ExtraCard({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="m-0 text-base font-semibold text-text">{extra.name}</h2>
-        <span className="text-sm font-medium text-text">{extraPriceLabel(extra, t)}</span>
+        {available ? (
+          <span className="text-sm font-medium text-text">{extraPriceLabel(extra, t)}</span>
+        ) : null}
       </div>
-      {extra.description ? <p className="m-0 text-sm text-text-2">{extra.description}</p> : null}
-      {extra.price_is_placeholder ? (
+      {!available ? (
+        <p className="m-0 text-sm text-text-2">{t("unavailable")}</p>
+      ) : extra.description ? (
+        <p className="m-0 text-sm text-text-2">{extra.description}</p>
+      ) : null}
+      {available && extra.price_is_placeholder ? (
         <p className="m-0 text-micro text-text-2">{t("indicativePrice")}</p>
       ) : null}
       {request ? (
         <div className="space-y-2">
-          <p className="m-0 text-sm text-text" data-testid={`extra-${extra.key}-status`}>
-            {request.status === "quoted" && request.quoted_price_ngwee !== null
-              ? t("status.quotedWithPrice", {
-                  price: formatK(request.quoted_price_ngwee),
-                })
-              : t(`status.${request.status}`)}
-          </p>
+          {available ? (
+            <p className="m-0 text-sm text-text" data-testid={`extra-${extra.key}-status`}>
+              {request.status === "quoted" && request.quoted_price_ngwee !== null
+                ? t("status.quotedWithPrice", {
+                    price: formatK(request.quoted_price_ngwee),
+                  })
+                : t(`status.${request.status}`)}
+            </p>
+          ) : null}
           {request.admin_note ? (
             <p className="m-0 text-sm text-text-2">{t("teamNote", { note: request.admin_note })}</p>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            {request.status === "quoted" ? (
+            {available && request.status === "quoted" ? (
               <Button
                 type="button"
                 loading={busy}

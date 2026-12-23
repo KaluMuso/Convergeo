@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -38,6 +37,11 @@ RICH_PAYLOAD: dict[str, Any] = {
         },
     ],
 }
+
+
+@pytest.fixture(autouse=True)
+def _flag_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ORDER_EMAILS_V2", "true")
 
 
 @pytest.mark.parametrize("template", sorted(RICH_ORDER_EMAIL_TEMPLATES))
@@ -142,43 +146,53 @@ def test_subjects_unchanged_for_rich() -> None:
     assert plain_subject == rich_subject
 
 
-@pytest.mark.parametrize("template", sorted(RICH_ORDER_EMAIL_TEMPLATES))
-def test_jsonld_and_recommendation_hooks_present(template: str) -> None:
-    """Wrapper reserves head/tail injection points for B4/B5."""
-    _, html, _, _ = render_email_html(template, payload=RICH_PAYLOAD)
-    assert html.startswith('<div style="margin:0;padding:0;background:#f3f4f6')
+def test_markup_is_in_the_rich_html_but_not_the_plain_text() -> None:
+    _, html_body, _, _ = render_email_html("order_shipped", payload=RICH_PAYLOAD)
+    assert html_body.count("application/ld+json") == 1
+    text = render_email_plain_text("order_shipped", payload=RICH_PAYLOAD)
+    assert "schema.org" not in text and "@type" not in text
+
+
+def test_shipped_keeps_tracking_info_and_no_false_total() -> None:
+    payload = {k: v for k, v in RICH_PAYLOAD.items() if k != "amount_ngwee"}
+    payload["tracking_info"] = "Rider: Banda"
+    _, html_body, _, _ = render_email_html("order_shipped", payload=payload)
+    text = render_email_plain_text("order_shipped", payload=payload)
+    for out in (html_body, text):
+        assert "Rider: Banda" in out
+        assert "Order total" not in out and "K0.00" not in out
+
+
+def test_processing_status_uses_packed_copy_in_both_parts() -> None:
+    payload = {**RICH_PAYLOAD, "to_status": "processing"}
+    _, html_body, _, _ = render_email_html("order_status_changed", payload=payload)
+    text = render_email_plain_text("order_status_changed", payload=payload)
+    assert "Being packed" in html_body and "Being packed" in text
+
+
+@pytest.mark.parametrize("locale", ["bem", "nya"])
+def test_other_locales_get_english_without_draft_markers(locale: str) -> None:
+    _, html_body, _, _ = render_email_html("order_confirmed", locale=locale, payload=RICH_PAYLOAD)
+    assert "warning" not in html_body and "Order confirmed" in html_body
+
+
+@pytest.mark.parametrize("flag", [None, "false", "1"])
+def test_old_layout_unless_flag_is_true(monkeypatch: pytest.MonkeyPatch, flag: str | None) -> None:
+    if flag is None:
+        monkeypatch.delenv("ORDER_EMAILS_V2", raising=False)
+    else:
+        monkeypatch.setenv("ORDER_EMAILS_V2", flag)
+    _, html_body, _, _ = render_email_html("order_confirmed", payload=RICH_PAYLOAD)
+    assert "Your order is confirmed." in html_body
+    assert "Samsung A15 case" not in html_body and "ld+json" not in html_body
 
 
 def test_money_uses_ngwee_major_strings_only() -> None:
     html = build_rich_order_email_html(
         "order_receipt",
-        locale="en",
         order_id="R1",
         amount_major="250.00",
         payload=RICH_PAYLOAD,
     )
     assert "K250.00" in html
     assert re.search(r"K250(?:\.0)?(?:[^0-9]|$)", html)
-
-
-def test_render_screenshots_360_and_600(tmp_path: Path) -> None:
-    """Write light-mode previews for PR (360px and 600px wide)."""
-    sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
-
-    _, html_body, _, _ = render_email_html("order_confirmed", payload=RICH_PAYLOAD)
-    html_path = tmp_path / "rich-order-confirmed.html"
-    html_path.write_text(
-        f"<!DOCTYPE html><html><head><meta charset='utf-8'></head>"
-        f"<body style='margin:0;background:#f3f4f6'>{html_body}</body></html>",
-        encoding="utf-8",
-    )
-    artifacts = Path("/opt/cursor/artifacts")
-    artifacts.mkdir(parents=True, exist_ok=True)
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        for width, name in ((360, "rich-order-email-360px"), (600, "rich-order-email-600px")):
-            page = browser.new_page(viewport={"width": width, "height": 900})
-            page.goto(html_path.as_uri())
-            page.screenshot(path=str(artifacts / f"{name}.png"), full_page=True)
-            page.close()
-        browser.close()

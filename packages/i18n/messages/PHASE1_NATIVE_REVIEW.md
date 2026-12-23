@@ -241,3 +241,15 @@ Every other key in both subtrees (tier names, delivery/revision ICU plurals, pre
 **Brand pass: Vergeo5 public name (2026-11-28):** every user-facing "Convergeo" in `bem`, `nya`, `fr`, `zh` (and `en`) became "Vergeo5" by name swap only; sentences were not re-translated. Native reviewers: please re-read Bemba and Nyanja strings that carry the name (grammar around it, e.g. locative or possessive forms) — see `grep -rn Vergeo5 packages/i18n/messages/{bem,nya}`. Legal pages (`legal.json`) keep **Convergeo** as the company/data controller and now say Vergeo5 is operated by Convergeo.
 
 **Receipt wording sweep (2026-12-10):** no customer or vendor document is titled "Invoice" or "Tax invoice" until we fiscalise through ZRA Smart Invoice (backend wording: #1337). `orders.invoice.title` is "Payment receipt (not a tax invoice)" in en, with fr/zh translations. In bem/nya it is **"⚠ " + the English title** (the old "Receipt na invoice" / "Receipt ndi invoice" is gone); native reviewers should supply the vernacular. `packages/i18n/src/receipt-wording.test.ts` fails if "Tax invoice" or "invoice" wording returns to any customer/vendor string.
+
+## zh-Hans (customer namespaces) — needs native speaker check
+
+20 Dec 2026: 644 customer-namespace entries (account, ai, auth, catalog, checkout, clips, common, customer, directory, events, legal, marketing, notifications, orders, search, services, social) were filled in `messages/zh/` from the machine-drafted zh-Hans patch. Every entry needs a native-speaker check before `zh` is shown to the public.
+
+- The `zh` picker stays hidden unless `NEXT_PUBLIC_EXTRA_LOCALES` includes `zh`; `zh` pages are `noindex` and not in the sitemap.
+- Vendor namespace patches for zh-Hans have not been supplied yet; vendor `zh` is unchanged.
+- Money/policy strings (K300 payout threshold, COD K500, change of mind) must be checked first.
+
+## Staging-only machine drafts (Grok patches)
+
+Unchecked Bemba/Nyanja drafts live in `packages/i18n/staging-overlay/{bem,nya}/{namespace}.json` (values keep the "⚠ " prefix). `loadNamespace` merges them over the normal catalog only when `NEXT_PUBLIC_I18N_STAGING_OVERLAY=1` and `VERCEL_ENV` is not `production`. Production never loads them. To promote a draft after a native speaker signs it off, move the checked text into `messages/{locale}/{namespace}.json` and remove it from the overlay.
