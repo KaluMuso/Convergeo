@@ -7,6 +7,7 @@ import { buildPageMetadata } from "../../../../lib/page-title";
 import { readLeadTimePhrases } from "../_components/sale-quantity";
 
 import { CheckoutEmptyCart } from "./_components/checkout-empty-cart";
+import { CheckoutGuestGate } from "./_components/checkout-guest-gate";
 import { CheckoutShellLazy } from "./_components/checkout-shell-lazy";
 import { ExistingCheckoutStatus } from "./_components/existing-checkout-status-lazy";
 import { GroupCheckoutLazy } from "./_components/group-checkout-lazy";
@@ -446,14 +447,33 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
   const snapshot = await readProductCartSnapshot();
   if (snapshot && isProductCartEmpty(snapshot)) {
     const t = createTranslator({ locale, messages, namespace: "checkout" });
+    const empty = (
+      <CheckoutEmptyCart
+        locale={locale}
+        emptyCart={t("checkout.emptyCart")}
+        continueShopping={t("cart.browseCta")}
+        returnsCta={t("cart.emptyReturnsCta")}
+      />
+    );
     return (
       <div className="lg:mx-auto lg:w-full lg:max-w-2xl">
-        <CheckoutEmptyCart
-          locale={locale}
-          emptyCart={t("checkout.emptyCart")}
-          continueShopping={t("cart.browseCta")}
-          returnsCta={t("cart.emptyReturnsCta")}
-        />
+        {snapshot.signedIn ? (
+          empty
+        ) : (
+          // The guest cart cookie belongs to the API host, so only the browser can read it.
+          <CheckoutGuestGate
+            locale={locale}
+            title={t("guestGate.title")}
+            body={t("guestGate.body")}
+            signIn={t("guestGate.signIn")}
+            createAccount={t("guestGate.createAccount")}
+            loading={t("checkout.contact.loading")}
+            empty={empty}
+            checkout={
+              <CheckoutShellLazy locale={locale} labels={buildCheckoutLabels(locale, messages)} />
+            }
+          />
+        )}
       </div>
     );
   }
