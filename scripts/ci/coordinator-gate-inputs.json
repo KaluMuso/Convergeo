@@ -730,7 +730,7 @@
     "services/api/tests/test_merchant_review_boundaries_db.py": "dcffd64920805dca987f3cc3e8df9a327ac67e8fab5b9bbe5faa88f7ae1ac539",
     "scripts/ci/guard_shared_service_adoption.py": "c346d883bd6c77eea70d1ff69fe87cdc83d2dd2d20e26fef1329b6f03bbd54ae",
     "scripts/ci/test_guard_shared_service_adoption.py": "534d64e574c478eff65dc7a9e3186ca6aa1cd9ed92cc35a914c56e4b0a8cc7ac",
-    ".github/workflows/deploy-staging.yml": "e37d20fd1869481871a6e5264baa0d69d3ed0ad45ebad675feee75b95b61c59d"
+    ".github/workflows/deploy-staging.yml": "0f4a899358cfd7304cb339132e1ad9debdd8dfcb1f5ac6737af748bd523e532d"
   },
   "critical": [
     "tests/rls/test_cart_merge_atomic.py::test_service_role_works_through_real_postgrest_and_anon_is_denied",

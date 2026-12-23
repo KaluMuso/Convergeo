@@ -57,7 +57,12 @@ MAX_STAGING_ALLOWLIST_SIZE = 5
 
 
 def validate_outbound_posture(fingerprint: dict[str, Any]) -> None:
-    """Fail closed unless the staging API proves it cannot message real people.
+    """Fail closed unless the staging API reports its outbound adapters as safe.
+
+    Scope: only the API's WhatsApp, SMS and email adapters. Not covered: the
+    Supabase Auth sign-in code hook (which can also use WhatsApp) and web push
+    (``web_push.py`` has no staging check). This runs in the deploy smoke stage,
+    after the API is live, so a bad list stops E2E but not the deploy itself.
 
     Replaces the old owner-set "SMS sandbox attested" repo variable. The API
     reports its own posture on /fingerprint: ``suppressed`` (every channel is a

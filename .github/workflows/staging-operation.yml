@@ -85,9 +85,11 @@ jobs:
           fi
 
       # SMS is dropped (21 Dec), so there is no SMS sandbox attestation any more.
-      # "Staging cannot message real people" is now proven from the deployed
-      # candidate's own /fingerprint (outbound_mode / outbound_allowlist_size),
-      # checked by validate_api_fingerprint inside the deploy job, before E2E.
+      # The API's WhatsApp, SMS and email adapters being suppressed or limited to a
+      # short owner allowlist is now proven from the deployed candidate's own
+      # /fingerprint (outbound_mode / outbound_allowlist_size), checked by
+      # validate_api_fingerprint in the deploy job's smoke stage, after the API is
+      # live and before E2E. It does not cover the Auth sign-in code hook or web push.
       - name: Require hosted test-OTP map attestation before deployment
         if: ${{ inputs.focus_group != 'email-diagnostic' }}
         env:
