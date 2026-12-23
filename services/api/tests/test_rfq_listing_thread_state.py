@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from app.errors import AppError
+from app.routers import cart, rfq
 from app.services.rfq import listing_thread_state as state
 
 CUSTOMER_A = "11111111-1111-1111-1111-111111111111"
@@ -151,3 +152,64 @@ def test_idempotent_when_already_accepted() -> None:
     result = state.accept_quoted_for_customer(db, thread=thread, customer_id=CUSTOMER_A)
     assert result["status"] == "accepted"
     assert db.rows["audit_log"] == []
+
+
+def test_release_accept_restores_quoted_and_audits() -> None:
+    db = FakeDb([_quoted_thread(status="accepted")])
+    state.release_accept(db, thread_id=THREAD_ID, customer_id=CUSTOMER_A)
+    assert db.rows["rfq_threads"][0]["status"] == "quoted"
+    assert db.rows["audit_log"][0]["after"]["reason"] == "cart_write_failed"
+
+
+def test_release_accept_leaves_a_rejected_thread_alone() -> None:
+    db = FakeDb([_quoted_thread(status="rejected")])
+    state.release_accept(db, thread_id=THREAD_ID, customer_id=CUSTOMER_A)
+    assert db.rows["rfq_threads"][0]["status"] == "rejected"
+    assert db.rows["audit_log"] == []
+
+
+def _call_accept(monkeypatch: pytest.MonkeyPatch, db: FakeDb, cart_db: MagicMock) -> None:
+    """Run the accept route with everything around the RFQ claim stubbed out."""
+    seen = dict(db.rows["rfq_threads"][0], status="quoted")
+    monkeypatch.setattr(cart, "service_db_client", lambda: _Both(db, cart_db))
+    monkeypatch.setattr(rfq, "load_rfq_for_cart_accept", lambda *_a, **_k: seen)
+    for name in ("_business_eligible_for_user", "fetch_listing", "_enforce_listing_cart_rules"):
+        monkeypatch.setattr(cart, name, lambda *_a, **_k: None)
+    monkeypatch.setattr(cart, "_resolve_line_location_id", lambda *_a, **_k: None)
+    monkeypatch.setattr(cart, "_extract_bearer_token", lambda _r: None)
+    monkeypatch.setattr(cart, "_db_client_for_owner", lambda *_a, **_k: cart_db)
+    cart.accept_rfq_into_cart(
+        THREAD_ID,
+        cart.AcceptRfqCartRequest(qty=1),
+        cart.CartOwner(cart_id="c1", user_id=CUSTOMER_A, guest_token=None, is_guest=False),
+        MagicMock(),
+        MagicMock(),
+    )
+
+
+class _Both:
+    def __init__(self, db: FakeDb, cart_db: MagicMock) -> None:
+        self._db, self._cart_db = db, cart_db
+
+    def table(self, name: str) -> Any:
+        return self._cart_db.table(name) if name == "cart_items" else self._db.table(name)
+
+
+def test_accept_route_writes_no_cart_line_when_the_claim_is_lost(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db, cart_db = FakeDb([_quoted_thread(status="rejected")]), MagicMock()
+    with pytest.raises(AppError) as exc:
+        _call_accept(monkeypatch, db, cart_db)
+    assert exc.value.code == "rfq.status_conflict"
+    cart_db.table.assert_not_called()
+
+
+def test_accept_route_releases_the_quote_when_the_cart_write_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db, cart_db = FakeDb([_quoted_thread()]), MagicMock()
+    cart_db.table.side_effect = RuntimeError("cart down")
+    with pytest.raises(RuntimeError):
+        _call_accept(monkeypatch, db, cart_db)
+    assert db.rows["rfq_threads"][0]["status"] == "quoted"

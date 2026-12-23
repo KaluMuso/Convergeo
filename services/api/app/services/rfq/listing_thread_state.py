@@ -143,3 +143,30 @@ def accept_quoted_for_customer(
         reason=reason,
         expected_customer_id=customer_id,
     )
+
+
+def release_accept(
+    service_client: ServiceRoleClient,
+    *,
+    thread_id: str,
+    customer_id: str,
+) -> None:
+    """Undo an accept whose cart line could not be written, so the quote can be retried."""
+    updated = rows(
+        service_client.table(TABLE)
+        .update({"status": STATUS_QUOTED})
+        .eq("id", thread_id)
+        .eq("status", STATUS_ACCEPTED)
+        .execute()
+    )
+    if updated:
+        service_client.table("audit_log").insert(
+            {
+                "actor": customer_id,
+                "action": AUDIT_ACTION,
+                "entity_type": ENTITY_TYPE,
+                "entity_id": thread_id,
+                "before": {"status": STATUS_ACCEPTED},
+                "after": {"status": STATUS_QUOTED, "reason": "cart_write_failed"},
+            }
+        ).execute()
