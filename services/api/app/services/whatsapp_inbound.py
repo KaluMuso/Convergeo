@@ -272,27 +272,30 @@ _ERASE_BATCH = 500
 def erase_inbound_for_account(client: Any, *, profile_id: str, phone: str | None) -> None:
     """On account deletion: remove every trace of the person's number from their messages.
 
-    Covers rows linked to the profile and rows stored only by phone digits (a message from a
-    number that was not yet linked), STOP/START rows included. Message text and the stored
-    number are cleared, and so is Meta's message id: a wamid base64-encodes the sender's phone,
-    so it is replaced by ``erased:<row id>`` (unique per row, so rows cannot collide). The row
+    Covers rows linked to the profile and rows stored only by phone digits with no profile
+    (a message from a number that was not yet linked), STOP/START rows included. Message text
+    and the stored number are cleared, and so is Meta's message id: a wamid base64-encodes the
+    sender's phone, so it is replaced by ``erased:<row id>`` (unique per row, so rows cannot collide). The row
     itself stays for counts and as proof of an opt-out. Running it twice changes nothing.
     """
     digits = re.sub(r"\D", "", phone or "")
-    filters = [("profile_id", profile_id)]
+    # Rows linked to this profile, then rows with this number that belong to no profile. A row
+    # linked to another profile is left alone even if it shares the number: profiles.phone is
+    # neither verified nor unique, so the number alone does not prove whose message it is.
+    filters: list[tuple[str, str, bool]] = [("profile_id", profile_id, False)]
     if digits:
-        filters.append(("from_phone", digits))
-    for column, value in filters:
+        filters.append(("from_phone", digits, True))
+    for column, value, unlinked_only in filters:
         for _ in range(1000):  # bounded: a failed write raises, so this always ends
-            rows = (
+            query = (
                 client.table(INBOUND_TABLE)
                 .select("id")
                 .eq(column, value)
                 .not_.like("wa_message_id", f"{ERASED_ID_PREFIX}%")
-                .limit(_ERASE_BATCH)
-                .execute()
-                .data
             )
+            if unlinked_only:
+                query = query.is_("profile_id", "null")
+            rows = query.limit(_ERASE_BATCH).execute().data
             ids = [
                 r["id"] for r in rows or [] if isinstance(r, dict) and isinstance(r.get("id"), str)
             ]
