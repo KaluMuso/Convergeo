@@ -1218,14 +1218,15 @@
 .v-hero__dots-pill {
   border-radius: var(--r-pill);
   padding: var(--sp-1);
-  color: var(--panel-text);
+  /* Glass card is surface-coloured (pale in light mode), so ink must be --text, not --panel-text. */
+  color: var(--text);
 }
 
 .v-hero__pause {
   border: 0;
   border-radius: var(--r-pill);
   padding: var(--sp-1) var(--sp-3);
-  color: var(--panel-text);
+  color: var(--text);
   font-size: var(--fs-small);
   font-weight: 600;
   cursor: pointer;

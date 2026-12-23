@@ -535,7 +535,7 @@ export function HeroCarousel({
                       background:
                         index === currentIndex
                           ? "var(--primary)"
-                          : "color-mix(in srgb, var(--panel-text) 72%, transparent)",
+                          : "color-mix(in srgb, var(--text) 55%, transparent)",
                       transition: prefersReducedMotion
                         ? undefined
                         : "width var(--dur) var(--ease-std)",
