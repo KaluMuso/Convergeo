@@ -28,7 +28,7 @@ export function productDepts(tree: readonly NavCategory[], locale: string): Menu
       id: child.id,
       slug: child.slug,
       label: child.name,
-      href: `/${locale}/c/${child.slug}`,
+      href: `/${locale}/c/${root.slug}/${child.slug}`,
     })),
   }));
 }

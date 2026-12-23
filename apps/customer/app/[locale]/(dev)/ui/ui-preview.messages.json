@@ -1,0 +1,15 @@
+{
+  "badge": "Dev only",
+  "title": "Convergeo UI Kit Preview",
+  "description": "Gallery of every component in @vergeo/ui — not shipped in production builds.",
+  "sectionIndexAria": "Section index",
+  "sections": {
+    "designV2": "Design v2",
+    "forms": "Form controls",
+    "cards": "Cards & prices",
+    "overlays": "Overlays",
+    "states": "Feedback states",
+    "nav": "Navigation",
+    "media": "Media"
+  }
+}
