@@ -2,7 +2,11 @@ import { formatK } from "@vergeo/i18n";
 
 import { RequestQuoteButton } from "../../../_components/pdp/request-quote-button";
 
-import { buildPrefill, type ServicePackage } from "./service-packages-model";
+import {
+  appointmentDurationMin,
+  buildPrefill,
+  type ServicePackage,
+} from "./service-packages-model";
 
 import type { RequestQuoteLabels } from "../../../_components/pdp/request-quote-button";
 
@@ -78,10 +82,17 @@ export function ServicePackages({
             {pkg.description ? <p className="text-sm text-text-2">{pkg.description}</p> : null}
 
             <dl className="grid grid-cols-1 gap-1 text-sm text-text-2">
-              <div className="flex gap-2">
-                <dt className="sr-only">{t("deliveryLabel")}</dt>
-                <dd>{t("delivery", { days: pkg.delivery_days })}</dd>
-              </div>
+              {appointmentDurationMin(pkg) !== null ? (
+                <div className="flex gap-2">
+                  <dt className="sr-only">{t("durationLabel")}</dt>
+                  <dd>{t("duration", { minutes: appointmentDurationMin(pkg)! })}</dd>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <dt className="sr-only">{t("deliveryLabel")}</dt>
+                  <dd>{t("delivery", { days: pkg.delivery_days })}</dd>
+                </div>
+              )}
               <div className="flex gap-2">
                 <dt className="sr-only">{t("revisionsLabel")}</dt>
                 <dd>

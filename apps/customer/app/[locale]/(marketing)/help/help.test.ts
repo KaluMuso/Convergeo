@@ -6,7 +6,9 @@ import {
   buildSearchIndex,
   getAllArticles,
   getArticleBySlug,
+  isHelpArticleVisible,
   parseFrontmatter,
+  resolveArticle,
   toArticle,
 } from "./_lib/content";
 import { parseBlocks, renderInline } from "./_lib/markdown";
@@ -116,12 +118,15 @@ describe("payment help copy (live MoMo + escrow)", () => {
     }
   });
 
-  it("help CTA offers no WhatsApp while WhatsApp is not live", async () => {
+  it("help CTA includes call and WhatsApp labels for pilot support", async () => {
     const { default: marketing } =
       await import("../../../../../../packages/i18n/messages/en/marketing.json");
     const cta = (marketing as { help: { cta: Record<string, string> } }).help.cta;
-    expect(cta.whatsapp).toBeUndefined();
-    expect(cta.phone).toContain("+260761359005");
+    expect(cta.whatsapp).toMatch(/whatsapp/i);
+    expect(cta.phone).toContain("{phone}");
+    expect(JSON.stringify(marketing)).not.toMatch(/761\s?359\s?005/);
+    expect(cta.body).toMatch(/whatsapp/i);
+    expect(cta.body).not.toMatch(/reply by email/i);
   });
 });
 
@@ -213,5 +218,59 @@ describe("help pilot visibility", () => {
     expect(isHelpArticleVisible({ category: "events" }, { events: false })).toBe(false);
     expect(isHelpArticleVisible({ category: "events" }, { events: true })).toBe(true);
     expect(isHelpArticleVisible({ category: "buying" }, { events: false })).toBe(true);
+  });
+});
+
+describe("help cash-on-delivery gating (pay_at_door)", () => {
+  const COD_CLAIM = /cash on delivery|cash when your order arrives|\bcod\b/i;
+  const visible = (payAtDoor: boolean) =>
+    getAllArticles()
+      .filter((article) => isHelpArticleVisible(article, { events: true, payAtDoor }))
+      .map((article) => resolveArticle(article, payAtDoor));
+
+  it("lists the cash-on-delivery article only while the flag is ON", () => {
+    expect(visible(true).map((a) => a.slug)).toContain("cash-on-delivery");
+    expect(visible(false).map((a) => a.slug)).not.toContain("cash-on-delivery");
+  });
+
+  it("fails closed when the flag reading is missing", () => {
+    const article = getArticleBySlug("cash-on-delivery");
+    expect(article).toBeDefined();
+    expect(isHelpArticleVisible(article!, { events: true })).toBe(false);
+  });
+
+  it("payment-methods loses the cash-on-delivery part while the flag is OFF", () => {
+    const off = visible(false).find((a) => a.slug === "payment-methods");
+    const on = visible(true).find((a) => a.slug === "payment-methods");
+    expect(off).toBeDefined();
+    expect(on).toBeDefined();
+    expect(off!.body).not.toMatch(COD_CLAIM);
+    expect(`${off!.summary} ${off!.keywords.join(" ")}`).not.toMatch(COD_CLAIM);
+    expect(off!.body).not.toContain("<!--");
+    expect(on!.body).toMatch(/cash on delivery/i);
+    expect(on!.summary).toMatch(/cash on delivery/i);
+    expect(on!.body).not.toContain("<!--");
+  });
+
+  it("no visible article advertises cash on delivery while the flag is OFF", () => {
+    for (const article of visible(false)) {
+      expect(article.body, article.slug).not.toMatch(COD_CLAIM);
+      expect(article.summary, article.slug).not.toMatch(COD_CLAIM);
+      expect(article.body, article.slug).not.toContain("<!--");
+    }
+  });
+
+  it("no visible article mentions paying cash while the flag is OFF", () => {
+    for (const article of visible(false)) {
+      expect(article.body, article.slug).not.toMatch(
+        /cash (orders?|amount|and mobile)|pay(ing)? (the )?cash|cash when/i,
+      );
+    }
+  });
+
+  it("search index built for the OFF state has no cash-on-delivery entry", () => {
+    const index = buildSearchIndex(visible(false));
+    expect(index.map((doc) => doc.slug)).not.toContain("cash-on-delivery");
+    expect(JSON.stringify(index)).not.toMatch(COD_CLAIM);
   });
 });

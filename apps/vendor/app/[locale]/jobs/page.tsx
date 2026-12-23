@@ -2,7 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { ApiError, createApiClient } from "@vergeo/config";
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDate } from "@vergeo/i18n";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -330,12 +330,12 @@ export default function VendorJobsPage({ params }: PageProps) {
                   {job.preferred_date ? (
                     <p className="text-sm text-text-2">
                       {tR("preferredDate", {
-                        date: new Date(job.preferred_date).toLocaleDateString(locale),
+                        date: formatLusakaDate(new Date(job.preferred_date), locale),
                       })}
                     </p>
                   ) : null}
                   <p className="text-sm text-text-2">
-                    {t("posted", { date: new Date(job.created_at).toLocaleDateString(locale) })}
+                    {t("posted", { date: formatLusakaDate(new Date(job.created_at), locale) })}
                   </p>
                 </div>
 

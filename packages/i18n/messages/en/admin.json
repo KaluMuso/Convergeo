@@ -3,6 +3,27 @@
     "name": "Convergeo Admin"
   },
   "title": "Admin console",
+  "listKit": {
+    "toolbar": {
+      "search": "Search",
+      "searchPlaceholder": "Name, phone, or reference",
+      "status": "Status",
+      "statusAny": "Any status",
+      "dateFrom": "From date",
+      "dateTo": "To date",
+      "apply": "Apply filters",
+      "reset": "Clear filters"
+    },
+    "table": {
+      "sortable": "Sort by {column}",
+      "sortAscending": "{column}, sorted ascending",
+      "sortDescending": "{column}, sorted descending",
+      "paginationAria": "List pages",
+      "paginationPrevious": "Previous page",
+      "paginationNext": "Next page",
+      "paginationPage": "Page {page}"
+    }
+  },
   "shell": {
     "eyebrow": "Convergeo operations",
     "environment": "Secure admin workspace",
@@ -96,6 +117,17 @@
       "orders": {
         "emptyTitle": "No orders match",
         "emptyBody": "Clear or widen filters, then search again."
+      },
+      "oversight": {
+        "emptyTitle": "No records yet",
+        "emptyBody": "When vendors publish services or inventory listings they appear in this read-only overview.",
+        "emptySearchTitle": "No matches",
+        "emptySearchBody": "Try a shorter or different search term.",
+        "errorBody": "Check your connection, then try again."
+      },
+      "offers": {
+        "emptyTitle": "No offers in this view",
+        "emptyBody": "Widen the filters or wait until vendors publish bundles and promotions."
       }
     },
     "views": {
@@ -312,7 +344,8 @@
       "subtitle": "Lusaka delivery bands and fees (ngwee).",
       "zoneKey": "Zone",
       "feeNgwee": "Fee (ngwee)",
-      "active": "Active"
+      "active": "Active",
+      "empty": "No delivery zones configured yet."
     },
     "areaPricing": {
       "title": "Area pricing",
@@ -437,6 +470,8 @@
       "moveDown": "Move down",
       "moveChildrenPrompt": "This category has children. Move the entire subtree?",
       "moveChildrenConfirm": "Move with children",
+      "treeEmptyTitle": "No categories in the tree",
+      "treeEmptyBody": "When categories exist in the catalog they appear here for reordering and visibility.",
       "orphanWarning": "Cannot move without children — enable move-with-children.",
       "rootOption": "Root (no parent)",
       "look": {

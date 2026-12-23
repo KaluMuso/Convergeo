@@ -23,6 +23,7 @@ type LazyFacetPanelProps = {
   labels: FacetPanelLabels;
   facets: FacetCounts;
   initialState: PlpFilterState;
+  showElectronicsFacets?: boolean;
 };
 
 export function LazyFacetPanel(props: LazyFacetPanelProps) {

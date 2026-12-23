@@ -20,6 +20,10 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
+import {
+  buildWhatsappLink,
+  getSupportPhoneTelHref,
+} from "../../../(marketing)/contact/_components/config";
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
 import { contactVendorCapabilityAvailable } from "../../../../../lib/enquiries-capability";
 import {
@@ -720,6 +724,8 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
 
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const hasOffers = productListings.length > 0;
+  const platformSupportPhoneHref = getSupportPhoneTelHref();
+  const platformSupportWhatsappHref = buildWhatsappLink(t("pdp.support.whatsappPrefill"));
   const relatedCardLabels = {
     vendorHeading: t("pdp.related.vendorHeading", { vendor: "{vendor}" }),
     storeHeading: t("pdp.related.storeHeading"),
@@ -997,6 +1003,18 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
               { value: "other", label: t("pdp.reportListing.reasons.other") },
             ],
           }}
+          platformSupport={
+            platformSupportPhoneHref || platformSupportWhatsappHref
+              ? {
+                  heading: t("pdp.support.heading"),
+                  body: t("pdp.support.body"),
+                  phoneHref: platformSupportPhoneHref,
+                  phoneLabel: platformSupportPhoneHref ? t("pdp.support.phone") : null,
+                  whatsappHref: platformSupportWhatsappHref,
+                  whatsappLabel: t("pdp.support.whatsapp"),
+                }
+              : null
+          }
           comparePageLabel={t("comparePage.entryCta")}
           headerSlot={pdpHeader}
         />
@@ -1080,6 +1098,17 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
               materials: t("pdp.specs.groups.materials"),
             })}
             emptyLabel={t("pdp.specs.empty")}
+            specLabels={{
+              keys: {
+                warranty: t("pdp.specs.keys.warranty"),
+                wattage: t("pdp.specs.keys.wattage"),
+                capacity: t("pdp.specs.keys.capacity"),
+                model: t("pdp.specs.keys.model"),
+                installation_available: t("pdp.specs.keys.installation_available"),
+              },
+              installationYes: t("pdp.specs.installationYes"),
+              installationNo: t("pdp.specs.installationNo"),
+            }}
           />
         }
         reviewsPanel={reviewsPanel}

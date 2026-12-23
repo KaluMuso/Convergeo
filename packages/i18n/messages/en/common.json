@@ -70,7 +70,9 @@
     "facebookAria": "Convergeo on Facebook",
     "instagramAria": "Convergeo on Instagram",
     "emailAria": "Email Convergeo",
-    "countryCode": "ZM"
+    "countryCode": "ZM",
+    "whatsappAria": "Message Convergeo on WhatsApp",
+    "whatsappLabel": "WhatsApp"
   },
   "categorySelection": {
     "category": "Category",

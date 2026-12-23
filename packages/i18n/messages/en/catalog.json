@@ -50,7 +50,11 @@
       "apply": "Apply filters",
       "clear": "Clear filters",
       "openFilters": "Filters",
-      "filtersActive": "Filters (active)"
+      "filtersActive": "Filters (active)",
+      "installationAvailable": "Installation",
+      "installationYes": "Installation offered",
+      "installationNo": "Supply only",
+      "brand": "Brand"
     },
     "filters": {
       "appliedAria": "Applied filters",
@@ -58,7 +62,10 @@
       "removeChip": "Remove filter {filter}",
       "priceRange": "K{min} – K{max}",
       "minPriceOnly": "From K{min}",
-      "maxPriceOnly": "Up to K{max}"
+      "maxPriceOnly": "Up to K{max}",
+      "installationYes": "Installation offered",
+      "installationNo": "Supply only",
+      "brand": "Brand: {brand}"
     },
     "card": {
       "vendor": "Sold by {vendor}",
@@ -367,7 +374,16 @@
         "details": "Item details",
         "measurements": "Measurements",
         "materials": "Materials & care"
-      }
+      },
+      "keys": {
+        "warranty": "Warranty",
+        "wattage": "Wattage",
+        "capacity": "Capacity",
+        "model": "Model",
+        "installation_available": "Installation available"
+      },
+      "installationYes": "Yes",
+      "installationNo": "No"
     },
     "about": {
       "seeMore": "See more",
@@ -576,6 +592,13 @@
         "cta": "Set price alert",
         "subscribed": "We'll notify you when the price drops"
       }
+    },
+    "support": {
+      "heading": "Need help from Convergeo?",
+      "body": "Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "phone": "Call support",
+      "whatsapp": "WhatsApp support",
+      "whatsappPrefill": "Hi Convergeo — I need help with a product on the site."
     }
   },
   "returnableBadge": {

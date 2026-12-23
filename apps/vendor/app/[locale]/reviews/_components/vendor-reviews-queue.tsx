@@ -2,6 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { createApiClient } from "@vergeo/config";
+import { formatLusakaDate } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
@@ -189,7 +190,7 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
                   />
                   <p className="text-sm text-text-2">
                     {tR("posted", {
-                      date: new Date(review.created_at).toLocaleDateString(locale),
+                      date: formatLusakaDate(new Date(review.created_at), locale),
                     })}
                   </p>
                   {review.body ? <p className="text-sm text-text-2">{review.body}</p> : null}

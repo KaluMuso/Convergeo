@@ -48,7 +48,11 @@
       "clear": "Effacer les filtres",
       "openFilters": "Filtres",
       "filtersActive": "Filtres (actifs)",
-      "priceRangeInvalid": "Le prix minimum doit être inférieur ou égal au prix maximum."
+      "priceRangeInvalid": "Le prix minimum doit être inférieur ou égal au prix maximum.",
+      "installationAvailable": "Installation",
+      "installationYes": "Installation proposée",
+      "installationNo": "Fourniture seule",
+      "brand": "Marque"
     },
     "filters": {
       "appliedAria": "Filtres appliqués",
@@ -56,7 +60,10 @@
       "removeChip": "Retirer le filtre {filter}",
       "priceRange": "K{min} – K{max}",
       "minPriceOnly": "À partir de K{min}",
-      "maxPriceOnly": "Jusqu'à K{max}"
+      "maxPriceOnly": "Jusqu'à K{max}",
+      "installationYes": "Installation proposée",
+      "installationNo": "Fourniture seule",
+      "brand": "Marque : {brand}"
     },
     "card": {
       "vendor": "Vendu par {vendor}",
@@ -353,7 +360,16 @@
         "details": "Détails de l'article",
         "measurements": "Dimensions",
         "materials": "Matériaux et entretien"
-      }
+      },
+      "keys": {
+        "warranty": "Garantie",
+        "wattage": "Puissance",
+        "capacity": "Capacité",
+        "model": "Modèle",
+        "installation_available": "Installation proposée"
+      },
+      "installationYes": "Oui",
+      "installationNo": "Non"
     },
     "buyBox": {
       "priceLabel": "Prix",
