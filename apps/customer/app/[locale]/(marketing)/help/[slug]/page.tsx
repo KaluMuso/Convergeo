@@ -8,12 +8,15 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../../lib/marketing-main-shell";
+import { readPublicFeatureFlag } from "../../../../../lib/shops-pilot-display";
 import { getStorefrontAvailability } from "../../../../../lib/storefront-availability";
 import {
   getArticleBySlug,
   getArticleSlugs,
   getRelatedArticles,
   isHelpArticleVisible,
+  PAY_AT_DOOR_FLAG,
+  resolveArticle,
 } from "../_lib/content";
 import { Markdown } from "../_lib/markdown";
 
@@ -70,11 +73,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function HelpArticlePage({ params }: PageProps) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
-  const article = getArticleBySlug(slug);
-  const availability = await getStorefrontAvailability();
-  if (!article || !isHelpArticleVisible(article, availability)) {
+  const rawArticle = getArticleBySlug(slug);
+  const [storefront, payAtDoor] = await Promise.all([
+    getStorefrontAvailability(),
+    readPublicFeatureFlag(PAY_AT_DOOR_FLAG),
+  ]);
+  const availability = { ...storefront, payAtDoor };
+  if (!rawArticle || !isHelpArticleVisible(rawArticle, availability)) {
     notFound();
   }
+  const article = resolveArticle(rawArticle, payAtDoor);
 
   const t = await getMarketingTranslator(locale);
   const related = getRelatedArticles(article).filter((other) =>

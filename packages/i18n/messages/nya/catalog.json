@@ -24,7 +24,7 @@
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
       "fallbackSubtitle": "⚠ Fananizani ogulitsa ndi mitengo. Delivery ku Lusaka; pickup pomwe shop imapereka.",
-      "fallbackTitle": "Gulani zinthu mu Zambia",
+      "fallbackTitle": "Gulani zinthu kwa ogulitsa odalirika a mu Lusaka",
       "placeholder": {
         "subtitle": "Storefront yanu ya config idzaonekera apa pamene merchandising slots ziyamba.",
         "title": "⚠ Takulandirani ku Convergeo"
@@ -289,7 +289,16 @@
         "details": "Tsatanetsatane wa chinchere",
         "measurements": "Miyeso",
         "materials": "Zogwiritsira & kusunga"
-      }
+      },
+      "keys": {
+        "warranty": "⚠ Warranty",
+        "wattage": "⚠ Wattage",
+        "capacity": "⚠ Capacity",
+        "model": "⚠ Model",
+        "installation_available": "⚠ Installation available"
+      },
+      "installationYes": "⚠ Yes",
+      "installationNo": "⚠ No"
     },
     "tabs": {
       "ariaLabel": "Zinthu za product",
@@ -494,7 +503,10 @@
       "removeChip": "Chotsani filter {filter}",
       "priceRange": "K{min} – K{max}",
       "minPriceOnly": "Kuyambira K{min}",
-      "maxPriceOnly": "Mpaka K{max}"
+      "maxPriceOnly": "Mpaka K{max}",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand: {brand}"
     },
     "loadMore": "Tengani zina",
     "loading": "Ikuyenda…",
@@ -507,7 +519,11 @@
     "facets": {
       "conditionUsed": "Yosale",
       "openFilters": "Ma-filters",
-      "filtersActive": "Ma-filters (yogwira)"
+      "filtersActive": "Ma-filters (yogwira)",
+      "installationAvailable": "⚠ Installation",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand"
     },
     "backToTop": "Bwererani pamwamba",
     "sort": {

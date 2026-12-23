@@ -108,6 +108,7 @@ export function StickyMobileAtc({
   return (
     <div
       data-testid="pdp-sticky-mobile-atc"
+      data-bottom-bar="buy"
       role="region"
       aria-label={ariaLabel}
       className={`fixed inset-x-0 z-40 lg:hidden ${chromeClass("bottom")}`}

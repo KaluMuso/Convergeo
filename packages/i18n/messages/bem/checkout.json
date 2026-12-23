@@ -2,6 +2,12 @@
   "checkout.title": "Ukushita",
   "checkout.itemCount": "{count, plural, one {# cintu} other {# ifintu}}",
   "checkout.total": "Yonse: {amount}",
+  "guestGate": {
+    "title": "Ingileni pa kulipila",
+    "body": "Ifintu fyenu ficali fyalisungwa.",
+    "signIn": "Ingileni",
+    "createAccount": "Pangeni account"
+  },
   "cart": {
     "addError": "Tatwaishibe ukulenga mu cart. Wesheni limbi.",
     "addToCart": "Longeni mu cart",
@@ -61,7 +67,7 @@
     "mergeApply": "Suminisheni imitengo ya nomba no kufumyapo ifishili available",
     "mergeRetry": "Esheni nakabili ukusankanya cart",
     "mergeSignOut": "Fuleni mu account",
-    "mergeFailure": "Tatwakwete ukusondwelela cart yenu. Ifintu fyenu ficali fyalusungwa.",
+    "mergeFailure": "Tatwakwete ukusondwelela cart yenu. Ifintu fyenu ficali fyalisungwa.",
     "qtyDecrease": "Kucesha ubunji",
     "qtyDecreaseSymbol": "-",
     "qtyIncrease": "Kukusha ubunji",
