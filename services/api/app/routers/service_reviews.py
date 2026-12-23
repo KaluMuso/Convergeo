@@ -17,10 +17,18 @@ from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limi
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
+from app.services.moderation.contact_strip import PUBLIC_NOTICE, strip_contacts
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field
 
 router = APIRouter(prefix="/service-reviews", tags=["service-reviews"])
+
+
+def _mask_public_text(text: str | None, limit: int = 4000) -> str | None:
+    """Phone numbers, e-mails and links never appear in public review text."""
+    if text is None:
+        return None
+    return strip_contacts(text, PUBLIC_NOTICE).clean_text.strip()[:limit]
 
 REVIEW_SELECT_COLUMNS = (
     "id, job_id, provider_vendor_id, customer_id, rating, body, vendor_reply, "
@@ -283,7 +291,11 @@ async def submit_service_review(
             details={"job_id": body.job_id},
         )
 
-    payload = {"rating": body.rating, "body": body.body, "status": "published"}
+    payload = {
+        "rating": body.rating,
+        "body": _mask_public_text(body.body),
+        "status": "published",
+    }
     existing = _existing_review(service_client, body.job_id)
 
     if existing is not None:
@@ -453,7 +465,7 @@ async def submit_service_vendor_reply(
     now_iso = _iso(datetime.now(tz=UTC))
     update_response = (
         service_client.client.table("service_reviews")
-        .update({"vendor_reply": body.reply, "vendor_reply_at": now_iso})
+        .update({"vendor_reply": _mask_public_text(body.reply) or "", "vendor_reply_at": now_iso})
         .eq("id", review_id)
         .execute()
     )

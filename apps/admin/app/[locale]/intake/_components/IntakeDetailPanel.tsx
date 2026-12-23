@@ -7,6 +7,12 @@ import { useCallback, useEffect, useState } from "react";
 
 import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../_components/queue-load-failure";
+import { LoadingBlock } from "../../_components/StateBlocks";
+
+const backLinkClass =
+  "inline-flex min-h-11 items-center text-sm underline focus-visible:outline-none focus-visible:shadow-focusRing rounded-sm";
+const actionButton =
+  "inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm focus-visible:outline-none focus-visible:shadow-focusRing";
 
 import {
   intakeActionPath,
@@ -103,7 +109,7 @@ export function IntakeDetailPanel({ locale, sessionId }: IntakeDetailPanelProps)
   };
 
   if (loading) {
-    return <p className="text-sm text-muted">{t("loading")}</p>;
+    return <LoadingBlock label={t("loading")} rows={4} />;
   }
 
   if (error || !detail) {
@@ -118,9 +124,9 @@ export function IntakeDetailPanel({ locale, sessionId }: IntakeDetailPanelProps)
   }
 
   return (
-    <div className="space-y-5" data-testid="intake-detail">
+    <div className="min-w-0 space-y-5 overflow-x-hidden" data-testid="intake-detail">
       <header className="space-y-1">
-        <Link href={`/${locale}/intake`} className="text-sm underline">
+        <Link href={`/${locale}/intake`} className={backLinkClass}>
           {t("detail.back")}
         </Link>
         <h1 className="font-serif text-xl text-text">{t("detail.title")}</h1>
@@ -193,24 +199,26 @@ export function IntakeDetailPanel({ locale, sessionId }: IntakeDetailPanelProps)
 
       <section className="space-y-2">
         <h2 className="text-base font-medium">{t("detail.diff")}</h2>
-        <table className="w-full text-sm">
-          <tbody>
-            {detail.listing_diff.map((entry) => (
-              <tr key={entry.field_name} className="border-t border-border">
-                <td className="p-2 text-xs uppercase text-muted">{entry.field_name}</td>
-                <td className="p-2">{entry.draft_value ?? "—"}</td>
-                <td className="p-2">{entry.listing_value ?? "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="w-full overflow-x-auto">
+          <table className="w-full min-w-[16rem] text-sm">
+            <tbody>
+              {detail.listing_diff.map((entry) => (
+                <tr key={entry.field_name} className="border-t border-border">
+                  <td className="p-2 text-xs uppercase text-muted">{entry.field_name}</td>
+                  <td className="p-2">{entry.draft_value ?? "—"}</td>
+                  <td className="p-2">{entry.listing_value ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
 
       {detail.canonical_candidates.length > 0 ? (
         <section className="space-y-2">
           <h2 className="text-base font-medium">{t("detail.candidates")}</h2>
           <select
-            className="min-h-11 w-full rounded-md border border-border px-3"
+            className="min-h-11 w-full max-w-full rounded-md border border-border px-3 focus-visible:outline-none focus-visible:shadow-focusRing"
             aria-label={t("detail.candidates")}
             value={candidate}
             onChange={(event) => setCandidate(event.target.value)}
@@ -224,7 +232,7 @@ export function IntakeDetailPanel({ locale, sessionId }: IntakeDetailPanelProps)
           </select>
           <button
             type="button"
-            className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm"
+            className={actionButton}
             disabled={busy !== null || candidate === ""}
             onClick={() => void runAction("attach-canonical")}
           >
@@ -239,7 +247,7 @@ export function IntakeDetailPanel({ locale, sessionId }: IntakeDetailPanelProps)
         </label>
         <textarea
           id="intake-reason"
-          className="min-h-24 w-full rounded-md border border-border p-2 text-sm"
+          className="min-h-24 w-full max-w-full rounded-md border border-border p-2 text-sm focus-visible:outline-none focus-visible:shadow-focusRing"
           placeholder={t("actions.reasonPlaceholder")}
           value={reason}
           onChange={(event) => setReason(event.target.value)}
@@ -255,7 +263,7 @@ export function IntakeDetailPanel({ locale, sessionId }: IntakeDetailPanelProps)
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm"
+            className={actionButton}
             disabled={busy !== null}
             onClick={() => void runAction("request-changes")}
             data-testid="intake-request-changes"
@@ -266,7 +274,7 @@ export function IntakeDetailPanel({ locale, sessionId }: IntakeDetailPanelProps)
           </button>
           <button
             type="button"
-            className="inline-flex min-h-11 items-center rounded-md border border-danger px-4 text-sm text-danger"
+            className={`${actionButton} border-danger text-danger`}
             disabled={busy !== null}
             onClick={() => void runAction("reject")}
             data-testid="intake-reject"
@@ -275,7 +283,7 @@ export function IntakeDetailPanel({ locale, sessionId }: IntakeDetailPanelProps)
           </button>
           <button
             type="button"
-            className="inline-flex min-h-11 items-center rounded-md border border-border bg-primary px-4 text-sm text-[var(--primary-btn-fg)]"
+            className={`${actionButton} border-transparent bg-primary text-[var(--primary-btn-fg)]`}
             disabled={busy !== null}
             onClick={() => void runAction("approve")}
             data-testid="intake-approve"

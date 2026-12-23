@@ -25,7 +25,9 @@ describe("validateListingImageDimensions", () => {
   });
 
   it("flags tiny images as blurry_document", async () => {
-    const file = new File([new Uint8Array([1])], "small.jpg", { type: "image/jpeg" });
+    const file = new File([new Uint8Array([1])], "small.jpg", {
+      type: "image/jpeg",
+    });
     vi.stubGlobal(
       "createImageBitmap",
       vi.fn(async () => ({

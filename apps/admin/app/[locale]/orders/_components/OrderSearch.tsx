@@ -1,12 +1,20 @@
 "use client";
 
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
-import { Skeleton } from "@vergeo/ui/src/skeleton";
 import { orderStatusTone, StatusChip } from "@vergeo/ui/src/status-chip";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { AdminListLoading } from "../../_components/admin-list-kit/AdminListLoading";
+import { AdminListTableShell } from "../../_components/admin-list-kit/AdminListTableShell";
+import { rowInDateRange } from "../../_components/admin-list-kit/filter-rows";
+import {
+  adminListUrlParams,
+  readAdminListUrl,
+  type SortDirection,
+} from "../../_components/admin-list-kit/url-state";
 
 import { type OrderSearchItem, ordersApi } from "./api";
 
@@ -32,6 +40,7 @@ export function shortOrderRef(id: string): string {
 }
 
 type Filters = { orderId: string; phone: string; vendor: string; status: string };
+type SortColumn = "date" | "total" | "status" | "customer" | "vendor";
 
 export function orderSearchParams(
   filters: Filters,
@@ -68,9 +77,15 @@ export function readFiltersFromSearch(search: string): Filters {
 }
 
 /** Mirror the applied filters into the address bar without adding history entries. */
-function writeFiltersToUrl(filters: Filters): void {
+function writeFiltersToUrl(filters: Filters, list: ReturnType<typeof readAdminListUrl>): void {
   try {
-    const query = orderSearchParams(filters, null).toString();
+    const isDefaultSort = list.sort === "date" && list.sortDir === "desc";
+    const listForUrl = {
+      ...list,
+      sort: isDefaultSort ? "" : list.sort,
+      sortDir: isDefaultSort ? "asc" : list.sortDir,
+    };
+    const query = adminListUrlParams(listForUrl, orderSearchParams(filters, null)).toString();
     const next = `${window.location.pathname}${query ? `?${query}` : ""}`;
     if (next !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(window.history.state, "", next);
@@ -82,6 +97,7 @@ function writeFiltersToUrl(filters: Filters): void {
 
 export function OrderSearch({ locale }: OrderSearchProps) {
   const t = useTranslations("admin.orders.search");
+  const tKit = useTranslations("admin.listKit.toolbar");
   const tEmpty = useTranslations("admin.boards.states.orders");
   const router = useRouter();
   const [orderId, setOrderId] = useState("");
@@ -95,7 +111,26 @@ export function OrderSearch({ locale }: OrderSearchProps) {
   const [searched, setSearched] = useState(false);
   const [applied, setApplied] = useState<Filters | null>(null);
   const [hasMore, setHasMore] = useState(false);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [sortColumn, setSortColumn] = useState<SortColumn>("date");
+  const [sortDir, setSortDir] = useState<SortDirection>("desc");
   const generation = useRef(0);
+
+  const listUrlState = useMemo(
+    () => ({
+      q: "",
+      status: "",
+      dateFrom,
+      dateTo,
+      sort: sortColumn,
+      sortDir,
+    }),
+    [dateFrom, dateTo, sortColumn, sortDir],
+  );
+
+  const listUrlRef = useRef(listUrlState);
+  listUrlRef.current = listUrlState;
 
   const runSearch = useCallback(
     async (
@@ -118,7 +153,7 @@ export function OrderSearch({ locale }: OrderSearchProps) {
         const page = Array.isArray(data) ? data : [];
         setResults((previous) => (cursor ? [...previous, ...page] : page));
         setApplied(filters);
-        if (!cursor) writeFiltersToUrl(filters);
+        if (!cursor) writeFiltersToUrl(filters, listUrlRef.current);
         setHasMore(canPage(filters) && page.length >= ORDERS_PAGE_SIZE);
       } catch {
         if (current !== generation.current) return;
@@ -143,12 +178,72 @@ export function OrderSearch({ locale }: OrderSearchProps) {
     if (initialised.current) return;
     initialised.current = true;
     const fromUrl = readFiltersFromSearch(window.location.search);
+    const list = readAdminListUrl(window.location.search);
     setOrderId(fromUrl.orderId);
     setPhone(fromUrl.phone);
     setVendor(fromUrl.vendor);
     setStatus(fromUrl.status);
+    setDateFrom(list.dateFrom);
+    setDateTo(list.dateTo);
+    if (
+      list.sort === "total" ||
+      list.sort === "status" ||
+      list.sort === "customer" ||
+      list.sort === "vendor"
+    ) {
+      setSortColumn(list.sort);
+      setSortDir(list.sortDir);
+    } else if (list.sort === "date") {
+      setSortColumn("date");
+      setSortDir(list.sortDir);
+    }
+    listUrlRef.current = {
+      ...listUrlRef.current,
+      dateFrom: list.dateFrom,
+      dateTo: list.dateTo,
+      ...(list.sort ? { sort: list.sort as SortColumn, sortDir: list.sortDir } : {}),
+    };
     void runSearch(fromUrl);
   }, [runSearch]);
+
+  const customerLabel = (item: OrderSearchItem) =>
+    item.customer_display_name || item.customer_phone || t("unknownCustomer");
+
+  const displayedResults = useMemo(() => {
+    const filtered = results.filter((item) => rowInDateRange(item.created_at, dateFrom, dateTo));
+    const mult = sortDir === "asc" ? 1 : -1;
+    return [...filtered].sort((left, right) => {
+      switch (sortColumn) {
+        case "total":
+          return ((left.total_ngwee ?? 0) - (right.total_ngwee ?? 0)) * mult;
+        case "status":
+          return left.status.localeCompare(right.status) * mult;
+        case "customer":
+          return customerLabel(left).localeCompare(customerLabel(right)) * mult;
+        case "vendor":
+          return left.vendor_display_name.localeCompare(right.vendor_display_name) * mult;
+        case "date":
+        default:
+          return (Date.parse(left.created_at) - Date.parse(right.created_at)) * mult;
+      }
+    });
+  }, [results, dateFrom, dateTo, sortColumn, sortDir, t]);
+
+  const toggleSort = (column: SortColumn) => {
+    const nextDir =
+      sortColumn === column
+        ? sortDir === "asc"
+          ? "desc"
+          : "asc"
+        : column === "date"
+          ? "desc"
+          : "asc";
+    setSortColumn(column);
+    setSortDir(nextDir);
+    if (applied) {
+      writeFiltersToUrl(applied, { ...listUrlState, sort: column, sortDir: nextDir });
+    }
+  };
 
   const isRecent =
     applied !== null &&
@@ -156,9 +251,6 @@ export function OrderSearch({ locale }: OrderSearchProps) {
     !applied.phone.trim() &&
     !applied.vendor.trim() &&
     !applied.status.trim();
-  const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
-  const customerLabel = (item: OrderSearchItem) =>
-    item.customer_display_name || item.customer_phone || t("unknownCustomer");
 
   return (
     <div className="space-y-4">
@@ -222,6 +314,36 @@ export function OrderSearch({ locale }: OrderSearchProps) {
             ))}
           </select>
         </label>
+        <label className="space-y-1 text-sm">
+          <span className="text-muted">{tKit("dateFrom")}</span>
+          <input
+            type="date"
+            className="min-h-11 w-full rounded-md border border-border bg-surface px-3"
+            value={dateFrom}
+            onChange={(event) => {
+              const value = event.target.value;
+              setDateFrom(value);
+              if (applied) {
+                writeFiltersToUrl(applied, { ...listUrlState, dateFrom: value });
+              }
+            }}
+          />
+        </label>
+        <label className="space-y-1 text-sm">
+          <span className="text-muted">{tKit("dateTo")}</span>
+          <input
+            type="date"
+            className="min-h-11 w-full rounded-md border border-border bg-surface px-3"
+            value={dateTo}
+            onChange={(event) => {
+              const value = event.target.value;
+              setDateTo(value);
+              if (applied) {
+                writeFiltersToUrl(applied, { ...listUrlState, dateTo: value });
+              }
+            }}
+          />
+        </label>
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2 xl:col-span-4">
           <button
             type="submit"
@@ -255,23 +377,15 @@ export function OrderSearch({ locale }: OrderSearchProps) {
         </p>
       ) : null}
 
-      {loading ? (
-        <div className="space-y-3" data-testid="orders-search-loading" aria-busy="true">
-          <p className="sr-only">{t("searching")}</p>
-          <Skeleton height="4rem" />
-          <Skeleton height="4rem" />
-          <Skeleton height="4rem" />
-          <Skeleton height="4rem" />
-        </div>
-      ) : null}
+      {loading ? <AdminListLoading label={t("searching")} testId="orders-search-loading" /> : null}
 
-      {!loading && results.length > 0 ? (
+      {!loading && displayedResults.length > 0 ? (
         <h2 className="text-sm font-semibold text-text" data-testid="orders-results-heading">
-          {isRecent ? t("recentHeading") : t("resultsHeading", { count: results.length })}
+          {isRecent ? t("recentHeading") : t("resultsHeading", { count: displayedResults.length })}
         </h2>
       ) : null}
 
-      {searched && !loading && !error && results.length === 0 ? (
+      {searched && !loading && !error && displayedResults.length === 0 ? (
         <EmptyState
           data-testid="orders-search-empty"
           title={tEmpty("emptyTitle")}
@@ -279,56 +393,100 @@ export function OrderSearch({ locale }: OrderSearchProps) {
         />
       ) : null}
 
-      {!loading && results.length > 0 ? (
-        <ul className="space-y-3 md:hidden" data-testid="orders-results-cards">
-          {results.map((item) => (
-            <li key={item.id} className="space-y-2 rounded-lg border border-border bg-surface p-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-medium text-text">{customerLabel(item)}</p>
-                  <p className="text-xs text-muted">
-                    {shortOrderRef(item.id)} · {item.vendor_display_name}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {formatK(item.total_ngwee ?? 0)} ·{" "}
-                    {dateFormat.format(new Date(item.created_at))}
-                  </p>
-                </div>
-                <StatusChip
-                  tone={orderStatusTone(item.status)}
-                  label={t(`statuses.${item.status}`)}
-                />
-              </div>
-              <button
-                type="button"
-                className="inline-flex min-h-11 items-center rounded-md border border-primary px-4 text-sm font-medium text-primary"
-                onClick={() => router.push(`/${locale}/orders/${item.id}`)}
-              >
-                {t("open")}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      {!loading && results.length > 0 ? (
-        <div className="hidden overflow-x-auto rounded-lg border border-border bg-surface md:block">
-          <table className="min-w-full text-left text-sm" data-testid="orders-results-table">
+      {!loading && displayedResults.length > 0 ? (
+        <AdminListTableShell
+          data-testid="orders-results-table"
+          mobile={
+            <ul className="space-y-3" data-testid="orders-results-cards">
+              {displayedResults.map((item) => (
+                <li
+                  key={item.id}
+                  className="space-y-2 rounded-lg border border-border bg-surface p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-text">{customerLabel(item)}</p>
+                      <p className="text-xs text-muted">
+                        {shortOrderRef(item.id)} · {item.vendor_display_name}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {formatK(item.total_ngwee ?? 0)} ·{" "}
+                        {formatLusakaDateTime(new Date(item.created_at), locale)}
+                      </p>
+                    </div>
+                    <StatusChip
+                      tone={orderStatusTone(item.status)}
+                      label={t(`statuses.${item.status}`)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center rounded-md border border-primary px-4 text-sm font-medium text-primary"
+                    onClick={() => router.push(`/${locale}/orders/${item.id}`)}
+                  >
+                    {t("open")}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          }
+        >
+          <table className="admin-data-table min-w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border text-xs uppercase tracking-wide text-muted">
                 <th className="px-3 py-3 font-medium">{t("columns.order")}</th>
-                <th className="px-3 py-3 font-medium">{t("columns.customer")}</th>
-                <th className="px-3 py-3 font-medium">{t("columns.vendor")}</th>
-                <th className="px-3 py-3 font-medium">{t("columns.status")}</th>
-                <th className="px-3 py-3 text-right font-medium">{t("columns.total")}</th>
-                <th className="px-3 py-3 font-medium">{t("columns.date")}</th>
+                <th className="px-3 py-3 font-medium">
+                  <button
+                    type="button"
+                    className="min-h-11 uppercase"
+                    onClick={() => toggleSort("customer")}
+                  >
+                    {t("columns.customer")}
+                  </button>
+                </th>
+                <th className="px-3 py-3 font-medium">
+                  <button
+                    type="button"
+                    className="min-h-11 uppercase"
+                    onClick={() => toggleSort("vendor")}
+                  >
+                    {t("columns.vendor")}
+                  </button>
+                </th>
+                <th className="px-3 py-3 font-medium">
+                  <button
+                    type="button"
+                    className="min-h-11 uppercase"
+                    onClick={() => toggleSort("status")}
+                  >
+                    {t("columns.status")}
+                  </button>
+                </th>
+                <th className="px-3 py-3 text-right font-medium">
+                  <button
+                    type="button"
+                    className="min-h-11 uppercase"
+                    onClick={() => toggleSort("total")}
+                  >
+                    {t("columns.total")}
+                  </button>
+                </th>
+                <th className="px-3 py-3 font-medium">
+                  <button
+                    type="button"
+                    className="min-h-11 uppercase"
+                    onClick={() => toggleSort("date")}
+                  >
+                    {t("columns.date")}
+                  </button>
+                </th>
                 <th className="px-3 py-3 font-medium">
                   <span className="sr-only">{t("open")}</span>
                 </th>
               </tr>
             </thead>
             <tbody>
-              {results.map((item) => (
+              {displayedResults.map((item) => (
                 <tr key={item.id} className="border-b border-border hover:bg-bg-2">
                   <td className="px-3 py-3 font-mono text-xs" title={item.id}>
                     {shortOrderRef(item.id)}
@@ -353,7 +511,7 @@ export function OrderSearch({ locale }: OrderSearchProps) {
                     {formatK(item.total_ngwee ?? 0)}
                   </td>
                   <td className="whitespace-nowrap px-3 py-3 text-muted">
-                    {dateFormat.format(new Date(item.created_at))}
+                    {formatLusakaDateTime(new Date(item.created_at), locale)}
                   </td>
                   <td className="px-3 py-3 text-right">
                     <button
@@ -368,10 +526,11 @@ export function OrderSearch({ locale }: OrderSearchProps) {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminListTableShell>
       ) : null}
 
-      {!loading && hasMore && results.length > 0 ? (
+      {/* The date range only filters loaded rows, so older matches stay reachable. */}
+      {!loading && hasMore ? (
         <button
           type="button"
           data-testid="orders-load-more"

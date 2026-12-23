@@ -15,7 +15,7 @@ function ArticleLink({ doc, locale }: { doc: HelpSearchDoc; locale: string }) {
   return (
     <li>
       <Link
-        className="block rounded-lg border border-border p-4 transition-colors hover:bg-bg-2"
+        className="flex min-h-11 flex-col justify-center rounded-lg border border-border p-4 transition-colors hover:bg-bg-2 focus-visible:shadow-focusRing focus-visible:outline-none"
         href={`/${locale}/help/${doc.slug}`}
       >
         <span className="block font-body font-semibold text-text">{doc.title}</span>
@@ -52,7 +52,7 @@ export function HelpSearch({ index, locale }: HelpSearchProps) {
           type="search"
           value={query}
           placeholder={t("search.placeholder")}
-          className="h-12 w-full rounded-lg border border-border bg-surface px-4 font-body text-text placeholder:text-text-3 focus-visible:shadow-focusRing focus-visible:outline-none"
+          className="min-h-11 h-12 w-full max-w-full rounded-lg border border-border bg-surface px-4 font-body text-text placeholder:text-text-3 focus-visible:shadow-focusRing focus-visible:outline-none"
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>

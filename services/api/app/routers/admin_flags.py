@@ -21,6 +21,9 @@ LISTING_ENTITY_TYPES = frozenset({"listing"})
 
 FlagStatus = Literal["open", "actioned", "dismissed"]
 EntityType = Literal["listing", "review", "prohibited"]
+# The flags table is shared: other flows (RFQ jobs, contact reports) write rows with
+# entity types this moderation queue cannot render or action. Only these are queued.
+QUEUE_ENTITY_TYPES: tuple[str, ...] = ("listing", "review", "prohibited")
 
 flags_router = APIRouter(prefix="/flags", tags=["admin-flags"])
 
@@ -530,6 +533,8 @@ def list_flags(
         query = query.eq("status", status)
     if entity_type is not None:
         query = query.eq("entity_type", entity_type)
+    else:
+        query = query.in_("entity_type", list(QUEUE_ENTITY_TYPES))
     response = query.order("created_at", desc=False).execute()
     rows = _rows(response)
     offender_counts = _compute_repeat_offender_counts(service_client)

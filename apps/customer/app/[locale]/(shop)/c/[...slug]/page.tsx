@@ -1,3 +1,4 @@
+import { isElectronicsCategoryPath } from "@vergeo/config";
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { Breadcrumbs } from "@vergeo/ui/src/breadcrumbs";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
@@ -9,19 +10,24 @@ import {
 } from "@vergeo/ui/src/seo/json-ld";
 import { buildSocialMetadata } from "@vergeo/ui/src/seo/metadata";
 import Link from "next/link";
+import { permanentRedirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { getApiBaseUrl, resolveApiBaseUrl } from "../../../../../lib/api-base-url";
 import { fetchJson } from "../../../../../lib/fetch-json";
 import { categoryPlpRobots } from "../../../../../lib/seo/category-listing-eligibility";
-import { BackToTop } from "../../_components/back-to-top";
 import { CategoryBanner } from "../../_components/category-banner";
 import {
   fetchCategoryPresentations,
   resolveCategoryBanner,
 } from "../../_components/category-presentation";
-import { buildCategoryTree, categoryDisplayName } from "../../_components/category-tree";
+import {
+  buildCategoryBreadcrumbCrumbs,
+  buildCategoryTree,
+  categoryDisplayName,
+} from "../../_components/category-tree";
+import { LazyBackToTop } from "../../_components/lazy-back-to-top";
 import { fetchCategoriesResult } from "../../_components/merch-data";
 import { attachOfferBadges } from "../../_components/offers/attach-offer-badges";
 import { AppliedFilterBar } from "../../_components/plp/applied-filter-bar";
@@ -31,12 +37,14 @@ import {
   catalogDeliveryLabels,
   catalogMadeToOrderLabels,
 } from "../../_components/plp/delivery-labels";
-import { FacetPanel, type FacetCounts } from "../../_components/plp/facet-panel";
+import { type FacetCounts } from "../../_components/plp/facet-panel";
+import { LazyFacetPanel, LazyMobileFilterDrawer } from "../../_components/plp/lazy-plp-facets";
 import { type CatalogListing } from "../../_components/plp/listing-grid";
 import { PlpBrowseClient } from "../../_components/plp/load-more";
-import { MobileFilterDrawer } from "../../_components/plp/mobile-filter-drawer";
-import { decodePlpFilters } from "../../_components/plp/plp-filters";
+import { decodePlpFilters, plpEmptyBodyMessageKey } from "../../_components/plp/plp-filters";
 import { type CatalogSort, SortBar } from "../../_components/plp/sort-bar";
+
+import { childCategoryRedirectPath } from "./category-redirect";
 
 import type { Metadata } from "next";
 
@@ -132,7 +140,7 @@ async function fetchCatalog(queryString: string): Promise<CatalogApiResponse | n
   const suffix = queryString ? `?${queryString}` : "";
   try {
     return await fetchJson<CatalogApiResponse>(`${baseUrl}/catalog/listings${suffix}`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 60, tags: ["catalog-listings"] },
     });
   } catch {
     return null;
@@ -217,6 +225,15 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     fetchCategoriesResult(),
     fetchCategoryPresentations(),
   ]);
+  const childRedirect = childCategoryRedirectPath(
+    locale,
+    slug,
+    categoriesResult.ok ? categoriesResult.categories : [],
+    resolvedSearch,
+  );
+  if (childRedirect) {
+    permanentRedirect(childRedirect);
+  }
   const categoryName =
     categoryDisplayName(
       categoriesResult.ok ? categoriesResult.categories : [],
@@ -230,6 +247,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
   const filterState = decodePlpFilters(displaySearchParams);
   const sort = (resolvedSearch.sort as CatalogSort | undefined) ?? "relevance";
   const hasLocation = Boolean(filterState.lat && filterState.lng);
+  const plpEmptyBodyKey = plpEmptyBodyMessageKey(filterState);
 
   // W8: offer pills ("Buy 2 get 1 free") — one cached read; no-op when `bundles` is off.
   const listings = await attachOfferBadges((catalog?.items ?? []).map(mapListing));
@@ -237,7 +255,10 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     condition: [],
     availability: [],
     rating: [],
+    installation_available: [],
+    brand: [],
   };
+  const showElectronicsFacets = isElectronicsCategoryPath(categoryPath ?? undefined);
   const total = catalog?.total ?? 0;
   const apiBaseUrl = getApiBaseUrl();
 
@@ -270,6 +291,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     price: t("plp.facets.price"),
     minPrice: t("plp.facets.minPrice"),
     maxPrice: t("plp.facets.maxPrice"),
+    priceRangeInvalid: t("plp.facets.priceRangeInvalid"),
     condition: t("plp.facets.condition"),
     conditionNew: t("plp.facets.conditionNew"),
     conditionRefurbished: t("plp.facets.conditionRefurbished"),
@@ -284,6 +306,10 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     radiusKm: t.raw("plp.facets.radiusKm"),
     apply: t("plp.facets.apply"),
     clear: t("plp.facets.clear"),
+    installationAvailable: t("plp.facets.installationAvailable"),
+    installationYes: t("plp.facets.installationYes"),
+    installationNo: t("plp.facets.installationNo"),
+    brand: t("plp.facets.brand"),
   };
 
   const gridLabels = {
@@ -318,9 +344,14 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     },
   };
 
+  const categoryRows = categoriesResult.ok ? categoriesResult.categories : [];
+  const breadcrumbCrumbs = buildCategoryBreadcrumbCrumbs(categoryRows, slug);
   const breadcrumbJsonLd = buildBreadcrumbListJsonLd(locale, [
     { name: tNav("shop.home"), path: "" },
-    { name: categoryName, path: `c/${slug.join("/")}` },
+    ...breadcrumbCrumbs.map((crumb) => ({
+      name: crumb.name,
+      path: `c/${crumb.slugParts.join("/")}`,
+    })),
   ]);
 
   const plpPathname = `/${locale}/c/${slug.join("/")}`;
@@ -336,7 +367,14 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
         LinkComponent={Link}
         items={[
           { key: "home", label: tNav("shop.home"), href: `/${locale}` },
-          { key: "category", label: categoryName },
+          ...breadcrumbCrumbs.map((crumb, index) => {
+            const isLast = index === breadcrumbCrumbs.length - 1;
+            return {
+              key: `category-${crumb.slug}`,
+              label: crumb.name,
+              ...(isLast ? {} : { href: `/${locale}/c/${crumb.slugParts.join("/")}` }),
+            };
+          }),
         ]}
       />
       {categoryBanner ? <CategoryBanner banner={categoryBanner} /> : null}
@@ -358,7 +396,12 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
 
       <div className="grid gap-3 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-4 xl:grid-cols-[15rem_minmax(0,1fr)]">
         <div className="hidden lg:block">
-          <FacetPanel labels={facetLabels} facets={facets} initialState={filterState} />
+          <LazyFacetPanel
+            labels={facetLabels}
+            facets={facets}
+            initialState={filterState}
+            showElectronicsFacets={showElectronicsFacets}
+          />
         </div>
 
         <section className="flex min-w-0 flex-col gap-4">
@@ -381,7 +424,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
                 hasLocation={hasLocation}
               />
             </div>
-            <MobileFilterDrawer
+            <LazyMobileFilterDrawer
               labels={{
                 ...facetLabels,
                 openFilters: t("plp.facets.openFilters"),
@@ -389,6 +432,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
               }}
               facets={facets}
               initialState={filterState}
+              showElectronicsFacets={showElectronicsFacets}
             />
           </div>
 
@@ -416,6 +460,9 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
               rating3Plus: t("plp.facets.rating3Plus"),
               nearMe: t("plp.facets.location"),
               radiusKm: t("plp.facets.radiusKm", { km: "{km}" }),
+              installationYes: t("plp.filters.installationYes"),
+              installationNo: t("plp.filters.installationNo"),
+              brand: t("plp.filters.brand", { brand: "{brand}" }),
             }}
           />
 
@@ -428,7 +475,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
           ) : listings.length === 0 ? (
             <EmptyState
               title={t("plp.emptyTitle")}
-              body={t("plp.emptyBody")}
+              body={t(plpEmptyBodyKey)}
               data-testid="plp-empty"
             />
           ) : (
@@ -452,7 +499,9 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
           )}
         </section>
       </div>
-      {!catalogUnavailable && listings.length > 0 ? <BackToTop label={t("plp.backToTop")} /> : null}
+      {!catalogUnavailable && listings.length > 0 ? (
+        <LazyBackToTop label={t("plp.backToTop")} />
+      ) : null}
     </div>
   );
 }

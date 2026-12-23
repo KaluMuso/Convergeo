@@ -9,6 +9,7 @@ from app.core.auth import CurrentUser, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
+from app.services.disputes.evidence_paths import order_dispute_evidence_path_matches
 from app.services.disputes.service import ResolveDecision, resolve
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from fastapi import APIRouter, Depends, Query
@@ -207,6 +208,8 @@ def sign_evidence_documents(
     service_client: ServiceRoleClient,
     paths: list[str],
     *,
+    order_id: str,
+    customer_id: str,
     now: datetime | None = None,
 ) -> tuple[list[SignedEvidenceUrl], bool]:
     reference = now or datetime.now(UTC)
@@ -232,6 +235,21 @@ def sign_evidence_documents(
     for path in paths:
         signed_url: str | None = None
         expires_at: datetime | None = None
+        if not order_dispute_evidence_path_matches(
+            order_id=order_id,
+            customer_id=customer_id,
+            path=path,
+        ):
+            documents.append(
+                SignedEvidenceUrl(
+                    path=path,
+                    side=classify_evidence_side(path),
+                    signed_url=None,
+                    expires_at=None,
+                    ttl_seconds=SIGNED_URL_TTL_SECONDS,
+                )
+            )
+            continue
         try:
             result = bucket.create_signed_url(path, SIGNED_URL_TTL_SECONDS)
             if isinstance(result, dict):
@@ -533,7 +551,12 @@ async def get_dispute_detail(
 
     paths_raw = row.get("evidence_paths")
     paths = [str(path) for path in paths_raw] if isinstance(paths_raw, list) else []
-    evidence, evidence_available = sign_evidence_documents(service_client, paths)
+    evidence, evidence_available = sign_evidence_documents(
+        service_client,
+        paths,
+        order_id=str(order_row["id"]),
+        customer_id=str(order_row["customer_id"]),
+    )
 
     created_at = _parse_timestamp(row["created_at"])
     sla_badge, age_hours = compute_sla_badge(created_at)
@@ -560,6 +583,9 @@ async def get_dispute_detail(
     )
 
 
+_MONEY_STOP_CODES = frozenset({"dispute_release_not_posted", "dispute_release_already_posted"})
+
+
 @disputes_router.post("/{dispute_id}/decide", response_model=DecideDisputeResponse)
 async def decide_dispute(
     dispute_id: UUID,
@@ -583,17 +609,36 @@ async def decide_dispute(
     }
 
     resolve_decision = _map_admin_decision(body.decision)
-    record = resolve(
-        service_client,
-        dispute_id=str(dispute_id),
-        admin_user_id=current_user.id,
-        decision=resolve_decision,
-        admin_decision=body.note.strip(),
-        customer_momo=body.customer_momo,
-        customer_rail=body.customer_rail,
-        partial_refund_ngwee=body.partial_refund_ngwee,
-        refund_idempotency_key=body.refund_idempotency_key,
-    )
+    try:
+        record = resolve(
+            service_client,
+            dispute_id=str(dispute_id),
+            admin_user_id=current_user.id,
+            decision=resolve_decision,
+            admin_decision=body.note.strip(),
+            customer_momo=body.customer_momo,
+            customer_rail=body.customer_rail,
+            partial_refund_ngwee=body.partial_refund_ngwee,
+            refund_idempotency_key=body.refund_idempotency_key,
+        )
+    except AppError as exc:
+        if exc.code in _MONEY_STOP_CODES:
+            # The admin's decision was stopped before it could complete: keep a record.
+            recorder.record(
+                action="admin.disputes.decide_blocked",
+                entity_type="dispute",
+                entity_id=dispute_id,
+                before=before,
+                after={
+                    "dispute": {
+                        "id": str(dispute_id),
+                        "decision": body.decision,
+                        "blocked": exc.code,
+                    }
+                },
+                reason=body.note,
+            )
+        raise
 
     after = {
         "dispute": {

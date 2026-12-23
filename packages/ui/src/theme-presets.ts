@@ -63,7 +63,7 @@ export const THEME_PRESETS: Record<SeasonalPresetId, ThemePreset> = {
       ["--primary-deep", "#5e3e0e"],
       ["--primary-tint", "#f7eedb"],
       ["--accent", "#e0a429"],
-      ["--focus-ring", "0 0 0 3px rgba(122, 82, 20, 0.22)"],
+      ["--focus-ring", "0 0 0 2px var(--surface), 0 0 0 4px #7a5214"],
     ],
     dark: [
       // Dark button fg is #141312; gold #e0a429 (L~0.42) → ~8.5:1.
@@ -72,7 +72,7 @@ export const THEME_PRESETS: Record<SeasonalPresetId, ThemePreset> = {
       ["--primary-tint", "#3a3120"],
       ["--accent", "#f0c060"],
       ["--primary-btn-hover", "#eab545"],
-      ["--focus-ring", "0 0 0 3px rgba(224, 164, 41, 0.35)"],
+      ["--focus-ring", "0 0 0 2px var(--bg), 0 0 0 4px #e0a429"],
     ],
   },
 
@@ -89,7 +89,7 @@ export const THEME_PRESETS: Record<SeasonalPresetId, ThemePreset> = {
       ["--primary-deep", "#57304a"],
       ["--primary-tint", "#f0e2ea"],
       ["--accent", "#b5828a"],
-      ["--focus-ring", "0 0 0 3px rgba(110, 61, 91, 0.22)"],
+      ["--focus-ring", "0 0 0 2px var(--surface), 0 0 0 4px #6e3d5b"],
     ],
     dark: [
       ["--primary", "#c99bb2"],
@@ -97,7 +97,7 @@ export const THEME_PRESETS: Record<SeasonalPresetId, ThemePreset> = {
       ["--primary-tint", "#332831"],
       ["--accent", "#e0bec8"],
       ["--primary-btn-hover", "#d3a9bd"],
-      ["--focus-ring", "0 0 0 3px rgba(201, 155, 178, 0.35)"],
+      ["--focus-ring", "0 0 0 2px var(--bg), 0 0 0 4px #c99bb2"],
     ],
   },
 
@@ -113,7 +113,7 @@ export const THEME_PRESETS: Record<SeasonalPresetId, ThemePreset> = {
       ["--primary-deep", "#163528"],
       ["--primary-tint", "#e1efe9"],
       ["--accent", "#c8861a"],
-      ["--focus-ring", "0 0 0 3px rgba(31, 74, 61, 0.22)"],
+      ["--focus-ring", "0 0 0 2px var(--surface), 0 0 0 4px #1f4a3d"],
     ],
     dark: [
       ["--primary", "#6fb89e"],
@@ -121,7 +121,7 @@ export const THEME_PRESETS: Record<SeasonalPresetId, ThemePreset> = {
       ["--primary-tint", "#1e2a26"],
       ["--accent", "#d4a04a"],
       ["--primary-btn-hover", "#82c6ad"],
-      ["--focus-ring", "0 0 0 3px rgba(111, 184, 158, 0.35)"],
+      ["--focus-ring", "0 0 0 2px var(--bg), 0 0 0 4px #6fb89e"],
     ],
   },
 };

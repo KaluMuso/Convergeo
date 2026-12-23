@@ -1,5 +1,29 @@
 {
+  "app": {
+    "name": "Convergeo Admin"
+  },
   "title": "Admin console",
+  "listKit": {
+    "toolbar": {
+      "search": "Search",
+      "searchPlaceholder": "Name, phone, or reference",
+      "status": "Status",
+      "statusAny": "Any status",
+      "dateFrom": "From date",
+      "dateTo": "To date",
+      "apply": "Apply filters",
+      "reset": "Clear filters"
+    },
+    "table": {
+      "sortable": "Sort by {column}",
+      "sortAscending": "{column}, sorted ascending",
+      "sortDescending": "{column}, sorted descending",
+      "paginationAria": "List pages",
+      "paginationPrevious": "Previous page",
+      "paginationNext": "Next page",
+      "paginationPage": "Page {page}"
+    }
+  },
   "shell": {
     "eyebrow": "Convergeo operations",
     "environment": "Secure admin workspace",
@@ -76,6 +100,7 @@
     "extras": "Extras requests",
     "trials": "Free trials",
     "importRequests": "Import requests",
+    "vendorListingPack": "Vendor listing pack",
     "madeInZambia": "Made in Zambia",
     "askAudit": "Ask Vergeo audit"
   },
@@ -92,6 +117,75 @@
       "orders": {
         "emptyTitle": "No orders match",
         "emptyBody": "Clear or widen filters, then search again."
+      },
+      "oversight": {
+        "emptyTitle": "No records yet",
+        "emptyBody": "When vendors publish services or inventory listings they appear in this read-only overview.",
+        "emptySearchTitle": "No matches",
+        "emptySearchBody": "Try a shorter or different search term.",
+        "errorBody": "Check your connection, then try again."
+      },
+      "offers": {
+        "emptyTitle": "No offers in this view",
+        "emptyBody": "Widen the filters or wait until vendors publish bundles and promotions."
+      }
+    },
+    "views": {
+      "ordersToday": {
+        "title": "Today's orders",
+        "subtitle": "Orders placed since midnight Lusaka time, grouped by status. Read-only.",
+        "dayLabel": "Lusaka day {day}",
+        "statusHeading": "By status",
+        "listHeading": "Newest first",
+        "empty": "No orders yet today.",
+        "loading": "Loading today's orders…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view orders.",
+        "error": "Could not load today's orders.",
+        "openOrder": "Open order",
+        "statuses": {
+          "placed": "Placed",
+          "confirmed": "Confirmed",
+          "processing": "Processing",
+          "ready": "Ready",
+          "shipped": "Shipped",
+          "delivered": "Delivered",
+          "completed": "Completed",
+          "cancelled": "Cancelled"
+        }
+      },
+      "serviceRequests": {
+        "title": "Open service requests",
+        "subtitle": "Jobs open for quotes — no actions from this view. Read-only.",
+        "empty": "No open service requests.",
+        "loading": "Loading open requests…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view service requests.",
+        "error": "Could not load service requests.",
+        "quotes": "{count, plural, one {# quote} other {# quotes}}"
+      },
+      "returnsInProgress": {
+        "title": "Returns in progress",
+        "subtitle": "Return requests awaiting completion. Read-only.",
+        "empty": "No returns in progress.",
+        "loading": "Loading returns…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view returns.",
+        "error": "Could not load returns.",
+        "lane": "Lane {lane}",
+        "openOrder": "Open order"
+      },
+      "whatsappOutbox": {
+        "title": "WhatsApp outbox",
+        "subtitle": "Recent WhatsApp notification queue rows — destinations masked. Read-only.",
+        "empty": "No WhatsApp outbox rows.",
+        "loading": "Loading outbox…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view the outbox.",
+        "error": "Could not load the WhatsApp outbox.",
+        "destination": "To {masked}",
+        "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+        "nextRetry": "Next retry {at}"
       }
     }
   },
@@ -99,6 +193,9 @@
     "moderation": {
       "title": "Moderation",
       "subtitle": "Choose a moderation queue. This hub does not invent tools that are not wired to the API.",
+      "loading": "Loading moderation access…",
+      "emptyPermissionTitle": "Moderation access required",
+      "emptyPermissionBody": "Your admin account needs products.manage to open moderation queues.",
       "productsTitle": "Duplicate products",
       "productsBody": "Review merge candidates from the live duplicates API.",
       "canonicalTitle": "Canonical approval",
@@ -122,7 +219,9 @@
       "vendorPlansTitle": "Vendor plans",
       "vendorPlansBody": "Plan prices, listing and photo limits, and per-vendor overrides.",
       "busyModeTitle": "Busy mode",
-      "busyModeBody": "One switch (0 to 4) that pauses nice-to-have features when traffic spikes."
+      "busyModeBody": "One switch (0 to 4) that pauses nice-to-have features when traffic spikes.",
+      "platformTpinTitle": "Convergeo TPIN",
+      "platformTpinBody": "Turnover Tax number printed on receipts and invoices."
     }
   },
   "translations": {
@@ -204,7 +303,8 @@
       "flags": "Feature flags",
       "categories": "Category tree",
       "vendorPlans": "Vendor plans",
-      "busyMode": "Busy mode"
+      "busyMode": "Busy mode",
+      "platformTpin": "Convergeo TPIN"
     },
     "common": {
       "save": "Save changes",
@@ -244,7 +344,8 @@
       "subtitle": "Lusaka delivery bands and fees (ngwee).",
       "zoneKey": "Zone",
       "feeNgwee": "Fee (ngwee)",
-      "active": "Active"
+      "active": "Active",
+      "empty": "No delivery zones configured yet."
     },
     "areaPricing": {
       "title": "Area pricing",
@@ -311,11 +412,41 @@
       "level4": "4 · Protect",
       "level4Body": "Also pauses the Clips feed. Keeps database connections free for orders."
     },
+    "platformTpin": {
+      "title": "Convergeo TPIN",
+      "subtitle": "Convergeo's own Turnover Tax number. It prints in the footer of new receipts and invoices. VAT stays off. Documents already issued keep what they printed. Every change is audit-logged.",
+      "current": "Current TPIN",
+      "notSet": "Not set",
+      "label": "TPIN (10 digits)",
+      "reasonLabel": "Reason for the change",
+      "reasonHint": "Kept in the audit log.",
+      "save": "Save TPIN",
+      "saving": "Saving…",
+      "clear": "Clear TPIN",
+      "invalid": "Enter exactly 10 digits.",
+      "reasonRequired": "Add a short reason (at least 3 characters)."
+    },
     "flags": {
       "title": "Feature flags",
       "subtitle": "Toggle launch features without a deploy.",
       "flag": "Flag",
-      "enabled": "Status"
+      "enabled": "Status",
+      "moneyHint": "Flags marked money risk require a confirmation step before they change.",
+      "riskMoney": "Money risk",
+      "groups": {
+        "launch": "Launch and access",
+        "payments": "Payments and money movement",
+        "checkout": "Checkout and promotions",
+        "catalog": "Catalog releases",
+        "events": "Events",
+        "services": "Services",
+        "vendor": "Vendor platform",
+        "social": "Social and clips",
+        "engagement": "Engagement and notifications",
+        "operations": "Operations and analytics",
+        "other": "Other"
+      },
+      "saveError": "Could not update this flag. Try again."
     },
     "categories": {
       "title": "Category tree",
@@ -339,6 +470,8 @@
       "moveDown": "Move down",
       "moveChildrenPrompt": "This category has children. Move the entire subtree?",
       "moveChildrenConfirm": "Move with children",
+      "treeEmptyTitle": "No categories in the tree",
+      "treeEmptyBody": "When categories exist in the catalog they appear here for reordering and visibility.",
       "orphanWarning": "Cannot move without children — enable move-with-children.",
       "rootOption": "Root (no parent)",
       "look": {
@@ -513,7 +646,8 @@
       "sla": {
         "on_track": "On track",
         "due_soon": "Due soon",
-        "overdue": "Overdue"
+        "overdue": "Overdue",
+        "unknown": "Unknown"
       },
       "dialog": {
         "title": "Review KYC submission",
@@ -529,6 +663,9 @@
         "noKycRecord": "No KYC record is attached to this vendor.",
         "loading": "Loading documents…",
         "openFullReview": "Open full review",
+        "checklistHint": "Tick every item in the checklist to enable Approve.",
+        "adminOnly": "Only an admin can approve a vendor.",
+        "licenceNeedsFullReview": "This shop needs a regulator licence. Open the full review to approve it.",
         "rejectVisibleToVendor": "The vendor will see this reason.",
         "confirmApprove": "Approve {vendor}? They will be notified and can start selling.",
         "approveConfirm": "Yes, approve",
@@ -1121,18 +1258,21 @@
       "confirmationMismatch": "Confirmation phrase must match exactly.",
       "operation": "Operation",
       "operations": {
+        "choose": "Choose an operation",
         "hold": "Hold in escrow",
         "release": "Release from escrow"
       },
-      "amountNgwee": "Amount (ngwee)",
-      "amountPlaceholder": "Enter ngwee amount (no default)",
+      "amountKwacha": "Amount (Kwacha)",
+      "amountPlaceholder": "Enter Kwacha amount, e.g. 150 or 99.50 (no default)",
+      "amountPreview": "You are posting {amount}.",
+      "operationRequired": "Choose an operation first.",
       "reason": "Reason",
       "confirmationPhrase": "Confirmation phrase",
       "submit": "Post manual escrow",
       "submitting": "Posting…",
       "success": "Manual escrow transaction posted.",
       "failure": "Could not post manual escrow — check both notes.",
-      "invalidAmount": "Enter a positive ngwee amount.",
+      "invalidAmount": "Enter a Kwacha amount such as 150 or 99.50.",
       "permissionDenied": "Permission denied — admin role required for manual escrow."
     },
     "timeline": {
@@ -1178,7 +1318,8 @@
   "accessDenied": {
     "title": "Access denied",
     "body": "This account is signed in but does not have the admin role. Reaching this page is not admin authorization.",
-    "hint": "Sign in with an account that has the admin role in user_roles. Cloudflare Access remains required."
+    "hint": "Sign in with an account that has the admin role in user_roles. Cloudflare Access remains required.",
+    "signInLink": "Try another account"
   },
   "dashboard": {
     "title": "Operations dashboard",
@@ -1318,7 +1459,8 @@
       "sla": {
         "on_track": "On track",
         "due_soon": "Due soon",
-        "overdue": "Overdue"
+        "overdue": "Overdue",
+        "unknown": "Unknown"
       },
       "emptyHint": "New disputes will appear here, oldest first.",
       "payoutsOffBanner": "Automated payouts and customer refunds are switched off. You can review disputes and release funds to the vendor; refund decisions that pay the customer are unavailable until payouts are enabled."
@@ -1368,9 +1510,9 @@
         "subtitle": "Choose an outcome — money moves via the dispute resolver (mandatory note).",
         "outcome": "Outcome",
         "fullRefund": "Full refund to customer",
-        "partialRefund": "Partial refund (ngwee) + release remainder",
+        "partialRefund": "Partial refund + release remainder",
         "release": "Release to vendor",
-        "partialAmount": "Partial refund (ngwee, max {max})",
+        "partialAmount": "Partial refund (Kwacha, max {max})",
         "customerMomo": "Customer Mobile Money number",
         "customerRail": "Mobile Money rail",
         "rails": {
@@ -1380,6 +1522,7 @@
         },
         "note": "Decision note (required)",
         "noteRequired": "A decision note is required.",
+        "decisionRequired": "Choose an outcome before continuing.",
         "partialRequired": "Enter a valid partial refund amount.",
         "partialTooHigh": "Partial refund cannot exceed {max}.",
         "refundToPayer": "Refund goes to the Mobile Money number that paid for this order.",
@@ -3120,7 +3263,9 @@
       "save": "Save",
       "saved": "Saved.",
       "placeholder": "Starter price, please review",
-      "current": "Now {price}"
+      "current": "Now {price}",
+      "emptyTitle": "No extras in the catalogue",
+      "emptyBody": "Extras appear here once the API seeds paid add-ons for sellers."
     }
   },
   "trials": {
@@ -3211,6 +3356,82 @@
       "generic": "That did not work. Refresh and try again.",
       "conflict": "Not allowed from its current state (it may already be hidden, or the vendor’s KYC is not approved).",
       "permission": "You do not have permission for this action."
+    }
+  },
+  "vendorListingPack": {
+    "title": "Vendor listing pack",
+    "subtitle": "Load a vendor’s product list as drafts before they finish KYC. Nothing goes live until the vendor publishes.",
+    "intro": "Pick an active or pending-KYC vendor, upload a listing CSV, preview each row, then confirm to create draft listings only.",
+    "safetyNote": "We do not email or message the vendor from this screen. They review drafts in their own app.",
+    "retry": "Retry",
+    "vendor": {
+      "heading": "1. Choose vendor",
+      "searchLabel": "Search vendors",
+      "searchPlaceholder": "Shop name",
+      "loading": "Loading vendors…",
+      "selectLabel": "Vendor",
+      "selectPlaceholder": "Select a vendor",
+      "option": "{name} ({status})",
+      "optionBlocked": "{name} — {status} (not allowed for packs)"
+    },
+    "csv": {
+      "heading": "2. Upload CSV",
+      "templateHelp": "Use the same columns as the vendor listing import template, plus an optional photo_public_ids column (semicolon-separated Cloudinary public ids).",
+      "photoHelp": "Photo ids must start with {prefix}/ (already uploaded to Cloudinary). Up to 8 per row; first photo is the main image.",
+      "templateDownload": "Download CSV template",
+      "templateDownloading": "Downloading…",
+      "fileLabel": "Listing pack file",
+      "selected": "Selected: {name}"
+    },
+    "preview": {
+      "button": "Preview pack",
+      "running": "Previewing…",
+      "summary": "{ok} of {total} rows ready for draft import"
+    },
+    "apply": {
+      "openConfirm": "Create drafts…"
+    },
+    "confirm": {
+      "title": "Create draft listings?",
+      "body": "Create {count} draft listings for {vendor}.",
+      "draftOnly": "Nothing goes live — every row is saved as a draft. The vendor must review and publish from their app.",
+      "noNotify": "No WhatsApp, SMS or email is sent to the vendor from this action.",
+      "cancel": "Cancel",
+      "confirm": "Create drafts",
+      "applying": "Creating drafts…"
+    },
+    "result": {
+      "summary": "Done: {ok} drafts saved, {rejected} rows skipped.",
+      "draftsLink": "Open vendor listings (drafts)",
+      "draftsUnavailable": "Set NEXT_PUBLIC_VENDOR_APP_URL to link straight to the vendor drafts page."
+    },
+    "table": {
+      "row": "Row",
+      "sku": "SKU",
+      "status": "Status",
+      "photos": "photo_public_ids",
+      "details": "Details",
+      "ok": "OK",
+      "error": "Error",
+      "blockedLive": "Blocked (live listing)",
+      "readyDraft": "Ready as draft",
+      "noPhotos": "—",
+      "photoPrefix": "Folder: {prefix}/",
+      "photosAttached": "{count} photos attached"
+    },
+    "errors": {
+      "loadVendors": "Could not load vendors.",
+      "template": "Could not download the template.",
+      "preview": "Preview failed. Check the CSV and try again.",
+      "apply": "Could not create drafts. Try again.",
+      "permission": "You do not have permission to manage vendor listing packs.",
+      "parse": {
+        "emptyCsv": "The file is empty.",
+        "missingHeaders": "Missing required columns. Download the template and try again.",
+        "duplicateHeaders": "The CSV has duplicate column names.",
+        "rowLimit": "The pack can have at most 500 data rows.",
+        "parseFailed": "Could not read the CSV. Check quoting and try again."
+      }
     }
   },
   "importRequests": {

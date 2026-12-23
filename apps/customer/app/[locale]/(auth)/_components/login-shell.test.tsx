@@ -74,7 +74,7 @@ const labels: AuthLoginLabels = {
   },
   divider: "or",
   emailToggle: "Use email instead",
-  phoneToggle: "Use phone instead",
+  phoneToggle: "Phone sign-in (coming soon)",
   google: "Continue with Google",
   googleLoading: "Signing in with Google",
   genericError: "Something went wrong",
@@ -163,6 +163,8 @@ describe("OAuth callback code is exchanged once", () => {
 describe("AuthLoginShell — per-portal phone/email contract", () => {
   // Phone-first behaviour applies once SMS OTP is switched on.
   beforeEach(() => {
+    window.localStorage.clear();
+    window.history.replaceState({}, "", "/en/login");
     process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED = "true";
   });
   afterEach(() => {
@@ -197,7 +199,7 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
     expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
 
     // And back to phone — the email/password path never disappears from the UI.
-    await user.click(screen.getByRole("button", { name: "Use phone instead" }));
+    await user.click(screen.getByRole("button", { name: "Phone sign-in (coming soon)" }));
     expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
   });
 
@@ -271,6 +273,8 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
  */
 describe("AuthLoginShell — next destination survives the phone OTP leg", () => {
   beforeEach(() => {
+    window.localStorage.clear();
+    window.history.replaceState({}, "", "/en/login");
     process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED = "true";
   });
   afterEach(() => {
@@ -343,7 +347,7 @@ describe("AuthLoginShell — next destination survives the phone OTP leg", () =>
 
 describe("AuthLoginShell — email is the default tab while phone OTP is off (COD pilot)", () => {
   it.each(["customer", "vendor"] as const)(
-    "%s: email form first, phone reachable via toggle",
+    "%s: email form first, no phone toggle while phone sign-in is off",
     (variant) => {
       render(
         <AuthLoginShell
@@ -357,7 +361,71 @@ describe("AuthLoginShell — email is the default tab while phone OTP is off (CO
 
       expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Use phone instead" })).toBeInTheDocument();
+      expect(screen.queryByText("Phone sign-in (coming soon)")).not.toBeInTheDocument();
     },
   );
+});
+
+describe("AuthLoginShell and AuthSignupShell — deep links cannot open phone while OTP is off", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+    window.history.replaceState({}, "", "/en/login");
+  });
+
+  it("login: ?method=phone and a stored phone preference keep the email form", () => {
+    window.history.replaceState({}, "", "/en/login?method=phone");
+    window.localStorage.setItem("vergeo5_auth_signin_method", "phone");
+
+    render(
+      <AuthLoginShell
+        locale="en"
+        variant="customer"
+        labels={labels}
+        defaultNextPath="/en"
+        phoneOtpEnabled={false}
+      />,
+    );
+
+    expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("phone-signin-toggle")).not.toBeInTheDocument();
+  });
+
+  it("signup: ?method=phone and a stored phone preference keep the email form", () => {
+    window.history.replaceState({}, "", "/en/signup?method=phone");
+    window.localStorage.setItem("vergeo5_auth_signin_method", "phone");
+
+    render(
+      <AuthSignupShell
+        locale="en"
+        labels={{
+          ...labels,
+          loginPrompt: "Have an account?",
+          loginLink: "Sign in",
+        }}
+        defaultNextPath="/en"
+        phoneOtpEnabled={false}
+      />,
+    );
+
+    expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("phone-signin-toggle")).not.toBeInTheDocument();
+  });
+
+  it("login: with OTP on, ?method=email opens the email form", async () => {
+    window.history.replaceState({}, "", "/en/login?method=email");
+
+    render(
+      <AuthLoginShell
+        locale="en"
+        variant="customer"
+        labels={labels}
+        defaultNextPath="/en"
+        phoneOtpEnabled
+      />,
+    );
+
+    expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument();
+  });
 });

@@ -57,4 +57,9 @@ describe("SortBar chips", () => {
     fireEvent.click(screen.getByRole("button", { name: "Best match" }));
     expect(push).toHaveBeenCalledWith("/en/c/all", { scroll: false });
   });
+
+  it("sort chips meet the 44px minimum touch target (min-h-11)", () => {
+    render(<SortBar labels={labels} value="cheapest" hasLocation={false} />);
+    expect(screen.getByRole("button", { name: "Cheapest" })).toHaveClass("min-h-11");
+  });
 });

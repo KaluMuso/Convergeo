@@ -84,17 +84,15 @@ jobs:
             exit 1
           fi
 
-      - name: Require SMS sandbox and hosted test-OTP attestations before deployment
+      - name: Require SMS sandbox and hosted test-OTP map attestations before deployment
         if: ${{ inputs.focus_group != 'email-diagnostic' }}
         env:
-          SMS_OTP_TRANSPORT: ${{ vars.SMS_OTP_TRANSPORT || 'disabled' }}
-          WAHA_OTP_ENABLED: ${{ vars.WAHA_OTP_ENABLED || 'false' }}
           STAGING_SMS_SANDBOX_ATTESTED: ${{ vars.STAGING_SMS_SANDBOX_ATTESTED }}
           STAGING_TEST_OTP_MAP_ATTESTED: ${{ vars.STAGING_TEST_OTP_MAP_ATTESTED }}
         run: |
           set -euo pipefail
-          if [ "${SMS_OTP_TRANSPORT}" != "waha" ] || [ "${WAHA_OTP_ENABLED}" != "true" ] || [ "${STAGING_SMS_SANDBOX_ATTESTED}" != "true" ] || [ "${STAGING_TEST_OTP_MAP_ATTESTED}" != "true" ]; then
-            echo "::error::protected staging operation blocked before deployment: owner must verify ready WAHA transport and attest sandbox SMS credentials and the hosted test-OTP map"
+          if [ "${STAGING_SMS_SANDBOX_ATTESTED}" != "true" ] || [ "${STAGING_TEST_OTP_MAP_ATTESTED}" != "true" ]; then
+            echo "::error::protected staging operation blocked before deployment: owner must attest sandbox SMS credentials and the hosted test-OTP map (OTP never goes through WAHA, D35)"
             exit 1
           fi
 

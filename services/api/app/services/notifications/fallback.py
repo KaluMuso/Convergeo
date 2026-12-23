@@ -8,14 +8,24 @@ from enum import StrEnum
 from typing import Any
 
 from app.services.notifications.adapters.base import ChannelAdapter, FailureKind
-from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.notifications.dedupe import enqueue_outbox_row, log_hash
 
 logger = logging.getLogger(__name__)
 
 CHANNEL_WHATSAPP = "whatsapp"
 CHANNEL_SMS = "sms"
 CHANNEL_EMAIL = "email"
-DEFAULT_CHANNEL_ORDER: tuple[str, ...] = (CHANNEL_WHATSAPP, CHANNEL_SMS, CHANNEL_EMAIL)
+# King, 21 Dec 2026: SMS (Africa's Talking/MTN) is parked until there are paying customers.
+# The chain is WhatsApp -> email. Flip this one constant (and the adapter env) to bring it back;
+# the SMS adapter, templates and tests stay in place.
+SMS_FALLBACK_ENABLED = False
+DEFAULT_CHANNEL_ORDER: tuple[str, ...] = (
+    (CHANNEL_WHATSAPP, CHANNEL_SMS, CHANNEL_EMAIL)
+    if SMS_FALLBACK_ENABLED
+    else (CHANNEL_WHATSAPP, CHANNEL_EMAIL)
+)
+#: Full historical order, used only to move queued legacy rows forward.
+LEGACY_CHANNEL_ORDER: tuple[str, ...] = (CHANNEL_WHATSAPP, CHANNEL_SMS, CHANNEL_EMAIL)
 UNDELIVERED_FALLBACK_SECONDS = 120
 
 
@@ -56,6 +66,31 @@ def channel_enabled(channel: str, notif_prefs: dict[str, Any]) -> bool:
     return bool(value)
 
 
+def channel_consented(channel: str, notif_prefs: dict[str, Any]) -> bool:
+    """Strict consent for marketing: only an explicit ``True`` counts.
+
+    ``channel_enabled`` treats a missing preference as "yes", which is right for
+    transactional messages. Marketing must fail closed: missing, null or malformed
+    preferences mean no consent.
+    """
+    return notif_prefs.get(channel) is True
+
+
+def offers_email_consented(notif_prefs: dict[str, Any]) -> bool:
+    """True only when the customer switched "Send me offers" on themselves.
+
+    The general ``email`` preference defaults to on and never counts as agreeing to
+    offers. Only an explicit ``marketing_email: true`` does; missing, null or malformed
+    values mean no consent.
+    """
+    return notif_prefs.get("marketing_email") is True
+
+
+def sms_step_enabled(notif_prefs: dict[str, Any]) -> bool:
+    """SMS is a fallback step only while the parked-SMS switch is on."""
+    return SMS_FALLBACK_ENABLED and channel_enabled(CHANNEL_SMS, notif_prefs)
+
+
 def whatsapp_attempt_allowed(
     notif_prefs: dict[str, Any],
     *,
@@ -75,7 +110,7 @@ def resolve_primary_channel(
     prefs = notif_prefs or {}
 
     if not whatsapp_attempt_allowed(prefs, whatsapp_opt_in=whatsapp_opt_in):
-        for channel in (CHANNEL_SMS, CHANNEL_EMAIL):
+        for channel in DEFAULT_CHANNEL_ORDER[1:]:
             if channel_enabled(channel, prefs):
                 reason = (
                     FallbackReason.WHATSAPP_NO_OPT_IN
@@ -138,7 +173,7 @@ def resolve_fallback_channel(
     if context.channel == CHANNEL_WHATSAPP:
         if not whatsapp_attempt_allowed(prefs, whatsapp_opt_in=context.whatsapp_opt_in):
             decision = FallbackDecision(
-                next_channel=CHANNEL_SMS if channel_enabled(CHANNEL_SMS, prefs) else None,
+                next_channel=CHANNEL_SMS if sms_step_enabled(prefs) else None,
                 reason=FallbackReason.WHATSAPP_NO_OPT_IN,
                 detail="whatsapp skipped: no opt-in",
                 from_channel=CHANNEL_WHATSAPP,
@@ -153,7 +188,7 @@ def resolve_fallback_channel(
             return _finalize_exhausted(decision, prefs)
 
         if context.send_failed or context.failure_kind is not None:
-            if channel_enabled(CHANNEL_SMS, prefs):
+            if sms_step_enabled(prefs):
                 return FallbackDecision(
                     next_channel=CHANNEL_SMS,
                     reason=FallbackReason.WHATSAPP_FAILED,
@@ -186,17 +221,17 @@ def resolve_fallback_channel(
         if status in {"failed", "undelivered"} or undelivered_sla_elapsed(
             context.sent_at, now=current
         ):
-            if channel_enabled(CHANNEL_SMS, prefs):
-                reason = (
-                    FallbackReason.WHATSAPP_UNDELIVERED_2MIN
-                    if undelivered_sla_elapsed(context.sent_at, now=current)
-                    else FallbackReason.WHATSAPP_FAILED
-                )
-                detail = (
-                    "whatsapp undelivered after 2min SLA"
-                    if reason is FallbackReason.WHATSAPP_UNDELIVERED_2MIN
-                    else f"whatsapp delivery status={status or 'unknown'}"
-                )
+            reason = (
+                FallbackReason.WHATSAPP_UNDELIVERED_2MIN
+                if undelivered_sla_elapsed(context.sent_at, now=current)
+                else FallbackReason.WHATSAPP_FAILED
+            )
+            detail = (
+                "whatsapp undelivered after 2min SLA"
+                if reason is FallbackReason.WHATSAPP_UNDELIVERED_2MIN
+                else f"whatsapp delivery status={status or 'unknown'}"
+            )
+            if sms_step_enabled(prefs):
                 return FallbackDecision(
                     next_channel=CHANNEL_SMS,
                     reason=reason,
@@ -206,8 +241,8 @@ def resolve_fallback_channel(
             if channel_enabled(CHANNEL_EMAIL, prefs):
                 return FallbackDecision(
                     next_channel=CHANNEL_EMAIL,
-                    reason=FallbackReason.WHATSAPP_UNDELIVERED_2MIN,
-                    detail="whatsapp undelivered; sms disabled",
+                    reason=reason,
+                    detail=detail,
                     from_channel=CHANNEL_WHATSAPP,
                 )
 
@@ -299,7 +334,7 @@ def log_fallback_decision(
         "notification fallback decision",
         extra={
             "outbox_id": outbox_id,
-            "entity_id": entity_id,
+            "entity_hash": log_hash(entity_id or ""),
             "event_type": event_type,
             "from_channel": decision.from_channel,
             "to_channel": decision.next_channel,

@@ -25,6 +25,7 @@ import { CoverUpload } from "./cover-upload";
 import { HoursEditor } from "./hours-editor";
 import { LogoUpload } from "./logo-upload";
 import { SlugField } from "./slug-field";
+import { TpinFieldCard } from "./tpin-field-card";
 
 import type { ProfilePatchPayload, VendorProfile } from "../_lib/profile-client";
 import type { BrandTheme } from "@vergeo/ui/src/brand-theme";
@@ -39,7 +40,12 @@ const DEFAULT_HOURS = {
   sun: { open: "09:00", close: "13:00", closed: true },
 };
 
-export function ProfileEditor() {
+type ProfileEditorProps = {
+  /** Flag `shop_sticker_qr` (resolved server-side); false hides the sticker link. */
+  showSticker?: boolean;
+};
+
+export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) {
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
   const params = useParams<{ locale: string }>();
@@ -280,6 +286,15 @@ export function ProfileEditor() {
         ) : (
           <p className="text-xs text-text-3">{t("profile.actions.viewStorefrontUnavailable")}</p>
         )}
+        {showSticker && storefrontUrl && profile.status === "active" ? (
+          <Link
+            href={`/${locale}/sticker`}
+            data-testid="profile-print-sticker"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline"
+          >
+            {t("profile.actions.printSticker")}
+          </Link>
+        ) : null}
       </header>
 
       <VendorFormLayout
@@ -326,6 +341,8 @@ export function ProfileEditor() {
               <p className="text-xs text-text-3">{t("profile.fields.descriptionHelp")}</p>
             </section>
 
+            {process.env.NEXT_PUBLIC_VENDOR_TAX_IDS_ENABLED === "true" ? <TpinFieldCard /> : null}
+
             <section className="space-y-2">
               <h2 className="text-sm font-semibold text-text">{t("profile.sections.contact")}</h2>
               <FormField label={t("profile.fields.whatsappLabel")}>
@@ -356,6 +373,7 @@ export function ProfileEditor() {
               <h2 className="text-sm font-semibold text-text">{t("profile.sections.logo")}</h2>
               <LogoUpload
                 logoUrl={logoUrl}
+                shopName={displayName}
                 disabled={saving}
                 getToken={getToken}
                 onUploaded={setLogoUrl}

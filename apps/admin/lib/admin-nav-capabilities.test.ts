@@ -92,6 +92,7 @@ describe("admin navigation from current API permissions", () => {
         "business",
         "extras",
         "importRequests",
+        "vendorListingPack",
         "madeInZambia",
       ],
     ],
@@ -121,6 +122,7 @@ describe("admin navigation from current API permissions", () => {
       "business",
       "extras",
       "importRequests",
+      "vendorListingPack",
       "madeInZambia",
     ]);
     const caps = resolveAdminNavCapabilities(["finance.read", "analytics.read"]);
@@ -139,7 +141,8 @@ describe("admin navigation from current API permissions", () => {
     expect(keys).toContain("coupons");
     expect(keys).toContain("askAudit");
     expect(keys).toContain("importRequests");
-    expect(keys).toHaveLength(29);
+    expect(keys).toContain("vendorListingPack");
+    expect(keys).toHaveLength(30);
     expect(keys).not.toContain("roles");
     expect(visible([], true, true)).toContain("roles");
   });
@@ -752,6 +755,26 @@ describe("refocus rechecks grants quietly", () => {
     await act(async () => pending.reject(new Error("Local transport failure")));
     expect(typed()?.value).toBe("half-written reject reason");
     expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
+describe("support.manage reaches the returns board without finance order tools", () => {
+  it("opens /orders/returns but denies order search and detail", async () => {
+    current = grants(["support.manage"]);
+    await renderRoute("/en/orders/returns");
+    expect(container.querySelector('[data-protected-route="/en/orders/returns"]')).not.toBeNull();
+    await renderRoute("/en/orders");
+    expect(container.querySelector("[data-protected-route]")).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    await renderRoute("/en/orders/some-order");
+    expect(container.querySelector("[data-protected-route]")).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+  });
+
+  it("does not add an Orders nav link for support-only operators", async () => {
+    current = grants(["support.manage"]);
+    await renderRoute("/en/orders/returns");
+    expect(navHrefs()).toEqual(["/en/disputes", "/en/support"]);
   });
 });
 

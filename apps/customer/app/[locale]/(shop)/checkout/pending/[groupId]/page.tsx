@@ -17,7 +17,7 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }): Promise<Metadata> {
   const { locale } = await params;
-  return buildPageMetadata(locale, "checkout", "checkout.pending.pageTitle", {
+  return buildPageMetadata(locale, "checkout", "checkout.pending.neutralTitle", {
     index: false,
     follow: false,
   });
@@ -41,6 +41,7 @@ function buildPendingLabels(locale: string, messages: AbstractIntlMessages): Pen
 
   return {
     pageTitle: t("checkout.pending.pageTitle"),
+    neutralTitle: t("checkout.pending.neutralTitle"),
     loading: t("checkout.pending.loading"),
     error: t("checkout.pending.error"),
     pollAria: t("checkout.pending.pollAria"),

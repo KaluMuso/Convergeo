@@ -2,7 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { formatK } from "@vergeo/i18n";
-import { glassClass } from "@vergeo/ui/src/glass";
+import { chromeClass } from "@vergeo/ui/src/chrome";
 import {
   LcClipboardList,
   LcLayoutGrid,
@@ -21,6 +21,7 @@ import { VendorQuickActionGrid } from "../../_components/vendor-quick-action-gri
 import { VendorRouteHeader } from "../../_components/vendor-route-header";
 import { VendorShopStatusCard } from "../../_components/vendor-shop-status";
 import { DashboardSkeleton } from "../../_components/vendor-skeletons";
+import { BUSINESS_TYPE_EMPTY_VARIANT } from "../../_lib/business-type";
 import { buildHomeTasks } from "../../_lib/home-tasks";
 import { isAuditableApproved } from "../../_lib/kyc-integrity";
 import { vendorErrorMessageKey } from "../../_lib/vendor-errors";
@@ -28,13 +29,20 @@ import {
   createAnalyticsClient,
   type VendorAnalyticsSummary,
 } from "../../analytics/_lib/analytics-client";
+import { createEventsClient } from "../../events/_lib/events-client";
 import { createManageClient } from "../../listings/[id]/edit/_lib/manage-client";
 import { buildKycChecklist } from "../../onboarding/_lib/kyc-checklist";
 import { createKycClient } from "../../onboarding/_lib/kyc-client";
 import { createPayoutsClient, type PayoutBalances } from "../../payouts/_lib/payouts-client";
 import { vendorTotalEarnedNgwee } from "../../payouts/_lib/vendor-total-earned";
+import { createServicesClient } from "../../services/_lib/services-client";
+import { homeKycCapabilitiesFromApplication } from "../_lib/home-kyc-capabilities";
 import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
+import { ordersForDoThisNow } from "../_lib/queue-display-model";
+import { useDashboardRefresh } from "../_lib/use-dashboard-refresh";
 
+import { FirstWeekChecklist } from "./first-week-checklist";
+import { VendorHomeModules } from "./home-modules/vendor-home-modules";
 import { OrderCard } from "./order-card";
 import { useDispatchCutoff } from "./order-guidance";
 import {
@@ -44,17 +52,25 @@ import {
   type VendorDashboard,
 } from "./orders-queue-client";
 
+import type { BusinessType } from "../../_lib/business-type";
 import type { KycApplication } from "../../onboarding/_lib/types";
 
 type VendorHomeViewProps = {
   locale: string;
+  /** Resolved on the server; null when the business-types flag is OFF (standard home). */
+  businessType?: BusinessType | null;
 };
 
-export function VendorHomeView({ locale }: VendorHomeViewProps) {
+export function VendorHomeView({
+  locale,
+  businessType: businessTypeVariant = null,
+}: VendorHomeViewProps) {
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [dashboard, setDashboard] = useState<VendorDashboard | null>(null);
+  /** Saved orders are not "do this now" until a live dashboard replaces them. */
+  const [actionsLive, setActionsLive] = useState(false);
   const [analyticsSummary, setAnalyticsSummary] = useState<VendorAnalyticsSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,6 +80,10 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   const [payoutMissing, setPayoutMissing] = useState<boolean | null>(null);
   const [payoutBalances, setPayoutBalances] = useState<PayoutBalances | null>(null);
   const [productsInReviewCount, setProductsInReviewCount] = useState(0);
+  const [productCount, setProductCount] = useState<number | null>(null);
+  const [serviceCount, setServiceCount] = useState<number | null>(null);
+  const [eventCount, setEventCount] = useState<number | null>(null);
+  const [wholesaleCount, setWholesaleCount] = useState<number | null>(null);
   const cutoff = useDispatchCutoff();
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
@@ -72,6 +92,8 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   const analyticsClient = useMemo(() => createAnalyticsClient(getToken), [getToken]);
   const payoutsClient = useMemo(() => createPayoutsClient(getToken), [getToken]);
   const manageClient = useMemo(() => createManageClient(getToken), [getToken]);
+  const servicesClient = useMemo(() => createServicesClient(getToken), [getToken]);
+  const eventsClient = useMemo(() => createEventsClient(getToken), [getToken]);
 
   const load = useCallback(async () => {
     if (!session) {
@@ -92,6 +114,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         .then(setAnalyticsSummary);
       const data = await queueClient.getDashboard();
       setDashboard(data);
+      setActionsLive(true);
       setError(null);
       setOffline(false);
       writeQueueCache({
@@ -103,6 +126,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
       const cached = readQueueCache();
       if (cached?.dashboard) {
         setDashboard(cached.dashboard);
+        setActionsLive(false);
         setOffline(true);
         setError(null);
         setErrorKey(null);
@@ -118,9 +142,26 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   useEffect(() => {
     const cached = readQueueCache();
     if (cached?.dashboard) {
-      setDashboard(cached.dashboard);
+      setDashboard((current) => current ?? cached.dashboard);
     }
   }, []);
+
+  // Orders poll on their own screen; keep this count live too (#1576).
+  useDashboardRefresh(
+    queueClient,
+    (data) => {
+      setDashboard(data);
+      setActionsLive(true);
+      setError(null);
+      setOffline(false);
+      writeQueueCache({
+        saved_at: new Date().toISOString(),
+        dashboard: data,
+        queue: data.needs_action,
+      });
+    },
+    Boolean(session),
+  );
 
   useEffect(() => {
     if (sessionLoading) {
@@ -185,6 +226,83 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
     };
   }, [manageClient, session]);
 
+  useEffect(() => {
+    if (!session) {
+      setProductCount(null);
+      setWholesaleCount(null);
+      return;
+    }
+    let cancelled = false;
+    void manageClient
+      .listListings()
+      .then((listings) => {
+        if (cancelled) {
+          return;
+        }
+        const live = listings.filter((row) => row.status === "active" || row.status === "paused");
+        setProductCount(live.length);
+        setWholesaleCount(listings.filter((row) => row.wholesale && row.status !== "draft").length);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setProductCount(null);
+          setWholesaleCount(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [manageClient, session]);
+
+  useEffect(() => {
+    if (!session) {
+      setServiceCount(null);
+      return;
+    }
+    let cancelled = false;
+    void servicesClient
+      .listServices()
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+        const items = result.items.filter((row) => row.status !== "draft");
+        setServiceCount(items.length);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setServiceCount(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [servicesClient, session]);
+
+  useEffect(() => {
+    if (!session) {
+      setEventCount(null);
+      return;
+    }
+    let cancelled = false;
+    void eventsClient
+      .listEvents()
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+        setEventCount(result.items.length);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setEventCount(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [eventsClient, session]);
+
   if (sessionLoading || (loading && !dashboard)) {
     return <DashboardSkeleton label={t("home.loading")} />;
   }
@@ -209,7 +327,12 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
     );
   }
 
-  const needsCount = dashboard?.queue_counts.needs_action ?? 0;
+  const actionsReady = actionsLive || offline;
+  const actionOrders = ordersForDoThisNow(actionsReady ? (dashboard?.needs_action ?? []) : []);
+  // The card list is a preview (the API sends at most 10). The count is the whole queue.
+  const needsCount = actionsReady
+    ? (dashboard?.queue_counts.needs_action ?? actionOrders.length)
+    : null;
   const customersPaidTodayNgwee = dashboard?.takings_ngwee ?? 0;
   const itemValueNgwee = analyticsSummary?.gmv_ngwee;
   const earnedNgwee = payoutBalances !== null ? vendorTotalEarnedNgwee(payoutBalances) : null;
@@ -225,7 +348,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   // Home must agree with the stricter auditable check (tier + record status).
   const checklistOverall = kycApp ? buildKycChecklist(kycApp).overall : null;
   const kycOverall = checklistOverall === "approved" && !kycApproved ? "pending" : checklistOverall;
-  const waitingOrders = dashboard?.needs_action ?? [];
+  const waitingOrders = actionOrders;
   const hasDeliveryWaiting = waitingOrders.some((order) => isBoundByDispatchCutoff(order));
 
   // Prefer the strategy operating archetype. Fall back to the legacy merchandise
@@ -236,6 +359,8 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
     businessArchetype === "service_professional" ||
     (businessArchetype === null && category === "services");
   const isEventOrganiser = businessArchetype === "event_organiser";
+
+  const homeKycCapabilities = homeKycCapabilitiesFromApplication(kycApp);
   let businessType: string | null = null;
   switch (businessArchetype) {
     case "market_trader":
@@ -255,6 +380,12 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
       break;
     case "event_organiser":
       businessType = t("home.businessArchetypes.event_organiser");
+      break;
+    case "transporter":
+      businessType = t("home.businessArchetypes.transporter");
+      break;
+    case "institution":
+      businessType = t("home.businessArchetypes.institution");
       break;
   }
   if (businessType === null) {
@@ -284,7 +415,7 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
 
   const tasks = buildHomeTasks({
     kycOverall,
-    needsActionCount: needsCount,
+    needsActionCount: needsCount ?? 0,
     hasDeliveryWaiting,
     cutoff,
     sellerKind: isServicesVendor ? "services" : isEventOrganiser ? "events" : "products",
@@ -295,16 +426,20 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
   const shopLive = kycApproved;
 
   return (
-    <div className="flex flex-col gap-4 pb-4">
+    <div className="flex min-w-0 max-w-full flex-col gap-4 overflow-x-clip pb-4">
       <VendorRouteHeader title={t("home.title")} subtitle={t("home.eyebrow")} />
 
-      <VendorQuickActionGrid locale={locale} />
+      <VendorQuickActionGrid locale={locale} kycCapabilities={homeKycCapabilities} />
 
       <VendorShopStatusCard
         shopLive={shopLive}
         idVerified={kycApproved}
         payoutSet={payoutMissing === null ? null : !payoutMissing}
       />
+
+      {businessTypeVariant ? (
+        <FirstWeekChecklist locale={locale} type={businessTypeVariant} />
+      ) : null}
 
       <VendorGrid cols="stats">
         <StatCard
@@ -321,13 +456,15 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         />
         <StatCard
           label={t("home.needsAction.heading")}
-          value={String(needsCount)}
+          value={needsCount === null ? "—" : String(needsCount)}
           icon={<LcClipboardList className="size-5" duotone aria-hidden />}
           iconHue="orange"
           delta={
-            needsCount > 0
-              ? { text: t("home.stats.actionNeeded"), trend: "down" }
-              : { text: t("home.stats.caughtUp"), trend: "up" }
+            needsCount === null
+              ? undefined
+              : needsCount > 0
+                ? { text: t("home.stats.actionNeeded"), trend: "down" }
+                : { text: t("home.stats.caughtUp"), trend: "up" }
           }
         />
         <StatCard
@@ -367,25 +504,41 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         <HomeTaskList locale={locale} tasks={tasks} />
 
         <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="mb-2 text-lg font-semibold text-text">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <h2 className="mb-2 min-w-0 text-lg font-semibold text-text">
               {t("home.needsAction.heading")}
             </h2>
-            {needsCount > 0 ? (
+            {needsCount !== null && needsCount > 0 ? (
               <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs font-medium text-danger">
                 {needsCount}
               </span>
             ) : null}
           </div>
 
-          {!dashboard || dashboard.needs_action.length === 0 ? (
+          {!actionsReady ? (
+            <p className="text-sm text-text-2" role="status">
+              {t("home.loading")}
+            </p>
+          ) : actionOrders.length === 0 ? (
             <VendorEmptyState
-              title={t("home.needsAction.emptyTitle")}
-              body={t("home.needsAction.empty")}
+              title={
+                businessTypeVariant
+                  ? t(
+                      `home.needsAction.emptyByType.${BUSINESS_TYPE_EMPTY_VARIANT[businessTypeVariant]}.title`,
+                    )
+                  : t("home.needsAction.emptyTitle")
+              }
+              body={
+                businessTypeVariant
+                  ? t(
+                      `home.needsAction.emptyByType.${BUSINESS_TYPE_EMPTY_VARIANT[businessTypeVariant]}.body`,
+                    )
+                  : t("home.needsAction.empty")
+              }
             />
           ) : (
             <ul className="flex flex-col gap-3">
-              {dashboard.needs_action.map((order) => (
+              {actionOrders.map((order) => (
                 <OrderCard
                   key={order.id}
                   locale={locale}
@@ -399,56 +552,19 @@ export function VendorHomeView({ locale }: VendorHomeViewProps) {
         </section>
       </VendorGrid>
 
-      {businessType ? (
-        <section className="rounded-2xl border border-border bg-surface p-4">
-          <p className="text-xs font-medium uppercase tracking-wide text-text-3">
-            {t("home.quickStart.eyebrow", { businessType })}
-          </p>
-          {isServicesVendor ? (
-            <>
-              <h2 className="mt-1 text-sm font-semibold text-text">
-                {t("home.quickStart.services.heading")}
-              </h2>
-              <p className="mt-1 text-sm text-text-2">{t("home.quickStart.services.body")}</p>
-              <Link
-                className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
-                href={`/${locale}/services`}
-              >
-                {t("home.quickStart.services.cta")}
-              </Link>
-            </>
-          ) : isEventOrganiser ? (
-            <>
-              <h2 className="mt-1 text-sm font-semibold text-text">
-                {t("home.quickStart.events.heading")}
-              </h2>
-              <p className="mt-1 text-sm text-text-2">{t("home.quickStart.events.body")}</p>
-              <Link
-                className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
-                href={`/${locale}/events`}
-              >
-                {t("home.quickStart.events.cta")}
-              </Link>
-            </>
-          ) : (
-            <>
-              <h2 className="mt-1 text-sm font-semibold text-text">
-                {t("home.quickStart.products.heading")}
-              </h2>
-              <p className="mt-1 text-sm text-text-2">{t("home.quickStart.products.body")}</p>
-              <Link
-                className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
-                href={`/${locale}/listings`}
-              >
-                {t("home.quickStart.products.cta")}
-              </Link>
-            </>
-          )}
-        </section>
-      ) : null}
+      <VendorHomeModules
+        locale={locale}
+        kycCapabilities={homeKycCapabilities}
+        counts={{
+          products: productCount,
+          services: serviceCount,
+          events: eventCount,
+          wholesale: wholesaleCount,
+        }}
+      />
 
       <section
-        className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid grid-cols-1 gap-2 border-t border-border px-1 py-3 ${glassClass("bar-bottom")} lg:static lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none lg:[backdrop-filter:none] lg:[-webkit-backdrop-filter:none]`}
+        className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid min-w-0 max-w-full grid-cols-1 gap-2 py-3 ${chromeClass("bottom", { mobileOnly: true })} lg:static lg:py-0`}
       >
         <Link
           className="press-scale inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-base font-semibold text-[var(--primary-btn-fg)] shadow-1"

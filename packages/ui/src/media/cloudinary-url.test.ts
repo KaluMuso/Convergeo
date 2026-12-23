@@ -53,7 +53,10 @@ describe("cloudinary-url", () => {
   });
 
   it("preserves slashes in publicId without encoding", () => {
-    const url = cldUrl("folder/nested/image.jpg", { width: 360, cloudName: CLOUD });
+    const url = cldUrl("folder/nested/image.jpg", {
+      width: 360,
+      cloudName: CLOUD,
+    });
     expect(url).toContain("/folder/nested/image.jpg");
     expect(url).not.toContain("%2F");
   });
@@ -106,5 +109,46 @@ describe("cloudinary-url", () => {
     } else {
       process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME = previous;
     }
+  });
+});
+
+describe("cldLogoUrl / cldCoverUrl", () => {
+  it("never crops logos: c_pad,b_auto at the frame aspect, c_limit for aspect probes", async () => {
+    const { cldLogoUrl } = await import("./cloudinary-url");
+    const stored = "https://res.cloudinary.com/demo/image/upload/v1/shops/logo.png";
+    expect(cldLogoUrl(stored, { width: 240 })).toBe(
+      "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_240/v1/shops/logo.png",
+    );
+    expect(cldLogoUrl(stored, { width: 240, pad: true })).toContain("c_pad,b_auto,ar_1:1");
+    expect(cldLogoUrl(stored, { width: 240, pad: true, ar: "7:4" })).toContain(
+      "c_pad,b_auto,ar_7:4",
+    );
+    expect(cldLogoUrl("shops/logo", { width: 160, cloudName: "demo" })).toBe(
+      "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_limit,w_160/shops/logo",
+    );
+    expect(cldLogoUrl("http://insecure.example/logo.png", { width: 160 })).toBe("");
+    expect(cldLogoUrl("https://other.example/logo.png", { width: 160 })).toBe("");
+  });
+
+  it("smart-crops covers with c_fill,g_auto at 21:9", async () => {
+    const { cldCoverUrl } = await import("./cloudinary-url");
+    expect(cldCoverUrl("shops/cover", { width: 720, cloudName: "demo" })).toBe(
+      "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_fill,g_auto,w_720,h_309/shops/cover",
+    );
+  });
+
+  it("resizes a stored Cloudinary upload link and refuses other hosts", async () => {
+    const { cldCoverUrl } = await import("./cloudinary-url");
+    expect(
+      cldCoverUrl("https://res.cloudinary.com/demo/image/upload/v1/shops/cover.jpg", {
+        width: 360,
+      }),
+    ).toBe(
+      "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_fill,g_auto,w_360,h_154/v1/shops/cover.jpg",
+    );
+    expect(cldCoverUrl("https://example.com/cover.jpg", { width: 360 })).toBe("");
+    expect(cldCoverUrl("http://res.cloudinary.com/demo/image/upload/a.jpg", { width: 360 })).toBe(
+      "",
+    );
   });
 });

@@ -28,6 +28,8 @@ const labels: ContactFormLabels = {
     messageTooShort: "Add more detail",
     messageTooLong: "Too long",
     contactTooLong: "Too long",
+    contactRequired: "Give a phone or email",
+    contactInvalid: "Enter a valid phone or email",
   },
 };
 
@@ -45,11 +47,30 @@ describe("ContactForm", () => {
     fireEvent.change(screen.getByPlaceholderText(labels.namePlaceholder), {
       target: { value: "Chanda" },
     });
+    fireEvent.change(screen.getByPlaceholderText(labels.contactPlaceholder), {
+      target: { value: "chanda@example.com" },
+    });
     fireEvent.change(screen.getByPlaceholderText(labels.messagePlaceholder), {
       target: { value: "Please help me with my order thanks." },
     });
     fireEvent.submit(screen.getByRole("button", { name: labels.submit }).closest("form")!);
     await waitFor(() => expect(screen.getByText(labels.errorUnavailable)).toBeInTheDocument());
+    vi.unstubAllGlobals();
+  });
+
+  it("asks for a phone or email before sending", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ContactForm labels={labels} />);
+    fireEvent.change(screen.getByPlaceholderText(labels.namePlaceholder), {
+      target: { value: "Chanda" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(labels.messagePlaceholder), {
+      target: { value: "Please help me with my order thanks." },
+    });
+    fireEvent.submit(screen.getByRole("button", { name: labels.submit }).closest("form")!);
+    expect(screen.getByText(labels.validation.contactRequired)).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });

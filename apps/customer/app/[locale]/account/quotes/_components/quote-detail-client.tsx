@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDate } from "@vergeo/i18n";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { createRfqApiClient, type RfqThread } from "../../../../../lib/rfq-api";
 
 import { AcceptListingQuote } from "./accept-listing-quote";
 import { canAcceptListingQuote, listingQuoteDisplayStatus } from "./listing-quote-status";
+import { isListingRfqThread, isServiceRfqThread } from "./rfq-thread-kind";
 
 export function QuoteDetailClient({
   locale,
@@ -63,7 +64,7 @@ function CurrentAccountQuote({
         setThread(
           response.id === threadId &&
             response.customer_id === userId &&
-            response.listing_id !== null
+            (isListingRfqThread(response) || isServiceRfqThread(response))
             ? response
             : null,
         );
@@ -84,7 +85,10 @@ function CurrentAccountQuote({
   if (!thread) return <p className="text-sm text-text-2">{t("status.error")}</p>;
 
   const displayStatus = listingQuoteDisplayStatus(thread);
-  const showAccept = canAcceptListingQuote(thread);
+  const listingRfq = isListingRfqThread(thread);
+  const serviceRfq = isServiceRfqThread(thread);
+  const showAccept = listingRfq && canAcceptListingQuote(thread);
+  const packageName = thread.package_snapshot?.name;
 
   return (
     <section className="space-y-6">
@@ -102,6 +106,20 @@ function CurrentAccountQuote({
       </header>
 
       <article className="space-y-3 rounded border border-border bg-surface p-4">
+        {serviceRfq ? (
+          <p className="text-xs font-medium uppercase tracking-wide text-text-3">
+            {t("detail.kindService")}
+          </p>
+        ) : listingRfq ? (
+          <p className="text-xs font-medium uppercase tracking-wide text-text-3">
+            {t("detail.kindProduct")}
+          </p>
+        ) : null}
+        {packageName ? (
+          <p className="text-sm font-medium text-display-ink">
+            {t("detail.packageLabel", { name: packageName })}
+          </p>
+        ) : null}
         <h3 className="text-sm font-medium text-text-2">{t("detail.requestLabel")}</h3>
         <p className="text-sm text-text">{thread.requested_details}</p>
         {thread.quote_price_ngwee !== null ? (
@@ -114,7 +132,7 @@ function CurrentAccountQuote({
         {thread.quote_valid_until ? (
           <p className="text-xs text-text-2">
             {t("detail.validUntil", {
-              date: new Date(thread.quote_valid_until).toLocaleDateString(locale),
+              date: formatLusakaDate(new Date(thread.quote_valid_until), locale),
             })}
           </p>
         ) : null}
@@ -122,7 +140,7 @@ function CurrentAccountQuote({
 
       {displayStatus === "pending" ? (
         <p className="text-sm text-text-2" data-testid="listing-quote-pending">
-          {t("detail.pendingBody")}
+          {serviceRfq ? t("detail.servicePendingBody") : t("detail.pendingBody")}
         </p>
       ) : null}
 
@@ -151,6 +169,12 @@ function CurrentAccountQuote({
       ) : null}
 
       {showAccept ? <AcceptListingQuote locale={locale} thread={thread} /> : null}
+
+      {serviceRfq && displayStatus === "quoted" ? (
+        <p className="text-sm text-text-2" data-testid="service-quote-accept-pilot-gap">
+          {t("detail.serviceAcceptPilotGap")}
+        </p>
+      ) : null}
     </section>
   );
 }

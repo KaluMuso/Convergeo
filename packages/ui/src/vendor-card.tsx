@@ -15,6 +15,8 @@ export type VendorCardProps = {
   locationLabel: string;
   cover?: ReactNode;
   avatar?: ReactNode;
+  /** The avatar draws its own frame (e.g. `VendorLogo`); skip the fixed circle clip. */
+  avatarBare?: boolean;
   trust?: TrustLevel;
   trustLabel?: string;
   tier?: VendorTier;
@@ -79,6 +81,7 @@ export function VendorCard({
   locationLabel,
   cover,
   avatar,
+  avatarBare = false,
   trust,
   trustLabel,
   tier,
@@ -104,25 +107,38 @@ export function VendorCard({
         style={{
           position: "relative",
           height: 104,
-          overflow: "hidden",
-          background:
-            "linear-gradient(120deg, color-mix(in srgb, var(--primary) 88%, var(--panel)), color-mix(in srgb, var(--accent) 46%, var(--primary)))",
+          // Visible so the overlapping avatar is never clipped; the cover clips itself below.
+          overflow: "visible",
         }}
       >
-        {cover}
+        <div
+          className="v-cover-fallback"
+          style={{
+            position: "absolute",
+            inset: 0,
+            overflow: "hidden",
+          }}
+        >
+          {cover}
+        </div>
         {avatar ? (
           <div
-            style={{
-              position: "absolute",
-              bottom: -24,
-              left: "var(--sp-3)",
-              width: 56,
-              height: 56,
-              borderRadius: "50%",
-              border: "3px solid var(--surface)",
-              overflow: "hidden",
-              backgroundColor: "var(--bg-2)",
-            }}
+            style={
+              avatarBare
+                ? { position: "absolute", bottom: -24, left: "var(--sp-3)", zIndex: 1 }
+                : {
+                    position: "absolute",
+                    bottom: -24,
+                    left: "var(--sp-3)",
+                    zIndex: 1,
+                    width: 56,
+                    height: 56,
+                    borderRadius: "50%",
+                    border: "3px solid var(--surface)",
+                    overflow: "hidden",
+                    backgroundColor: "var(--bg-2)",
+                  }
+            }
           >
             {avatar}
           </div>

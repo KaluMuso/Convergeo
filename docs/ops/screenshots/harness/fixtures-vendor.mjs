@@ -74,7 +74,7 @@ const ORDERS = [
     fulfilment: "pickup",
     total_ngwee: 72500,
     item_count: 3,
-    preview_title: "Oraimo FreePods 4 earbuds",
+    preview_title: "Wireless earbuds",
     minutesAgo: 4300,
     available_actions: [],
     urgency: 0,
@@ -83,6 +83,46 @@ const ORDERS = [
 
 const queueItem = ({ minutesAgo, ...order }) => ({ ...order, created_at: ago(minutesAgo) });
 const NEEDS_ACTION = new Set(["placed", "confirmed", "processing"]);
+
+/** Order detail route for screenshot / QA harness (vendor order heading). */
+function vendorOrderDetail({ match }) {
+  const orderId = match?.[1];
+  const order = ORDERS.find((row) => row.id === orderId);
+  if (!order) {
+    return { error: { code: "not_found", message: "Order not found" } };
+  }
+  const createdAt = ago(order.minutesAgo);
+  const unitPrice = Math.floor(order.total_ngwee / Math.max(order.item_count, 1));
+  return {
+    id: order.id,
+    status: order.status,
+    fulfilment: order.fulfilment,
+    cod: order.fulfilment === "delivery" && order.status === "placed",
+    paid: order.status !== "placed",
+    delivery_fee_ngwee: order.fulfilment === "delivery" ? 15_000 : 0,
+    created_at: createdAt,
+    customer_id: "c0000000-0000-4000-8000-000000000001",
+    items: [
+      {
+        id: "i0000000-0000-4000-8000-000000000101",
+        title: order.preview_title,
+        qty: order.item_count,
+        unit_price_ngwee: unitPrice,
+      },
+    ],
+    timeline: [
+      {
+        id: "e0000000-0000-4000-8000-000000000101",
+        from_status: null,
+        to_status: "placed",
+        note: null,
+        created_at: createdAt,
+        actor: null,
+      },
+    ],
+    available_actions: order.available_actions,
+  };
+}
 
 function queueCounts() {
   const counts = { all: ORDERS.length, needs_action: 0, placed: 0, confirmed: 0, processing: 0, ready: 0, shipped: 0 };
@@ -180,7 +220,7 @@ const LISTINGS = [
     image: "demo/categories/solar-power",
   }),
   listing("0405", "Anker 20W USB-C fast charger", 22500, { stock_mode: "always_available", stock_qty: null }),
-  listing("0406", "Oraimo FreePods 4 wireless earbuds", 72500, { status: "paused", stock_qty: 0 }),
+  listing("0406", "Wireless earbuds", 72500, { status: "paused", stock_qty: 0 }),
   listing("0407", "iPhone 13 128GB (UK used, grade A)", 899900, {
     status: "draft",
     condition: "used",
@@ -419,10 +459,53 @@ const NOTIFICATIONS = {
   next_cursor: null,
 };
 
+const orderDetail = (orderId) => {
+  const row = ORDERS.find((order) => order.id === orderId) ?? ORDERS[0];
+  return {
+    id: row.id,
+    status: row.status,
+    fulfilment: row.fulfilment,
+    cod: false,
+    paid: row.status !== "placed",
+    delivery_fee_ngwee: row.fulfilment === "delivery" ? 4500 : 0,
+    created_at: ago(row.minutesAgo),
+    customer_id: "a0000000-0000-4000-8000-000000000001",
+    items: [
+      {
+        id: "i0000000-0000-4000-8000-000000000001",
+        title: row.preview_title,
+        qty: row.item_count,
+        unit_price_ngwee: Math.round(row.total_ngwee / Math.max(row.item_count, 1)),
+        variant_options: [],
+        variant_sku: null,
+      },
+    ],
+    timeline: [
+      {
+        id: "e0000000-0000-4000-8000-000000000001",
+        from_status: null,
+        to_status: "placed",
+        note: null,
+        created_at: ago(row.minutesAgo + 5),
+        actor: "system",
+      },
+    ],
+    available_actions: row.available_actions,
+  };
+};
+
+const ORDER_DETAIL_ID = ORDERS[5].id; // completed pickup — paid, editable Smart Invoice
+
 export const vendorFixtures = [
   // Anonymous server-side nav probes: 200 means "router registered".
   ["GET", "/rfq", { items: [] }],
   ["GET", "/jobs", { items: [] }],
+  ["GET", "/returns/vendor", []],
+  ["GET", "/reviews/vendor", []],
+  ["GET", "/disputes/vendor/mine", []],
+  ["GET", "/provider/jobs", { items: [] }],
+  ["GET", "/vendor/services", { items: [] }],
+  ["GET", "/vendor/offers", { items: [], max_discount_pct: 50, max_active_offers: 5 }],
   ["GET", "/vendor/pickup/verify", { detail: "Method Not Allowed" }],
 
   ["GET", "/me/notifications/unseen-count", { unseen: 2 }],
@@ -440,9 +523,40 @@ export const vendorFixtures = [
   ["GET", "/vendor/plan", PLAN_STATUS],
   ["GET", "/vendor/businesses", BUSINESSES],
   ["GET", "/vendor/profile", PROFILE],
+  [
+    "GET",
+    "/vendor/profile/tpin",
+    () =>
+      process.env.SCREENSHOT_TAX_UNAVAILABLE === "1"
+        ? { __status: 503, message_key: "vendor.taxIds.errors.unavailable" }
+        : { tpin: "1002003004", tpin_verified_at: null },
+  ],
+  [
+    "GET",
+    /^\/vendor\/orders\/[0-9a-f-]+$/,
+    ({ match }) => orderDetail(match[0].replace("/vendor/orders/", "")),
+  ],
+  [
+    "GET",
+    /^\/vendor\/orders\/[0-9a-f-]+\/smart-invoice-no$/,
+    ({ match }) => {
+      if (process.env.SCREENSHOT_TAX_UNAVAILABLE === "1") {
+        return { __status: 503, message_key: "vendor.taxIds.errors.unavailable" };
+      }
+      const orderId = match[0]
+        .slice("/vendor/orders/".length)
+        .replace(/\/smart-invoice-no$/, "");
+      return {
+        order_id: orderId,
+        seller_smart_invoice_no: orderId === ORDER_DETAIL_ID ? "SI-2026/042" : null,
+        seller_smart_invoice_no_set_at: orderId === ORDER_DETAIL_ID ? ago(120) : null,
+      };
+    },
+  ],
 
   ["GET", "/vendor/orders/dashboard", dashboard],
   ["GET", "/vendor/orders/queue", queue],
+  ["GET", /^\/vendor\/orders\/([0-9a-f-]{36})$/, vendorOrderDetail],
 
   ["GET", "/vendor/listings", LISTINGS],
   [

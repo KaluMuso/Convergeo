@@ -1,4 +1,4 @@
-import { IconHeart } from "./icons";
+import { IconHeart, IconPlus } from "./icons";
 import { PriceBlock } from "./price-block";
 import { StarRating } from "./star-rating";
 
@@ -195,14 +195,14 @@ export function ProductCard({
               event.stopPropagation();
               onQuickAdd();
             }}
-            aria-label={quickAddLabel}
+            aria-label={`${quickAddLabel}: ${title}`}
             data-testid="product-card-quick-add"
             className={cx(
               "v-card__action v-card__action--primary v-card__reveal",
-              "absolute bottom-2 right-2 z-[1] inline-flex min-h-11 items-center rounded-pill px-3 text-sm font-semibold shadow-1",
+              "absolute bottom-2 right-2 z-[1] inline-flex h-11 min-h-11 w-11 min-w-11 items-center justify-center rounded-full p-0 shadow-1",
             )}
           >
-            {quickAddLabel}
+            <IconPlus className="h-6 w-6" />
           </button>
         ) : null}
       </div>

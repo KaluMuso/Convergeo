@@ -33,4 +33,12 @@ describe("eventCountdownState", () => {
     );
     expect(state).toEqual({ kind: "days", days: 3 });
   });
+
+  it("counts days across a month and year end", () => {
+    const now = new Date("2026-12-31T10:00:00+02:00");
+    const tomorrow = "2027-01-01T18:00:00+02:00";
+    const later = "2027-01-02T18:00:00+02:00";
+    expect(eventCountdownState(tomorrow, Date.parse(tomorrow), now)).toEqual({ kind: "tomorrow" });
+    expect(eventCountdownState(later, Date.parse(later), now)).toEqual({ kind: "days", days: 2 });
+  });
 });
