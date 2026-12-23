@@ -25,6 +25,7 @@ from app.core.ratelimit_policies import (
 from app.core.ttl_cache import get_cached_json, set_cached_json
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.logging import error_fields
 from app.routers.catalog import (
     CatalogListingItem,
     build_catalog_candidates,
@@ -751,7 +752,7 @@ def _notify_vendors_of_question(client: Any, *, product_id: str, question_id: st
                 },
             )
     except Exception:
-        logger.warning("product question notification failed", exc_info=True)
+        logger.warning("product question notification failed", extra=error_fields())
 
 
 def _vendor_for_product(client: Any, user_id: str, product_id: str) -> str | None:

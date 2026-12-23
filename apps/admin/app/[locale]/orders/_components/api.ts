@@ -70,6 +70,8 @@ export type OrderDetail = {
   status: string;
   fulfilment: string;
   cod: boolean;
+  cod_phone_confirmed_at: string | null;
+  cod_phone_confirmed_by: string | null;
   delivery_fee_ngwee: number;
   checkout_group_id: string;
   vendor_id: string;

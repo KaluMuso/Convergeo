@@ -58,7 +58,7 @@ export default async function AccountListingQuoteDetailPage({ params }: PageProp
   const accessToken = await getAccountAccessToken(locale);
   const thread = await fetchThread(accessToken, id);
 
-  if (thread === null || thread.listing_id === null) {
+  if (thread === null || (thread.listing_id == null && thread.service_id == null)) {
     notFound();
   }
 

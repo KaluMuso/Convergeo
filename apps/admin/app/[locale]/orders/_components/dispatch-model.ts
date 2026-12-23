@@ -19,7 +19,10 @@ export function isDispatchFormReady(input: {
   courierOther: string;
   trackingNote: string;
   confirmedManual: boolean;
+  /** When false, COD orders block manual dispatch until phone is confirmed. */
+  codPhoneConfirmed: boolean;
 }): boolean {
+  if (!input.codPhoneConfirmed) return false;
   if (!input.confirmedManual) return false;
   if (!input.trackingNote.trim()) return false;
   if (requiresCourierOtherName(input.courier) && !input.courierOther.trim()) return false;

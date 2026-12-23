@@ -26,13 +26,13 @@
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.119.2",
+    "@supabase/supabase-js": "2.120.1",
     "@vergeo/config": "workspace:*",
     "jose": "5.10.0"
   },
   "devDependencies": {
-    "@types/node": "^22.20.7",
-    "@types/react": "^19.3.3",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
     "next": "^15.5.29",
     "react": "^19.3.0",
     "typescript": "^5.8.2",

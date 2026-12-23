@@ -11,6 +11,7 @@ from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.logging import error_fields
 from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.customer_cache.revalidate import revalidate_product_reviews
@@ -374,7 +375,7 @@ def _notify_vendor_review_received(
             payload={"vendor_id": str(vendor["id"]), "review_id": review_id},
         )
     except Exception:
-        logger.warning("review notification failed", exc_info=True)
+        logger.warning("review notification failed", extra=error_fields())
 
 
 def _is_unique_violation(exc: Exception) -> bool:
@@ -429,9 +430,9 @@ def list_product_reviews(
     count (same pattern as vendor ``reviews_summary`` / service-reviews). The
     endpoint is unpaginated — count is not a page-sample size.
     """
-    product_rating = load_public_ratings(
-        service_client.client, "product", [product_id]
-    ).get(product_id, arithmetic_public_rating(0, 0))
+    product_rating = load_public_ratings(service_client.client, "product", [product_id]).get(
+        product_id, arithmetic_public_rating(0, 0)
+    )
 
     links = _rows(
         service_client.client.table("order_item_products")

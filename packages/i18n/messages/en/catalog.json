@@ -50,7 +50,11 @@
       "apply": "Apply filters",
       "clear": "Clear filters",
       "openFilters": "Filters",
-      "filtersActive": "Filters (active)"
+      "filtersActive": "Filters (active)",
+      "installationAvailable": "Installation",
+      "installationYes": "Installation offered",
+      "installationNo": "Supply only",
+      "brand": "Brand"
     },
     "filters": {
       "appliedAria": "Applied filters",
@@ -58,7 +62,10 @@
       "removeChip": "Remove filter {filter}",
       "priceRange": "K{min} – K{max}",
       "minPriceOnly": "From K{min}",
-      "maxPriceOnly": "Up to K{max}"
+      "maxPriceOnly": "Up to K{max}",
+      "installationYes": "Installation offered",
+      "installationNo": "Supply only",
+      "brand": "Brand: {brand}"
     },
     "card": {
       "vendor": "Sold by {vendor}",
@@ -105,7 +112,7 @@
     },
     "hero": {
       "eyebrow": "Zambia's marketplace",
-      "fallbackTitle": "Shop products from sellers across Zambia",
+      "fallbackTitle": "Shop products from trusted Lusaka sellers",
       "fallbackSubtitle": "Find sellers near you. Lusaka delivery; pickup where the shop offers it.",
       "primaryCta": "Start browsing",
       "secondaryCta": "Sell on Convergeo",
@@ -239,7 +246,7 @@
       "retry": "Try again",
       "loadError": "Couldn't load more right now.",
       "forYouPersonal": "Picked from what you've been browsing",
-      "forYouTrending": "Trending with shoppers in Zambia",
+      "forYouTrending": "Trending with Lusaka shoppers",
       "eventCapacity": "{filled}/{total} spots",
       "sections": {
         "forYou": "For you",
@@ -367,7 +374,16 @@
         "details": "Item details",
         "measurements": "Measurements",
         "materials": "Materials & care"
-      }
+      },
+      "keys": {
+        "warranty": "Warranty",
+        "wattage": "Wattage",
+        "capacity": "Capacity",
+        "model": "Model",
+        "installation_available": "Installation available"
+      },
+      "installationYes": "Yes",
+      "installationNo": "No"
     },
     "about": {
       "seeMore": "See more",

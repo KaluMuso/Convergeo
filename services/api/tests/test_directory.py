@@ -553,6 +553,19 @@ class TestVendorProfile:
         assert response.status_code == 200
         assert response.json()["items"][0]["commercial_tier"] == "silver"
 
+    def test_directory_list_includes_saved_cover_and_null_without_one(
+        self, client: TestClient, store: FakeSupabaseStore
+    ) -> None:
+        seed_active_vendor(store)
+        store.vendors[0]["cover_url"] = "vendors/tech-hub/cover"
+
+        body = client.get("/directory").json()
+        assert body["items"][0]["cover_url"] == "vendors/tech-hub/cover"
+
+        store.vendors[0].pop("cover_url")
+        body = client.get("/directory").json()
+        assert body["items"][0]["cover_url"] is None
+
     def test_profile_exposes_whatsapp_contact(
         self, client: TestClient, store: FakeSupabaseStore
     ) -> None:

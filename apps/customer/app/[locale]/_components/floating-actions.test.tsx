@@ -54,6 +54,56 @@ describe("FloatingActions", () => {
     );
   });
 
+  it("rests tucked away, shows after a scroll up, tucks again, and hides on scroll down", () => {
+    vi.useFakeTimers();
+    try {
+      nav.pathname = "/en/deals";
+      render(<FloatingActions locale="en" labels={labels} footer={null} />);
+      const stack = screen.getByTestId("floating-actions");
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+      const scrollTo = (y: number) => {
+        Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+        act(() => {
+          window.dispatchEvent(new Event("scroll"));
+        });
+      };
+      scrollTo(400);
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+      scrollTo(300);
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
+      act(() => {
+        vi.advanceTimersByTime(2600);
+      });
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+      scrollTo(200);
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
+      scrollTo(260);
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+    }
+  });
+
+  it("shows the button briefly after Ask closes so focus lands on something visible", () => {
+    vi.useFakeTimers();
+    try {
+      nav.pathname = "/en/deals";
+      render(<FloatingActions locale="en" labels={labels} footer={null} />);
+      const stack = screen.getByTestId("floating-actions");
+      fireEvent.click(screen.getByTestId("fab-ask"));
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
+      act(() => {
+        vi.advanceTimersByTime(2600);
+      });
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hides Ask Vergeo when showAskVergeo is false", () => {
     nav.pathname = "/en/deals";
     render(<FloatingActions locale="en" labels={labels} footer={null} showAskVergeo={false} />);

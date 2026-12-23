@@ -5,6 +5,7 @@ import { VendorCard } from "@vergeo/ui/src/vendor-card";
 import Link from "next/link";
 
 import { SecondaryLink } from "../../../../../lib/secondary-link";
+import { VendorCoverImage } from "../directory/vendor-media";
 import { ListingGrid } from "../plp/listing-grid";
 
 import { AdTracker } from "./ad-tracker";
@@ -285,6 +286,15 @@ export function FeedSectionView({
                 name={vendor.display_name}
                 categoryLabel={labels.vendorListings}
                 locationLabel={vendor.landmark ?? ""}
+                cover={
+                  vendor.cover_url ? (
+                    <VendorCoverImage
+                      coverUrl={vendor.cover_url}
+                      alt=""
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                    />
+                  ) : undefined
+                }
                 trust={
                   vendor.preferred_badge
                     ? "preferred"

@@ -115,6 +115,14 @@ export function IconServices(props: IconProps) {
   );
 }
 
+export function IconPlus(props: IconProps) {
+  return (
+    <BaseIcon {...props}>
+      <path d="M12 5v14M5 12h14" />
+    </BaseIcon>
+  );
+}
+
 export function IconChevronDown(props: IconProps) {
   return (
     <BaseIcon {...props}>

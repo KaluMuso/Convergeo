@@ -48,7 +48,11 @@
       "clear": "Effacer les filtres",
       "openFilters": "Filtres",
       "filtersActive": "Filtres (actifs)",
-      "priceRangeInvalid": "Le prix minimum doit être inférieur ou égal au prix maximum."
+      "priceRangeInvalid": "Le prix minimum doit être inférieur ou égal au prix maximum.",
+      "installationAvailable": "Installation",
+      "installationYes": "Installation proposée",
+      "installationNo": "Fourniture seule",
+      "brand": "Marque"
     },
     "filters": {
       "appliedAria": "Filtres appliqués",
@@ -56,7 +60,10 @@
       "removeChip": "Retirer le filtre {filter}",
       "priceRange": "K{min} – K{max}",
       "minPriceOnly": "À partir de K{min}",
-      "maxPriceOnly": "Jusqu'à K{max}"
+      "maxPriceOnly": "Jusqu'à K{max}",
+      "installationYes": "Installation proposée",
+      "installationNo": "Fourniture seule",
+      "brand": "Marque : {brand}"
     },
     "card": {
       "vendor": "Vendu par {vendor}",
@@ -102,7 +109,7 @@
     },
     "hero": {
       "eyebrow": "La marketplace de la Zambie",
-      "fallbackTitle": "Achetez des produits auprès de vendeurs partout en Zambie",
+      "fallbackTitle": "Achetez des produits auprès de vendeurs de confiance à Lusaka",
       "fallbackSubtitle": "Trouvez des vendeurs près de chez vous. Livraison à Lusaka ; retrait lorsque la boutique le propose.",
       "primaryCta": "Commencer à parcourir",
       "secondaryCta": "Vendre sur Convergeo",
@@ -229,7 +236,7 @@
       "retry": "Réessayer",
       "loadError": "Impossible de charger plus pour le moment.",
       "forYouPersonal": "Sélectionné d'après vos visites",
-      "forYouTrending": "Tendances chez les acheteurs en Zambie",
+      "forYouTrending": "Tendances chez les acheteurs de Lusaka",
       "eventCapacity": "{filled}/{total} places",
       "sections": {
         "forYou": "Pour vous",
@@ -353,7 +360,16 @@
         "details": "Détails de l'article",
         "measurements": "Dimensions",
         "materials": "Matériaux et entretien"
-      }
+      },
+      "keys": {
+        "warranty": "Garantie",
+        "wattage": "Puissance",
+        "capacity": "Capacité",
+        "model": "Modèle",
+        "installation_available": "Installation proposée"
+      },
+      "installationYes": "Oui",
+      "installationNo": "Non"
     },
     "buyBox": {
       "priceLabel": "Prix",

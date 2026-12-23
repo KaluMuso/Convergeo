@@ -8,6 +8,7 @@ from enum import StrEnum
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
+from app.logging import error_fields
 from app.services.identity import lookup_user_email
 from app.services.notifications.adapters.base import (
     ChannelAdapter,
@@ -29,6 +30,7 @@ from app.services.notifications.fallback import (
     channel_enabled,
     enqueue_fallback_row,
     log_fallback_decision,
+    offers_email_consented,
     resolve_fallback_channel,
     resolve_primary_channel,
 )
@@ -165,14 +167,33 @@ TOPIC_OPT_OUT_TEMPLATES: frozenset[str] = frozenset({"review_request"})
 EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
 
 
+#: Customer promotional emails: sent by email only when the customer switched "Send me
+#: offers" on (``notif_prefs["marketing_email"] is True``). The general email preference,
+#: which defaults to on, is not agreement to offers. Alerts the customer asked for one by
+#: one (price drop, back in stock, saved search), review requests (own topic setting) and
+#: vendor emails are not in this set.
+OFFERS_EMAIL_TEMPLATES: frozenset[str] = frozenset(
+    {"birthday_greeting", "abandoned_cart_recovery", "points_earned"}
+)
+
+
 def marketing_consent_ok(
-    channel: str, recipient: dict[str, Any], notif_prefs: dict[str, Any]
+    channel: str,
+    recipient: dict[str, Any],
+    notif_prefs: dict[str, Any],
+    template: str | None = None,
 ) -> bool:
     """True only with an explicit channel preference (and, for WhatsApp, an opt-in timestamp)."""
     if channel == "sms":
         # Marketing is never sent by SMS, whatever the stored preference says.
         return False
     if not channel_consented(channel, notif_prefs):
+        return False
+    if (
+        channel == "email"
+        and template in OFFERS_EMAIL_TEMPLATES
+        and not offers_email_consented(notif_prefs)
+    ):
         return False
     if channel == "whatsapp" and not recipient.get("whatsapp_opt_in_at"):
         return False
@@ -393,7 +414,7 @@ class NotificationDispatcher:
                 if isinstance(prefs, dict):
                     return prefs
         except Exception:
-            logger.debug("Failed to load notif_prefs for recipient", exc_info=True)
+            logger.debug("Failed to load notif_prefs for recipient", extra=error_fields())
         return {}
 
     def whatsapp_opt_in_required(self) -> bool:
@@ -414,7 +435,7 @@ class NotificationDispatcher:
                 and rows[0].get("enabled") is True
             )
         except Exception:
-            logger.debug("Failed to read whatsapp_opt_in_required flag", exc_info=True)
+            logger.debug("Failed to read whatsapp_opt_in_required flag", extra=error_fields())
             return False
 
     def fetch_recipient(self, recipient_id: str) -> dict[str, Any]:
@@ -431,7 +452,7 @@ class NotificationDispatcher:
             if isinstance(row, dict):
                 return row
         except Exception:
-            logger.debug("Failed to load recipient profile", exc_info=True)
+            logger.debug("Failed to load recipient profile", extra=error_fields())
         return {}
 
     def fetch_row(self, row_id: str) -> dict[str, Any] | None:
@@ -512,7 +533,7 @@ class NotificationDispatcher:
                 .execute()
             )
         except Exception:
-            logger.warning("Outbox claim failed; skipping row", exc_info=True)
+            logger.warning("Outbox claim failed; skipping row", extra=error_fields())
             return False
         data = response.data
         if not (isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict)):
@@ -616,7 +637,7 @@ class NotificationDispatcher:
                 attempts=attempts,
             )
         except Exception:
-            logger.warning("Failed to enqueue notification fallback row", exc_info=True)
+            logger.warning("Failed to enqueue notification fallback row", extra=error_fields())
 
     async def run_batch(self, *, now: datetime | None = None) -> DispatchStats:
         current = now or datetime.now(UTC)
@@ -752,7 +773,7 @@ class NotificationDispatcher:
                 log_fallback_decision(
                     decision,
                     outbox_id=row_id,
-                    event_type=str(fresh.get("dedupe_key", "")),
+                    event_type=split_dedupe_key(str(fresh.get("dedupe_key", "")))[0],
                 )
         if not is_marketing_template(template_name):
             # Transactional messages ignore a "email off" preference when nothing else is
@@ -821,7 +842,7 @@ class NotificationDispatcher:
                     ),
                 )
                 return "retried"
-            if not marketing_consent_ok(channel, recipient, notif_prefs):
+            if not marketing_consent_ok(channel, recipient, notif_prefs, template_name):
                 # Try a channel the person explicitly consented to before giving up (e.g.
                 # email yes, WhatsApp opt-in timestamp missing). Never a channel without consent.
                 # Marketing never falls back to SMS (paid, no per-message consent trail).
@@ -830,7 +851,8 @@ class NotificationDispatcher:
                     (
                         alt
                         for alt in alternatives
-                        if alt != channel and marketing_consent_ok(alt, recipient, notif_prefs)
+                        if alt != channel
+                        and marketing_consent_ok(alt, recipient, notif_prefs, template_name)
                     ),
                     None,
                 )
@@ -982,13 +1004,13 @@ class NotificationDispatcher:
         try:
             fresh_recipient = self.fetch_recipient(str(recipient_id))
         except Exception:
-            logger.warning("consent re-check failed; not sending", exc_info=True)
+            logger.warning("consent re-check failed; not sending", extra=error_fields())
             return False
         if not fresh_recipient:
             return False
         raw = fresh_recipient.get("notif_prefs")
         prefs = raw if isinstance(raw, dict) else {}
-        if not marketing_consent_ok(channel, fresh_recipient, prefs):
+        if not marketing_consent_ok(channel, fresh_recipient, prefs, template_name):
             return False
         if template_name in TOPIC_OPT_OUT_TEMPLATES and prefs.get(template_name) is not True:
             return False

@@ -49,7 +49,7 @@ export function LegalShell({
   afterSections,
 }: LegalShellProps) {
   return (
-    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
+    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} min-w-0 max-w-6xl`}>
       <header className="mx-auto mb-6 max-w-3xl space-y-4 border-b border-border pb-6">
         <h1 className="font-display text-h1 font-bold text-display-ink">{title}</h1>
         <p className="text-sm text-text-2">{updatedLabel}</p>
@@ -71,7 +71,7 @@ export function LegalShell({
             {sections.map((section) => (
               <li key={section.id}>
                 <a
-                  className="inline-flex min-h-11 items-center rounded px-1 text-primary underline-offset-2 hover:underline focus-visible:shadow-focusRing focus-visible:outline-none"
+                  className="inline-flex min-h-11 min-w-0 items-center rounded-sm px-1 text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
                   href={`#${section.id}`}
                 >
                   {section.heading}

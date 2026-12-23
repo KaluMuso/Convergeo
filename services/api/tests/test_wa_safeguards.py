@@ -9,8 +9,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from app.logging import JsonFormatter
 from app.main import create_app
-from app.services.whatsapp import bindings, confirm, guard
+from app.routers import vendor_orders
+from app.services.whatsapp import bindings, confirm, guard, inbound
 from app.services.whatsapp.dedupe_key import dedupe_log_fields, session_reply_entity_id
 from app.services.whatsapp.phones import e164
 from fastapi.testclient import TestClient
@@ -291,7 +293,8 @@ def test_numbers_typed_with_spacing_or_a_plus_still_work(typed: str) -> None:
 
 def test_the_adapter_log_fields_never_hold_the_message_id() -> None:
     fields = dedupe_log_fields("wa_vendor_session:wamid.HBgMMjYwOTcxNzE1MjcwABC123:whatsapp")
-    assert fields == {"dedupe_event_type": "wa_vendor_session", "dedupe_entity_tail": "ABC123"}
+    assert fields["dedupe_event_type"] == "wa_vendor_session"
+    assert "ABC123" not in str(fields)
 
 
 def test_a_failed_pending_insert_logs_no_row_values(caplog: pytest.LogCaptureFixture) -> None:
@@ -308,6 +311,32 @@ def test_a_failed_pending_insert_logs_no_row_values(caplog: pytest.LogCaptureFix
     assert _create(_Broken()) is None
     assert "pending_action_insert_failed" in caplog.text
     assert SENDER not in caplog.text
+
+
+@pytest.mark.parametrize("source", ["inbound", "pickup"])
+def test_outer_error_logs_keep_row_values_out_of_the_printed_line(
+    source: str, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _fail(*_: Any, **__: Any) -> Any:
+        raise RuntimeError(f"Failing row contains ({PHONE}, wamid.PRIVATE, hello)")
+
+    if source == "inbound":
+        monkeypatch.setattr(inbound, "flag_enabled", lambda *_: True)
+        monkeypatch.setattr(inbound, "admit_vendor_message", lambda *_, **__: {"vendor_id": VENDOR})
+        monkeypatch.setattr(inbound, "handle_confirmation", _fail)
+        message = {"id": "wamid.PRIVATE", "text": {"body": "hello"}}
+        assert inbound.handle_vendor_whatsapp(object(), phone=SENDER, message=message) is False
+    else:
+        monkeypatch.setattr(vendor_orders, "issue_pickup_tokens", _fail)
+        vendor_orders._announce_ready_for_pickup(
+            object(),  # type: ignore[arg-type]
+            order_row={"id": "order-1", "fulfilment": "pickup"},
+        )
+    [record] = [r for r in caplog.records if r.levelname == "WARNING"]
+    printed = JsonFormatter().format(record)
+    assert SENDER not in printed
+    assert "PRIVATE" not in printed
+    assert record.error_type == "RuntimeError"  # type: ignore[attr-defined]
 
 
 # --- reply dedupe -----------------------------------------------------------
