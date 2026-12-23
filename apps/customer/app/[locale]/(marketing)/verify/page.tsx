@@ -1,5 +1,6 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { glassClass } from "@vergeo/ui/src/glass";
+import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
@@ -36,6 +37,7 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  if (process.env.NEXT_PUBLIC_VENDOR_VERIFY_ENABLED !== "true") return {};
   const { locale } = await params;
   const t = await getVerifyTranslator(locale);
   return {
@@ -50,6 +52,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function VerifyVendorPage({ params, searchParams }: PageProps) {
+  // New public page: off unless switched on for this deployment.
+  if (process.env.NEXT_PUBLIC_VENDOR_VERIFY_ENABLED !== "true") notFound();
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getVerifyTranslator(locale);
