@@ -54,7 +54,7 @@ describe("MegaPanel", () => {
     );
     expect(screen.getByRole("link", { name: "Phones" })).toHaveAttribute(
       "href",
-      "/en/c/dept-1-phones",
+      "/en/c/dept-1/dept-1-phones",
     );
     expect(screen.getByRole("link", { name: "Browse featured" })).toHaveAttribute(
       "href",
@@ -173,7 +173,7 @@ describe("MegaPanel", () => {
     fireEvent.click(screen.getByRole("link", { name: "Phones" }));
     expect(onClose).toHaveBeenCalled();
     const stored = JSON.parse(window.localStorage.getItem(BROWSED_CATEGORIES_KEY)!);
-    expect(stored[0]).toMatchObject({ slug: "dept-1-phones", href: "/en/c/dept-1-phones" });
+    expect(stored[0]).toMatchObject({ slug: "dept-1-phones", href: "/en/c/dept-1/dept-1-phones" });
     expect(stored).toHaveLength(2);
   });
 

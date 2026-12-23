@@ -35,6 +35,7 @@ export type RfqPackageSnapshot = {
   delivery_days: number | null;
   revisions: number | null;
   includes: string[];
+  attributes?: Record<string, unknown>;
 };
 
 export type RfqMessage = {

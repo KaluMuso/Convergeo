@@ -433,6 +433,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
     distanceAway: t.raw("nearMe.distanceAway"),
     openNow: t("nearMe.openNow"),
     closedNow: t("nearMe.closedNow"),
+    categoryNames: categoryLabelMap,
     marketplaceListing: t("result.marketplaceListing"),
     wishlist: tCatalog("plp.card.wishlist"),
     wishlistRemove: tCatalog("plp.card.wishlistRemove"),

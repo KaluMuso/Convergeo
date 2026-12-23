@@ -6,8 +6,9 @@ import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+let pathname = "/en/p/sample-product";
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/en/p/sample-product",
+  usePathname: () => pathname,
 }));
 
 import commonMessages from "../../../../../../packages/i18n/messages/en/common.json";
@@ -25,6 +26,7 @@ const install = commonMessages.install;
 afterEach(cleanup);
 beforeEach(() => {
   window.localStorage.clear();
+  pathname = "/en/p/sample-product";
 });
 
 function renderPrompt() {
@@ -91,6 +93,13 @@ describe("install prompt component", () => {
     await user.click(screen.getByRole("button", { name: install.dismiss }));
     expect(screen.queryByText(install.title)).not.toBeInTheDocument();
     expect(window.localStorage.getItem(INSTALL_DISMISS_KEY)).not.toBeNull();
+  });
+
+  it("is not offered on checkout, where it would cover Place order", () => {
+    pathname = "/en/checkout";
+    renderPrompt();
+    fireBeforeInstall();
+    expect(screen.queryByText(install.title)).not.toBeInTheDocument();
   });
 
   it("stays hidden when dismissed recently (frequency-capped, no nag)", () => {
