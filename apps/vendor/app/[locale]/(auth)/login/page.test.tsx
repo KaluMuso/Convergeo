@@ -107,10 +107,10 @@ describe("vendor login page", () => {
     );
   });
 
-  it("links new sellers to self-serve sign-up (no invite needed)", async () => {
+  it("links sellers visited by our team to create their seller account", async () => {
     await renderVendorLoginPage();
 
-    expect(screen.getByRole("link", { name: /create a seller account/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /create your seller account/i })).toHaveAttribute(
       "href",
       "/en/signup",
     );

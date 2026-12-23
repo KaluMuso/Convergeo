@@ -101,7 +101,7 @@
       },
       "security": {
         "heading": "Security",
-        "body": "We use encryption in transit, row-level security on database tables, server-side secrets, and access controls. Sensitive documents (KYC, receipts) are stored in private buckets with strict access rules."
+        "body": "We use encryption in transit, access rules that limit each person to their own data, secrets kept on the server, and access controls. Sensitive documents (KYC, receipts) are stored privately, with strict access rules."
       },
       "dataRights": {
         "heading": "Your data rights",
