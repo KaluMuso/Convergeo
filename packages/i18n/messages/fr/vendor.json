@@ -993,6 +993,23 @@
       "product_required": "Choisissez un produit du catalogue.",
       "fulfilment_not_offered": "Le vendeur ne propose pas cette option pour un article de votre commande."
     },
+    "electronicsSpec": {
+      "heading": "Détails électroniques et solaires",
+      "help": "Ces champs aident les acheteurs à comparer panneaux, batteries et appareils. Utilisez les unités du fabricant. Laissez vide en cas de doute.",
+      "warranty": "Garantie",
+      "warrantyPlaceholder": "ex. 12 mois",
+      "wattage": "Puissance",
+      "wattagePlaceholder": "ex. 100 W",
+      "capacity": "Capacité",
+      "capacityPlaceholder": "ex. 200 Ah",
+      "model": "Modèle",
+      "modelPlaceholder": "ex. XYZ-100",
+      "installationAvailable": "Installation proposée",
+      "installationUnset": "Non précisé",
+      "installationYes": "Oui, nous pouvons installer",
+      "installationNo": "Non, fourniture seule",
+      "extraDetailsHeading": "Autres détails (facultatif)"
+    },
     "emptyByType": {
       "shop": {
         "title": "Aucun produit pour l'instant",

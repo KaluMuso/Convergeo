@@ -1,3 +1,4 @@
+import { isElectronicsCategoryPath } from "@vergeo/config";
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { Breadcrumbs } from "@vergeo/ui/src/breadcrumbs";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
@@ -242,7 +243,10 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     condition: [],
     availability: [],
     rating: [],
+    installation_available: [],
+    brand: [],
   };
+  const showElectronicsFacets = isElectronicsCategoryPath(categoryPath ?? undefined);
   const total = catalog?.total ?? 0;
   const apiBaseUrl = getApiBaseUrl();
 
@@ -290,6 +294,10 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
     radiusKm: t.raw("plp.facets.radiusKm"),
     apply: t("plp.facets.apply"),
     clear: t("plp.facets.clear"),
+    installationAvailable: t("plp.facets.installationAvailable"),
+    installationYes: t("plp.facets.installationYes"),
+    installationNo: t("plp.facets.installationNo"),
+    brand: t("plp.facets.brand"),
   };
 
   const gridLabels = {
@@ -376,7 +384,12 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
 
       <div className="grid gap-3 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-4 xl:grid-cols-[15rem_minmax(0,1fr)]">
         <div className="hidden lg:block">
-          <LazyFacetPanel labels={facetLabels} facets={facets} initialState={filterState} />
+          <LazyFacetPanel
+            labels={facetLabels}
+            facets={facets}
+            initialState={filterState}
+            showElectronicsFacets={showElectronicsFacets}
+          />
         </div>
 
         <section className="flex min-w-0 flex-col gap-4">
@@ -407,6 +420,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
               }}
               facets={facets}
               initialState={filterState}
+              showElectronicsFacets={showElectronicsFacets}
             />
           </div>
 
@@ -434,6 +448,9 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
               rating3Plus: t("plp.facets.rating3Plus"),
               nearMe: t("plp.facets.location"),
               radiusKm: t("plp.facets.radiusKm", { km: "{km}" }),
+              installationYes: t("plp.filters.installationYes"),
+              installationNo: t("plp.filters.installationNo"),
+              brand: t("plp.filters.brand", { brand: "{brand}" }),
             }}
           />
 
