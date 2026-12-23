@@ -10,7 +10,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Convergeo",
     short_name: "Convergeo",
-    description: "Discover products from sellers across Zambia.",
+    description: "Discover products from trusted Lusaka sellers.",
     start_url: "/en",
     scope: "/",
     display: "standalone",

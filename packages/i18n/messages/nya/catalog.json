@@ -24,7 +24,7 @@
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
       "fallbackSubtitle": "⚠ Fananizani ogulitsa ndi mitengo. Delivery ku Lusaka; pickup pomwe shop imapereka.",
-      "fallbackTitle": "Gulani zinthu mu Zambia",
+      "fallbackTitle": "Gulani zinthu kwa ogulitsa odalirika a mu Lusaka",
       "placeholder": {
         "subtitle": "Storefront yanu ya config idzaonekera apa pamene merchandising slots ziyamba.",
         "title": "⚠ Takulandirani ku Convergeo"
@@ -120,7 +120,7 @@
       "retry": "Try again",
       "loadError": "Couldn't load more right now.",
       "forYouPersonal": "Picked from what you've been browsing",
-      "forYouTrending": "Trending with shoppers in Zambia",
+      "forYouTrending": "Trending mu Lusaka",
       "eventCapacity": "{filled}/{total} spots",
       "sections": {
         "forYou": "For you",

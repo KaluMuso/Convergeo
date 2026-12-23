@@ -100,7 +100,7 @@
     },
     "hero": {
       "eyebrow": "赞比亚的购物平台",
-      "fallbackTitle": "在赞比亚选购各地卖家的商品",
+      "fallbackTitle": "选购卢萨卡可信卖家的商品",
       "fallbackSubtitle": "找到附近的卖家。卢萨卡可送货；也可向参与的卖家自取。",
       "primaryCta": "开始浏览",
       "secondaryCta": "在 Convergeo 开店",
@@ -227,7 +227,7 @@
       "retry": "重试",
       "loadError": "暂时无法加载更多内容。",
       "forYouPersonal": "根据你的浏览记录挑选",
-      "forYouTrending": "赞比亚买家热门",
+      "forYouTrending": "卢萨卡买家热门",
       "eventCapacity": "{filled}/{total} 个名额",
       "sections": {
         "forYou": "为你推荐",

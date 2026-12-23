@@ -572,3 +572,36 @@ def test_route_inventory_gives_logistics_dispatch_but_not_money() -> None:
         granted = admin_permissions_for_request(path, method)
         assert "logistics.manage" not in granted
         assert "cod.reconcile" not in granted
+
+
+class TestCodPhoneConfirmGate:
+    def test_unconfirmed_cash_order_is_not_sent_out(self, db: PgConn) -> None:
+        order_id = _make_order(db, phone_confirmed=False)
+        courier = _make_courier(db)
+        with pytest.raises(AppError) as exc:
+            dispatch_service.create_dispatch(
+                order_id=order_id, courier_partner_id=courier, actor_id=ADMIN_ID
+            )
+        assert exc.value.code == "cod_phone_confirm_required"
+
+    def test_failed_parcel_returns_to_shop_without_a_call(self, db: PgConn) -> None:
+        # A parcel already out when the gate shipped has no recorded call.
+        order_id, courier_id, dispatch_id = _create(db)
+        _advance_to_picked_up(dispatch_id)
+        _fail(dispatch_id)
+        _sql_ok(
+            db,
+            f"UPDATE public.orders SET cod_phone_confirmed_at = NULL WHERE id = '{order_id}';",
+        )
+        with pytest.raises(AppError) as exc:
+            dispatch_service.create_dispatch(
+                order_id=order_id, courier_partner_id=courier_id, actor_id=ADMIN_ID
+            )
+        assert exc.value.code == "cod_phone_confirm_required"
+        returned = dispatch_service.create_dispatch(
+            order_id=order_id,
+            courier_partner_id=courier_id,
+            actor_id=ADMIN_ID,
+            direction="return",
+        )
+        assert returned.dispatch.status is DispatchStatus.REQUESTED

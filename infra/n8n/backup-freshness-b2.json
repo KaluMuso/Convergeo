@@ -1,0 +1,241 @@
+{
+  "name": "Backup freshness (independent B2 copy)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Daily 06:00 Lusaka. Reads two small heartbeat files from the independent Backblaze B2 backup bucket with a read-only key limited to the heartbeat/ prefix: latest.json (written by the OCI nightly dump at 03:45) and restore-test.json (written by the weekly Sunday test restore). Emails operators if the newest backup is over 26 hours old or tiny, the last test restore failed, or no passing test restore in 8 days. Reads only; moves no money. Needs env BACKUP_B2_BUCKET and OPS_ALERT_EMAIL_TO.",
+        "height": 200,
+        "width": 560
+      },
+      "id": "note",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 6 * * *"
+            }
+          ]
+        }
+      },
+      "id": "daily-6",
+      "name": "Every day 06:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.backblazeb2.com/b2api/v3/b2_authorize_account",
+        "options": {
+          "timeout": 30000
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth"
+      },
+      "id": "b2-authorize",
+      "name": "Authorize B2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        300
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Vergeo5 B2 heartbeat read (prefix heartbeat/ only)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Authorize B2').first().json.apiInfo.storageApi.downloadUrl + '/file/' + $env.BACKUP_B2_BUCKET + '/heartbeat/latest.json' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $('Authorize B2').first().json.authorizationToken }}"
+            }
+          ]
+        }
+      },
+      "id": "fetch-heartbeat",
+      "name": "Fetch Backup Heartbeat",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Authorize B2').first().json.apiInfo.storageApi.downloadUrl + '/file/' + $env.BACKUP_B2_BUCKET + '/heartbeat/restore-test.json' }}",
+        "options": {
+          "timeout": 30000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ $('Authorize B2').first().json.authorizationToken }}"
+            }
+          ]
+        }
+      },
+      "id": "fetch-restore",
+      "name": "Fetch Restore Test Result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const now = Date.now();\nconst H = 3600 * 1000;\nconst hb = $('Fetch Backup Heartbeat').first().json || {};\nconst rt = $('Fetch Restore Test Result').first().json || {};\nconst alerts = [];\nfunction emit(sev, category, key, summary) {\n  alerts.push({ json: { severity: sev, category: category, key: key, summary: summary, at: new Date(now).toISOString() } });\n}\nfunction ageH(iso) {\n  const t = Date.parse(iso || '');\n  return isNaN(t) ? null : (now - t) / H;\n}\nconst bAge = hb.error ? null : ageH(hb.finished_utc);\nif (bAge === null) {\n  emit('P0', 'backup_b2_unreadable', 'b2_heartbeat', 'The independent B2 backup heartbeat cannot be read (missing, unreadable or B2 login failed). Check the OCI VM job and the B2 account.');\n} else if (bAge > 26) {\n  emit('P0', 'backup_b2_stale', 'b2_heartbeat', 'The newest independent B2 backup is ' + Math.floor(bAge) + ' hours old (limit 26). The OCI nightly job at 03:45 Lusaka did not finish.');\n}\nif (!hb.error && hb.bytes && Number(hb.bytes) < 51200) {\n  emit('P0', 'backup_b2_tiny', 'b2_size', 'The newest independent B2 backup is only ' + hb.bytes + ' bytes: it looks truncated.');\n}\nconst rAge = rt.error ? null : ageH(rt.finished_utc);\nif (rAge === null) {\n  emit('P1', 'restore_test_unreadable', 'b2_restore_test', 'No restore-test result can be read yet from B2 (the weekly Sunday test has not run or cannot upload its result).');\n} else if (rt.status !== 'pass') {\n  emit('P0', 'restore_test_failed', 'b2_restore_test', 'The last test restore FAILED: ' + String(rt.detail || 'no detail').slice(0, 200) + '.');\n} else if (rAge > 8 * 24) {\n  emit('P1', 'restore_test_stale', 'b2_restore_test', 'The last passing test restore is ' + Math.floor(rAge / 24) + ' days old (limit 8).');\n}\nreturn alerts;"
+      },
+      "id": "evaluate",
+      "name": "Evaluate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: 'Convergeo Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: (function(){ const t = String($env.OPS_ALERT_EMAIL_TO || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (!t.length) { throw new Error('OPS_ALERT_EMAIL_TO is not set'); } return t; })(), subject: '[Convergeo Alert ' + $json.severity + '] ' + $json.category + '' + ' - ' + $json.key, text: $json.summary + '\\n\\nSeverity: ' + $json.severity + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nThis alert carries counts only, no customer data. Runbook: docs/ops/backup-b2-setup.md' }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "email-ops",
+      "name": "Email Both Operators",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1200,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Resend (ops alerts)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Every day 06:00": {
+      "main": [
+        [
+          {
+            "node": "Authorize B2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authorize B2": {
+      "main": [
+        [
+          {
+            "node": "Fetch Backup Heartbeat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Backup Heartbeat": {
+      "main": [
+        [
+          {
+            "node": "Fetch Restore Test Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Restore Test Result": {
+      "main": [
+        [
+          {
+            "node": "Evaluate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate": {
+      "main": [
+        [
+          {
+            "node": "Email Both Operators",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Lusaka",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all"
+  },
+  "versionId": "b2-freshness-1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "ops-alerts",
+      "createdAt": "2026-12-11T00:00:00.000Z",
+      "updatedAt": "2026-12-11T00:00:00.000Z"
+    }
+  ]
+}

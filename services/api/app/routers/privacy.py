@@ -13,6 +13,7 @@ from app.core.supabase import get_user_client
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.identity import lookup_confirmed_email
+from app.services.whatsapp_inbound import erase_inbound_for_account
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field, field_validator
@@ -408,7 +409,11 @@ def anonymize_and_delete_account(
     now_iso = datetime.now(UTC).isoformat()
 
     profile_response = (
-        db.table("profiles").select("id, deleted_at").eq("id", user_id).maybe_single().execute()
+        db.table("profiles")
+        .select("id, deleted_at, phone")
+        .eq("id", user_id)
+        .maybe_single()
+        .execute()
     )
     profile = _maybe_single_row(profile_response)
     if profile and profile.get("deleted_at"):
@@ -434,6 +439,12 @@ def anonymize_and_delete_account(
         {"recipient_phone": None, "message": None, "redacted_at": now_iso}
     ).eq("buyer_id", user_id).execute()
 
+    # WhatsApp messages the person sent us: text and phone numbers are cleared.
+    erase_phone = (
+        profile.get("phone") if profile and isinstance(profile.get("phone"), str) else None
+    )
+    erase_inbound_for_account(db, profile_id=user_id, phone=erase_phone)
+
     db.table("profiles").update(
         {
             "display_name": ANONYMOUS_DISPLAY_NAME,
@@ -442,6 +453,10 @@ def anonymize_and_delete_account(
             "deleted_at": now_iso,
         }
     ).eq("id", user_id).execute()
+
+    # A message can land between the first erase and the profile update; run it again so
+    # nothing stored with the number survives. It changes nothing when there is nothing new.
+    erase_inbound_for_account(db, profile_id=user_id, phone=erase_phone)
 
     if order_ids:
         db.table("orders").update(

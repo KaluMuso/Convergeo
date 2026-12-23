@@ -22,6 +22,8 @@ export type NotificationPrefs = {
   whatsapp: boolean;
   sms: boolean;
   email: boolean;
+  /** "Send me offers": off until the customer switches it on; older API replies omit it. */
+  marketing_email?: boolean;
 };
 
 export type OnboardingState = {

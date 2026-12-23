@@ -6705,6 +6705,8 @@ export type Database = {
           address_id: string | null
           checkout_group_id: string
           cod: boolean
+          cod_phone_confirmed_at: string | null
+          cod_phone_confirmed_by: string | null
           commission_snapshot: Json
           coupon_discount_ngwee: number
           coupon_funder: string | null
@@ -6738,6 +6740,8 @@ export type Database = {
           address_id?: string | null
           checkout_group_id: string
           cod?: boolean
+          cod_phone_confirmed_at?: string | null
+          cod_phone_confirmed_by?: string | null
           commission_snapshot?: Json
           coupon_discount_ngwee?: number
           coupon_funder?: string | null
@@ -6771,6 +6775,8 @@ export type Database = {
           address_id?: string | null
           checkout_group_id?: string
           cod?: boolean
+          cod_phone_confirmed_at?: string | null
+          cod_phone_confirmed_by?: string | null
           commission_snapshot?: Json
           coupon_discount_ngwee?: number
           coupon_funder?: string | null
@@ -7716,6 +7722,7 @@ export type Database = {
           phone: string | null
           updated_at: string
           whatsapp_opt_in_at: string | null
+          whatsapp_stop_at: string | null
         }
         Insert: {
           contact_requests_from?: string
@@ -7729,6 +7736,7 @@ export type Database = {
           phone?: string | null
           updated_at?: string
           whatsapp_opt_in_at?: string | null
+          whatsapp_stop_at?: string | null
         }
         Update: {
           contact_requests_from?: string
@@ -7742,6 +7750,7 @@ export type Database = {
           phone?: string | null
           updated_at?: string
           whatsapp_opt_in_at?: string | null
+          whatsapp_stop_at?: string | null
         }
         Relationships: []
       }
@@ -11099,6 +11108,59 @@ export type Database = {
           verified_at?: string | null
         }
         Relationships: []
+      }
+      whatsapp_inbound_messages: {
+        Row: {
+          auto_replied_at: string | null
+          body: string | null
+          from_phone: string
+          id: string
+          intent: string
+          message_type: string
+          profile_id: string | null
+          received_at: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+          wa_message_id: string
+        }
+        Insert: {
+          auto_replied_at?: string | null
+          body?: string | null
+          from_phone: string
+          id?: string
+          intent?: string
+          message_type?: string
+          profile_id?: string | null
+          received_at?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          wa_message_id: string
+        }
+        Update: {
+          auto_replied_at?: string | null
+          body?: string | null
+          from_phone?: string
+          id?: string
+          intent?: string
+          message_type?: string
+          profile_id?: string | null
+          received_at?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          wa_message_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_inbound_messages_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       whatsapp_otp_attempts: {
         Row: {

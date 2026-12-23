@@ -61,6 +61,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/disputes/{dispute_id}/decide",
             "POST /admin/disputes/{dispute_id}/notes",
             "POST /admin/orders/{order_id}/cod/confirm-collection",
+            "POST /admin/orders/{order_id}/cod/confirm-phone",
             "POST /admin/orders/{order_id}/cod/refuse-collection",
             "POST /admin/orders/{order_id}/escrow",
             "POST /admin/orders/{order_id}/intervene",
@@ -93,6 +94,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/dispatch/requests/{dispatch_id}/handover",
             "POST /admin/dispatch/requests/{dispatch_id}/notify",
             "POST /admin/dispatch/requests/{dispatch_id}/transition",
+            "POST /admin/orders/{order_id}/cod/confirm-phone",
             "POST /admin/orders/{order_id}/dispatch",
             # Logistics phase 1 + area-pair pricing (rain mode only; shadow/live stay admin).
             "GET /admin/logistics/cash/custody",
@@ -382,6 +384,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
     {
         # Admin catalog control (T4): service mutations have no rbac permission.
         "PATCH /admin/catalog/services/{entity_id}",
+        # Legal tax identity printed on receipts: admin/superadmin only, not moderators.
+        "PUT /admin/vendors/businesses/{business_id}/tpin",
         "POST /admin/catalog/services/{entity_id}/moderate",
         "POST /admin/catalog/services/{entity_id}/restore",
         # Binding a vendor's WhatsApp number lets that number act for the shop.

@@ -10,6 +10,7 @@ import { useProgressiveLoad, type ProgressivePage } from "../progressive-load/us
 
 import {
   HOME_STREAM_PAGE_SIZE,
+  MIN_PRODUCTS_FOR_END,
   type FeedLabels,
   type FeedListingWire,
   type HomeStreamPage,
@@ -114,6 +115,10 @@ export function HomeStreamClient({
       fetchPage,
     });
 
+  // "All caught up" only reads true after a real feed: hide it under MIN_PRODUCTS_FOR_END products.
+  const showEnd =
+    (hasInitialItems || items.length > 0) && seenIds.length + items.length >= MIN_PRODUCTS_FOR_END;
+
   return (
     <>
       {children}
@@ -127,7 +132,7 @@ export function HomeStreamClient({
         status={status}
         hasMore={hasMore}
         lastAppendedCount={lastAppendedCount}
-        labels={hasInitialItems || items.length > 0 ? labels : { ...labels, endOfResults: "" }}
+        labels={showEnd ? labels : { ...labels, endOfResults: "" }}
         onLoadMore={loadMore}
         sentinelRef={sentinelRef}
         testIdPrefix="home-stream"
