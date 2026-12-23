@@ -197,6 +197,17 @@ describe("cart pilot order cap", () => {
       "aria-describedby",
       expect.stringMatching(/.+/),
     );
+    // The phone bar obeys the same cap as the full summary.
+    expect(screen.getByTestId("cart-bar-checkout")).toBeDisabled();
+  });
+
+  it("shows the same total on the phone bar as in the summary", async () => {
+    storefrontCap.pilotMaxOrderNgwee = null;
+    storeState.cart = cart;
+    renderCart();
+    const total = (await screen.findByTestId("cart-subtotal")).textContent ?? "";
+    expect(total).not.toBe("");
+    expect(screen.getByTestId("cart-sticky-bar")).toHaveTextContent(total);
   });
 
   it("allows checkout at exactly the cap", async () => {
