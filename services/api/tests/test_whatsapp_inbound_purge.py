@@ -43,7 +43,7 @@ class _Query:
         def is_gone(row: dict[str, Any]) -> bool:
             if prefix is not None and str(row.get("message_type", "")).startswith(prefix):
                 return False
-            return row["received_at"] < self._cutoff  # type: ignore[operator]
+            return bool(row["received_at"] < self._cutoff)
 
         gone = [r for r in self._rows if is_gone(r)]
         self._rows[:] = [r for r in self._rows if not is_gone(r)]
