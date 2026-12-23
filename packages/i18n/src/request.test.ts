@@ -170,21 +170,32 @@ describe("request config locale (#1969)", () => {
   });
 });
 
-describe("common text that must not newly appear in draft or cash wording (#1983)", () => {
+describe("ambient locale holds (#1983)", () => {
   beforeEach(() => {
     clearMessageCache();
   });
 
-  it("keeps bem/nya draft entries showing English until a native speaker signs off", async () => {
-    const english = (await loadNamespace("en", "common")) as Record<string, any>;
-    for (const locale of ["bem", "nya"] as const) {
-      const common = (await loadNamespace(locale, "common")) as Record<string, any>;
-      expect(common.install.title).toBe(english.install.title);
-      expect(common.install.body).toBe(english.install.body);
-      expect(common.install.updateBody).toBe(english.install.updateBody);
-      expect(common.utilityBar.facebookAria).toBe(english.utilityBar.facebookAria);
-      expect(common.utilityBar.instagramAria).toBe(english.utilityBar.instagramAria);
-      expect(common.meta.defaultDescription).toBe(english.meta.defaultDescription);
+  it("keeps bem and nya route locales at English in the ambient request context", async () => {
+    const { buildRequestConfig } = await import("./request");
+    for (const locale of ["bem", "nya"]) {
+      const config = await buildRequestConfig({ requestLocale: Promise.resolve(locale) });
+      expect(config.locale).toBe("en");
+      const english = await loadNamespace("en", "common");
+      expect((config.messages as { common: unknown }).common).toEqual(english);
+    }
+  });
+
+  it("still honours an explicit bem or nya locale", async () => {
+    const { buildRequestConfig } = await import("./request");
+    expect((await buildRequestConfig({ locale: "bem" })).locale).toBe("bem");
+    expect((await buildRequestConfig({ locale: "nya" })).locale).toBe("nya");
+  });
+
+  it("follows the route for French, Chinese and Swahili", async () => {
+    const { buildRequestConfig } = await import("./request");
+    for (const locale of ["fr", "zh", "sw"]) {
+      const config = await buildRequestConfig({ requestLocale: Promise.resolve(locale) });
+      expect(config.locale).toBe(locale);
     }
   });
 

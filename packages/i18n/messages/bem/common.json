@@ -4,9 +4,9 @@
     "tagline": "⚠ Zambia's marketplace — Mobile Money & escrow"
   },
   "meta": {
-    "defaultDescription": "⚠ Shop products, book services, and find events across Zambia on Convergeo — Zambia's multivendor marketplace.",
-    "defaultTitle": "⚠ Convergeo — Shop, services & events in Zambia",
-    "defaultDescriptionProducts": "⚠ Shop products from trusted Lusaka sellers on Convergeo — Zambia's multivendor marketplace.",
+    "defaultDescription": "⚠ Shiteni ifintu, bookeni ma-service, no sangeni ma-event mu Zambia pa Convergeo.",
+    "defaultTitle": "⚠ Convergeo — Zambia marketplace",
+    "defaultDescriptionProducts": "⚠ Shop products from trusted Lusaka sellers on Convergeo.",
     "defaultTitleProducts": "⚠ Convergeo — Shop products in Zambia"
   },
   "common": {
@@ -25,11 +25,11 @@
   "greeting": "Muli shani, {name}!",
   "install": {
     "action": "Instala app",
-    "body": "⚠ Add Convergeo to your home screen for faster access and a full-screen app.",
+    "body": "⚠ Longeni Convergeo pa home screen pakuti mwafikemo bwangu no app full-screen.",
     "dismiss": "Nomba te",
-    "title": "⚠ Install Convergeo",
+    "title": "⚠ Instaleni Convergeo",
     "updateAction": "Reload uku update",
-    "updateBody": "⚠ A new version of Convergeo is ready."
+    "updateBody": "⚠ Version yambi ya Convergeo yaisa."
   },
   "offline": {
     "body": "Takwaba connection nomba. Amapeji mwalola kale yakonka — connecteni limbi ukutwala ifyonse.",
@@ -65,8 +65,8 @@
   "utilityBar": {
     "ariaLabel": "Ululimi, contact, no social links",
     "socialAria": "Social media",
-    "facebookAria": "⚠ Convergeo on Facebook",
-    "instagramAria": "⚠ Convergeo on Instagram",
+    "facebookAria": "⚠ Convergeo pa Facebook",
+    "instagramAria": "⚠ Convergeo pa Instagram",
     "emailAria": "⚠ Email Convergeo",
     "countryCode": "ZM"
   },

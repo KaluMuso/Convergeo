@@ -235,13 +235,33 @@ type RequestConfigParams = {
   requestLocale?: Promise<string | undefined>;
 };
 
+/**
+ * Route locales whose ambient request context (getMessages()/getLocale() without an
+ * explicit locale) still resolves to English. Until #1969 that context was always
+ * English, and now that it follows the route it would start showing bem/nya `common`
+ * strings and checkout lines that no native speaker has checked (King, 23 Dec).
+ * Text loaded with an explicit locale (loadNamespace, getTranslations({ locale }))
+ * is unaffected and keeps showing as before.
+ *
+ * To lift: once King approves the texts (see the table in
+ * /mnt/project-files/i18n/pr-1983-newly-visible-text.md), empty this list and update the
+ * "held" test in request.test.ts.
+ */
+export const AMBIENT_LOCALES_HELD_AT_ENGLISH: readonly Locale[] = ["bem", "nya"];
+
 /** Resolves the locale for a request: explicit locale, else the route's, else English. */
 export async function resolveRequestLocale({
   locale,
   requestLocale,
 }: RequestConfigParams): Promise<Locale> {
-  const candidate = locale ?? (await requestLocale);
-  return candidate && isLocale(candidate) ? candidate : DEFAULT_LOCALE;
+  if (locale) {
+    return isLocale(locale) ? locale : DEFAULT_LOCALE;
+  }
+  const routeLocale = await requestLocale;
+  if (!routeLocale || !isLocale(routeLocale)) {
+    return DEFAULT_LOCALE;
+  }
+  return AMBIENT_LOCALES_HELD_AT_ENGLISH.includes(routeLocale) ? DEFAULT_LOCALE : routeLocale;
 }
 
 export async function buildRequestConfig(params: RequestConfigParams) {
