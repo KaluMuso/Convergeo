@@ -92,7 +92,7 @@ body {
 
 @media (prefers-reduced-motion: no-preference) {
   html.motion-ready .shop-main {
-    animation: page-in var(--dur) var(--ease-out) both;
+    animation: page-in var(--dur) var(--ease-out) backwards;
   }
 }
 
@@ -420,7 +420,7 @@ body {
   html.motion-ready .motion-stagger > *,
   html.motion-ready .animate-page-in {
     animation-name: page-in;
-    animation-fill-mode: both;
+    animation-fill-mode: backwards;
   }
 
   html.motion-ready .motion-fade {
