@@ -384,6 +384,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
     {
         # Admin catalog control (T4): service mutations have no rbac permission.
         "PATCH /admin/catalog/services/{entity_id}",
+        # Legal tax identity printed on receipts: admin/superadmin only, not moderators.
+        "PUT /admin/vendors/businesses/{business_id}/tpin",
         "POST /admin/catalog/services/{entity_id}/moderate",
         "POST /admin/catalog/services/{entity_id}/restore",
         # Binding a vendor's WhatsApp number lets that number act for the shop.
@@ -439,6 +441,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/trials",
         # Ask Vergeo answer log + auditor findings (20261127090000): admin / superadmin only.
         "GET /admin/ask-audit",
+        # Customers' WhatsApp message text: full admins only, never moderators or support.
+        "GET /admin/support/whatsapp-inbox",
         "PATCH /admin/extras/{extra_key}",
         "POST /admin/extras",
         "POST /admin/trials/{business_id}",
