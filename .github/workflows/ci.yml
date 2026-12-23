@@ -1200,7 +1200,7 @@ jobs:
       EXPECTED_VECTOR_VERSION: "0.8.2"
       EXPECTED_PG_GRAPHQL_VERSION: "1.6.1"
       EXPECTED_PGCRYPTO_VERSION: "1.3"
-      EXPECTED_TYPEGEN_MIGRATION_COUNT: "242"
+      EXPECTED_TYPEGEN_MIGRATION_COUNT: "243"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1900,6 +1900,38 @@ jobs:
           if len(cases) < MIN_CASES:
               sys.exit(f"FAIL: only {len(cases)} cases ran, expected at least {MIN_CASES}")
           print(f"OK: {len(cases)} WhatsApp opt-in guard cases passed (0 skipped).")
+          PY
+
+      - name: Marketing email evidence guard (real Postgres)
+        # #1971: the "Send me offers" consent record (marketing_email* inside notif_prefs) must
+        # not be writable by a customer's own session; the service role still writes it.
+        env:
+          MARKETING_EVIDENCE_PG_DSN: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          MARKETING_EVIDENCE_PG_REQUIRED: "1"
+        run: uv run pytest tests/test_marketing_email_evidence_guard_pg.py -q --junit-xml=marketing-email-evidence-guard.xml
+
+      - name: Prove the marketing email evidence guard tests ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          MIN_CASES = 12
+          try:
+              cases = list(ET.parse("marketing-email-evidence-guard.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          bad = [
+              case.get("name")
+              for case in cases
+              if any(case.find(kind) is not None for kind in ("skipped", "failure", "error"))
+          ]
+          if bad:
+              sys.exit(f"FAIL: skipped/failed/errored: {sorted(bad)}")
+          if len(cases) < MIN_CASES:
+              sys.exit(f"FAIL: only {len(cases)} cases ran, expected at least {MIN_CASES}")
+          print(f"OK: {len(cases)} marketing email evidence guard cases passed (0 skipped).")
           PY
 
       - name: Cart hold release + checkout reentry (real Postgres, each isolated)

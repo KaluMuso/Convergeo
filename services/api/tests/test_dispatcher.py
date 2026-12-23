@@ -1551,6 +1551,11 @@ async def test_review_request_with_active_subscription_and_channel_consent_is_se
     assert len(noop.sent) == 1
 
 
+_OFFERS_ON: dict[str, Any] = {
+    "email": True,
+    "marketing_email": True,
+    "marketing_email_opt_in_at": "2026-12-23T10:00:00+00:00",
+}
 _OFFERS_TEMPLATES = ("birthday_greeting", "abandoned_cart_recovery", "points_earned")
 _NOT_OFFERS_TEMPLATES = (
     "price_drop_alert",
@@ -1576,16 +1581,25 @@ def test_offers_emails_need_send_me_offers_not_just_general_email(template: str)
         )
         is False
     )
+    # A bare true without the server-written opt-in time is not evidence of consent.
     assert (
         marketing_consent_ok("email", recipient, {"email": True, "marketing_email": True}, template)
-        is True
+        is False
     )
+    for bad_time in (None, "", "   ", 123):
+        assert (
+            marketing_consent_ok(
+                "email",
+                recipient,
+                {"email": True, "marketing_email": True, "marketing_email_opt_in_at": bad_time},
+                template,
+            )
+            is False
+        )
+    assert marketing_consent_ok("email", recipient, _OFFERS_ON, template) is True
     # Switching offers on never overrides turning email off.
     assert (
-        marketing_consent_ok(
-            "email", recipient, {"email": False, "marketing_email": True}, template
-        )
-        is False
+        marketing_consent_ok("email", recipient, {**_OFFERS_ON, "email": False}, template) is False
     )
 
 
@@ -1613,6 +1627,61 @@ async def test_points_earned_email_blocked_until_offers_is_on(
         store,
         event_type="points_earned",
         entity_id="pts-1",
+        template="points_earned",
+        payload={"recipient_id": "user-1", "points": 10},
+    )
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.skipped == 1
+    assert noop.sent == []
+    assert store.outbox[str(row["id"])]["payload"]["suppression_reason"] == "marketing_opt_out"
+
+
+@pytest.mark.asyncio
+async def test_points_earned_email_sent_when_offers_on_with_evidence(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    store.user_emails["user-1"] = "buyer@example.com"
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {**_OFFERS_ON, "whatsapp": False},
+    }
+    _seed_row(
+        store,
+        event_type="points_earned",
+        entity_id="pts-2",
+        template="points_earned",
+        payload={"recipient_id": "user-1", "points": 10},
+    )
+
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+
+    assert stats.sent == 1
+    assert [m.channel for m in noop.sent] == ["email"]
+
+
+@pytest.mark.asyncio
+async def test_points_earned_email_blocked_when_offers_true_has_no_opt_in_time(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    store.user_emails["user-1"] = "buyer@example.com"
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {"email": True, "marketing_email": True, "whatsapp": False},
+    }
+    row = _seed_row(
+        store,
+        event_type="points_earned",
+        entity_id="pts-3",
         template="points_earned",
         payload={"recipient_id": "user-1", "points": 10},
     )
