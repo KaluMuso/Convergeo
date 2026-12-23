@@ -7796,6 +7796,27 @@ export type Database = {
         }
         Relationships: []
       }
+      qa_flags: {
+        Row: {
+          created_at: string
+          item_id: string
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          item_id: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       rate_counters: {
         Row: {
           count: number
