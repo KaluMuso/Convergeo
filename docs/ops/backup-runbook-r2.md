@@ -13,6 +13,9 @@ so this independent copy is the only production backup.
 | Format | `pg_dump -Fc`, streamed into GPG, so no plaintext dump touches disk |
 | RPO / RTO | at most 12 hours of data (twice daily) / 30 minutes (target, proven by the monthly drill) |
 
+> **Second, independent copy (OCI VM to Backblaze B2, read-only database role, automatic weekly test restore):**
+> see `backup-b2-setup.md`.
+
 ## Schedule
 
 | Job | When (Lusaka) | Prefix |

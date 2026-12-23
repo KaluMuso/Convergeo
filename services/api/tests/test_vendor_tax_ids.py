@@ -58,6 +58,8 @@ class FakeQuery:
         return self
 
     def execute(self) -> MagicMock:
+        if self.op == "update" and self.table.raise_on_update:
+            raise self.table.raise_on_update
         touched = self.columns + " ".join(self.payload)
         if any(col in touched for col in self.table.missing_columns):
             raise RuntimeError("column does not exist")
@@ -75,6 +77,7 @@ class FakeTable:
     def __init__(self, rows: list[dict[str, Any]] | None = None) -> None:
         self.rows = rows or []
         self.missing_columns: tuple[str, ...] = ()
+        self.raise_on_update: Exception | None = None
 
     def select(self, columns: str, *, count: str | None = None) -> FakeQuery:
         return FakeQuery(self).select(columns, count=count)
@@ -195,6 +198,31 @@ def test_tpin_can_be_cleared(client: TestClient, fake: FakeClient) -> None:
     r = client.put("/vendor/profile/tpin", headers=_h(), json={"tpin": ""})
     assert r.status_code == 200
     assert fake.tables["vendor_businesses"].rows[0]["tpin"] is None
+
+
+def test_second_business_cannot_take_an_existing_tpin(client: TestClient, fake: FakeClient) -> None:
+    # Business B already holds 2222222222; vendor A tries to register the same TPIN.
+    r = client.put("/vendor/profile/tpin", headers=_h(), json={"tpin": "2222222222"})
+    assert r.status_code == 409
+    body = r.text
+    assert "tpinTaken" in body
+    # The 409 must not reveal who holds it.
+    assert BIZ_B not in body and USER_B not in body and VENDOR_B not in body
+    assert fake.tables["vendor_businesses"].rows[0]["tpin"] is None
+    # The holder keeps it and can re-save it unchanged.
+    assert fake.tables["vendor_businesses"].rows[1]["tpin"] == "2222222222"
+
+
+def test_unique_index_race_is_also_a_409(
+    client: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.routers.vendor_tax_ids.find_tpin_holder", lambda *a, **k: None)
+    fake.tables["vendor_businesses"].raise_on_update = RuntimeError(
+        'duplicate key value violates unique constraint "vendor_businesses_tpin_key" (23505)'
+    )
+    r = client.put("/vendor/profile/tpin", headers=_h(), json={"tpin": "2222222222"})
+    assert r.status_code == 409
+    assert "tpinTaken" in r.text
 
 
 def test_non_owner_of_business_cannot_set_tpin(client: TestClient, fake: FakeClient) -> None:
@@ -318,6 +346,7 @@ def test_receipt_meta_carries_tpin_and_smart_no_and_pdf_prints_them(
     }
     pdf = render_invoice_pdf(snapshot)
     assert b"1002003004" in pdf and b"SI-7" in pdf
+    assert rb"Seller TPIN \(as provided by seller\): 1002003004" in pdf
     meta["seller"].update(tpin=None, smart_invoice_no=None)
     plain = render_invoice_pdf(snapshot)
     assert b"TPIN not yet provided" in plain and b"Smart Invoice" not in plain
