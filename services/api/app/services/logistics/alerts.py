@@ -19,6 +19,8 @@ import logging
 import os
 from typing import Any
 
+from app.core.site_url import public_site_url
+from app.logging import error_fields
 from app.services.dispatch import service as dispatch_service
 from app.services.dispatch.message import order_reference
 from app.services.dispatch.state import json_rows
@@ -101,7 +103,7 @@ LIMIT 200;
 
 
 def _site_url() -> str:
-    return os.environ.get("PUBLIC_SITE_URL", "https://vergeo5.com").rstrip("/")
+    return public_site_url()
 
 
 def run_sla_watch(client: Any) -> dict[str, int]:
@@ -171,7 +173,7 @@ def run_sla_watch(client: Any) -> dict[str, int]:
                     extra=extra,
                 )
             except Exception:
-                logger.warning("customer %s message failed", event, exc_info=True)
+                logger.warning("customer %s message failed", event, extra=error_fields())
                 row = None
             counts["customer_enqueued" if row is not None else "customer_skipped"] += 1
     return counts

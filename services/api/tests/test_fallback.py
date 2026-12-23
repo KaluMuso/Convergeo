@@ -275,14 +275,14 @@ def dispatcher(store: InMemoryOutboxStore, noop: NoopAdapter) -> NotificationDis
             {"whatsapp": False, "sms": True, "email": True},
             True,
             DeliveryContext(channel=CHANNEL_WHATSAPP),
-            CHANNEL_SMS,
+            CHANNEL_EMAIL,
             FallbackReason.PREF_OVERRIDE,
         ),
         (
             {"whatsapp": True, "sms": True, "email": True},
             False,
             DeliveryContext(channel=CHANNEL_WHATSAPP, whatsapp_opt_in=False),
-            CHANNEL_SMS,
+            CHANNEL_EMAIL,
             FallbackReason.WHATSAPP_NO_OPT_IN,
         ),
         (
@@ -300,7 +300,7 @@ def dispatcher(store: InMemoryOutboxStore, noop: NoopAdapter) -> NotificationDis
                 send_failed=True,
                 failure_kind=FailureKind.RETRYABLE,
             ),
-            CHANNEL_SMS,
+            CHANNEL_EMAIL,
             FallbackReason.WHATSAPP_FAILED,
         ),
         (
@@ -310,7 +310,7 @@ def dispatcher(store: InMemoryOutboxStore, noop: NoopAdapter) -> NotificationDis
                 channel=CHANNEL_WHATSAPP,
                 delivery_status="undelivered",
             ),
-            CHANNEL_SMS,
+            CHANNEL_EMAIL,
             FallbackReason.WHATSAPP_FAILED,
         ),
         (
@@ -340,16 +340,24 @@ def test_chain_decision_matrix(
     assert decision.reason == expected_reason
 
 
-def test_sms_only_user_never_gets_whatsapp_attempt() -> None:
+def test_sms_only_user_never_gets_whatsapp_attempt_and_falls_to_email_floor() -> None:
+    # SMS is parked (21 Dec 2026): a stored sms-only preference must not resurrect it.
     prefs = {"whatsapp": False, "sms": True, "email": False}
     assert not whatsapp_attempt_allowed(prefs, whatsapp_opt_in=True)
     decision = resolve_primary_channel(prefs)
-    assert decision.next_channel == CHANNEL_SMS
-    assert decision.reason == FallbackReason.PREF_OVERRIDE
+    assert decision.next_channel == CHANNEL_EMAIL
+    assert decision.reason == FallbackReason.EXHAUSTED
+
+
+def test_sms_is_parked_and_the_chain_is_whatsapp_then_email() -> None:
+    from app.services.notifications.fallback import DEFAULT_CHANNEL_ORDER, SMS_FALLBACK_ENABLED
+
+    assert SMS_FALLBACK_ENABLED is False
+    assert DEFAULT_CHANNEL_ORDER == (CHANNEL_WHATSAPP, CHANNEL_EMAIL)
 
 
 @pytest.mark.asyncio
-async def test_whatsapp_undelivered_triggers_sms_within_2min_sla(
+async def test_whatsapp_undelivered_triggers_email_within_2min_sla(
     store: InMemoryOutboxStore,
     noop: NoopAdapter,
     dispatcher: NotificationDispatcher,
@@ -375,7 +383,7 @@ async def test_whatsapp_undelivered_triggers_sms_within_2min_sla(
         {"whatsapp": True, "sms": True, "email": True},
         now=tick_at,
     )
-    assert decision.next_channel == CHANNEL_SMS
+    assert decision.next_channel == CHANNEL_EMAIL
     assert decision.reason == FallbackReason.WHATSAPP_UNDELIVERED_2MIN
 
     fallback_row = enqueue_fallback_row(
@@ -388,14 +396,14 @@ async def test_whatsapp_undelivered_triggers_sms_within_2min_sla(
         attempts=1,
     )
     assert fallback_row is not None
-    assert fallback_row["channel"] == CHANNEL_SMS
+    assert fallback_row["channel"] == CHANNEL_EMAIL
     assert "fallback" in fallback_row["payload"]
 
     stats = await dispatcher.run_batch(now=tick_at)
     assert stats.sent == 1
-    sms_messages = [msg for msg in noop.sent if msg.channel == CHANNEL_SMS]
+    sms_messages = [msg for msg in noop.sent if msg.channel == CHANNEL_EMAIL]
     assert len(sms_messages) == 1
-    expected_key = build_dedupe_key("order_confirmed", "ord-sla-1", CHANNEL_SMS)
+    expected_key = build_dedupe_key("order_confirmed", "ord-sla-1", CHANNEL_EMAIL)
     assert sms_messages[0].dedupe_key == expected_key
 
 
@@ -517,9 +525,7 @@ async def test_email_adapter_tag_values_are_resend_safe_for_every_template() -> 
         return httpx.Response(200, json={"id": "email-1"})
 
     client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    adapter = ResendEmailAdapter(
-        api_key="re_test", client=client
-    )
+    adapter = ResendEmailAdapter(api_key="re_test", client=client)
     for template in EMAIL_TEMPLATES:
         message = OutboxMessage(
             id=f"msg-{template}",
@@ -624,12 +630,12 @@ def test_evaluate_lifecycle_fallback_for_failed_whatsapp() -> None:
         failure_kind=FailureKind.RETRYABLE,
     )
     decision = evaluate_lifecycle_fallback(context, {"whatsapp": True, "sms": True, "email": True})
-    assert decision.next_channel == CHANNEL_SMS
+    assert decision.next_channel == CHANNEL_EMAIL
     assert decision.reason == FallbackReason.WHATSAPP_FAILED
 
 
 @pytest.mark.asyncio
-async def test_forced_whatsapp_failure_enqueues_sms_via_dispatcher_tick(
+async def test_forced_whatsapp_failure_enqueues_email_via_dispatcher_tick(
     store: InMemoryOutboxStore,
     noop: NoopAdapter,
     dispatcher: NotificationDispatcher,
@@ -667,7 +673,7 @@ async def test_forced_whatsapp_failure_enqueues_sms_via_dispatcher_tick(
 
     stats = await dispatcher.run_batch()
     assert stats.sent == 1
-    assert any(msg.channel == CHANNEL_SMS for msg in noop.sent)
+    assert any(msg.channel == CHANNEL_EMAIL for msg in noop.sent)
 
 
 class _AlwaysFailAdapter:
@@ -683,7 +689,7 @@ class _AlwaysFailAdapter:
 
 
 @pytest.mark.asyncio
-async def test_dispatcher_auto_enqueues_sms_fallback_on_whatsapp_failure(
+async def test_dispatcher_auto_enqueues_email_fallback_on_whatsapp_failure(
     store: InMemoryOutboxStore,
     noop: NoopAdapter,
 ) -> None:
@@ -694,6 +700,7 @@ async def test_dispatcher_auto_enqueues_sms_fallback_on_whatsapp_failure(
         "phone": "+260970000000",
         "locale": "en",
         "notif_prefs": {},
+        "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
     }
     whatsapp_row = enqueue_outbox_row(
         store,
@@ -719,20 +726,78 @@ async def test_dispatcher_auto_enqueues_sms_fallback_on_whatsapp_failure(
     rows = list(store.outbox.values())
     whatsapp = next(row for row in rows if row["channel"] == CHANNEL_WHATSAPP)
     assert whatsapp["status"] == "failed"
-    sms_rows = [row for row in rows if row["channel"] == CHANNEL_SMS]
+    sms_rows = [row for row in rows if row["channel"] == CHANNEL_EMAIL]
     assert len(sms_rows) == 1
     sms = sms_rows[0]
-    assert sms["dedupe_key"] == build_dedupe_key("order_confirmed", "ord-9", CHANNEL_SMS)
+    assert sms["dedupe_key"] == build_dedupe_key("order_confirmed", "ord-9", CHANNEL_EMAIL)
     assert sms["template"] == "order_confirmed"
     assert sms["status"] == "pending"
     assert sms["payload"]["order_reference"] == "ord-9"
-    assert sms["payload"]["phone"] == "+260970000000"  # recipient contact carried over
+    # Contact details are re-resolved from the profile when the SMS row is sent, so the
+    # fallback row keeps only the enqueue-time payload (recipient_id), never the phone.
+    assert sms["payload"]["recipient_id"] == "user-9"
+    assert "phone" not in sms["payload"]
+    assert "+260970000000" not in str(sms["payload"])
     assert "fallback" in sms["payload"]  # audit trail attached
 
     # A second tick delivers the SMS fallback row via the (noop) SMS adapter.
     stats = await dispatcher.run_batch()
     assert stats.sent == 1
-    assert any(msg.channel == CHANNEL_SMS for msg in noop.sent)
+    assert any(msg.channel == CHANNEL_EMAIL for msg in noop.sent)
+
+
+@pytest.mark.asyncio
+async def test_dispatcher_whatsapp_email_fallback_chain(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+) -> None:
+    """Terminal failures walk whatsapp → email (SMS parked) using fake adapters."""
+    user_id = "user-chain"
+    entity_id = "ord-chain-1"
+    store.profiles[user_id] = {
+        "id": user_id,
+        "phone": "+260971111111",
+        "locale": "en",
+        "notif_prefs": {"whatsapp": True, "sms": True, "email": True},
+        "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
+    }
+    whatsapp_row = enqueue_outbox_row(
+        store,
+        event_type="order_confirmed",
+        entity_id=entity_id,
+        channel=CHANNEL_WHATSAPP,
+        template="order_confirmed",
+        payload={
+            "recipient_id": user_id,
+            "order_id": entity_id,
+            "order_reference": entity_id,
+            "email": "chain-buyer@example.com",
+        },
+    )
+    assert whatsapp_row is not None
+
+    service = SupabaseServiceClient(MagicMock())
+    service._client = store  # type: ignore[assignment]
+    fail = _AlwaysFailAdapter(FailureKind.PERMANENT)
+    failing_dispatcher = NotificationDispatcher(
+        service,
+        {"whatsapp": fail, "sms": fail, "email": noop},
+        max_attempts=1,
+        channel_pace_seconds={"whatsapp": 0, "sms": 0, "email": 0},
+        live_channels=None,
+    )
+
+    await failing_dispatcher.run_batch()
+    await failing_dispatcher.run_batch()
+    channels = {row["channel"] for row in store.outbox.values()}
+    assert channels == {CHANNEL_WHATSAPP, CHANNEL_EMAIL}
+    assert fail.calls == 1
+
+    email_row = next(row for row in store.outbox.values() if row["channel"] == CHANNEL_EMAIL)
+    # With no SMS leg the second tick already delivers the email fallback.
+    assert email_row["status"] == "sent"
+    assert email_row["payload"]["fallback"]["to_channel"] == CHANNEL_EMAIL
+    assert any(msg.channel == CHANNEL_EMAIL for msg in noop.sent)
 
 
 def test_render_sms_body_covers_lifecycle_templates() -> None:

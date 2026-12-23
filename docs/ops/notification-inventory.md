@@ -55,6 +55,8 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `rfq_opened`                    | vendor | Customer opens a request                 | orders@        | DB trigger on outbox | yes                   |
 | `rfq_job_broadcast`             | vendor | Job matches the vendor's category        | orders@        | DB trigger on outbox | yes                   |
 | `enquiry_opened`                | vendor | Customer asks a question                 | orders@        | Dispatcher writes it | no                    |
+| `product_question_asked`        | vendor | Customer asks a product question         | orders@        | Dispatcher writes it | no                    |
+| `review_received`               | vendor | Customer leaves a review                 | orders@        | Dispatcher writes it | no                    |
 | `return-vendor-action-required` | vendor | Customer starts a return                 | orders@        | Dispatcher writes it | no                    |
 | `dispute_opened`                | vendor | Dispute opened on the vendor's order     | orders@        | DB trigger on table  | yes                   |
 | `payout_sent`                   | vendor | Payout sent                              | payments@      | DB trigger on outbox | yes                   |
@@ -89,13 +91,14 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 
 ## Phone number only, cannot reach by email or bell
 
-| Template                  | Who | When                                                | Email (stream) | In-app | WhatsApp/SMS template |
-| ------------------------- | --- | --------------------------------------------------- | -------------- | ------ | --------------------- |
-| `gift_ready_pickup`       | ops | Gift pickup PIN to the recipient's phone            | none           | -      | yes                   |
-| `gift_recipient_notice`   | ops | Gift notice to the recipient's phone                | none           | -      | yes                   |
-| `ticket_transfer_invite`  | ops | Ticket transfer invite to a phone                   | none           | -      | no                    |
-| `otp_login`               | ops | Login code (Supabase Auth sends email codes itself) | none           | -      | yes                   |
-| `compliance_confirmation` | ops | STOP/opt-out reply to WhatsApp                      | none           | -      | yes                   |
+| Template                  | Who | When                                                | Email (stream) | In-app | WhatsApp/SMS template  |
+| ------------------------- | --- | --------------------------------------------------- | -------------- | ------ | ---------------------- |
+| `gift_ready_pickup`       | ops | Gift pickup PIN to the recipient's phone            | none           | -      | yes                    |
+| `gift_recipient_notice`   | ops | Gift notice to the recipient's phone                | none           | -      | yes                    |
+| `ticket_transfer_invite`  | ops | Ticket transfer invite to a phone                   | none           | -      | no                     |
+| `otp_login`               | ops | Login code (Supabase Auth sends email codes itself) | none           | -      | yes                    |
+| `compliance_confirmation` | ops | STOP/opt-out reply to WhatsApp                      | none           | -      | yes                    |
+| `wa_session_text`         | ops | Reply inside a vendor's open WhatsApp chat          | none           | -      | free text, no template |
 
 ## Operational (founder/ops, not user notifications)
 

@@ -13,7 +13,9 @@ from app.routers.vendor_orders import (
     ACTION_EVENT_MAP,
     _assert_vendor_owns_order,
     _available_vendor_actions,
+    _load_vendor_for_owner,
 )
+from app.services.branches.context import reset_acting_branch_id, set_acting_branch_id
 from app.services.orders.state import ActorRole, OrderEvent, OrderStatus, TransitionOutcome
 from fastapi.testclient import TestClient
 
@@ -21,6 +23,8 @@ USER_A_ID = "11111111-1111-1111-1111-111111111111"
 USER_B_ID = "22222222-2222-2222-2222-222222222222"
 VENDOR_A_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 VENDOR_B_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
+VENDOR_A2_ID = "a2a2a2a2-a2a2-a2a2-a2a2-a2a2a2a2a2a2"
+ORDER_A2_ID = "d2d2d2d2-d2d2-d2d2-d2d2-d2d2d2d2d2d2"
 CUSTOMER_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc"
 ORDER_A_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd"
 ORDER_B_ID = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
@@ -80,6 +84,9 @@ class FakeQuery:
         if self._limit is not None:
             rows = rows[: self._limit]
         if self._maybe_single:
+            if len(rows) > 1:
+                # PostgREST answers 406 ("more than one row") for .maybe_single().
+                raise RuntimeError("PGRST116: JSON object requested, multiple rows returned")
             return MagicMock(data=rows[0] if rows else None, count=len(rows))
         return MagicMock(data=rows, count=len(rows))
 
@@ -110,6 +117,8 @@ class FakeSupabaseClient:
             "order_items": FakeTable(),
             "order_events": FakeTable(),
             "payments": FakeTable(),
+            "profiles": FakeTable(),
+            "checkout_groups": FakeTable(),
             "notification_outbox": FakeTable(),
         }
 
@@ -303,6 +312,98 @@ def test_unpaid_prepaid_order_hides_fulfilment_actions(
     app.dependency_overrides.clear()
 
 
+def _get_order_as(
+    monkeypatch: pytest.MonkeyPatch, fake: FakeSupabaseClient, user_id: str, token: str
+) -> Any:
+    _mock_auth(monkeypatch, user_id)
+    service_wrapper = _mock_supabase(monkeypatch, fake)
+    app = create_app()
+    _apply_supabase_overrides(app, service_wrapper)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.get(f"/vendor/orders/{ORDER_A_ID}", headers=_auth_headers(token))
+    app.dependency_overrides.clear()
+    return response
+
+
+def test_cod_order_shows_checkout_phone_to_its_own_shop(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, cod=True)
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260971234567"}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.status_code == 200
+    assert response.json()["customer_phone"] == "+260971234567"
+
+
+def test_cod_order_prefers_the_checkout_phone_over_the_profile_phone(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, cod=True)
+    fake_client.tables["profiles"].rows.append({"id": CUSTOMER_ID, "phone": "+260961111111"})
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260971234567"}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.json()["customer_phone"] == "+260971234567"
+
+
+def test_cod_order_falls_back_to_the_profile_phone(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, cod=True)
+    fake_client.tables["profiles"].rows.append({"id": CUSTOMER_ID, "phone": "+260961111111"})
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": None}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.json()["customer_phone"] == "+260961111111"
+
+
+def test_prepaid_order_never_exposes_a_phone(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, cod=False)
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260971234567"}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.status_code == 200
+    assert response.json()["customer_phone"] is None
+
+
+@pytest.mark.parametrize("status", ["completed", "cancelled"])
+def test_finished_cod_order_no_longer_shows_the_phone(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient, status: str
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, status=status, cod=True)
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260971234567"}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.status_code == 200
+    assert response.json()["customer_phone"] is None
+
+
+def test_other_shop_cannot_read_a_cod_orders_phone(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, cod=True)
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260971234567"}
+    )
+    response = _get_order_as(monkeypatch, fake_client, USER_B_ID, TOKEN_B)
+    assert response.status_code == 403
+    assert "260971234567" not in response.text
+
+
 def test_vendor_b_cannot_act_on_vendor_a_order(
     monkeypatch: pytest.MonkeyPatch,
     fake_client: FakeSupabaseClient,
@@ -322,6 +423,154 @@ def test_vendor_b_cannot_act_on_vendor_a_order(
         assert response.status_code == 403
         assert response.json()["error"]["code"] == "forbidden"
 
+    app.dependency_overrides.clear()
+
+
+def _two_shop_owner_client(
+    monkeypatch: pytest.MonkeyPatch,
+    fake: FakeSupabaseClient,
+) -> tuple[Any, TestClient]:
+    """USER_A owns two active shops; no X-Vendor-Branch header is sent."""
+    _mock_auth(monkeypatch, USER_A_ID)
+    _seed_vendors(fake)
+    fake.tables["vendors"].rows.append(
+        {"id": VENDOR_A2_ID, "owner_user_id": USER_A_ID, "status": "active"}
+    )
+    _seed_order(fake, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, status="placed")
+    _seed_order(fake, order_id=ORDER_A2_ID, vendor_id=VENDOR_A2_ID, status="placed")
+    _seed_payment(fake, status="success")
+    service_wrapper = _mock_supabase(monkeypatch, fake)
+    app = create_app()
+    _apply_supabase_overrides(app, service_wrapper)
+    return app, TestClient(app, raise_server_exceptions=False)
+
+
+def test_two_shop_owner_reads_either_shops_order_without_branch_header(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    app, client = _two_shop_owner_client(monkeypatch, fake_client)
+    with client:
+        for order_id in (ORDER_A_ID, ORDER_A2_ID):
+            response = client.get(f"/vendor/orders/{order_id}", headers=_auth_headers())
+            assert response.status_code == 200, response.text
+            assert response.json()["status"] == "placed"
+    app.dependency_overrides.clear()
+
+
+@patch("app.routers.vendor_orders.transition_order")
+def test_two_shop_owner_confirms_the_second_shops_order_without_branch_header(
+    mock_transition: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    mock_transition.return_value = _transition_outcome(
+        order_id=ORDER_A2_ID,
+        from_status="placed",
+        to_status="confirmed",
+        event=OrderEvent.CONFIRM,
+    )
+    app, client = _two_shop_owner_client(monkeypatch, fake_client)
+    with client:
+        response = client.post(f"/vendor/orders/{ORDER_A2_ID}/confirm", headers=_auth_headers())
+        assert response.status_code == 200, response.text
+    mock_transition.assert_called_once()
+    app.dependency_overrides.clear()
+
+
+def test_two_shop_owner_cannot_act_on_another_owners_order(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    app, client = _two_shop_owner_client(monkeypatch, fake_client)
+    _seed_order(fake_client, order_id=ORDER_B_ID, vendor_id=VENDOR_B_ID, status="placed")
+    with client:
+        for method, path in (("get", ""), ("post", "/confirm")):
+            response = getattr(client, method)(
+                f"/vendor/orders/{ORDER_B_ID}{path}", headers=_auth_headers()
+            )
+            assert response.status_code == 403, response.text
+            assert response.json()["error"]["code"] == "forbidden"
+    app.dependency_overrides.clear()
+
+
+def test_two_shop_owner_list_without_branch_header_gets_a_clear_400(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    app, client = _two_shop_owner_client(monkeypatch, fake_client)
+    with client:
+        response = client.get("/vendor/orders/queue", headers=_auth_headers())
+        assert response.status_code == 400, response.text
+        assert response.json()["error"]["code"] == "validation_error"
+        assert response.json()["error"]["details"]["message_key"] == "vendor.errors.branch_required"
+    app.dependency_overrides.clear()
+
+
+def test_branch_header_picks_the_named_shop_for_a_two_shop_owner() -> None:
+    # The queue endpoint also needs the database pool, so check the lookup it calls directly.
+    fake = FakeSupabaseClient()
+    fake.tables["vendors"].rows.extend(
+        [
+            {"id": VENDOR_A_ID, "owner_user_id": USER_A_ID, "status": "active"},
+            {"id": VENDOR_A2_ID, "owner_user_id": USER_A_ID, "status": "active"},
+        ]
+    )
+    service_wrapper = MagicMock()
+    service_wrapper.client = fake
+    token = set_acting_branch_id(VENDOR_A2_ID)
+    try:
+        vendor = _load_vendor_for_owner(service_wrapper, USER_A_ID)
+    finally:
+        reset_acting_branch_id(token)
+    assert vendor["id"] == VENDOR_A2_ID
+
+
+def test_branch_header_naming_a_shop_the_user_does_not_own_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    app, client = _two_shop_owner_client(monkeypatch, fake_client)
+    with client:
+        # VENDOR_B belongs to USER_B: the header cannot widen what USER_A may act on.
+        response = client.get(
+            f"/vendor/orders/{ORDER_A_ID}",
+            headers={**_auth_headers(), "X-Vendor-Branch": VENDOR_B_ID},
+        )
+        assert response.status_code == 403, response.text
+        assert response.json()["error"]["code"] == "forbidden"
+    app.dependency_overrides.clear()
+
+
+def test_branch_header_for_the_other_own_shop_cannot_act_on_this_shops_order(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    app, client = _two_shop_owner_client(monkeypatch, fake_client)
+    with client:
+        # Acting as shop A2 on shop A's order stays refused, as before.
+        response = client.get(
+            f"/vendor/orders/{ORDER_A_ID}",
+            headers={**_auth_headers(), "X-Vendor-Branch": VENDOR_A2_ID},
+        )
+        assert response.status_code == 403, response.text
+    app.dependency_overrides.clear()
+
+
+def test_vendor_role_user_without_a_shop_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    app, client = _two_shop_owner_client(monkeypatch, fake_client)
+    _mock_auth(monkeypatch, "33333333-3333-3333-3333-333333333333")
+    with client:
+        for method, path in (
+            ("get", f"/vendor/orders/{ORDER_A_ID}"),
+            ("get", "/vendor/orders/queue"),
+        ):
+            response = getattr(client, method)(path, headers=_auth_headers())
+            assert response.status_code == 403, response.text
+            assert response.json()["error"]["code"] == "forbidden"
     app.dependency_overrides.clear()
 
 

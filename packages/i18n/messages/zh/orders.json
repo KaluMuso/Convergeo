@@ -44,6 +44,7 @@
     "confirmed": "已确认",
     "processing": "正在打包",
     "ready": "可自提",
+    "readyForRider": "等待骑手取件",
     "shipped": "配送中",
     "delivered": "已送达",
     "completed": "已完成",
@@ -58,6 +59,7 @@
     "confirmed": "卖家已确认",
     "processing": "卖家正在打包",
     "ready": "可自提",
+    "readyForRider": "已备好 — 等待骑手取件",
     "shipped": "正在送往您处",
     "delivered": "已送达",
     "completed": "卖家已收款",
@@ -70,6 +72,7 @@
       "confirmed": "卖家已确认，正在准备。",
       "processing": "卖家正在打包您的商品。",
       "ready": "您的订单已备好。取货时请向卖家出示取货码。",
+      "readyForRider": "订单已打包，还在店里。骑手尚未取走。",
       "shipped": "订单已交给骑手。请保持手机开机，以便骑手联系您。",
       "delivered": "订单已送达。请检查商品，然后在下方确认。",
       "completed": "此订单已完成。",
@@ -85,9 +88,9 @@
     "refunded": "钱正在退回您的移动钱包。",
     "cod": "收到订单时以现金付款。",
     "strip": {
-      "paid": "You paid",
-      "held": "Held by Convergeo",
-      "released": "Released"
+      "paid": "您已付款",
+      "held": "由 Convergeo 托管",
+      "released": "已放款"
     }
   },
   "pickup": {
@@ -96,13 +99,14 @@
     "pinLabel": "或者告诉卖家这个数字",
     "stubBody": "卖家备好订单后，取货码会显示在这里。",
     "pinAria": "自提 PIN：{pin}",
-    "qrRefreshing": "Refreshing your code. If it does not appear, tell the seller your PIN instead."
+    "qrRefreshing": "正在刷新您的取货码。如果未显示，请直接向商家报出您的取货 PIN 码。"
   },
   "invoice": {
     "title": "付款收据（非税务发票）",
     "download": "下载收据",
     "stubHelp": "很快就能下载。",
-    "unavailable": "收据尚不可用"
+    "unavailable": "收据尚不可用",
+    "error": "无法打开您的收据，请重试。"
   },
   "errors": {
     "loadFailed": "无法打开订单。请检查网络后重试。",
@@ -192,7 +196,7 @@
     "back": "返回订单",
     "lane1": {
       "title": "商品损坏或发错",
-      "body": "全额退款（含运费）。退回的运费由卖家承担。"
+      "body": "您将获得全额退款（含运费），退货运费由 Convergeo 承担。"
     },
     "lane2": {
       "title": "我不想要了",
@@ -212,6 +216,7 @@
       "total": "退款总计"
     },
     "windowExpired": "已超过 48 小时，不能退货。请联系我们。",
+    "openReturn": "此商品已有退货申请在处理中。商家回复后我们会在此页面通知您。",
     "loading": "正在加载退货表单…",
     "submit": "提交退货申请",
     "submitting": "提交中…",
@@ -267,7 +272,9 @@
       "operatorUnsupported": "此号码无法接收付款提示，请使用 MTN 或 Airtel 号码。",
       "inFlight": "您的手机上已有付款提示。请确认，或稍候再试。",
       "generic": "出现问题。请检查网络连接后重试。"
-    }
+    },
+    "attemptsLeftOne": "还剩 {count} 次尝试机会",
+    "attemptsLeftOther": "还剩 {count} 次尝试机会"
   },
   "gift": {
     "title": "这是一份礼物",
@@ -296,5 +303,33 @@
     "priceChangeTitle": "价格自您上次下单后已变动",
     "priceChangeLine": "{title}：原价 {previous}，现价 {current}",
     "goToCart": "查看购物车并结账"
+  },
+  "courier": {
+    "title": "骑手配送",
+    "courier": "骑手",
+    "reference": "配送单号",
+    "statuses": {
+      "requested": "正在匹配骑手",
+      "accepted": "已找到骑手",
+      "picked_up": "正在派送途中",
+      "delivered": "已送达",
+      "failed": "骑手未能送达",
+      "cancelled": "骑手配送已取消"
+    },
+    "codDue": "商品送达时，请向骑手支付 {amount} 现金。",
+    "handoverTitle": "您的收货验证码",
+    "handoverBody": "请先查验商品，再将此验证码交给骑手。这用于确认您已收到商品，随后我们会向商家放款。",
+    "handoverAria": "交接验证码 {code}",
+    "failedBody": "我们会重新安排配送，并在此通知您。"
+  },
+  "error": {
+    "title": "无法加载订单",
+    "body": "请检查网络连接后重试。",
+    "retry": "重试"
+  },
+  "pagination": {
+    "previous": "上一页",
+    "next": "下一页",
+    "page": "第 {page} 页，共 {total} 页"
   }
 }

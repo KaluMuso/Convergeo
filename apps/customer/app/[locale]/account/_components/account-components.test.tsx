@@ -65,8 +65,6 @@ const profileLabels = {
   nameLabel: "Display name",
   namePlaceholder: "Your name",
   localeLabel: "Language",
-  phoneLabel: "Phone",
-  phoneHelp: "Verified number",
   save: "Save changes",
   saving: "Saving…",
   updated: "Profile updated for {name}",

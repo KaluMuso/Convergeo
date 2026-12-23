@@ -3,6 +3,7 @@ import { setRequestLocale } from "next-intl/server";
 
 import { adminNavPageMetadata } from "../../../lib/admin-page-metadata";
 import { getAdminTranslator } from "../../../lib/admin-translator";
+import { AdminBoardLinks } from "../_components/admin-board-links";
 import { AdminPage } from "../_components/admin-page";
 
 import { SupportInbox } from "./_components/SupportInbox";
@@ -26,9 +27,19 @@ export default async function SupportPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getAdminTranslator(locale, "admin.support");
+  const tReturns = await getAdminTranslator(locale, "admin.boards.views.returnsInProgress");
 
   return (
     <AdminPage title={t("title")} subtitle={t("subtitle")}>
+      <AdminBoardLinks
+        links={[
+          {
+            href: `/${locale}/orders/returns`,
+            label: tReturns("title"),
+            anyOf: ["support.manage"],
+          },
+        ]}
+      />
       <SupportInbox locale={locale} />
     </AdminPage>
   );

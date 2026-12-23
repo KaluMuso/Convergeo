@@ -7,7 +7,17 @@ import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { getArticleBySlug, getArticleSlugs, getRelatedArticles } from "../_lib/content";
+import { MARKETING_MAIN_SHELL_CLASS } from "../../../../../lib/marketing-main-shell";
+import { readPublicFeatureFlag } from "../../../../../lib/shops-pilot-display";
+import { getStorefrontAvailability } from "../../../../../lib/storefront-availability";
+import {
+  getArticleBySlug,
+  getArticleSlugs,
+  getRelatedArticles,
+  isHelpArticleVisible,
+  PAY_AT_DOOR_FLAG,
+  resolveArticle,
+} from "../_lib/content";
 import { Markdown } from "../_lib/markdown";
 
 import type { Metadata } from "next";
@@ -63,13 +73,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function HelpArticlePage({ params }: PageProps) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
-  const article = getArticleBySlug(slug);
-  if (!article) {
+  const rawArticle = getArticleBySlug(slug);
+  const [storefront, payAtDoor] = await Promise.all([
+    getStorefrontAvailability(),
+    readPublicFeatureFlag(PAY_AT_DOOR_FLAG),
+  ]);
+  const availability = { ...storefront, payAtDoor };
+  if (!rawArticle || !isHelpArticleVisible(rawArticle, availability)) {
     notFound();
   }
+  const article = resolveArticle(rawArticle, payAtDoor);
 
   const t = await getMarketingTranslator(locale);
-  const related = getRelatedArticles(article);
+  const related = getRelatedArticles(article).filter((other) =>
+    isHelpArticleVisible(other, availability),
+  );
 
   const articleSchema = {
     "@context": "https://schema.org",
@@ -80,7 +98,7 @@ export default async function HelpArticlePage({ params }: PageProps) {
   };
 
   return (
-    <main id="marketing-main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
       <div className="mx-auto max-w-3xl">
         <script
           dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
@@ -89,7 +107,7 @@ export default async function HelpArticlePage({ params }: PageProps) {
 
         <nav className="mb-6">
           <Link
-            className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 items-center rounded px-1 text-sm text-primary underline-offset-2 hover:underline focus-visible:shadow-focusRing focus-visible:outline-none"
             href={`/${locale}/help`}
           >
             {t("article.backToHelp")}
@@ -126,7 +144,7 @@ export default async function HelpArticlePage({ params }: PageProps) {
               {related.map((item) => (
                 <li key={item.slug}>
                   <Link
-                    className="text-primary underline-offset-2 hover:underline"
+                    className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline focus-visible:shadow-focusRing focus-visible:outline-none"
                     href={`/${locale}/help/${item.slug}`}
                   >
                     {item.title}

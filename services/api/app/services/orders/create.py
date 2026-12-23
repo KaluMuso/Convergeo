@@ -12,13 +12,20 @@ from uuid import UUID, uuid4
 
 from app.errors import AppError
 from app.services.cart.totals import cart_subtotal_ngwee, line_total_ngwee
+from app.services.commissions.overrides import OVERRIDE_KIND, load_active_overrides
 from app.services.coupons.rules import scale_snapshot_for_vendor_discount
 from app.services.coupons.store import map_reservation_error
 from app.services.notifications.dedupe import build_dedupe_key
 from app.services.orders.audit import sql_literal
 from app.services.orders.state import OrderStatus
 from app.services.payments.state import expire_checkout_group_if_unpaid
-from app.services.pilot_limits import enforce_pilot_limits
+from app.services.pilot_limits import (
+    COD_OPEN_ORDER_MARKER,
+    cod_open_order_error,
+    cod_open_order_guard_sql,
+    enforce_one_open_cod_order,
+    enforce_pilot_limits,
+)
 from app.services.stock.claim import run_sql_script, sql_uuid
 
 _UUID_RE = re.compile(
@@ -29,6 +36,7 @@ _UUID_RE = re.compile(
 Fulfilment = Literal["delivery", "pickup"]
 PaymentMethod = Literal["momo", "card", "cod"]
 DEFAULT_COMMISSION_KEY = "default"
+SUPPLIES_COMMISSION_KEY = "supplies"
 OUTBOX_CHANNEL = "whatsapp"
 # Registry maps order_placed → vendor_new_order. Use the concrete template name so
 # the WhatsApp adapter can render. Prepaid vendor notify is deferred until payment
@@ -60,6 +68,9 @@ class CartLineInput:
     offer_discount_ngwee: int = 0
     is_offer_gift: bool = False
     offer_parent_cart_item_id: str | None = None
+    #: Priced as a wholesale (supplies) line for a verified business buyer: the
+    #: commission is the published ``supplies`` rate, not the product category's.
+    wholesale: bool = False
 
     @property
     def hold_qty(self) -> int:
@@ -909,23 +920,39 @@ def _build_commission_snapshot(
     lines: list[CartLineInput],
     commission_keys: dict[str, str],
     commission_rates: dict[str, int],
+    vendor_override: tuple[int, str | None] | None = None,
 ) -> dict[str, Any]:
     snapshot_lines: list[dict[str, Any]] = []
     for line in lines:
-        category_key = commission_keys.get(line.listing_id, DEFAULT_COMMISSION_KEY)
-        rate_bps = commission_rates.get(
+        # Wholesale lines pay the published ``supplies`` rate (Sell page), instead of
+        # the product category's rate. Never stacked: the snapshot carries no
+        # ``wholesale`` flag, so the engine's legacy +300 bps stack cannot apply.
+        category_key = (
+            SUPPLIES_COMMISSION_KEY
+            if line.wholesale and SUPPLIES_COMMISSION_KEY in commission_rates
+            else commission_keys.get(line.listing_id, DEFAULT_COMMISSION_KEY)
+        )
+        category_rate_bps = commission_rates.get(
             category_key, commission_rates.get(DEFAULT_COMMISSION_KEY, 0)
         )
-        snapshot_lines.append(
-            {
-                "listing_id": line.listing_id,
-                "category_key": category_key,
-                "rate_bps": rate_bps,
-                "qty": line.qty,
-                "unit_price_ngwee": line.unit_price_ngwee,
-                "line_total_ngwee": line_total_ngwee(line.qty, line.unit_price_ngwee),
+        # An active per-vendor override (founding offer) wins over the category rate; the
+        # category rate is kept beside it for audit. Snapshotted, so expiry never reprices.
+        rate_bps = category_rate_bps if vendor_override is None else vendor_override[0]
+        snapshot_line: dict[str, Any] = {
+            "listing_id": line.listing_id,
+            "category_key": category_key,
+            "rate_bps": rate_bps,
+            "qty": line.qty,
+            "unit_price_ngwee": line.unit_price_ngwee,
+            "line_total_ngwee": line_total_ngwee(line.qty, line.unit_price_ngwee),
+        }
+        if vendor_override is not None:
+            snapshot_line["rate_override"] = {
+                "kind": OVERRIDE_KIND,
+                "override_id": vendor_override[1],
+                "category_rate_bps": category_rate_bps,
             }
-        )
+        snapshot_lines.append(snapshot_line)
     primary_rate = snapshot_lines[0]["rate_bps"] if len(snapshot_lines) == 1 else None
     payload: dict[str, Any] = {"lines": snapshot_lines}
     if primary_rate is not None:
@@ -1395,6 +1422,8 @@ def create_orders_atomic(
             http_status=422,
             details={"message_key": "checkout.payment.codNotForTickets", "field": "method"},
         )
+    if payment_method == "cod":
+        enforce_one_open_cod_order(client, customer_id=customer_id, checkout_group_id=session_id)
     if ticket_order is not None and not ticket_order.lines:
         ticket_order = None
     session_subtotal = int(session.get("subtotal_ngwee", 0))
@@ -1455,6 +1484,7 @@ def create_orders_atomic(
     listing_ids = list(requested_by_listing)
     commission_keys = _load_listing_commission_keys(client, listing_ids)
     product_ids = _load_product_ids(client, listing_ids)
+    vendor_overrides = load_active_overrides(client, sorted(groups_by_vendor))
 
     cod = payment_method == "cod"
     vendor_owner_ids = _load_vendor_owner_ids(client, sorted(groups_by_vendor)) if cod else {}
@@ -1467,6 +1497,7 @@ def create_orders_atomic(
             lines=vendor_lines,
             commission_keys=commission_keys,
             commission_rates=commission_rates,
+            vendor_override=vendor_overrides.get(vendor_id),
         )
         order_discount = (
             sum(coupon.line_discounts.get(line.listing_id, 0) for line in vendor_lines)
@@ -1512,6 +1543,8 @@ def create_orders_atomic(
 
     statements: list[str] = ["BEGIN;"]
     statements.append(_lock_and_recheck_sql(session_sql, customer_sql))
+    if cod:
+        statements.append(cod_open_order_guard_sql(customer_sql, session_sql))
     if address_id is not None:
         statements.append(
             _require_own_address_sql(sql_uuid(address_id, "address_id"), customer_sql)
@@ -1738,6 +1771,8 @@ WHERE id = {session_sql};
         coupon_error = map_reservation_error(error)
         if coupon_error is not None:
             raise coupon_error
+        if COD_OPEN_ORDER_MARKER in error:
+            raise cod_open_order_error()
         if _ADDRESS_NOT_OWNED_MARKER in error:
             raise AppError(
                 code="checkout.address_invalid",

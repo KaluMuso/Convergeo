@@ -139,6 +139,15 @@ describe("ProductCard", () => {
     expect(onWishlistToggle).toHaveBeenCalledTimes(1);
   });
 
+  it("quick add is a 44px round plus button named after the product", () => {
+    render(<ProductCard {...baseProps} onQuickAdd={vi.fn()} />);
+    const button = screen.getByTestId("product-card-quick-add");
+    expect(button).toHaveAttribute("aria-label", `Quick add: ${baseProps.title}`);
+    expect(button).toHaveClass("h-11", "w-11", "rounded-full");
+    expect(button).toHaveTextContent("");
+    expect(button.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
   it("announces wishlist status changes via a polite live region", () => {
     render(
       <ProductCard

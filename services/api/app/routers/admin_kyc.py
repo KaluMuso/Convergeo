@@ -28,7 +28,7 @@ from app.services.kyc.state_machine import (
 from app.services.notifications.dedupe import enqueue_outbox_row
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 # Queue shows records awaiting a decision (legacy `pending` mapped in state machine).
 REVIEW_QUEUE_STATUSES = ("submitted", "under_review")
@@ -119,7 +119,36 @@ class KycDetailOut(BaseModel):
     docs_available: bool
 
 
+class KycChecklistIn(BaseModel):
+    """The reviewer's 4-point check. Approve is refused unless all four are true."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    nrc_legible: bool = False
+    name_matches: bool = False
+    selfie_matches: bool = False
+    not_expired: bool = False
+
+
+def require_complete_checklist(checklist: KycChecklistIn | None) -> None:
+    """Server-side gate: the UI disables Approve, but the API must not trust that."""
+    values = checklist.model_dump() if checklist is not None else {}
+    missing = [
+        key
+        for key in ("nrc_legible", "name_matches", "selfie_matches", "not_expired")
+        if not values.get(key)
+    ]
+    if missing:
+        raise AppError(
+            code="kyc_checklist_incomplete",
+            message="All four review checks must be ticked before a vendor is approved",
+            http_status=422,
+            details={"missing": missing},
+        )
+
+
 class ApproveKycRequest(BaseModel):
+    checklist: KycChecklistIn | None = None
     reviewer_notes: str | None = Field(default=None, max_length=2000)
     expiry_date: date | None = None
     license_body: LicenseBody | None = None
@@ -499,13 +528,15 @@ def _audit_decision(
     kyc_record_id: str,
     before: dict[str, Any],
     after: dict[str, Any],
+    review_checklist: dict[str, bool] | None = None,
 ) -> None:
     recorder.record(
         action=action,
         entity_type="kyc_record",
         entity_id=kyc_record_id,
         before=before,
-        after=after,
+        # The reviewer's 4 checks are part of the decision evidence.
+        after={**after, "review_checklist": review_checklist} if review_checklist else after,
     )
 
 
@@ -520,6 +551,7 @@ def _handle_kyc_decision(
     event_type: str,
     template: str,
     notification_payload: dict[str, Any],
+    review_checklist: dict[str, bool] | None = None,
 ) -> KycDecisionResponse:
     _audit_decision(
         recorder,
@@ -527,6 +559,7 @@ def _handle_kyc_decision(
         kyc_record_id=kyc_record_id,
         before=before,
         after=after,
+        review_checklist=review_checklist,
     )
     enqueued = _enqueue_vendor_notification(
         service_client,
@@ -803,6 +836,7 @@ def approve_kyc(
     row = _load_kyc_record_row(service_client, record_id)
     vendor_id = str(row["vendor_id"])
     tier = int(row["tier"])
+    require_complete_checklist(body.checklist)
     _require_tier2_license_fields(tier=tier, body=body)
     paths_raw = row.get("doc_storage_paths")
     paths = [str(path) for path in paths_raw] if isinstance(paths_raw, list) else []
@@ -843,6 +877,7 @@ def approve_kyc(
             "kyc_record_id": record_id,
             "tier": tier,
         },
+        review_checklist=body.checklist.model_dump() if body.checklist else None,
     )
 
 

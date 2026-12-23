@@ -14,6 +14,7 @@ import { createKycClient } from "../../../onboarding/_lib/kyc-client";
 import { ListingTipsPanel } from "../../_components/listing-guide";
 import { PlanUsageCard } from "../../_components/plan-usage-card";
 import { useCanPickListingProductClass } from "../../_lib/listing-class-admin";
+import { createAiMediaClient } from "../_lib/ai-media-client";
 import {
   buildListingFieldLabels,
   FIELD_ERRORS_KEY,
@@ -55,6 +56,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const listingClient = useMemo(() => createListingClient(getToken), [getToken]);
+  const aiMediaClient = useMemo(() => createAiMediaClient(getToken), [getToken]);
   const kycClient = useMemo(() => createKycClient(getToken), [getToken]);
 
   const wholesaleEnabled = kycApp
@@ -233,6 +235,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
       panel: (
         <NewCanonicalForm
           client={listingClient}
+          photoDraftClient={aiMediaClient}
           wholesaleEnabled={wholesaleEnabled}
           showProductClassSelect={showProductClassSelect}
           onSuccess={(response, requiresEvidence) =>
@@ -261,6 +264,23 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
             submit: t("listings.newCanonical.submit"),
             submitting: t("listings.newCanonical.submitting"),
             moderationNotice: t("listings.newCanonical.moderationNotice"),
+            electronicsSpec: {
+              heading: t("listings.electronicsSpec.heading"),
+              help: t("listings.electronicsSpec.help"),
+              warranty: t("listings.electronicsSpec.warranty"),
+              warrantyPlaceholder: t("listings.electronicsSpec.warrantyPlaceholder"),
+              wattage: t("listings.electronicsSpec.wattage"),
+              wattagePlaceholder: t("listings.electronicsSpec.wattagePlaceholder"),
+              capacity: t("listings.electronicsSpec.capacity"),
+              capacityPlaceholder: t("listings.electronicsSpec.capacityPlaceholder"),
+              model: t("listings.electronicsSpec.model"),
+              modelPlaceholder: t("listings.electronicsSpec.modelPlaceholder"),
+              installationAvailable: t("listings.electronicsSpec.installationAvailable"),
+              installationUnset: t("listings.electronicsSpec.installationUnset"),
+              installationYes: t("listings.electronicsSpec.installationYes"),
+              installationNo: t("listings.electronicsSpec.installationNo"),
+              extraDetailsHeading: t("listings.electronicsSpec.extraDetailsHeading"),
+            },
             fields: fieldLabels,
             commission: commissionLabels,
             submitError: t("listings.errors.submitFailed"),
@@ -269,6 +289,19 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
             fieldErrors: fieldErrorMessages,
             listingLimit: t("plans.limitReachedShort"),
             required: t("listings.errors.required"),
+            photoDraft: {
+              button: t("listings.newCanonical.photoDraft.button"),
+              disclosure: t("listings.newCanonical.photoDraft.disclosure"),
+              working: t("listings.newCanonical.photoDraft.working"),
+              failed: t("listings.newCanonical.photoDraft.failed"),
+              proposalHeading: t("listings.newCanonical.photoDraft.proposalHeading"),
+              categoryHint: String(t.raw("listings.newCanonical.photoDraft.categoryHint")),
+              use: t("listings.newCanonical.photoDraft.use"),
+              dismiss: t("listings.newCanonical.photoDraft.dismiss"),
+              descriptionButton: t("listings.newCanonical.photoDraft.descriptionButton"),
+              descriptionHeading: t("listings.newCanonical.photoDraft.descriptionHeading"),
+              descriptionUse: t("listings.newCanonical.photoDraft.descriptionUse"),
+            },
           }}
         />
       ),

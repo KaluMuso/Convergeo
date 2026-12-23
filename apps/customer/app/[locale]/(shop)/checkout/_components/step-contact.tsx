@@ -25,9 +25,14 @@ import {
   useSession,
 } from "../../../../../lib/customer-session";
 import {
+  checkoutStepHeadingProps,
+  focusCheckoutStep,
+} from "../../../../../lib/focus-checkout-step";
+import {
   createAccountApiClient,
   patchWhatsappOptInIfTicked,
 } from "../../../account/_components/account-api";
+import { contactFieldMessageFromApiError } from "../_lib/contact-step-errors";
 
 export type ContactStepLabels = {
   title: string;
@@ -57,6 +62,7 @@ export type ContactStepLabels = {
   savePhone: string;
   saveFailed: string;
   phoneTaken: string;
+  phoneMismatch?: string;
   /** Pilot: no SMS code yet, so a contact number for calls only (flag on). */
   needContactPhone?: string;
   contactOnlyNote?: string;
@@ -70,6 +76,10 @@ type StepContactProps = {
   /** `unverifiedPhone` is set only when the buyer gave a contact number for calls. */
   onComplete: (unverifiedPhone?: string) => void;
   showIntro?: boolean;
+  /** After a shell-level contact API failure: show the phone form instead of auto-skip. */
+  forcePhoneEntry?: boolean;
+  initialFieldError?: string | null;
+  initialUnverifiedAllowed?: boolean;
 };
 
 export function ContactStepIntro({
@@ -79,7 +89,7 @@ export function ContactStepIntro({
 }) {
   return (
     <div className="space-y-1">
-      <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
+      <h2 {...checkoutStepHeadingProps()}>{labels.title}</h2>
       <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
     </div>
   );
@@ -138,7 +148,14 @@ export function ContactStepSkeleton({
   );
 }
 
-export function StepContact({ labels, onComplete, showIntro = true }: StepContactProps) {
+export function StepContact({
+  labels,
+  onComplete,
+  showIntro = true,
+  forcePhoneEntry = false,
+  initialFieldError = null,
+  initialUnverifiedAllowed = false,
+}: StepContactProps) {
   const { session, loading: sessionLoading } = useSession();
   const [phase, setPhase] = useState<"phone" | "otp">("phone");
   const [countryCode] = useState(DEFAULT_COUNTRY_CODE);
@@ -154,6 +171,23 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
   const whatsappOptInRef = useRef(false);
   const skippedRef = useRef(false);
   const mountedRef = useRef(false);
+  const phoneFieldRef = useRef<HTMLDivElement>(null);
+  // After a contact error, move focus to the phone field so keyboard and screen-reader users land on it.
+  useEffect(() => {
+    if (errorMessage) {
+      phoneFieldRef.current?.querySelector<HTMLInputElement>('input[type="tel"]')?.focus();
+    }
+  }, [errorMessage, phase, needsPhone]);
+  useEffect(() => {
+    if (forcePhoneEntry) {
+      skippedRef.current = true;
+      setNeedsPhone(true);
+      setUnverifiedAllowed(initialUnverifiedAllowed);
+      if (initialFieldError) {
+        setErrorMessage(initialFieldError);
+      }
+    }
+  }, [forcePhoneEntry, initialFieldError, initialUnverifiedAllowed]);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -200,6 +234,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       body: JSON.stringify(contactPhone ? { phone: contactPhone } : {}),
     });
     await recordWhatsappOptInIfTicked(accessToken);
+    requestAnimationFrame(() => focusCheckoutStep(document.body));
     onComplete(contactPhone);
   };
 
@@ -215,7 +250,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
   );
 
   useEffect(() => {
-    if (sessionLoading || !session?.access_token || skippedRef.current) {
+    if (sessionLoading || !session?.access_token || skippedRef.current || forcePhoneEntry) {
       return;
     }
     skippedRef.current = true;
@@ -227,10 +262,14 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
         setUnverifiedAllowed(error.details.unverified_allowed === true);
         setNeedsPhone(true);
       } else {
-        setErrorMessage(labels.saveFailed);
+        const fieldMessage = contactFieldMessageFromApiError(error, labels);
+        setErrorMessage(fieldMessage ?? labels.saveFailed);
+        if (fieldMessage) {
+          setNeedsPhone(true);
+        }
       }
     });
-  }, [session, sessionLoading, labels.saveFailed, onComplete]);
+  }, [session, sessionLoading, labels, onComplete, forcePhoneEntry]);
 
   if (sessionLoading) {
     if (!showIntro) {
@@ -287,11 +326,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
           onComplete(e164);
         } catch (error: unknown) {
           if (!mountedRef.current) return;
-          setErrorMessage(
-            error instanceof ApiError && error.code === "checkout.phone_invalid"
-              ? labels.invalidPhone
-              : labels.saveFailed,
-          );
+          setErrorMessage(contactFieldMessageFromApiError(error, labels) ?? labels.saveFailed);
         } finally {
           if (mountedRef.current) setLoading(false);
         }
@@ -304,8 +339,9 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
         setPhase("otp");
       } catch (error: unknown) {
         if (!mountedRef.current) return;
-        if (error instanceof ApiError && error.code === "checkout.phone_taken") {
-          setErrorMessage(labels.phoneTaken);
+        const fieldMessage = contactFieldMessageFromApiError(error, labels);
+        if (fieldMessage) {
+          setErrorMessage(fieldMessage);
         } else if (error instanceof ApiError && error.code === "rate_limited") {
           const wait = Number(error.details.retry_after);
           setErrorMessage(
@@ -313,8 +349,6 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
               ? labels.throttled.replace("{seconds}", String(Math.ceil(wait)))
               : labels.sendFailed,
           );
-        } else if (error instanceof ApiError && error.code === "checkout.phone_invalid") {
-          setErrorMessage(labels.invalidPhone);
         } else {
           setErrorMessage(labels.sendFailed);
         }
@@ -368,7 +402,11 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
           setUnverifiedAllowed(error.details.unverified_allowed === true);
           setNeedsPhone(true);
         } else {
-          setErrorMessage(labels.saveFailed);
+          const fieldMessage = contactFieldMessageFromApiError(error, labels);
+          setErrorMessage(fieldMessage ?? labels.saveFailed);
+          if (fieldMessage) {
+            setNeedsPhone(true);
+          }
         }
       } finally {
         if (mountedRef.current) setLoading(false);
@@ -455,7 +493,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
               requiredMarker="*"
               asGroup
             >
-              <div className="flex min-w-0 gap-2">
+              <div ref={phoneFieldRef} className="flex min-w-0 gap-2">
                 <div className="w-24 shrink-0">
                   <Input
                     size="lg"
@@ -478,6 +516,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
                   error={Boolean(errorMessage)}
                   onChange={(event) => {
                     setNationalNumber(normalizeNationalNumber(event.target.value));
+                    setErrorMessage(null);
                   }}
                 />
               </div>
@@ -499,9 +538,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
 
     return (
       <div className="space-y-2">
-        {showIntro ? (
-          <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
-        ) : null}
+        {showIntro ? <h2 {...checkoutStepHeadingProps()}>{labels.title}</h2> : null}
         <p className="font-body text-sm text-text-2">{labels.skippedLoggedIn}</p>
         {errorMessage ? (
           <div className="space-y-3">
@@ -546,12 +583,8 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
         options: { shouldCreateUser: true },
       });
       if (error) {
-        const parsed = parseAuthError(error);
-        if (parsed.code === "throttled" && parsed.retryAfterSeconds) {
-          setErrorMessage(labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds)));
-        } else {
-          setErrorMessage(labels.sendFailed);
-        }
+        // The phone code limit sends no retry-after, so do not invent a wait; sendFailed says what to do.
+        setErrorMessage(labels.sendFailed);
         return;
       }
       setPhone(e164);
@@ -625,12 +658,17 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       if (!mountedRef.current) return;
       if (!readySession?.access_token) throw new Error("auth.session_required");
       await completeContactStep(readySession.access_token, phone);
-    } catch {
+    } catch (error: unknown) {
       // Before acceptance this retries verification; after acceptance it
       // retries only merge/contact with the saved session token.
       verifyingRef.current = false;
       setLoading(false);
-      setErrorMessage(labels.generic);
+      const fieldMessage = contactFieldMessageFromApiError(error, labels);
+      if (fieldMessage) {
+        setPhase("phone");
+        setCode("");
+      }
+      setErrorMessage(fieldMessage ?? labels.generic);
     }
   };
 
@@ -656,7 +694,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
             asGroup
           >
             {/* Size the prefix via a wrapper: field styles' `w-full` beats `w-24`. */}
-            <div className="flex min-w-0 gap-2">
+            <div ref={phoneFieldRef} className="flex min-w-0 gap-2">
               <div className="w-24 shrink-0">
                 <Input
                   size="lg"
@@ -679,6 +717,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
                 error={Boolean(errorMessage)}
                 onChange={(event) => {
                   setNationalNumber(normalizeNationalNumber(event.target.value));
+                  setErrorMessage(null);
                 }}
               />
             </div>

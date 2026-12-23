@@ -2,7 +2,16 @@
   "index": {
     "title": "店铺",
     "subtitle": "发现赞比亚各地的卖家与商家",
-    "results": "{count, plural, one {# 家商家} other {# 家商家}}",
+    "results": "{count, plural, one {# 家店铺} other {# 家店铺}}",
+    "viewShop": "查看店铺",
+    "pilotBanner": "Mobile Money · 卢萨卡配送",
+    "pilotBannerNoCap": "Mobile Money · 卢萨卡配送",
+    "recruit": {
+      "title": "在 Convergeo 上销售",
+      "body": "无月费。通过 Mobile Money 结账，触达赞比亚各地的买家。",
+      "payout": "余额达到 {threshold} 后，24 小时内付款。",
+      "payoutNoThreshold": "符合打款条件后，24 小时内付款。"
+    },
     "searchPlaceholder": "搜索商家",
     "searchLabel": "搜索目录",
     "viewProfile": "查看店铺",
@@ -18,7 +27,6 @@
     "allLocations": "全部位置",
     "preferred": "优选店铺",
     "verified": "已验证",
-    "apply": "应用筛选",
     "clear": "清除筛选",
     "facetCount": "{label} ({count})",
     "categories": {
@@ -33,6 +41,9 @@
     "reviews": "评价",
     "rating": "{rating, number, ::.1} ({count})",
     "noReviews": "暂无评价",
+    "newShop": "新店铺",
+    "foundingShop": "创始店铺",
+    "nearLandmark": "卢萨卡 · {landmark} 附近",
     "verifiedSince": "自 {year} 年起已验证",
     "preferredBadge": "优选",
     "verifiedBadge": "已验证",
@@ -79,6 +90,7 @@
     "statRating": "评分",
     "statReviews": "评价",
     "statListings": "商品",
+    "statListingsCount": "{count, plural, other {# 件商品}}",
     "statOrders": "订单",
     "offeringsAria": "此店出售的商品",
     "tabProducts": "商品",
@@ -138,7 +150,8 @@
     "branchMap": "地图",
     "branchVisit": "访问 {name}",
     "branchKmAway": "距离 {km} 公里",
-    "branchMetresAway": "距离 {m} 米"
+    "branchMetresAway": "距离 {m} 米",
+    "whatsappPrefill": "您好，我在 Convergeo 上看到了您"
   },
   "listings": {
     "vendor": "卖家：{vendor}",
@@ -159,5 +172,15 @@
     "kindProduct": "商品",
     "kindService": "服务",
     "kindEvent": "活动"
+  },
+  "indexUnavailable": {
+    "title": "无法加载商家列表",
+    "body": "请检查网络连接后重试。",
+    "retry": "重试"
+  },
+  "pagination": {
+    "previous": "上一页",
+    "next": "下一页",
+    "page": "第 {page} 页，共 {total} 页"
   }
 }

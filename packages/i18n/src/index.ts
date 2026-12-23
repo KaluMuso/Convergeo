@@ -1,6 +1,7 @@
 export {
   formatDate,
   formatK,
+  formatLusakaDate,
   formatLusakaDateTime,
   formatLusakaDateTimeFromIso,
   formatNumber,
@@ -8,7 +9,15 @@ export {
 } from "./format";
 export { flattenMessages, loadRawNamespace, localeNamespaceKeys } from "./catalog";
 export { deepMergeMessages } from "./deep-merge";
-export { DEFAULT_LOCALE, LOCALES, PUBLIC_LOCALES, type Locale, type PublicLocale } from "./locales";
+export {
+  DEFAULT_LOCALE,
+  FLAGGED_LOCALES,
+  getPickerLocales,
+  LOCALES,
+  PUBLIC_LOCALES,
+  type Locale,
+  type PublicLocale,
+} from "./locales";
 export {
   extractIcuPlaceholders,
   isUnexpectedEnglishFallback,
@@ -26,8 +35,16 @@ export {
   type SeoIndexableLocale,
 } from "./seo-publication";
 export {
+  ENGLISH_PLACEHOLDER_PREFIX,
+  isEnglishPlaceholder,
+  stripEnglishPlaceholderPrefix,
+  stripEnglishPlaceholdersInTree,
+  type EnglishPlaceholderSidecar,
+} from "./english-placeholder";
+export {
   default as requestConfig,
   clearMessageCache,
+  getEnglishPlaceholderSidecar,
   getLoadedNamespaceKeys,
   loadMessages,
   loadNamespace,

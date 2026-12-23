@@ -56,10 +56,10 @@ const labels: PreferencesFormLabels = {
   notificationsTitle: "Notifications",
   whatsapp: "WhatsApp",
   whatsappHelp: "Order updates",
-  sms: "SMS",
-  smsHelp: "SMS help",
   email: "Email",
   emailHelp: "Email help",
+  offers: "Send me offers",
+  offersHelp: "Offers help",
   save: "Save",
   saving: "Saving",
   saved: "Saved",
@@ -91,6 +91,17 @@ describe("PreferencesForm", () => {
     expect(screen.getByRole("switch", { name: /WhatsApp/ })).not.toBeChecked();
   });
 
+  it("offers WhatsApp, email and offers, and no SMS switch", () => {
+    renderForm({ whatsapp: true, sms: true, email: true });
+
+    const names = screen.getAllByRole("switch").map((el) => el.getAttribute("id"));
+    expect(names.filter((id) => id?.startsWith("pref-"))).toEqual([
+      "pref-whatsapp",
+      "pref-email",
+      "pref-offers",
+    ]);
+  });
+
   it("sends whatsapp true when the buyer turns the toggle on and saves", async () => {
     patchPreferences.mockResolvedValue({
       notif_prefs: { whatsapp: true, sms: true, email: true },
@@ -111,5 +122,32 @@ describe("PreferencesForm", () => {
       }),
     );
     await waitFor(() => expect(screen.getByRole("switch", { name: /WhatsApp/ })).toBeChecked());
+  });
+
+  it("shows Send me offers off when the API has no choice stored", () => {
+    renderForm({ whatsapp: true, sms: true, email: true });
+
+    expect(screen.getByRole("switch", { name: /Send me offers/ })).not.toBeChecked();
+  });
+
+  it("sends marketing_email true only after the buyer switches offers on", async () => {
+    patchPreferences.mockResolvedValue({
+      notif_prefs: { whatsapp: true, sms: true, email: true, marketing_email: true },
+      onboarding: { interests: [], completed_at: null },
+    });
+    const user = userEvent.setup();
+    renderForm({ whatsapp: true, sms: true, email: true });
+
+    await user.click(screen.getByRole("switch", { name: /Send me offers/ }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(patchPreferences).toHaveBeenCalledWith({
+        whatsapp: true,
+        sms: true,
+        email: true,
+        marketing_email: true,
+      }),
+    );
   });
 });

@@ -2,11 +2,14 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { ApiError, createApiClient } from "@vergeo/config";
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDate } from "@vergeo/i18n";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getApiBaseUrl } from "../../../lib/api-base-url";
+import { VendorEmptyState, VendorErrorState } from "../_components/async-state";
+import { useBusinessType } from "../_components/business-type-context";
 import { VendorPage } from "../_components/vendor-page";
 import { ListSkeleton } from "../_components/vendor-skeletons";
 import { formatOrderCode } from "../_lib/order-code";
@@ -27,6 +30,13 @@ type RfqThread = {
   quoted_at: string | null;
   last_message_at: string | null;
   created_at: string;
+  package_id?: string | null;
+  package_snapshot?: {
+    package_id: string;
+    name: string;
+    price_ngwee: number | null;
+    attributes?: Record<string, unknown>;
+  } | null;
 };
 
 type QuoteDraft = {
@@ -94,10 +104,14 @@ export default function VendorRfqPage({ params }: PageProps) {
   const [locale, setLocale] = useState("en");
   const t = useTranslations("vendor.rfq");
   const tR = useTranslations("vendor.requests.rfq");
+  const tEmpty = useTranslations("vendor.boards.states.rfq");
+  const businessType = useBusinessType();
+  const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
   const [threads, setThreads] = useState<RfqThread[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, QuoteDraft>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
@@ -154,14 +168,15 @@ export default function VendorRfqPage({ params }: PageProps) {
     try {
       const response = await rfqClient.listThreads();
       setThreads(response.items);
-      setError(null);
+      setLoadFailed(false);
       await loadSubjectTitles(response.items);
     } catch {
-      setError(t("loadFailed"));
+      setThreads([]);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [loadSubjectTitles, rfqClient, t]);
+  }, [loadSubjectTitles, rfqClient]);
 
   useEffect(() => {
     if (!sessionLoading && session?.access_token) {
@@ -244,7 +259,7 @@ export default function VendorRfqPage({ params }: PageProps) {
       await rfqClient.reject(threadId);
       await loadThreads();
     } catch {
-      setError(t("rejectFailed"));
+      setActionError(t("rejectFailed"));
     } finally {
       setSubmittingId(null);
     }
@@ -258,6 +273,32 @@ export default function VendorRfqPage({ params }: PageProps) {
     );
   }
 
+  if (loadFailed) {
+    return (
+      <VendorPage width="full">
+        <VendorErrorState
+          title={tEmpty("errorTitle")}
+          body={tEmpty("errorBody")}
+          retryLabel={tCommon("common.retry")}
+          onRetry={() => {
+            setLoading(true);
+            void loadThreads();
+          }}
+          data-testid="rfq-error-state"
+        />
+      </VendorPage>
+    );
+  }
+
+  const addServiceCta = (
+    <Link
+      href={`/${locale}/services/new`}
+      className="press-scale inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] sm:w-auto"
+    >
+      {tEmpty("emptyCta")}
+    </Link>
+  );
+
   return (
     <VendorPage width="full">
       <header className="flex flex-col gap-1">
@@ -265,10 +306,16 @@ export default function VendorRfqPage({ params }: PageProps) {
         <p className="text-sm text-text-2">{t("intro")}</p>
       </header>
 
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {actionError ? <p className="text-sm text-danger">{actionError}</p> : null}
 
       {threads.length === 0 ? (
-        <p className="text-sm text-text-2">{t("empty")}</p>
+        <VendorEmptyState
+          illustration="no-results"
+          title={businessType ? t(`emptyByType.${businessType}.title`) : tEmpty("emptyTitle")}
+          body={businessType ? t(`emptyByType.${businessType}.body`) : tEmpty("emptyBody")}
+          action={addServiceCta}
+          data-testid="rfq-empty-state"
+        />
       ) : (
         <ul className="flex flex-col gap-4">
           {threads.map((thread) => {
@@ -285,11 +332,23 @@ export default function VendorRfqPage({ params }: PageProps) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge variant="public" label={rfqStatusLabel(thread.status, t, tR)} />
                   <time className="text-sm text-text-3" dateTime={thread.created_at}>
-                    {new Date(thread.created_at).toLocaleDateString(locale)}
+                    {formatLusakaDate(new Date(thread.created_at), locale)}
                   </time>
                 </div>
                 {subject ? (
                   <p className="mt-2 text-sm font-medium text-display-ink">{subject}</p>
+                ) : null}
+                {thread.package_snapshot?.name ? (
+                  <p className="mt-1 text-sm text-text-2">
+                    {tR("packageLabel", { name: thread.package_snapshot.name })}
+                  </p>
+                ) : null}
+                {typeof thread.package_snapshot?.attributes?.duration_min === "number" ? (
+                  <p className="mt-1 text-sm text-text-2">
+                    {tR("packageDuration", {
+                      minutes: thread.package_snapshot.attributes.duration_min,
+                    })}
+                  </p>
                 ) : null}
                 <p className="mt-1 text-sm text-text-2">
                   {tR("buyerRef", { ref: formatOrderCode(thread.customer_id) })}
@@ -297,7 +356,7 @@ export default function VendorRfqPage({ params }: PageProps) {
                 {thread.quote_valid_until ? (
                   <p className="mt-1 text-sm text-text-2">
                     {tR("validUntil", {
-                      date: new Date(thread.quote_valid_until).toLocaleDateString(locale),
+                      date: formatLusakaDate(new Date(thread.quote_valid_until), locale),
                     })}
                   </p>
                 ) : null}
