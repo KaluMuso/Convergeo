@@ -2,6 +2,12 @@
   "checkout.title": "Checkout",
   "checkout.itemCount": "{count, plural, one {# item} other {# items}}",
   "checkout.total": "Total: {amount}",
+  "guestGate": {
+    "title": "Sign in to check out",
+    "body": "Your items are saved in your cart. Sign in and you will come straight back to checkout.",
+    "signIn": "Sign in",
+    "createAccount": "Create an account"
+  },
   "cart": {
     "title": "Your cart",
     "loading": "Loading your cart…",

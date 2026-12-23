@@ -2,6 +2,12 @@
   "checkout.title": "Paiement",
   "checkout.itemCount": "{count, plural, one {# article} other {# articles}}",
   "checkout.total": "Total : {amount}",
+  "guestGate": {
+    "title": "Connectez-vous pour payer",
+    "body": "Vos articles sont enregistrés dans votre panier. Connectez-vous et vous reviendrez directement au paiement.",
+    "signIn": "Se connecter",
+    "createAccount": "Créer un compte"
+  },
   "cart": {
     "title": "Votre panier",
     "emptyTitle": "Votre panier est vide",
