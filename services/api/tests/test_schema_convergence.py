@@ -242,6 +242,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     # WhatsApp sign-in code send limit (additive, documented down).
     "20261221220000",
     "20261222161000",
+    "20261222170000",
     "20261222172000",
 ]
 
@@ -286,7 +287,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     # Bind the expected repair union to actual canonical SQL files.
     sql_files = sorted((REPO_ROOT / "supabase/migrations").glob("*.sql"))
     actual_versions = [path.name.split("_", 1)[0] for path in sql_files]
-    assert len(sql_files) == len(migrations) == 240
+    assert len(sql_files) == len(migrations) == 241
     assert [migration.version for migration in migrations] == actual_versions
     repairs = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
     # Reviewed #762 variants and #759-into-#718 money reconciliation replay after repairs,
@@ -379,11 +380,12 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     wholesale_buyer = ["20261220120000"]
     whatsapp_otp_send_limit = ["20261221220000"]
     wa_safeguards = ["20261222161000"]
-    private_artifacts_bucket = ["20261222172000"]
+    whatsapp_inbound = ["20261222170000"]
+    private_artifacts = ["20261222172000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
-    assert actual_versions[-101:] == (
+    assert actual_versions[-102:] == (
         repairs
         + post_repair
         + queued_features
@@ -456,7 +458,8 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + wholesale_buyer
         + whatsapp_otp_send_limit
         + wa_safeguards
-        + private_artifacts_bucket
+        + whatsapp_inbound
+        + private_artifacts
     )
     assert all(path.stat().st_size > 0 for path in sql_files)
 

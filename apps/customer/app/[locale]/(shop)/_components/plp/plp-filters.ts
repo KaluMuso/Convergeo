@@ -7,6 +7,8 @@ export type PlpFilterState = {
   radiusKm?: string;
   lat?: string;
   lng?: string;
+  installationAvailable?: string[];
+  brand?: string[];
 };
 
 export type AppliedFilterChip =
@@ -14,7 +16,9 @@ export type AppliedFilterChip =
   | { id: string; kind: "condition"; value: string }
   | { id: string; kind: "availability"; value: string }
   | { id: string; kind: "rating"; value: string }
-  | { id: string; kind: "location"; radiusKm?: string };
+  | { id: string; kind: "location"; radiusKm?: string }
+  | { id: string; kind: "installation"; value: string }
+  | { id: string; kind: "brand"; value: string };
 
 export function hasActivePlpFilters(state: PlpFilterState): boolean {
   return buildAppliedFilterChips(state).length > 0;
@@ -64,6 +68,14 @@ export function buildAppliedFilterChips(state: PlpFilterState): AppliedFilterChi
     });
   }
 
+  for (const value of state.installationAvailable ?? []) {
+    chips.push({ id: `installation:${value}`, kind: "installation", value });
+  }
+
+  for (const value of state.brand ?? []) {
+    chips.push({ id: `brand:${value}`, kind: "brand", value });
+  }
+
   return chips;
 }
 
@@ -93,6 +105,12 @@ export function encodePlpFilters(state: PlpFilterState): URLSearchParams {
   if (state.radiusKm) {
     params.set("radius_km", state.radiusKm);
   }
+  if ((state.installationAvailable?.length ?? 0) > 0) {
+    params.set("installation_available", state.installationAvailable!.join(","));
+  }
+  if ((state.brand?.length ?? 0) > 0) {
+    params.set("brand", state.brand!.join(","));
+  }
   return params;
 }
 
@@ -113,5 +131,7 @@ export function decodePlpFilters(params: URLSearchParams): PlpFilterState {
     lat: params.get("lat") ?? undefined,
     lng: params.get("lng") ?? undefined,
     radiusKm: params.get("radius_km") ?? undefined,
+    installationAvailable: split("installation_available"),
+    brand: split("brand"),
   };
 }

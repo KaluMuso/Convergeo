@@ -323,5 +323,18 @@
       "extras_requested": "Un vendeur a demandé une option : {name}.",
       "kyc_submitted": "Nouvelle demande KYC en attente d'examen."
     }
+  },
+  "inbound": {
+    "orderStatus": {
+      "placed": "La commande {ref} est passée et attend l'acceptation de la boutique.",
+      "confirmed": "La commande {ref} a été acceptée par la boutique et est en préparation.",
+      "processing": "La commande {ref} est en préparation.",
+      "ready": "La commande {ref} est prête pour le retrait ou le coursier.",
+      "shipped": "La commande {ref} est en cours de livraison.",
+      "delivered": "La commande {ref} a été livrée. Merci d'avoir acheté sur Convergeo.",
+      "completed": "La commande {ref} est terminée. Merci d'avoir acheté sur Convergeo.",
+      "cancelled": "La commande {ref} a été annulée. Si vous avez payé, le remboursement suit la procédure habituelle."
+    },
+    "noOrders": "Nous n'avons trouvé aucune commande récente pour ce numéro. Notre équipe vous répondra bientôt ici."
   }
 }

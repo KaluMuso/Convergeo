@@ -30,6 +30,7 @@ from app.services.ask.quota import clear_active_reservations_for_tests
 from app.services.ask.retrieve import RetrievedDoc
 from app.services.ask.sanitize import is_allowed_url, sanitize_doc_text, strip_foreign_urls
 from app.services.ask.spend import clear_spend_config_cache, current_month_key
+from app.services.payments import door as door_payments
 from tests.test_ask_quota import FakeSupabaseClient as QuotaFakeClient
 
 LISTING_A = "00000000-0000-4000-8000-0000000000a1"
@@ -39,6 +40,12 @@ PRODUCT_NO_SLUG = "00000000-0000-4000-8000-0000000000b1"
 EVENT_A = "00000000-0000-4000-8000-0000000000e1"
 USER_ID = "00000000-0000-4000-8000-00000000c001"
 OTHER_USER = "00000000-0000-4000-8000-00000000c002"
+
+
+@pytest.fixture(autouse=True)
+def _pay_at_door_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Legacy FAQ tests assume the flag is ON; the OFF cases below override it."""
+    monkeypatch.setattr(door_payments, "is_pay_at_door_enabled", lambda: True)
 
 
 def _doc(
@@ -168,6 +175,28 @@ def test_faq_matching_returns_i18n_keys() -> None:
     assert refs[0].question_key == "ai.faq.cod.q"
     assert refs[0].answer_key == "ai.faq.cod.a"
     assert match_faq("itel a70") == []
+
+
+def test_cod_faq_present_when_pay_at_door_on() -> None:
+    assert match_faq("Do you offer cash on delivery?")[0].id == "cod"
+    assert classify("How does cash on delivery work?").intent is Intent.FAQ
+
+
+def test_cod_faq_hidden_when_pay_at_door_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(door_payments, "is_pay_at_door_enabled", lambda: False)
+    assert "cod" not in [ref.id for ref in match_faq("Do you offer cash on delivery?")]
+    assert match_faq("can I pay in cash, cod?") == []
+    assert all(ref.id != "cod" for ref in classify("How does cash on delivery work?").faq)
+    # Other FAQs are untouched while the flag is off.
+    assert [ref.id for ref in match_faq("what payment methods do you accept")] == ["payment"]
+
+
+def test_cod_faq_hidden_when_flag_read_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _boom() -> bool:
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(door_payments, "is_pay_at_door_enabled", _boom)
+    assert "cod" not in [ref.id for ref in match_faq("Do you offer cash on delivery?")]
 
 
 # ---------------------------------------------------------------------------

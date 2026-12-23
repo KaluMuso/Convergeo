@@ -41,6 +41,7 @@ import { isBoundByDispatchCutoff } from "../_lib/order-guidance";
 import { ordersForDoThisNow } from "../_lib/queue-display-model";
 import { useDashboardRefresh } from "../_lib/use-dashboard-refresh";
 
+import { FirstWeekChecklist } from "./first-week-checklist";
 import { VendorHomeModules } from "./home-modules/vendor-home-modules";
 import { OrderCard } from "./order-card";
 import { useDispatchCutoff } from "./order-guidance";
@@ -435,6 +436,10 @@ export function VendorHomeView({
         idVerified={kycApproved}
         payoutSet={payoutMissing === null ? null : !payoutMissing}
       />
+
+      {businessTypeVariant ? (
+        <FirstWeekChecklist locale={locale} type={businessTypeVariant} />
+      ) : null}
 
       <VendorGrid cols="stats">
         <StatCard

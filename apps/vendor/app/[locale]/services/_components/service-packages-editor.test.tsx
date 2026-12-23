@@ -70,6 +70,32 @@ describe("validateDraft", () => {
     expect(tricky.ok && tricky.payload.price_ngwee).toBe(29);
   });
 
+  it("builds appointment attributes for beauty packages", () => {
+    const verdict = validateDraft(
+      {
+        ...emptyDraft(),
+        name: "Braids",
+        price: "250",
+        durationMin: "45",
+        menuGroup: "Hair",
+        priceIsFrom: true,
+        homeVisit: false,
+      },
+      { category: "beauty" },
+    );
+    expect(verdict.ok).toBe(true);
+    if (verdict.ok) {
+      expect(verdict.payload.attributes).toEqual({
+        duration_min: 45,
+        group: "Hair",
+        price_is_from: true,
+        home_visit: false,
+      });
+      expect(verdict.payload.revisions).toBeNull();
+      expect(verdict.payload.delivery_days).toBe(1);
+    }
+  });
+
   it("sends null price for a request-a-quote package and null revisions when n/a", () => {
     const verdict = validateDraft({
       ...emptyDraft(),
@@ -150,7 +176,7 @@ describe("ServicePackagesEditor", () => {
   });
 
   it("loads existing packages as editable cards", async () => {
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     expect(await screen.findByTestId("package-name-p1")).toHaveValue("Logo only");
     expect(screen.getByTestId("packages-count")).toHaveTextContent("count");
     expect(screen.getByTestId("package-add")).toBeEnabled();
@@ -158,7 +184,7 @@ describe("ServicePackagesEditor", () => {
 
   it("adds a package with integer ngwee through create", async () => {
     const user = userEvent.setup();
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     await user.click(await screen.findByTestId("package-add"));
     await user.type(screen.getByTestId("package-name-new-1"), "Logo + cards");
     await user.type(screen.getByTestId("package-price-new-1"), "1500.50");
@@ -177,7 +203,7 @@ describe("ServicePackagesEditor", () => {
 
   it("saving a second time updates the same package instead of creating another", async () => {
     const user = userEvent.setup();
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     await user.click(await screen.findByTestId("package-add"));
     await user.type(screen.getByTestId("package-name-new-1"), "Extra");
     await user.type(screen.getByTestId("package-price-new-1"), "10");
@@ -190,7 +216,7 @@ describe("ServicePackagesEditor", () => {
 
   it("blocks an invalid save client-side", async () => {
     const user = userEvent.setup();
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     await user.click(await screen.findByTestId("package-add"));
     await user.click(screen.getByTestId("package-save-new-1"));
     expect(create).not.toHaveBeenCalled();
@@ -199,7 +225,7 @@ describe("ServicePackagesEditor", () => {
 
   it("edits an existing package through update", async () => {
     const user = userEvent.setup();
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     await user.clear(await screen.findByTestId("package-name-p1"));
     await user.type(screen.getByTestId("package-name-p1"), "Logo only v2");
     await user.click(screen.getByTestId("package-save-p1"));
@@ -213,7 +239,7 @@ describe("ServicePackagesEditor", () => {
 
   it("removes a saved package through the API and drops the card", async () => {
     const user = userEvent.setup();
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     await user.click(await screen.findByTestId("package-archive-p1"));
     await waitFor(() => expect(remove).toHaveBeenCalledWith("s1", "p1"));
     await waitFor(() => expect(screen.queryByTestId("package-panel-p1")).not.toBeInTheDocument());
@@ -221,7 +247,7 @@ describe("ServicePackagesEditor", () => {
 
   it("discards an unsaved new package without calling the API", async () => {
     const user = userEvent.setup();
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     await user.click(await screen.findByTestId("package-add"));
     await user.click(screen.getByTestId("package-archive-new-1"));
     expect(remove).not.toHaveBeenCalled();
@@ -234,7 +260,7 @@ describe("ServicePackagesEditor", () => {
       items: [pkg(1), pkg(2), pkg(3)],
     });
     const user = userEvent.setup();
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     await screen.findByTestId("package-panel-p1");
     expect(screen.getByTestId("package-up-p1")).toBeDisabled();
     expect(screen.getByTestId("package-down-p3")).toBeDisabled();
@@ -251,7 +277,7 @@ describe("ServicePackagesEditor", () => {
     list.mockResolvedValue({ service_id: "s1", items: [pkg(1), pkg(2)] });
     reorder.mockRejectedValue(new Error("boom"));
     const user = userEvent.setup();
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     await user.click(await screen.findByTestId("package-down-p1"));
     expect(await screen.findByTestId("packages-list-message")).toHaveTextContent(
       "errors.reorderFailed",
@@ -267,7 +293,7 @@ describe("ServicePackagesEditor", () => {
       service_id: "s1",
       items: Array.from({ length: MAX_PACKAGES }, (_, i) => pkg(i + 1)),
     });
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     expect(await screen.findByTestId("packages-limit-reached")).toBeInTheDocument();
     expect(screen.getByTestId("packages-count")).toHaveTextContent("count");
     expect(screen.getByTestId("package-add")).toBeDisabled();
@@ -278,7 +304,7 @@ describe("ServicePackagesEditor", () => {
       service_id: "s1",
       items: Array.from({ length: MAX_PACKAGES - 1 }, (_, i) => pkg(i + 1)),
     });
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     await screen.findByTestId("packages-count");
     expect(screen.queryByTestId("packages-limit-reached")).not.toBeInTheDocument();
     expect(screen.getByTestId("package-add")).toBeEnabled();
@@ -288,7 +314,7 @@ describe("ServicePackagesEditor", () => {
     const { ApiError } = await import("@vergeo/config");
     create.mockRejectedValue(new ApiError("package_limit_reached", "x", { status: 409 }));
     const user = userEvent.setup();
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     await user.click(await screen.findByTestId("package-add"));
     await user.type(screen.getByTestId("package-name-new-1"), "One more");
     await user.type(screen.getByTestId("package-price-new-1"), "10");
@@ -304,7 +330,7 @@ describe("ServicePackagesEditor", () => {
       items: [pkg(1), pkg(2, { status: "archived", tier: "premium" })],
     });
     const user = userEvent.setup();
-    render(<ServicePackagesEditor serviceId="s1" />);
+    render(<ServicePackagesEditor serviceId="s1" category="home-services" />);
     await user.click(await screen.findByTestId("package-offer-p2"));
     expect(await screen.findByTestId("package-name-p2")).toHaveValue("Package 2");
   });

@@ -133,6 +133,27 @@ describe("ServicePackages", () => {
     });
   });
 
+  it("shows appointment duration instead of delivery days when present", () => {
+    const beauty: ServicePackage = {
+      ...BASIC,
+      id: "pkg-hair",
+      name: "Wash & blowdry",
+      attributes: { duration_min: 45 },
+    };
+    render(
+      <ServicePackages
+        locale="en"
+        serviceId="svc-1"
+        vendorName="Salon"
+        packages={[beauty]}
+        t={t}
+        quoteLabels={quoteLabels}
+      />,
+    );
+    expect(screen.getByText("45 min")).toBeInTheDocument();
+    expect(screen.queryByText(/Delivered in/)).not.toBeInTheDocument();
+  });
+
   it("renders nothing without packages", () => {
     const { container } = render(
       <ServicePackages
