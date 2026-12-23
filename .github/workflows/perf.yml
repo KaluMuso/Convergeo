@@ -8,10 +8,11 @@ on:
     branches:
       - master
 
-# Supersede a pull request's older run when it is pushed again; master pushes get a
-# run-unique group so they are never cancelled.
+# Supersede a pull request's older run when it is pushed again. Master pushes share one
+# group and are not cancelled while running: only the running run and the newest queued
+# one survive, so a superseded master commit gets no performance result of its own.
 concurrency:
-  group: perf-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: perf-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
