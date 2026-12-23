@@ -1,14 +1,16 @@
 import Link from "next/link";
 
 import {
-  BOOK_A_VISIT_PHONE_DISPLAY,
-  BOOK_A_VISIT_PHONE_TEL,
-} from "../../../../../lib/book-a-visit";
-import { getSupportEmail } from "../../contact/_components/config";
+  buildWhatsappLink,
+  getSupportEmail,
+  getSupportPhoneDisplay,
+  getSupportPhoneTelHref,
+} from "../../contact/_components/config";
+import { SupportChannelLinks } from "../../contact/_components/support-channel-links";
 
 type BookAVisitLabels = {
-  /** Main button: calls the pilot support line. */
   cta: string;
+  whatsappCta: string;
   email: { label: string; hint: string };
 };
 
@@ -21,16 +23,20 @@ const SECONDARY_CLASS =
 
 export function BookAVisitContact({ labels }: BookAVisitContactProps) {
   const email = getSupportEmail();
+  const whatsappHref = buildWhatsappLink();
+  const phoneDisplay = getSupportPhoneDisplay();
 
   return (
     <div className="space-y-3" data-testid="book-a-visit-methods">
-      <a
-        className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-primary px-5 text-body font-semibold text-surface focus-visible:shadow-focusRing focus-visible:outline-none"
-        data-testid="book-a-visit-phone"
-        href={BOOK_A_VISIT_PHONE_TEL}
-      >
-        {labels.cta} · {BOOK_A_VISIT_PHONE_DISPLAY}
-      </a>
+      <SupportChannelLinks
+        phoneHref={getSupportPhoneTelHref()}
+        phoneLabel={phoneDisplay ? `${labels.cta} · ${phoneDisplay}` : null}
+        whatsappHref={whatsappHref}
+        whatsappLabel={labels.whatsappCta}
+        phoneVariant="primary"
+        whatsappVariant="secondary"
+        testIdPrefix="book-a-visit"
+      />
       <Link className={SECONDARY_CLASS} data-testid="book-a-visit-email" href={`mailto:${email}`}>
         <span className="font-medium text-primary underline-offset-2 hover:underline">
           {labels.email.label}

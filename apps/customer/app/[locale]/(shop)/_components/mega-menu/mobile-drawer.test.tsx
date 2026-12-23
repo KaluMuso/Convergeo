@@ -133,7 +133,7 @@ describe("MobileDrawer", () => {
     );
     expect(within(drill).getByRole("link", { name: "Phones" })).toHaveAttribute(
       "href",
-      "/en/c/dept-1-phones",
+      "/en/c/dept-1/dept-1-phones",
     );
     const back = within(drill).getByRole("button", { name: "Main menu" });
     expect(back).toHaveFocus();

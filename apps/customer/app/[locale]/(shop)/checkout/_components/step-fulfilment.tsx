@@ -147,6 +147,8 @@ export type FulfilmentStepLabels = {
   outsideZone: string;
   /** Shown when the seller does not offer a hand-over route for an item. */
   notOffered?: string;
+  /** Shown beside a disabled “I will collect it” choice. */
+  pickupUnavailable?: string;
   mixedHint: string;
   continue: string;
   subtotal: string;
@@ -393,6 +395,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       pickupClosed: messages.fulfilment.pickupClosed,
       outsideZone: messages.fulfilment.outsideZone,
       notOffered: messages.fulfilment.notOffered,
+      pickupUnavailable: messages.fulfilment.pickupUnavailable,
       mixedHint: messages.fulfilment.mixedHint,
       continue: messages.fulfilment.continue,
       subtotal: messages.fulfilment.subtotal,

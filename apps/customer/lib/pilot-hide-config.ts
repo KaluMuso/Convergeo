@@ -23,6 +23,17 @@ export const DEFAULT_PILOT_HIDE_CONFIG: PilotHideConfig = {
   askVergeo: true,
 };
 
+/**
+ * Used when the config endpoint is configured but unreachable or errors. Everything stays
+ * fail-open except Ask: its tab/FAB would otherwise show (layout render) while /ask itself
+ * 404s (a later render that did get the real ``ask_vergeo: false``). Hiding Ask on a failed
+ * read can never produce a dead link.
+ */
+export const FAILED_FETCH_PILOT_HIDE_CONFIG: PilotHideConfig = {
+  ...DEFAULT_PILOT_HIDE_CONFIG,
+  askVergeo: false,
+};
+
 export function parsePilotHideConfig(payload: unknown): PilotHideConfig {
   if (typeof payload !== "object" || payload === null) {
     return DEFAULT_PILOT_HIDE_CONFIG;
@@ -55,10 +66,10 @@ export const fetchPilotHideConfig = cache(async (): Promise<PilotHideConfig> => 
       signal: AbortSignal.timeout(1_500),
     });
     if (!response.ok) {
-      return DEFAULT_PILOT_HIDE_CONFIG;
+      return FAILED_FETCH_PILOT_HIDE_CONFIG;
     }
     return parsePilotHideConfig(await response.json());
   } catch {
-    return DEFAULT_PILOT_HIDE_CONFIG;
+    return FAILED_FETCH_PILOT_HIDE_CONFIG;
   }
 });

@@ -8,12 +8,38 @@
 @source "../../../packages/ui/src/app-header.tsx";
 @source "../../../packages/ui/src/merch/hero-carousel.tsx";
 @source "../../../packages/ui/src/select.tsx";
+@source "../../../packages/ui/src/switch.tsx";
 @source "../../../packages/ui/src/product-card.tsx";
 
+/* Clip sideways overflow without making html/body a scroll container. `overflow-x: hidden` on
+   both turned body into a scroll container that never scrolls, so `position: sticky` bars
+   (shop header, PDP nav, cart/checkout bars) never stuck (#1934). `clip` keeps the 360px
+   no-horizontal-scroll guarantee. Browsers without `clip` keep the old behaviour on html only,
+   which propagates to the viewport and leaves sticky working. */
 html,
 body {
   max-width: 100vw;
-  overflow-x: hidden;
+  overflow-x: clip;
+}
+
+@supports not (overflow: clip) {
+  html {
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: visible;
+  }
+}
+
+/* Checkout's sticky action bar: the shop header stays in the flow there so it cannot crowd the
+   form when the keyboard is open. */
+body:has([data-checkout-sticky]) .v-shop-header {
+  position: static;
+}
+
+html:has([data-checkout-sticky]) {
+  scroll-padding-bottom: 7rem;
 }
 
 /* Home hero band: true edge-to-edge (breaks out of the padded, max-width <main>), flush
@@ -138,6 +164,46 @@ body {
   transition: border-color var(--dur) var(--ease-std);
 }
 
+/* ── On-screen keyboard (phones) ─────────────────────────────────────────────
+   While a text field has focus the keyboard already fills the lower half of the
+   screen: park the fixed bottom bar, round buttons and install prompt so they
+   never sit on top of the field or its submit button. Pure CSS, no JS. Fields
+   also keep clear of the bottom edge when the browser scrolls them into view. */
+@media (max-width: 63.99rem) {
+  :is(
+    input:not(
+      [type="checkbox"],
+      [type="radio"],
+      [type="button"],
+      [type="submit"],
+      [type="range"],
+      [type="file"]
+    ),
+    textarea,
+    select
+  ) {
+    scroll-margin-block: 6rem;
+  }
+
+  body:has(
+      :is(
+        input:not(
+          [type="checkbox"],
+          [type="radio"],
+          [type="button"],
+          [type="submit"],
+          [type="range"],
+          [type="file"]
+        ),
+        textarea,
+        select
+      ):focus
+    )
+    :is(.v-bottom-nav, .v-fab-stack, .v-pwa-install-prompt) {
+    display: none;
+  }
+}
+
 /* ── Floating actions (floating-actions.tsx) ─────────────────────────────────
    Bottom-right stack. On phones it clears the bottom tab bar (4rem) and the
    safe area; on product pages it also clears the sticky add-to-cart bar. */
@@ -165,6 +231,14 @@ body {
   bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
 }
 
+/* Cart (phones): the sticky order summary + Checkout card is published as
+   --cart-summary-h (and data-cart-summary) by the cart page while the card is on screen; ride above it (3.5rem = its bottom offset). */
+@media (max-width: 63.99rem) {
+  :root[data-cart-summary="on"] .v-fab-stack.v-fab-stack--cart {
+    bottom: calc(3.5rem + var(--cart-summary-h) + var(--sp-3) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media (max-width: 47.99rem) {
   .v-home-fab-pad {
     padding-bottom: var(--sp-6);
@@ -181,6 +255,35 @@ body {
   .v-fab-stack--account,
   .v-fab-stack--lifted {
     right: var(--sp-6);
+    bottom: calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* PWA install / update toast. Clears the tab bar, the buy bar, and the Ask button. */
+.v-pwa-install-prompt {
+  z-index: 45;
+  left: max(0.75rem, env(safe-area-inset-left, 0px));
+  /* 3.25rem Ask button + its right inset + a small gap, so the card never runs under it. */
+  right: calc(3.25rem + var(--sp-4) + var(--sp-2) + env(safe-area-inset-right, 0px));
+  width: auto;
+}
+
+@media (max-width: 63.99rem) {
+  .v-pwa-install-prompt {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .v-pwa-install-prompt--raised {
+    bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (min-width: 64rem) {
+  .v-pwa-install-prompt,
+  .v-pwa-install-prompt--raised {
+    left: auto;
+    right: calc(3.25rem + var(--sp-6) + var(--sp-3) + env(safe-area-inset-right, 0px));
+    width: min(22rem, calc(100vw - 8rem));
     bottom: calc(var(--sp-6) + env(safe-area-inset-bottom, 0px));
   }
 }

@@ -54,7 +54,7 @@ def build_order_jsonld(template: str, payload: dict[str, Any]) -> str:
         "@type": "ParcelDelivery",
         "trackingUrl": track_url,
         "hasDeliveryMethod": (
-            "https://schema.org/PickupAvailable"
+            "https://schema.org/OnSitePickup"
             if template == "order_ready_pickup"
             else "https://schema.org/ParcelService"
         ),

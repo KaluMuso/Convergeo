@@ -182,6 +182,49 @@ describe("buy-box helpers", () => {
   });
 });
 
+describe("BuyBox — quantity tier price", () => {
+  const tiered: BuyBoxListing = {
+    ...inStockListing,
+    priceNgwee: 50_000,
+    moq: 10,
+    stockQty: 500,
+    priceTiers: [
+      { minQty: 5, priceNgwee: 48_000 },
+      { minQty: 12, priceNgwee: 45_000 },
+    ],
+  };
+
+  it("shows the tier price for the starting quantity and follows the stepper", async () => {
+    const user = userEvent.setup();
+    render(
+      <BuyBox listing={tiered} labels={labels} pickupLabels={pickupLabels} singleVendor={false} />,
+    );
+    // MOQ 10 already qualifies for the 5+ tier.
+    expect(screen.getByTestId("pdp-price")).toHaveTextContent("K480.00");
+    await user.click(screen.getByTestId("pdp-qty-increase"));
+    await user.click(screen.getByTestId("pdp-qty-increase"));
+    expect(screen.getByTestId("pdp-qty-value")).toHaveTextContent("12");
+    expect(screen.getByTestId("pdp-price")).toHaveTextContent("K450.00");
+    expect(screen.getByTestId("pdp-total-pay-breakdown")).toHaveTextContent("K5,400.00");
+  });
+});
+
+describe("BuyBox — wholesale quantities above the retail cap", () => {
+  it("starts at an MOQ above 99 and can reach higher tiers", () => {
+    const listing: BuyBoxListing = {
+      ...inStockListing,
+      stockMode: "always_available",
+      stockQty: null,
+      moq: 100,
+      priceTiers: [{ minQty: 250, priceNgwee: 400_000 }],
+    };
+    expect(clampQuantity(100, listing)).toBe(100);
+    expect(getMaxQuantity(listing)).toBe(250);
+    expect(getMaxQuantity({ ...listing, priceTiers: undefined })).toBe(100);
+    expect(getMaxQuantity({ ...inStockListing, stockMode: "always_available" })).toBe(99);
+  });
+});
+
 describe("BuyBox", () => {
   it("renders in-stock state with working stepper", async () => {
     const user = userEvent.setup();
@@ -220,6 +263,25 @@ describe("BuyBox", () => {
       expect(openMiniCart).toHaveBeenCalled();
       expect(screen.getByTestId("pdp-add-to-cart-success")).toHaveTextContent("Add to cart");
     });
+  });
+
+  it("hides cash on delivery until pay_at_door is on", () => {
+    const affordable = { ...inStockListing, priceNgwee: 20_000 };
+    const { unmount } = render(
+      <BuyBox listing={affordable} labels={labels} pickupLabels={pickupLabels} singleVendor />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("codSuffix");
+    unmount();
+    render(
+      <BuyBox
+        listing={affordable}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor
+        showCashOnDelivery
+      />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("codSuffix");
   });
 
   it("replaces the stepper and Add to cart with Notify me when out of stock", async () => {

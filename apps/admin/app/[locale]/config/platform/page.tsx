@@ -31,7 +31,9 @@ export default async function PlatformConfigPage({ params }: PageProps) {
       titleKey="platform.title"
       subtitleKey="platform.subtitle"
     >
-      <PlatformEditor />
+      <div className="min-w-0 max-w-full overflow-x-hidden">
+        <PlatformEditor />
+      </div>
     </ConfigPageShell>
   );
 }

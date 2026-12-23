@@ -7,6 +7,8 @@
   },
   "contacts": {
     "title": "Contacts",
+    "loading": "⚠ Loading contacts…",
+    "error": "⚠ Could not load contacts. Try again.",
     "empty": "No contacts yet. Add people to start chatting.",
     "message": "Message",
     "gift": "Send a gift",
@@ -28,7 +30,8 @@
     "accept": "Accept",
     "ignore": "Ignore",
     "block": "Block",
-    "empty": "No requests right now."
+    "empty": "No requests right now.",
+    "loading": "⚠ Loading requests…"
   },
   "add": {
     "title": "Add people",
@@ -46,10 +49,18 @@
     "addMatch": "Add",
     "notOnApp": "⚠ Not on Convergeo yet",
     "phoneDiscoveryLabel": "Let people find me by my phone number",
-    "phoneDiscoveryHelp": "Off by default. Only users who opt in can be matched."
+    "phoneDiscoveryHelp": "Off by default. Only users who opt in can be matched.",
+    "feedback": {
+      "sent": "⚠ Request sent.",
+      "error": "⚠ Could not send. Try again.",
+      "copied": "⚠ Link copied."
+    }
   },
   "chat": {
     "title": "Chat",
+    "loading": "⚠ Loading messages…",
+    "empty": "⚠ No messages yet. Say hello.",
+    "messageLabel": "Message",
     "placeholder": "Type a message",
     "send": "Send",
     "polling": "Checking for new messages…"

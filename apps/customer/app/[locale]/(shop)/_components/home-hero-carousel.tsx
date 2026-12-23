@@ -14,9 +14,11 @@ import {
   ciPerfPublicEnabled,
 } from "../../../../../../packages/ui/src/media/ci-perf-fixture";
 
+import { defaultCuratedHeroSlides } from "./home-category-stock";
 import { AdTracker } from "./home-feed/ad-tracker";
 import { localizeHref, type AdCreative } from "./home-feed/feed-types";
-import { HOME_HERO_FALLBACK_SLIDES } from "./home-hero-slides";
+
+import type { CategoryRow } from "./merch-data";
 
 const HERO_ILLUSTRATION_SRC = "/images/hero/marketplace-1280.webp";
 
@@ -100,6 +102,8 @@ function SponsoredCtas({
 type HomeHeroCarouselProps = {
   locale: string;
   brandName: string;
+  /** Flat category list (stock signals) — gates curated category slides. */
+  categories?: Pick<CategoryRow, "slug" | "has_listings">[];
   /**
    * Admin-scheduled sponsored slides (already filtered to enabled + in-window by
    * the API). Inserted after the brand slide and always labelled "Sponsored".
@@ -110,13 +114,14 @@ type HomeHeroCarouselProps = {
 export function HomeHeroCarousel({
   locale,
   brandName,
+  categories = [],
   sponsoredSlides = [],
 }: HomeHeroCarouselProps) {
   const t = useTranslations("catalog");
 
   const slides = useMemo(() => {
     const hasCloudinary = Boolean(process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME);
-    const curated = HOME_HERO_FALLBACK_SLIDES.map((def, index) => {
+    const curated = defaultCuratedHeroSlides(categories).map((def, index) => {
       const isPrimary = def.primary === true;
       const priority = index === 0;
       const publicId =
@@ -186,7 +191,7 @@ export function HomeHeroCarousel({
       ),
     }));
     return [...curated.slice(0, 1), ...sponsored, ...curated.slice(1)];
-  }, [brandName, locale, sponsoredSlides, t]);
+  }, [brandName, categories, locale, sponsoredSlides, t]);
 
   const slideOfTemplate = String(t.raw("home.hero.carousel.slideOf"));
   const labels = useMemo(

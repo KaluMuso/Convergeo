@@ -298,3 +298,19 @@ class TestSignedUrl:
         client = _client(monkeypatch, fake, CUSTOMER_B_ID)
         resp = client.get(f"/invoices/{ORDER_A_ID}/signed-url", headers=_headers())
         assert resp.status_code == 404
+
+    def test_signed_url_rejects_kind_swap(
+        self, monkeypatch: pytest.MonkeyPatch, fake: FakeSupabase
+    ) -> None:
+        client = _client(monkeypatch, fake, CUSTOMER_A_ID)
+        minted = client.get(
+            f"/invoices/{ORDER_A_ID}/signed-url?kind=receipt", headers=_headers()
+        )
+        assert minted.status_code == 200
+        download_url = minted.json()["download_url"]
+        assert "kind=receipt" in download_url
+        token = download_url.split("token=")[1].split("&")[0]
+        swapped = client.get(
+            f"/invoices/download?order_id={ORDER_A_ID}&token={token}&kind=invoice"
+        )
+        assert swapped.status_code == 403

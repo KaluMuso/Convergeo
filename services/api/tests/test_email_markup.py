@@ -67,6 +67,7 @@ def test_no_phone_or_coordinates_and_pickup_has_no_address() -> None:
     assert "260971111111" not in block and "-15.4" not in block
     pickup = _parse(build_order_jsonld("order_ready_pickup", PAYLOAD))
     assert "deliveryAddress" not in pickup["orderDelivery"]
+    assert pickup["orderDelivery"]["hasDeliveryMethod"] == "https://schema.org/OnSitePickup"
 
 
 @pytest.mark.parametrize("template", ["order_cancelled", "payment_received", "order_receipt"])
@@ -89,12 +90,28 @@ def test_script_injection_in_values_cannot_close_the_block() -> None:
     )
 
 
-def test_rendered_email_embeds_markup_once_and_stays_small() -> None:
+def test_rendered_email_embeds_markup_once_and_stays_small(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ORDER_EMAILS_V2", "true")
     _, html_body, _, _ = render_email_html("order_shipped", payload=PAYLOAD)
     assert html_body.count("application/ld+json") == 1
     assert len(html_body.encode()) < 100_000  # Gmail clips at ~102KB
 
 
-def test_rendered_email_without_markup_for_cancelled() -> None:
+@pytest.mark.parametrize("flag", [None, "", "false", "1"])
+def test_rendered_email_has_no_markup_unless_flag_is_true(
+    monkeypatch: pytest.MonkeyPatch, flag: str | None
+) -> None:
+    if flag is None:
+        monkeypatch.delenv("ORDER_EMAILS_V2", raising=False)
+    else:
+        monkeypatch.setenv("ORDER_EMAILS_V2", flag)
+    _, html_body, _, _ = render_email_html("order_shipped", payload=PAYLOAD)
+    assert "ld+json" not in html_body
+
+
+def test_rendered_email_without_markup_for_cancelled(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ORDER_EMAILS_V2", "true")
     _, html_body, _, _ = render_email_html("order_cancelled", payload=PAYLOAD)
     assert "ld+json" not in html_body

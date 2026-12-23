@@ -46,12 +46,20 @@ export default async function GiftReceiptPage({ params }: PageProps) {
   }
 
   const content = (
-    <section className="mx-auto max-w-lg space-y-4 p-4">
-      <Link href={`/${locale}/account/orders/${id}`} className="text-sm text-primary underline">
+    <section
+      aria-labelledby="gift-receipt-heading"
+      className="mx-auto w-full max-w-lg space-y-4 overflow-x-clip p-4"
+    >
+      <Link
+        href={`/${locale}/account/orders/${id}`}
+        className="inline-flex min-h-11 max-w-full items-center text-sm font-medium text-primary underline focus-visible:outline-none focus-visible:shadow-focusRing"
+      >
         {t("detail.back")}
       </Link>
       <div className="space-y-3 rounded-card border border-border bg-surface p-5">
-        <h1 className="font-display text-h2 text-display-ink">{t("gift.receiptTitle")}</h1>
+        <h1 id="gift-receipt-heading" className="font-display text-h2 text-display-ink">
+          {t("gift.receiptTitle")}
+        </h1>
         {receipt.recipient_name ? (
           <p className="text-sm text-text-2">{t("gift.for", { name: receipt.recipient_name })}</p>
         ) : null}
