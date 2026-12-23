@@ -89,6 +89,7 @@ afterEach(() => {
   cleanup();
   contactRequest.mockReset();
   verifyOtp.mockReset();
+  vi.unstubAllEnvs();
 });
 
 describe("StepContact signed-in buyer", () => {
@@ -107,7 +108,19 @@ describe("StepContact signed-in buyer", () => {
     verifyOtp.mockResolvedValue({ error: null });
     const onComplete = vi.fn();
     const user = userEvent.setup();
-    render(<StepContact labels={labels} onComplete={onComplete} />);
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+    vi.stubEnv("NEXT_PUBLIC_WHATSAPP_SENDER", "+260900000001");
+    render(
+      <StepContact
+        labels={{
+          ...labels,
+          sayHiHint: "Code not arriving?",
+          sayHiLink: "Say Hi",
+          otherSignIn: "Use email or Google",
+        }}
+        onComplete={onComplete}
+      />,
+    );
 
     await screen.findByTestId("checkout-contact-add-phone");
     expect(onComplete).not.toHaveBeenCalled();
@@ -119,6 +132,9 @@ describe("StepContact signed-in buyer", () => {
     await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
     await user.click(screen.getByRole("button", { name: labels.sendOtp }));
     await screen.findByTestId("checkout-contact-verify-phone");
+    expect(screen.getByRole("link", { name: "Say Hi" })).toBeInTheDocument();
+    // Already signed in with email or Google, so no "other sign-in" link here.
+    expect(screen.queryByRole("link", { name: "Use email or Google" })).not.toBeInTheDocument();
     const [otpPath, otpInit] = contactRequest.mock.calls[1] as [string, { body: string }];
     expect(otpPath).toBe("/checkout/steps/contact/phone-otp");
     expect(JSON.parse(otpInit.body)).toEqual({ phone: "+260971234567" });
