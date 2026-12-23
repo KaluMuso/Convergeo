@@ -86,6 +86,9 @@ class NotificationPrefs(BaseModel):
     marketing_email: bool = False
 
 
+#: Where "Send me offers" was switched on. Server-set; the request body has no such field.
+MARKETING_EMAIL_OPT_IN_SOURCE = "account_preferences"
+
 VALID_ONBOARDING_INTERESTS = frozenset(
     {"electronics", "fashion", "groceries", "services", "events"},
 )
@@ -532,9 +535,13 @@ def patch_preferences(
         if body.marketing_email is True and not (
             isinstance(raw_prefs, dict) and raw_prefs.get("marketing_email") is True
         ):
+            # Consent evidence: when and where, both set here and never taken from the
+            # request body. This endpoint is the account preferences page's save.
             merged["marketing_email_opt_in_at"] = datetime.now(UTC).isoformat()
+            merged["marketing_email_opt_in_source"] = MARKETING_EMAIL_OPT_IN_SOURCE
         elif body.marketing_email is False:
             merged.pop("marketing_email_opt_in_at", None)
+            merged.pop("marketing_email_opt_in_source", None)
 
         # The opt-in timestamp is consent evidence for the number on the profile right now.
         # It is written with the service-role client (the profiles trigger rejects owner

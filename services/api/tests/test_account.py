@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from copy import deepcopy
+from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
@@ -712,7 +713,7 @@ def test_offers_setting_starts_off_even_when_general_email_is_on(
 
 
 def test_offers_setting_needs_an_explicit_choice_and_can_be_turned_off(
-    account_client: TestClient,
+    account_client: TestClient, account_store: FakeSupabaseStore
 ) -> None:
     on = account_client.patch(
         "/account/preferences", headers=auth_header(TOKEN_B), json={"marketing_email": True}
@@ -721,11 +722,36 @@ def test_offers_setting_needs_an_explicit_choice_and_can_be_turned_off(
     assert on.json()["notif_prefs"]["marketing_email"] is True
     # Turning it on leaves the general email preference alone.
     assert on.json()["notif_prefs"]["email"] is True
+    stored = account_store.profiles[USER_B]["notif_prefs"]
+    assert stored["marketing_email"] is True
+    assert stored["marketing_email_opt_in_source"] == "account_preferences"
+    assert datetime.fromisoformat(stored["marketing_email_opt_in_at"]).tzinfo is not None
 
     off = account_client.patch(
         "/account/preferences", headers=auth_header(TOKEN_B), json={"marketing_email": False}
     )
     assert off.json()["notif_prefs"]["marketing_email"] is False
+    stored = account_store.profiles[USER_B]["notif_prefs"]
+    assert "marketing_email_opt_in_at" not in stored
+    assert "marketing_email_opt_in_source" not in stored
+
+
+def test_offers_opt_in_time_and_source_cannot_be_set_by_the_client(
+    account_client: TestClient, account_store: FakeSupabaseStore
+) -> None:
+    response = account_client.patch(
+        "/account/preferences",
+        headers=auth_header(TOKEN_B),
+        json={
+            "marketing_email": True,
+            "marketing_email_opt_in_at": "2020-01-01T00:00:00+00:00",
+            "marketing_email_opt_in_source": "checkout",
+        },
+    )
+    assert response.status_code == 200
+    stored = account_store.profiles[USER_B]["notif_prefs"]
+    assert stored["marketing_email_opt_in_source"] == "account_preferences"
+    assert not stored["marketing_email_opt_in_at"].startswith("2020")
 
 
 def test_offers_setting_ignores_non_boolean_stored_values() -> None:
