@@ -54,25 +54,85 @@ class PushStagingScriptTests(TestCase):
         self.assertEqual(len(re.findall(r"'link', '--project-ref'", SCRIPT)), 1)
         self.assertIn("'--project-ref', $StagingRef", SCRIPT)
 
-    def test_row_pattern_reads_all_three_cli_table_shapes(self) -> None:
-        pattern = re.search(r"\$MigrationRowPattern = '(.+)'", SCRIPT)
+    def test_table_parser_reads_every_cli_shape_and_never_misplaces_columns(self) -> None:
+        """A Python mirror of Get-MigrationRows (same split + header-position algorithm)."""
+        pattern = re.search(r"\$CellSplitPattern = '(.+)'", SCRIPT)
         assert pattern is not None
-        row = re.compile(pattern.group(1))
-        samples = {
-            "pipes": ("   20261223221000 |                | 2026-12-23 22:10:00", "20261223221000", None),
-            "pipes both": ("   20261222170000 | 20261222170000 | 2026-12-22 17:00:00", "20261222170000", "20261222170000"),
-            "box": ("   20261222170000 \u2502 20261222170000 \u2502 2026-12-22 17:00:00", "20261222170000", "20261222170000"),
-            "box remote only": ("                  \u2502 20261220120000 \u2502 2026-12-20", None, "20261220120000"),
-            "backticks": ("   `20261222170000` | `20261222170000` | 2026-12-22", "20261222170000", "20261222170000"),
+        split = re.compile(pattern.group(1))
+
+        def cells(line: str) -> list[str]:
+            return [c.strip(" `\t\r") for c in split.split(line)]
+
+        def parse(lines: list[str]) -> list[tuple[str | None, str | None]]:
+            header = next(
+                (i for i, ln in enumerate(lines) if "Local" in ln and "Remote" in ln), None
+            )
+            if header is None:
+                raise ValueError("no header")
+            hc = cells(lines[header])
+            li, ri = hc.index("Local"), hc.index("Remote")
+            rows: list[tuple[str | None, str | None]] = []
+            for ln in lines[header + 1 :]:
+                if not re.search(r"\d{14}", ln):
+                    continue
+                c = cells(ln)
+                if len(c) <= max(li, ri):
+                    raise ValueError(ln)
+                for v in (c[li], c[ri]):
+                    if v != "" and not re.fullmatch(r"\d{14}", v):
+                        raise ValueError(ln)
+                rows.append((c[li] or None, c[ri] or None))
+            if not rows:
+                raise ValueError("no rows")
+            return rows
+
+        pending, applied = "20261223221000", "20261222170000"
+        shapes = {
+            "pipes": [
+                "   Local          | Remote         | Time (UTC)",
+                "  ----------------|----------------|---------------------",
+                f"   {applied} | {applied} | 2026-12-22 17:00:00",
+                f"   {pending} |                | 2026-12-23 22:10:00",
+            ],
+            "box": [
+                "   Local          \u2502 Remote         \u2502 Time (UTC)",
+                f"   {applied} \u2502 {applied} \u2502 2026-12-22",
+                f"   {pending} \u2502                \u2502 2026-12-23",
+            ],
+            "outer border": [
+                "| Local          | Remote         | Time (UTC) |",
+                "|----------------|----------------|------------|",
+                f"| {applied} | {applied} | 2026-12-22 |",
+                f"| {pending} |                | 2026-12-23 |",
+            ],
+            "backticks": [
+                "   Local          | Remote         | Time (UTC)",
+                f"   `{applied}` | `{applied}` | 2026-12-22",
+                f"   `{pending}` | ` ` | 2026-12-23",
+            ],
         }
-        for name, (line, local, remote) in samples.items():
+        for name, lines in shapes.items():
             with self.subTest(name):
-                m = row.match(line)
-                self.assertIsNotNone(m, line)
-                assert m is not None
-                self.assertEqual((m.group(1), m.group(2)), (local, remote))
-        for header in ("   Local          | Remote         | Time (UTC)", "   -------------- | -------------- | -----"):
-            self.assertIsNone(row.match(header), header)
+                self.assertEqual(parse(lines), [(applied, applied), (pending, None)])
+        with self.subTest("remote only"):
+            lines = ["Local | Remote | Time", "      | 20261220120000 | 2026-12-20"]
+            self.assertEqual(parse(lines), [(None, "20261220120000")])
+        for bad in (
+            ["no header here", f"{pending} | | x"],
+            ["Local | Remote | Time"],
+            ["Local | Remote | Time", f"{pending}x |  | t"],
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    parse(bad)
+
+    def test_script_uses_the_header_position_parser(self) -> None:
+        body = SCRIPT[SCRIPT.index("function Get-MigrationRows") :]
+        body = body[: body.index("function Assert-PrMigrationsOnStaging")]
+        for needle in ("IndexOf($cells, 'Local')", "IndexOf($cells, 'Remote')", "-split $CellSplitPattern",
+                       "Unreadable migration row", "Could not find the Local | Remote header"):
+            self.assertIn(needle, body)
+        self.assertNotIn("MigrationRowPattern", SCRIPT)
 
     def test_unparsed_table_fails_instead_of_reading_as_nothing_to_push(self) -> None:
         body = SCRIPT[SCRIPT.index("function Get-MigrationRows") :]

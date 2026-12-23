@@ -35,9 +35,9 @@ $StagingRef  = 'iyasmrmbcrvlfxpzescb'
 $ProdRef     = 'dpadrlxukcjbewpqympu'
 $Label       = 'staging-pushed'
 $Workflow    = 'review-verdict.yml'
-# One `supabase migration list` row: "<local> | <remote> | <time>". Newer CLIs draw the table with a
-# box character (│) and some versions wrap the versions in backticks; accept all three shapes.
-$MigrationRowPattern = '^\s*`?(\d{14})?`?\s*[|│]\s*`?(\d{14})?`?\s*[|│]'
+# `supabase migration list` draws a table with | or │ between cells (some versions add an outer border or
+# wrap versions in backticks). Cells are split on this pattern; positions come from the header row.
+$CellSplitPattern = '[|│]'
 
 function Fail([string]$msg) { throw $msg }
 
@@ -114,14 +114,29 @@ try {
 
   # Parse `supabase migration list`: rows "  <local> | <remote> | <time>"
   function Get-MigrationRows {
-    $lines = Invoke-Native supabase @('migration', 'list', '--linked') -Quiet
-    $parsed = @(foreach ($l in $lines) {
-      if ($l -match $MigrationRowPattern) {
-        [pscustomobject]@{ Local = $Matches[1]; Remote = $Matches[2] }
+    $lines = @(Invoke-Native supabase @('migration', 'list', '--linked') -Quiet)
+    $trim = [char[]]@(' ', '`', "`t", "`r")
+    $headerAt = -1; $li = -1; $ri = -1
+    for ($i = 0; $i -lt $lines.Count -and $headerAt -lt 0; $i++) {
+      if ($lines[$i] -match 'Local' -and $lines[$i] -match 'Remote') {
+        $cells = @($lines[$i] -split $CellSplitPattern | ForEach-Object { $_.Trim($trim) })
+        $li = [array]::IndexOf($cells, 'Local'); $ri = [array]::IndexOf($cells, 'Remote')
+        if ($li -ge 0 -and $ri -ge 0) { $headerAt = $i }
       }
+    }
+    if ($headerAt -lt 0) { Fail 'Could not find the Local | Remote header in `supabase migration list`. Nothing was pushed or labelled.' }
+    $parsed = @(for ($i = $headerAt + 1; $i -lt $lines.Count; $i++) {
+      $line = $lines[$i]
+      if ($line -notmatch '\d{14}') { continue }
+      $cells = @($line -split $CellSplitPattern | ForEach-Object { $_.Trim($trim) })
+      if ($cells.Count -le [Math]::Max($li, $ri)) { Fail "Unreadable migration row: '$line'. Nothing was pushed or labelled." }
+      foreach ($c in @($cells[$li], $cells[$ri])) {
+        if ($c -ne '' -and $c -notmatch '^\d{14}$') { Fail "Unreadable migration row: '$line'. Nothing was pushed or labelled." }
+      }
+      [pscustomobject]@{ Local = $(if ($cells[$li]) { $cells[$li] } else { $null }); Remote = $(if ($cells[$ri]) { $cells[$ri] } else { $null }) }
     })
     # Unrecognised output must never read as "everything is already on staging".
-    if ($parsed.Count -eq 0) { Fail 'Could not read any rows from `supabase migration list`. Nothing was pushed or labelled. Run it by hand and send the output to whoever maintains this script.' }
+    if ($parsed.Count -eq 0) { Fail 'No migration rows found in `supabase migration list`. Nothing was pushed or labelled.' }
     return $parsed
   }
 
