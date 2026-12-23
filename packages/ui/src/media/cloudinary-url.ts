@@ -109,14 +109,20 @@ export function cldLogoUrl(
  * Cover delivery: smart-crop to the banner ratio around the subject
  * (`c_fill,g_auto`). Vendors keep text inside the centre 60% (safe zone).
  */
-export function cldCoverUrl(
-  publicId: string,
-  options: { width: number; cloudName?: string },
-): string {
+export function cldCoverUrl(value: string, options: { width: number; cloudName?: string }): string {
+  const height = Math.round((options.width * 9) / 21);
+  const transform = `f_auto,q_auto,c_fill,g_auto,w_${options.width},h_${height}`;
+  if (value.startsWith("https://")) {
+    // The vendor app stores the full upload link; only Cloudinary-hosted covers are resized.
+    const match = CLOUDINARY_UPLOAD_URL.exec(value);
+    return match ? `${match[1]}${transform}/${match[2]}` : "";
+  }
+  if (value.startsWith("http://")) {
+    return "";
+  }
   const cloud = resolveCloudName(options.cloudName);
   if (!cloud) {
     return "";
   }
-  const height = Math.round((options.width * 9) / 21);
-  return `https://${CLOUDINARY_HOST}/${cloud}/image/upload/f_auto,q_auto,c_fill,g_auto,w_${options.width},h_${height}/${sanitizePublicId(publicId)}`;
+  return `https://${CLOUDINARY_HOST}/${cloud}/image/upload/${transform}/${sanitizePublicId(value)}`;
 }
