@@ -1,7 +1,7 @@
 {
   "accessDenied.body": "⚠ Mwali ingilile nomba akaunti yako tai na admin role.",
-  "accessDenied.hint": "⚠ Ingilani na akaunti ya admin mu user_roles.",
-  "accessDenied.signInLink": "⚠ Ingilani na akanshi",
+  "accessDenied.hint": "⚠ Ingileni na akaunti ya admin mu user_roles.",
+  "accessDenied.signInLink": "⚠ Ingileni na akanshi",
   "accessDenied.title": "⚠ Tapiliba ukulonga",
   "accountsUi.colActions": "⚠ Ifyakucita",
   "accountsUi.colEmail": "⚠ Imelo",
