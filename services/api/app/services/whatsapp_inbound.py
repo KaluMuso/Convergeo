@@ -275,8 +275,9 @@ def erase_inbound_for_account(client: Any, *, profile_id: str, phone: str | None
     Covers rows linked to the profile and rows stored only by phone digits with no profile
     (a message from a number that was not yet linked), STOP/START rows included. Message text
     and the stored number are cleared, and so is Meta's message id: a wamid base64-encodes the
-    sender's phone, so it is replaced by ``erased:<row id>`` (unique per row, so rows cannot collide). The row
-    itself stays for counts and as proof of an opt-out. Running it twice changes nothing.
+    sender's phone, so it is replaced by ``erased:<row id>`` (unique per row, so rows cannot
+    collide). The row itself stays for counts and as proof of an opt-out. Running it twice
+    changes nothing.
     """
     digits = re.sub(r"\D", "", phone or "")
     # Rows linked to this profile, then rows with this number that belong to no profile. A row
