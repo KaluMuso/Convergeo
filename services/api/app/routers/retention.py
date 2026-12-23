@@ -1009,6 +1009,25 @@ def flag_qa(
     )
     if not rows or rows[0].get("status") == "pending":
         raise AppError(code="not_found", message="Item not found", http_status=404)
+    # One flag per person per item (#1526): record who flagged, count only a new flag.
+    seen = _rows(
+        supabase.client.table("qa_flags")
+        .select("user_id")
+        .eq("kind", kind)
+        .eq("item_id", item_id)
+        .eq("user_id", user.id)
+        .execute()
+    )
+    if seen:
+        return Response(status_code=204)
+    try:
+        supabase.client.table("qa_flags").insert(
+            {"kind": kind, "item_id": item_id, "user_id": user.id}
+        ).execute()
+    except Exception as exc:
+        if getattr(exc, "code", None) == UNIQUE_VIOLATION:
+            return Response(status_code=204)
+        raise
     count = int(rows[0].get("flag_count") or 0) + 1
     fields: dict[str, Any] = {"flag_count": count}
     if count >= AUTO_HIDE_FLAGS:

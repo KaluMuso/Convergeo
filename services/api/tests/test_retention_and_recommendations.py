@@ -534,8 +534,17 @@ def test_qa_flow_vendor_answer_and_auto_hide(
     public = http.get("/products/phone-x/questions").json()
     assert public[0]["answers"][0]["vendor_name"] == "Shop"
 
-    for _ in range(3):
+    # One person flagging again and again counts once (#1526): the item stays visible.
+    for _ in range(5):
         assert http.post(f"/qa/questions/{qid}/flag", headers=headers).status_code == 204
+    assert fake.table("product_questions").rows[0]["flag_count"] == 1
+    assert fake.table("product_questions").rows[0]["status"] == "published"
+    assert len(fake.table("qa_flags").rows) == 1
+
+    # Three different people reach the auto-hide threshold.
+    for other in ("00000000-0000-0000-0000-0000000f0001", "00000000-0000-0000-0000-0000000f0002"):
+        other_headers = _login(monkeypatch, other, frozenset({"customer"}))
+        assert http.post(f"/qa/questions/{qid}/flag", headers=other_headers).status_code == 204
     assert fake.table("product_questions").rows[0]["status"] == "hidden"
     assert http.get("/products/phone-x/questions").json() == []
 
