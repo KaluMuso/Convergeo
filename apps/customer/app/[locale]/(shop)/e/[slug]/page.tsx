@@ -19,7 +19,7 @@ import { eventAccessCookieName } from "../../../../../lib/event-access";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchEventDetail } from "../../_components/detail-fetch/fetch-event";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
-import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming-soon";
+import { isPilotAreaLive } from "../../_components/pilot-coming-soon";
 
 import { EventCalendarLinks } from "./_components/event-calendar-links";
 import { EventCountdown } from "./_components/event-countdown";
@@ -27,7 +27,9 @@ import { EventDetailPilotGate } from "./_components/event-detail-pilot-gate";
 import { EventJsonLd, isEventIndexable, type EventJsonLdInput } from "./_components/event-jsonld";
 import { EventRefundPolicy } from "./_components/event-refund-policy";
 import { PrivateEventAccess } from "./_components/private-event-access";
+import { shouldShowEventStickyTicketCta } from "./_lib/event-ticket-cta";
 import { isPastEventInstance } from "./_lib/instance-time";
+import { addForDateLabel, countdownLabels } from "./_lib/template-labels";
 
 import type { Metadata } from "next";
 
@@ -325,6 +327,11 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
   const featuredInstance =
     event.instances.find((instance) => !isPastEventInstance(instance)) ??
     event.instances[event.instances.length - 1];
+  const showStickyTicketCta = shouldShowEventStickyTicketCta(
+    event.ticket_types.length,
+    event.is_sold_out,
+    event.instances,
+  );
 
   return (
     <article className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 pb-28 lg:pb-10">
@@ -376,12 +383,7 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
                     startsAt={featuredInstance.starts_at}
                     endsAt={featuredInstance.ends_at}
                     locale={locale}
-                    labels={{
-                      ended: t("detail.countdown.ended"),
-                      today: t("detail.countdown.today"),
-                      tomorrow: t("detail.countdown.tomorrow"),
-                      days: t("detail.countdown.days"),
-                    }}
+                    labels={countdownLabels(t)}
                   />
                 </>
               ) : null}
@@ -449,7 +451,7 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
             labels={{
               heading: t("detail.calendar.heading"),
               addSingle: t("detail.calendar.addSingle"),
-              addForDate: t("detail.calendar.addForDate"),
+              addForDate: addForDateLabel(t),
             }}
           />
 
@@ -495,19 +497,15 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
               unknown: t("detail.refund.unknown"),
             }}
           />
-          {eventsLive ? (
-            <TicketPicker
-              eventSlug={event.slug}
-              instances={event.instances}
-              ticketTypes={event.ticket_types}
-              isSoldOut={event.is_sold_out}
-              eventAccessProof={eventAccessProof}
-              platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
-              platformFeeBps={event.platform_fee_bps ?? null}
-            />
-          ) : (
-            <PilotComingSoon locale={locale} area="events" />
-          )}
+          <TicketPicker
+            eventSlug={event.slug}
+            instances={event.instances}
+            ticketTypes={event.ticket_types}
+            isSoldOut={event.is_sold_out}
+            eventAccessProof={eventAccessProof}
+            platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
+            platformFeeBps={event.platform_fee_bps ?? null}
+          />
 
           <section className="rounded-lg border border-border bg-bg-2 p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-3">
@@ -557,17 +555,19 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
           />
         </Suspense>
       ) : null}
-      <EventPageSticky
-        priceLine={stickyPriceLine}
-        isSoldOut={event.is_sold_out}
-        isFree={event.is_free}
-        labels={{
-          ariaLabel: t("detail.stickyCta.ariaLabel"),
-          cta: t("detail.getTickets"),
-          free: t("detail.free"),
-          soldOut: t("detail.soldOut"),
-        }}
-      />
+      {showStickyTicketCta ? (
+        <EventPageSticky
+          priceLine={stickyPriceLine}
+          isSoldOut={event.is_sold_out}
+          isFree={event.is_free}
+          labels={{
+            ariaLabel: t("detail.stickyCta.ariaLabel"),
+            cta: t("detail.getTickets"),
+            free: t("detail.free"),
+            soldOut: t("detail.soldOut"),
+          }}
+        />
+      ) : null}
     </article>
   );
 }

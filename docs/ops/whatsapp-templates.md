@@ -287,8 +287,12 @@ methods in the app. WAHA is never used for codes (D35).
   `WHATSAPP_OTP_ALLOW_ALL=true` is also set as a function secret. Only +260 mobile numbers
   (`+260[79]xxxxxxxx`) are accepted. Non-allowlisted and switched-off cases return the same message.
 - Set Supabase Auth, Phone provider, SMS OTP expiry to 600 seconds (dashboard setting, not in config.toml).
-- The phone sign-in form still shows its generic send-failed text instead of this hook's "use email
-  or Google" message (UI, for Cursor).
+- Error contract: Supabase Auth only passes a hook's message to the app when the hook answers
+  HTTP 200 (or 202) with `Content-Type: application/json` and `{"error":{"http_code","message"}}`;
+  any other status makes Auth drop the body and return a generic 500. So every WhatsApp failure is
+  sent as HTTP 200 with that error object (`http_code` 400, 429 or 503 is what the app sees).
+  The phone sign-in form still shows its own generic send-failed text instead of that message
+  (UI, for Cursor: show `error.message`, or make the generic copy point to email or Google).
 - A Cloud API 200 means accepted, not delivered. A number that is not on WhatsApp fails later
   (error 131026) on the status webhook; the person then uses email or Google.
 - Staging finding (21 Dec 2026, King): `otp_login` (Authentication, `en`, Meta template ID
