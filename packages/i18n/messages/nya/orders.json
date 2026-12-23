@@ -52,7 +52,7 @@
     "returnsGuide": "Tsegulani order, kenako dinani Request a return kapena Report a problem pa zomwe mwagula. Ndalama zanu za escrow zimasungidwa bwino pamene tikukuthandizani."
   },
   "status": {
-    "cancelled": "Yacotsedwa",
+    "cancelled": "Yachotsedwa",
     "completed": "Yamalizidwa",
     "confirmed": "Yatsimikizidwa",
     "delivered": "Yafika",
@@ -64,7 +64,7 @@
     "shipped": "Yatumizidwa"
   },
   "timeline": {
-    "cancelled": "Order yacotsedwa",
+    "cancelled": "Order yachotsedwa",
     "completed": "Payment yatsimikizidwa kwa vendor",
     "confirmed": "Vendor yatsimikiza order yanu",
     "delivered": "Yafika",

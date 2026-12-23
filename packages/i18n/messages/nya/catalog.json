@@ -30,7 +30,7 @@
         "title": "⚠ Takulandirani ku Convergeo"
       },
       "primaryCta": "Yambani kuyang'ana",
-      "secondaryCta": "Phunzirani za kugulitsa",
+      "secondaryCta": "Gulitsani pa Convergeo",
       "carousel": {
         "previous": "Slide yapitayo",
         "next": "Slide yotsatira",
@@ -144,7 +144,7 @@
         "moreLoaded": "{count} more items loaded.",
         "emptyTitle": "New products are on the way",
         "emptyBody": "Sellers are listing more every week. Meanwhile, browse categories or start selling.",
-        "emptyCta": "Phunzirani za kugulitsa"
+        "emptyCta": "Gulitsani pa Convergeo"
       }
     },
     "trustStrip": {

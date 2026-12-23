@@ -2695,8 +2695,8 @@
       "messageLabel": "Ubutumwa (optional)",
       "submit": "Tumeni quote",
       "submitting": "Tuletela…",
-      "invalidAmount": "Lemeni price iilembeka.",
-      "invalidValidity": "Lemeni masiku a valid (1–30).",
+      "invalidAmount": "Lembeni price iilembeka.",
+      "invalidValidity": "Lembeni masiku a valid (1–30).",
       "invalidStatus": "Iyi request tekuti quote nshani.",
       "submitFailed": "Tatwaishibe ukutuma quote. Esheni limbi."
     },
