@@ -147,3 +147,18 @@ describe("loadNamespace", () => {
     expect(home.flash?.defaultTag).toBeTruthy();
   });
 });
+
+describe("resolveRequestLocale (#1969)", () => {
+  it("uses the locale of the request when none is passed explicitly", async () => {
+    const { resolveRequestLocale } = await import("./request");
+    expect(await resolveRequestLocale(undefined, Promise.resolve("bem"))).toBe("bem");
+    expect(await resolveRequestLocale(undefined, Promise.resolve("fr"))).toBe("fr");
+  });
+
+  it("prefers an explicit locale and falls back to English for unknown ones", async () => {
+    const { resolveRequestLocale } = await import("./request");
+    expect(await resolveRequestLocale("nya", Promise.resolve("bem"))).toBe("nya");
+    expect(await resolveRequestLocale(undefined, Promise.resolve("xx"))).toBe("en");
+    expect(await resolveRequestLocale(undefined, undefined)).toBe("en");
+  });
+});

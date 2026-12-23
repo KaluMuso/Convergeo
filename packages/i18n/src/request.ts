@@ -228,8 +228,21 @@ function isLocale(value: string): value is Locale {
   return (LOCALES as readonly string[]).includes(value);
 }
 
-export default getRequestConfig(async ({ locale }) => {
-  const resolvedLocale = locale && isLocale(locale) ? locale : DEFAULT_LOCALE;
+/**
+ * next-intl 4 only sets `locale` when a caller passes one explicitly; the locale from the URL
+ * (or `setRequestLocale`) arrives as `requestLocale`. Read both so `getMessages()` and
+ * `getLocale()` without arguments follow the page language (#1969).
+ */
+export async function resolveRequestLocale(
+  locale: string | undefined,
+  requestLocale?: Promise<string | undefined>,
+): Promise<Locale> {
+  const requested = locale ?? (await requestLocale);
+  return requested && isLocale(requested) ? requested : DEFAULT_LOCALE;
+}
+
+export default getRequestConfig(async ({ locale, requestLocale }) => {
+  const resolvedLocale = await resolveRequestLocale(locale, requestLocale);
   const messages = await loadMessages(resolvedLocale, ["common"]);
 
   return {
