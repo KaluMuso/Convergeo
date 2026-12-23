@@ -30,6 +30,7 @@ _NOT_VALID = "That code is wrong or has expired. Send the command again."
 _RUNNERS: dict[str, tuple[str, str]] = {
     "order": ("app.services.whatsapp.vendor_menu", "run_order_action"),
     "shop": ("app.services.whatsapp.vendor_shop", "run_shop_action"),
+    "stock": ("app.services.whatsapp.vendor_stock", "run_stock_action"),
 }
 
 
