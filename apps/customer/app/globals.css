@@ -42,6 +42,13 @@ html:has([data-checkout-sticky]) {
   scroll-padding-bottom: 7rem;
 }
 
+/* Phones: keep a focused cart control clear of the total bar and the tab bar. */
+@media (max-width: 63.99rem) {
+  html:has([data-cart-sticky]) {
+    scroll-padding-bottom: calc(var(--cart-summary-h, 5rem) + 3.5rem);
+  }
+}
+
 /* Home hero band: true edge-to-edge (breaks out of the padded, max-width <main>), flush
    under the header, and underlapped by the next section so the faded bottom edge melts
    into the page instead of ending in a hard-cut rectangle. --hero-overlap is read by the
@@ -259,8 +266,8 @@ body:has([data-testid="fab-footer-toggle"]) .v-back-to-top {
   }
 }
 
-/* Cart (phones): the sticky order summary + Checkout card is published as
-   --cart-summary-h (and data-cart-summary) by the cart page while the card is on screen; ride above it (3.5rem = its bottom offset). */
+/* Cart (phones): the sticky total + Checkout bar is published as
+   --cart-summary-h (and data-cart-summary) by the cart page; ride above it (3.5rem = its bottom offset). */
 @media (max-width: 63.99rem) {
   :root[data-cart-summary="on"] .v-fab-stack.v-fab-stack--cart {
     bottom: calc(3.5rem + var(--cart-summary-h) + var(--sp-3) + env(safe-area-inset-bottom, 0px));
