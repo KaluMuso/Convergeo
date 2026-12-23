@@ -429,3 +429,50 @@ describe("AuthLoginShell and AuthSignupShell — deep links cannot open phone wh
     expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument();
   });
 });
+
+describe("the divider only appears when something sits below it", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is hidden on login and signup when phone sign-in and Google are both off", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_AUTH_ENABLED", "false");
+    const login = render(
+      <AuthLoginShell
+        locale="en"
+        variant="customer"
+        labels={labels}
+        defaultNextPath="/en"
+        phoneOtpEnabled={false}
+      />,
+    );
+    expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument();
+    expect(screen.queryByText("or")).not.toBeInTheDocument();
+    login.unmount();
+
+    render(
+      <AuthSignupShell
+        locale="en"
+        labels={{ ...labels, title: "t", subtitle: "s", loginPrompt: "p", loginLink: "l" }}
+        defaultNextPath="/en"
+        phoneOtpEnabled={false}
+      />,
+    );
+    expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument();
+    expect(screen.queryByText("or")).not.toBeInTheDocument();
+  });
+
+  it("is shown when Google sign-in is on", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_AUTH_ENABLED", "true");
+    render(
+      <AuthLoginShell
+        locale="en"
+        variant="customer"
+        labels={labels}
+        defaultNextPath="/en"
+        phoneOtpEnabled={false}
+      />,
+    );
+    expect(await screen.findByText("or")).toBeInTheDocument();
+  });
+});
