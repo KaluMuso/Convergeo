@@ -171,7 +171,7 @@
       "phonePlaceholder": "97X XXX XXX",
       "countryCode": "Code ya dziko",
       "nationalNumber": "Nambala ya mobile",
-      "sendOtp": "Tumizani code",
+      "sendOtp": "Nditumizireni code",
       "verifyOtp": "Tsimikizani ndi kupitiriza",
       "otpAria": "Lembani code ya manambala 6",
       "otpDigit": "Nambala {position} pa {total}",
@@ -309,9 +309,9 @@
       "codOpenOrderLimit": "⚠ You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
     },
     "pending": {
-      "cancelledBody": "Mwadana Mobile Money prompt. Mutha kuyesanso kapena sankhani payment method ina pa checkout.",
+      "cancelledBody": "Mwakana Mobile Money prompt. Mutha kuyesanso kapena sankhani payment method ina pa checkout.",
       "cancelledCta": "Bwererani ku checkout",
-      "cancelledTitle": "Payment yacotsedwa",
+      "cancelledTitle": "Payment yachotsedwa",
       "codBody": "Khalani ndi {amount} mu cash pamene order yanu ifika. Courier wathu adzatenga payment pa delivery.",
       "codCta": "Onani zinthu za order",
       "youSaved": "⚠ You saved {amount}",

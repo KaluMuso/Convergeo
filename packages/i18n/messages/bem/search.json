@@ -20,7 +20,7 @@
     "title": "Search iyi ndai"
   },
   "noResults": {
-    "categoriesTitle": "Twaleni categories",
+    "categoriesTitle": "Loleni categories",
     "suggestionsTitle": "Wesheni ukufwenya",
     "title": "Takwaba results ku \"{query}\"",
     "body": "⚠ Check the spelling or try a more general word. Products with no seller offering them right now are not shown.",
@@ -93,9 +93,9 @@
   },
   "title": "Fweni",
   "unavailable": {
-    "body": "Tatwaishibe ukuleta search results nomba. Wesheni limbi, nangu twaleni categories.",
+    "body": "Tatwaishibe ukuleta search results nomba. Wesheni limbi, nangu loleni categories.",
     "retry": "Wesheni limbi",
     "title": "Search teyaisa",
-    "browseHeading": "Twaleni m'malo mwine"
+    "browseHeading": "Loleni m'malo mwine"
   }
 }

@@ -116,6 +116,8 @@ PHASE1_ENGLISH_ALLOWLIST = {
     "USSD",
     "MoMo",
     "Offline",
+    # King 23 Dec: the Cart label stays the loanword "Cart" in Bemba and Nyanja.
+    "Cart",
     # SI unit symbols are locale-neutral and intentionally identical.
     "m",
     "kg",
