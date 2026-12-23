@@ -181,7 +181,9 @@ def _state(db: str, item: str) -> str:
 
 
 def test_function_counts_one_person_once_and_hides_at_the_limit(db: str) -> None:
-    run = lambda who: _psql(db, _as("service_role", _rpc(who, Q1))).out.splitlines()[-1]  # noqa: E731
+    def run(who: str) -> str:
+        return _psql(db, _as("service_role", _rpc(who, Q1))).out.splitlines()[-1]
+
     assert run(ALICE) == "t"
     assert run(ALICE) == "f"  # a repeat from the same person changes nothing
     assert _state(db, Q1) == "1,published"

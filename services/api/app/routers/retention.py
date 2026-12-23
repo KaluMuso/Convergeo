@@ -1021,17 +1021,3 @@ def flag_qa(
         },
     ).execute()
     return Response(status_code=204)
-    try:
-        supabase.client.table("qa_flags").insert(
-            {"kind": kind, "item_id": item_id, "user_id": user.id}
-        ).execute()
-    except Exception as exc:
-        if getattr(exc, "code", None) == UNIQUE_VIOLATION:
-            return Response(status_code=204)
-        raise
-    count = int(rows[0].get("flag_count") or 0) + 1
-    fields: dict[str, Any] = {"flag_count": count}
-    if count >= AUTO_HIDE_FLAGS:
-        fields["status"] = "hidden"
-    supabase.client.table(table).update(fields).eq("id", item_id).execute()
-    return Response(status_code=204)
