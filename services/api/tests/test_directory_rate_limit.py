@@ -46,6 +46,14 @@ class _Store:
         raise AssertionError("a denied request must not read any table")
 
 
+class _Empty:
+    def execute(self) -> _Resp:
+        return _Resp([])
+
+    def __getattr__(self, _n: str) -> Any:
+        return lambda *a, **k: self
+
+
 def _client(store: _Store) -> Generator[TestClient, None, None]:
     class _Svc:
         client = store
@@ -85,15 +93,10 @@ def test_directory_reads_return_429_when_over_limit(
 
 
 def test_limiter_outage_does_not_blank_the_directory() -> None:
-    store = _Store(RuntimeError("rpc down"))
+    class _OutageStore(_Store):
+        def table(self, _name: str) -> Any:
+            return _Empty()
 
-    class _Empty:
-        def execute(self) -> _Resp:
-            return _Resp([])
-
-        def __getattr__(self, _n: str) -> Any:
-            return lambda *a, **k: self
-
-    store.table = lambda _n: _Empty()  # type: ignore[method-assign]
+    store = _OutageStore(RuntimeError("rpc down"))
     for tc in _client(store):
         assert tc.get("/directory").status_code == 200
