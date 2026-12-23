@@ -37,7 +37,7 @@ def _order_confirmed(p: Mapping[str, Any]) -> str:
     if cod is False:
         tail = " Your money is held safely by Convergeo until delivery."
     elif cod is True:
-        tail = " You pay cash when your order arrives."
+        tail = " You pay when your order arrives."
     else:
         tail = ""  # payment method unknown: make no claim about who holds the money (#1956)
     return (

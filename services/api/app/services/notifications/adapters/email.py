@@ -833,14 +833,14 @@ def _effective_template(template: str, payload: dict[str, Any]) -> str:
 def _confirmed_payment_line(payload: dict[str, Any]) -> str:
     """Payment sentence for order_confirmed: money-held claim only for prepaid orders (#1956).
 
-    ``cod`` True means cash on delivery: nothing is held, the customer pays on arrival.
+    ``cod`` True means pay on delivery (cash, or Mobile Money at the door): nothing is held.
     Missing or unreadable means we do not know, so no claim is made.
     """
     cod = payload.get("cod")
     if cod is False:
         return "<p>Your money is held safely by Convergeo until delivery.</p>"
     if cod is True:
-        return "<p>You pay cash when your order arrives. Convergeo is not holding any money.</p>"
+        return "<p>You pay when your order arrives. Convergeo is not holding any money.</p>"
     return ""
 
 

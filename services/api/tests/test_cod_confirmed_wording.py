@@ -27,13 +27,13 @@ def _sms(extra: dict[str, Any]) -> str:
 def test_cash_email_makes_no_held_claim() -> None:
     body = _email_body({"cod": True})
     assert HELD not in body
-    assert "cash when your order arrives" in body
+    assert "You pay when your order arrives" in body
 
 
 def test_cash_sms_makes_no_held_claim() -> None:
     text = _sms({"cod": True})
     assert HELD not in text
-    assert "cash" in text
+    assert "You pay when your order arrives" in text
 
 
 def test_prepaid_customers_see_the_same_held_line_as_before() -> None:
