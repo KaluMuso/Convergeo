@@ -156,6 +156,20 @@ describe("PhoneForm", () => {
     });
   });
 
+  it("does not promise a 60 second wait when the phone code limit answers 429", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({ error: { status: 429 } });
+    render(<PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" />);
+
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(phoneLabels.sendFailed);
+    });
+    expect(screen.getByRole("alert")).not.toHaveTextContent("60");
+  });
+
   /**
    * Run #70 product defect: middleware bounces a protected route to
    * `/{locale}/login?next=<destination>`, the login page reads `next`
