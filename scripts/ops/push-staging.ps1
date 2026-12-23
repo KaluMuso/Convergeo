@@ -1,4 +1,3 @@
-#requires -Version 7.0
 <#
 .SYNOPSIS
   Push a PR's database migrations to STAGING (never prod) and unblock its Review verdict check.
@@ -28,6 +27,16 @@
 param(
   [Parameter(Mandatory = $true, Position = 0)][int]$PrNumber
 )
+
+# Windows' built-in PowerShell is 5.1 and cannot run this script. Say so plainly, before doing anything.
+if ($PSVersionTable.PSVersion.Major -lt 7) {
+  Write-Host ''
+  Write-Host "This script needs PowerShell 7 or newer; this window is PowerShell $($PSVersionTable.PSVersion)." -ForegroundColor Red
+  Write-Host 'Install it once:   winget install --id Microsoft.PowerShell'
+  Write-Host 'Then open "PowerShell 7" (or run: pwsh) and run the same command again.'
+  Write-Host 'Nothing was pushed or labelled.'
+  exit 1
+}
 
 $ErrorActionPreference = 'Stop'
 $Repo        = 'KaluMuso/Convergeo'
@@ -119,8 +128,8 @@ try {
     $headerAt = -1; $li = -1; $ri = -1
     for ($i = 0; $i -lt $lines.Count -and $headerAt -lt 0; $i++) {
       if ($lines[$i] -match 'Local' -and $lines[$i] -match 'Remote') {
-        $cells = @($lines[$i] -split $CellSplitPattern | ForEach-Object { $_.Trim($trim) })
-        $li = [array]::IndexOf($cells, 'Local'); $ri = [array]::IndexOf($cells, 'Remote')
+        $cells = @($lines[$i] -split $CellSplitPattern | ForEach-Object { $_.Trim($trim).ToLowerInvariant() })
+        $li = [array]::IndexOf($cells, 'local'); $ri = [array]::IndexOf($cells, 'remote')
         if ($li -ge 0 -and $ri -ge 0) { $headerAt = $i }
       }
     }

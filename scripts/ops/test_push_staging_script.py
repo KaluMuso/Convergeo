@@ -65,12 +65,12 @@ class PushStagingScriptTests(TestCase):
 
         def parse(lines: list[str]) -> list[tuple[str | None, str | None]]:
             header = next(
-                (i for i, ln in enumerate(lines) if "Local" in ln and "Remote" in ln), None
+                (i for i, ln in enumerate(lines) if "local" in ln.lower() and "remote" in ln.lower()), None
             )
             if header is None:
                 raise ValueError("no header")
-            hc = cells(lines[header])
-            li, ri = hc.index("Local"), hc.index("Remote")
+            hc = [c.lower() for c in cells(lines[header])]
+            li, ri = hc.index("local"), hc.index("remote")
             rows: list[tuple[str | None, str | None]] = []
             for ln in lines[header + 1 :]:
                 if not re.search(r"\d{14}", ln):
@@ -114,6 +114,9 @@ class PushStagingScriptTests(TestCase):
         for name, lines in shapes.items():
             with self.subTest(name):
                 self.assertEqual(parse(lines), [(applied, applied), (pending, None)])
+        with self.subTest("capital header"):
+            lines = ["LOCAL | REMOTE | TIME", f"{pending} |  | t"]
+            self.assertEqual(parse(lines), [(pending, None)])
         with self.subTest("remote only"):
             lines = ["Local | Remote | Time", "      | 20261220120000 | 2026-12-20"]
             self.assertEqual(parse(lines), [(None, "20261220120000")])
@@ -129,7 +132,7 @@ class PushStagingScriptTests(TestCase):
     def test_script_uses_the_header_position_parser(self) -> None:
         body = SCRIPT[SCRIPT.index("function Get-MigrationRows") :]
         body = body[: body.index("function Assert-PrMigrationsOnStaging")]
-        for needle in ("IndexOf($cells, 'Local')", "IndexOf($cells, 'Remote')", "-split $CellSplitPattern",
+        for needle in ("IndexOf($cells, 'local')", "IndexOf($cells, 'remote')", "ToLowerInvariant()", "-split $CellSplitPattern",
                        "Unreadable migration row", "Could not find the Local | Remote header"):
             self.assertIn(needle, body)
         self.assertNotIn("MigrationRowPattern", SCRIPT)
@@ -148,9 +151,14 @@ class PushStagingScriptTests(TestCase):
         second = SCRIPT.index("Assert-PrMigrationsOnStaging -Files $prFiles", push)
         self.assertLess(second, SCRIPT.index("'--add-label'"))
 
-    def test_requires_powershell_7(self) -> None:
-        self.assertEqual(SCRIPT.splitlines()[0], "#requires -Version 7.0")
-
+    def test_old_powershell_gets_a_plain_message_before_anything_runs(self) -> None:
+        guard = SCRIPT.index("$PSVersionTable.PSVersion.Major -lt 7")
+        self.assertLess(guard, SCRIPT.index("$ErrorActionPreference"))
+        self.assertLess(guard, SCRIPT.index("Get-Command $tool"))
+        block = SCRIPT[guard : SCRIPT.index("$ErrorActionPreference")]
+        for needle in ("PowerShell 7", "winget install --id Microsoft.PowerShell", "pwsh", "exit 1"):
+            self.assertIn(needle, block)
+        self.assertNotIn("#requires", SCRIPT)
 
 if __name__ == "__main__":
     main()

@@ -55,7 +55,7 @@ label count as King's (an App token is ignored by the gate). Needs `supabase log
 once. If nothing is pending it never labels by itself: it lists the PR's migration files, says only
 version numbers were compared (not file content), and asks first. It stops if it cannot read the
 `supabase migration list` table, and before labelling it checks that every migration file the PR adds
-or changes is listed on staging. It needs PowerShell 7 (`pwsh`). The staging DB password comes from `$env:SUPABASE_DB_PASSWORD` or a hidden prompt (never stored).
+or changes is listed on staging. It needs PowerShell 7 (`pwsh`); Windows' built-in PowerShell 5.1 stops at once with the install command (`winget install --id Microsoft.PowerShell`) and does nothing else. The staging DB password comes from `$env:SUPABASE_DB_PASSWORD` or a hidden prompt (never stored).
 
 ## How reviewer threads set the verdict
 
