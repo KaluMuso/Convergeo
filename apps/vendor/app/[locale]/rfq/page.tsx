@@ -2,7 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { ApiError, createApiClient } from "@vergeo/config";
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDate } from "@vergeo/i18n";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -323,7 +323,7 @@ export default function VendorRfqPage({ params }: PageProps) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge variant="public" label={rfqStatusLabel(thread.status, t, tR)} />
                   <time className="text-sm text-text-3" dateTime={thread.created_at}>
-                    {new Date(thread.created_at).toLocaleDateString(locale)}
+                    {formatLusakaDate(new Date(thread.created_at), locale)}
                   </time>
                 </div>
                 {subject ? (
@@ -335,7 +335,7 @@ export default function VendorRfqPage({ params }: PageProps) {
                 {thread.quote_valid_until ? (
                   <p className="mt-1 text-sm text-text-2">
                     {tR("validUntil", {
-                      date: new Date(thread.quote_valid_until).toLocaleDateString(locale),
+                      date: formatLusakaDate(new Date(thread.quote_valid_until), locale),
                     })}
                   </p>
                 ) : null}

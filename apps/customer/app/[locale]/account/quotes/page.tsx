@@ -1,4 +1,4 @@
-import { loadNamespace, LOCALES, formatK, type Locale } from "@vergeo/i18n";
+import { formatK, formatLusakaDate, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { LinkButton } from "@vergeo/ui/src/link-button";
 import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
@@ -108,7 +108,7 @@ export default async function AccountListingQuotesPage({ params }: PageProps) {
                   </p>
                   <p className="text-xs text-text-2">
                     {t("list.posted", {
-                      date: new Date(thread.created_at).toLocaleDateString(locale),
+                      date: formatLusakaDate(new Date(thread.created_at), locale),
                     })}
                     {" · "}
                     {t("list.status", { status: t(`status.${thread.status}`) })}
