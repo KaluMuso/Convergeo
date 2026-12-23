@@ -10,6 +10,8 @@ type FlagListProps = {
   onResolved: () => void;
 };
 
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
+
 /** Duplicate-signal flags with clear / confirm actions (each audited by the API). */
 export function FlagList({ flags, onResolved }: FlagListProps) {
   const t = useTranslations("admin");
@@ -67,7 +69,7 @@ export function FlagList({ flags, onResolved }: FlagListProps) {
                 <input
                   aria-label={t("branches.flags.noteLabel")}
                   placeholder={t("branches.flags.notePlaceholder")}
-                  className="min-h-11 flex-1 rounded-md border border-border bg-surface px-2 text-sm text-text"
+                  className={`min-h-11 min-w-0 max-w-full flex-1 rounded-md border border-border bg-surface px-2 text-sm text-text ${FOCUS_RING}`}
                   value={notes[flag.id] ?? ""}
                   maxLength={1000}
                   onChange={(event) =>
@@ -78,7 +80,7 @@ export function FlagList({ flags, onResolved }: FlagListProps) {
                   <button
                     type="button"
                     disabled={busy === flag.id}
-                    className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm"
+                    className={`inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm ${FOCUS_RING}`}
                     onClick={() => void resolve(flag, "cleared")}
                   >
                     {t("branches.flags.clear")}
@@ -87,7 +89,7 @@ export function FlagList({ flags, onResolved }: FlagListProps) {
                 <button
                   type="button"
                   disabled={busy === flag.id}
-                  className="inline-flex min-h-11 items-center rounded-md bg-danger px-3 text-sm font-medium text-on-danger"
+                  className={`inline-flex min-h-11 items-center rounded-md bg-danger px-3 text-sm font-medium text-on-danger ${FOCUS_RING}`}
                   onClick={() => void resolve(flag, "confirmed")}
                 >
                   {t("branches.flags.confirm")}

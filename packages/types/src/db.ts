@@ -11100,6 +11100,123 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_otp_attempts: {
+        Row: {
+          attempted_at: string
+          id: number
+          phone_hash: string
+        }
+        Insert: {
+          attempted_at?: string
+          id?: never
+          phone_hash: string
+        }
+        Update: {
+          attempted_at?: string
+          id?: never
+          phone_hash?: string
+        }
+        Relationships: []
+      }
+      whatsapp_pending_actions: {
+        Row: {
+          action: string
+          code: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          params: Json
+          phone: string
+          source_message_id: string
+          vendor_id: string
+        }
+        Insert: {
+          action: string
+          code: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          params?: Json
+          phone: string
+          source_message_id: string
+          vendor_id: string
+        }
+        Update: {
+          action?: string
+          code?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          params?: Json
+          phone?: string
+          source_message_id?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_pending_actions_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_pending_actions_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_vendor_numbers: {
+        Row: {
+          bound_at: string
+          bound_by: string
+          id: string
+          phone: string
+          revoked_at: string | null
+          revoked_reason: string | null
+          vendor_id: string
+        }
+        Insert: {
+          bound_at?: string
+          bound_by: string
+          id?: string
+          phone: string
+          revoked_at?: string | null
+          revoked_reason?: string | null
+          vendor_id: string
+        }
+        Update: {
+          bound_at?: string
+          bound_by?: string
+          id?: string
+          phone?: string
+          revoked_at?: string | null
+          revoked_reason?: string | null
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_vendor_numbers_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_vendor_numbers_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       analytics_event_stream: {
@@ -12033,6 +12150,15 @@ export type Database = {
       vendor_replace_listing_variants: {
         Args: { p_groups: Json; p_listing_id: string; p_variants: Json }
         Returns: Json
+      }
+      whatsapp_otp_try_acquire: {
+        Args: {
+          p_daily_cap: number
+          p_per_number: number
+          p_phone_hash: string
+          p_window_seconds: number
+        }
+        Returns: string
       }
     }
     Enums: {

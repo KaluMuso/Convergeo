@@ -528,6 +528,18 @@ def test_create_branch_rate_limited(h: Harness) -> None:
     assert h.db.rpc_calls == []
 
 
+def test_evidence_path_must_match_signer_filename_shape(h: Harness) -> None:
+    response = h.client.put(
+        f"/vendor/businesses/{BIZ_A}/branches/{BRANCH_A2}/evidence",
+        json={
+            "kind": "storefront_photo",
+            "storage_path": f"branches/{BIZ_A}/{BRANCH_A2}/storefront_photo.jpg",
+        },
+        headers=AUTH,
+    )
+    assert response.status_code == 422
+
+
 def test_evidence_path_is_pinned_to_the_branch_folder(h: Harness) -> None:
     response = h.client.put(
         f"/vendor/businesses/{BIZ_A}/branches/{BRANCH_A2}/evidence",

@@ -118,6 +118,8 @@ beforeEach(() => {
     qty: 2,
     totalNgwee: 52_500,
     status: "pending",
+    eventTitle: "Pilot showcase",
+    startsAt: "2026-12-24T18:00:00+02:00",
   });
 });
 
@@ -160,6 +162,9 @@ describe("ticket checkout mount", () => {
   it("validates and starts one MoMo attempt for the existing group", async () => {
     const user = userEvent.setup();
     render(<TicketCheckout locale="en" groupId={GROUP} labels={labels} {...ticketLabels} />);
+    expect(await screen.findByRole("heading", { name: "Pilot showcase" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Country code")).toHaveValue("+260");
+    expect(screen.getByRole("link", { name: "View order" })).toHaveClass("w-full");
     const button = await screen.findByRole("button", { name: "Get tickets" });
     await user.click(button);
     expect(screen.getByRole("alert")).toHaveTextContent("Number required");

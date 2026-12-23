@@ -2,6 +2,7 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 
 import { fetchCommissionRates } from "./_components/commission-rates";
@@ -92,7 +93,7 @@ export default async function SellPage({ params }: PageProps) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
         type="application/ld+json"
       />
-      <main id="marketing-main">
+      <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} overflow-x-hidden`}>
         <Hero locale={locale} t={t} />
         <CommissionTable locale={locale} rates={commissionRates} t={t} />
         <HowItWorks t={t} />

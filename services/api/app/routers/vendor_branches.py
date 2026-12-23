@@ -27,6 +27,7 @@ from app.core.ratelimit_policies import SENSITIVE_WRITE, STANDARD_WRITE, RateLim
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
+from app.services.branches.evidence_paths import assert_branch_evidence_storage_path
 from app.services.branches.rules import (
     EVIDENCE_BUCKET,
     REGISTERED_TYPES,
@@ -735,16 +736,12 @@ def record_branch_evidence(
             http_status=409,
             details={"message_key": "vendor.branches.errors.evidenceLocked"},
         )
-    prefix = f"branches/{business_id}/{branch_id}/{body.kind}-"
-    if not body.storage_path.startswith(prefix) or not re.fullmatch(
-        r"[A-Za-z0-9._/-]+", body.storage_path
-    ):
-        raise AppError(
-            code="validation_error",
-            message="evidence path is not in this branch folder",
-            http_status=422,
-            details={"message_key": "vendor.branches.errors.evidencePath"},
-        )
+    assert_branch_evidence_storage_path(
+        business_id=str(business_id),
+        branch_id=str(branch_id),
+        kind=str(body.kind),
+        storage_path=body.storage_path,
+    )
     try:
         client.table("vendor_branch_evidence").upsert(
             {

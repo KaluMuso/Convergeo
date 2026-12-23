@@ -3,6 +3,16 @@ import type { OrderQueueItem } from "../_components/orders-queue-client";
 /** Terminal orders hidden from the vendor queue list (badge counts use the same set). */
 export const VENDOR_QUEUE_HIDDEN_STATUSES = new Set(["cancelled"]);
 
+/**
+ * Finished orders must not sit under Home "Do this now", even if a saved
+ * dashboard or a stale action list still says the seller should pack them.
+ */
+export const HOME_FINISHED_STATUSES = new Set(["completed", "cancelled"]);
+
+export function ordersForDoThisNow(orders: OrderQueueItem[]): OrderQueueItem[] {
+  return orders.filter((order) => !HOME_FINISHED_STATUSES.has(order.status));
+}
+
 export type VendorQueueStatusFilter =
   "all" | "needs_action" | "placed" | "confirmed" | "processing" | "ready" | "shipped";
 

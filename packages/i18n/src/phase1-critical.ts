@@ -38,6 +38,8 @@ export const PHASE1_CRITICAL_PREFIXES: Record<Phase1Namespace, readonly string[]
     "plp.breadcrumbAria",
     "plp.results",
     "plp.emptyTitle",
+    "plp.emptyBodyNoFilters",
+    "plp.emptyBodyFiltered",
     "plp.emptyBody",
     "plp.unavailableTitle",
     "plp.unavailableBody",

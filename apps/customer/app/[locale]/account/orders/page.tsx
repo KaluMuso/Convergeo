@@ -17,6 +17,7 @@ import { getAccountListSession } from "../_components/account-list-server";
 import { BuyAgain } from "./_components/buy-again";
 import { buildBuyAgainLabels } from "./_components/buy-again-labels";
 import { createOrdersApiClient } from "./_components/orders-api";
+import { buyerStatusKey } from "./_components/ready-stage";
 
 import type { Metadata } from "next";
 
@@ -169,7 +170,7 @@ export default async function AccountOrdersPage({ params, searchParams }: PagePr
                       {t("list.itemCount", { count: order.item_count })}
                       {" · "}
                       {t("list.status", {
-                        status: t(`status.${order.status}`),
+                        status: t(`status.${buyerStatusKey(order.fulfilment, order.status)}`),
                       })}
                     </p>
                     <p className="text-xs text-text-2">
