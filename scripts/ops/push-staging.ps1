@@ -38,15 +38,18 @@ if ($PSVersionTable.PSVersion.Major -lt 7) {
   exit 1
 }
 
+# Read the Supabase CLI's table (it may use the box-drawing character) as UTF-8.
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+
 $ErrorActionPreference = 'Stop'
 $Repo        = 'KaluMuso/Convergeo'
 $StagingRef  = 'iyasmrmbcrvlfxpzescb'
 $ProdRef     = 'dpadrlxukcjbewpqympu'
 $Label       = 'staging-pushed'
 $Workflow    = 'review-verdict.yml'
-# `supabase migration list` draws a table with | or │ between cells (some versions add an outer border or
+# `supabase migration list` draws a table with | or the box-drawing character U+2502 between cells (some versions add an outer border or
 # wrap versions in backticks). Cells are split on this pattern; positions come from the header row.
-$CellSplitPattern = '[|│]'
+$CellSplitPattern = '[|\u2502]'
 
 function Fail([string]$msg) { throw $msg }
 

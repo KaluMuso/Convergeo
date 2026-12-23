@@ -151,6 +151,13 @@ class PushStagingScriptTests(TestCase):
         second = SCRIPT.index("Assert-PrMigrationsOnStaging -Files $prFiles", push)
         self.assertLess(second, SCRIPT.index("'--add-label'"))
 
+    def test_script_is_pure_ascii(self) -> None:
+        """Windows PowerShell 5.1 reads a BOM-less file as ANSI, so any non-ASCII byte can break parsing."""
+        self.assertTrue(SCRIPT.isascii(), [ln for ln in SCRIPT.splitlines() if not ln.isascii()])
+        self.assertIn("[|\\u2502]", SCRIPT)
+        self.assertIn("[Console]::OutputEncoding", SCRIPT)
+        self.assertGreater(SCRIPT.index("[Console]::OutputEncoding"), SCRIPT.index("exit 1"))
+
     def test_old_powershell_gets_a_plain_message_before_anything_runs(self) -> None:
         guard = SCRIPT.index("$PSVersionTable.PSVersion.Major -lt 7")
         self.assertLess(guard, SCRIPT.index("$ErrorActionPreference"))
