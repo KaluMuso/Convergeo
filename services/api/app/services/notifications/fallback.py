@@ -76,6 +76,16 @@ def channel_consented(channel: str, notif_prefs: dict[str, Any]) -> bool:
     return notif_prefs.get(channel) is True
 
 
+def offers_email_consented(notif_prefs: dict[str, Any]) -> bool:
+    """True only when the customer switched "Send me offers" on themselves.
+
+    The general ``email`` preference defaults to on and never counts as agreeing to
+    offers. Only an explicit ``marketing_email: true`` does; missing, null or malformed
+    values mean no consent.
+    """
+    return notif_prefs.get("marketing_email") is True
+
+
 def sms_step_enabled(notif_prefs: dict[str, Any]) -> bool:
     """SMS is a fallback step only while the parked-SMS switch is on."""
     return SMS_FALLBACK_ENABLED and channel_enabled(CHANNEL_SMS, notif_prefs)

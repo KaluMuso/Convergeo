@@ -6,6 +6,8 @@ import { absoluteApiUrl } from "../../../../../lib/api-base-url";
 export type ProductCartSnapshot = {
   itemCount: number;
   ticketCount: number;
+  /** False when the server had no session: it cannot see a guest cart. */
+  signedIn: boolean;
 };
 
 function readLineCount(payload: unknown, key: string): number {
@@ -17,7 +19,9 @@ function readLineCount(payload: unknown, key: string): number {
 }
 
 /** True when the buyer has nothing left to check out (products or tickets). */
-export function isProductCartEmpty(snapshot: ProductCartSnapshot): boolean {
+export function isProductCartEmpty(
+  snapshot: Pick<ProductCartSnapshot, "itemCount" | "ticketCount">,
+): boolean {
   return snapshot.itemCount === 0 && snapshot.ticketCount === 0;
 }
 
@@ -67,6 +71,7 @@ export async function readProductCartSnapshot(): Promise<ProductCartSnapshot | n
     return {
       itemCount: readLineCount(payload, "items"),
       ticketCount: readLineCount(payload, "ticket_lines"),
+      signedIn: headers.has("Authorization"),
     };
   } catch {
     return null;
