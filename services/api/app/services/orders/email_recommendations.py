@@ -11,9 +11,9 @@ returns ``[]``.
 from __future__ import annotations
 
 import logging
-import os
 from typing import Any
 
+from app.core.site_url import public_site_url
 from app.services.catalog_visibility import active_vendor_ids
 from app.services.categories.taxonomy import cloudinary_image_url
 from app.services.listings.demo import fetch_demo_listing_ids, fetch_demo_only_vendor_ids
@@ -24,10 +24,6 @@ logger = logging.getLogger(__name__)
 MAX_PICKS = 6
 MIN_PICKS = 4
 _CANDIDATES = 30
-
-
-def _site() -> str:
-    return os.environ.get("PUBLIC_SITE_URL", "https://vergeo5.com").rstrip("/")
 
 
 def _rows(response: Any) -> list[dict[str, Any]]:
@@ -76,14 +72,13 @@ def _related_picks(client: Any, order_id: str, *, template: str) -> list[dict[st
             bought.add(str(link["listing_id"]))
     if not bought or not vendor_id:
         return []
-    first = _rows(
-        client.table("vendor_listings")
-        .select("product_id")
-        .eq("id", sorted(bought)[0])
-        .limit(1)
-        .execute()
+    bought_listings = _rows(
+        client.table("vendor_listings").select("id, product_id").in_("id", sorted(bought)).execute()
     )
-    product_id = str(first[0].get("product_id") or "") if first else ""
+    product_by_listing = {str(r["id"]): str(r.get("product_id") or "") for r in bought_listings}
+    # The same product from another shop is still the thing they just bought.
+    bought_products = {p for p in product_by_listing.values() if p}
+    product_id = product_by_listing.get(sorted(bought)[0], "")
     category_id = ""
     if product_id:
         prod = _rows(
@@ -132,6 +127,7 @@ def _related_picks(client: Any, order_id: str, *, template: str) -> list[dict[st
             or row.get("status") != "active"
             or not _in_stock(row)
             or not row.get("product_id")
+            or str(row["product_id"]) in bought_products
             or not isinstance(row.get("price_ngwee"), int)
         ):
             continue
@@ -176,11 +172,15 @@ def _related_picks(client: Any, order_id: str, *, template: str) -> list[dict[st
         return (0 if same_vendor and same_cat else 1 if same_vendor else 2, 0)
 
     picks: list[dict[str, Any]] = []
+    picked_products: set[str] = set()
     for row in sorted(pool, key=rank):
         product = products.get(str(row["product_id"]))
-        image = cloudinary_image_url(images.get(str(row["id"])))
+        public_id = images.get(str(row["id"]), "")
+        # AI illustrations are not the "genuine photo" this block promises.
+        image = None if "/illustration/" in public_id else cloudinary_image_url(public_id)
         if (
             product is None
+            or str(row["product_id"]) in picked_products
             or str(row["vendor_id"]) not in ok_vendors
             or str(row["id"]) in demo_listings
             or not image
@@ -189,6 +189,7 @@ def _related_picks(client: Any, order_id: str, *, template: str) -> list[dict[st
         price = int(row["price_ngwee"])
         compare_at = row.get("compare_at_ngwee")
         compare_at = compare_at if isinstance(compare_at, int) else None
+        picked_products.add(str(row["product_id"]))
         picks.append(
             {
                 "title": str(row.get("title_override") or product.get("name") or "Item")[:120],
@@ -197,7 +198,7 @@ def _related_picks(client: Any, order_id: str, *, template: str) -> list[dict[st
                 "discount_percent": discount_percent(price, compare_at),
                 "image_url": image,
                 "item_url": (
-                    f"{_site()}/en/p/{product['slug']}"
+                    f"{public_site_url()}/en/p/{product['slug']}"
                     f"?utm_source=email&utm_medium=order&utm_campaign={template}"
                 ),
             }

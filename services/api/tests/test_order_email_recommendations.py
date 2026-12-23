@@ -138,6 +138,38 @@ def test_demo_and_suspended_vendors_are_excluded(monkeypatch: pytest.MonkeyPatch
     assert rec.related_picks(world, "o1", template="order_confirmed") == []
 
 
+def test_bought_product_from_another_shop_is_excluded() -> None:
+    world = _world(7)
+    world.tables["vendor_listings"].append(
+        _listing(99, product_id="p0", vendor_id="v2", title_override="BOUGHT ITEM elsewhere")
+    )
+    picks = rec.related_picks(world, "o1", template="order_confirmed")
+    assert picks and all("/en/p/prod-0?" not in p["item_url"] for p in picks)
+
+
+def test_each_product_appears_once_and_duplicates_do_not_reach_the_minimum() -> None:
+    world = _world(3)
+    world.tables["vendor_listings"].append(_listing(98, product_id="p1", vendor_id="v2"))
+    # three products in four listings: still under the minimum of four
+    assert rec.related_picks(world, "o1", template="order_confirmed") == []
+    world = _world(5)
+    world.tables["vendor_listings"].append(_listing(98, product_id="p1", vendor_id="v2"))
+    urls = [p["item_url"] for p in rec.related_picks(world, "o1", template="order_confirmed")]
+    assert len(urls) == len(set(urls)) == 5
+
+
+def test_illustrations_are_not_offered_as_photos() -> None:
+    world = _world(4)
+    world.tables["listing_images"][1]["cloudinary_public_id"] = "shop/illustration/1"
+    assert rec.related_picks(world, "o1", template="order_confirmed") == []
+
+
+def test_links_follow_the_configured_site(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rec, "public_site_url", lambda: "https://staging.example")
+    picks = rec.related_picks(_world(), "o1", template="order_confirmed")
+    assert all(p["item_url"].startswith("https://staging.example/en/p/") for p in picks)
+
+
 def test_failure_returns_empty() -> None:
     class _Boom:
         def table(self, _n: str) -> Any:
