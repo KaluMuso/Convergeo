@@ -5,12 +5,13 @@ import re
 from typing import Annotated
 
 import httpx
-from app.core.env_guards import extract_supabase_project_ref
+from app.core.env_guards import extract_supabase_project_ref, outbound_suppressed
 from app.core.upstream import (
     UpstreamFailureKind,
     classify_httpx_error,
     log_upstream_failure,
 )
+from app.services.notifications.staging_allowlist import load_allowlist
 from app.settings import get_settings
 from fastapi import APIRouter, Query
 
@@ -49,7 +50,7 @@ async def health() -> dict[str, str]:
 
 
 @router.get("/fingerprint")
-async def fingerprint() -> dict[str, str]:
+async def fingerprint() -> dict[str, str | int]:
     """Non-secret environment fingerprint for staging/production auditability.
 
     Contains no credentials. Supabase project ref is a public identifier used
@@ -60,7 +61,7 @@ async def fingerprint() -> dict[str, str]:
     image_tag = _safe_build_identifier(settings.api_image_tag)
     build_id = git_sha if git_sha != "unknown" else image_tag
     project_ref = extract_supabase_project_ref(settings.supabase_url) or "unknown"
-    return {
+    body: dict[str, str | int] = {
         "status": "ok",
         "env": settings.env,
         "git_sha": git_sha,
@@ -68,6 +69,14 @@ async def fingerprint() -> dict[str, str]:
         "build_id": build_id,
         "supabase_project_ref": project_ref,
     }
+    if settings.env == "staging":
+        # Lets the staging operation prove, from the deployed candidate itself,
+        # that staging cannot message real people. Reports the mode and a count
+        # only: never a phone number or email address.
+        suppressed = outbound_suppressed(env=settings.env)
+        body["outbound_mode"] = "suppressed" if suppressed else "allowlisted"
+        body["outbound_allowlist_size"] = 0 if suppressed else len(load_allowlist())
+    return body
 
 
 def _supabase_readiness_url(supabase_url: str) -> str:

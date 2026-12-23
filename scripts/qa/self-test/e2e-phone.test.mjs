@@ -142,7 +142,6 @@ const SAFE_HELPER_ENV = {
   E2E_CUSTOMER_TEST_OTP: "111111",
   SMS_OTP_TRANSPORT: "waha",
   WAHA_OTP_ENABLED: "true",
-  STAGING_SMS_SANDBOX_ATTESTED: "true",
   STAGING_TEST_OTP_MAP_ATTESTED: "true",
 };
 function loadEnv(env) {
@@ -264,7 +263,6 @@ describe("executed phone fixture contracts", () => {
       { SMS_OTP_TRANSPORT: "disabled" },
       { SMS_OTP_TRANSPORT: "africas_talking" },
       { WAHA_OTP_ENABLED: "false" },
-      { STAGING_SMS_SANDBOX_ATTESTED: "false" },
       { STAGING_TEST_OTP_MAP_ATTESTED: "" },
     ]) {
       const env = { ...SAFE_HELPER_ENV, ...change };

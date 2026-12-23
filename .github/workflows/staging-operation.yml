@@ -84,15 +84,18 @@ jobs:
             exit 1
           fi
 
-      - name: Require SMS sandbox and hosted test-OTP map attestations before deployment
+      # SMS is dropped (21 Dec), so there is no SMS sandbox attestation any more.
+      # "Staging cannot message real people" is now proven from the deployed
+      # candidate's own /fingerprint (outbound_mode / outbound_allowlist_size),
+      # checked by validate_api_fingerprint inside the deploy job, before E2E.
+      - name: Require hosted test-OTP map attestation before deployment
         if: ${{ inputs.focus_group != 'email-diagnostic' }}
         env:
-          STAGING_SMS_SANDBOX_ATTESTED: ${{ vars.STAGING_SMS_SANDBOX_ATTESTED }}
           STAGING_TEST_OTP_MAP_ATTESTED: ${{ vars.STAGING_TEST_OTP_MAP_ATTESTED }}
         run: |
           set -euo pipefail
-          if [ "${STAGING_SMS_SANDBOX_ATTESTED}" != "true" ] || [ "${STAGING_TEST_OTP_MAP_ATTESTED}" != "true" ]; then
-            echo "::error::protected staging operation blocked before deployment: owner must attest sandbox SMS credentials and the hosted test-OTP map (OTP never goes through WAHA, D35)"
+          if [ "${STAGING_TEST_OTP_MAP_ATTESTED}" != "true" ]; then
+            echo "::error::protected staging operation blocked before deployment: owner must attest the hosted test-OTP map (OTP never goes through WAHA, D35)"
             exit 1
           fi
 

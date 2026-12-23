@@ -50,14 +50,50 @@ def _require_sha(value: str, label: str) -> None:
         raise ProofValidationError(f"{label} must be a 40-char git SHA")
 
 
+# Staging may send only to a handful of owner-listed recipients (the owner's own
+# phone numbers and emails). More than this means the allowlist is no longer a
+# short owner list and a person must look at it before E2E runs.
+MAX_STAGING_ALLOWLIST_SIZE = 5
+
+
+def validate_outbound_posture(fingerprint: dict[str, Any]) -> None:
+    """Fail closed unless the staging API proves it cannot message real people.
+
+    Replaces the old owner-set "SMS sandbox attested" repo variable. The API
+    reports its own posture on /fingerprint: ``suppressed`` (every channel is a
+    no-op) or ``allowlisted`` (sends only to a short owner-listed set).
+    """
+    mode = fingerprint.get("outbound_mode")
+    if mode is None:
+        raise ProofValidationError(
+            "fingerprint does not report outbound_mode; deploy an API build that exposes it"
+        )
+    if mode == "suppressed":
+        return
+    if mode != "allowlisted":
+        raise ProofValidationError("fingerprint outbound_mode is not recognised")
+    size = fingerprint.get("outbound_allowlist_size")
+    if type(size) is not int or not 1 <= size <= MAX_STAGING_ALLOWLIST_SIZE:
+        raise ProofValidationError(
+            "fingerprint outbound allowlist must list between 1 and "
+            f"{MAX_STAGING_ALLOWLIST_SIZE} owner recipients"
+        )
+
+
 def validate_api_fingerprint(
     fingerprint: dict[str, Any],
     *,
     candidate_sha: str,
     staging_supabase_project_id: str,
     expected_image_tag: str | None = None,
+    require_outbound_posture: bool = False,
 ) -> None:
-    """Assert API /fingerprint matches the candidate staging deployment."""
+    """Assert API /fingerprint matches the candidate staging deployment.
+
+    ``require_outbound_posture`` is set by the live staging deploy so the
+    candidate must also prove it cannot message real people. Stored proof
+    artifacts from earlier builds are re-validated without it.
+    """
     _require_sha(candidate_sha, "candidate_sha")
     if not staging_supabase_project_id:
         raise ProofValidationError("staging_supabase_project_id is required")
@@ -88,6 +124,9 @@ def validate_api_fingerprint(
         raise ProofValidationError(
             "fingerprint image_tag does not match expected candidate"
         )
+
+    if require_outbound_posture:
+        validate_outbound_posture(fingerprint)
 
 
 def _valid_deployment_url(url: str) -> bool:

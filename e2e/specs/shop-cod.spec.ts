@@ -73,7 +73,6 @@ test.describe("shop · cash on delivery", () => {
           "E2E_CUSTOMER_TEST_OTP",
           "SMS_OTP_TRANSPORT",
           "WAHA_OTP_ENABLED",
-          "STAGING_SMS_SANDBOX_ATTESTED",
           "STAGING_TEST_OTP_MAP_ATTESTED",
         ],
       });

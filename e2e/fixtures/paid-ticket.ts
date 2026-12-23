@@ -37,7 +37,6 @@ export function missingPaidPrerequisites(): string[] {
         ? [
             "SMS_OTP_TRANSPORT",
             "WAHA_OTP_ENABLED",
-            "STAGING_SMS_SANDBOX_ATTESTED",
             "STAGING_TEST_OTP_MAP_ATTESTED",
           ]
         : []),

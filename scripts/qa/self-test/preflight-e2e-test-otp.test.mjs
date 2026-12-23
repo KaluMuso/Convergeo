@@ -54,7 +54,6 @@ const ATTESTED = {
   GITHUB_SHA: "a".repeat(40),
   SMS_OTP_TRANSPORT: "waha",
   WAHA_OTP_ENABLED: "true",
-  STAGING_SMS_SANDBOX_ATTESTED: "true",
   STAGING_TEST_OTP_MAP_ATTESTED: "true",
 };
 
@@ -127,9 +126,8 @@ describe("preflight verify — mocked Supabase Auth", () => {
   it("rejects missing or partial attestations before any OTP request", async () => {
     for (const attestations of [
       {},
-      { STAGING_SMS_SANDBOX_ATTESTED: "true" },
-      { STAGING_TEST_OTP_MAP_ATTESTED: "true" },
-      { ...ATTESTED, STAGING_SMS_SANDBOX_ATTESTED: "yes" },
+      { STAGING_TEST_OTP_MAP_ATTESTED: "yes" },
+      { ...ATTESTED, STAGING_TEST_OTP_MAP_ATTESTED: "" },
     ]) {
       let requests = 0;
       const result = await runPreflight(

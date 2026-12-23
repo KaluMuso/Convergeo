@@ -137,7 +137,7 @@ export function evaluatePhoneOtpSafety(env = process.env) {
       detail: "phone OTP requires an explicit enabled WAHA transport declaration",
     };
   }
-  const missing = ["STAGING_SMS_SANDBOX_ATTESTED", "STAGING_TEST_OTP_MAP_ATTESTED"].filter(
+  const missing = ["STAGING_TEST_OTP_MAP_ATTESTED"].filter(
     (name) => str(name, env).toLowerCase() !== "true",
   );
   return missing.length === 0
