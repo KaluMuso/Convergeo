@@ -441,6 +441,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/trials",
         # Ask Vergeo answer log + auditor findings (20261127090000): admin / superadmin only.
         "GET /admin/ask-audit",
+        # Customers' WhatsApp message text: full admins only, never moderators or support.
+        "GET /admin/support/whatsapp-inbox",
         "PATCH /admin/extras/{extra_key}",
         "POST /admin/extras",
         "POST /admin/trials/{business_id}",
