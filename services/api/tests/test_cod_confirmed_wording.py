@@ -8,7 +8,8 @@ import pytest
 from app.services.notifications import lifecycle
 from app.services.notifications.adapters.email import render_email_html
 from app.services.notifications.templates.sms import render_sms_body
-from tests.test_lifecycle_notifications import ORDER_ID, _client, _outbox
+from tests.test_event_wiring import ORDER_ID, _outbox
+from tests.test_lifecycle_notifications import _client
 
 HELD = "held safely by Convergeo"
 
