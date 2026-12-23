@@ -149,10 +149,10 @@
 
 /* Mount entrance: fade + gentle rise. Apply to a route <main> or a section. */
 .motion-rise {
-  animation: page-in var(--dur-page) var(--ease-out) both;
+  animation: page-in var(--dur-page) var(--ease-out) backwards;
 }
 .motion-rise-slow {
-  animation: page-in var(--dur-slow) var(--ease-out) both;
+  animation: page-in var(--dur-slow) var(--ease-out) backwards;
 }
 /* Pure opacity fade — for content that must not shift layout. */
 .motion-fade {
@@ -161,7 +161,7 @@
 
 /* Staggered rise for direct children of a grid/list (skeletons, result cards). */
 .motion-stagger > * {
-  animation: page-in var(--dur-page) var(--ease-out) both;
+  animation: page-in var(--dur-page) var(--ease-out) backwards;
 }
 .motion-stagger > *:nth-child(2) {
   animation-delay: 40ms;
@@ -188,7 +188,7 @@
 }
 
 .animate-page-in {
-  animation: page-in var(--dur-page) var(--ease-out) both;
+  animation: page-in var(--dur-page) var(--ease-out) backwards;
 }
 
 .animate-pop {

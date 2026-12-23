@@ -63,10 +63,12 @@ export function EventTeamAcceptForm() {
         void onSubmit();
       }}
     >
-      <label className="flex flex-col gap-1.5 text-sm">
+      <label htmlFor="event-team-token" className="flex flex-col gap-1.5 text-sm">
         <span className="font-medium">{t("tokenLabel")}</span>
         <input
-          className="min-h-11 rounded-md border border-border bg-bg px-3"
+          id="event-team-token"
+          name="token"
+          className="min-h-11 w-full max-w-full rounded-md border border-border bg-bg px-3 focus-visible:outline-none focus-visible:shadow-focusRing"
           value={token}
           onChange={(event) => setToken(event.target.value)}
           autoComplete="off"
@@ -74,7 +76,7 @@ export function EventTeamAcceptForm() {
       </label>
       <button
         type="submit"
-        className="inline-flex min-h-11 items-center justify-center rounded bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] disabled:opacity-50"
+        className="inline-flex min-h-11 w-full items-center justify-center rounded bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] focus-visible:outline-none focus-visible:shadow-focusRing disabled:opacity-50 sm:w-auto"
         disabled={busy || !token.trim()}
       >
         {busy ? t("submitting") : t("cta")}

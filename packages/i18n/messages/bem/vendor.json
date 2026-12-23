@@ -158,6 +158,7 @@
     "payout": {
       "heading": "⚠ Payouts to Mobile Money",
       "promise": "⚠ Customers can pay by Mobile Money or card. Cash on delivery is available for eligible orders up to K500.",
+      "promiseNoCash": "⚠ Customers can pay by Mobile Money or card, held safely in escrow until they confirm delivery.",
       "body": "⚠ We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
@@ -494,6 +495,23 @@
       "specHeading": "Product details",
       "publish": "Start selling",
       "publishing": "Publishing…"
+    },
+    "electronicsSpec": {
+      "heading": "⚠ Electronics and solar details",
+      "help": "⚠ These fields help buyers compare panels, batteries and gadgets. Use the maker's units. Leave blank if you are not sure.",
+      "warranty": "⚠ Warranty",
+      "warrantyPlaceholder": "⚠ e.g. 12 months",
+      "wattage": "⚠ Wattage",
+      "wattagePlaceholder": "⚠ e.g. 100 W",
+      "capacity": "⚠ Capacity",
+      "capacityPlaceholder": "⚠ e.g. 200 Ah",
+      "model": "⚠ Model",
+      "modelPlaceholder": "⚠ e.g. XYZ-100",
+      "installationAvailable": "⚠ Installation offered",
+      "installationUnset": "⚠ Not specified",
+      "installationYes": "⚠ Yes — we can install",
+      "installationNo": "⚠ No — supply only",
+      "extraDetailsHeading": "⚠ Other details (optional)"
     },
     "newCanonical": {
       "heading": "Tumizeni new product",
@@ -992,6 +1010,32 @@
       "spec_invalid": "⚠ Check the product details you entered.",
       "product_required": "⚠ Choose a catalogue product.",
       "fulfilment_not_offered": "⚠ The seller does not offer this option for an item in your order."
+    },
+    "emptyByType": {
+      "shop": {
+        "title": "⚠ No products yet",
+        "body": "⚠ Add your first listing so buyers can order. Start with your best sellers in stock today."
+      },
+      "wholesaler": {
+        "title": "⚠ No wholesale lines yet",
+        "body": "⚠ Publish tier prices and MOQ on your first bulk listing."
+      },
+      "service_provider": {
+        "title": "⚠ No catalogue items",
+        "body": "⚠ Listings are optional for services — add a service package instead, or a simple catalogue line."
+      },
+      "event_organiser": {
+        "title": "⚠ No ticket products",
+        "body": "⚠ Create an event with ticket types when you are ready to sell."
+      },
+      "transporter": {
+        "title": "⚠ No delivery listings",
+        "body": "⚠ You do not need product listings to take jobs — check the jobs board."
+      },
+      "institution": {
+        "title": "⚠ Nothing published yet",
+        "body": "⚠ Add approved catalogue lines your members or students can order."
+      }
     }
   },
   "profile": {
@@ -1647,6 +1691,44 @@
       "quiet": "Quiet day",
       "actionNeeded": "Needs you",
       "caughtUp": "Caught up"
+    },
+    "firstWeek": {
+      "heading": "⚠ Your first week",
+      "shop": {
+        "intro": "⚠ Get your shop ready for the first sale.",
+        "one": "⚠ Add three listings with clear photos",
+        "two": "⚠ Add your Mobile Money payout number",
+        "three": "⚠ Check your shop profile"
+      },
+      "wholesaler": {
+        "intro": "⚠ Set up wholesale basics before buyers visit.",
+        "one": "⚠ Set tier prices on a listing",
+        "two": "⚠ Turn on MOQ or bundle offers",
+        "three": "⚠ Look for suppliers"
+      },
+      "service_provider": {
+        "intro": "⚠ Make it easy to book you.",
+        "one": "⚠ Publish one service with packages",
+        "two": "⚠ Complete your shop profile",
+        "three": "⚠ Watch quote requests"
+      },
+      "event_organiser": {
+        "intro": "⚠ Launch your first ticketed event.",
+        "one": "⚠ Create an event and ticket types",
+        "two": "⚠ Try the ticket scanner before your event",
+        "three": "⚠ Check your event page"
+      },
+      "transporter": {
+        "intro": "⚠ Start earning from deliveries.",
+        "one": "⚠ Check open jobs on the board",
+        "two": "⚠ Confirm your payout details"
+      },
+      "institution": {
+        "intro": "⚠ Set up a trustworthy catalogue.",
+        "one": "⚠ Complete your public profile",
+        "two": "⚠ Publish approved catalogue lines",
+        "three": "⚠ Invite staff to help (if needed)"
+      }
     }
   },
   "queue": {
@@ -2617,6 +2699,32 @@
       "invalidValidity": "Lemeni masiku a valid (1–30).",
       "invalidStatus": "Iyi request tekuti quote nshani.",
       "submitFailed": "Tatwaishibe ukutuma quote. Esheni limbi."
+    },
+    "emptyByType": {
+      "shop": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Quote requests apply to custom or made-to-order items."
+      },
+      "wholesaler": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Buyers asking for bulk pricing on your listings appear here."
+      },
+      "service_provider": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Offer quote-based services to receive requests."
+      },
+      "event_organiser": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Ticket sales are on your Events page."
+      },
+      "transporter": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Delivery quotes are agreed on jobs."
+      },
+      "institution": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Requests appear here when buyers ask for a price."
+      }
     }
   },
   "jobs": {
@@ -3634,6 +3742,8 @@
       "validUntil": "Quote valid until {date}",
       "unknownListing": "Product (loading name…)",
       "unknownService": "Service (loading name…)",
+      "packageLabel": "⚠ Package: {name}",
+      "packageDuration": "⚠ Duration: {minutes} min",
       "declineConfirm": "Decline this quote request? The customer will not hear from you on this thread.",
       "declining": "Declining…",
       "status": {

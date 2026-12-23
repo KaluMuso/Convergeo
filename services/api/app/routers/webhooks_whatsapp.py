@@ -978,6 +978,11 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
         ):
             continue
 
+        from app.services.whatsapp.inbound import handle_vendor_whatsapp
+
+        if handle_vendor_whatsapp(client, phone=sender, message=item):
+            continue
+
         outcome = handle_inbound_message(
             client,
             sender=sender,
