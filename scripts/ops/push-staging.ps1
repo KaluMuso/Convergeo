@@ -1,3 +1,4 @@
+#requires -Version 7.0
 <#
 .SYNOPSIS
   Push a PR's database migrations to STAGING (never prod) and unblock its Review verdict check.
@@ -34,6 +35,9 @@ $StagingRef  = 'iyasmrmbcrvlfxpzescb'
 $ProdRef     = 'dpadrlxukcjbewpqympu'
 $Label       = 'staging-pushed'
 $Workflow    = 'review-verdict.yml'
+# One `supabase migration list` row: "<local> | <remote> | <time>". Newer CLIs draw the table with a
+# box character (│) and some versions wrap the versions in backticks; accept all three shapes.
+$MigrationRowPattern = '^\s*`?(\d{14})?`?\s*[|│]\s*`?(\d{14})?`?\s*[|│]'
 
 function Fail([string]$msg) { throw $msg }
 
@@ -111,11 +115,28 @@ try {
   # Parse `supabase migration list`: rows "  <local> | <remote> | <time>"
   function Get-MigrationRows {
     $lines = Invoke-Native supabase @('migration', 'list', '--linked') -Quiet
-    foreach ($l in $lines) {
-      if ($l -match '^\s*(\d{14})?\s*\|\s*(\d{14})?\s*\|') {
+    $parsed = @(foreach ($l in $lines) {
+      if ($l -match $MigrationRowPattern) {
         [pscustomobject]@{ Local = $Matches[1]; Remote = $Matches[2] }
       }
+    })
+    # Unrecognised output must never read as "everything is already on staging".
+    if ($parsed.Count -eq 0) { Fail 'Could not read any rows from `supabase migration list`. Nothing was pushed or labelled. Run it by hand and send the output to whoever maintains this script.' }
+    return $parsed
+  }
+
+  # Every migration file this PR adds or changes must be listed on staging (Remote column).
+  function Assert-PrMigrationsOnStaging {
+    param([string[]]$Files)
+    $remote = @(Get-MigrationRows | Where-Object { $_.Remote } | ForEach-Object { $_.Remote })
+    $missing = @()
+    foreach ($f in $Files) {
+      $name = ($f -split '/')[-1]
+      if ($name -match '^(\d{14})_') { $version = $Matches[1] }
+      else { Fail "Migration file '$f' does not start with a 14-digit version. Nothing was labelled." }
+      if ($remote -notcontains $version) { $missing += $version }
     }
+    if ($missing) { Fail "These migration versions from this PR are NOT on staging: $($missing -join ', '). Nothing was labelled." }
   }
 
   Write-Host "`n[3/5] Looking for migrations that exist on staging but not in this branch"
@@ -139,12 +160,13 @@ try {
   $rows = @(Get-MigrationRows)
   $pending = @($rows | Where-Object { $_.Local -and -not $_.Remote } | ForEach-Object { $_.Local })
   # Migration files this PR adds or changes (against master), for the summary and the checks below.
-  $prFiles = @(Invoke-Native git @('-C', $wt, 'diff', '--name-only', 'origin/master...HEAD', '--', 'supabase/migrations') -Quiet |
+  $prFiles = @(Invoke-Native git @('-C', $wt, 'diff', '--name-only', '--diff-filter=AM', 'origin/master...HEAD', '--', 'supabase/migrations') -Quiet |
                Where-Object { $_ })
   if (-not $pending) {
     Write-Host "`nNothing to push: every migration version in this branch is already on staging."
     Write-Host 'Only version numbers were compared, not file content. This PR adds or changes:'
     if ($prFiles) { $prFiles | ForEach-Object { Write-Host "  $_" } } else { Write-Host '  (no migration files)' }
+    Assert-PrMigrationsOnStaging -Files $prFiles
     $answer = Read-Host "Add the '$Label' label to PR #$PrNumber without pushing anything? (Y/N)"
     if ($answer -notmatch '^(y|yes)$') { Write-Host 'Cancelled. Nothing was pushed or labelled.'; return }
   } else {
@@ -165,6 +187,7 @@ try {
     # --yes: you just confirmed above, and the CLI's own prompt would otherwise be swallowed
     # by output capture and look like a hang. Output is streamed live.
     Invoke-Live supabase ($pushArgs + '--yes')
+    Assert-PrMigrationsOnStaging -Files $prFiles
   }
 
   Assert-PrHeadUnchanged -Number $PrNumber -ExpectedOid $pr.headRefOid
