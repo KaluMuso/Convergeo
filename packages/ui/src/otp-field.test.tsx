@@ -14,6 +14,19 @@ import { OtpField } from "./otp-field";
 const digitLabel = (index: number) => `otp.digit.${index + 1}`;
 
 describe("OtpField", () => {
+  it("lets the six boxes shrink to fit a 360px card instead of running past it", () => {
+    render(<OtpField ariaLabel="otp.group" getDigitAriaLabel={digitLabel} />);
+
+    const inputs = within(screen.getByRole("group", { name: "otp.group" })).getAllByRole("textbox");
+    expect(inputs).toHaveLength(6);
+    for (const input of inputs) {
+      // A fixed minimum width (min-w-11 = 44px) made six boxes plus gaps 304px wide.
+      expect(input.className).toContain("min-w-0");
+      expect(input.className).not.toContain("min-w-11");
+      expect(input.className).toContain("min-h-11");
+    }
+  });
+
   it("auto-advances on digit input", async () => {
     const user = userEvent.setup();
 
