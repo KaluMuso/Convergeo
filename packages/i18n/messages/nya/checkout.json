@@ -2,6 +2,12 @@
   "checkout.title": "Kugula",
   "checkout.itemCount": "{count, plural, one {# chinthu} other {# zinthu}}",
   "checkout.total": "Zonse: {amount}",
+  "guestGate": {
+    "title": "Lowani kuti mulipire",
+    "body": "Zinthu zanu zasungidwabe.",
+    "signIn": "Lowani",
+    "createAccount": "Pangani account"
+  },
   "cart": {
     "addError": "Sitinathe kuonjezera ku cart. Yesaninso.",
     "addToCart": "Onjezani ku cart",

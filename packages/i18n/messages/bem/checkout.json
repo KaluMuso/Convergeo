@@ -2,6 +2,12 @@
   "checkout.title": "Ukushita",
   "checkout.itemCount": "{count, plural, one {# cintu} other {# ifintu}}",
   "checkout.total": "Yonse: {amount}",
+  "guestGate": {
+    "title": "Ingileni pa kulipila",
+    "body": "Ifintu fyenu ficali fyalusungwa.",
+    "signIn": "Ingilani",
+    "createAccount": "Pangeni account"
+  },
   "cart": {
     "addError": "Tatwaishibe ukulenga mu cart. Wesheni limbi.",
     "addToCart": "Longeni mu cart",
