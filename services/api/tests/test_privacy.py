@@ -33,6 +33,23 @@ class FakeQuery:
         self._maybe_single = False
         self._update_payload: dict[str, Any] | None = None
         self._delete = False
+        self._negate = False
+        self._limit: int | None = None
+
+    @property
+    def not_(self) -> FakeQuery:
+        self._negate = True
+        return self
+
+    def like(self, column: str, pattern: str) -> FakeQuery:
+        assert self._negate and pattern.endswith("%")
+        self._filters.append(("not_prefix", column, pattern[:-1]))
+        self._negate = False
+        return self
+
+    def limit(self, count: int) -> FakeQuery:
+        self._limit = count
+        return self
 
     def select(self, *_columns: str) -> FakeQuery:
         return self
@@ -63,6 +80,8 @@ class FakeQuery:
         for op, column, value in self._filters:
             if op == "eq":
                 rows = [row for row in rows if row.get(column) == value]
+            elif op == "not_prefix":
+                rows = [row for row in rows if not str(row.get(column, "")).startswith(value)]
 
         for column, values in self._in_filters:
             allowed = set(values)
@@ -77,6 +96,9 @@ class FakeQuery:
             for row in rows:
                 row.update(self._update_payload)
             return MagicMock(data=rows)
+
+        if self._limit is not None:
+            rows = rows[: self._limit]
 
         if self._maybe_single:
             return MagicMock(data=rows[0] if rows else None)
@@ -108,6 +130,29 @@ def _sample_store(user_id: str) -> dict[str, list[dict[str, Any]]]:
                 "notif_prefs": {"whatsapp": True},
                 "deleted_at": None,
             }
+        ],
+        "whatsapp_inbound_messages": [
+            {
+                "id": "wm-1",
+                "wa_message_id": "wamid.A",
+                "profile_id": user_id,
+                "from_phone": "260971234567",
+                "body": "where is my order",
+            },
+            {
+                "id": "wm-2",
+                "wa_message_id": "wamid.B",
+                "profile_id": None,
+                "from_phone": "260971234567",
+                "body": "hello from before my number was linked",
+            },
+            {
+                "id": "wm-3",
+                "wa_message_id": "wamid.C",
+                "profile_id": "someone-else",
+                "from_phone": "260979999999",
+                "body": "not mine",
+            },
         ],
         "addresses": [
             {
@@ -264,6 +309,19 @@ def test_deletion_cascade_per_table(
     assert response.json()["status"] == "deleted"
 
     assert store["addresses"] == []
+
+    inbound = {row["id"]: row for row in store["whatsapp_inbound_messages"]}
+    for mine in ("wm-1", "wm-2"):
+        assert inbound[mine]["body"] is None
+        assert inbound[mine]["from_phone"] == ""
+        # Meta's message id base64-encodes the sender's number, so it is gone too.
+        assert inbound[mine]["wa_message_id"] == f"erased:{mine}"
+    assert inbound["wm-3"]["body"] == "not mine"
+    assert inbound["wm-3"]["from_phone"] == "260979999999"
+    assert inbound["wm-3"]["wa_message_id"] == "wamid.C"
+    kept_ids = [row["wa_message_id"] for row in store["whatsapp_inbound_messages"]]
+    assert len(set(kept_ids)) == len(kept_ids)
+    assert "wamid.A" not in kept_ids and "wamid.B" not in kept_ids
 
     profile = store["profiles"][0]
     assert profile["display_name"] == "Deleted User"
@@ -448,3 +506,14 @@ def test_anonymize_is_idempotent_when_already_deleted() -> None:
 
     assert store["addresses"][0]["id"] == "addr-1"
     assert store["profiles"][0]["display_name"] == "Alice"
+
+
+def test_erasing_inbound_messages_twice_changes_nothing() -> None:
+    from app.services.whatsapp_inbound import erase_inbound_for_account
+
+    store = _sample_store(USER_A)
+    client = FakeClient(store)
+    erase_inbound_for_account(client, profile_id=USER_A, phone="+260971234567")
+    once = [dict(row) for row in store["whatsapp_inbound_messages"]]
+    erase_inbound_for_account(client, profile_id=USER_A, phone="+260971234567")
+    assert store["whatsapp_inbound_messages"] == once

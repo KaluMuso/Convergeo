@@ -303,5 +303,18 @@
       "extras_requested": "⚠ A seller requested an extra: {name}.",
       "kyc_submitted": "KYC iipya ilelolela ukumonwa."
     }
+  },
+  "inbound": {
+    "orderStatus": {
+      "placed": "Order {ref} yalubwa, ilolela ishitolo ukuyisuminisha.",
+      "confirmed": "Ishitolo lyasuminisha order {ref}, lileipekanya.",
+      "processing": "Order {ref} ilepekanishiwa.",
+      "ready": "Order {ref} yaiketekanishiwa ukutolwa.",
+      "shipped": "Order {ref} ili mu nshila, ilefika.",
+      "delivered": "Order {ref} yafika. Natotela ukushita pa Convergeo.",
+      "completed": "Order {ref} yapwa. Natotela ukushita pa Convergeo.",
+      "cancelled": "Order {ref} yalesuka. Nga mwalipila, ukubwesha indalama kukakonkelela inshila yabo."
+    },
+    "noOrders": "Tatwasangile order iyapamofi pa nambala iyi. Abantu besu bakamwasuka bwangu."
   }
 }

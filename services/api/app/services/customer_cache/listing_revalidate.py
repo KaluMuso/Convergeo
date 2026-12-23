@@ -60,6 +60,60 @@ def _invalidate_api_caches_and_resolve_slug(
     return None
 
 
+_SLUG_LOOKUP_CHUNK = 50  # keeps the PostgREST ?id=in.(...) URL short
+
+
+def _invalidate_api_caches_and_resolve_slugs(
+    service_client: Any, listing_ids: list[str]
+) -> list[str]:
+    """Batch form of the above: caches are dropped once, slugs are read in chunks."""
+    from app.routers.products import invalidate_pdp_memo
+
+    invalidate_pdp_memo()
+    try:
+        bump_generation()
+    except Exception:
+        logger.warning("listing_revalidate_generation_bump_failed", exc_info=True)
+    slugs: set[str] = set()
+    try:
+        for start in range(0, len(listing_ids), _SLUG_LOOKUP_CHUNK):
+            chunk = listing_ids[start : start + _SLUG_LOOKUP_CHUNK]
+            rows = (
+                service_client.client.table("vendor_listings")
+                .select("product_id")
+                .in_("id", chunk)
+                .execute()
+            )
+            product_ids = sorted(
+                {str(row["product_id"]) for row in rows.data or [] if row.get("product_id")}
+            )
+            if not product_ids:
+                continue
+            products = (
+                service_client.client.table("products")
+                .select("slug")
+                .in_("id", product_ids)
+                .execute()
+            )
+            slugs.update(str(row["slug"]) for row in products.data or [] if row.get("slug"))
+    except Exception:
+        logger.warning("listing_revalidate_slug_lookup_failed", exc_info=True)
+    return sorted(slugs)
+
+
+async def revalidate_listings_change(service_client: Any, *, listing_ids: list[str]) -> None:
+    """``revalidate_listing_change`` for a bulk write: one refresh request for all of them."""
+    if not listing_ids:
+        return
+    slugs = await run_in_threadpool(
+        _invalidate_api_caches_and_resolve_slugs, service_client, listing_ids
+    )
+    tags = [f"listing:{listing_id}" for listing_id in listing_ids]
+    tags += ["catalog-listings", "products"]
+    tags += [product_cache_tag(slug) for slug in slugs]
+    await revalidate_customer_cache(tags=tags)
+
+
 async def revalidate_listing_change(
     service_client: Any, *, listing_id: str, product_id: str | None
 ) -> None:
