@@ -74,15 +74,15 @@
       },
       "services": {
         "title": "Services",
-        "description": "Proposez beauté, traiteur, réparations, impression et bien plus, avec la prise en charge des demandes de devis."
+        "description": "Proposez beauté, traiteur, réparations, impression et bien plus, et recevez les demandes de devis des acheteurs."
       },
       "events": {
         "title": "Événements",
-        "description": "Vendez des billets avec pointage QR dynamique. Événements gratuits sur inscription à 0 % de commission."
+        "description": "Vendez des billets et contrôlez les entrées en scannant un code QR. Événements gratuits sur inscription à 0 % de commission."
       },
       "supplies": {
         "title": "Fournitures",
-        "description": "Tarification de gros par paliers pour les entreprises vérifiées (T2+)."
+        "description": "Tarification de gros par paliers pour les entreprises vérifiées (niveau 2 et plus)."
       },
       "directory": {
         "title": "Annuaire",
