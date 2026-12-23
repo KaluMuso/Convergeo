@@ -8,7 +8,7 @@ from enum import StrEnum
 from typing import Any
 
 from app.services.notifications.adapters.base import ChannelAdapter, FailureKind
-from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.notifications.dedupe import enqueue_outbox_row, log_hash
 
 logger = logging.getLogger(__name__)
 
@@ -324,7 +324,7 @@ def log_fallback_decision(
         "notification fallback decision",
         extra={
             "outbox_id": outbox_id,
-            "entity_id": entity_id,
+            "entity_hash": log_hash(entity_id or ""),
             "event_type": event_type,
             "from_channel": decision.from_channel,
             "to_channel": decision.next_channel,

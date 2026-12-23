@@ -338,7 +338,7 @@ export function Lightbox({
       aria-label={labels.dialog}
       data-testid="pdp-lightbox"
       onKeyDown={onKeyDown}
-      className="v-glass-scrim fixed inset-0 z-50 text-text"
+      className="v-glass-scrim fixed inset-0 z-[60] text-text"
     >
       <div
         data-testid="pdp-lightbox-panel"

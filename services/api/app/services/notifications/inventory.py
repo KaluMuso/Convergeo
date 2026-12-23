@@ -18,6 +18,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.logging import error_fields
+
 logger = logging.getLogger(__name__)
 
 Audience = Literal["customer", "vendor", "auto"]
@@ -135,6 +137,7 @@ INVENTORY: tuple[Entry, ...] = (
         kind=_PHONE,
     ),
     _e("compliance_confirmation", "ops", "STOP/opt-out reply to WhatsApp", "n/a", kind=_PHONE),
+    _e("wa_session_text", "ops", "Reply inside a vendor's open WhatsApp chat", "n/a", kind=_PHONE),
     # --- Operational: sent to the founder/ops or recorded only -----------------------
     _e("courier_dispatch_request", "ops", "Courier job message", "n/a", kind=_OPS),
     _e("dispatch_stale_alert", "ops", "Courier did not accept", "n/a", kind=_OPS),
@@ -203,7 +206,7 @@ def _vendor_owner(client: Any, vendor_id: str) -> str | None:
         owner = data.get("owner_user_id") if isinstance(data, dict) else None
         return str(owner) if owner else None
     except Exception:
-        logger.debug("vendor owner lookup failed", exc_info=True)
+        logger.debug("vendor owner lookup failed", extra=error_fields())
         return None
 
 
@@ -264,5 +267,5 @@ def write_in_app(
         return True
     except Exception as exc:
         if getattr(exc, "code", None) != "23505":  # unique violation = already written
-            logger.warning("in-app write failed for %s", template, exc_info=True)
+            logger.warning("in-app write failed for %s", template, extra=error_fields())
         return False

@@ -16,7 +16,12 @@ from typing import Annotated, Any, Literal, Protocol
 
 from app.deps import get_supabase_client
 from app.errors import AppError
-from app.services.notifications.dedupe import enqueue_outbox_row, split_dedupe_key
+from app.logging import error_fields
+from app.services.notifications.dedupe import (
+    dedupe_log_fields,
+    enqueue_outbox_row,
+    split_dedupe_key,
+)
 from app.services.notifications.dispatcher import (
     EMAIL_WHEN_WHATSAPP_UNAVAILABLE,
     is_marketing_template,
@@ -147,17 +152,6 @@ def _extract_data(response: object | None) -> Any:
     return getattr(response, "data", None)
 
 
-def _dedupe_log_fields(dedupe_key: str) -> dict[str, str | None]:
-    """Loggable parts of an outbox dedupe key: the event type and the last 6 chars of the middle.
-
-    The middle segment can be an inbound WhatsApp message id, which base64-encodes a phone number.
-    """
-    parts = dedupe_key.split(":")
-    event_type = parts[0] if parts and parts[0] else None
-    middle = ":".join(parts[1:-1]) if len(parts) >= 3 else ""
-    return {"dedupe_event_type": event_type, "dedupe_entity_tail": _id_tail(middle)}
-
-
 def _find_outbox_by_message_id(client: Any, message_id: str) -> dict[str, Any] | None:
     response = (
         client.table(OUTBOX_TABLE)
@@ -248,7 +242,7 @@ def _maybe_enqueue_lifecycle_fallback(
     if not event_type or not entity_id:
         logger.warning(
             "whatsapp lifecycle fallback skipped: malformed dedupe_key",
-            extra={**_dedupe_log_fields(dedupe_key), "outbox_id": row.get("id")},
+            extra={**dedupe_log_fields(dedupe_key), "outbox_id": row.get("id")},
         )
         return
 
@@ -307,8 +301,7 @@ def _maybe_enqueue_lifecycle_fallback(
     except Exception:
         logger.warning(
             "Failed to enqueue WhatsApp lifecycle fallback",
-            exc_info=True,
-            extra={"outbox_id": row.get("id"), **_dedupe_log_fields(dedupe_key)},
+            extra={**error_fields(), "outbox_id": row.get("id"), **dedupe_log_fields(dedupe_key)},
         )
 
 
@@ -396,8 +389,8 @@ def _enqueue_opt_confirmation(
     except Exception:
         logger.warning(
             "Failed to enqueue WhatsApp opt confirmation",
-            exc_info=True,
             extra={
+                **error_fields(),
                 "profile_id": profile_id,
                 "inbound_message_id_tail": _id_tail(inbound_message_id),
                 "kind": kind,
@@ -656,6 +649,11 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
             keyword=body,
             inbound_message_id=message_id,
         ):
+            continue
+
+        from app.services.whatsapp.inbound import handle_vendor_whatsapp
+
+        if handle_vendor_whatsapp(client, phone=sender, message=item):
             continue
 
         _log_unknown_inbound(phone=sender, message=item)
