@@ -13,6 +13,7 @@ from app.services.notifications.adapters.base import (
     SendResult,
     transport_failure_kind,
 )
+from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.templates.sms import render_sms_body
 
 logger = logging.getLogger(__name__)
@@ -203,7 +204,7 @@ class AfricasTalkingSmsAdapter:
                 "Africa's Talking SMS sent",
                 extra={
                     "channel": "sms",
-                    "dedupe_key": message.dedupe_key,
+                    **dedupe_log_fields(message.dedupe_key),
                     "truncated": was_truncated,
                     "septets": gsm7_septet_length(truncated_body),
                 },

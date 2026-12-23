@@ -6,6 +6,7 @@ from enum import StrEnum
 from typing import Any, Protocol, runtime_checkable
 
 import httpx
+from app.services.notifications.dedupe import dedupe_log_fields
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,7 @@ class NoopAdapter:
         self._record(message)
         logger.info(
             "NoopAdapter sent notification",
-            extra={"dedupe_key": message.dedupe_key, "channel": message.channel},
+            extra={**dedupe_log_fields(message.dedupe_key), "channel": message.channel},
         )
         return SendResult(success=True)
 

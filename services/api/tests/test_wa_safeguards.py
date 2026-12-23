@@ -293,7 +293,8 @@ def test_numbers_typed_with_spacing_or_a_plus_still_work(typed: str) -> None:
 
 def test_the_adapter_log_fields_never_hold_the_message_id() -> None:
     fields = dedupe_log_fields("wa_vendor_session:wamid.HBgMMjYwOTcxNzE1MjcwABC123:whatsapp")
-    assert fields == {"dedupe_event_type": "wa_vendor_session", "dedupe_entity_tail": "ABC123"}
+    assert fields["dedupe_event_type"] == "wa_vendor_session"
+    assert "ABC123" not in str(fields)
 
 
 def test_a_failed_pending_insert_logs_no_row_values(caplog: pytest.LogCaptureFixture) -> None:
