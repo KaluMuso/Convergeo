@@ -106,7 +106,7 @@ describe("CategoryMegaMenu", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "true");
 
     const phones = await screen.findByRole("link", { name: "Phones" });
-    expect(phones).toHaveAttribute("href", "/en/c/phones");
+    expect(phones).toHaveAttribute("href", "/en/c/electronics/phones");
     expect(screen.getByRole("link", { name: "Electronics" })).toHaveAttribute(
       "href",
       "/en/c/electronics",
