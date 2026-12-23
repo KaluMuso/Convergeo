@@ -17,6 +17,7 @@ from app.services.notifications.adapters.base import (
     SendResult,
     transport_failure_kind,
 )
+from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.templates.email_catalog import CATALOG
 from app.services.payments.money import ngwee_to_major_str
 
@@ -781,7 +782,7 @@ class ResendEmailAdapter:
                     extra={
                         "channel": "email",
                         "template": message.template,
-                        "dedupe_key": message.dedupe_key,
+                        **dedupe_log_fields(message.dedupe_key),
                     },
                 )
                 return SendResult(
@@ -794,7 +795,7 @@ class ResendEmailAdapter:
                 "Resend email sent",
                 extra={
                     "channel": "email",
-                    "dedupe_key": message.dedupe_key,
+                    **dedupe_log_fields(message.dedupe_key),
                     "template": message.template,
                     "subject_key": subject_key,
                     "body_key": body_key,

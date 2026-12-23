@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
+from app.logging import error_fields
 from app.services.notifications.templates.whatsapp import (
     DEFAULT_API_VERSION,
     WHATSAPP_ACCESS_TOKEN_ENV,
@@ -26,6 +27,7 @@ from app.services.notifications.templates.whatsapp import (
     WHATSAPP_TOKEN_ENV,
 )
 from app.services.notifications.whatsapp_guard import mask_recipient, whatsapp_recipient_allowed
+from app.services.whatsapp_consent import has_active_stop
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +74,7 @@ def inbound_enabled(client: Any) -> bool:
             .data
         )
     except Exception:
-        logger.warning("whatsapp_inbound flag read failed", exc_info=True)
+        logger.warning("whatsapp_inbound flag read failed", extra=error_fields())
         return False
     return isinstance(data, dict) and data.get("enabled") is True
 
@@ -208,6 +210,10 @@ def handle_inbound_message(
         return "stored"
     if not _sender_owns_confirmed_phone(client, profile_id, sender):
         return "stored"
+    if has_active_stop(client, profile_id=profile_id):
+        # They sent STOP and have not started again: the message is kept for a person, but
+        # nothing is sent back automatically.
+        return "stored"
     if isinstance(body, str) and _EXPLICIT_ORDER_REF_RE.search(body):
         # They named a specific order; we only know their newest one, so a canned status could
         # describe the wrong order. Leave it open for a person.
@@ -246,7 +252,15 @@ def purge_old_inbound_messages(
     daily by an n8n schedule through ``POST /internal/privacy/whatsapp-inbound-purge-tick``.
     """
     cutoff = (now or datetime.now(UTC)) - timedelta(days=retention_days)
-    response = client.table(INBOUND_TABLE).delete().lt("received_at", cutoff.isoformat()).execute()
+    # STOP/START rows are the consent ledger, not message history: they are kept so a person's
+    # opt-out can still be proved.
+    response = (
+        client.table(INBOUND_TABLE)
+        .delete()
+        .lt("received_at", cutoff.isoformat())
+        .not_.like("message_type", "consent_%")
+        .execute()
+    )
     rows = getattr(response, "data", None)
     return len(rows) if isinstance(rows, list) else 0
 

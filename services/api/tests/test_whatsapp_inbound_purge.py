@@ -14,6 +14,18 @@ class _Query:
         self._rows = rows
         self._cutoff: str | None = None
         self._deleting = False
+        self._keep_prefix: str | None = None
+
+    @property
+    def not_(self) -> _Query:
+        self._negate = True
+        return self
+
+    def like(self, column: str, pattern: str) -> _Query:
+        assert column == "message_type" and getattr(self, "_negate", False)
+        assert pattern.endswith("%")
+        self._keep_prefix = pattern[:-1]
+        return self
 
     def delete(self) -> _Query:
         self._deleting = True
@@ -26,8 +38,15 @@ class _Query:
 
     def execute(self) -> SimpleNamespace:
         assert self._deleting and self._cutoff is not None
-        gone = [r for r in self._rows if r["received_at"] < self._cutoff]
-        self._rows[:] = [r for r in self._rows if r["received_at"] >= self._cutoff]
+        prefix = self._keep_prefix
+
+        def is_gone(row: dict[str, Any]) -> bool:
+            if prefix is not None and str(row.get("message_type", "")).startswith(prefix):
+                return False
+            return row["received_at"] < self._cutoff  # type: ignore[operator]
+
+        gone = [r for r in self._rows if is_gone(r)]
+        self._rows[:] = [r for r in self._rows if not is_gone(r)]
         return SimpleNamespace(data=gone)
 
 
@@ -60,3 +79,13 @@ def test_purge_with_nothing_old_deletes_nothing() -> None:
     rows = [_row(0), _row(30)]
     assert purge_old_inbound_messages(_Client(rows), now=NOW) == 0
     assert len(rows) == 2
+
+
+def test_purge_keeps_the_stop_and_start_history() -> None:
+    rows = [
+        {**_row(400), "message_type": "text"},
+        {**_row(400), "message_type": "consent_stop"},
+        {**_row(400), "message_type": "consent_start"},
+    ]
+    assert purge_old_inbound_messages(_Client(rows), now=NOW) == 1
+    assert [r["message_type"] for r in rows] == ["consent_stop", "consent_start"]

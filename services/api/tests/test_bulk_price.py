@@ -641,3 +641,18 @@ def test_two_hundred_ids_are_looked_up_in_small_chunks(
     assert r.status_code == 200 and len(r.json()["lines"]) == 200
     assert fake.in_sizes and max(fake.in_sizes) <= 50
     assert sum(fake.in_sizes) == 200
+
+
+def test_apply_refreshes_customer_pages_once_and_replay_or_rejection_do_not(
+    vendor_a: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+
+    async def fake_refresh(_client: object, *, listing_ids: list[str]) -> None:
+        calls.append(listing_ids)
+
+    monkeypatch.setattr("app.routers.vendor_bulk_price.revalidate_listings_change", fake_refresh)
+    assert vendor_a.post(APPLY, headers=H, json=_body([L1, L2])).status_code == 200
+    assert vendor_a.post(APPLY, headers=H, json=_body([L1, L2])).status_code == 200
+    assert vendor_a.post(APPLY, headers=H, json=_body([L1, L_FOREIGN], op=None)).status_code >= 400
+    assert calls == [sorted([L1, L2])]
