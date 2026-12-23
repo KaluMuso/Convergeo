@@ -179,6 +179,12 @@ test.describe("event · ticket lifecycle", () => {
       });
       enforceGate(gate);
       test.info().annotations.push({ type: "founder-gated", description: gate.reason });
+      if (gate.kind === "FEATURE_DISABLED") {
+        // Skipped on purpose: do not visit the scanner signed out (vendor
+        // middleware would redirect to /login and the check below would fail).
+        test.skip(true, gate.reason);
+        return;
+      }
       await page.goto(urlOn(vendorOrigin, scanRoute));
       await expect(
         page

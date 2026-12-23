@@ -21,17 +21,38 @@ const HANDOFF_ADAPTER = path.join(REPO_ROOT, "scripts", "ci", "github_handoff_me
  * Everything genuinely optional must keep skipping.
  */
 
-describe("gating policy — phone sign-in journeys are not specially paused", () => {
-  const fixtures = ["E2E_CUSTOMER_TEST_OTP", "SMS_OTP_TRANSPORT"];
+describe("gating policy — phone sign-in journeys", () => {
+  const owner = ["E2E_OTP_RECIPIENT_APPROVED", "E2E_APPROVED_RUN_ID", "E2E_APPROVED_CUSTOMER_PHONE"];
 
-  it("a strict phone journey that cannot run FAILS in certification (never passes)", () => {
-    const verdict = resolveGatePolicy({ kind: "REQUIRED_STRICT", journey: "customer OTP", fixtures, strict: true });
-    assert.equal(verdict.action, "fail");
-    assert.doesNotMatch(verdict.reason, /1967|paused/);
+  for (const strict of [true, false]) {
+    it(`strict=${strict}: only the owner's run approval missing → explicit skip naming #1967`, () => {
+      const verdict = resolveGatePolicy({ kind: "REQUIRED_STRICT", journey: "customer OTP", fixtures: owner, strict });
+      assert.equal(verdict.action, "skip");
+      assert.equal(verdict.kind, "FEATURE_DISABLED");
+      assert.match(verdict.reason, /skipped on purpose/);
+      assert.match(verdict.reason, /#1967/);
+    });
+  }
+
+  it("a transport, map or code gap still fails strict certification (never passes)", () => {
+    for (const extra of ["SMS_OTP_TRANSPORT", "STAGING_TEST_OTP_MAP_ATTESTED", "E2E_CUSTOMER_TEST_OTP", "E2E_TICKET_PIN"]) {
+      const verdict = resolveGatePolicy({
+        kind: "REQUIRED_STRICT",
+        journey: "customer OTP",
+        fixtures: [...owner, extra],
+        strict: true,
+      });
+      assert.equal(verdict.action, "fail", extra);
+    }
   });
 
-  it("outside certification the same journey skips with its reason", () => {
-    const verdict = resolveGatePolicy({ kind: "REQUIRED_STRICT", journey: "customer OTP", fixtures, strict: false });
+  it("outside certification a non-approval gap skips with its reason", () => {
+    const verdict = resolveGatePolicy({
+      kind: "REQUIRED_STRICT",
+      journey: "customer OTP",
+      fixtures: ["SMS_OTP_TRANSPORT"],
+      strict: false,
+    });
     assert.equal(verdict.action, "skip");
     assert.match(verdict.reason, /SMS_OTP_TRANSPORT/);
   });

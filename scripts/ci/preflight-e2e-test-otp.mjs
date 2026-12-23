@@ -9,6 +9,10 @@
  */
 
 import { SEED } from "../../e2e/fixtures/seed.generated.ts";
+import {
+  PHONE_SIGNIN_RESTORE_ISSUE,
+  onlyOwnerApprovalMissing,
+} from "../../e2e/fixtures/gating-policy.ts";
 import { missingOutboundApproval } from "../../e2e/fixtures/outbound-approval.ts";
 
 const STAGING_AUTH_URL = "https://iyasmrmbcrvlfxpzescb.supabase.co";
@@ -306,6 +310,14 @@ export async function runPreflight(env = process.env, options = {}) {
       ),
     ),
   ];
+  if (missingApproval.length && onlyOwnerApprovalMissing(missingApproval)) {
+    // Config is right; only the owner's run approval is absent. Explicit skip,
+    // never a pass, and no request is sent.
+    return {
+      verdict: "SKIPPED",
+      detail: `waiting on the owner's run approval for test sign-in codes; no OTP request was sent (restore: ${PHONE_SIGNIN_RESTORE_ISSUE})`,
+    };
+  }
   if (missingApproval.length) {
     return {
       verdict: "FAIL",

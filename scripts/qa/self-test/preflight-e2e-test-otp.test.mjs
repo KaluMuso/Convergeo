@@ -535,7 +535,7 @@ describe("phone preflight canonical identity binding", () => {
     assert.equal(result.verdict, "PASS");
   });
 
-  it("run-scoped recipient approval is required before any OTP is sent", async () => {
+  it("without the owner's run approval it skips on purpose and sends nothing", async () => {
     let calls = 0;
     const { E2E_OTP_RECIPIENT_APPROVED: _approved, ...unapproved } = SAFE_ENV;
     const result = await runPreflight(unapproved, {
@@ -545,6 +545,24 @@ describe("phone preflight canonical identity binding", () => {
         return Response.json({});
       },
     });
+    assert.equal(result.verdict, "SKIPPED");
+    assert.match(result.detail, /owner's run approval/);
+    assert.match(result.detail, /#1967/);
+    assert.equal(calls, 0);
+  });
+
+  it("a wrong sandbox target still FAILS (not a skip) before any request", async () => {
+    let calls = 0;
+    const result = await runPreflight(
+      { ...SAFE_ENV, STAGING_SUPABASE_PROJECT_ID: "some-other-project" },
+      {
+        strict: true,
+        fetchImpl: async () => {
+          calls++;
+          return Response.json({});
+        },
+      },
+    );
     assert.equal(result.verdict, "FAIL");
     assert.match(result.detail, /outbound OTP approval required/);
     assert.equal(calls, 0);
