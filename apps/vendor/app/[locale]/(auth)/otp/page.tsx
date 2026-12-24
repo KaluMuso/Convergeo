@@ -9,7 +9,7 @@ import { OtpForm } from "../../../../../customer/app/[locale]/(auth)/_components
 
 type PageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ phone?: string; next?: string }>;
+  searchParams: Promise<{ phone?: string; next?: string; flow?: string }>;
 };
 
 export function generateStaticParams() {
@@ -18,7 +18,7 @@ export function generateStaticParams() {
 
 export default async function VendorOtpPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
-  const { phone, next } = await searchParams;
+  const { phone, next, flow } = await searchParams;
 
   if (!LOCALES.includes(locale as Locale)) {
     return null;
@@ -47,7 +47,11 @@ export default async function VendorOtpPage({ params, searchParams }: PageProps)
   const throttled = String(t.raw("errors.throttled"));
   const digitLabel = String(t.raw("otp.digitLabel"));
   const resendIn = String(t.raw("otp.resendIn"));
-  const sentMessage = String(t.raw("otp.sent")).replace("{phone}", maskPhone(phone));
+  const signIn = flow === "signin";
+  const sentMessage = String(t.raw(signIn ? "otp.sentIfAccount" : "otp.sent")).replace(
+    "{phone}",
+    maskPhone(phone),
+  );
 
   const labels = {
     ariaGroup: t("otp.ariaGroup"),
@@ -85,7 +89,17 @@ export default async function VendorOtpPage({ params, searchParams }: PageProps)
             portal="vendor"
             defaultNextPath={`/${locale}`}
             nextParam={next}
+            neutralRefusal={signIn}
           />
+
+          {signIn ? (
+            <Link
+              href={`/${locale}/signup`}
+              className="inline-flex min-h-11 items-center justify-center font-body text-sm font-medium text-primary underline-offset-2 hover:underline"
+            >
+              {t("login.signupLink")}
+            </Link>
+          ) : null}
 
           <Link href={`/${locale}/login`} className="sr-only">
             {t("otp.changePhone")}

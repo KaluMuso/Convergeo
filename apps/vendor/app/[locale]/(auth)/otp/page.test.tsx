@@ -112,4 +112,19 @@ describe("vendor otp page", () => {
     const props = otpFormPropsCalls[0] as Record<string, unknown>;
     expect(props.nextParam).toBe("/en/services");
   });
+
+  it("sign-in flow: neutral line, create-account link and neutral resend", async () => {
+    render(
+      await VendorOtpPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({ phone: "+260970000004", flow: "signin" }),
+      }),
+    );
+    expect(screen.getByText(/If this number has an account/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      "/en/signup",
+    );
+    expect((otpFormPropsCalls[0] as Record<string, unknown>).neutralRefusal).toBe(true);
+  });
 });

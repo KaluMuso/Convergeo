@@ -47,7 +47,13 @@ type OtpFormProps = {
   portal?: AuthPortal;
   defaultNextPath: string;
   nextParam?: string | null;
+  /** Sign-in: a refused resend (no account) must look like any other, so it returns without an error. */
+  neutralRefusal?: boolean;
 };
+
+function isLostConnection(error: unknown): boolean {
+  return (error as { status?: number } | null)?.status === 0;
+}
 
 export function OtpForm({
   locale,
@@ -57,6 +63,7 @@ export function OtpForm({
   portal = "customer",
   defaultNextPath,
   nextParam,
+  neutralRefusal = false,
 }: OtpFormProps) {
   const router = useRouter();
   const [code, setCode] = useState("");
@@ -171,6 +178,10 @@ export function OtpForm({
       // sign-in code (customer or vendor) must not open a new account by a side door.
       options: { shouldCreateUser: false },
     });
+
+    if (error && neutralRefusal && !isCodeLimitError(error) && !isLostConnection(error)) {
+      return;
+    }
 
     if (error) {
       // A resend 429 is the code limit (3 per 10 minutes) with no retry-after; do not invent a wait.
