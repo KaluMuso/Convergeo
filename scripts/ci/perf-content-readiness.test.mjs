@@ -531,3 +531,54 @@ test("real probe: the editable phone form still passes", () => {
   assert.equal(result.passed, true);
   assert.equal(result.reason, "checkout_contact_form_rendered");
 });
+
+test("checkout waits for the loading placeholder to go, and still fails if it never does", async () => {
+  const url = "http://localhost:3000/en/checkout";
+  const base = {
+    url,
+    heading: "Checkout",
+    errorBoundary: false,
+    skeleton: false,
+    checkoutReady: false,
+    checkoutGuestPromptReady: true,
+  };
+  const pageOf = (snapshots) => {
+    let calls = 0;
+    return {
+      url: () => url,
+      evaluate: async () => snapshots[Math.min(calls++, snapshots.length - 1)],
+      calls: () => calls,
+    };
+  };
+  const fast = { settleTimeoutMs: 2_000, settleIntervalMs: 5 };
+
+  const settles = pageOf([
+    { ...base, skeleton: true },
+    { ...base, skeleton: true },
+    base,
+  ]);
+  assert.equal((await inspectMeasuredContent(url, settles, fast)).passed, true);
+  assert.equal(settles.calls(), 3);
+
+  const stuck = pageOf([{ ...base, skeleton: true }]);
+  const stuckResult = await inspectMeasuredContent(url, stuck, {
+    settleTimeoutMs: 60,
+    settleIntervalMs: 5,
+  });
+  assert.equal(stuckResult.passed, false);
+  assert.equal(stuckResult.reason, "error_or_loading_placeholder");
+
+  const ready = pageOf([base]);
+  await inspectMeasuredContent(url, ready, fast);
+  assert.equal(ready.calls(), 1);
+
+  const other = "http://localhost:3000/en/cart";
+  const loadingCart = {
+    url: () => other,
+    evaluate: async () => ({ ...base, url: other, skeleton: true }),
+  };
+  assert.equal(
+    (await inspectMeasuredContent(other, loadingCart, fast)).passed,
+    false,
+  );
+});
