@@ -44,7 +44,7 @@ The in-stock listings number (`in_stock_listings`) is also in the `ops-money` re
   vendor may answer with the Vercel browser check (`x-vercel-mitigated: challenge` or "Vercel Security Checkpoint").
   A plain 403, 404, 5xx or timeout on either is DOWN. Only a redirect to `https://<name>.cloudflareaccess.com/` counts for admin.
   "Up" for admin and for the vendor browser check only proves that Cloudflare Access / Vercel answer, not that the app behind them works.
-- If Resend refuses the alert email, the workflow retries it on the next minute (still one email per outage). The email node itself does not retry (a node retry would resend the other alerts in the same run); the next minute does. If Resend refuses mail for a whole outage, nothing is sent at all, so check the `Confirm email sent` output after the dry run. An API outage can send two emails (`/healthz` and `/readyz`): one per check.
+- If Resend refuses the alert email, the workflow retries it on the next minute (normally one email per outage; if Resend accepts the mail but the reply is lost, the next minute can send one duplicate). The email node itself does not retry (a node retry would resend the other alerts in the same run); the next minute does. If Resend refuses mail for a whole outage, nothing is sent at all, so check the `Confirm email sent` output after the alert test (step 6; a healthy dry run sends nothing, so that node does not run). An API outage can send two emails (`/healthz` and `/readyz`): one per check.
 - n8n static data (counters, open incidents) survives restarts but not a workflow re-import: re-importing
   resets "open" state, so a still-failing check will alert again.
 - Supabase CPU/connections depend on the Supabase Metrics API (beta) and the metric names
@@ -108,8 +108,8 @@ Deactivate the workflow. Remove `/etc/cron.d/vergeo5-ops-metrics` to stop the ho
 1. Back up n8n (`/usr/local/bin/vergeo5-n8n-backup`).
 2. n8n: Workflows, Import from file, `infra/n8n/ops-uptime-checks.json`. It imports inactive.
 3. Open node "Email Both Operators", pick the credential `Resend (ops alerts)` (the same Header Auth the router email uses).
-4. Check n8n env `OPS_ALERT_EMAIL_TO` is set (comma separated) and that nodes may read env (`N8N_BLOCK_ENV_ACCESS_IN_NODE` must not be `true`), or every alert email fails.
+4. Check n8n env `OPS_ALERT_EMAIL_TO` is set (comma separated) and that nodes may read env (`N8N_BLOCK_ENV_ACCESS_IN_NODE`: on n8n 2.x it must be set explicitly to `false`, unset means blocked; on 1.x it must not be `true`), or every alert email fails.
 5. Dry run: in the editor click "Execute workflow", then open node "Evaluate". It must return nothing (no alert items). Every check node should show status 200, or 302 for Admin; the text body is in `data`. A manual run does not keep the failure count between runs.
-6. Optional alert test: set "Check Shop" URL to `https://www.vergeo5.com/does-not-exist`, switch the workflow active for four minutes. Expect one `[Convergeo Alert P0] uptime - shop` email, then put the URL back, save, and (on n8n 2.x) publish again, and expect one RECOVERED email. Confirm the URL is restored before leaving it. Deactivate when done.
+6. Alert test (do it once; it is the only step that proves email works): set "Check Shop" URL to `https://www.vergeo5.com/does-not-exist`, switch the workflow active for four minutes (on n8n 2.x, publish after each change). Expect one `[Convergeo Alert P0] uptime - shop` email, then put the URL back, save, and (on n8n 2.x) publish again, and expect one RECOVERED email. Confirm the URL is restored before leaving it. Deactivate when done.
 7. Switch it active. It checks every minute and keeps its state across restarts.
 8. Before a planned API restart longer than 3 minutes, expect an alert; the router's mute table does not apply to this workflow.
