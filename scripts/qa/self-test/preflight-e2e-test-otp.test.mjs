@@ -52,8 +52,7 @@ const ATTESTED = {
   E2E_STRICT_SHA: "true",
   E2E_EXPECT_SHA: "a".repeat(40),
   GITHUB_SHA: "a".repeat(40),
-  SMS_OTP_TRANSPORT: "waha",
-  WAHA_OTP_ENABLED: "true",
+  SMS_OTP_TRANSPORT: "disabled",
   STAGING_TEST_OTP_MAP_ATTESTED: "true",
 };
 
@@ -137,8 +136,7 @@ describe("preflight verify — mocked Supabase Auth", () => {
           E2E_CUSTOMER_TEST_OTP: CUSTOMER_OTP,
           E2E_VENDOR_TEST_OTP: VENDOR_OTP,
           CERTIFICATION_MODE: "integrated-staging",
-          SMS_OTP_TRANSPORT: "waha",
-          WAHA_OTP_ENABLED: "true",
+          SMS_OTP_TRANSPORT: "disabled",
           ...attestations,
         },
         {
@@ -293,13 +291,11 @@ describe("phone preflight safety and confirmation", () => {
     }
   });
 
-  it("disabled, missing, implicit or paid transport declarations send nothing", async () => {
+  it("any transport other than explicit disabled is blocked before a request", async () => {
     for (const change of [
       { SMS_OTP_TRANSPORT: "" },
-      { SMS_OTP_TRANSPORT: "disabled" },
+      { SMS_OTP_TRANSPORT: "waha" },
       { SMS_OTP_TRANSPORT: "africas_talking" },
-      { WAHA_OTP_ENABLED: "false" },
-      { WAHA_OTP_ENABLED: "yes" },
     ]) {
       let calls = 0;
       const result = await runPreflight(
@@ -311,18 +307,17 @@ describe("phone preflight safety and confirmation", () => {
           },
         },
       );
-      // Phone sign-in is paused on purpose: an explicit SKIPPED naming #1967, never a pass.
-      assert.equal(result.verdict, "SKIPPED");
-      assert.match(result.detail, /restore for WhatsApp sign-in: #1967/);
+      assert.equal(result.verdict, "FAIL");
+      assert.match(result.detail, /SMS_OTP_TRANSPORT/);
       assert.equal(calls, 0);
     }
   });
 
-  it("paused phone sign-in still fails without the test-OTP map attestation", async () => {
+  it("fails without the test-OTP map attestation, before any request", async () => {
     for (const map of ["", "false", "yes"]) {
       let calls = 0;
       const result = await runPreflight(
-        { ...SAFE_ENV, SMS_OTP_TRANSPORT: "disabled", STAGING_TEST_OTP_MAP_ATTESTED: map },
+        { ...SAFE_ENV, STAGING_TEST_OTP_MAP_ATTESTED: map },
         {
           fetchImpl: () => {
             calls++;
@@ -540,7 +535,7 @@ describe("phone preflight canonical identity binding", () => {
     assert.equal(result.verdict, "PASS");
   });
 
-  it("run-scoped recipient approval is required before any OTP is sent", async () => {
+  it("without the owner's run approval it skips on purpose and sends nothing", async () => {
     let calls = 0;
     const { E2E_OTP_RECIPIENT_APPROVED: _approved, ...unapproved } = SAFE_ENV;
     const result = await runPreflight(unapproved, {
@@ -550,6 +545,24 @@ describe("phone preflight canonical identity binding", () => {
         return Response.json({});
       },
     });
+    assert.equal(result.verdict, "SKIPPED");
+    assert.match(result.detail, /owner's run approval/);
+    assert.match(result.detail, /#1967/);
+    assert.equal(calls, 0);
+  });
+
+  it("a wrong sandbox target still FAILS (not a skip) before any request", async () => {
+    let calls = 0;
+    const result = await runPreflight(
+      { ...SAFE_ENV, STAGING_SUPABASE_PROJECT_ID: "some-other-project" },
+      {
+        strict: true,
+        fetchImpl: async () => {
+          calls++;
+          return Response.json({});
+        },
+      },
+    );
     assert.equal(result.verdict, "FAIL");
     assert.match(result.detail, /outbound OTP approval required/);
     assert.equal(calls, 0);

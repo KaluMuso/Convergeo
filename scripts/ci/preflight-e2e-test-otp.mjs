@@ -9,6 +9,10 @@
  */
 
 import { SEED } from "../../e2e/fixtures/seed.generated.ts";
+import {
+  PHONE_SIGNIN_RESTORE_ISSUE,
+  onlyOwnerApprovalMissing,
+} from "../../e2e/fixtures/gating-policy.ts";
 import { missingOutboundApproval } from "../../e2e/fixtures/outbound-approval.ts";
 
 const STAGING_AUTH_URL = "https://iyasmrmbcrvlfxpzescb.supabase.co";
@@ -127,25 +131,12 @@ export function evaluatePreflightConfig(personas, { strict }) {
   return { verdict: "READY", configured };
 }
 
-// Issue that restores the phone sign-in journeys once WhatsApp sign-in is ready.
-const PHONE_SIGNIN_RESTORE_ISSUE = "#1967";
-
-/** Phone sign-in is paused unless an explicit enabled phone transport is declared. */
-export function phoneSignInPaused(env = process.env) {
-  return (
-    str("SMS_OTP_TRANSPORT", env).toLowerCase() !== "waha" ||
-    str("WAHA_OTP_ENABLED", env).toLowerCase() !== "true"
-  );
-}
-
 export function evaluatePhoneOtpSafety(env = process.env) {
-  if (
-    str("SMS_OTP_TRANSPORT", env).toLowerCase() !== "waha" ||
-    str("WAHA_OTP_ENABLED", env).toLowerCase() !== "true"
-  ) {
+  // Only the hosted test sign-in code map may answer: a real transport could send.
+  if (str("SMS_OTP_TRANSPORT", env).toLowerCase() !== "disabled") {
     return {
       verdict: "FAIL",
-      detail: "phone OTP requires an explicit enabled WAHA transport declaration",
+      detail: 'phone sign-in tests need SMS_OTP_TRANSPORT="disabled" so no real message can be sent',
     };
   }
   const missing = ["STAGING_TEST_OTP_MAP_ATTESTED"].filter(
@@ -296,20 +287,6 @@ export async function runPreflight(env = process.env, options = {}) {
     strict: options.strict ?? strictRequired(env),
   });
   if (config.verdict !== "READY") return config;
-  if (phoneSignInPaused(env)) {
-    // Explicit skip, never a pass: no OTP request is sent. The hosted test-OTP map
-    // declaration is still required.
-    if (str("STAGING_TEST_OTP_MAP_ATTESTED", env).toLowerCase() !== "true") {
-      return {
-        verdict: "FAIL",
-        detail: "owner attestation required: STAGING_TEST_OTP_MAP_ATTESTED",
-      };
-    }
-    return {
-      verdict: "SKIPPED",
-      detail: `phone sign-in E2E is paused on purpose; no OTP request was sent (restore for WhatsApp sign-in: ${PHONE_SIGNIN_RESTORE_ISSUE})`,
-    };
-  }
   const safety = evaluatePhoneOtpSafety(env);
   if (safety.verdict !== "READY") return safety;
   const supabaseUrl = (str("SUPABASE_URL", env) || str("STAGING_SUPABASE_URL", env)).replace(
@@ -333,6 +310,14 @@ export async function runPreflight(env = process.env, options = {}) {
       ),
     ),
   ];
+  if (missingApproval.length && onlyOwnerApprovalMissing(missingApproval)) {
+    // Config is right; only the owner's run approval is absent. Explicit skip,
+    // never a pass, and no request is sent.
+    return {
+      verdict: "SKIPPED",
+      detail: `waiting on the owner's run approval for test sign-in codes; no OTP request was sent (restore: ${PHONE_SIGNIN_RESTORE_ISSUE})`,
+    };
+  }
   if (missingApproval.length) {
     return {
       verdict: "FAIL",

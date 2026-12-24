@@ -50,7 +50,6 @@ test.describe("vendor · sell", () => {
             ? [
                 "E2E_VENDOR_TEST_OTP",
                 "SMS_OTP_TRANSPORT",
-                "WAHA_OTP_ENABLED",
                 "STAGING_TEST_OTP_MAP_ATTESTED",
               ]
             : []),

@@ -140,8 +140,7 @@ const SAFE_HELPER_ENV = {
   E2E_VENDOR_BASE_URL: "https://vendor.example",
   E2E_VENDOR_TEST_OTP: "222222",
   E2E_CUSTOMER_TEST_OTP: "111111",
-  SMS_OTP_TRANSPORT: "waha",
-  WAHA_OTP_ENABLED: "true",
+  SMS_OTP_TRANSPORT: "disabled",
   STAGING_TEST_OTP_MAP_ATTESTED: "true",
 };
 function loadEnv(env) {
@@ -260,9 +259,8 @@ describe("executed phone fixture contracts", () => {
     for (const change of [
       {},
       { SMS_OTP_TRANSPORT: "" },
-      { SMS_OTP_TRANSPORT: "disabled" },
+      { SMS_OTP_TRANSPORT: "waha" },
       { SMS_OTP_TRANSPORT: "africas_talking" },
-      { WAHA_OTP_ENABLED: "false" },
       { STAGING_TEST_OTP_MAP_ATTESTED: "" },
     ]) {
       const env = { ...SAFE_HELPER_ENV, ...change };
@@ -288,8 +286,8 @@ describe("executed phone fixture contracts", () => {
   });
   it("disabled or invalid code declarations block before any DOM action", async () => {
     for (const change of [
-      { SMS_OTP_TRANSPORT: "disabled" },
-      { WAHA_OTP_ENABLED: "false" },
+      { SMS_OTP_TRANSPORT: "africas_talking" },
+      { SMS_OTP_TRANSPORT: "" },
       { E2E_VENDOR_TEST_OTP: "12345" },
       { E2E_VENDOR_TEST_OTP: "" },
     ]) {
