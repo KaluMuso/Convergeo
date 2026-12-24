@@ -97,6 +97,7 @@ export default async function VendorOtpPage({ params, searchParams }: PageProps)
             portal="vendor"
             defaultNextPath={`/${locale}`}
             nextParam={next}
+            signIn={signIn}
           />
 
           {signIn ? (

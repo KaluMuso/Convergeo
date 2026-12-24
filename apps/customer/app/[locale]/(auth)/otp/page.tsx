@@ -96,6 +96,7 @@ export default async function OtpPage({ params, searchParams }: PageProps) {
         loginPath="/login"
         defaultNextPath={`/${locale}`}
         nextParam={next}
+        signIn={signIn}
       />
 
       {signIn ? (

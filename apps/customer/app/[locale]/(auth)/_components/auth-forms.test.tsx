@@ -238,6 +238,17 @@ describe("PhoneForm", () => {
     });
   });
 
+  it("sign-up: an accepted send goes to the code page without the sign-in flow marker", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({ error: null });
+    render(<PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" mode="signup" />);
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567");
+    });
+  });
+
   it("shows its own code-limit text when the code limit answers 429", async () => {
     const user = userEvent.setup();
     signInWithOtp.mockResolvedValueOnce({ error: { status: 429 } });
@@ -727,7 +738,7 @@ describe("ResendCountdown", () => {
 });
 
 describe("OtpForm resend, sign-in flow", () => {
-  async function resendOnce(result: unknown) {
+  async function resendOnce(result: unknown, signIn = true) {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const user = userEvent.setup();
     signInWithOtp.mockReset();
@@ -739,6 +750,7 @@ describe("OtpForm resend, sign-in flow", () => {
         labels={{ ...otpLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
         loginPath="/login"
         defaultNextPath="/en"
+        signIn={signIn}
       />,
     );
     await act(async () => {
@@ -762,6 +774,11 @@ describe("OtpForm resend, sign-in flow", () => {
     });
     expect(refused).toBe(accepted);
     expect(hook503).toBe(accepted);
+  });
+
+  it("a refused resend in the sign-up flow still shows its real error", async () => {
+    const text = await resendOnce({ error: { status: 422, message: "nope" } }, false);
+    expect(text).toContain(otpLabels.sendFailed);
   });
 
   it("a lost connection on resend shows the send-failed text", async () => {

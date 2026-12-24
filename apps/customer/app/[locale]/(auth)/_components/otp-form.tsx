@@ -48,6 +48,8 @@ type OtpFormProps = {
   portal?: AuthPortal;
   defaultNextPath: string;
   nextParam?: string | null;
+  /** Sign-in codes never create accounts, so a refused resend must look like an accepted one. */
+  signIn?: boolean;
 };
 
 export function OtpForm({
@@ -58,6 +60,7 @@ export function OtpForm({
   portal = "customer",
   defaultNextPath,
   nextParam,
+  signIn = false,
 }: OtpFormProps) {
   const router = useRouter();
   const [code, setCode] = useState("");
@@ -173,8 +176,9 @@ export function OtpForm({
       options: { shouldCreateUser: false },
     });
 
-    if (error && !isCodeLimitError(error) && !isLostConnection(error)) {
-      // A refused resend (no account) must look like an accepted one, so it returns without an error.
+    if (signIn && error && !isCodeLimitError(error) && !isLostConnection(error)) {
+      // A refused sign-in resend (no account) must look like an accepted one, so it returns without
+      // an error. Sign-up keeps its real error: that account exists, nothing to hide.
       return;
     }
 
