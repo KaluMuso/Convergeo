@@ -194,12 +194,14 @@ export function vendorOtpReady(): boolean {
   return /^\d{6}$/.test(vendorOtp.staticCode) && phoneOtpSafetyReady();
 }
 
-/** Declarations gate test sends; they do not inspect or activate hosted flags. */
+/**
+ * Phone sign-in runs only through the hosted test sign-in code map, so no real
+ * message is sent: the transport must be explicitly "disabled" and the owner
+ * must have attested the map. Declarations only; hosted flags are not inspected.
+ */
 export function phoneOtpSafetyReady(): boolean {
   return (
-    str("SMS_OTP_TRANSPORT").toLowerCase() === "waha" &&
-    str("WAHA_OTP_ENABLED").toLowerCase() === "true" &&
-    str("STAGING_SMS_SANDBOX_ATTESTED").toLowerCase() === "true" &&
+    str("SMS_OTP_TRANSPORT").toLowerCase() === "disabled" &&
     str("STAGING_TEST_OTP_MAP_ATTESTED").toLowerCase() === "true"
   );
 }

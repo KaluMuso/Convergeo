@@ -190,6 +190,9 @@ export function AuthLoginShell({
   const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
   const signin = useAuthSigninMethodState({ otpEnabled, phoneEnabled });
   const { method } = signin;
+  // The divider only makes sense when something sits below it.
+  const showAlternatives =
+    (phoneEnabled && otpEnabled && method === "email") || isGoogleAuthEnabled();
   const [oauthError, setOauthError] = useState<string | null>(null);
   const switchToEmail = () => {
     signin.switchToEmail();
@@ -245,13 +248,15 @@ export function AuthLoginShell({
         />
       )}
 
-      <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-        <span className="font-body text-xs uppercase tracking-wide text-text-3">
-          {labels.divider}
-        </span>
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-      </div>
+      {showAlternatives ? (
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+          <span className="font-body text-xs uppercase tracking-wide text-text-3">
+            {labels.divider}
+          </span>
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+        </div>
+      ) : null}
 
       {phoneEnabled && otpEnabled && method === "email" ? (
         <button
@@ -336,6 +341,7 @@ export function AuthSignupShell({
   const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
   const signin = useAuthSigninMethodState({ otpEnabled });
   const { method } = signin;
+  const showAlternatives = (otpEnabled && method === "email") || isGoogleAuthEnabled();
   const [oauthError, setOauthError] = useState<string | null>(null);
   const switchToEmail = () => {
     signin.switchToEmail();
@@ -387,13 +393,15 @@ export function AuthSignupShell({
         />
       )}
 
-      <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-        <span className="font-body text-xs uppercase tracking-wide text-text-3">
-          {labels.divider}
-        </span>
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-      </div>
+      {showAlternatives ? (
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+          <span className="font-body text-xs uppercase tracking-wide text-text-3">
+            {labels.divider}
+          </span>
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+        </div>
+      ) : null}
 
       {otpEnabled && method === "email" ? (
         <button

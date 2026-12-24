@@ -122,6 +122,16 @@ PUBLIC_DISCOVERY_READ = RateLimitPolicy(
 )
 
 
+# Public shop directory reads (GET /directory, /directory/{slug}, /directory/{slug}/elsewhere).
+# Hardening: each list call scans every active shop, so a per-IP ceiling is enforced in-router
+# (routers/directory.py). Reuses the registered `discovery_read_ip` scope under a
+# "directory:" key prefix (separate bucket, no migration). The ceiling is generous because
+# server-rendered pages reach the API from shared hosting addresses; enforcement is fail-open.
+PUBLIC_DIRECTORY_READ = RateLimitPolicy(
+    scope="discovery_read_ip", limit=240, window=timedelta(minutes=1)
+)
+
+
 # --- Exemption allowlist (EXPLICIT + documented — no silent gaps) -----------
 # Only inbound provider webhooks are exempt: they are signature-verified and
 # idempotent, and Lenco retries them (30min x 24h). Rate-limiting them would
@@ -715,8 +725,7 @@ async def _rate_limit_actor_key(request: Request) -> str:
     """Counter actor: user id, else verified guest-cart id, else trusted client IP.
 
     The IP comes from :func:`trusted_client_key` (rightmost ``X-Forwarded-For``
-    hop / Cloudflare-asserted ``CF-Connecting-IP``), never the client-forgeable
-    leftmost hop.
+    hop by default), never the client-supplied leftmost hop.
     """
     authorization = request.headers.get("Authorization")
     if authorization and authorization.startswith("Bearer "):
