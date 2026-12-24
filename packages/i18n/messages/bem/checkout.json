@@ -183,6 +183,7 @@
       "invalidPhone": "Lembeni nambala ya Zambia iyasuminishwa",
       "sendFailed": "Tatwaishibe ukutuma code. Wesheni limbi.",
       "codeLimit": "\u26a0 You asked for too many codes. Wait 10 minutes, then try again, or sign in with email or Google.",
+      "codesOff": "\u26a0 We can't check phone numbers right now. Please contact Convergeo support to place your order.",
       "wrongCode": "Code iyi tayasuminishwa",
       "expired": "Code yafwile — pepeni code yambi",
       "throttled": "Mwashesha ukucita — lindilileni {seconds}s",

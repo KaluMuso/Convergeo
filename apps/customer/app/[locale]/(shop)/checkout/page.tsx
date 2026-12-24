@@ -94,6 +94,13 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       review: t("checkout.steps.review"),
     },
     contact: {
+      guestGate: {
+        title: t("guestGate.title"),
+        body: t("guestGate.body"),
+        signIn: t("guestGate.signIn"),
+        createAccount: t("guestGate.createAccount"),
+      },
+      codesOff: t("checkout.contact.codesOff"),
       title: t("checkout.contact.title"),
       subtitle: t("checkout.contact.subtitle"),
       phoneLabel: t("checkout.contact.phoneLabel"),

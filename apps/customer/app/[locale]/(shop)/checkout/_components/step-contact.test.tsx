@@ -114,6 +114,59 @@ afterEach(() => {
 });
 
 describe("StepContact authenticated OTP ordering", () => {
+  it("signed out with WhatsApp sign-in off: shows the sign-in prompt and sends no code", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "");
+    window.history.pushState({}, "", "/en/checkout");
+    render(
+      <StepContact
+        labels={{
+          ...labels,
+          guestGate: {
+            title: "Sign in to check out",
+            body: "Your items are saved.",
+            signIn: "Sign in",
+            createAccount: "Create an account",
+          },
+        }}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "Sign in to check out" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/en/login?next=%2Fen%2Fcheckout",
+    );
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      "/en/signup?next=%2Fen%2Fcheckout",
+    );
+    expect(screen.queryByLabelText(labels.nationalNumber)).not.toBeInTheDocument();
+    expect(signInWithOtp).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it("signed out with WhatsApp sign-in on: the phone-code form is still shown", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+    render(
+      <StepContact
+        labels={{
+          ...labels,
+          guestGate: {
+            title: "Sign in to check out",
+            body: "Your items are saved.",
+            signIn: "Sign in",
+            createAccount: "Create an account",
+          },
+        }}
+        onComplete={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText(labels.nationalNumber)).toBeInTheDocument();
+    expect(screen.queryByTestId("checkout-guest-gate")).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
   it("offers a guest the say-Hi link and a way back to checkout through email or Google", async () => {
     vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
     vi.stubEnv("NEXT_PUBLIC_WHATSAPP_SENDER", "+260900000001");

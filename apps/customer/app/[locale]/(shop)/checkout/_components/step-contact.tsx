@@ -1,6 +1,7 @@
 "use client";
 
 import { getBrowserClient } from "@vergeo/auth/browser-client-lazy";
+import { isPhoneOtpEnabled } from "@vergeo/auth/phone-otp";
 import { ApiError, createApiClient } from "@vergeo/config";
 import { Button } from "@vergeo/ui/src/button";
 import { FormField } from "@vergeo/ui/src/form-field";
@@ -35,6 +36,8 @@ import {
   patchWhatsappOptInIfTicked,
 } from "../../../account/_components/account-api";
 import { contactFieldMessageFromApiError } from "../_lib/contact-step-errors";
+
+import { GuestSignInPrompt, type GuestSignInPromptLabels } from "./guest-sign-in-prompt";
 
 export type ContactStepLabels = {
   title: string;
@@ -75,6 +78,10 @@ export type ContactStepLabels = {
   saveContactPhone?: string;
   whatsappOptIn: string;
   whatsappStopHint: string;
+  /** Shown to a signed-out shopper instead of the phone-code form while WhatsApp sign-in is off. */
+  guestGate?: GuestSignInPromptLabels;
+  /** No way to add a phone is left (codes off, no pilot contact-number path): point to support. */
+  codesOff?: string;
 };
 
 type StepContactProps = {
@@ -502,6 +509,18 @@ export function StepContact({
       );
     }
 
+    if (needsPhone && !unverifiedAllowed && !isPhoneOtpEnabled() && labels.codesOff) {
+      // Pilot path (typed number, no code) is untouched: it only applies when unverifiedAllowed.
+      return (
+        <div className="space-y-4" data-testid="checkout-contact-codes-off">
+          {showIntro ? <ContactStepIntro labels={labels} /> : null}
+          <p role="status" className="font-body text-sm text-text-2">
+            {labels.codesOff}
+          </p>
+        </div>
+      );
+    }
+
     if (needsPhone) {
       return (
         <div className="space-y-4" data-testid="checkout-contact-add-phone">
@@ -721,6 +740,13 @@ export function StepContact({
       throw error;
     }
   };
+
+  if (!isPhoneOtpEnabled() && labels.guestGate) {
+    // Signed out and no code can be sent: the sign-in prompt is the way forward.
+    const promptLocale =
+      typeof window === "undefined" ? "en" : window.location.pathname.split("/")[1] || "en";
+    return <GuestSignInPrompt locale={promptLocale} labels={labels.guestGate} />;
+  }
 
   if (phase === "phone") {
     return (
