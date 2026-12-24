@@ -196,7 +196,7 @@ export function MiniCartDrawer({ locale, labels }: MiniCartDrawerProps) {
                       testId={`mini-cart-thumb-${item.listing_id}`}
                     />
                     <span className="min-w-0 flex-1 text-text">
-                      <span className="line-clamp-2 block break-words">
+                      <span className="line-clamp-2 break-words">
                         {cartLineTitle(item, tCheckout("cart.untitledItem"))}
                       </span>
                       <VariantLineLabel
