@@ -396,11 +396,7 @@ export function PdpInteractiveBody({
     /* Mobile (<1024px): gallery → buy-box → compare cards → vendor.
        lg+: two-column grid — gallery left, sticky buy-box right; comparison table + vendor full width. */
     <div
-      className={[
-        "flex flex-col gap-5 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] lg:gap-8",
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      className="flex flex-col gap-5 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] lg:gap-8"
       data-testid="pdp-interactive-body"
       data-pdp-zoom-root
     >
