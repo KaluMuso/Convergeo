@@ -119,7 +119,8 @@ export function StorefrontProducts({
     const saved = readFilters();
     if (saved) {
       setQuery(saved.query ?? "");
-      setCategory(saved.category ?? null);
+      const known = listings.some((listing) => listing.categorySlug === saved.category);
+      setCategory(known ? (saved.category ?? null) : null);
     }
   }, []);
   const changeQuery = (value: string) => {
@@ -127,6 +128,7 @@ export function StorefrontProducts({
     saveFilters({ query: value, category });
   };
   const changeCategory = (value: string | null) => {
+    if (value === category) return;
     setCategory(value);
     saveFilters({ query, category: value });
   };

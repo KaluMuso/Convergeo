@@ -118,4 +118,31 @@ describe("StorefrontProducts load more", () => {
     await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(11));
     expect(screen.getByRole("searchbox")).toHaveValue("Item 1");
   });
+
+  it("still keeps loaded products on Back after tapping the active All chip", async () => {
+    const user = userEvent.setup();
+    const listings = make(STOREFRONT_PAGE_SIZE + 5).map((l, i) => ({
+      ...l,
+      categorySlug: i % 2 ? "a" : "b",
+      categoryName: i % 2 ? "A" : "B",
+    }));
+    const ui = (
+      <StorefrontProducts
+        locale="en"
+        listings={listings}
+        gridLabels={{} as never}
+        labels={{ search: "Search", all: "All", noMatches: "None" }}
+        loadLabels={loadLabels}
+      />
+    );
+    const view = render(ui);
+    await user.click(screen.getByRole("button", { name: "All" }));
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("listitem")).toHaveLength(STOREFRONT_PAGE_SIZE + 5),
+    );
+    view.unmount();
+    render(ui);
+    expect(screen.getAllByRole("listitem")).toHaveLength(STOREFRONT_PAGE_SIZE + 5);
+  });
 });
