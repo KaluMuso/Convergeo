@@ -61,6 +61,7 @@ export default async function VendorOtpPage({ params, searchParams }: PageProps)
     throttled,
     generic: t("errors.generic"),
     sendFailed: t("errors.sendFailed"),
+    codeLimit: t("errors.codeLimit"),
   };
 
   return (

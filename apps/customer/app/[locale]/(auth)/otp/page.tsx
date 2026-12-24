@@ -70,6 +70,7 @@ export default async function OtpPage({ params, searchParams }: PageProps) {
     throttled,
     generic: t("errors.generic"),
     sendFailed: t("errors.sendFailed"),
+    codeLimit: t("errors.codeLimit"),
     sayHiHint: String(t.raw("otp.sayHiHint")).replace("{resend}", t("otp.resend")),
     sayHiLink: t("otp.sayHiLink"),
     otherSignIn: t("otp.otherSignIn"),

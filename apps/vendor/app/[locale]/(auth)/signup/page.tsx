@@ -57,6 +57,7 @@ export default async function VendorSignupPage({ params, searchParams }: PagePro
       required: t("errors.required"),
       invalidPhone: t("errors.invalidPhone"),
       sendFailed: t("errors.sendFailed"),
+      codeLimit: t("errors.codeLimit"),
       throttled,
     },
     email: {

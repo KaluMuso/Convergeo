@@ -175,6 +175,45 @@ describe("PhoneForm", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent("60");
   });
 
+  it("shows its own code-limit text when the code limit answers 429", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({ error: { status: 429 } });
+    render(
+      <PhoneForm
+        locale="en"
+        labels={{ ...phoneLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        otpPath="/otp"
+      />,
+    );
+
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Too many codes. Wait 10 minutes.");
+    });
+    expect(screen.getByRole("alert")).not.toHaveTextContent(phoneLabels.sendFailed);
+  });
+
+  it("keeps the send-failed text for other send errors even when a code-limit text exists", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({ error: { status: 400, code: "unexpected_failure" } });
+    render(
+      <PhoneForm
+        locale="en"
+        labels={{ ...phoneLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        otpPath="/otp"
+      />,
+    );
+
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(phoneLabels.sendFailed);
+    });
+  });
+
   /**
    * Run #70 product defect: middleware bounces a protected route to
    * `/{locale}/login?next=<destination>`, the login page reads `next`

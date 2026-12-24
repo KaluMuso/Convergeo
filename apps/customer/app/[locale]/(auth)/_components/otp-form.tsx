@@ -9,7 +9,12 @@ import { useRef, useState } from "react";
 
 import { CodeNotArriving } from "../../_components/code-not-arriving";
 
-import { parseAuthError, parseRetryAfterFromResponse, RESEND_COOLDOWN_SECONDS } from "./auth-utils";
+import {
+  isCodeLimitError,
+  parseAuthError,
+  parseRetryAfterFromResponse,
+  RESEND_COOLDOWN_SECONDS,
+} from "./auth-utils";
 import { navigateAfterPortalAuth } from "./post-auth-navigation";
 import { ResendCountdown } from "./resend-countdown";
 
@@ -28,6 +33,7 @@ type OtpFormLabels = {
   throttled: string;
   generic: string;
   sendFailed: string;
+  codeLimit?: string;
   sayHiHint?: string;
   sayHiLink?: string;
   otherSignIn?: string;
@@ -157,7 +163,9 @@ export function OtpForm({
 
     if (error) {
       // A resend 429 is the code limit (3 per 10 minutes) with no retry-after; do not invent a wait.
-      setErrorMessage(labels.sendFailed);
+      setErrorMessage(
+        isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
+      );
       throw error;
     }
   };

@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   DEFAULT_COUNTRY_CODE,
   formatE164,
+  isCodeLimitError,
   isValidZambianMobile,
   normalizeNationalNumber,
   parseAuthError,
@@ -57,6 +58,7 @@ export type ContactStepLabels = {
   required: string;
   invalidPhone: string;
   sendFailed: string;
+  codeLimit?: string;
   wrongCode: string;
   expired: string;
   throttled: string;
@@ -594,8 +596,10 @@ export function StepContact({
         options: { shouldCreateUser: true },
       });
       if (error) {
-        // The phone code limit sends no retry-after, so do not invent a wait; sendFailed says what to do.
-        setErrorMessage(labels.sendFailed);
+        // The phone code limit sends no retry-after, so do not invent a wait; the text says what to do.
+        setErrorMessage(
+          isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
+        );
         return;
       }
       setPhone(e164);
@@ -687,6 +691,9 @@ export function StepContact({
     const supabase = await getBrowserClient();
     const { error } = await supabase.auth.signInWithOtp({ phone });
     if (error) {
+      setErrorMessage(
+        isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
+      );
       throw error;
     }
   };
