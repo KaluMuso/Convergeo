@@ -93,6 +93,13 @@ describe("ProductCard", () => {
     expect(heading.textContent).toBe(LONG_NYANJA_TITLE);
   });
 
+  it("lets the seller line wrap to two lines so part of a long shop name always shows", () => {
+    render(<ProductCard {...baseProps} vendorLabel="Sold by A Very Long Shop Name Limited" />);
+    const line = screen.getByText("Sold by A Very Long Shop Name Limited");
+    expect(line.className).toMatch(/line-clamp-2/);
+    expect(line.className).not.toMatch(/\btruncate\b/);
+  });
+
   it("renders an empty media stage when no image is provided", () => {
     render(<ProductCard {...baseProps} />);
     expect(screen.getByTestId("product-card-media-empty")).toBeInTheDocument();
