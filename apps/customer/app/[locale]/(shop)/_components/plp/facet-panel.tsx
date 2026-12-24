@@ -78,7 +78,7 @@ export function FacetPanel({
   const [state, setState] = useState<PlpFilterState>(initialState);
   const [priceError, setPriceError] = useState<string | null>(null);
   // Fixed, not useId(): this panel loads in a lazy boundary and a generated id
-  // differs between the server HTML and the client, which logs a hydration error.
+  // differs between the server HTML and the client, which logs a hydration warning in development.
   const priceGroupId = `${idPrefix}-price`;
   const minPriceId = `${priceGroupId}-min`;
   const maxPriceId = `${priceGroupId}-max`;
