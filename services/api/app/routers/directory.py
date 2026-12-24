@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 import math
 import re
 from datetime import datetime
 from typing import Annotated, Any, Literal, Protocol, cast
 from uuid import UUID
 
+from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
+from app.core.ratelimit_policies import PUBLIC_DIRECTORY_READ
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.comparison import is_lusaka_delivery_available
@@ -27,11 +30,12 @@ from app.services.vendors.hours import (
     next_open_at,
     weekly_schedule,
 )
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/directory", tags=["directory"])
+logger = logging.getLogger(__name__)
 
 DEFAULT_PAGE_SIZE = 24
 MAX_PAGE_SIZE = 48
@@ -1641,8 +1645,30 @@ def _business_summary(client: Any, row: dict[str, Any]) -> BusinessSummary | Non
     return BusinessSummary(name=str(name or row.get("display_name") or ""), other_branches=links)
 
 
+def _rate_limit_directory_read(request: Request, supabase: _ServiceClient) -> None:
+    """Per-IP ceiling on the public directory reads (hardening). Fail-open on limiter outage."""
+    try:
+        allowed, retry_after = bump_rate_counter(
+            scope=PUBLIC_DIRECTORY_READ.scope,
+            key=f"directory:{get_client_ip(request)}",
+            window=PUBLIC_DIRECTORY_READ.window,
+            limit=PUBLIC_DIRECTORY_READ.limit,
+            client=supabase.client,
+        )
+    except Exception:
+        logger.warning("directory.rate_limit_unavailable", exc_info=True)
+        return
+    if not allowed:
+        raise_rate_limited(
+            retry_after=retry_after,
+            message_key="directory.errors.rateLimited",
+            message="Too many directory requests",
+        )
+
+
 @router.get("", response_model=DirectoryListResponse)
 def list_directory(
+    request: Request,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
     q: Annotated[str | None, Query(max_length=200)] = None,
     category: Annotated[str | None, Query(max_length=200)] = None,
@@ -1655,6 +1681,7 @@ def list_directory(
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
 ) -> DirectoryListResponse:
+    _rate_limit_directory_read(request, supabase)
     if (lat is None) ^ (lng is None):
         raise AppError("invalid_location", "Both lat and lng are required for geo filters", 400)
     if radius_km is not None and (lat is None or lng is None):
@@ -1678,8 +1705,10 @@ def list_directory(
 @router.get("/{slug}", response_model=VendorProfileResponse)
 def get_directory_vendor(
     slug: str,
+    request: Request,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
 ) -> VendorProfileResponse | RedirectResponse:
+    _rate_limit_directory_read(request, supabase)
     cleaned = _sanitize_query(slug)
     if not cleaned:
         raise AppError("vendor.not_found", "Vendor not found", 404)
@@ -1696,10 +1725,12 @@ def get_directory_vendor(
 @router.get("/{slug}/elsewhere", response_model=ElsewhereResponse)
 def get_directory_vendor_elsewhere(
     slug: str,
+    request: Request,
     supabase: Annotated[_ServiceClient, Depends(get_supabase_client)],
     product: Annotated[str | None, Query(max_length=200)] = None,
     service: Annotated[str | None, Query(max_length=64)] = None,
 ) -> ElsewhereResponse:
+    _rate_limit_directory_read(request, supabase)
     cleaned = _sanitize_query(slug)
     if not cleaned:
         raise AppError("vendor.not_found", "Vendor not found", 404)
