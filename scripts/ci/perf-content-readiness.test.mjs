@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import test from "node:test";
 import { URL } from "node:url";
 
@@ -9,6 +10,7 @@ import {
   fixtureIdentity,
   inspectMeasuredContent,
   qualifyContent,
+  readMeasuredSnapshot,
 } from "./perf-content-readiness.mjs";
 
 const url = "http://localhost:3000/en/p/smartphone-x1";
@@ -423,4 +425,109 @@ test("guest checkout: the sign-in prompt counts only with its sign-in and sign-u
     ).passed,
     false,
   );
+});
+
+// The real probe, run on small pages in jsdom (resolved through the customer app, where it is installed).
+const requireFromCustomer = createRequire(
+  new URL("../../apps/customer/package.json", import.meta.url),
+);
+function probe(html) {
+  const { JSDOM } = requireFromCustomer("jsdom");
+  const dom = new JSDOM(`<!doctype html><body>${html}</body>`, {
+    url: "http://localhost:3000/en/checkout",
+  });
+  const { window } = dom;
+  // jsdom has no layout: every element has a box unless the test marks it hidden by inline style.
+  window.Element.prototype.getClientRects = function () {
+    return [{}];
+  };
+  for (const key of ["document", "location", "getComputedStyle"]) {
+    Object.defineProperty(globalThis, key, {
+      value:
+        key === "getComputedStyle"
+          ? window.getComputedStyle.bind(window)
+          : window[key],
+      configurable: true,
+      writable: true,
+    });
+  }
+  try {
+    const snapshot = { ...readMeasuredSnapshot(), url: window.location.href };
+    return {
+      snapshot,
+      result: qualifyContent(window.location.href, snapshot, {}),
+    };
+  } finally {
+    for (const key of ["document", "location", "getComputedStyle"]) {
+      delete globalThis[key];
+    }
+  }
+}
+const LOGIN = '<a href="/en/login?next=%2Fen%2Fcheckout">Sign in</a>';
+const SIGNUP =
+  '<a href="/en/signup?next=%2Fen%2Fcheckout">Create an account</a>';
+const gate = (inner, extra = "") =>
+  `<main><h1>Checkout</h1>${extra}<section data-testid="checkout-guest-gate"><h2>Sign in to check out</h2>${inner}</section></main>`;
+
+test("real probe: guest prompt passes only with both visible links", () => {
+  assert.equal(probe(gate(LOGIN + SIGNUP)).result.passed, true);
+  assert.equal(
+    probe(gate(LOGIN + SIGNUP)).result.reason,
+    "checkout_guest_sign_in_prompt_rendered",
+  );
+  assert.equal(probe(gate(LOGIN)).result.passed, false);
+  assert.equal(probe(gate(SIGNUP)).result.passed, false);
+  assert.equal(probe(gate("")).result.passed, false);
+  assert.equal(
+    probe(gate(`<div style="display:none">${LOGIN}${SIGNUP}</div>`)).result
+      .passed,
+    false,
+  );
+  assert.equal(
+    probe(gate(`<div style="opacity:0">${LOGIN}${SIGNUP}</div>`)).result.passed,
+    false,
+  );
+  // Links that sit outside the prompt do not count.
+  assert.equal(
+    probe(
+      `<main><h1>Checkout</h1>${LOGIN}${SIGNUP}<section data-testid="checkout-guest-gate"></section></main>`,
+    ).result.passed,
+    false,
+  );
+});
+
+test("real probe: blank, heading-only, error and loading pages fail", () => {
+  assert.equal(probe("<main></main>").result.passed, false);
+  assert.equal(probe("<main><h1>Checkout</h1></main>").result.passed, false);
+  assert.equal(
+    probe(
+      `<main><h1>Something went wrong</h1><section data-testid="checkout-guest-gate">${LOGIN}${SIGNUP}</section></main>`,
+    ).result.passed,
+    false,
+  );
+  // A read-only phone box (a placeholder) is not the form, even without a skeleton marker.
+  assert.equal(
+    probe('<main><h1>Checkout</h1><input type="tel" readonly></main>').result
+      .passed,
+    false,
+  );
+  for (const id of ["checkout-entry-skeleton", "checkout-loading-skeleton"]) {
+    // A loading placeholder holds a read-only phone box and must not pass as the form.
+    const html = `<main><h1>Checkout</h1><div data-testid="${id}"><input type="tel" readonly></div></main>`;
+    assert.equal(probe(html).result.passed, false);
+    // Even with the real prompt links present, a loading placeholder fails.
+    assert.equal(
+      probe(gate(LOGIN + SIGNUP, `<div data-testid="${id}"></div>`)).result
+        .passed,
+      false,
+    );
+  }
+});
+
+test("real probe: the editable phone form still passes", () => {
+  const form =
+    '<main><h1>Checkout</h1><input type="tel" inputmode="numeric"></main>';
+  const { result } = probe(form);
+  assert.equal(result.passed, true);
+  assert.equal(result.reason, "checkout_contact_form_rendered");
 });

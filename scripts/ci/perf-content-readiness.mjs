@@ -143,7 +143,7 @@ export function readMeasuredSnapshot() {
   );
   const skeleton = Array.from(
     document.querySelectorAll(
-      'main [data-testid="skeleton"], main [data-testid="product-card-skeleton"]',
+      'main [data-testid="skeleton"], main [data-testid="product-card-skeleton"], main [data-testid="checkout-entry-skeleton"], main [data-testid="checkout-loading-skeleton"]',
     ),
   ).some(isVisible);
   const titleElement = pdp
@@ -193,7 +193,9 @@ export function readMeasuredSnapshot() {
     searchReady: isVisible(
       document.querySelector('main input[type="search"][name="q"]'),
     ),
-    checkoutReady: isVisible(document.querySelector('main input[type="tel"]')),
+    checkoutReady: isVisible(
+      document.querySelector('main input[type="tel"]:not([readonly])'),
+    ),
     // While WhatsApp sign-in is off a signed-out shopper sees the sign-in prompt instead of the phone
     // form. It counts only with its real sign-in AND sign-up links on the page, so an empty shell,
     // a loading state or an error message cannot pass.
