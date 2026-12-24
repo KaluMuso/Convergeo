@@ -199,7 +199,6 @@ export function phoneOtpSafetyReady(): boolean {
   return (
     str("SMS_OTP_TRANSPORT").toLowerCase() === "waha" &&
     str("WAHA_OTP_ENABLED").toLowerCase() === "true" &&
-    str("STAGING_SMS_SANDBOX_ATTESTED").toLowerCase() === "true" &&
     str("STAGING_TEST_OTP_MAP_ATTESTED").toLowerCase() === "true"
   );
 }

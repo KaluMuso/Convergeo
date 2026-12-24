@@ -34,12 +34,11 @@ def test_outer_workflow_holds_one_lock_across_ordered_reusable_jobs() -> None:
     assert isinstance(triggers, dict) and "push" in triggers and "workflow_dispatch" in triggers
 
 
-def test_sms_attestation_blocks_protected_graph_before_deploy() -> None:
+def test_test_otp_map_attestation_blocks_protected_graph_before_deploy() -> None:
     outer = load_workflow("staging-operation.yml")
     steps = outer["jobs"]["authorize"]["steps"]
-    guard = next(step for step in steps if step.get("name", "").startswith("Require SMS sandbox"))
-    assert guard["env"]["STAGING_SMS_SANDBOX_ATTESTED"] == (
-        "${{ vars.STAGING_SMS_SANDBOX_ATTESTED }}"
+    guard = next(
+        step for step in steps if step.get("name", "").startswith("Require hosted test-OTP")
     )
     assert guard["env"]["STAGING_TEST_OTP_MAP_ATTESTED"] == (
         "${{ vars.STAGING_TEST_OTP_MAP_ATTESTED }}"
@@ -255,7 +254,6 @@ def run_guard(
         "OWNER_PROVISIONED_READINESS": "ready",
         "PHONE_TRANSPORT_READINESS": "disabled",
         "PAYMENT_OUTBOUND_READINESS": "verified-safe",
-        "STAGING_SMS_SANDBOX_ATTESTED": "true",
         "STAGING_TEST_OTP_MAP_ATTESTED": "true",
     }
     env.update(overrides or {})
@@ -324,20 +322,16 @@ def test_parent_email_guard_refuses_auto_event_wrong_sha_missing_artifact_and_re
         assert result.returncode != 0, key
 
 
-def test_ordinary_phone_guard_requires_both_non_waha_attestations_without_activating_them() -> None:
+def test_ordinary_phone_guard_requires_the_test_otp_map_attestation_without_activating_it() -> None:
     guard = next(
         step["run"]
         for step in load_workflow("staging-operation.yml")["jobs"]["authorize"]["steps"]
-        if step.get("name", "").startswith("Require SMS sandbox")
+        if step.get("name", "").startswith("Require hosted test-OTP")
     )
     assert "inputs.focus_group != 'email-diagnostic'" in str(load_workflow("staging-operation.yml"))
-    for key in (
-        "STAGING_SMS_SANDBOX_ATTESTED",
-        "STAGING_TEST_OTP_MAP_ATTESTED",
-    ):
-        result = run_guard(guard, {key: "private-sentinel"})
-        assert result.returncode != 0
-        assert "private-sentinel" not in result.stdout + result.stderr
+    result = run_guard(guard, {"STAGING_TEST_OTP_MAP_ATTESTED": "private-sentinel"})
+    assert result.returncode != 0
+    assert "private-sentinel" not in result.stdout + result.stderr
     assert "export " not in guard
 
 
@@ -345,13 +339,14 @@ def test_ordinary_guard_has_no_waha_otp_requirement_d35() -> None:
     guard = next(
         step
         for step in load_workflow("staging-operation.yml")["jobs"]["authorize"]["steps"]
-        if step.get("name", "").startswith("Require SMS sandbox")
+        if step.get("name", "").startswith("Require hosted test-OTP")
     )
-    assert set(guard["env"]) == {"STAGING_SMS_SANDBOX_ATTESTED", "STAGING_TEST_OTP_MAP_ATTESTED"}
+    assert set(guard["env"]) == {"STAGING_TEST_OTP_MAP_ATTESTED"}
     assert "waha" not in guard["run"].lower().replace("never goes through waha", "")
     assert run_guard(guard["run"]).returncode == 0
-    for key in ("STAGING_SMS_SANDBOX_ATTESTED", "STAGING_TEST_OTP_MAP_ATTESTED"):
-        assert run_guard(guard["run"], {key: ""}).returncode != 0
+    assert run_guard(guard["run"], {"STAGING_TEST_OTP_MAP_ATTESTED": ""}).returncode != 0
+    assert "SMS_SANDBOX" not in str(load_workflow("staging-operation.yml"))
+    assert "SMS_SANDBOX" not in str(load_workflow("e2e.yml"))
 
 
 def test_nightly_dispatcher_is_secret_free_and_targets_the_staging_branch() -> None:

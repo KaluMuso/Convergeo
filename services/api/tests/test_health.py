@@ -425,3 +425,46 @@ def test_head_matches_get_status_without_body(client: TestClient, path: str) -> 
     assert head.status_code == got.status_code
     assert head.status_code != 405
     assert head.content == b""
+
+
+def test_fingerprint_reports_staging_outbound_posture_without_contacts(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from app.routers import health as health_router
+    from app.settings import get_settings
+
+    # ENV=staging cannot be set here (it triggers the full staging isolation
+    # validation), so present staging settings to the router only.
+    real = get_settings()
+    staging = SimpleNamespace(
+        env="staging",
+        git_sha=real.git_sha,
+        sentry_release=real.sentry_release,
+        api_image_tag=real.api_image_tag,
+        supabase_url=real.supabase_url,
+    )
+    monkeypatch.setattr(health_router, "get_settings", lambda: staging)
+    monkeypatch.setenv("ENV", "staging")
+    monkeypatch.setenv("STAGING_OUTBOUND_ALLOWLIST", "+260761359005, owner@example.com")
+
+    monkeypatch.delenv("STAGING_ALLOW_OUTBOUND", raising=False)
+    body = client.get("/fingerprint").json()
+    assert body["outbound_mode"] == "suppressed"
+    assert body["outbound_allowlist_size"] == 0
+
+    monkeypatch.setenv("STAGING_ALLOW_OUTBOUND", "true")
+    body = client.get("/fingerprint").json()
+    assert body["outbound_mode"] == "allowlisted"
+    assert body["outbound_allowlist_size"] == 2
+    blob = str(body)
+    assert "260761359005" not in blob and "owner@example.com" not in blob
+
+
+def test_fingerprint_hides_outbound_posture_outside_staging(client: TestClient) -> None:
+    body = client.get("/fingerprint").json()
+    if body["env"] != "staging":
+        assert "outbound_mode" not in body
+        assert "outbound_allowlist_size" not in body

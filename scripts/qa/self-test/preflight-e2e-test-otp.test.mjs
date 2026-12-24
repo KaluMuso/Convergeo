@@ -54,7 +54,6 @@ const ATTESTED = {
   GITHUB_SHA: "a".repeat(40),
   SMS_OTP_TRANSPORT: "waha",
   WAHA_OTP_ENABLED: "true",
-  STAGING_SMS_SANDBOX_ATTESTED: "true",
   STAGING_TEST_OTP_MAP_ATTESTED: "true",
 };
 
@@ -127,9 +126,8 @@ describe("preflight verify — mocked Supabase Auth", () => {
   it("rejects missing or partial attestations before any OTP request", async () => {
     for (const attestations of [
       {},
-      { STAGING_SMS_SANDBOX_ATTESTED: "true" },
-      { STAGING_TEST_OTP_MAP_ATTESTED: "true" },
-      { ...ATTESTED, STAGING_SMS_SANDBOX_ATTESTED: "yes" },
+      { STAGING_TEST_OTP_MAP_ATTESTED: "yes" },
+      { ...ATTESTED, STAGING_TEST_OTP_MAP_ATTESTED: "" },
     ]) {
       let requests = 0;
       const result = await runPreflight(
@@ -313,10 +311,31 @@ describe("phone preflight safety and confirmation", () => {
           },
         },
       );
-      assert.equal(result.verdict, "FAIL");
+      // Phone sign-in is paused on purpose: an explicit SKIPPED naming #1967, never a pass.
+      assert.equal(result.verdict, "SKIPPED");
+      assert.match(result.detail, /restore for WhatsApp sign-in: #1967/);
       assert.equal(calls, 0);
     }
   });
+
+  it("paused phone sign-in still fails without the test-OTP map attestation", async () => {
+    for (const map of ["", "false", "yes"]) {
+      let calls = 0;
+      const result = await runPreflight(
+        { ...SAFE_ENV, SMS_OTP_TRANSPORT: "disabled", STAGING_TEST_OTP_MAP_ATTESTED: map },
+        {
+          fetchImpl: () => {
+            calls++;
+            throw Error("network");
+          },
+        },
+      );
+      assert.equal(result.verdict, "FAIL");
+      assert.match(result.detail, /STAGING_TEST_OTP_MAP_ATTESTED/);
+      assert.equal(calls, 0);
+    }
+  });
+
   it("missing and malformed codes fail before any request without leaking configuration", async () => {
     for (const code of ["", "12345", "1234567", "bad-code-marker"]) {
       let calls = 0;
