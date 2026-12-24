@@ -132,7 +132,9 @@ describe("StepContact authenticated OTP ordering", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "Sign in to check out" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Sign in to check out", level: 2 }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/en/login?next=%2Fen%2Fcheckout",
@@ -261,6 +263,13 @@ describe("StepContact authenticated OTP ordering", () => {
     }
     const accepted = await run({ error: null });
     const refused = await run({ error: { message: "Signups not allowed for otp", status: 422 } });
+    // A 503 from the send hook (allowlist, cap) carries the retryable name too: it must look the same.
+    const hook503 = await run({
+      error: { name: "AuthRetryableFetchError", message: "unavailable", status: 503 },
+    });
+    expect(hook503.afterSend).toBe(accepted.afterSend);
+    expect(hook503.linksAfterSend).toEqual(accepted.linksAfterSend);
+    expect(hook503.afterResend).toBe(accepted.afterResend);
     expect(refused.afterSend).toContain("If this number has an account");
     expect(refused.afterSend).toBe(accepted.afterSend);
     expect(refused.linksAfterSend).toEqual(accepted.linksAfterSend);

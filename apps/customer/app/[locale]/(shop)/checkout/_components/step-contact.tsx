@@ -173,10 +173,10 @@ export function ContactStepSkeleton({
   );
 }
 
-/** A failed fetch says nothing about accounts, so it keeps its own "check your network" message. */
+/** Only a lost connection (status 0) keeps its own message. A 5xx also carries the same error name, and it
+ * can depend on whether the number has an account, so it stays neutral. */
 function isOfflineError(error: unknown): boolean {
-  const e = error as { name?: string; status?: number } | null;
-  return e?.name === "AuthRetryableFetchError" || e?.status === 0;
+  return (error as { status?: number } | null)?.status === 0;
 }
 
 function guestLocale(): string {
