@@ -136,6 +136,8 @@ class DispatchRequest(BaseModel):
     courier_other: str | None = Field(default=None, max_length=80)
     tracking_note: str = Field(min_length=1, max_length=500)
     event: OrderEvent
+    # Needed only to mark a delivery order delivered without the buyer's PIN (#1811).
+    pin_override_reason: str | None = Field(default=None, min_length=10, max_length=500)
 
     @model_validator(mode="after")
     def require_other_label(self) -> DispatchRequest:
@@ -826,6 +828,9 @@ async def manual_dispatch(
         actor_role=ActorRole.ADMIN,
         actor_id=current_user.id,
         note=note,
+        delivery_pin_override_reason=(
+            body.pin_override_reason if body.event == OrderEvent.MARK_DELIVERED else None
+        ),
     )
 
     from app.services.orders.state import fetch_latest_audit_event  # noqa: PLC0415
@@ -872,6 +877,12 @@ async def intervene_order(
             actor_id=current_user.id,
             note=body.reason.strip(),
             refund_path=body.refund_path,
+            # The mandatory written reason doubles as the audited PIN override (#1811).
+            delivery_pin_override_reason=(
+                body.reason.strip()
+                if body.event == OrderEvent.MARK_DELIVERED and len(body.reason.strip()) >= 10
+                else None
+            ),
         )
     except OrderTransitionError as exc:
         raise exc

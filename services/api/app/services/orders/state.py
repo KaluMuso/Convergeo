@@ -206,6 +206,20 @@ class CodPhoneUnconfirmedError(OrderTransitionError):
         )
 
 
+class DeliveryPinRequiredError(OrderTransitionError):
+    """Raised when a delivery order is marked delivered before its buyer PIN is verified."""
+
+    def __init__(self, *, from_status: str, event: str, actor_role: str) -> None:
+        super().__init__(
+            "The buyer's delivery PIN must be entered before this order is marked delivered",
+            from_status=from_status,
+            event=event,
+            actor_role=actor_role,
+            code="delivery_pin_required",
+            http_status=409,
+        )
+
+
 class PaymentInFlightError(OrderTransitionError):
     """Raised when a customer/system cancel races a live Mobile Money attempt.
 
@@ -492,6 +506,8 @@ def check_order_transition(
     event: OrderEvent,
     actor_role: ActorRole,
     refund_path: bool = False,
+    delivery_pin_override_reason: str | None = None,
+    check_delivery_pin: bool = True,
 ) -> tuple[OrderSnapshot, OrderStatus]:
     """Validate a transition exactly as ``transition_order`` would, without writing.
 
@@ -526,7 +542,26 @@ def check_order_transition(
             event=event.value,
             actor_role=actor_role.value,
         )
+    if (
+        event == OrderEvent.MARK_DELIVERED
+        and check_delivery_pin
+        and not (delivery_pin_override_reason or "").strip()
+        and _delivery_pin_unverified(order_id)
+    ):
+        raise DeliveryPinRequiredError(
+            from_status=snapshot.status.value,
+            event=event.value,
+            actor_role=actor_role.value,
+        )
     return snapshot, to_status
+
+
+def _delivery_pin_unverified(order_id: str) -> bool:
+    result = run_sql_script(
+        "SELECT EXISTS (SELECT 1 FROM public.order_delivery_pins "
+        f"WHERE order_id = {sql_uuid(order_id, 'order_id')} AND verified_at IS NULL)::text;"
+    )
+    return bool(result.ok and result.rows and result.rows[0] in {"t", "true"})
 
 
 def _cod_phone_confirmed(order_id: str) -> bool:
@@ -610,6 +645,7 @@ def transition_order(
     note: str,
     refund_path: bool = False,
     return_restock: bool = False,
+    delivery_pin_override_reason: str | None = None,
 ) -> TransitionOutcome:
     """Execute a guarded order transition via service-role row-locked update.
 
@@ -620,6 +656,15 @@ def transition_order(
     """
     if return_restock and not (event == OrderEvent.CANCEL and actor_role == ActorRole.ADMIN):
         raise ValueError("return_restock applies only to an admin cancellation")
+    pin_override = (delivery_pin_override_reason or "").strip()
+    if delivery_pin_override_reason is not None and (
+        event != OrderEvent.MARK_DELIVERED
+        or actor_role != ActorRole.ADMIN
+        or len(pin_override) < 10
+    ):
+        raise ValueError(
+            "a delivery PIN override is only for an admin mark_delivered with a written reason"
+        )
     _validate_actor_id(actor_role, actor_id)
     if not note.strip():
         raise AppError(
@@ -665,6 +710,28 @@ def transition_order(
         if event == OrderEvent.SHIP
         else ""
     )
+    # A delivery order with an unverified buyer PIN cannot become delivered (this is what
+    # starts the 48h auto-confirm clock) unless an admin gives a written reason. Orders with
+    # no PIN row (created before the PIN existed) are not gated. Decided on the locked row,
+    # in the same transaction as the status change, for every caller of this function.
+    if event == OrderEvent.MARK_DELIVERED:
+        override_sql = (
+            f"""    INSERT INTO public.audit_log(actor,action,entity_type,entity_id,after)
+    VALUES ({actor_sql},'order.delivered_without_pin','order',o.id,
+      jsonb_build_object('reason',{sql_literal(pin_override)},'event','{event.value}'));
+    UPDATE public.order_delivery_pins SET verified_at = now(), verified_via = 'admin_override'
+     WHERE order_id = o.id;
+"""
+            if pin_override
+            else "    RAISE EXCEPTION 'ORDER_DELIVERY_PIN_REQUIRED';\n"
+        )
+        delivery_pin_gate_sql = (
+            "  IF EXISTS (SELECT 1 FROM public.order_delivery_pins dp\n"
+            "             WHERE dp.order_id = o.id AND dp.verified_at IS NULL) THEN\n"
+            f"{override_sql}  END IF;\n"
+        )
+    else:
+        delivery_pin_gate_sql = ""
     update_script = f"""
 BEGIN;
 SELECT set_config('app.order_actor', {sql_literal(actor_id)}, true);
@@ -685,7 +752,7 @@ BEGIN
   IF o.status <> '{from_status}' THEN
     RAISE EXCEPTION 'ORDER_TRANSITION_CONFLICT';
   END IF;
-{cod_phone_gate_sql}  has_money := public.order_has_collected_money(o.id);
+{cod_phone_gate_sql}{delivery_pin_gate_sql}  has_money := public.order_has_collected_money(o.id);
   has_uncertain_attempt := EXISTS (
     SELECT 1 FROM public.order_payment_checkouts(o.id) scope
     JOIN public.payments p ON p.checkout_group_id=scope.checkout_group_id
@@ -779,6 +846,12 @@ COMMIT;
             raise RefundPathRequiredError()
         if "ORDER_COD_PHONE_UNCONFIRMED" in error:
             raise CodPhoneUnconfirmedError(
+                from_status=from_status,
+                event=event.value,
+                actor_role=actor_role.value,
+            )
+        if "ORDER_DELIVERY_PIN_REQUIRED" in error:
+            raise DeliveryPinRequiredError(
                 from_status=from_status,
                 event=event.value,
                 actor_role=actor_role.value,

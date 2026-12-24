@@ -6346,6 +6346,44 @@ export type Database = {
           },
         ]
       }
+      order_delivery_pins: {
+        Row: {
+          created_at: string
+          failed_attempts: number
+          locked_until: string | null
+          order_id: string
+          pin: string
+          verified_at: string | null
+          verified_via: string | null
+        }
+        Insert: {
+          created_at?: string
+          failed_attempts?: number
+          locked_until?: string | null
+          order_id: string
+          pin: string
+          verified_at?: string | null
+          verified_via?: string | null
+        }
+        Update: {
+          created_at?: string
+          failed_attempts?: number
+          locked_until?: string | null
+          order_id?: string
+          pin?: string
+          verified_at?: string | null
+          verified_via?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_delivery_pins_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_events: {
         Row: {
           actor: string | null
@@ -12242,6 +12280,10 @@ export type Database = {
       vendor_replace_listing_variants: {
         Args: { p_groups: Json; p_listing_id: string; p_variants: Json }
         Returns: Json
+      }
+      verify_order_delivery_pin: {
+        Args: { p_order_id: string; p_pin: string; p_via?: string }
+        Returns: string
       }
       whatsapp_otp_try_acquire: {
         Args: {

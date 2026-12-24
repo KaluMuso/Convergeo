@@ -531,13 +531,29 @@ FROM public.orders WHERE id = '{order_id}';
                 actor_id=ADMIN_ID,
                 pod_photo_public_id="https://evil.example/x.jpg",
             )
+        # #1811: a photo is not the buyer's PIN. Without a written reason the order gate
+        # refuses, and nothing moves (the dispatch stays picked up).
+        with pytest.raises(AppError) as pin_exc:
+            dispatch_service.transition_dispatch_admin(
+                dispatch_id=dispatch_id,
+                to_status=DispatchStatus.DELIVERED,
+                actor_id=ADMIN_ID,
+                pod_photo_public_id="convergeo/pod/ord-1",
+            )
+        assert pin_exc.value.code == "delivery_pin_required"
+        assert fetch_dispatch(dispatch_id).status is DispatchStatus.PICKED_UP
         dispatch_service.transition_dispatch_admin(
             dispatch_id=dispatch_id,
             to_status=DispatchStatus.DELIVERED,
             actor_id=ADMIN_ID,
             pod_photo_public_id="convergeo/pod/ord-1",
+            note="Buyer was away, neighbour signed, photo attached",
         )
         assert fetch_dispatch(dispatch_id).delivered_via == "pod_photo"
+        assert db.run(
+            f"SELECT count(*) FROM public.audit_log WHERE entity_id = '{order_id}' "
+            "AND action = 'order.delivered_without_pin';"
+        ).rows == ["1"]
         assert _order_status(db, order_id) == "delivered"
 
     def test_db_guard_rejects_illegal_raw_update(self, db: PgConn) -> None:

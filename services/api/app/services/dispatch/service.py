@@ -48,6 +48,7 @@ from app.services.dispatch.state import (
     validate_pod_public_id,
 )
 from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.orders import delivery_pin
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.state import (
     ActorRole,
@@ -574,18 +575,32 @@ def _order_event_for(target: DispatchStatus, order_status: str) -> OrderEvent | 
 
 
 def _preflight_order(
-    order_id: str, target: DispatchStatus, *, direction: str = "delivery"
+    order_id: str,
+    target: DispatchStatus,
+    *,
+    direction: str = "delivery",
+    pin_override_reason: str | None = None,
 ) -> OrderEvent | None:
     if direction != "delivery":
         return None  # a return job never moves the order until the shop acknowledges it
     event = _order_event_for(target, _order_status(order_id))
     if event is not None:
-        check_order_transition(order_id=order_id, event=event, actor_role=ActorRole.ADMIN)
+        check_order_transition(
+            order_id=order_id,
+            event=event,
+            actor_role=ActorRole.ADMIN,
+            delivery_pin_override_reason=pin_override_reason,
+        )
     return event
 
 
 def _apply_order_event(
-    *, order_id: str, event: OrderEvent | None, actor_id: str, note: str
+    *,
+    order_id: str,
+    event: OrderEvent | None,
+    actor_id: str,
+    note: str,
+    pin_override_reason: str | None = None,
 ) -> str | None:
     if event is None:
         return None
@@ -595,6 +610,9 @@ def _apply_order_event(
         actor_role=ActorRole.ADMIN,
         actor_id=actor_id,
         note=note,
+        delivery_pin_override_reason=(
+            pin_override_reason if event == OrderEvent.MARK_DELIVERED else None
+        ),
     )
     return outcome.to_status.value
 
@@ -731,8 +749,21 @@ def transition_dispatch_admin(
                 )
             )
 
+    # Ops-confirmed delivery by photo has no buyer PIN: it needs the written note as the
+    # admin override reason (audited as order.delivered_without_pin). Only when the order
+    # actually carries an unverified PIN does the order gate look at it.
+    pin_override = (
+        (note or "").strip()
+        if to_status is DispatchStatus.DELIVERED and len((note or "").strip()) >= 10
+        else None
+    )
     order_event = (
-        _preflight_order(dispatch.order_id, to_status, direction=dispatch.direction)
+        _preflight_order(
+            dispatch.order_id,
+            to_status,
+            direction=dispatch.direction,
+            pin_override_reason=pin_override,
+        )
         if to_status in {DispatchStatus.PICKED_UP, DispatchStatus.DELIVERED}
         else None
     )
@@ -750,6 +781,7 @@ def transition_dispatch_admin(
         event=order_event,
         actor_id=actor_id,
         note=f"[courier-dispatch] {to_status.value} ({dispatch_id})",
+        pin_override_reason=pin_override,
     )
     if to_status is DispatchStatus.DELIVERED:
         door_payments.on_handover_delivered(dispatch_id=dispatch_id, order_id=dispatch.order_id)
@@ -976,13 +1008,18 @@ def verify_handover_code(
             cod_collected_ngwee=cod_collected_ngwee,
             cod_collected_method=cod_collected_method,
         )
-    order_event = _preflight_order(order_id, DispatchStatus.DELIVERED)
+    # The customer's handover code proves the same thing as the order PIN: record it so the
+    # order gate passes (a legacy order with no PIN is a no-op).
+    order_event = _preflight_order(
+        order_id, DispatchStatus.DELIVERED, pin_override_reason="handover code verified"
+    )
     if not _claim_handover(dispatch_id, actor_id=actor_id, custody=custody):
         raise AppError(
             code="dispatch_handover_used",
             message="Handover was already verified or the dispatch changed",
             http_status=409,
         )
+    delivery_pin.verify_delivery_pin(order_id, "", via="handover_code")
     order_status = _apply_order_event(
         order_id=order_id,
         event=order_event,
