@@ -2,9 +2,7 @@
 
 import { lazy, Suspense, type ComponentProps } from "react";
 
-type TicketCheckoutProps = ComponentProps<
-  (typeof import("./ticket-checkout"))["TicketCheckout"]
->;
+type TicketCheckoutProps = ComponentProps<(typeof import("./ticket-checkout"))["TicketCheckout"]>;
 
 // Keep the paid-ticket flow off the product checkout's initial client bundle.
 // SSR remains enabled so a ticket-group request renders its checkout surface.
@@ -17,7 +15,7 @@ export function LazyTicketCheckout(props: TicketCheckoutProps) {
     <Suspense
       fallback={
         <section
-          className="space-y-6 p-4"
+          className="min-h-svh space-y-6 p-4"
           aria-busy="true"
           data-testid="ticket-checkout-loading"
         >
