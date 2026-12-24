@@ -67,27 +67,55 @@ def _single_row(response: Any) -> dict[str, Any] | None:
     return None
 
 
+def _rows(response: Any) -> list[dict[str, Any]]:
+    data = getattr(response, "data", None)
+    if isinstance(data, list):
+        return [row for row in data if isinstance(row, dict)]
+    if isinstance(data, dict):
+        return [data]
+    return []
+
+
 def _load_vendor_for_owner(
     service_client: _ServiceRoleClient,
     owner_user_id: str,
+    order_vendor_id: str | None = None,
 ) -> dict[str, Any]:
-    response = (
-        scope_owner_vendor_query(
-            service_client.client.table("vendors")
-            .select("id, owner_user_id")
-            .eq("owner_user_id", owner_user_id)
-        )
-        .maybe_single()
-        .execute()
-    )
-    row = _single_row(response)
-    if row is None:
+    """Return the owner's shop that is acting on a cash collection.
+
+    An owner of several shops that sends no ``X-Vendor-Branch`` header matches more than
+    one ``vendors`` row, so ``maybe_single()`` raised a postgrest 406 and the request
+    ended as a 500 (#1959, same as #1818). Read the rows instead and, when the order's
+    shop is one of them, act as that shop. Without a matching shop the caller gets a
+    clear 400, or a 403 from ``_assert_vendor_owns_order`` when the order is not theirs.
+    The ownership check on the order is unchanged.
+    """
+    response = scope_owner_vendor_query(
+        service_client.client.table("vendors")
+        .select("id, owner_user_id")
+        .eq("owner_user_id", owner_user_id)
+    ).execute()
+    rows = _rows(response)
+    if not rows:
         raise AppError(
             code="forbidden",
             message="Authenticated user does not own a vendor profile",
             http_status=403,
         )
-    return row
+    if len(rows) == 1:
+        return rows[0]
+    if order_vendor_id is not None:
+        for row in rows:
+            if str(row.get("id")) == order_vendor_id:
+                return row
+        # None of the owner's shops matches: _assert_vendor_owns_order answers 403.
+        return rows[0]
+    raise AppError(
+        code="validation_error",
+        message="Choose which shop you are acting for",
+        http_status=400,
+        details={"message_key": "vendor.errors.branch_required"},
+    )
 
 
 def _load_order_vendor_id(service_client: _ServiceRoleClient, order_id: str) -> str:
@@ -139,8 +167,8 @@ def vendor_confirm_cod_collection(
     user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> CodCollectionResponse:
-    vendor = _load_vendor_for_owner(service_client, user.id)
     order_vendor_id = _load_order_vendor_id(service_client, order_id)
+    vendor = _load_vendor_for_owner(service_client, user.id, order_vendor_id=order_vendor_id)
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_vendor_id=order_vendor_id)
 
     try:
@@ -179,8 +207,8 @@ def vendor_refuse_cod_collection(
     user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> CodRefusalResponse:
-    vendor = _load_vendor_for_owner(service_client, user.id)
     order_vendor_id = _load_order_vendor_id(service_client, order_id)
+    vendor = _load_vendor_for_owner(service_client, user.id, order_vendor_id=order_vendor_id)
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_vendor_id=order_vendor_id)
 
     try:
