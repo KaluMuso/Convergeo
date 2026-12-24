@@ -404,8 +404,28 @@ def test_get_client_ip_ignores_forged_leftmost_forwarded_for() -> None:
     assert get_client_ip(_ip_request({"x-forwarded-for": "6.6.6.6, 41.77.1.9"})) == "41.77.1.9"
 
 
-def test_get_client_ip_uses_cf_connecting_ip_only_behind_cloudflare() -> None:
+@pytest.mark.parametrize("setting", [None, "", "false", "1"])
+def test_forged_cf_connecting_ip_does_not_change_the_limit_address(
+    monkeypatch: pytest.MonkeyPatch, setting: str | None
+) -> None:
+    from app.core.ratelimit import auth_ip_key_func, get_client_ip
+
+    if setting is None:
+        monkeypatch.delenv("TRUST_CF_CONNECTING_IP", raising=False)
+    else:
+        monkeypatch.setenv("TRUST_CF_CONNECTING_IP", setting)
+    for peer in ("172.67.202.127", "41.77.1.9"):
+        forged = _ip_request({"x-forwarded-for": peer, "cf-connecting-ip": "1.2.3.4"})
+        assert get_client_ip(forged) == peer
+        assert auth_ip_key_func(forged) == f"auth_ip:{peer}"
+
+
+def test_get_client_ip_uses_cf_connecting_ip_only_behind_cloudflare(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from app.core.ratelimit import get_client_ip
+
+    monkeypatch.setenv("TRUST_CF_CONNECTING_IP", "true")
 
     behind_cf = _ip_request({"x-forwarded-for": "172.67.202.127", "cf-connecting-ip": "41.77.1.9"})
     assert get_client_ip(behind_cf) == "41.77.1.9"

@@ -155,8 +155,8 @@ def compute_resend_cooldown_seconds(attempt: int, config: RateLimitConfig) -> in
 def get_client_ip(request: Request) -> str:
     """Client IP for rate limiting, safe against forged ``X-Forwarded-For``.
 
-    Delegates to :func:`trusted_client_key`: the rightmost forwarded hop, or the
-    ``CF-Connecting-IP`` value when that hop is a Cloudflare edge address.
+    Delegates to :func:`trusted_client_key`: the rightmost forwarded hop.
+    ``CF-Connecting-IP`` counts only when ``TRUST_CF_CONNECTING_IP`` is on.
     """
     return trusted_client_key(request)
 

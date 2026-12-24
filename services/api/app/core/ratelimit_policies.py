@@ -715,8 +715,7 @@ async def _rate_limit_actor_key(request: Request) -> str:
     """Counter actor: user id, else verified guest-cart id, else trusted client IP.
 
     The IP comes from :func:`trusted_client_key` (rightmost ``X-Forwarded-For``
-    hop / Cloudflare-asserted ``CF-Connecting-IP``), never the client-forgeable
-    leftmost hop.
+    hop by default), never the client-supplied leftmost hop.
     """
     authorization = request.headers.get("Authorization")
     if authorization and authorization.startswith("Bearer "):

@@ -1,24 +1,24 @@
 """Trusted client key for the analytics rate limiter (plan §R-C).
 
-Production chain: browser → (Vercel rewrite) → Cloudflare → Caddy → uvicorn.
+Production chain: browser → Caddy → uvicorn. The API is reached directly.
 
-* Caddy (no ``trusted_proxies``) does not let a client control the LAST hop of
-  ``X-Forwarded-For``: whether it replaces or appends, the rightmost entry is the TCP
-  peer Caddy actually saw. We therefore read the **rightmost** hop, never the leftmost
-  (which the legacy ``core.ratelimit.get_client_ip`` uses and a client can forge).
-* When that hop is a published Cloudflare edge range, Cloudflare asserted
-  ``CF-Connecting-IP`` and we use it. Otherwise ``CF-Connecting-IP`` is ignored —
-  anybody can send that header to a non-Cloudflare hop.
+* Caddy lets no client control the LAST hop of ``X-Forwarded-For``: whether it
+  replaces or appends, the rightmost entry is the TCP peer Caddy actually saw. We
+  therefore read the **rightmost** hop, never the leftmost.
+* ``CF-Connecting-IP`` is ignored unless ``TRUST_CF_CONNECTING_IP=true`` (default
+  off). Turn it on only when the API sits behind Cloudflare's proxy with the origin
+  restricted to it, and add ``trusted_proxies`` to the Caddyfile in the same change.
+  Even then it is used only when the rightmost hop is a published Cloudflare range
+  (refresh the list from https://www.cloudflare.com/ips/).
 
-Residual risk: a caller who reaches the origin directly (bypassing Caddy) can forge
-headers, but only to pick their own bucket, still bounded by the global bucket. Origin
-lock to Cloudflare (OD-3) removes it. The Cloudflare list must be refreshed from
-https://www.cloudflare.com/ips/ when Cloudflare publishes changes.
+Residual risk: a caller who reaches uvicorn without going through Caddy can forge
+``X-Forwarded-For``; the container ports are bound to loopback for that reason.
 """
 
 from __future__ import annotations
 
 import ipaddress
+import os
 from functools import lru_cache
 from typing import Final
 
@@ -69,6 +69,10 @@ def is_cloudflare_ip(value: str) -> bool:
     return ip is not None and any(ip in network for network in _NETWORKS)
 
 
+def _trust_cf_connecting_ip() -> bool:
+    return os.getenv("TRUST_CF_CONNECTING_IP", "").strip().lower() == "true"
+
+
 def trusted_client_key(request: Request) -> str:
     """Best trustworthy client identifier for rate limiting (an IP string or 'unknown')."""
     forwarded = request.headers.get("x-forwarded-for", "")
@@ -76,7 +80,7 @@ def trusted_client_key(request: Request) -> str:
     last_hop = hops[-1] if hops else None
     if last_hop is None and request.client is not None:
         last_hop = request.client.host
-    if last_hop and is_cloudflare_ip(last_hop):
+    if last_hop and _trust_cf_connecting_ip() and is_cloudflare_ip(last_hop):
         cf_ip = _parse_ip(request.headers.get("cf-connecting-ip"))
         if cf_ip is not None:
             return str(cf_ip)
