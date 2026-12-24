@@ -43,6 +43,9 @@ describe("SoldByVendorLabel", () => {
     expect(link).toHaveAttribute("href", "/en/v/alpha-electronics");
     // A box (inline-flex) or its own truncate is cut whole to "..." in a narrow card.
     expect(link.className).not.toMatch(/inline-flex|truncate/);
+    // Padding keeps the tap area as tall as before when the name fits on one line.
+    expect(link.className).toMatch(/\bpt-1\.5\b/);
+    expect(link.className).toMatch(/\bpb-2\.5\b/);
   });
 
   it("default variant keeps the 24px tall link", () => {

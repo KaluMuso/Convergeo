@@ -226,7 +226,9 @@ export function ProductCard({
             />
           ) : null}
           <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-0.5 self-end">
-            <div className="v-card__vendor m-0 line-clamp-2 min-w-0 break-words">{vendorLabel}</div>
+            <div className="v-card__vendor m-0 line-clamp-2 min-h-6 min-w-0 break-words">
+              {vendorLabel}
+            </div>
             {meta ? <div className="text-xs text-text-2">{meta}</div> : null}
           </div>
           {onQuickAdd ? (

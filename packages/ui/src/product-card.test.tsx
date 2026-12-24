@@ -98,6 +98,8 @@ describe("ProductCard", () => {
     const line = screen.getByText("Sold by A Very Long Shop Name Limited");
     expect(line.className).toMatch(/line-clamp-2/);
     expect(line.className).not.toMatch(/\btruncate\b/);
+    // A one-line seller link keeps its 24px tall row.
+    expect(line.className).toMatch(/min-h-6/);
   });
 
   it("renders an empty media stage when no image is provided", () => {
