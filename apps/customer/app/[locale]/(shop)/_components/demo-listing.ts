@@ -4,9 +4,7 @@
  * SAMPLE badges are hidden in production hosts unless explicitly re-enabled.
  */
 
-export function isDemoListingPublicId(
-  publicId: string | null | undefined,
-): boolean {
+export function isDemoListingPublicId(publicId: string | null | undefined): boolean {
   if (!publicId) {
     return false;
   }
@@ -16,11 +14,7 @@ export function isDemoListingPublicId(
     return false;
   }
 
-  return (
-    normalized === "demo" ||
-    normalized.startsWith("demo/") ||
-    normalized.includes("/demo/")
-  );
+  return normalized === "demo" || normalized.startsWith("demo/") || normalized.includes("/demo/");
 }
 
 /**
@@ -31,7 +25,14 @@ export function isDemoListingPublicId(
  * - Shown in development/test, or when the public flag is `"1"` / `"true"`.
  */
 export function shouldShowSampleListingBadge(
-  env: NodeJS.ProcessEnv = process.env,
+  // Literal reads, not `process.env` as a whole: Next only replaces literal
+  // `process.env.NAME` in the browser bundle. Passing the whole object read
+  // NODE_ENV as undefined there, so the badge showed on the client but not in
+  // the server HTML (a hydration mismatch, React #418).
+  env: Partial<Pick<NodeJS.ProcessEnv, "NODE_ENV" | "NEXT_PUBLIC_SHOW_SAMPLE_LISTINGS">> = {
+    NODE_ENV: process.env.NODE_ENV,
+    NEXT_PUBLIC_SHOW_SAMPLE_LISTINGS: process.env.NEXT_PUBLIC_SHOW_SAMPLE_LISTINGS,
+  },
 ): boolean {
   const flag = env.NEXT_PUBLIC_SHOW_SAMPLE_LISTINGS?.trim().toLowerCase();
   if (flag === "0" || flag === "false") {
