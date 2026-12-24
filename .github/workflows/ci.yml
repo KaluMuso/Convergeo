@@ -1876,6 +1876,47 @@ jobs:
           path: services/api/staging-cleanup-regression.xml
           if-no-files-found: error
 
+      - name: Cash-order call alert DB regression (admins who can confirm, no phone)
+        # Which admins get the "cash order needs a call" email is decided by SQL inside the
+        # order transaction, so only a migrated database proves it. The `python` shards have no
+        # Postgres and this file skips there.
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+            -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
+          # test_order_creation.py's `db` fixture (reused here) uses an ORDER_TEST_DB_URL
+          # database as-is, so migrate it first; without it the tests skip.
+          uv run python -c "import os; from tests.rls.conftest import PgConn, apply_migrations; apply_migrations(PgConn(os.environ['SUPABASE_DB_URL']))"
+          ORDER_TEST_DB_URL="$SUPABASE_DB_URL" uv run pytest tests/test_cod_call_alert_db.py -q \
+            --junit-xml=cod-call-alert-pg.xml
+
+      - name: Prove the cash-order call alert DB regression ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          required = {
+              "test_cash_delivery_order_alerts_each_admin_who_can_confirm_and_nobody_else",
+              "test_the_alert_renders_with_the_order_and_amount_and_no_leftover_braces",
+              "test_no_alert_for_pickup_or_online_paid_orders",
+              "test_running_the_alert_again_adds_nothing",
+          }
+          try:
+              cases = list(ET.parse("cod-call-alert-pg.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          passed = {
+              case.get("name")
+              for case in cases
+              if all(case.find(kind) is None for kind in ("skipped", "failure", "error"))
+          }
+          missing = required - passed
+          if missing:
+              sys.exit(f"FAIL: did not pass (missing/skipped/failed): {sorted(missing)}")
+          print(f"OK: {len(required)} call-alert DB cases passed (0 skipped).")
+          PY
+
       - name: Vendor commission override triggers (real Postgres)
         # The founding-vendor override is enforced by DB triggers (activation on first live
         # listing, overlap/pending guards, cap under advisory lock, immutability). The python

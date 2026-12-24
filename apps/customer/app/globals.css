@@ -4,11 +4,12 @@
 /* packages/ui is not in Tailwind's auto source scan (see theme.css). Scan the
    shared components whose utilities the customer app otherwise loses: the
    account AppHeader gutters, the hero arrows, the Select chevron and the
-   ProductCard body padding. */
+   ProductCard body padding, and the Tabs underline. */
 @source "../../../packages/ui/src/app-header.tsx";
 @source "../../../packages/ui/src/merch/hero-carousel.tsx";
 @source "../../../packages/ui/src/select.tsx";
 @source "../../../packages/ui/src/switch.tsx";
+@source "../../../packages/ui/src/tabs.tsx";
 @source "../../../packages/ui/src/product-card.tsx";
 
 /* Clip sideways overflow without making html/body a scroll container. `overflow-x: hidden` on
