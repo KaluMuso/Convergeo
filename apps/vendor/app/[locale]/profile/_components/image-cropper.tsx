@@ -55,7 +55,7 @@ export function ImageCropper(props: ImageCropperProps) {
       closeOnScrimClick={false}
       title={t(`profile.crop.${props.kind}Title`)}
       data-testid="image-cropper"
-      panelStyle={{ width: "min(32rem, 100%)", maxHeight: "92vh", overflowY: "auto" }}
+      panelStyle={{ width: "min(32rem, 100%)", maxHeight: "92dvh", overflowY: "auto" }}
     >
       <CropperBody {...props} />
     </Modal>
@@ -89,6 +89,8 @@ function CropperBody({
   const aspect = kind === "cover" ? 21 / 9 : wideLogo ? 7 / 4 : 1;
   const frameHeight = frameWidth / aspect;
   const letterbox = kind === "logo";
+  // A JPEG has no transparency: fill the letterbox bars white so the saved logo has no see-through bars.
+  const opaqueLogo = kind === "logo" && file.type === "image/jpeg";
   const output = kind === "cover" ? OUTPUT.cover : wideLogo ? OUTPUT.logoWide : OUTPUT.logo;
 
   useEffect(() => {
@@ -104,6 +106,10 @@ function CropperBody({
     const img = new Image();
     img.onload = () => {
       if (!active) return;
+      if (!img.naturalWidth || !img.naturalHeight) {
+        setLoadError(true);
+        return;
+      }
       const longest = Math.max(img.naturalWidth, img.naturalHeight);
       let canvas: CanvasImageSource = img;
       let width = img.naturalWidth;
@@ -197,7 +203,10 @@ function CropperBody({
         const pw = kind === "cover" ? 280 : wideLogo ? 168 : 96;
         phone.width = pw;
         phone.height = Math.round(pw / aspect);
-        renderCrop(phone, source.canvas, geometry, frame, { round: kind === "logo" && !wideLogo });
+        renderCrop(phone, source.canvas, geometry, frame, {
+          round: kind === "logo" && !wideLogo,
+          background: opaqueLogo ? "#ffffff" : undefined,
+        });
       }
       const desktop = desktopRef.current;
       if (desktop && kind === "cover") {
@@ -223,10 +232,15 @@ function CropperBody({
       }
     });
     return () => cancelAnimationFrame(id);
-  }, [source, geometry, frameWidth, frameHeight, kind, aspect, wideLogo]);
+  }, [source, geometry, frameWidth, frameHeight, kind, aspect, wideLogo, opaqueLogo]);
 
   const update = useCallback(
-    (next: Partial<CropState>) => setState((prev) => clamped({ ...prev, ...next })),
+    (next: Partial<CropState>) =>
+      setState((prev) => {
+        // Zooming keeps the point under the centre in place: scale the pan with the zoom.
+        const k = next.zoom !== undefined ? Math.max(1, next.zoom) / Math.max(1, prev.zoom) : 1;
+        return clamped({ ...prev, x: prev.x * k, y: prev.y * k, ...next });
+      }),
     [clamped],
   );
 
@@ -241,7 +255,7 @@ function CropperBody({
       source.canvas,
       geometry,
       { width: frameWidth, height: frameHeight },
-      { background: output.mime === "image/jpeg" ? "#ffffff" : undefined },
+      { background: output.mime === "image/jpeg" || opaqueLogo ? "#ffffff" : undefined },
     );
     canvas.toBlob(
       (blob) => {
@@ -256,7 +270,7 @@ function CropperBody({
       output.mime,
       0.88,
     );
-  }, [source, geometry, output, kind, frameWidth, frameHeight, onConfirm, busy]);
+  }, [source, geometry, output, opaqueLogo, kind, frameWidth, frameHeight, onConfirm, busy]);
 
   const caption =
     kind === "logo" ? shopName || t("profile.crop.previewLogo") : t("profile.crop.previewPhone");
@@ -283,7 +297,7 @@ function CropperBody({
         className={`relative mx-auto w-full touch-none select-none overflow-hidden rounded-xl border border-border bg-bg-2 focus-visible:outline-none focus-visible:shadow-focusRing ${kind === "logo" && !wideLogo ? "max-w-[280px]" : ""}`}
         style={{ height: frameHeight }}
         onPointerDown={(event) => {
-          if (dragRef.current) return;
+          if (dragRef.current || busy) return;
           event.currentTarget.setPointerCapture?.(event.pointerId);
           dragRef.current = {
             id: event.pointerId,
@@ -305,10 +319,10 @@ function CropperBody({
           if (dragRef.current?.id === event.pointerId) dragRef.current = null;
         }}
         onKeyDown={(event) => {
-          if (event.key === "ArrowLeft") update({ x: state.x + NUDGE });
-          else if (event.key === "ArrowRight") update({ x: state.x - NUDGE });
-          else if (event.key === "ArrowUp") update({ y: state.y + NUDGE });
-          else if (event.key === "ArrowDown") update({ y: state.y - NUDGE });
+          if (event.key === "ArrowLeft") update({ x: state.x - NUDGE });
+          else if (event.key === "ArrowRight") update({ x: state.x + NUDGE });
+          else if (event.key === "ArrowUp") update({ y: state.y - NUDGE });
+          else if (event.key === "ArrowDown") update({ y: state.y + NUDGE });
           else if (event.key === "+" || event.key === "=")
             update({ zoom: Math.min(MAX_ZOOM, state.zoom + 0.1) });
           else if (event.key === "-") update({ zoom: Math.max(1, state.zoom - 0.1) });

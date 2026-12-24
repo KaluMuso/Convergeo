@@ -156,7 +156,7 @@ describe("ImageCropper", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("We could not open that picture");
   });
 
-  it("moves with the arrow keys once zoomed, and stays covering the frame", async () => {
+  it("moves the picture the way the arrow points once zoomed, and stays covering the frame", async () => {
     renderCropper("cover");
     await loaded();
     const image = () => screen.getByTestId("crop-image") as HTMLImageElement;
@@ -165,7 +165,7 @@ describe("ImageCropper", () => {
     const frame = screen.getByTestId("crop-frame");
     frame.focus();
     fireEvent.keyDown(frame, { key: "ArrowRight" });
-    expect(parseFloat(image().style.left)).toBeLessThan(startLeft);
+    expect(parseFloat(image().style.left)).toBeGreaterThan(startLeft);
     for (let i = 0; i < 200; i += 1) fireEvent.keyDown(frame, { key: "ArrowRight" });
     const left = parseFloat(image().style.left);
     const width = parseFloat(image().style.width);
