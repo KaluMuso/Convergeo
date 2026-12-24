@@ -175,6 +175,15 @@ describe("PhoneForm", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent("60");
   });
 
+  it("sign-in (login mode) never asks Auth to create an account", async () => {
+    const user = userEvent.setup();
+    render(<PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" mode="login" />);
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(signInWithOtp).toHaveBeenCalled());
+    expect(signInWithOtp.mock.calls[0]![0]).toMatchObject({ options: { shouldCreateUser: false } });
+  });
+
   it("shows its own code-limit text when the code limit answers 429", async () => {
     const user = userEvent.setup();
     signInWithOtp.mockResolvedValueOnce({ error: { status: 429 } });
@@ -596,6 +605,7 @@ describe("OtpForm resend code limit", () => {
     signInWithOtp
       .mockResolvedValueOnce({ error: { status: 429 } })
       .mockResolvedValueOnce({ error: null });
+    // (resend never creates an account; asserted below)
     render(
       <OtpForm
         locale="en"
@@ -619,6 +629,9 @@ describe("OtpForm resend code limit", () => {
     await waitFor(() => {
       expect(screen.queryByText("Too many codes. Wait 10 minutes.")).not.toBeInTheDocument();
     });
+    for (const call of signInWithOtp.mock.calls) {
+      expect(call[0]).toEqual({ phone: "+260971234567", options: { shouldCreateUser: false } });
+    }
   });
 });
 

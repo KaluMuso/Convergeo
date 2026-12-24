@@ -158,8 +158,19 @@ export function OtpForm({
 
   const handleResend = async () => {
     setErrorMessage(null);
-    const supabase = await getBrowserClient();
-    const { error } = await supabase.auth.signInWithOtp({ phone });
+    let supabase: Awaited<ReturnType<typeof getBrowserClient>>;
+    try {
+      supabase = await getBrowserClient();
+    } catch (loadError) {
+      setErrorMessage(labels.sendFailed);
+      throw loadError;
+    }
+    const { error } = await supabase.auth.signInWithOtp({
+      phone,
+      // A resend never creates an account: the first send already did for sign-up, and a
+      // sign-in code (customer or vendor) must not open a new account by a side door.
+      options: { shouldCreateUser: false },
+    });
 
     if (error) {
       // A resend 429 is the code limit (3 per 10 minutes) with no retry-after; do not invent a wait.
