@@ -35,7 +35,7 @@
         "method": "GET",
         "url": "https://www.vergeo5.com/en/health",
         "options": {
-          "timeout": 8000,
+          "timeout": 6000,
           "response": {
             "response": {
               "fullResponse": true,
@@ -57,7 +57,7 @@
         "method": "GET",
         "url": "https://vendor.vergeo5.com/en/health",
         "options": {
-          "timeout": 8000,
+          "timeout": 6000,
           "response": {
             "response": {
               "fullResponse": true,
@@ -79,7 +79,7 @@
         "method": "GET",
         "url": "https://admin.vergeo5.com/en/health",
         "options": {
-          "timeout": 8000,
+          "timeout": 6000,
           "response": {
             "response": {
               "fullResponse": true,
@@ -106,7 +106,7 @@
         "method": "GET",
         "url": "https://api.vergeo5.com/healthz",
         "options": {
-          "timeout": 8000,
+          "timeout": 6000,
           "response": {
             "response": {
               "fullResponse": true,
@@ -128,7 +128,7 @@
         "method": "GET",
         "url": "https://api.vergeo5.com/readyz",
         "options": {
-          "timeout": 8000,
+          "timeout": 6000,
           "response": {
             "response": {
               "fullResponse": true,
@@ -149,7 +149,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const MIN = 60 * 1000;\nconst now = Date.now();\nconst sd = $getWorkflowStaticData('global');\nconst alerts = [];\nfunction emit(sev, category, key, summary, kind) {\n  alerts.push({ json: { severity: sev, category: category, key: key, kind: kind, summary: summary, at: new Date(now).toISOString() } });\n}\n\nsd.up = sd.up || {};\nconst FAILS_TO_ALERT = 3;\nfunction bodyText(r) { const b = r.body; return typeof b === 'string' ? b : JSON.stringify(b || ''); }\nfunction hdr(r, name) { const h = r.headers || {}; const v = h[name] || h[name.toLowerCase()]; return String(v || ''); }\n// Vercel browser check shown to robots: the site is reachable, so it is not down.\nfunction vercelChallenge(r) { return /challenge/i.test(hdr(r, 'x-vercel-mitigated')) || ((r.statusCode === 403 || r.statusCode === 429) && /Vercel Security Checkpoint/i.test(bodyText(r))); }\n// Admin sits behind Cloudflare Access: a redirect to cloudflareaccess.com (or the Access 401/403) means up.\nfunction accessGate(r) {\n  const loc = hdr(r, 'location');\n  if ([301, 302, 303, 307, 308].indexOf(r.statusCode) >= 0) return /cloudflareaccess\\.com|\\/cdn-cgi\\/access\\//i.test(loc);\n  return r.statusCode === 200 && /cloudflareaccess\\.com/i.test(bodyText(r));\n}\nconst targets = [\n  { key: 'shop', name: 'Shop (www.vergeo5.com/en/health)', node: 'Check Shop', ok: function (r) { return r.statusCode === 200 && /ok/i.test(bodyText(r)); } },\n  { key: 'vendor', name: 'Vendor site (vendor.vergeo5.com/en/health)', node: 'Check Vendor', ok: function (r) { return (r.statusCode === 200 && /ok/i.test(bodyText(r))) || vercelChallenge(r); } },\n  { key: 'admin', name: 'Admin site (admin.vergeo5.com, Cloudflare sign-in)', node: 'Check Admin', ok: accessGate },\n  { key: 'api_health', name: 'API /healthz', node: 'Check API health', ok: function (r) { return r.statusCode === 200 && /ok/i.test(bodyText(r)); } },\n  { key: 'api_ready', name: 'API /readyz', node: 'Check API ready', ok: function (r) { return r.statusCode === 200 && /\"status\"\\s*:\\s*\"ok\"/.test(bodyText(r)); } },\n];\nfor (const t of targets) {\n  const r = ($(t.node).first() || { json: {} }).json || {};\n  const up = !r.error && t.ok(r);\n  const st = sd.up[t.key] || { fails: 0, open: false, notified: 0 };\n  if (up) {\n    if (st.open) emit('P0', 'uptime', t.key, t.name + ' is back up.', 'recover');\n    sd.up[t.key] = { fails: 0, open: false, notified: 0 };\n    continue;\n  }\n  st.fails += 1;\n  const why = r.error ? 'no response (' + String((r.error && r.error.code) || 'error').slice(0, 20) + ')' : 'HTTP ' + (r.statusCode || '?');\n  if (st.fails >= FAILS_TO_ALERT && !st.open) {\n    st.open = true; st.notified = now;\n    emit('P0', 'uptime', t.key, t.name + ' failed ' + FAILS_TO_ALERT + ' checks in a row: ' + why + '.', 'open');\n  }\n  sd.up[t.key] = st;\n}\nreturn alerts;\n"
+        "jsCode": "const now = Date.now();\nconst sd = $getWorkflowStaticData('global');\nconst alerts = [];\nfunction emit(sev, category, key, summary, kind) {\n  alerts.push({ json: { severity: sev, category: category, key: key, kind: kind, summary: summary, at: new Date(now).toISOString() } });\n}\n\nsd.up = sd.up || {};\nconst FAILS_TO_ALERT = 3;\n// With fullResponse and text format n8n puts the body in json.data; json.body is accepted too.\nfunction bodyText(r) { const b = r.data !== undefined ? r.data : r.body; return typeof b === 'string' ? b : JSON.stringify(b || ''); }\nconst STATUS_OK = /\"status\"\\s*:\\s*\"ok\"/;\nfunction hdr(r, name) { const h = r.headers || {}; const v = h[name] || h[name.toLowerCase()]; return String(v || ''); }\n// Vercel browser check shown to robots: the site is reachable, so it is not down.\nfunction vercelChallenge(r) { return (r.statusCode === 403 || r.statusCode === 429) && (/challenge/i.test(hdr(r, 'x-vercel-mitigated')) || /Vercel Security Checkpoint/i.test(bodyText(r))); }\n// Admin sits behind Cloudflare Access: only a redirect to a cloudflareaccess.com host counts as up.\nfunction accessGate(r) {\n  return [301, 302, 303, 307, 308].indexOf(r.statusCode) >= 0 && /^https:\\/\\/[a-z0-9-]+\\.cloudflareaccess\\.com\\//i.test(hdr(r, 'location'));\n}\nconst targets = [\n  { key: 'shop', name: 'Shop (www.vergeo5.com/en/health)', node: 'Check Shop', ok: function (r) { return r.statusCode === 200 && STATUS_OK.test(bodyText(r)); } },\n  { key: 'vendor', name: 'Vendor site (vendor.vergeo5.com/en/health)', node: 'Check Vendor', ok: function (r) { return (r.statusCode === 200 && STATUS_OK.test(bodyText(r))) || vercelChallenge(r); } },\n  { key: 'admin', name: 'Admin site (admin.vergeo5.com, Cloudflare sign-in)', node: 'Check Admin', ok: accessGate },\n  { key: 'api_health', name: 'API /healthz', node: 'Check API health', ok: function (r) { return r.statusCode === 200 && STATUS_OK.test(bodyText(r)); } },\n  { key: 'api_ready', name: 'API /readyz', node: 'Check API ready', ok: function (r) { return r.statusCode === 200 && STATUS_OK.test(bodyText(r)); } },\n];\nfor (const t of targets) {\n  const r = ($(t.node).first() || { json: {} }).json || {};\n  const up = !r.error && t.ok(r);\n  const st = sd.up[t.key] || { fails: 0, open: false };\n  if (up) {\n    if (st.open) emit('P0', 'uptime', t.key, t.name + ' is back up.', 'recover');\n    sd.up[t.key] = { fails: 0, open: false };\n    continue;\n  }\n  st.fails += 1;\n  const why = r.error ? 'no response (' + String((r.error && r.error.code) || 'error').slice(0, 20) + ')' : 'HTTP ' + (r.statusCode || '?');\n  if (st.fails >= FAILS_TO_ALERT && !st.open) {\n    st.open = true;\n    emit('P0', 'uptime', t.key, t.name + ' failed ' + FAILS_TO_ALERT + ' checks in a row: ' + why + '.', 'open');\n  }\n  sd.up[t.key] = st;\n}\nreturn alerts;\n"
       },
       "id": "evaluate",
       "name": "Evaluate",
@@ -185,6 +185,18 @@
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000
+    },
+    {
+      "id": "confirm-email",
+      "name": "Confirm email sent",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1320, 500],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// If Resend did not accept the email, undo the saved state so the next minute tries again (still one email per outage).\nconst sd = $getWorkflowStaticData('global');\nsd.up = sd.up || {};\nconst sent = $('Evaluate').all();\nconst out = $input.all();\nconst failed = [];\nfor (let i = 0; i < sent.length; i++) {\n  const a = sent[i].json; const res = (out[i] || { json: {} }).json || {};\n  if (res.id && !res.error) continue;\n  const st = sd.up[a.key] || { fails: 0, open: false };\n  if (a.kind === 'open') { st.open = false; } else if (a.kind === 'recover') { st.open = true; }\n  sd.up[a.key] = st;\n  failed.push({ json: { key: a.key, kind: a.kind, note: 'email not accepted, will retry next check' } });\n}\nreturn failed;\n"
+      }
     },
     {
       "parameters": {
@@ -367,6 +379,17 @@
           }
         ]
       ]
+    },
+    "Email Both Operators": {
+      "main": [
+        [
+          {
+            "node": "Confirm email sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -376,7 +399,7 @@
     "saveDataErrorExecution": "all",
     "saveDataSuccessExecution": "all"
   },
-  "versionId": "ops-uptime-checks-2",
+  "versionId": "ops-uptime-checks-3",
   "meta": {
     "templateCredsSetupCompleted": false
   },

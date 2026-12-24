@@ -42,7 +42,9 @@ The in-stock listings number (`in_stock_listings`) is also in the `ops-money` re
   with an email to King; monitor table in `infra/uptimerobot.md`. King creates that account, nothing is created for him.
 - Expected answers the check treats as UP: admin answers 302 to `*.cloudflareaccess.com` (redirect is not followed);
   vendor may answer with the Vercel browser check (`x-vercel-mitigated: challenge` or "Vercel Security Checkpoint").
-  A plain 403, 404, 5xx or timeout on either is DOWN.
+  A plain 403, 404, 5xx or timeout on either is DOWN. Only a redirect to `https://<name>.cloudflareaccess.com/` counts for admin.
+  "Up" for admin and for the vendor browser check only proves that Cloudflare Access / Vercel answer, not that the app behind them works.
+- If Resend refuses the alert email, the workflow retries it on the next minute (still one email per outage). Slow runs can overlap the next minute; at worst that gives one duplicate email.
 - n8n static data (counters, open incidents) survives restarts but not a workflow re-import: re-importing
   resets "open" state, so a still-failing check will alert again.
 - Supabase CPU/connections depend on the Supabase Metrics API (beta) and the metric names
@@ -107,7 +109,7 @@ Deactivate the workflow. Remove `/etc/cron.d/vergeo5-ops-metrics` to stop the ho
 2. n8n: Workflows, Import from file, `infra/n8n/ops-uptime-checks.json`. It imports inactive.
 3. Open node "Email Both Operators", pick the credential `Resend (ops alerts)` (the same Header Auth the router email uses).
 4. Check n8n env `OPS_ALERT_EMAIL_TO` is set (comma separated).
-5. Dry run: in the editor click "Execute workflow". Every check node should show a status 200, or 302 for Admin. No email arrives.
+5. Dry run: in the editor click "Execute workflow", then open node "Evaluate". It must return nothing (no alert items). Every check node should show status 200, or 302 for Admin; the text body is in `data`. A manual run does not keep the failure count between runs.
 6. Optional alert test: set "Check Shop" URL to `https://www.vergeo5.com/does-not-exist`, switch the workflow active for four minutes. Expect one `[Convergeo Alert P0] uptime - shop` email, then put the URL back and expect one RECOVERED email. Deactivate when done.
 7. Switch it active. It checks every minute and keeps its state across restarts.
 8. Before a planned API restart longer than 3 minutes, expect an alert; the router's mute table does not apply to this workflow.

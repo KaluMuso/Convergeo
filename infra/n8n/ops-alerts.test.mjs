@@ -56,9 +56,10 @@ test('SMS nodes ship disabled while no SMS provider is live', () => {
 // ---- uptime ----
 const ACCESS = { statusCode: 302, headers: { location: 'https://vergeo.cloudflareaccess.com/cdn-cgi/access/login/admin.vergeo5.com' }, body: '' };
 const up = (shop = 200, api = 200, ready = 200) => ({
-  'Check Shop': { statusCode: shop, body: 'ok' }, 'Check Vendor': { statusCode: 200, body: '{"status":"ok"}' }, 'Check Admin': ACCESS,
-  'Check API health': { statusCode: api, body: 'ok' },
-  'Check API ready': { statusCode: ready, body: '{"status":"ok","search_rpc":"ok"}' },
+  // n8n puts the text body in `data` (fullResponse + text format), not `body`.
+  'Check Shop': { statusCode: shop, data: '{"status":"ok","app":"customer"}' }, 'Check Vendor': { statusCode: 200, data: '{"status":"ok"}' }, 'Check Admin': ACCESS,
+  'Check API health': { statusCode: api, data: '{"status":"ok"}' },
+  'Check API ready': { statusCode: ready, data: '{"status":"ok","search_rpc":"ok"}' },
 });
 const UT = 'ops-uptime-checks.json';
 test('uptime: two failures do not alert, the third pages P0 once, no reminders, one recovery email', () => {
@@ -81,24 +82,47 @@ test('uptime: a transient blip between good checks never alerts; network error c
   assert.equal(a.length, 1); assert.equal(a[0].key, 'api_ready');
 });
 test('uptime: readyz must say status ok, a 200 with degraded body is down', () => {
-  const sd = {}; const b = { ...up(), 'Check API ready': { statusCode: 200, body: '{"status":"degraded"}' } };
+  const sd = {}; const b = { ...up(), 'Check API ready': { statusCode: 200, data: '{"status":"degraded"}' } };
   run(UT, 'Evaluate', { byNode: b, sd }); run(UT, 'Evaluate', { byNode: b, sd });
   assert.equal(run(UT, 'Evaluate', { byNode: b, sd })[0].key, 'api_ready');
 });
 test('uptime: admin 302 to Cloudflare sign-in is up; a 5xx, timeout or redirect elsewhere is down', () => {
   const down = (admin) => { const sd = {}; const b = { ...up(), 'Check Admin': admin }; run(UT, 'Evaluate', { byNode: b, sd }); run(UT, 'Evaluate', { byNode: b, sd }); return run(UT, 'Evaluate', { byNode: b, sd }); };
   assert.deepEqual(down(ACCESS), []);
-  assert.equal(down({ statusCode: 502, body: 'bad gateway' })[0].key, 'admin');
+  assert.equal(down({ statusCode: 502, data: 'bad gateway' })[0].key, 'admin');
   assert.equal(down({ statusCode: 302, headers: { location: 'https://evil.example/login' }, body: '' })[0].key, 'admin');
   assert.equal(down({ error: { code: 'ETIMEDOUT' } })[0].key, 'admin');
 });
 test('uptime: vendor Vercel browser check counts as up, a plain 403/5xx or missing deployment is down', () => {
   const down = (vendor) => { const sd = {}; const b = { ...up(), 'Check Vendor': vendor }; run(UT, 'Evaluate', { byNode: b, sd }); run(UT, 'Evaluate', { byNode: b, sd }); return run(UT, 'Evaluate', { byNode: b, sd }); };
   assert.deepEqual(down({ statusCode: 429, headers: { 'x-vercel-mitigated': 'challenge' }, body: '' }), []);
-  assert.deepEqual(down({ statusCode: 403, headers: {}, body: '<title>Vercel Security Checkpoint</title>' }), []);
-  assert.equal(down({ statusCode: 403, headers: {}, body: 'forbidden' })[0].key, 'vendor');
-  assert.equal(down({ statusCode: 404, headers: { 'x-vercel-error': 'DEPLOYMENT_NOT_FOUND' }, body: 'x' })[0].key, 'vendor');
-  assert.equal(down({ statusCode: 500, body: 'x' })[0].key, 'vendor');
+  assert.deepEqual(down({ statusCode: 403, headers: {}, data: '<title>Vercel Security Checkpoint</title>' }), []);
+  assert.equal(down({ statusCode: 403, headers: {}, data: 'forbidden' })[0].key, 'vendor');
+  assert.equal(down({ statusCode: 404, headers: { 'x-vercel-error': 'DEPLOYMENT_NOT_FOUND' }, data: 'x' })[0].key, 'vendor');
+  assert.equal(down({ statusCode: 500, data: 'x' })[0].key, 'vendor');
+});
+test('uptime: lookalike Access redirects, a 200 page and a challenge header on a 503 do not count as up', () => {
+  const down = (k, r) => { const sd = {}; const b = { ...up(), [k]: r }; run(UT, 'Evaluate', { byNode: b, sd }); run(UT, 'Evaluate', { byNode: b, sd }); return run(UT, 'Evaluate', { byNode: b, sd }); };
+  for (const loc of ['https://evil.example/?u=cloudflareaccess.com', 'https://cloudflareaccess.com.evil.io/', 'https://evil.example/cdn-cgi/access/x']) {
+    assert.equal(down('Check Admin', { statusCode: 302, headers: { location: loc }, data: '' })[0].key, 'admin', loc);
+  }
+  assert.equal(down('Check Admin', { statusCode: 200, data: 'see cloudflareaccess.com' })[0].key, 'admin');
+  assert.equal(down('Check Vendor', { statusCode: 503, headers: { 'x-vercel-mitigated': 'challenge' }, data: '' })[0].key, 'vendor');
+  assert.equal(down('Check Shop', { statusCode: 200, data: '<html>broken lookup</html>' })[0].key, 'shop');
+});
+test('uptime: a failed alert email is retried next check, and a failed recovery email is retried too', () => {
+  const sd = {}; const ev = (b) => run(UT, 'Evaluate', { byNode: b, sd });
+  const confirm = (sent, out) => { const node = load(UT).nodes.find((n) => n.name === 'Confirm email sent'); const ctx = { $: () => ({ all: () => sent.map((json) => ({ json })) }), $input: { all: () => out.map((json) => ({ json })) }, $getWorkflowStaticData: () => sd };
+    return JSON.parse(JSON.stringify(new vm.Script(`(function(){${node.parameters.jsCode}})()`).runInContext(vm.createContext(ctx)))); };
+  const bad = up(503); ev(bad); ev(bad);
+  const a1 = ev(bad); assert.equal(a1.length, 1);
+  assert.equal(confirm(a1, [{ error: { message: 'x' } }]).length, 1); // Resend refused
+  const a2 = ev(bad); assert.equal(a2.length, 1); // tries again
+  assert.deepEqual(confirm(a2, [{ id: 're_1' }]), []);
+  assert.deepEqual(ev(bad), []); // once sent, once per outage
+  const r1 = ev(up()); assert.equal(r1[0].kind, 'recover');
+  confirm(r1, [{ error: {} }]);
+  assert.equal(ev(up())[0].kind, 'recover');
 });
 test('uptime: admin check does not follow redirects; every check has a short timeout', () => {
   const w = load(UT); const n = (x) => w.nodes.find((k) => k.name === x);
