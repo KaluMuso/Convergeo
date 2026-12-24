@@ -542,7 +542,10 @@ def check_order_transition(
             event=event.value,
             actor_role=actor_role.value,
         )
-    if delivery_pin_override_reason is not None and len(delivery_pin_override_reason.strip()) < 10:
+    if delivery_pin_override_reason is not None and (
+        len(delivery_pin_override_reason.strip()) < 10
+        or not _reason_is_safe(delivery_pin_override_reason)
+    ):
         # Same rule transition_order applies, checked BEFORE any caller commits a second
         # aggregate (a dispatch marked delivered, rider cash recorded).
         raise AppError(
@@ -562,6 +565,13 @@ def check_order_transition(
             actor_role=actor_role.value,
         )
     return snapshot, to_status
+
+
+def _reason_is_safe(reason: str) -> bool:
+    """No control characters (a NUL byte breaks the SQL text) and no dollar-quote marker."""
+    return "$order_authority$" not in reason and not any(
+        ord(ch) < 32 and ch not in "\n\t\r" for ch in reason
+    )
 
 
 def _delivery_pin_unverified(order_id: str) -> bool:
@@ -668,7 +678,7 @@ def transition_order(
     if delivery_pin_override_reason is not None:
         if event != OrderEvent.MARK_DELIVERED or actor_role != ActorRole.ADMIN:
             raise ValueError("a delivery PIN override is only for an admin mark_delivered")
-        if len(pin_override) < 10:
+        if len(pin_override) < 10 or not _reason_is_safe(pin_override):
             raise AppError(
                 code="validation_error",
                 message="A written reason of at least 10 characters is required",

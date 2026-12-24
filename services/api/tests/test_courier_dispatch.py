@@ -543,7 +543,12 @@ FROM public.orders WHERE id = '{order_id}';
         assert pin_exc.value.code == "delivery_pin_required"
         assert fetch_dispatch(dispatch_id).status is DispatchStatus.PICKED_UP
         # A padded short reason is refused (422) BEFORE the dispatch or cash is committed.
-        for bad in ("  short     ", " " * 12):
+        for bad in (
+            "  short     ",
+            " " * 12,
+            "reason with a NUL \x00 byte inside",
+            "reason with $order_authority$ marker",
+        ):
             with pytest.raises(AppError) as short_exc:
                 dispatch_service.transition_dispatch_admin(
                     dispatch_id=dispatch_id,
