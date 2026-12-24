@@ -41,7 +41,7 @@ def test_second_open_cod_checkout_is_refused_and_leaves_no_orders(
 ) -> None:
     release_cod_slot(db)
     ids = _load_ids()
-    price = 120_000
+    price = 20_000  # under the K500 cash cap (#1810) so the one-open rule is what refuses
     listing_id = str(uuid.uuid4())
     _insert_tracked_listing(
         db,

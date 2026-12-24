@@ -2025,6 +2025,56 @@ export type Database = {
           },
         ]
       }
+      cod_strikes: {
+        Row: {
+          created_at: string
+          created_by: string
+          customer_id: string
+          id: string
+          kind: string
+          note: string
+          order_id: string
+          phone_keys: string[]
+          reset_at: string | null
+          reset_by: string | null
+          reset_reason: string | null
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          customer_id: string
+          id?: string
+          kind: string
+          note: string
+          order_id: string
+          phone_keys?: string[]
+          reset_at?: string | null
+          reset_by?: string | null
+          reset_reason?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          customer_id?: string
+          id?: string
+          kind?: string
+          note?: string
+          order_id?: string
+          phone_keys?: string[]
+          reset_at?: string | null
+          reset_by?: string | null
+          reset_reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cod_strikes_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       commission_rates: {
         Row: {
           category_key: string
@@ -11519,6 +11569,10 @@ export type Database = {
         Returns: number
       }
       ask_resolve_tier: { Args: { p_user_id: string }; Returns: string }
+      assert_cod_cash_allowed: {
+        Args: { p_customer: string; p_group: string }
+        Returns: undefined
+      }
       block_user: {
         Args: { p_actor?: string; p_other: string }
         Returns: boolean
@@ -11615,6 +11669,14 @@ export type Database = {
         Returns: number
       }
       clip_vendor_in_pilot: { Args: { p_vendor_id: string }; Returns: boolean }
+      cod_phone_key: {
+        Args: { p_phone: string }
+        Returns: string
+      }
+      cod_strike_keys: {
+        Args: { p_customer: string; p_group: string }
+        Returns: string[]
+      }
       confirm_funded_service: {
         Args: { p_actor_id: string; p_job_id: string; p_system?: boolean }
         Returns: Json
@@ -11906,6 +11968,10 @@ export type Database = {
         }
         Returns: number
       }
+      record_cod_strike: {
+        Args: { p_actor: string; p_kind: string; p_note: string; p_order_id: string }
+        Returns: string
+      }
       record_collection_failure: {
         Args: { p_observation: Json; p_payment_id: string }
         Returns: undefined
@@ -12019,6 +12085,10 @@ export type Database = {
       reset_clip_kill_switch: {
         Args: { p_month_key: string }
         Returns: boolean
+      }
+      reset_cod_strike: {
+        Args: { p_actor: string; p_reason: string; p_strike_id: string }
+        Returns: undefined
       }
       respond_contact_request: {
         Args: { p_action: string; p_actor?: string; p_request_id: string }

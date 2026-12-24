@@ -65,6 +65,8 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/orders/{order_id}/cod/confirm-collection",
             "POST /admin/orders/{order_id}/cod/confirm-phone",
             "POST /admin/orders/{order_id}/cod/refuse-collection",
+            "POST /admin/orders/{order_id}/cod/strike",
+            "POST /admin/cod-strikes/{strike_id}/reset",
             "POST /admin/orders/{order_id}/escrow",
             "POST /admin/orders/{order_id}/intervene",
             "POST /admin/refunds/execute",

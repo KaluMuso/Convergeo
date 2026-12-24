@@ -2961,6 +2961,8 @@ EXPECTATIONS: TableExpectations = {
     "product_questions": client_invisible(),
     "product_answers": client_invisible(),
     "qa_flags": client_invisible(),
+    # Cash refusal/no-show strikes (20261224110000): service-role only.
+    "cod_strikes": client_invisible(),
     # Inbound WhatsApp messages / admin support inbox (20261222170000): service-role only.
     "whatsapp_inbound_messages": client_invisible(),
     # #766 retention: owner-only rows (`user_id = auth.uid()` USING + WITH CHECK,

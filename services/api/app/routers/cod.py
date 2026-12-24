@@ -12,6 +12,7 @@ from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.orders.cod_phone_confirm import confirm_cod_phone
+from app.services.orders.cod_strikes import StrikeKind, record_cod_strike, reset_cod_strike
 from app.services.orders.state import ActorRole, OrderTransitionError
 from app.services.payments.cod import (
     CodError,
@@ -339,5 +340,56 @@ def admin_refuse_cod_collection(
     )
 
 
+class CodStrikeRequest(StrictModel):
+    kind: StrikeKind
+    note: str = Field(min_length=1, max_length=2000)
+
+
+class CodStrikeResponse(StrictModel):
+    order_id: str
+    strike_id: str
+
+
+class CodStrikeResetRequest(StrictModel):
+    reason: str = Field(min_length=1, max_length=1000)
+
+
+class CodStrikeResetResponse(StrictModel):
+    strike_id: str
+    reset: bool
+
+
+@admin_router.post("/{order_id}/cod/strike", response_model=CodStrikeResponse)
+def admin_record_cod_strike(
+    order_id: str,
+    body: CodStrikeRequest,
+    user: Annotated[CurrentUser, Depends(require_role("admin"))],
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+) -> CodStrikeResponse:
+    """Count a cash refusal or no-show. Courier-fault is not a kind and never counts."""
+    strike_id = record_cod_strike(
+        order_id=order_id, kind=body.kind, note=body.note, actor_id=user.id
+    )
+    recorder.mark_recorded()  # the DB function wrote the audit_log row in its transaction
+    return CodStrikeResponse(order_id=order_id, strike_id=strike_id)
+
+
+strike_admin_router = APIRouter(prefix="/admin/cod-strikes", tags=["admin-cod"])
+
+
+@strike_admin_router.post("/{strike_id}/reset", response_model=CodStrikeResetResponse)
+def admin_reset_cod_strike(
+    strike_id: str,
+    body: CodStrikeResetRequest,
+    user: Annotated[CurrentUser, Depends(require_role("admin"))],
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
+) -> CodStrikeResetResponse:
+    """Clear one strike once; a written reason is mandatory."""
+    reset_cod_strike(strike_id=strike_id, reason=body.reason, actor_id=user.id)
+    recorder.mark_recorded()
+    return CodStrikeResetResponse(strike_id=strike_id, reset=True)
+
+
 router.include_router(vendor_router)
 router.include_router(admin_router)
+router.include_router(strike_admin_router)
