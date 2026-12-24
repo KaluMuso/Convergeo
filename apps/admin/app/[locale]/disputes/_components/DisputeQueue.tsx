@@ -10,7 +10,7 @@ import { payoutsEnabled } from "../../../../lib/payout-posture";
 import { AdminListLoading } from "../../_components/admin-list-kit/AdminListLoading";
 import { AdminListTableShell } from "../../_components/admin-list-kit/AdminListTableShell";
 import { AdminListToolbar } from "../../_components/admin-list-kit/AdminListToolbar";
-import { matchesQuery, rowInDateRange } from "../../_components/admin-list-kit/filter-rows";
+import { rowInDateRange } from "../../_components/admin-list-kit/filter-rows";
 import {
   readAdminListUrl,
   replaceAdminListUrl,
@@ -30,15 +30,6 @@ type DisputeQueueProps = {
 
 function apiSort(state: AdminListUrlState): QueueSort {
   return state.sort === "value" ? "value" : "age";
-}
-
-function rowSearchText(item: DisputeQueueItem): string {
-  return [
-    item.vendor_display_name,
-    item.vendor_slug,
-    item.customer_phone ?? "",
-    item.order_id,
-  ].join(" ");
 }
 
 export function DisputeQueue({ locale }: DisputeQueueProps) {
@@ -62,7 +53,13 @@ export function DisputeQueue({ locale }: DisputeQueueProps) {
       setPermissionDenied(false);
       try {
         const sort = apiSort(listState);
-        const data = await disputesApi.request<DisputeQueueItem[]>(`/admin/disputes?sort=${sort}`);
+        // The search runs on the server: the phone shown here may be masked, so matching a
+        // full number in the browser would miss rows.
+        const search = listState.q.trim();
+        const query = search ? `&q=${encodeURIComponent(search)}` : "";
+        const data = await disputesApi.request<DisputeQueueItem[]>(
+          `/admin/disputes?sort=${sort}${query}`,
+        );
         setItems(data);
       } catch (err) {
         const failure = resolveQueueLoadFailure(err);
@@ -92,10 +89,8 @@ export function DisputeQueue({ locale }: DisputeQueueProps) {
   };
 
   const visibleItems = useMemo(() => {
-    return items.filter(
-      (item) =>
-        matchesQuery(rowSearchText(item), applied.q) &&
-        rowInDateRange(item.created_at, applied.dateFrom, applied.dateTo),
+    return items.filter((item) =>
+      rowInDateRange(item.created_at, applied.dateFrom, applied.dateTo),
     );
   }, [items, applied]);
 

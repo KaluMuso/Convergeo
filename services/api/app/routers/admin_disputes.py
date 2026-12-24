@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal, Protocol
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.admin_pii import can_view_full_phone, phone_for_admin
+from app.core.admin_pii import can_view_full_phone, phone_for_admin, phone_matches
 from app.core.auth import CurrentUser, get_current_user, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
@@ -504,11 +504,31 @@ def _sort_queue_items(
     )
 
 
+def _queue_row_matches(
+    q: str,
+    row: dict[str, Any],
+    vendor: dict[str, Any],
+    profile: dict[str, Any],
+    *,
+    full_phone: bool,
+) -> bool:
+    """Server-side search so a masked admin can still find a dispute by the full number."""
+    needle = q.strip().lower()
+    if not needle:
+        return True
+    text = " ".join(
+        str(value or "")
+        for value in (vendor.get("display_name"), vendor.get("slug"), row["order_id"], row["id"])
+    ).lower()
+    return needle in text or phone_matches(profile.get("phone"), q, full=full_phone)
+
+
 @disputes_router.get("", response_model=list[DisputeQueueItem])
 async def list_dispute_queue(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     sort: Annotated[Literal["age", "value"], Query()] = "age",
+    q: Annotated[str | None, Query(max_length=120)] = None,
 ) -> list[DisputeQueueItem]:
     response = (
         _table(service_client, "disputes")
@@ -524,6 +544,8 @@ async def list_dispute_queue(
         profile = _load_profile_row(service_client, str(order_row["customer_id"]))
         created_at = _parse_timestamp(row["created_at"])
         sla_badge, age_hours = compute_sla_badge(created_at)
+        if q and not _queue_row_matches(q, row, vendor, profile, full_phone=full_phone):
+            continue
         order_total = compute_order_total_ngwee(service_client, order_row)
         items.append(
             DisputeQueueItem(

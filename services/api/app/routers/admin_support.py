@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal, Protocol, cast
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.admin_pii import can_view_full_phone, mask_phone_last4
+from app.core.admin_pii import can_view_full_phone, mask_phone_last4, phone_ilike_pattern
 from app.core.auth import CurrentUser, get_current_user, require_role
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
 from app.deps import get_supabase_client
@@ -202,7 +202,9 @@ def _profile_to_customer(row: dict[str, Any]) -> CustomerOut:
     )
 
 
-def _find_profiles_by_query(client: ServiceRoleClient, query: str) -> list[dict[str, Any]]:
+def _find_profiles_by_query(
+    client: ServiceRoleClient, query: str, *, full_phone: bool = True
+) -> list[dict[str, Any]]:
     if _UUID_RE.match(query):
         response = (
             _table(client, "profiles")
@@ -213,12 +215,12 @@ def _find_profiles_by_query(client: ServiceRoleClient, query: str) -> list[dict[
         )
         return list(response.data or [])
 
-    phone_digits = re.sub(r"[\s\-()]", "", query)
-    if phone_digits:
+    pattern = phone_ilike_pattern(re.sub(r"[\s\-()]", "", query), full=full_phone)
+    if pattern:
         response = (
             _table(client, "profiles")
             .select("id, phone, display_name, locale, notif_prefs")
-            .ilike("phone", f"%{phone_digits}%")
+            .ilike("phone", pattern)
             .limit(20)
             .execute()
         )
@@ -293,7 +295,9 @@ def _build_context_card(
     )
 
 
-def _lookup_support(client: ServiceRoleClient, query: str) -> list[ContextCardOut]:
+def _lookup_support(
+    client: ServiceRoleClient, query: str, *, full_phone: bool = True
+) -> list[ContextCardOut]:
     cleaned = _sanitize_query(query)
     profiles: list[dict[str, Any]] = []
 
@@ -311,7 +315,7 @@ def _lookup_support(client: ServiceRoleClient, query: str) -> list[ContextCardOu
             )
             profiles = list(profile_response.data or [])
     else:
-        profiles = _find_profiles_by_query(client, cleaned)
+        profiles = _find_profiles_by_query(client, cleaned, full_phone=full_phone)
 
     seen: set[str] = set()
     matches: list[ContextCardOut] = []
@@ -412,16 +416,6 @@ def _verify_support_operation(row: dict[str, Any], expected: dict[str, Any]) -> 
         )
 
 
-def mask_phone(phone: str | None) -> str | None:
-    """Keep the country prefix and last three digits: +260 97 ••• ••12 style."""
-    if not phone:
-        return phone
-    digits = phone.strip()
-    if len(digits) <= 7:
-        return "•" * len(digits)
-    return digits[:4] + "•" * (len(digits) - 7) + digits[-3:]
-
-
 def _masked(card: ContextCardOut) -> ContextCardOut:
     return card.model_copy(
         update={
@@ -438,10 +432,11 @@ def support_lookup(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     q: Annotated[str, Query(min_length=1, max_length=_MAX_QUERY_LEN)],
 ) -> LookupResponse:
-    matches = _lookup_support(service_client, q)
+    full_phone = can_view_full_phone(current_user, service_client)
+    matches = _lookup_support(service_client, q, full_phone=full_phone)
     # Only admins who may contact the customer see the full number; everyone else sees the
     # last four digits. The phone stays on the server and is used by POST /send.
-    if not can_view_full_phone(current_user, service_client):
+    if not full_phone:
         matches = [_masked(card) for card in matches]
     return LookupResponse(matches=matches)
 

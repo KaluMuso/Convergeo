@@ -30,3 +30,56 @@ def mask_phone_last4(phone: str | None) -> str | None:
 
 def phone_for_admin(phone: str | None, *, full: bool) -> str | None:
     return phone if full else mask_phone_last4(phone)
+
+
+def _digits(value: str) -> str:
+    return "".join(ch for ch in value if ch.isdigit())
+
+
+def normalise_zm_phone(raw: str) -> str | None:
+    """A complete Zambian number in any normal format as ``+260XXXXXXXXX``, else None.
+
+    Accepts ``09XXXXXXXX``, ``9XXXXXXXX``, ``260XXXXXXXXX`` and ``+260XXXXXXXXX``.
+    """
+    digits = _digits(raw)
+    if len(digits) == 12 and digits.startswith("260"):
+        return "+" + digits
+    if len(digits) == 10 and digits.startswith("0"):
+        return "+260" + digits[1:]
+    if len(digits) == 9 and digits[0] in "79":
+        return "+260" + digits
+    return None
+
+
+def phone_ilike_pattern(raw: str, *, full: bool) -> str | None:
+    """The ``ilike`` pattern a phone search may use, or None when it may match nothing.
+
+    Admins who may contact the customer keep partial search. Admins who see four digits can
+    only search by the complete number (any normal format) or by exactly the last four, so
+    the hidden digits cannot be rebuilt one guess at a time.
+    """
+    cleaned = raw.strip()
+    digits = _digits(cleaned)
+    if not digits:
+        return None
+    if full:
+        return f"%{digits}%"
+    complete = normalise_zm_phone(cleaned)
+    if complete is not None:
+        return f"%{complete[1:]}"  # suffix match: tolerates a stored number without the "+"
+    if len(digits) == 4 and digits == cleaned.replace(" ", ""):
+        return f"%{digits}"
+    return None
+
+
+def phone_matches(stored: str | None, raw: str, *, full: bool) -> bool:
+    """Same rule as ``phone_ilike_pattern`` for rows already in memory (dispute queue)."""
+    if not stored:
+        return False
+    pattern = phone_ilike_pattern(raw, full=full)
+    if pattern is None:
+        return False
+    stored_digits = _digits(stored)
+    if pattern.endswith("%"):
+        return pattern.strip("%") in stored_digits
+    return stored_digits.endswith(pattern.lstrip("%"))

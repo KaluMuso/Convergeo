@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal, Protocol, cast
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.admin_pii import can_view_full_phone, mask_phone_last4
+from app.core.admin_pii import can_view_full_phone, mask_phone_last4, phone_ilike_pattern
 from app.core.auth import CurrentUser, get_current_user, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
@@ -342,6 +342,7 @@ def _search_orders(
     before: datetime | None = None,
     before_id: str | None = None,
     limit: int = RECENT_PAGE,
+    full_phone: bool = True,
 ) -> list[OrderSearchItem]:
     order_rows: list[dict[str, Any]] = []
 
@@ -379,11 +380,13 @@ def _search_orders(
             )
             order_rows = list(response.data or [])
         else:
-            order_rows = _search_by_phone_or_vendor(client, phone=general, vendor=general)
+            order_rows = _search_by_phone_or_vendor(
+                client, phone=general, vendor=general, full_phone=full_phone
+            )
     else:
         if phone:
             validated_phone = _validate_phone(phone)
-            order_rows = _search_by_phone(client, validated_phone)
+            order_rows = _search_by_phone(client, validated_phone, full_phone=full_phone)
         if vendor and not order_rows:
             validated_vendor = _sanitize_search(vendor, field="vendor")
             order_rows = _search_by_vendor(client, validated_vendor)
@@ -443,9 +446,14 @@ def _int_or_zero(value: Any) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
-def _search_by_phone(client: ServiceRoleClient, phone: str) -> list[dict[str, Any]]:
+def _search_by_phone(
+    client: ServiceRoleClient, phone: str, *, full_phone: bool = True
+) -> list[dict[str, Any]]:
+    pattern = phone_ilike_pattern(phone, full=full_phone)
+    if pattern is None:
+        return []  # a partial number never matches for admins who only see four digits
     profile_response = (
-        _table(client, "profiles").select("id").ilike("phone", f"%{phone}%").limit(50).execute()
+        _table(client, "profiles").select("id").ilike("phone", pattern).limit(50).execute()
     )
     profile_rows = profile_response.data or []
     if not profile_rows:
@@ -486,9 +494,9 @@ def _search_by_vendor(client: ServiceRoleClient, vendor_query: str) -> list[dict
 
 
 def _search_by_phone_or_vendor(
-    client: ServiceRoleClient, *, phone: str, vendor: str
+    client: ServiceRoleClient, *, phone: str, vendor: str, full_phone: bool = True
 ) -> list[dict[str, Any]]:
-    by_phone = _search_by_phone(client, phone)
+    by_phone = _search_by_phone(client, phone, full_phone=full_phone)
     by_vendor = _search_by_vendor(client, vendor)
     seen: set[str] = set()
     merged: list[dict[str, Any]] = []
@@ -819,6 +827,7 @@ async def search_orders(
     Searching by a full phone number works for everyone who can search; the answer shows the
     full number only to admins who may contact the customer, others see the last four digits.
     """
+    full_phone = can_view_full_phone(current_user, service_client)
     items = _search_orders(
         service_client,
         order_id=order_id,
@@ -829,8 +838,9 @@ async def search_orders(
         before=before,
         before_id=str(before_id) if before_id is not None else None,
         limit=limit,
+        full_phone=full_phone,
     )
-    if can_view_full_phone(current_user, service_client):
+    if full_phone:
         return items
     return [
         item.model_copy(update={"customer_phone": mask_phone_last4(item.customer_phone)})

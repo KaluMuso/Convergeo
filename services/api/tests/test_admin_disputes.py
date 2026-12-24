@@ -725,3 +725,33 @@ def test_dispute_queue_and_detail_phone_follows_contact_permission(
     assert detail.json()["order"]["customer_phone"] == expected
     if expected != CUSTOMER_MOMO:
         assert CUSTOMER_MOMO not in queue.text + detail.text
+
+
+def test_dispute_queue_search_by_phone_is_server_side_and_rule_bound(
+    admin_disputes_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _seed_queue(fake_client)
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    monkeypatch.setattr(
+        "app.core.admin_pii.load_admin_permissions", lambda _u, _c: frozenset({"finance.read"})
+    )
+
+    def found(q: str, *, masked: bool = True) -> int:
+        response = admin_disputes_client.get(f"/admin/disputes?q={q}", headers=_auth_headers())
+        assert response.status_code == 200
+        assert (CUSTOMER_MOMO not in response.text) is masked
+        return len(response.json())
+
+    assert found("%2B260971234567") == 2
+    assert found("0971234567") == 2
+    assert found("4567") == 2
+    assert found("04567") == 0
+    assert found("971234") == 0
+    assert found("acme") == 2  # vendor name search is unchanged
+    monkeypatch.setattr(
+        "app.core.admin_pii.load_admin_permissions", lambda _u, _c: frozenset({"finance.operate"})
+    )
+    assert found("971234", masked=False) == 2
