@@ -28,6 +28,7 @@ import {
   checkoutStepHeadingProps,
   focusCheckoutStep,
 } from "../../../../../lib/focus-checkout-step";
+import { CodeNotArriving } from "../../../_components/code-not-arriving";
 import {
   createAccountApiClient,
   patchWhatsappOptInIfTicked,
@@ -48,6 +49,9 @@ export type ContactStepLabels = {
   otpDigit: string;
   resend: string;
   resendIn: string;
+  sayHiHint?: string;
+  sayHiLink?: string;
+  otherSignIn?: string;
   changePhone: string;
   loading: string;
   required: string;
@@ -81,6 +85,12 @@ type StepContactProps = {
   initialFieldError?: string | null;
   initialUnverifiedAllowed?: boolean;
 };
+
+/** Sign-in page that returns to checkout. Read on the client: the code screen never renders on the server. */
+function otherSignInHref(): string {
+  const locale = window.location.pathname.split("/")[1] || "en";
+  return `/${locale}/login?next=${encodeURIComponent(`/${locale}/checkout`)}`;
+}
 
 export function ContactStepIntro({
   labels,
@@ -454,6 +464,7 @@ export function StepContact({
             resendInLabel={labels.resendIn}
             loadingLabel={labels.loading}
           />
+          <CodeNotArriving hint={labels.sayHiHint} linkLabel={labels.sayHiLink} />
           <Button
             type="button"
             variant="ghost"
@@ -583,12 +594,8 @@ export function StepContact({
         options: { shouldCreateUser: true },
       });
       if (error) {
-        const parsed = parseAuthError(error);
-        if (parsed.code === "throttled" && parsed.retryAfterSeconds) {
-          setErrorMessage(labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds)));
-        } else {
-          setErrorMessage(labels.sendFailed);
-        }
+        // The phone code limit sends no retry-after, so do not invent a wait; sendFailed says what to do.
+        setErrorMessage(labels.sendFailed);
         return;
       }
       setPhone(e164);
@@ -781,6 +788,11 @@ export function StepContact({
           resendLabel={labels.resend}
           resendInLabel={labels.resendIn}
           loadingLabel={labels.loading}
+        />
+        <CodeNotArriving
+          hint={labels.sayHiHint}
+          linkLabel={labels.sayHiLink}
+          other={{ href: otherSignInHref(), label: labels.otherSignIn }}
         />
         <Button
           type="button"

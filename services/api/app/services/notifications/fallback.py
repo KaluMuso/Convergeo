@@ -8,7 +8,7 @@ from enum import StrEnum
 from typing import Any
 
 from app.services.notifications.adapters.base import ChannelAdapter, FailureKind
-from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.notifications.dedupe import enqueue_outbox_row, log_hash
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +74,16 @@ def channel_consented(channel: str, notif_prefs: dict[str, Any]) -> bool:
     preferences mean no consent.
     """
     return notif_prefs.get(channel) is True
+
+
+def offers_email_consented(notif_prefs: dict[str, Any]) -> bool:
+    """True only when the customer switched "Send me offers" on themselves.
+
+    The general ``email`` preference defaults to on and never counts as agreeing to
+    offers. Only an explicit ``marketing_email: true`` does; missing, null or malformed
+    values mean no consent.
+    """
+    return notif_prefs.get("marketing_email") is True
 
 
 def sms_step_enabled(notif_prefs: dict[str, Any]) -> bool:
@@ -324,7 +334,7 @@ def log_fallback_decision(
         "notification fallback decision",
         extra={
             "outbox_id": outbox_id,
-            "entity_id": entity_id,
+            "entity_hash": log_hash(entity_id or ""),
             "event_type": event_type,
             "from_channel": decision.from_channel,
             "to_channel": decision.next_channel,

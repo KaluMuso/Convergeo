@@ -61,6 +61,7 @@ describe("server-product-cart", () => {
     await expect(readProductCartSnapshot()).resolves.toEqual({
       itemCount: 1,
       ticketCount: 1,
+      signedIn: false,
     });
   });
 

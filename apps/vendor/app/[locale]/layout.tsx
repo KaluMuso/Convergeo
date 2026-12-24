@@ -116,7 +116,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
       </head>
       <body className="font-body antialiased">
         <ThemeProvider>
-          <NextIntlClientProvider messages={messages as AbstractIntlMessages}>
+          <NextIntlClientProvider locale={locale} messages={messages as AbstractIntlMessages}>
             {/* Lazy Sentry loader — renders null; pulls the SDK into an async chunk. */}
             <SentryInit />
             {/* Authenticated chrome; header + nav, bare children on the login route. */}

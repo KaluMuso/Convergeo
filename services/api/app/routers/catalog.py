@@ -14,6 +14,10 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.comparison import is_lusaka_delivery_available
 from app.schemas.offers import OfferBadgeOut
+from app.services.catalog.electronics_spec import (
+    installation_facet_value,
+    product_brand_value,
+)
 from app.services.categories.public import list_public_categories
 from app.services.db_chunk import POSTGREST_PAGE_SIZE, chunked_in_query
 from app.services.listings.availability import is_listing_available
@@ -58,6 +62,8 @@ class FacetCounts(BaseModel):
     availability: list[FacetBucket] = Field(default_factory=list)
     rating: list[FacetBucket] = Field(default_factory=list)
     price: list[FacetBucket] = Field(default_factory=list)
+    installation_available: list[FacetBucket] = Field(default_factory=list)
+    brand: list[FacetBucket] = Field(default_factory=list)
 
 
 class CatalogListingItem(BaseModel):
@@ -152,6 +158,8 @@ class PlpFilterState(BaseModel):
     lat: float | None = None
     lng: float | None = None
     radius_km: float | None = Field(default=None, gt=0, le=500)
+    installation_available: list[Literal["yes", "no"]] = Field(default_factory=list)
+    brand: list[str] = Field(default_factory=list)
     cursor: int = Field(default=0, ge=0)
     limit: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
 
@@ -298,6 +306,10 @@ def encode_plp_filters(state: PlpFilterState) -> dict[str, str]:
         params["lng"] = str(state.lng)
     if state.radius_km is not None:
         params["radius_km"] = str(state.radius_km)
+    if state.installation_available:
+        params["installation_available"] = ",".join(state.installation_available)
+    if state.brand:
+        params["brand"] = ",".join(state.brand)
     if state.cursor > 0:
         params["cursor"] = encode_plp_cursor(state.cursor)
     if state.limit != DEFAULT_PAGE_SIZE:
@@ -345,6 +357,22 @@ def decode_plp_filters(params: dict[str, str | list[str] | None]) -> PlpFilterSt
     lng_raw = _one("lng")
     radius_raw = _one("radius_km")
     limit_raw = _one("limit")
+    installation_raw = _one("installation_available")
+    brand_raw = _one("brand")
+
+    installation_available: list[Literal["yes", "no"]] = []
+    if installation_raw:
+        for part in installation_raw.split(","):
+            token = part.strip().lower()
+            if token in ("yes", "no"):
+                installation_available.append(token)  # type: ignore[arg-type]
+
+    brand: list[str] = []
+    if brand_raw:
+        for part in brand_raw.split(","):
+            token = part.strip()
+            if token and token not in brand:
+                brand.append(token[:80])
 
     parsed_limit = int(limit_raw) if limit_raw is not None else DEFAULT_PAGE_SIZE
     return PlpFilterState(
@@ -358,6 +386,8 @@ def decode_plp_filters(params: dict[str, str | list[str] | None]) -> PlpFilterSt
         lat=float(lat_raw) if lat_raw is not None else None,
         lng=float(lng_raw) if lng_raw is not None else None,
         radius_km=float(radius_raw) if radius_raw is not None else None,
+        installation_available=installation_available,
+        brand=brand,
         cursor=decode_plp_cursor(_one("cursor")),
         limit=min(max(parsed_limit, 1), MAX_PAGE_SIZE),
     )
@@ -604,7 +634,7 @@ _LISTING_ENRICHED_SELECT = (
     "created_at,status,wholesale,compare_at_ngwee,"
     "vendors!inner(id,slug,display_name,status,kyc_tier,preferred_badge,"
     "vendor_locations(landmark,created_at)),"
-    "products(id,slug,name,status),"
+    "products(id,slug,name,brand,spec,status),"
     "listing_images(cloudinary_public_id,position)"
 )
 
@@ -821,6 +851,19 @@ def _matches_filters(
         if distance_m > filters.radius_km * 1000:
             return False
 
+    if "installation_available" not in ignore and filters.installation_available:
+        facet = installation_facet_value(candidate.product)
+        if facet is None or facet not in filters.installation_available:
+            return False
+
+    if "brand" not in ignore and filters.brand:
+        brand = product_brand_value(candidate.product)
+        if brand is None:
+            return False
+        wanted = {value.casefold() for value in filters.brand}
+        if brand.casefold() not in wanted:
+            return False
+
     return True
 
 
@@ -1017,12 +1060,58 @@ def compute_facet_counts(
         else:
             price_buckets["over_500k"] += 1
 
+    installation_counts: dict[str, int] = {"yes": 0, "no": 0}
+    for candidate in candidates:
+        if not _matches_filters(candidate, filters=filters, ignore={"installation_available"}):
+            continue
+        facet = installation_facet_value(candidate.product)
+        if facet is not None:
+            installation_counts[facet] += 1
+
+    brand_counts: dict[str, int] = {}
+    for candidate in candidates:
+        if not _matches_filters(candidate, filters=filters, ignore={"brand"}):
+            continue
+        brand = product_brand_value(candidate.product)
+        if brand is not None:
+            key = brand.casefold()
+            brand_counts[key] = brand_counts.get(key, 0) + 1
+
+    installation_buckets = [
+        FacetBucket(value=k, count=v) for k, v in installation_counts.items() if v > 0
+    ]
+    brand_buckets = sorted(
+        (
+            FacetBucket(value=brand, count=count)
+            for brand, count in _brand_facet_labels(candidates, brand_counts).items()
+        ),
+        key=lambda row: (-row.count, row.value.casefold()),
+    )[:12]
+
     return FacetCounts(
         condition=[FacetBucket(value=k, count=v) for k, v in condition_counts.items()],
         availability=[FacetBucket(value=k, count=v) for k, v in availability_counts.items()],
         rating=[FacetBucket(value=k, count=v) for k, v in rating_counts.items()],
         price=[FacetBucket(value=k, count=v) for k, v in price_buckets.items()],
+        installation_available=installation_buckets,
+        brand=brand_buckets,
     )
+
+
+def _brand_facet_labels(
+    candidates: list[_CatalogCandidate],
+    counts: dict[str, int],
+) -> dict[str, int]:
+    """Map case-folded brand keys to a display label (first seen casing)."""
+    display: dict[str, str] = {}
+    for candidate in candidates:
+        brand = product_brand_value(candidate.product)
+        if brand is None:
+            continue
+        key = brand.casefold()
+        if key in counts and key not in display:
+            display[key] = brand
+    return {display[key]: counts[key] for key in counts if key in display}
 
 
 def is_bundle_candidate(row: _CatalogCandidate) -> bool:
@@ -1260,6 +1349,8 @@ async def catalog_listings(
     lat: Annotated[float | None, Query(ge=-90, le=90)] = None,
     lng: Annotated[float | None, Query(ge=-180, le=180)] = None,
     radius_km: Annotated[float | None, Query(gt=0, le=500)] = None,
+    installation_available: Annotated[str | None, Query(max_length=20)] = None,
+    brand: Annotated[str | None, Query(max_length=400)] = None,
     cursor: Annotated[str | None, Query(max_length=32)] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
 ) -> CatalogListResponse:
@@ -1274,6 +1365,8 @@ async def catalog_listings(
         "lat": str(lat) if lat is not None else None,
         "lng": str(lng) if lng is not None else None,
         "radius_km": str(radius_km) if radius_km is not None else None,
+        "installation_available": installation_available,
+        "brand": brand,
         "cursor": cursor,
         "limit": str(limit),
     }

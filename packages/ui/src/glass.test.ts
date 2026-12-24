@@ -7,6 +7,18 @@ import { tokens } from "./tokens";
 
 const css = readFileSync(join(__dirname, "styles/base.css"), "utf8");
 
+describe("overlay surfaces are solid", () => {
+  it("the overlay background token is opaque in light and dark", () => {
+    const light = /--glass-bg-overlay:\s*var\(--surface-elevated\)/;
+    expect(css.match(new RegExp(light.source, "g"))?.length).toBe(2);
+    expect(css).not.toMatch(/--glass-bg-overlay:\s*color-mix/);
+  });
+
+  it("the scrim behind modals, sheets and the photo viewer is dark", () => {
+    expect(css).toMatch(/\.v-glass-scrim \{\s*background-color: color-mix\(in srgb, #000000 72%/);
+  });
+});
+
 describe("glassClass", () => {
   it("maps variants to classes", () => {
     expect(glassClass()).toBe("v-glass v-glass--overlay");

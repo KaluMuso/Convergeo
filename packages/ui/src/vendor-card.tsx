@@ -112,12 +112,11 @@ export function VendorCard({
         }}
       >
         <div
+          className="v-cover-fallback"
           style={{
             position: "absolute",
             inset: 0,
             overflow: "hidden",
-            background:
-              "linear-gradient(120deg, color-mix(in srgb, var(--primary) 88%, var(--panel)), color-mix(in srgb, var(--accent) 46%, var(--primary)))",
           }}
         >
           {cover}

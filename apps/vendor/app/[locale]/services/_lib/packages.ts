@@ -3,6 +3,10 @@ import { createApiClient } from "@vergeo/config";
 import { getApiBaseUrl } from "../../../../lib/api-base-url";
 import { zmwDecimalToNgwee } from "../../listings/new/_lib/money";
 
+import { isAppointmentCategory } from "./archetype";
+
+import type { ServiceVertical } from "./services-client";
+
 /** Service packages — vendor client + pure validation (docs/plan/service-packages.md). */
 
 /** A service may carry at most this many ACTIVE packages (API: `package_limit_reached`). */
@@ -33,6 +37,7 @@ export type ServicePackage = {
   includes: string[];
   status: "active" | "archived";
   updated_at: string | null;
+  attributes?: Record<string, unknown>;
 };
 
 export type PackagePayload = {
@@ -42,6 +47,7 @@ export type PackagePayload = {
   delivery_days: number;
   revisions: number | null;
   includes: string[];
+  attributes: Record<string, unknown>;
 };
 
 /** What the form edits — strings, as typed. */
@@ -54,9 +60,15 @@ export type PackageDraft = {
   revisionsApplicable: boolean;
   revisions: string;
   includes: string;
+  /** Appointment archetype — duration in minutes (step 5). */
+  durationMin: string;
+  menuGroup: string;
+  priceIsFrom: boolean;
+  homeVisit: boolean;
 };
 
-export type PackageField = "name" | "description" | "price" | "delivery" | "revisions" | "includes";
+export type PackageField =
+  "name" | "description" | "price" | "delivery" | "revisions" | "includes" | "duration";
 
 export function emptyDraft(): PackageDraft {
   return {
@@ -68,6 +80,39 @@ export function emptyDraft(): PackageDraft {
     revisionsApplicable: true,
     revisions: "1",
     includes: "",
+    durationMin: "30",
+    menuGroup: "",
+    priceIsFrom: false,
+    homeVisit: false,
+  };
+}
+
+function appointmentAttrsFromDraft(draft: PackageDraft): Record<string, unknown> {
+  const duration = Number(draft.durationMin.trim());
+  const attrs: Record<string, unknown> = {
+    duration_min: duration,
+    price_is_from: draft.priceIsFrom,
+    home_visit: draft.homeVisit,
+  };
+  const group = draft.menuGroup.trim();
+  if (group) {
+    attrs.group = group;
+  }
+  return attrs;
+}
+
+function readAppointmentAttrs(
+  attrs: Record<string, unknown> | undefined,
+): Pick<PackageDraft, "durationMin" | "menuGroup" | "priceIsFrom" | "homeVisit"> {
+  const durationRaw = attrs?.duration_min;
+  const duration =
+    typeof durationRaw === "number" && Number.isInteger(durationRaw) ? String(durationRaw) : "30";
+  const group = typeof attrs?.group === "string" ? attrs.group : "";
+  return {
+    durationMin: duration,
+    menuGroup: group,
+    priceIsFrom: attrs?.price_is_from === true,
+    homeVisit: attrs?.home_visit === true,
   };
 }
 
@@ -84,6 +129,7 @@ export function draftFromPackage(
     revisionsApplicable: pkg.revisions !== null,
     revisions: pkg.revisions === null ? "0" : String(pkg.revisions),
     includes: pkg.includes.join("\n"),
+    ...readAppointmentAttrs(pkg.attributes),
   };
 }
 
@@ -95,9 +141,11 @@ const WHOLE = /^\d+$/;
  */
 export function validateDraft(
   draft: PackageDraft,
+  options?: { category?: ServiceVertical },
 ):
   | { ok: true; payload: PackagePayload }
   | { ok: false; errors: Partial<Record<PackageField, string>> } {
+  const appointment = options?.category ? isAppointmentCategory(options.category) : false;
   const errors: Partial<Record<PackageField, string>> = {};
   const L = PACKAGE_LIMITS;
 
@@ -117,14 +165,25 @@ export function validateDraft(
     }
   }
 
-  const deliveryRaw = draft.deliveryDays.trim();
-  const delivery = WHOLE.test(deliveryRaw) ? Number(deliveryRaw) : NaN;
-  if (!Number.isInteger(delivery) || delivery < L.deliveryMin || delivery > L.deliveryMax) {
-    errors.delivery = "errors.delivery";
+  let delivery = 1;
+  if (!appointment) {
+    const deliveryRaw = draft.deliveryDays.trim();
+    delivery = WHOLE.test(deliveryRaw) ? Number(deliveryRaw) : NaN;
+    if (!Number.isInteger(delivery) || delivery < L.deliveryMin || delivery > L.deliveryMax) {
+      errors.delivery = "errors.delivery";
+    }
+  }
+
+  if (appointment) {
+    const durRaw = draft.durationMin.trim();
+    const duration = WHOLE.test(durRaw) ? Number(durRaw) : NaN;
+    if (!Number.isInteger(duration) || duration < 5 || duration > 480 || duration % 5 !== 0) {
+      errors.duration = "errors.duration";
+    }
   }
 
   let revisions: number | null = null;
-  if (draft.revisionsApplicable) {
+  if (!appointment && draft.revisionsApplicable) {
     const raw = draft.revisions.trim();
     revisions = WHOLE.test(raw) ? Number(raw) : NaN;
     if (!Number.isInteger(revisions) || revisions < 0 || revisions > L.revisionsMax) {
@@ -147,9 +206,10 @@ export function validateDraft(
       name,
       description: description || null,
       price_ngwee: price,
-      delivery_days: delivery,
-      revisions,
+      delivery_days: appointment ? 1 : delivery,
+      revisions: appointment ? null : revisions,
       includes,
+      attributes: appointment ? appointmentAttrsFromDraft(draft) : {},
     },
   };
 }

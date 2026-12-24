@@ -13,6 +13,7 @@ import logging
 from typing import Any
 
 from app.core.site_url import public_site_url
+from app.logging import error_fields
 from app.services.notifications.events import emit_event
 from app.services.orders.email_context import order_links
 from app.services.orders.events import emit_order_lifecycle
@@ -83,7 +84,7 @@ def _emit_order_event(
             entity_id=entity_id,
         )
     except Exception:
-        logger.warning("notification %s failed for order %s", event, order_id, exc_info=True)
+        logger.warning("notification %s failed for order %s", event, order_id, extra=error_fields())
 
 
 def _confirmed_order_extras(client: Any, order_id: str, vendor_id: str | None) -> dict[str, Any]:
@@ -154,7 +155,9 @@ def notify_order_transition(order_id: str, to_status: str, *, client: Any | None
                 str(order["vendor_id"]) if order and order.get("vendor_id") else None,
             )
         except Exception:
-            logger.warning("order_confirmed context failed for order %s", order_id, exc_info=True)
+            logger.warning(
+                "order_confirmed context failed for order %s", order_id, extra=error_fields()
+            )
             return
         _emit_order_event("order_confirmed", order_id, client=client, extra=extras)
     elif to_status == "cancelled":
@@ -205,7 +208,9 @@ def notify_payment_failed(payment_id: str, *, client: Any | None = None) -> None
             },
         )
     except Exception:
-        logger.warning("payment_failed notification failed for %s", payment_id, exc_info=True)
+        logger.warning(
+            "payment_failed notification failed for %s", payment_id, extra=error_fields()
+        )
 
 
 def _destination_label(vendor: dict[str, Any]) -> str:
@@ -267,7 +272,7 @@ def notify_vendor_payout(payout_id: str, *, sent: bool, client: Any | None = Non
             payload=payload,
         )
     except Exception:
-        logger.warning("payout notification failed for %s", payout_id, exc_info=True)
+        logger.warning("payout notification failed for %s", payout_id, extra=error_fields())
 
 
 def notify_dispute_opened(dispute_id: str, order_id: str, *, client: Any | None = None) -> None:

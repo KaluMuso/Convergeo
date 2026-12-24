@@ -214,6 +214,11 @@ REVIEWED_SUFFIX = (
     "20261221220000_whatsapp_otp_send_limit.sql",
     # WhatsApp vendor safeguards (service-only tables; documented down).
     "20261222161000_whatsapp_vendor_safeguards.sql",
+    "20261222170000_whatsapp_inbound_messages.sql",
+    "20261222172000_private_artifacts_bucket.sql",
+    "20261222173000_cod_phone_confirm_before_dispatch.sql",
+    "20261222175000_backup_reader_role.sql",
+    "20261222180000_vendor_business_tpin_unique.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
@@ -808,9 +813,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 239 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 244 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 239 source migrations",
+            "disposable copy does not match 244 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -896,7 +901,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 239 migrations",
+                        "error: disposable failure cleanup could not restore 244 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1266,7 +1271,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 239 migrations"
+                    "normal full replay did not restore 244 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")

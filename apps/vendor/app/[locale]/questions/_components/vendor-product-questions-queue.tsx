@@ -2,6 +2,7 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { ApiError, createApiClient } from "@vergeo/config";
+import { formatLusakaDate } from "@vergeo/i18n";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -31,7 +32,7 @@ export function VendorProductQuestionsQueue({ locale }: VendorProductQuestionsQu
   const t = useTranslations("vendor.productQuestions");
   const tR = useTranslations("vendor.requests.productQuestions");
   const tCommon = useTranslations("common");
-  const { session } = useSession();
+  const { session, loading: sessionLoading } = useSession();
   const [questions, setQuestions] = useState<PendingQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -43,7 +44,10 @@ export function VendorProductQuestionsQueue({ locale }: VendorProductQuestionsQu
   const loadQuestions = useCallback(async () => {
     const token = session?.access_token;
     if (!token) {
-      setLoading(false);
+      // Keep the skeleton while the session is still resolving: "no questions" would be a guess.
+      if (!sessionLoading) {
+        setLoading(false);
+      }
       return;
     }
     setLoadError(false);
@@ -68,7 +72,7 @@ export function VendorProductQuestionsQueue({ locale }: VendorProductQuestionsQu
     } finally {
       setLoading(false);
     }
-  }, [session?.access_token]);
+  }, [session?.access_token, sessionLoading]);
 
   useEffect(() => {
     void loadQuestions();
@@ -207,7 +211,7 @@ export function VendorProductQuestionsQueue({ locale }: VendorProductQuestionsQu
                   {question.created_at ? (
                     <p className="text-xs text-text-3">
                       {tR("posted", {
-                        date: new Date(question.created_at).toLocaleDateString(locale),
+                        date: formatLusakaDate(new Date(question.created_at), locale),
                       })}
                     </p>
                   ) : null}

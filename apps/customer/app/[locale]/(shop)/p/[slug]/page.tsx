@@ -1103,6 +1103,17 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
               materials: t("pdp.specs.groups.materials"),
             })}
             emptyLabel={t("pdp.specs.empty")}
+            specLabels={{
+              keys: {
+                warranty: t("pdp.specs.keys.warranty"),
+                wattage: t("pdp.specs.keys.wattage"),
+                capacity: t("pdp.specs.keys.capacity"),
+                model: t("pdp.specs.keys.model"),
+                installation_available: t("pdp.specs.keys.installation_available"),
+              },
+              installationYes: t("pdp.specs.installationYes"),
+              installationNo: t("pdp.specs.installationNo"),
+            }}
           />
         }
         reviewsPanel={reviewsPanel}

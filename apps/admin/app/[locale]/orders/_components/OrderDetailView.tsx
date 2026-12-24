@@ -15,6 +15,7 @@ const backLinkClass =
   "inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing rounded-sm";
 
 import { type OrderDetail, ordersApi } from "./api";
+import { CodPhoneConfirmPanel } from "./CodPhoneConfirmPanel";
 import { DeliveryCard } from "./DeliveryCard";
 import { type Board } from "./dispatch-board-model";
 import { DispatchPanel } from "./DispatchPanel";
@@ -30,7 +31,10 @@ type OrderDetailViewProps = {
 };
 
 export function OrderDetailView({ locale, orderId }: OrderDetailViewProps) {
-  const canMutate = useAdminPermissions()?.unrestricted === true;
+  const permissions = useAdminPermissions();
+  const canMutate = permissions?.unrestricted === true;
+  const canManualDispatch =
+    canMutate || Boolean(permissions?.permissions.includes("logistics.manage"));
   const t = useTranslations("admin.orders.detail");
   const funding = useTranslations("services.funding");
   const [order, setOrder] = useState<OrderDetail | null>(null);
@@ -127,7 +131,9 @@ export function OrderDetailView({ locale, orderId }: OrderDetailViewProps) {
 
       <DeliveryCard locale={locale} order={order} board={board} />
 
-      {canMutate && dispatchEvents.length > 0 ? (
+      <CodPhoneConfirmPanel order={order} onConfirmed={() => void load()} />
+
+      {canManualDispatch && dispatchEvents.length > 0 ? (
         <DispatchPanel
           key={dispatchEvents.join(",")}
           order={order}

@@ -136,4 +136,19 @@ describe("cldLogoUrl / cldCoverUrl", () => {
       "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_fill,g_auto,w_720,h_309/shops/cover",
     );
   });
+
+  it("resizes a stored Cloudinary upload link and refuses other hosts", async () => {
+    const { cldCoverUrl } = await import("./cloudinary-url");
+    expect(
+      cldCoverUrl("https://res.cloudinary.com/demo/image/upload/v1/shops/cover.jpg", {
+        width: 360,
+      }),
+    ).toBe(
+      "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,c_fill,g_auto,w_360,h_154/v1/shops/cover.jpg",
+    );
+    expect(cldCoverUrl("https://example.com/cover.jpg", { width: 360 })).toBe("");
+    expect(cldCoverUrl("http://res.cloudinary.com/demo/image/upload/a.jpg", { width: 360 })).toBe(
+      "",
+    );
+  });
 });

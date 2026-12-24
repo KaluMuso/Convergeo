@@ -1,4 +1,4 @@
-import { loadNamespace, LOCALES, formatK, type Locale } from "@vergeo/i18n";
+import { formatK, formatLusakaDate, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { LinkButton } from "@vergeo/ui/src/link-button";
 import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
@@ -29,7 +29,9 @@ async function fetchListingQuotes(accessToken: string): Promise<RfqThread[]> {
     return [];
   }
   const body = (await response.json()) as { items: RfqThread[] };
-  return (body.items ?? []).filter((thread) => thread.listing_id !== null);
+  return (body.items ?? []).filter(
+    (thread) => thread.listing_id != null || thread.service_id != null,
+  );
 }
 
 export async function generateMetadata({
@@ -108,7 +110,7 @@ export default async function AccountListingQuotesPage({ params }: PageProps) {
                   </p>
                   <p className="text-xs text-text-2">
                     {t("list.posted", {
-                      date: new Date(thread.created_at).toLocaleDateString(locale),
+                      date: formatLusakaDate(new Date(thread.created_at), locale),
                     })}
                     {" · "}
                     {t("list.status", { status: t(`status.${thread.status}`) })}

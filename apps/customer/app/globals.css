@@ -11,26 +11,42 @@
 @source "../../../packages/ui/src/switch.tsx";
 @source "../../../packages/ui/src/product-card.tsx";
 
+/* Clip sideways overflow without making html/body a scroll container. `overflow-x: hidden` on
+   both turned body into a scroll container that never scrolls, so `position: sticky` bars
+   (shop header, PDP nav, cart/checkout bars) never stuck (#1934). `clip` keeps the 360px
+   no-horizontal-scroll guarantee. Browsers without `clip` keep the old behaviour on html only,
+   which propagates to the viewport and leaves sticky working. */
 html,
 body {
   max-width: 100vw;
-  overflow-x: hidden;
-}
-
-/* Checkout's sticky action bar. `overflow-x: hidden` on both html and body turns body into a
-   scroll container that never scrolls, so nothing inside it can stick. `clip` still hides
-   sideways overflow without doing that. Scoped to pages that render the bar; the shop header
-   stays in the flow there so it cannot crowd the form when the keyboard is open. */
-body:has([data-checkout-sticky]) {
   overflow-x: clip;
 }
 
+@supports not (overflow: clip) {
+  html {
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: visible;
+  }
+}
+
+/* Checkout's sticky action bar: the shop header stays in the flow there so it cannot crowd the
+   form when the keyboard is open. */
 body:has([data-checkout-sticky]) .v-shop-header {
   position: static;
 }
 
 html:has([data-checkout-sticky]) {
   scroll-padding-bottom: 7rem;
+}
+
+/* Phones: keep a focused cart control clear of the total bar and the tab bar. */
+@media (max-width: 63.99rem) {
+  html:has([data-cart-sticky]) {
+    scroll-padding-bottom: calc(var(--cart-summary-h, 5rem) + 3.5rem);
+  }
 }
 
 /* Home hero band: true edge-to-edge (breaks out of the padded, max-width <main>), flush
@@ -92,7 +108,7 @@ body {
 
 @media (prefers-reduced-motion: no-preference) {
   html.motion-ready .shop-main {
-    animation: page-in var(--dur) var(--ease-out) both;
+    animation: page-in var(--dur) var(--ease-out) backwards;
   }
 }
 
@@ -209,6 +225,44 @@ body {
   gap: var(--sp-2);
 }
 
+.v-fab-stack {
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
+}
+
+/* Phones: tucked away at rest (set by floating-actions.tsx) so they cover no text, price or
+   button. They come back for a moment after the shopper scrolls up. While tucked they are
+   hidden from taps, the keyboard and screen readers too (visibility, after the fade). */
+@media (max-width: 47.99rem) {
+  .v-fab-stack--tucked {
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition:
+      opacity 150ms ease-out,
+      transform 150ms ease-out,
+      visibility 0s linear 150ms;
+  }
+}
+
+/* Never float over an open sheet, modal or the photo viewer (it would cover their buttons). */
+body:has(dialog[open], [aria-modal="true"]) .v-fab-stack {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-fab-stack {
+    transition: none;
+  }
+
+  .v-fab-stack--tucked {
+    transform: none;
+    transition: none;
+  }
+}
+
 .v-fab-stack--raised {
   bottom: calc(9.5rem + env(safe-area-inset-bottom, 0px));
 }
@@ -222,11 +276,45 @@ body {
   bottom: calc(7.5rem + env(safe-area-inset-bottom, 0px));
 }
 
-/* Cart (phones): the sticky order summary + Checkout card is published as
-   --cart-summary-h (and data-cart-summary) by the cart page while the card is on screen; ride above it (3.5rem = its bottom offset). */
+/* Back to top rides above the Ask button, and higher still where that stack is lifted or
+   carries the home footer toggle. */
+.v-back-to-top {
+  bottom: calc(8.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body:has(.v-fab-stack--lifted) .v-back-to-top {
+  bottom: calc(11.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+body:has([data-testid="fab-footer-toggle"]) .v-back-to-top {
+  bottom: calc(14rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Phones: while a fixed bottom bar shows, leave room under the footer so its last link can
+   scroll clear of the bar. */
+@media (max-width: 63.99rem) {
+  body:has([data-bottom-bar]) .v-footer::after {
+    content: "";
+    display: block;
+    height: 5rem;
+  }
+
+  body:has([data-bottom-bar="buy"]) .v-footer::after {
+    height: 9rem;
+  }
+}
+
+/* Cart (phones): the sticky total + Checkout bar is published as
+   --cart-summary-h (and data-cart-summary) by the cart page; ride above it (3.5rem = its bottom offset). */
 @media (max-width: 63.99rem) {
   :root[data-cart-summary="on"] .v-fab-stack.v-fab-stack--cart {
     bottom: calc(3.5rem + var(--cart-summary-h) + var(--sp-3) + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* The full order summary is on screen: its right-aligned amounts sit under the round
+     buttons, so tuck them away until it scrolls out again. */
+  :root[data-cart-summary-view="on"] .v-fab-stack.v-fab-stack--cart {
+    visibility: hidden;
   }
 }
 
@@ -420,7 +508,7 @@ body {
   html.motion-ready .motion-stagger > *,
   html.motion-ready .animate-page-in {
     animation-name: page-in;
-    animation-fill-mode: both;
+    animation-fill-mode: backwards;
   }
 
   html.motion-ready .motion-fade {

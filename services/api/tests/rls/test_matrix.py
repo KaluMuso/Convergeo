@@ -2960,6 +2960,8 @@ EXPECTATIONS: TableExpectations = {
     "flash_deals": client_invisible(),
     "product_questions": client_invisible(),
     "product_answers": client_invisible(),
+    # Inbound WhatsApp messages / admin support inbox (20261222170000): service-role only.
+    "whatsapp_inbound_messages": client_invisible(),
     # #766 retention: owner-only rows (`user_id = auth.uid()` USING + WITH CHECK,
     # no admin bypass). The DEFAULT VALUES insert probe has no owner and is
     # rejected; WHERE-false update/delete probes match zero rows.

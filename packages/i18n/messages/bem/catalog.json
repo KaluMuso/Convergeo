@@ -4,13 +4,13 @@
     "emptyTitle": "Takwaba categories",
     "subtitle": "Shiteni departments sha Phase-1 no subcategories shabo.",
     "metaDescription": "⚠ Shiteni departments yonse ne subcategories sha Convergeo: electronics, fashion, home, food na zinango, ifiishi mu kwacha, no kutumina ku Zambia yonse.",
-    "title": "Twaleni categories",
+    "title": "Loleni categories",
     "unavailableBody": "Tatwaishibe ukuleta category tree nomba. Wesheni limbi, nangu fweni.",
     "unavailableTitle": "Categories tashifikapo"
   },
   "home": {
     "categories": {
-      "browseLabel": "Twaleni {category}",
+      "browseLabel": "Loleni {category}",
       "title": "Shiteni na category",
       "viewAll": "Categories shyonse"
     },
@@ -24,13 +24,13 @@
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
       "fallbackSubtitle": "⚠ Fikulanisheni abacushi no mitengo. Delivery ya Lusaka; pickup ilyo shop ipeela.",
-      "fallbackTitle": "Shiteni ifintu mu Zambia",
+      "fallbackTitle": "Shiteni ifintu ku bashitisha ba mu Lusaka abacetekelwa",
       "placeholder": {
         "subtitle": "Storefront yenu ya config ileisa apa ilyo merchandising slots fyaya live.",
         "title": "⚠ Mwaiseni pa Convergeo"
       },
-      "primaryCta": "Tampeniko kutwala",
-      "secondaryCta": "Sambeni ukushitisha",
+      "primaryCta": "Tendekeni ukulola",
+      "secondaryCta": "Shitisheni pa Convergeo",
       "carousel": {
         "previous": "Slide iilyapita",
         "next": "Slide iilyakonkapo",
@@ -120,7 +120,7 @@
       "retry": "Try again",
       "loadError": "Couldn't load more right now.",
       "forYouPersonal": "Picked from what you've been browsing",
-      "forYouTrending": "Trending with shoppers in Zambia",
+      "forYouTrending": "Trending mu Lusaka",
       "eventCapacity": "{filled}/{total} spots",
       "sections": {
         "forYou": "For you",
@@ -144,7 +144,7 @@
         "moreLoaded": "{count} more items loaded.",
         "emptyTitle": "New products are on the way",
         "emptyBody": "Sellers are listing more every week. Meanwhile, browse categories or start selling.",
-        "emptyCta": "Sambeni ukushitisha"
+        "emptyCta": "Shitisheni pa Convergeo"
       }
     },
     "trustStrip": {
@@ -181,8 +181,8 @@
     },
     "noSellers": {
       "title": "Takwaba abashitisha",
-      "body": "Ici cintu takwata ama-offers ayabomba nomba. Twaleni ifintu fimbi, nangu bweleleni limbi.",
-      "browseCta": "Twaleni ifintu"
+      "body": "Ici cintu takwata ama-offers ayabomba nomba. Loleni ifintu fimbi, nangu bweleleni limbi.",
+      "browseCta": "Loleni ifintu"
     },
     "buyBox": {
       "addToCart": "Longeni mu cart",
@@ -290,7 +290,16 @@
         "details": "Ifintu fyakulondolola",
         "measurements": "Ukulinga",
         "materials": "Ubwali & ukusunga"
-      }
+      },
+      "keys": {
+        "warranty": "⚠ Warranty",
+        "wattage": "⚠ Wattage",
+        "capacity": "⚠ Capacity",
+        "model": "⚠ Model",
+        "installation_available": "⚠ Installation available"
+      },
+      "installationYes": "⚠ Yes",
+      "installationNo": "⚠ No"
     },
     "tabs": {
       "ariaLabel": "Ifya product",
@@ -330,10 +339,10 @@
       "signInPrompt": "Ingileni mukati ukutuma ubutumwa ku ushitisha pa listing iyi.",
       "signInCta": "Ingileni mukati ukupitilila",
       "errors": {
-        "empty": "Lemeni ubutumwa ushafwile ukutuma.",
+        "empty": "Lembeni ubutumwa ushafwile ukutuma.",
         "tooLong": "Ubutumwa bwalicilapo.",
         "prohibited": "Teti tulefwaya ukutuma ubu butumwa. Fumyeni ifyalekelela ukutuma.",
-        "rateLimited": "Ama-messages yalicilapo. Lemeni limbi.",
+        "rateLimited": "Ama-messages yalicilapo. Lindileni limbi.",
         "ownListing": "Teti mulelanda na bene pa listing yenu.",
         "generic": "Tatwaishibe ukutuma ubutumwa. Checkeni connection no wesheni limbi.",
         "signInRequired": "Ingileni mukati ukulandana na ushitisha."
@@ -342,7 +351,7 @@
     "requestQuote": {
       "cta": "Fwaya quote",
       "dialogTitle": "Fwaya quote ya custom",
-      "dialogHint": "Lemeni ifyo mulefwaya ukufuma ku {vendor}. Akabomfya quote ya formal price imwe mungalonge mu cart.",
+      "dialogHint": "Lembeni ifyo mulefwaya ukufuma ku {vendor}. Akabomfya quote ya formal price imwe mungalonge mu cart.",
       "detailsLabel": "Mulefwaya shani?",
       "detailsPlaceholder": "Ngacakuti: Size, colour, quantity, delivery area, deadline…",
       "submit": "Tumeni request",
@@ -355,10 +364,10 @@
       "signInPrompt": "Ingileni mukati ukufwaya quote kuli uyu ushitisha.",
       "signInCta": "Ingileni mukati ukupitilila",
       "errors": {
-        "empty": "Lemeni ifyo mulefwaya ushafwile ukutuma.",
+        "empty": "Lembeni ifyo mulefwaya ushafwile ukutuma.",
         "tooLong": "Details yalicilapo.",
         "prohibited": "Teti tulefwaya ukutuma iyi request. Fumyeni ifyalekelela ukutuma.",
-        "rateLimited": "Ama-requests yalicilapo. Lemeni limbi.",
+        "rateLimited": "Ama-requests yalicilapo. Lindileni limbi.",
         "ownListing": "Teti mulefwaya quote pa listing yenu.",
         "generic": "Tatwaishibe ukutuma request. Checkeni connection no wesheni limbi.",
         "signInRequired": "Ingileni mukati ukufwaya quote."
@@ -382,7 +391,7 @@
       "success": "Natotela — team ya moderation ikalola.",
       "signedOut": "Ingileni mukati ukureporta listing.",
       "error": "Tatwaishibe ukutuma report iyi. Wesheni limbi.",
-      "rateLimited": "Ama-reports yalicilapo. Lemeni limbi no wesheni.",
+      "rateLimited": "Ama-reports yalicilapo. Lindileni limbi no wesheni.",
       "reasons": {
         "counterfeit": "Cilemona nga counterfeit",
         "prohibited": "Cintu icalekanwa",
@@ -486,8 +495,8 @@
     },
     "defaultCategory": "Ifintu fyonse",
     "emptyBodyNoFilters": "Abacushi bakwisa bululu umuli umo. Langeni categories nangu bweleni limbi.",
-    "emptyBodyFiltered": "Wesheni ukufuta filters nangu twaleni category yambi.",
-    "emptyBody": "Wesheni ukufuta filters nangu twaleni category yambi.",
+    "emptyBodyFiltered": "Wesheni ukufuta filters nangu loleni category yambi.",
+    "emptyBody": "Wesheni ukufuta filters nangu loleni category yambi.",
     "emptyTitle": "Takwaba listings",
     "filters": {
       "appliedAria": "Filters ifyakubomfya",
@@ -495,12 +504,15 @@
       "removeChip": "Futeni filter {filter}",
       "priceRange": "K{min} – K{max}",
       "minPriceOnly": "Ukufuma K{min}",
-      "maxPriceOnly": "Mpaka K{max}"
+      "maxPriceOnly": "Mpaka K{max}",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand: {brand}"
     },
     "loadMore": "Leteni fimbi",
     "loading": "Ilekete…",
     "results": "{count, plural, one {# listing} other {# amalistings}}",
-    "title": "Twaleni {category}",
+    "title": "Loleni {category}",
     "unavailableBody": "Tatwaishibe ukuleta ifintu fyamu category iyi nomba. Wesheni limbi, nangu fweni.",
     "unavailableTitle": "Listings tashifikapo",
     "resultsUnknown": "Ubunji bwa listings tabwaisa",
@@ -508,7 +520,11 @@
     "facets": {
       "conditionUsed": "Yakale",
       "openFilters": "Ama-filters",
-      "filtersActive": "Ama-filters (yakonka)"
+      "filtersActive": "Ama-filters (yakonka)",
+      "installationAvailable": "⚠ Installation",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand"
     },
     "backToTop": "Bwelele pamo",
     "sort": {
