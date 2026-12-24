@@ -8,6 +8,8 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { readCashOffer } from "../../../../lib/cash-choosable";
+import { formatKWhole } from "../../../../lib/format-k-whole";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { fetchShopsPilotDisplay } from "../../../../lib/shops-pilot-display";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
@@ -161,7 +163,7 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
   const badges = readParam(resolvedSearchParams, "badges");
   const page = parseBrowsePage(resolvedSearchParams.page);
 
-  const [directoryResult, platformTotalResult, pilotDisplay] = await Promise.all([
+  const [directoryResult, platformTotalResult, pilotDisplay, cashOffer] = await Promise.all([
     fetchDirectory({
       q,
       category,
@@ -172,6 +174,7 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
     }),
     fetchDirectory({ page: "1", page_size: "1" }),
     fetchShopsPilotDisplay(),
+    readCashOffer(),
   ]);
 
   if (directoryResult.kind === "unavailable") {
@@ -232,10 +235,9 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
       label: formatFacetLabel(facet.value, facet.count),
     }));
 
+  // The cash limit is only ever mentioned when cash can actually be chosen.
   const codCapLabel =
-    pilotDisplay.codCapNgwee !== null
-      ? formatK(pilotDisplay.codCapNgwee, { locale: `${locale}-ZM` })
-      : null;
+    cashOffer !== null ? formatKWhole(cashOffer.capNgwee, { locale: `${locale}-ZM` }) : null;
   const payoutThresholdLabel =
     pilotDisplay.payoutThresholdNgwee !== null
       ? formatK(pilotDisplay.payoutThresholdNgwee, { locale: `${locale}-ZM` })

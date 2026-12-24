@@ -1,7 +1,6 @@
 "use client";
 
 import { ApiError, createApiClient } from "@vergeo/config";
-import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { Stepper } from "@vergeo/ui/src/stepper";
 import dynamic from "next/dynamic";
@@ -16,6 +15,7 @@ import {
   useSession,
 } from "../../../../../lib/customer-session";
 import { focusCheckoutStep } from "../../../../../lib/focus-checkout-step";
+import { formatKWhole } from "../../../../../lib/format-k-whole";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 import { useCartStore } from "../../_components/cart/cart-store";
 import {
@@ -792,7 +792,7 @@ function IdentityCheckoutShell({
         if (cancelled || !isCurrent()) return;
         const methods = options?.available_methods;
         if (Array.isArray(methods) && methods.length === 0) {
-          setOverCodCap(formatK(options.cod_cap_ngwee, { locale: `${locale}-ZM` }));
+          setOverCodCap(formatKWhole(options.cod_cap_ngwee, { locale: `${locale}-ZM` }));
         }
       } catch {
         // Advisory only: the payment step still explains what is available.

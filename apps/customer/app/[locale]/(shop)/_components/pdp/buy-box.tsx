@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 
+import { formatKWhole } from "../../../../../lib/format-k-whole";
 import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import {
   catalogSaleUnitLabels,
@@ -105,8 +106,9 @@ export type BuyBoxProps = {
   compareHref?: string | null;
   compareLabel?: string;
   deliveryFeeNgwee?: number | null;
-  codCapNgwee?: number;
-  /** Cash-on-delivery line. Off unless `pay_at_door` is on. */
+  /** Real cash limit (ngwee). Leave unset/null to hide the cash line. */
+  codCapNgwee?: number | null;
+  /** Cash-on-delivery line. Off unless cash can be chosen (see lib/cash-choosable.ts). */
   showCashOnDelivery?: boolean;
   wishlistSlot?: ReactNode;
   /** Colour/size picker, rendered above pickup + quantity. */
@@ -207,7 +209,7 @@ export function BuyBox({
   variantSlot,
   compareAtNgwee,
   deliveryFeeNgwee,
-  codCapNgwee = 50_000,
+  codCapNgwee = null,
   showCashOnDelivery = false,
   locale = "en",
 }: BuyBoxProps) {
@@ -365,7 +367,10 @@ export function BuyBox({
   const deliveryLineNgwee = typeof deliveryFeeNgwee === "number" ? deliveryFeeNgwee : null;
   const totalPayNgwee = deliveryLineNgwee === null ? null : itemSubtotalNgwee + deliveryLineNgwee;
   const codEligible =
-    showCashOnDelivery && listing.inStock && (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
+    showCashOnDelivery &&
+    codCapNgwee !== null &&
+    listing.inStock &&
+    (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
 
   const hasSimilarItems = useHasSimilarItems();
   const stockPill = (
@@ -462,7 +467,9 @@ export function BuyBox({
         {listing.inStock ? (
           <p className="m-0 text-xs text-text-2" data-testid="pdp-payment-methods">
             {t("pdp.value.totalPay.momo")}
-            {codEligible ? ` ${t("pdp.value.totalPay.codSuffix")}` : null}
+            {codEligible
+              ? ` ${t("pdp.value.totalPay.codUpTo", { cap: formatKWhole(codCapNgwee, { locale: `${locale}-ZM` }) })}`
+              : null}
           </p>
         ) : null}
       </div>

@@ -113,7 +113,7 @@
   },
   "paymentTrust": {
     "footerSeal": "⚠ You pay → Held by Convergeo → Released",
-    "footerPaymentNote": "⚠ Mobile Money & cards with escrow"
+    "footerPaymentNote": "⚠ Mobile Money, cards and cash"
   },
   "codTrust": {
     "line": "⚠ You pay on delivery → We deliver → You confirm"

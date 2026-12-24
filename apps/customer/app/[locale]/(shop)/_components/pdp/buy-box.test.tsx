@@ -17,7 +17,7 @@ const { addCartItem, openMiniCart } = cartMocks;
 
 vi.mock("next-intl", () => ({
   useTranslations: () => {
-    const t = (key: string, values?: Record<string, number>) => {
+    const t = (key: string, values?: Record<string, number | string>) => {
       if (key === "pdp.buyBox.lowStock") {
         return `Only ${values?.count ?? 0} left`;
       }
@@ -26,6 +26,9 @@ vi.mock("next-intl", () => ({
       }
       if (key === "pdp.leadTime") {
         return `Requires ${values?.days ?? 0} days lead time`;
+      }
+      if (key === "pdp.value.totalPay.codUpTo") {
+        return `or cash up to ${values?.cap ?? ""}`;
       }
       if (key === "pdp.buyBox.pickup.required") {
         return "Select a pickup branch to add this item";
@@ -265,14 +268,14 @@ describe("BuyBox", () => {
     });
   });
 
-  it("hides cash on delivery until pay_at_door is on", () => {
+  it("hides the cash line until cash is on and the real limit is known", () => {
     const affordable = { ...inStockListing, priceNgwee: 20_000 };
     const { unmount } = render(
       <BuyBox listing={affordable} labels={labels} pickupLabels={pickupLabels} singleVendor />,
     );
-    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("codSuffix");
+    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("cash up to");
     unmount();
-    render(
+    const { unmount: unmount2 } = render(
       <BuyBox
         listing={affordable}
         labels={labels}
@@ -281,7 +284,48 @@ describe("BuyBox", () => {
         showCashOnDelivery
       />,
     );
-    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("codSuffix");
+    // Cash on but the limit is unknown: nothing invented, line stays hidden.
+    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("cash up to");
+    unmount2();
+    render(
+      <BuyBox
+        listing={affordable}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor
+        showCashOnDelivery
+        codCapNgwee={50_000}
+      />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent(
+      /^.*or cash up to K500(?!\.)/,
+    );
+  });
+
+  it("shows the configured cash limit and hides it above the limit", () => {
+    const { unmount } = render(
+      <BuyBox
+        listing={{ ...inStockListing, priceNgwee: 20_000 }}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor
+        showCashOnDelivery
+        codCapNgwee={30_000}
+      />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent(/or cash up to K300(?!\.)/);
+    unmount();
+    render(
+      <BuyBox
+        listing={{ ...inStockListing, priceNgwee: 40_000 }}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor
+        showCashOnDelivery
+        codCapNgwee={30_000}
+      />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("cash up to");
   });
 
   it("replaces the stepper and Add to cart with Notify me when out of stock", async () => {

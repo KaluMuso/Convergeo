@@ -18,6 +18,7 @@ import {
 } from "../../../(auth)/_components/auth-utils";
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import { checkoutStepHeadingProps } from "../../../../../lib/focus-checkout-step";
+import { formatKWhole } from "../../../../../lib/format-k-whole";
 import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
 import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
@@ -415,7 +416,7 @@ export function StepPayment({
     );
   }
 
-  const codCapFormatted = formatK(options.cod_cap_ngwee, {
+  const codCapFormatted = formatKWhole(options.cod_cap_ngwee, {
     locale: `${locale}-ZM`,
   });
   const totalFormatted = formatK(options.total_ngwee, {

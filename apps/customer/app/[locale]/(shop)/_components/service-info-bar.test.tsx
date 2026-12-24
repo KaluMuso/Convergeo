@@ -31,8 +31,8 @@ describe("ServiceInfoBar", () => {
     );
     const bar = screen.getByTestId("service-info-bar");
     expect(bar).toHaveTextContent(/Lusaka delivery/i);
-    expect(bar).toHaveTextContent(/escrow/i);
-    // Cash at the door is off on prod, so the bar must not promise it.
+    expect(bar).toHaveTextContent(/pay online or in cash/i);
+    // Worded for both ways to pay; the full 'cash on delivery' promise stays off the bar.
     expect(bar).not.toHaveTextContent(/cash on delivery/i);
     expect(bar).not.toHaveTextContent(/coming soon/i);
   });

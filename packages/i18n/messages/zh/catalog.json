@@ -548,7 +548,8 @@
         "total": "应付总额",
         "totalUnknown": "—",
         "momo": "使用 Mobile Money 移动支付（MTN 或 Airtel）",
-        "codSuffix": "或货到付款"
+        "codSuffix": "或货到付款",
+        "codUpTo": "或现金支付，上限 {cap}"
       },
       "priceDrop": {
         "heading": "降价时通知我",

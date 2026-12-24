@@ -52,8 +52,8 @@ describe("english placeholder prefix", () => {
     expect(getEnglishPlaceholderSidecar().issue).toBe(1382);
     expect(englishPlaceholderSidecar.bem).toEqual(scanPlaceholderKeys("bem"));
     expect(englishPlaceholderSidecar.nya).toEqual(scanPlaceholderKeys("nya"));
-    expect(englishPlaceholderSidecar.bem.length).toBe(1494);
-    expect(englishPlaceholderSidecar.nya.length).toBe(1493);
+    expect(englishPlaceholderSidecar.bem.length).toBe(1495);
+    expect(englishPlaceholderSidecar.nya.length).toBe(1494);
   });
 });
 
@@ -70,17 +70,16 @@ describe("loadNamespace strips placeholders for vernacular locales only", () => 
     expect(await resolveMessage("bem", "app.name")).toBe("Convergeo");
   });
 
-  it("shows escrow wording and no COD claim on the bem and nya delivery strip", async () => {
+  it("shows the pay-online-or-cash wording on the bem and nya delivery strip", async () => {
     for (const locale of ["bem", "nya"] as const) {
       const catalog = await loadNamespace(locale, "catalog");
       const message = (catalog.home as { serviceBar: { message: string } }).serviceBar.message;
-      expect(message).toContain("escrow");
-      expect(message).not.toMatch(/cash on delivery|K500/i);
+      expect(message).toMatch(/online or in cash/i);
       expect(message).not.toContain("⚠");
     }
   });
 
-  it("hides the cash-on-delivery line on the bem and nya home banner", async () => {
+  it("keeps the home banner true for online and cash on the bem and nya home banner", async () => {
     for (const locale of ["bem", "nya"] as const) {
       const catalog = await loadNamespace(locale, "catalog");
       const home = catalog.home as {
@@ -88,9 +87,9 @@ describe("loadNamespace strips placeholders for vernacular locales only", () => 
         trust: { escrow: string };
       };
       const banner = `${home.hero.escrowLine} ${home.trust.escrow}`;
-      expect(banner).not.toMatch(/cash on delivery|pay cash when|pay when it arrives/i);
       expect(banner).not.toContain("⚠");
-      expect(home.hero.escrowLine).toMatch(/Mobile Money/i);
+      expect(home.hero.escrowLine).toMatch(/until you confirm delivery/i);
+      expect(home.hero.escrowLine).toMatch(/Cash is paid when your order arrives/i);
       expect(home.trust.escrow).toMatch(/Held by Convergeo/);
     }
   });

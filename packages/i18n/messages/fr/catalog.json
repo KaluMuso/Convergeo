@@ -507,6 +507,7 @@
     "value": {
       "totalPay": {
         "codSuffix": "ou en espèces à la livraison",
+        "codUpTo": "ou en espèces jusqu'à {cap}",
         "item": "Article × {qty}",
         "delivery": "Livraison à Lusaka (estimation)",
         "deliveryUnknown": "Calculé au paiement",

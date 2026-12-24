@@ -159,8 +159,10 @@ export type PdpInteractiveBodyProps = {
   };
   comparisonCodCapNgwee: number;
   comparisonCodChipsEnabled: boolean;
-  /** Price-box cash line. Off unless `pay_at_door` is on. */
+  /** Price-box cash line. Off unless cash can be chosen (see lib/cash-choosable.ts). */
   showCashOnDelivery?: boolean;
+  /** Real cash limit for the cash line; null hides it. Not the comparison cap. */
+  cashLimitNgwee?: number | null;
   trustLabels: {
     delivery: string;
     pickup: string;
@@ -223,6 +225,7 @@ export function PdpInteractiveBody({
   comparisonCodCapNgwee,
   comparisonCodChipsEnabled,
   showCashOnDelivery = false,
+  cashLimitNgwee = null,
   trustLabels,
   wishlistLabels,
   contactVendorLabels,
@@ -450,7 +453,7 @@ export function PdpInteractiveBody({
             compareLabel={comparePageLabel}
             compareAtNgwee={selectedVariant?.compareAtNgwee ?? null}
             deliveryFeeNgwee={selectedDeliveryFeeNgwee}
-            codCapNgwee={comparisonCodCapNgwee}
+            codCapNgwee={cashLimitNgwee}
             showCashOnDelivery={showCashOnDelivery}
             variantSlot={
               hasVariants ? (

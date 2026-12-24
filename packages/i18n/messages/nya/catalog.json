@@ -18,7 +18,7 @@
       "sampleListing": "Listing ya sample"
     },
     "hero": {
-      "escrowLine": "⚠ Pay with Mobile Money or card — held by Convergeo until you are happy.",
+      "escrowLine": "⚠ Pay online and Convergeo holds your money until you confirm delivery. Cash is paid when your order arrives.",
       "escrowStep1": "⚠ You order",
       "escrowStep2": "⚠ We deliver",
       "escrowStep3": "⚠ You pay on arrival",
@@ -65,7 +65,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",
-      "message": "⚠ Mobile Money and card payments held in escrow · Lusaka delivery"
+      "message": "⚠ Pay online or in cash · Lusaka delivery"
     },
     "rails": {
       "departmentTitle": "Zatsopano mu {category}",
@@ -149,7 +149,7 @@
     },
     "trustStrip": {
       "ariaLabel": "⚠ Why shop on Convergeo",
-      "cod": "⚠ Mobile Money escrow · Pay safely online",
+      "cod": "⚠ Pay safely · Mobile Money, card or cash",
       "verified": "⚠ Verified sellers",
       "lusaka": "⚠ Lusaka delivery",
       "returns": "⚠ Returns policy"
@@ -309,7 +309,7 @@
     },
     "trust": {
       "delivery": "Delivery ilipo kwa wogulitsa uyu",
-      "escrow": "⚠ Mobile Money and card payments are held in escrow until you confirm delivery.",
+      "escrow": "⚠ Online payments are held in escrow until you confirm delivery. Cash is paid on arrival.",
       "pickup": "Pickup ilipo kwa wogulitsa uyu",
       "preferredSeller": "Wogulitsa preferred — {name}",
       "returns": "Returns ndi refunds",
@@ -443,7 +443,8 @@
         "total": "Ndalama zonse zomwe mulipira",
         "totalUnknown": "Sikudziwika",
         "momo": "Lipirani ndi Mobile Money (MTN kapena Airtel)",
-        "codSuffix": "kapena ndalama pa delivery"
+        "codSuffix": "kapena ndalama pa delivery",
+        "codUpTo": "⚠ or cash up to {cap}"
       },
       "priceDrop": {
         "heading": "⚠ Tell me if the price drops",
