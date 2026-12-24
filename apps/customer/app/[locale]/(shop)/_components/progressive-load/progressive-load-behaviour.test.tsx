@@ -237,9 +237,25 @@ describe("keeping the place for the Back button", () => {
       });
       return <p data-testid="count">{state.items.length}</p>;
     }
+    const again = render(<Fresh />);
+    expect(screen.getByTestId("count")).toHaveTextContent("1");
+    // Back to this entry later must not bring the pre-reload items back either.
+    again.unmount();
     render(<Fresh />);
     expect(screen.getByTestId("count")).toHaveTextContent("1");
     getEntries.mockRestore();
+  });
+
+  it("does not let a page being left overwrite the place of the entry returned to", async () => {
+    const { saveSnapshot, readSnapshot } = await import("./progressive-load-restore");
+    window.history.replaceState({ __vgPl: "entryA" }, "");
+    saveSnapshot({ resetKey: "k", items: [{ id: "a", title: "A" }], cursor: "c1" }, "entryA");
+    // The shopper pressed Back: history now belongs to another entry.
+    window.history.replaceState({ __vgPl: "entryB" }, "");
+    saveSnapshot({ resetKey: "k", items: [{ id: "z", title: "Z" }], cursor: "c9" }, "entryA");
+    expect(readSnapshot<Item>("k")).toBeNull();
+    window.history.replaceState({ __vgPl: "entryA" }, "");
+    expect(readSnapshot<Item>("k")?.snapshot.cursor).toBe("c1");
   });
 
   it("keeps the last complete place when a list is too long to store", async () => {

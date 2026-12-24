@@ -4,7 +4,8 @@ import { usePrefersReducedData } from "@vergeo/ui/src/use-prefers-reduced-data";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
 import {
-  isReloadedDocument,
+  discardPlaceIfReloaded,
+  entryIdNow,
   readSnapshot,
   saveScroll,
   saveSnapshot,
@@ -111,6 +112,7 @@ export function useProgressiveLoad<T extends { id: string }>(
   const autoLoadsRef = useRef(0);
   const pendingScrollRef = useRef<{ y: number; items: T[] } | null>(null);
   const restoringRef = useRef(false);
+  const entryIdRef = useRef<string | null>(null);
   const itemsRef = useRef(items);
   const resetKeyRef = useRef(resetKey);
 
@@ -131,7 +133,10 @@ export function useProgressiveLoad<T extends { id: string }>(
     pendingScrollRef.current = null;
 
     // Back button: bring the loaded pages and the scroll position back.
-    const restored = restore && !isReloadedDocument() ? readSnapshot<T>(resetKey) : null;
+    if (restore) discardPlaceIfReloaded();
+    // Writes below only count while the shopper is still on this history entry.
+    entryIdRef.current = restore ? entryIdNow() : null;
+    const restored = restore ? readSnapshot<T>(resetKey) : null;
     if (restored && restored.snapshot.items.length > initialItems.length) {
       const fresh = new Map(initialItems.map((item) => [item.id, item]));
       const restoredItems = restored.snapshot.items.map((item) => fresh.get(item.id) ?? item);
@@ -180,7 +185,7 @@ export function useProgressiveLoad<T extends { id: string }>(
       timer = window.setTimeout(() => {
         timer = null;
         if (restoringRef.current || pendingScrollRef.current) return;
-        saveScroll(window.scrollY);
+        saveScroll(window.scrollY, entryIdRef.current);
       }, 200);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -225,14 +230,21 @@ export function useProgressiveLoad<T extends { id: string }>(
         if (nextCursor && (nextCursor === next || seenCursorsRef.current.has(nextCursor))) {
           setCursor(null);
           setStatus("complete");
-          if (restore) saveSnapshot({ resetKey: resetKeyRef.current, items: merged, cursor: null });
+          if (restore)
+            saveSnapshot(
+              { resetKey: resetKeyRef.current, items: merged, cursor: null },
+              entryIdRef.current,
+            );
           return;
         }
 
         setCursor(nextCursor);
         setStatus(nextCursor ? "ready" : "complete");
         if (restore)
-          saveSnapshot({ resetKey: resetKeyRef.current, items: merged, cursor: nextCursor });
+          saveSnapshot(
+            { resetKey: resetKeyRef.current, items: merged, cursor: nextCursor },
+            entryIdRef.current,
+          );
       })
       .catch((err: unknown) => {
         if (requestId !== requestIdRef.current) return;
