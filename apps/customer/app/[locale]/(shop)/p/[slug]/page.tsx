@@ -43,6 +43,10 @@ import {
   type Listing,
   type ProductDetail,
 } from "../../_components/pdp/fetch-product";
+import {
+  isIllustrationImage,
+  withoutIllustrations,
+} from "../../_components/pdp/illustration-marker";
 import { LazyPdpDetailsTabs } from "../../_components/pdp/lazy-pdp-details-tabs";
 import {
   LazyAboutThisItem,
@@ -505,7 +509,8 @@ function toComparisonListings(
 }
 
 function productImageUrls(product: ProductDetail): string[] {
-  return resolveCloudinaryImageUrls(product.images.map((image) => image.public_id));
+  // AI illustrations are never product data for Google (they are not the real product).
+  return resolveCloudinaryImageUrls(withoutIllustrations(product.images.map((image) => image.public_id)));
 }
 
 function lowestListingPriceNgwee(listings: Listing[]): number | null {
@@ -573,7 +578,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       // Real product photo first (WhatsApp picks the first), then the
       // generated name + price card.
       imageUrls: [
-        ...(product.images[0]?.public_id
+        ...(product.images[0]?.public_id && !isIllustrationImage(product.images[0].public_id)
           ? [cldUrl(product.images[0].public_id, { width: 1200 })]
           : []),
         ogImageUrl,

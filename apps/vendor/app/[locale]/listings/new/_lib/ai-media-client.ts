@@ -18,6 +18,20 @@ export type DescriptionDraft = {
   description: string;
 };
 
+export type IllustrationProposal = {
+  suggestion_id: string | null;
+  public_id: string;
+  label_key: string;
+  review_required: boolean;
+};
+
+export type IllustrationAccepted = {
+  listing_id: string;
+  image_id: string;
+  public_id: string;
+  position: number;
+};
+
 export type SignedListingUpload = {
   cloud_name: string;
   api_key: string;
@@ -62,6 +76,20 @@ export function createAiMediaClient(getToken: () => string | null | Promise<stri
         method: "POST",
         body: JSON.stringify({ kind: "product", name, brand }),
       });
+    },
+
+    illustrate(listingId: string, name: string): Promise<IllustrationProposal> {
+      return client.request<IllustrationProposal>("/vendor/ai-media/illustration", {
+        method: "POST",
+        body: JSON.stringify({ listing_id: listingId, name }),
+      });
+    },
+
+    acceptIllustration(suggestionId: string): Promise<IllustrationAccepted> {
+      return client.request<IllustrationAccepted>(
+        `/vendor/ai-media/illustration/${suggestionId}/accept`,
+        { method: "POST", body: "{}" },
+      );
     },
 
     decideSuggestion(suggestionId: string, decision: "accepted" | "rejected"): Promise<unknown> {

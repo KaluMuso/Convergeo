@@ -338,6 +338,7 @@
       "rolloverZoom": "鼠标悬停图片即可放大",
       "tapToExpand": "点击展开大图",
       "openLightbox": "打开全屏图片查看器",
+      "illustrationLabel": "插图，非实物",
       "thumbAria": "第 {current} 张图片，共 {total} 张",
       "moreImages": "{count, plural, one {还有 # 张图片} other {还有 # 张图片}}"
     },

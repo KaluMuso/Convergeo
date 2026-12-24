@@ -348,6 +348,7 @@ export function PdpInteractiveBody({
       zoomOut: t("pdp.lightbox.zoomOut"),
       indicator: t.raw("pdp.gallery.indicator") as string,
       imagesTab: t("pdp.lightbox.imagesTab"),
+      illustrationLabel: t("pdp.gallery.illustrationLabel"),
     }),
     [galleryLabels.next, galleryLabels.previous, t],
   );

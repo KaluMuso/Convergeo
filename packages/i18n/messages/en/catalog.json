@@ -354,6 +354,7 @@
       "rolloverZoom": "Roll over image to zoom in",
       "tapToExpand": "Tap to expand",
       "openLightbox": "Open full-screen image viewer",
+      "illustrationLabel": "Illustration, not the actual product",
       "thumbAria": "Image {current} of {total}",
       "moreImages": "{count, plural, one {# more image} other {# more images}}"
     },

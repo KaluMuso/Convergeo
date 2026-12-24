@@ -347,6 +347,7 @@
       "rolloverZoom": "Survolez l'image pour zoomer",
       "tapToExpand": "Appuyez pour agrandir",
       "openLightbox": "Ouvrir la visionneuse plein écran",
+      "illustrationLabel": "Illustration, pas le produit réel",
       "thumbAria": "Image {current} sur {total}",
       "moreImages": "{count, plural, one {# autre image} other {# autres images}}"
     },

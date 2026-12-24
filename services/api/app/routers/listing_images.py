@@ -7,6 +7,7 @@ from app.core.auth import CurrentUser, require_role
 from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.services.ai_media.marker import is_illustration
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.vendor_plans.canonical_photos import find_duplicate, normalize_sha256
@@ -233,6 +234,24 @@ def _enforce_image_cap(
         )
 
 
+def _refuse_illustration_as_photo(*, listing_id: str, reason: str) -> AppError:
+    """An AI illustration is never the product photo: refuse changes that would make it one."""
+    return AppError(
+        code="illustration_not_a_photo",
+        message="An illustration cannot be the product photo",
+        http_status=409,
+        details={
+            "listing_id": listing_id,
+            "reason": reason,
+            "message_key": "vendor.listings.images.illustration.notAPhoto",
+        },
+    )
+
+
+def _public_id(row: dict[str, Any]) -> str:
+    return str(row.get("cloudinary_public_id", ""))
+
+
 def _serialize_image(row: dict[str, Any]) -> ListingImageResponse:
     return ListingImageResponse(
         id=str(row["id"]),
@@ -275,6 +294,10 @@ def attach_listing_image(
         listing_id=parsed_listing_id,
     )
     _assert_listing_editable(listing, listing_id=parsed_listing_id)
+
+    if is_illustration(body.cloudinary_public_id):
+        # Illustrations only enter a listing through the audited accept route (slot 2+).
+        raise _refuse_illustration_as_photo(listing_id=parsed_listing_id, reason="attach")
 
     existing = _list_images(service_client, parsed_listing_id)
     # Plan photo cap (flag `vendor_plans`): own uploads only, never above the
@@ -393,6 +416,14 @@ def detach_listing_image(
             details={"image_id": parsed_image_id},
         )
 
+    remaining_after = sorted(
+        (row for row in images if str(row.get("id")) != parsed_image_id),
+        key=lambda row: int(row.get("position", 0)),
+    )
+    if remaining_after and is_illustration(_public_id(remaining_after[0])):
+        # Removing this photo would leave an illustration as the first (or only) image.
+        raise _refuse_illustration_as_photo(listing_id=parsed_listing_id, reason="delete")
+
     (
         service_client.client.table("listing_images")
         .delete()
@@ -439,6 +470,10 @@ def reorder_listing_images(
             http_status=400,
             details={"image_ids": body.image_ids},
         )
+
+    by_id = {str(row["id"]): row for row in images}
+    if requested_ids and is_illustration(_public_id(by_id[requested_ids[0]])):
+        raise _refuse_illustration_as_photo(listing_id=parsed_listing_id, reason="reorder")
 
     temp_offset = 100
     for index, image_id in enumerate(requested_ids):

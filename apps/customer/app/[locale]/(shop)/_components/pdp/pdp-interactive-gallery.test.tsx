@@ -277,6 +277,39 @@ describe("PdpInteractiveBody gallery (digest 1378788464 regression)", () => {
     expect(screen.getByTestId("gallery-indicator")).toHaveTextContent("Image 2 of 2");
   });
 
+  it("labels an AI illustration as not the actual product, and only that image", () => {
+    renderBody({
+      listingImages: [
+        { publicId: "listings/v1/real-photo", alt: "Itel A70 front" },
+        { publicId: "listings/v1/illustration/ai_abc_1", alt: "Itel A70 drawing" },
+      ],
+    });
+
+    expect(screen.queryByTestId("pdp-gallery-illustration-label")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next image" }));
+    expect(screen.getByTestId("pdp-gallery-illustration-label")).toHaveTextContent(
+      "Illustration, not the actual product",
+    );
+  });
+
+  it("marks an illustration in the thumbnail strip and in the full-screen view", async () => {
+    renderBody({
+      listingImages: [
+        { publicId: "listings/v1/real-photo", alt: "Itel A70 front" },
+        { publicId: "listings/v1/illustration/ai_abc_1", alt: "Itel A70 drawing" },
+      ],
+    });
+
+    expect(await screen.findByTestId("gallery-thumb-illustration-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("gallery-thumb-illustration-0")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("gallery-thumb-1"));
+    fireEvent.click(screen.getAllByRole("button", { name: "Open full-screen image viewer" })[0]!);
+    expect(await screen.findByTestId("pdp-lightbox-illustration-label")).toHaveTextContent(
+      "Illustration, not the actual product",
+    );
+  });
+
   it("shows a labelled empty-gallery state when no images exist", () => {
     renderBody({ listingImages: [], productImages: [] });
 

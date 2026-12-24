@@ -251,6 +251,7 @@
       "rolloverZoom": "Pitani pa chithunzi kuti muwonse bwino",
       "tapToExpand": "Gwiritsani ntchito kuti mufotse",
       "openLightbox": "Tsegulani chithunzi chakukulu",
+      "illustrationLabel": "⚠ Illustration, not the actual product",
       "thumbAria": "Chithunzi {current} cha {total}",
       "moreImages": "{count, plural, one {chithunzi # chinaso} other {zithunzi # zinaso}}"
     },

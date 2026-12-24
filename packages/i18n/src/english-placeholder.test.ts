@@ -52,8 +52,8 @@ describe("english placeholder prefix", () => {
     expect(getEnglishPlaceholderSidecar().issue).toBe(1382);
     expect(englishPlaceholderSidecar.bem).toEqual(scanPlaceholderKeys("bem"));
     expect(englishPlaceholderSidecar.nya).toEqual(scanPlaceholderKeys("nya"));
-    expect(englishPlaceholderSidecar.bem.length).toBe(1480);
-    expect(englishPlaceholderSidecar.nya.length).toBe(1479);
+    expect(englishPlaceholderSidecar.bem.length).toBe(1494);
+    expect(englishPlaceholderSidecar.nya.length).toBe(1493);
   });
 });
 

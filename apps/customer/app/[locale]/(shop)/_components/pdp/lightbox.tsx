@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { formatPdpGalleryIndicator } from "./gallery-labels";
+import { isIllustrationImage } from "./illustration-marker";
 
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 4;
@@ -36,6 +37,8 @@ export type LightboxLabels = {
   /** ICU-style template with {current} and {total}. */
   indicator: string;
   imagesTab?: string;
+  /** Shown on AI illustrations; they are never the actual product. */
+  illustrationLabel?: string;
 };
 
 export type LightboxProps = {
@@ -433,6 +436,14 @@ export function Lightbox({
                 priority
               />
             </MotionWrap>
+            {labels.illustrationLabel && isIllustrationImage(image.publicId) ? (
+              <span
+                data-testid="pdp-lightbox-illustration-label"
+                className="pointer-events-none absolute bottom-3 left-3 rounded-md bg-surface/90 px-2 py-1 text-xs font-medium text-text-1 shadow-sm"
+              >
+                {labels.illustrationLabel}
+              </span>
+            ) : null}
             {total > 1 ? (
               <div className="absolute inset-y-0 flex w-full items-center justify-between px-1">
                 <button
@@ -474,6 +485,7 @@ export function Lightbox({
                 images={images}
                 index={index}
                 cloudName={cloudName}
+                illustrationLabel={labels.illustrationLabel}
                 pick={setIndex}
                 resetZoom={() => {
                   setZoom(MIN_ZOOM);
@@ -516,12 +528,14 @@ function MotionGrid({
   images,
   index,
   cloudName,
+  illustrationLabel,
   pick,
   resetZoom,
 }: {
   images: Array<{ publicId: string; alt: string }>;
   index: number;
   cloudName?: string;
+  illustrationLabel?: string;
   pick: (index: number) => void;
   resetZoom: () => void;
 }) {
@@ -537,7 +551,7 @@ function MotionGrid({
             resetZoom();
           }}
           className={[
-            "aspect-square overflow-hidden rounded border bg-surface",
+            "relative aspect-square overflow-hidden rounded border bg-surface",
             thumbIndex === index ? "border-2 border-primary" : "border-border",
           ].join(" ")}
         >
@@ -549,6 +563,14 @@ function MotionGrid({
             cloudName={cloudName}
             className="h-full w-full object-contain"
           />
+          {illustrationLabel && isIllustrationImage(thumb.publicId) ? (
+            <span
+              data-testid={`pdp-lightbox-thumb-illustration-${thumbIndex}`}
+              className="pointer-events-none absolute inset-x-0 bottom-0 bg-surface/90 px-1 text-center text-[10px] leading-4 text-text-1"
+            >
+              {illustrationLabel}
+            </span>
+          ) : null}
         </button>
       ))}
     </MotionSafeWrapper>

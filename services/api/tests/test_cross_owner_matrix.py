@@ -106,6 +106,8 @@ UNVERIFIED: dict[tuple[str, str], str] = {
     ("POST", "/organiser/events/{event_id}/end"): _GATE,
     ("POST", "/organiser/events/{event_id}/publish"): _GATE,
     ("GET", "/vendor/ai-assist/catalog/{product_id}/options"): _GATE,
+    ("POST", "/vendor/ai-media/illustration/{suggestion_id}/accept"): _GATE
+    + "; covered by test_ai_media_illustration.py",
     ("POST", "/clips/{clip_id}/comments"): _GATE,
     ("GET", "/vendor/event-collaboration/requests/{request_id}"): _GATE,
     ("PATCH", "/vendor/event-collaboration/requests/{request_id}"): _GATE,
