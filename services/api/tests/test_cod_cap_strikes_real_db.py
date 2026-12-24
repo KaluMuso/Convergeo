@@ -34,6 +34,7 @@ ACCOUNT_A = "11111111-1111-1111-1111-111111111111"
 ACCOUNT_B = "22222222-2222-2222-2222-222222222222"
 ADMIN = "99999999-9999-9999-9999-999999999999"
 SHARED_PHONE = "+260971234567"
+LISTING_ID = "cccccccc-0000-0000-0000-000000001810"
 
 
 @pytest.fixture(autouse=True)
@@ -43,7 +44,8 @@ def _clean(db: PgConn) -> None:  # noqa: F811
         "UPDATE public.orders SET cod = false WHERE cod;",
         "DELETE FROM public.cod_strikes;",
         "DELETE FROM public.platform_config WHERE key = 'cod_open_cap_ngwee';",
-        f"UPDATE public.profiles SET phone = NULL WHERE id IN ('{ACCOUNT_A}', '{ACCOUNT_B}');",
+        f"UPDATE public.profiles SET phone = '+260971000001' WHERE id = '{ACCOUNT_A}';",
+        f"UPDATE public.profiles SET phone = '+260971000002' WHERE id = '{ACCOUNT_B}';",
     ):
         assert db.run(sql).ok
 
@@ -62,14 +64,16 @@ def _place(
     method: str = "cod",
 ) -> Any:
     session_id = str(uuid.uuid4())
-    listing_id = str(uuid.uuid4())
+    listing_id = LISTING_ID  # one reused listing: vendors have a listing cap
     ids = _load_ids()
     phone_sql = f"'{contact_phone}'" if contact_phone else "NULL"
     for sql in (
         f"""INSERT INTO public.vendor_listings (id, vendor_id, product_id, price_ngwee,
               condition, stock_mode, stock_qty, status)
             VALUES ('{listing_id}', '{VENDOR_A}', '{ids["products"]["phone"]}', {total},
-              'new', 'tracked', 5, 'active');""",
+              'new', 'tracked', 5, 'active')
+            ON CONFLICT (id) DO UPDATE
+              SET price_ngwee = EXCLUDED.price_ngwee, stock_qty = 5, status = 'active';""",
         f"""INSERT INTO public.checkout_groups (id, customer_id, idempotency_key,
               subtotal_ngwee, delivery_fee_ngwee, total_ngwee, status, contact_phone)
             VALUES ('{session_id}', '{account}', 'chk-{session_id}', {total}, 0, {total},
@@ -337,3 +341,36 @@ def test_phone_key_normalises_every_spelling(db: PgConn) -> None:  # noqa: F811
     for raw in ("0971234567", "260971234567", "+260 97 123 4567", "971234567", "+260-971-234-567"):
         assert db.run(f"SELECT public.cod_phone_key('{raw}');").rows == ["+260971234567"], raw
     assert db.run("SELECT public.cod_phone_key('12345') IS NULL;").rows == ["t"]
+
+
+def test_changing_profile_phone_after_ordering_does_not_free_the_cap(
+    db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
+) -> None:
+    _set_phone(db, ACCOUNT_A, SHARED_PHONE)
+    _set_phone(db, ACCOUNT_B, SHARED_PHONE)
+    assert _place(db, pg_service, account=ACCOUNT_A, total=50_000)
+    _set_phone(db, ACCOUNT_A, "+260971555555")  # A moves to a new number
+    with pytest.raises(AppError) as excinfo:
+        _place(db, pg_service, account=ACCOUNT_B, total=10_000)
+    assert excinfo.value.code == "checkout.cod_open_cap"
+
+
+def test_strike_lands_on_the_phone_saved_at_placement(
+    db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
+) -> None:
+    _set_phone(db, ACCOUNT_A, SHARED_PHONE)
+    order = _place(db, pg_service, account=ACCOUNT_A, total=10_000)
+    _set_phone(db, ACCOUNT_A, "+260971555555")
+    strike = _refuse(db, str(order.orders[0].order_id))
+    keys = db.run(f"SELECT phone_keys FROM public.cod_strikes WHERE id = '{strike}';").rows
+    assert keys == ["{+260971234567}"]
+
+
+def test_cash_without_any_phone_is_refused_but_prepaid_is_not(
+    db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
+) -> None:
+    assert db.run(f"UPDATE public.profiles SET phone = NULL WHERE id = '{ACCOUNT_A}';").ok
+    with pytest.raises(AppError) as excinfo:
+        _place(db, pg_service, account=ACCOUNT_A, total=10_000)
+    assert excinfo.value.code == "checkout.cod_phone_required"
+    assert len(_place(db, pg_service, account=ACCOUNT_A, total=10_000, method="momo").orders) == 1

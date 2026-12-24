@@ -1603,6 +1603,7 @@ export type Database = {
       }
       checkout_groups: {
         Row: {
+          cod_phone_keys: string[] | null
           contact_phone: string | null
           coupon_code: string | null
           coupon_id: string | null
@@ -1620,6 +1621,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          cod_phone_keys?: string[] | null
           contact_phone?: string | null
           coupon_code?: string | null
           coupon_id?: string | null
@@ -1637,6 +1639,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cod_phone_keys?: string[] | null
           contact_phone?: string | null
           coupon_code?: string | null
           coupon_id?: string | null

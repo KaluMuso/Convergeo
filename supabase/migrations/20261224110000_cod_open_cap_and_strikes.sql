@@ -14,14 +14,22 @@
 --      the phone keys. The cap is platform_config.cod_open_cap_ngwee (default 50000 = K500,
 --      delivery included).
 --
+-- The phone keys of a cash checkout are SAVED on the checkout group at placement
+-- (checkout_groups.cod_phone_keys), so a buyer who later changes their profile phone cannot
+-- free the cap or move a strike. A cash checkout with no known phone is refused.
+--
 -- Courier-fault is not a strike kind: record_cod_strike() rejects anything but refusal / no_show.
--- Additive. Nothing here changes an existing table. Reversible:
+-- Additive. Reversible (roll the API back first; it calls these functions):
+--   delete from public.platform_config where key = 'cod_open_cap_ngwee';
+--   alter table public.checkout_groups drop column if exists cod_phone_keys;
 --   drop function if exists public.assert_cod_cash_allowed(uuid, uuid);
 --   drop function if exists public.reset_cod_strike(uuid, uuid, text);
 --   drop function if exists public.record_cod_strike(uuid, text, text, uuid);
 --   drop function if exists public.cod_strike_keys(uuid, uuid);
 --   drop table if exists public.cod_strikes;
 --   drop function if exists public.cod_phone_key(text);
+
+alter table public.checkout_groups add column if not exists cod_phone_keys text[];
 
 create or replace function public.cod_phone_key(p_phone text)
 returns text
@@ -65,6 +73,7 @@ alter table public.cod_strikes enable row level security;
 alter table public.cod_strikes force row level security;
 revoke all on public.cod_strikes from public, anon, authenticated;
 grant select on public.cod_strikes to service_role;
+revoke insert, update, delete, truncate on public.cod_strikes from service_role;
 
 comment on table public.cod_strikes is
   'Admin-marked cash refusals/no-shows (#1810). Two active strikes disable cash for the account and its phones. Written only by record_cod_strike / reset_cod_strike.';
@@ -125,7 +134,11 @@ begin
   if found then
     return v_id; -- replay: one strike per order
   end if;
-  v_keys := public.cod_strike_keys(v_order.customer_id, v_order.checkout_group_id);
+  select coalesce(
+           (select g.cod_phone_keys from public.checkout_groups g
+             where g.id = v_order.checkout_group_id),
+           public.cod_strike_keys(v_order.customer_id, v_order.checkout_group_id))
+    into v_keys;
   insert into public.cod_strikes (order_id, customer_id, phone_keys, kind, note, created_by)
   values (p_order_id, v_order.customer_id, v_keys, p_kind, btrim(p_note), p_actor)
   returning id into v_id;
@@ -194,6 +207,10 @@ declare
 begin
   perform pg_advisory_xact_lock(hashtext('cod_open_order:' || p_customer::text));
   v_keys := public.cod_strike_keys(p_customer, p_group);
+  if coalesce(array_length(v_keys, 1), 0) = 0 then
+    raise exception 'FIXA_COD_PHONE_REQUIRED';
+  end if;
+  update public.checkout_groups set cod_phone_keys = v_keys where id = p_group;
   for v_key in select unnest(v_keys) order by 1 loop
     perform pg_advisory_xact_lock(hashtext('cod_phone:' || v_key));
   end loop;
@@ -221,9 +238,11 @@ begin
      )
      and (
        g.customer_id = p_customer
-       or public.cod_phone_key(g.contact_phone) = any (v_keys)
-       or public.cod_phone_key((select p.phone from public.profiles p where p.id = g.customer_id))
-            = any (v_keys)
+       or (g.cod_phone_keys is not null and g.cod_phone_keys && v_keys)
+       or (g.cod_phone_keys is null and (
+            public.cod_phone_key(g.contact_phone) = any (v_keys)
+            or public.cod_phone_key((select p.phone from public.profiles p where p.id = g.customer_id))
+                 = any (v_keys)))
      );
   select total_ngwee into v_this from public.checkout_groups where id = p_group;
   if v_this is null then

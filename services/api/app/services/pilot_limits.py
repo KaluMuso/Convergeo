@@ -221,6 +221,7 @@ _CLOSED_ORDER_STATUSES = ("delivered", "completed", "cancelled")
 COD_OPEN_ORDER_MARKER = "FIXA_COD_OPEN_ORDER_LIMIT"
 COD_OPEN_CAP_MARKER = "FIXA_COD_OPEN_CAP"
 COD_STRIKES_MARKER = "FIXA_COD_STRIKES_BLOCKED"
+COD_PHONE_REQUIRED_MARKER = "FIXA_COD_PHONE_REQUIRED"
 COD_CHECK_UNAVAILABLE_MARKER = "FIXA_COD_CHECK_UNAVAILABLE"
 
 
@@ -257,6 +258,13 @@ def cod_cash_error_for_marker(error: str) -> AppError | None:
             ),
             http_status=422,
             details={"message_key": "checkout.payment.codOpenCap", "field": "method"},
+        )
+    if COD_PHONE_REQUIRED_MARKER in error:
+        return AppError(
+            code="checkout.cod_phone_required",
+            message="Add a phone number to your account to pay cash on delivery.",
+            http_status=422,
+            details={"message_key": "checkout.payment.codPhoneRequired", "field": "method"},
         )
     if COD_CHECK_UNAVAILABLE_MARKER in error:
         return AppError(
