@@ -345,6 +345,8 @@ const servicesRailLabels = {
 };
 
 const vendorsRailLabels = {
+  productCountOne: "{count} product",
+  productCountOther: "{count} products",
   listings: "Products",
   reviews: "Reviews",
   rating: "{rating} ({count})",
