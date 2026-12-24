@@ -765,8 +765,16 @@ def test_offers_setting_ignores_non_boolean_stored_values() -> None:
 def test_offers_consent_helper_is_strict() -> None:
     from app.services.notifications.fallback import offers_email_consented
 
-    assert offers_email_consented({"marketing_email": True}) is True
-    for prefs in ({}, {"email": True}, {"marketing_email": None}, {"marketing_email": "yes"}):
+    good = {"marketing_email": True, "marketing_email_opt_in_at": "2026-12-23T10:00:00+00:00"}
+    assert offers_email_consented(good) is True
+    for prefs in (
+        {},
+        {"email": True},
+        {"marketing_email": None},
+        {"marketing_email": "yes"},
+        {"marketing_email": True},  # no recorded time
+        {"marketing_email": True, "marketing_email_opt_in_at": ""},
+    ):
         assert offers_email_consented(prefs) is False
 
 

@@ -77,13 +77,17 @@ def channel_consented(channel: str, notif_prefs: dict[str, Any]) -> bool:
 
 
 def offers_email_consented(notif_prefs: dict[str, Any]) -> bool:
-    """True only when the customer switched "Send me offers" on themselves.
+    """True only when the customer switched "Send me offers" on themselves, with evidence.
 
     The general ``email`` preference defaults to on and never counts as agreeing to
-    offers. Only an explicit ``marketing_email: true`` does; missing, null or malformed
-    values mean no consent.
+    offers. Only an explicit ``marketing_email: true`` does, and only together with the
+    server-written ``marketing_email_opt_in_at`` time; missing, null or malformed values
+    mean no consent. A bare ``true`` without the time (never written by the API) is refused.
     """
-    return notif_prefs.get("marketing_email") is True
+    if notif_prefs.get("marketing_email") is not True:
+        return False
+    opted_in_at = notif_prefs.get("marketing_email_opt_in_at")
+    return isinstance(opted_in_at, str) and bool(opted_in_at.strip())
 
 
 def sms_step_enabled(notif_prefs: dict[str, Any]) -> bool:

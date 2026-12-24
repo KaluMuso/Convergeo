@@ -65,8 +65,8 @@ SHARED_ID_ROUTES: dict[tuple[str, str], str] = {
     ),
     ("POST", "/qa/{kind}/{item_id}/flag"): (
         "Community flagging: any signed-in user may flag any Q&A item (bumps flag_count). "
-        "NOTE: there is no per-user dedupe (retention.py flag_qa), so one user can reach "
-        "AUTO_HIDE_FLAGS alone; tracked as a follow-up issue, not fixed here."
+        "One flag per user per item (qa_flags, #1526); test_retention_and_recommendations "
+        "proves repeat flags are a no-op."
     ),
     (
         "DELETE",
