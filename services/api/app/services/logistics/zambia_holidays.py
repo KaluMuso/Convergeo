@@ -15,7 +15,9 @@ from typing import Final
 #: (month, day, name) holidays on a fixed date.
 _FIXED: Final[tuple[tuple[int, int, str], ...]] = (
     (1, 1, "New Year's Day"),
+    (3, 8, "International Women's Day"),
     (3, 12, "Youth Day"),
+    (4, 28, "Kenneth Kaunda Day"),
     (5, 1, "Labour Day"),
     (5, 25, "Africa Freedom Day"),
     (10, 18, "National Day of Prayer"),

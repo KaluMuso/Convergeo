@@ -8,6 +8,7 @@ import {
   formatEstimateDate,
   lusakaHour,
 } from "./delivery-estimate";
+import { isPublicHoliday } from "./zambia-holidays";
 
 const labels = {
   deliveryToday: "Delivery in Lusaka today",
@@ -220,6 +221,51 @@ describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
 
   it("the made-to-order ready date also starts on a working day", () => {
     const ready = estimateReadyDate({ kind: "pickup", leadTimeDays: 1 }, at("2026-12-25"));
-    expect(ready.toISOString().slice(0, 10)).toBe("2026-12-27");
+    // 25 Dec is a holiday, 26 Dec dispatches, a 1 day lead lands on Sunday 27 Dec: rolls to Monday.
+    expect(ready.toISOString().slice(0, 10)).toBe("2026-12-28");
+  });
+
+  it("a ready date never lands on a Sunday or a holiday", () => {
+    for (const day of ["2026-12-23", "2026-12-24", "2026-12-26", "2026-12-30"]) {
+      const ready = estimateReadyDate({ kind: "delivery", leadTimeDays: 1 }, at(day));
+      const iso = ready.toISOString().slice(0, 10);
+      expect(ready.getUTCDay()).not.toBe(0);
+      expect(isPublicHoliday(iso)).toBe(false);
+    }
+  });
+
+  it("a made-to-order range starts on a working day", () => {
+    const est = estimateDelivery(
+      { ...stocked, fulfilmentMode: "made_to_order", leadTimeDays: 1 },
+      at("2026-12-24"),
+    );
+    // dispatch today (24th), +1 lead = 25th holiday -> 26th (2 days out)
+    expect(est).toEqual({ kind: "delivery", when: "days", min: 2, max: 3 });
+  });
+
+  it("a shop that publishes only Sundays promises nothing", () => {
+    expect(estimateDelivery({ ...stocked, openDays: ["sun"] }, at("2026-12-23"))).toBeNull();
+  });
+});
+
+describe("deliveryPromise on public holidays (mirrors the API)", () => {
+  const lusaka = (iso: string) => new Date(`${iso}Z`);
+  it("Christmas Day morning is not delivered today", () => {
+    const promise = deliveryPromise(lusaka("2026-12-25T07:00:00"), "home");
+    expect(promise.date).toBe("2026-12-26");
+    expect(promise.day).toBe("tomorrow");
+    expect([promise.windowStart, promise.windowEnd]).toEqual(["11:00", "14:00"]);
+  });
+
+  it("Christmas Eve after 14:00 skips the holiday", () => {
+    const home = deliveryPromise(lusaka("2026-12-24T13:00:00"), "home");
+    expect(home.date).toBe("2026-12-26");
+    const work = deliveryPromise(lusaka("2026-12-24T13:00:00"), "work");
+    expect(work.date).toBe("2026-12-28");
+    expect(work.day).toBe("later");
+  });
+
+  it("Christmas Eve morning still delivers today", () => {
+    expect(deliveryPromise(lusaka("2026-12-24T07:00:00"), "home").day).toBe("today");
   });
 });

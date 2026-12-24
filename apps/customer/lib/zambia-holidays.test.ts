@@ -5,10 +5,12 @@ import { isPublicHoliday, publicHolidays } from "./zambia-holidays";
 // Mirrored in services/api/tests/test_zambia_holidays_promise.py: change both together.
 const HOLIDAYS_2026 = [
   "2026-01-01",
+  "2026-03-09",
   "2026-03-12",
   "2026-04-03",
   "2026-04-04",
   "2026-04-06",
+  "2026-04-28",
   "2026-05-01",
   "2026-05-25",
   "2026-07-06",
@@ -20,10 +22,12 @@ const HOLIDAYS_2026 = [
 ];
 const HOLIDAYS_2027 = [
   "2027-01-01",
+  "2027-03-08",
   "2027-03-12",
   "2027-03-26",
   "2027-03-27",
   "2027-03-29",
+  "2027-04-28",
   "2027-05-01",
   "2027-05-25",
   "2027-07-05",

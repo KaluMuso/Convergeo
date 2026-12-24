@@ -73,14 +73,26 @@ export function isDispatchDay(
 }
 
 /** Days from today to the first dispatch day: today before the cut-off, else the next one. */
-export function daysToFirstDispatch(now: Date, openDays?: readonly string[] | null): number {
+export function daysToFirstDispatch(now: Date, openDays?: readonly string[] | null): number | null {
   const { date: today, weekday, minutes } = lusakaParts(now);
   if (minutes < LUSAKA_CUTOFF_HOUR * 60 && isDispatchDay(today, weekday, openDays)) return 0;
   for (let offset = 1; offset <= 14; offset += 1) {
     const day = addDays(today, offset);
     if (isDispatchDay(day, (weekday + offset) % 7, openDays)) return offset;
   }
-  return 1;
+  return null; // the shop publishes no day it can dispatch: promise nothing
+}
+
+/** Push `offset` days out to the next day that is not a Sunday or a public holiday. */
+export function workingDayOffset(now: Date, offset: number): number {
+  const { date: today, weekday } = lusakaParts(now);
+  let result = offset;
+  for (let guard = 0; guard < 14; guard += 1) {
+    const day = addDays(today, result);
+    if (isDispatchDay(day, (weekday + result) % 7)) return result;
+    result += 1;
+  }
+  return result;
 }
 
 export function estimateDelivery(
@@ -92,9 +104,11 @@ export function estimateDelivery(
   }
   const madeToOrder = input.fulfilmentMode === "made_to_order";
   const lead = madeToOrder ? Math.max(1, input.leadTimeDays ?? 1) : 0;
-  const dispatchOffset = daysToFirstDispatch(now, input.openDays) + lead;
+  const firstDispatch = daysToFirstDispatch(now, input.openDays);
+  if (firstDispatch === null) return null;
+  const dispatchOffset = firstDispatch + lead;
   const kind = input.deliveryAvailable ? "delivery" : "pickup";
-  const first = dispatchOffset;
+  const first = workingDayOffset(now, dispatchOffset);
   if (madeToOrder) {
     return { kind, when: "days", min: first, max: first + 1 };
   }
@@ -136,8 +150,11 @@ export type ReadyDateInput = {
  */
 export function estimateReadyDate(input: ReadyDateInput, now: Date = new Date()): Date {
   const lead = Math.max(1, Math.round(input.leadTimeDays));
-  const offsetDays =
-    daysToFirstDispatch(now, input.openDays) + lead + (input.kind === "delivery" ? 1 : 0);
+  const firstDispatch = daysToFirstDispatch(now, input.openDays) ?? 1;
+  const offsetDays = workingDayOffset(
+    now,
+    firstDispatch + lead + (input.kind === "delivery" ? 1 : 0),
+  );
   return new Date(now.getTime() + offsetDays * MS_PER_DAY);
 }
 
@@ -206,7 +223,7 @@ const WORK_LATEST = 16 * 60 + 45;
  * (fulfilment step `delivery_promise`) wins once it is known; this is the
  * before-submit preview. Weekdays: by 11:00 -> 12:00–14:30; by 14:00 ->
  * 15:00–16:45 (work) / 17:00–19:30 (home); later -> next working day.
- * Saturday: homes only, order by 10:00 -> 11:00–14:00. Sunday: none.
+ * Saturday: homes only, order by 10:00 -> 11:00–14:00. Sunday and public holidays: none.
  */
 export function deliveryPromise(
   now: Date,
@@ -216,16 +233,21 @@ export function deliveryPromise(
   const { date: today, weekday, minutes } = lusakaParts(now);
   let date = today;
   let window: [number, number];
-  if (weekday >= 1 && weekday <= 5 && minutes < 11 * 60) {
+  const holiday = isPublicHoliday(today);
+  if (!holiday && weekday >= 1 && weekday <= 5 && minutes < 11 * 60) {
     window = ROUND1;
-  } else if (weekday >= 1 && weekday <= 5 && minutes < LUSAKA_CUTOFF_HOUR * 60) {
+  } else if (!holiday && weekday >= 1 && weekday <= 5 && minutes < LUSAKA_CUTOFF_HOUR * 60) {
     window = addressType === "work" ? WORK_ROUND2 : HOME_ROUND2;
-  } else if (weekday === 6 && minutes < 10 * 60 && addressType === "home") {
+  } else if (!holiday && weekday === 6 && minutes < 10 * 60 && addressType === "home") {
     window = SATURDAY;
   } else {
     let offset = 1;
     let day = (weekday + 1) % 7;
-    while (day === 0 || (day === 6 && addressType === "work")) {
+    while (
+      day === 0 ||
+      (day === 6 && addressType === "work") ||
+      isPublicHoliday(addDays(today, offset))
+    ) {
       offset += 1;
       day = (day + 1) % 7;
     }

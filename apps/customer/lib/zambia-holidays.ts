@@ -8,7 +8,9 @@
 
 const FIXED: ReadonlyArray<readonly [month: number, day: number]> = [
   [1, 1], // New Year's Day
+  [3, 8], // International Women's Day
   [3, 12], // Youth Day
+  [4, 28], // Kenneth Kaunda Day
   [5, 1], // Labour Day
   [5, 25], // Africa Freedom Day
   [10, 18], // National Day of Prayer
