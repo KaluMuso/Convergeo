@@ -136,6 +136,26 @@ export function resolveEnvironment(
   );
 }
 
+/**
+ * Browser-safe label sources. Next.js inlines only LITERAL `process.env.NAME` reads in
+ * browser code; passing the whole `process.env` object (the defaults above) gives `{}` there,
+ * so browser reports lost their release and fell back to "development". Every read below is
+ * literal on purpose. Do not turn this into a loop or a lookup by name.
+ * `NEXT_PUBLIC_VERCEL_*` exist only while Vercel "Automatically expose System Environment
+ * Variables" is on (the default).
+ */
+export function browserSentryEnv(): NodeJS.ProcessEnv {
+  return {
+    NEXT_PUBLIC_SENTRY_RELEASE: process.env.NEXT_PUBLIC_SENTRY_RELEASE,
+    NEXT_PUBLIC_VERGEO_BUILD_ID: process.env.NEXT_PUBLIC_VERGEO_BUILD_ID,
+    VERCEL_GIT_COMMIT_SHA: process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA,
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
+    NEXT_PUBLIC_VERGEO_ENV: process.env.NEXT_PUBLIC_VERGEO_ENV,
+    VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV,
+    NODE_ENV: process.env.NODE_ENV,
+  } as NodeJS.ProcessEnv;
+}
+
 /** Production must not expose the sentry-test route without an explicit secret. */
 export function isSentryTestEndpointEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   const secret = (env.SENTRY_TEST_SECRET || "").trim();

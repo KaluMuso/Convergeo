@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   EMAIL_MASK,
   PHONE_MASK,
   REDACTED,
   TOKEN_MASK,
+  browserSentryEnv,
   isSentryTestEndpointEnabled,
   resolveEnvironment,
   resolveReleaseSha,
@@ -114,5 +115,31 @@ describe("scrub", () => {
       expect(typeof scrub(text)).toBe("string");
     }
     expect(performance.now() - start).toBeLessThan(5000);
+  });
+});
+
+describe("browserSentryEnv", () => {
+  it("maps the NEXT_PUBLIC_* sources onto the names the resolvers read", () => {
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA", "abc123");
+    vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "production");
+    for (const k of [
+      "NEXT_PUBLIC_SENTRY_RELEASE",
+      "NEXT_PUBLIC_SENTRY_ENVIRONMENT",
+      "NEXT_PUBLIC_VERGEO_BUILD_ID",
+      "NEXT_PUBLIC_VERGEO_ENV",
+    ]) {
+      vi.stubEnv(k, "");
+    }
+    expect(resolveReleaseSha(browserSentryEnv())).toBe("abc123");
+    expect(resolveEnvironment(browserSentryEnv())).toBe("production");
+    vi.unstubAllEnvs();
+  });
+
+  it("prefers the explicit Sentry settings", () => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_RELEASE", "rel1");
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "staging");
+    expect(resolveReleaseSha(browserSentryEnv())).toBe("rel1");
+    expect(resolveEnvironment(browserSentryEnv())).toBe("staging");
+    vi.unstubAllEnvs();
   });
 });
