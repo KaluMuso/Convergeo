@@ -7,6 +7,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { buildPageMetadata } from "../../../../../lib/page-title";
 import { CodTrustLine } from "../../../_components/cod-trust-line";
+import { HideFooterSeal } from "../../../_components/hide-footer-seal";
 import { OrderYouSavedLine } from "../../../_components/order-you-saved-line";
 import { AccountListBoundary } from "../../_components/account-list-boundary";
 import { getAccountListSession } from "../../_components/account-list-server";
@@ -201,6 +202,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
   const content = (
     <section className="flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-[2fr_1fr] lg:items-start lg:gap-6">
       <LiveOrderRefresh status={order.status} />
+      {isCod ? <HideFooterSeal /> : null}
       <header className="space-y-2 lg:col-span-2 min-w-0">
         <Link
           href={`/${locale}/account/orders`}

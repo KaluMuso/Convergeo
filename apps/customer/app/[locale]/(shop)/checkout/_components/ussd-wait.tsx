@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { resolveApiBaseUrl } from "../../../../../lib/api-base-url";
 import { useSession } from "../../../../../lib/customer-session";
 import { CodTrustLine } from "../../../_components/cod-trust-line";
+import { HideFooterSeal } from "../../../_components/hide-footer-seal";
 import { OrderConfirmationSavings } from "../../../account/orders/[id]/_components/order-confirmation-savings";
 import { resolveMomoPollOutcome } from "../_lib/payment-outcome";
 
@@ -514,6 +515,7 @@ export function PendingPaymentShell({
       : null;
     return (
       <div className="space-y-5" data-testid="payment-cod">
+        <HideFooterSeal />
         <h1 className="font-display text-h1 text-display-ink">{labels.codTitle}</h1>
         <div className="space-y-4 rounded-card border border-border bg-surface p-5">
           {cod && orderNumber ? (

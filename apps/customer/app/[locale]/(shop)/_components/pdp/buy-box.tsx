@@ -462,7 +462,9 @@ export function BuyBox({
         {listing.inStock ? (
           <p className="m-0 text-xs text-text-2" data-testid="pdp-payment-methods">
             {t("pdp.value.totalPay.momo")}
-            {codEligible ? ` ${t("pdp.value.totalPay.codSuffix")}` : null}
+            {codEligible
+              ? ` ${t("pdp.value.totalPay.codUpTo", { cap: formatK(codCapNgwee, { locale: `${locale}-ZM` }) })}`
+              : null}
           </p>
         ) : null}
       </div>

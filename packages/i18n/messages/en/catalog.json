@@ -105,7 +105,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Delivery and pickup information",
-      "message": "Mobile Money and card payments held in escrow · Lusaka delivery"
+      "message": "Pay online or in cash · Lusaka delivery"
     },
     "merchPreview": {
       "banner": "Draft preview — merchandising changes are not live until you publish in admin."
@@ -120,7 +120,7 @@
         "title": "Welcome to Convergeo",
         "subtitle": "Your config-driven storefront will appear here as merchandising slots go live."
       },
-      "escrowLine": "Pay with Mobile Money or card — held by Convergeo until you are happy.",
+      "escrowLine": "Pay online and Convergeo holds your money until you confirm delivery. Cash is paid when your order arrives.",
       "escrowStep1": "You order",
       "escrowStep2": "We deliver",
       "escrowStep3": "You pay on arrival",
@@ -275,7 +275,7 @@
     },
     "trustStrip": {
       "ariaLabel": "Why shop on Convergeo",
-      "cod": "Mobile Money escrow · Pay safely online",
+      "cod": "Pay safely · Mobile Money, card or cash",
       "verified": "Verified sellers",
       "lusaka": "Lusaka delivery",
       "returns": "Returns policy"
@@ -527,7 +527,7 @@
       "delivery": "Delivery available for this seller",
       "pickup": "Pickup available for this seller",
       "returns": "Returns & refunds",
-      "escrow": "Mobile Money and card payments are held in escrow until you confirm delivery.",
+      "escrow": "Online payments are held in escrow until you confirm delivery. Cash is paid on arrival.",
       "returnEligibility": "Faulty or wrong item? Report it within 48 hours and get the item and delivery refunded. Changed your mind (where the seller allows it)? The item price is refunded, the original delivery is not, we pay the return trip and there is no restocking fee."
     },
     "condition": {
@@ -580,7 +580,8 @@
         "total": "Total you pay",
         "totalUnknown": "—",
         "momo": "Pay with Mobile Money (MTN or Airtel)",
-        "codSuffix": "or cash on delivery"
+        "codSuffix": "or cash on delivery",
+        "codUpTo": "or cash up to {cap}"
       },
       "priceDrop": {
         "heading": "Tell me if the price drops",

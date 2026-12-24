@@ -17,7 +17,7 @@ const { addCartItem, openMiniCart } = cartMocks;
 
 vi.mock("next-intl", () => ({
   useTranslations: () => {
-    const t = (key: string, values?: Record<string, number>) => {
+    const t = (key: string, values?: Record<string, number | string>) => {
       if (key === "pdp.buyBox.lowStock") {
         return `Only ${values?.count ?? 0} left`;
       }
@@ -26,6 +26,9 @@ vi.mock("next-intl", () => ({
       }
       if (key === "pdp.leadTime") {
         return `Requires ${values?.days ?? 0} days lead time`;
+      }
+      if (key === "pdp.value.totalPay.codUpTo") {
+        return `or cash up to ${values?.cap ?? ""}`;
       }
       if (key === "pdp.buyBox.pickup.required") {
         return "Select a pickup branch to add this item";
@@ -270,7 +273,7 @@ describe("BuyBox", () => {
     const { unmount } = render(
       <BuyBox listing={affordable} labels={labels} pickupLabels={pickupLabels} singleVendor />,
     );
-    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("codSuffix");
+    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("cash up to");
     unmount();
     render(
       <BuyBox
@@ -281,7 +284,34 @@ describe("BuyBox", () => {
         showCashOnDelivery
       />,
     );
-    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("codSuffix");
+    // The cap comes from the real setting (default K500), never a hard-coded figure.
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("or cash up to K500.00");
+  });
+
+  it("shows the configured cash limit and hides it above the limit", () => {
+    const { unmount } = render(
+      <BuyBox
+        listing={{ ...inStockListing, priceNgwee: 20_000 }}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor
+        showCashOnDelivery
+        codCapNgwee={30_000}
+      />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("or cash up to K300.00");
+    unmount();
+    render(
+      <BuyBox
+        listing={{ ...inStockListing, priceNgwee: 40_000 }}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor
+        showCashOnDelivery
+        codCapNgwee={30_000}
+      />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("cash up to");
   });
 
   it("replaces the stepper and Add to cart with Notify me when out of stock", async () => {

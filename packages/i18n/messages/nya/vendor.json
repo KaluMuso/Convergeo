@@ -1335,7 +1335,7 @@
       "ready_for_collection": "Yakonzeka kwa rider",
       "after": {
         "confirm": "The customer is told you accepted. Next you'll pack it.",
-        "reject": "⚠ The order is cancelled and the customer is told why. Convergeo handles any refund.",
+        "reject": "⚠ The order is cancelled and the customer is told why. If they paid online, Convergeo handles the refund.",
         "pack": "The customer sees that you're preparing their order.",
         "ship": "Tap when the rider has the parcel. Add the rider's name or phone.",
         "ready_for_pickup": "The customer is told to come and collect it from you.",

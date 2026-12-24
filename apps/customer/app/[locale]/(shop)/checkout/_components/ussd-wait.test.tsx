@@ -314,6 +314,16 @@ describe("PendingPaymentShell — provider success commits payment-confirming be
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it("hides the footer escrow seal on a cash order, but not while paying online", async () => {
+    renderPendingShell(statusPayload({ status: "pending", cod: true }));
+    await screen.findByTestId("payment-cod");
+    expect(screen.getByTestId("hide-footer-seal")).toBeInTheDocument();
+    cleanup();
+    renderPendingShell(statusPayload({ status: "ussd_pushed" }));
+    await screen.findByTestId("ussd-wait");
+    expect(screen.queryByTestId("hide-footer-seal")).toBeNull();
+  });
+
   it("a cash order never shows the pay-on-your-phone title, even while loading", async () => {
     renderPendingShell(statusPayload({ status: "pending", cod: true }));
     // Loading state: neutral heading, not the phone-payment one.
