@@ -385,13 +385,21 @@ def test_phone_signin_run_approval_is_manual_opt_in_for_one_run() -> None:
         "E2E_APPROVED_CUSTOMER_PHONE",
         "E2E_APPROVED_VENDOR_PHONE",
     ]
-    for name in names:
-        expr = env[name]
-        assert "github.event_name == 'workflow_dispatch'" in expr
-        assert "inputs.internal_operation_id == ''" in expr
-        assert "inputs.approve_phone_signin_run == true" in expr
-    assert "github.run_id" in env["E2E_APPROVED_RUN_ID"]
-    assert "github.run_attempt" in env["E2E_APPROVED_RUN_ATTEMPT"]
+    gate = (
+        "github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' "
+        "&& inputs.approve_phone_signin_run == true"
+    )
+    values = {
+        "E2E_OTP_RECIPIENT_APPROVED": "'1'",
+        "E2E_APPROVED_RUN_ID": "github.run_id",
+        "E2E_APPROVED_RUN_ATTEMPT": "github.run_attempt",
+        "E2E_APPROVED_CUSTOMER_PHONE": "'+260970000001'",
+        "E2E_APPROVED_VENDOR_PHONE": "'+260970000004'",
+    }
+    assert set(values) == set(names)
+    for name, value in values.items():
+        # Exact expression: nothing can be appended to widen the condition.
+        assert env[name] == "${{ " + gate + " && " + value + " || '' }}"
     # Provider (money) approvals stay unmapped.
     for name in ("E2E_MOMO_PROVIDER_APPROVED", "E2E_PAID_TICKET_PROVIDER_APPROVED"):
         assert name not in env
