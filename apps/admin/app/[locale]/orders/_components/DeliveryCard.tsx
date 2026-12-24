@@ -72,6 +72,9 @@ export function DeliveryCard({ locale, order, board }: Props) {
   }, [dispatch?.id]);
 
   const phone = order.customer_phone;
+  // The API shows only the last four digits (••••4567) to admins who may not contact the
+  // customer; that is not a number anyone can call, so no call, copy or WhatsApp links.
+  const phoneMasked = phone?.includes("•") ?? false;
   const dropoff = parsed?.dropoff ?? null;
   const addressCopy = dropoff ? [dropoff.text, dropoff.mapsUrl].filter(Boolean).join("\n") : null;
 
@@ -103,7 +106,11 @@ export function DeliveryCard({ locale, order, board }: Props) {
         <div className="space-y-1">
           <dt className="text-xs text-muted">{t("customer")}</dt>
           <dd className="text-sm text-text">{order.customer_display_name ?? "—"}</dd>
-          {phone ? (
+          {phone && phoneMasked ? (
+            <dd className="font-mono text-sm text-text" data-testid="phone-masked">
+              {phone}
+            </dd>
+          ) : phone ? (
             <dd className="flex flex-wrap items-center gap-2">
               <a
                 href={telHref(phone)}

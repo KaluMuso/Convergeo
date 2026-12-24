@@ -103,6 +103,17 @@ dedupe, recovery, missing data) and `services/api/tests/test_ops_money_report.py
 
 Deactivate the workflow. Remove `/etc/cron.d/vergeo5-ops-metrics` to stop the host push. The API endpoint is read-only and can stay.
 
+## Workflow failure alert (error workflow, issue 1363)
+
+`infra/n8n/ops-failure-alert.json` emails King when a linked ops workflow (for example the Ops alert router) fails, without relying on the router itself. It ships inactive, reads no n8n environment variables, and sends metadata only (workflow name, last node, status), once per 30 minutes per workflow and node.
+
+1. Import the file. Open node "Settings (alert address)", replace `REPLACE_WITH_ALERT_EMAIL` with the address, and set the label (`production`, or `staging` in a staging copy). Until you do, it fails loudly.
+2. Open node "Email Both Operators" and pick the `Resend (ops alerts)` credential.
+3. **Publish / activate this workflow.** n8n does not run an unpublished error workflow: no execution, no email, no warning. Publish it again after any later edit (n8n runs the published version, not the draft). The repo file stays `active: false`.
+4. In each workflow to watch (router `ma444zE8RFJCtcvl`, and the staging drafts in a staging copy), Settings, "Error workflow", choose this workflow. This edits a live workflow, so it is King's or the Merge and deploy thread's step, not part of this PR.
+5. Test: the failure must come from an automatic run (schedule or webhook) of a published watched workflow; n8n does not run error workflows for manual executions. Expect one email. No items out of "Confirm email sent" means Resend accepted it.
+6. Limits: it only fires when an execution of a linked workflow errors. A workflow that is switched off, or n8n itself down, needs the uptime check and an outside monitor. The router's own email node continues on error, so if Resend refuses the router's email the router run still looks successful and this workflow does not fire. Both use the same Resend credential, so a Resend outage or revoked key silences both.
+
 ## Turn on website down alerts (King, about 10 minutes)
 
 1. Back up n8n (`/usr/local/bin/vergeo5-n8n-backup`).
