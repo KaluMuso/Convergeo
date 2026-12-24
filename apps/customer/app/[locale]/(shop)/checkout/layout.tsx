@@ -19,5 +19,11 @@ export default async function CheckoutLayout({ children, params }: LayoutProps) 
   }
   setRequestLocale(locale);
   const checkout = await loadNamespace(locale as Locale, "checkout");
-  return <ExtraMessages extra={{ checkout }}>{children}</ExtraMessages>;
+  // Checkout steps swap between short placeholders and tall forms, so the page keeps a full
+  // screen of height (as the shop main used to) and the footer does not jump while steps load.
+  return (
+    <ExtraMessages extra={{ checkout }}>
+      <div className="min-h-svh">{children}</div>
+    </ExtraMessages>
+  );
 }
