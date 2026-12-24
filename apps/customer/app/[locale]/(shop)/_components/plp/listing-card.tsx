@@ -7,11 +7,7 @@ import { emitToastKey } from "@vergeo/ui/src/toast";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import {
-  estimateDelivery,
-  formatDeliveryEstimate,
-  type DeliveryEstimateLabels,
-} from "../../../../../lib/delivery-estimate";
+import { estimateDelivery } from "../../../../../lib/delivery-estimate";
 import { queueListingImpression } from "../../../../../lib/listing-view-telemetry";
 import { isDemoListingPublicId, shouldShowSampleListingBadge } from "../demo-listing";
 import { offerBadgeLabel, type OfferBadgeLabels } from "../offers/offer-badge";
@@ -62,8 +58,6 @@ export type ListingCardLabels = {
   conditionRefurbished?: string;
   conditionUsed?: string;
   logistics?: LogisticsPillLabels;
-  /** catalog.delivery.* — renders "Delivery in Lusaka tomorrow" style line. */
-  delivery?: DeliveryEstimateLabels;
   /** catalog.madeToOrder.* — renders the "Made to order · ready within a week" badge. */
   madeToOrder?: MadeToOrderLabels;
   /** catalog.offers.badge.* — W8 offer pill ("Buy 2 get 1 free"). */
@@ -251,10 +245,6 @@ export function ListingCard({
     inStock: listing.inStock,
   });
 
-  const deliveryLine = labels.delivery
-    ? formatDeliveryEstimate(deliveryEstimate, labels.delivery)
-    : null;
-
   const sellersFromLine =
     labels.sellersFrom &&
     typeof listing.productSellerCount === "number" &&
@@ -278,7 +268,8 @@ export function ListingCard({
     ? formatMadeToOrderBadge(listing.fulfilmentMode, listing.leadTimeDays, labels.madeToOrder)
     : null;
 
-  // Dense cards already carry the delivery line; the pill row is for roomy layouts only.
+  // The pill row is for roomy layouts only. Cards carry no dispatch promise (King, 24 Dec):
+  // it stays on the product page and at checkout.
   const showLogisticsPills = Boolean(labels.logistics) && density !== "compact";
 
   const vendorLabel = (
@@ -314,7 +305,6 @@ export function ListingCard({
         meta={
           conditionLabel ||
           showLogisticsPills ||
-          deliveryLine ||
           madeToOrderLine ||
           sellersFromLine ||
           deliversTodayPill ? (
@@ -338,15 +328,6 @@ export function ListingCard({
                   data-testid="listing-card-made-to-order"
                 >
                   {madeToOrderLine}
-                </span>
-              ) : null}
-              {deliveryLine ? (
-                <span
-                  className="font-semibold text-success"
-                  data-testid="listing-card-delivery"
-                  suppressHydrationWarning
-                >
-                  {deliveryLine}
                 </span>
               ) : null}
               {showLogisticsPills && labels.logistics ? (

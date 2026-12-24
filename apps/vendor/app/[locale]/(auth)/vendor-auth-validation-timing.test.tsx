@@ -79,7 +79,7 @@ describe("vendor auth — validation timing", () => {
     vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
     const user = userEvent.setup();
     render(
-      await VendorSignupPage({
+      await VendorLoginPage({
         params: Promise.resolve({ locale: "en" }),
         searchParams: Promise.resolve({}),
       }),

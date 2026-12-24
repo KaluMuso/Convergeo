@@ -103,6 +103,17 @@ dedupe, recovery, missing data) and `services/api/tests/test_ops_money_report.py
 
 Deactivate the workflow. Remove `/etc/cron.d/vergeo5-ops-metrics` to stop the host push. The API endpoint is read-only and can stay.
 
+## Workflow failure alert (error workflow, issue 1363)
+
+`infra/n8n/ops-failure-alert.json` emails King when a linked ops workflow (for example the Ops alert router) fails, without relying on the router itself. It ships inactive, reads no n8n environment variables, and sends metadata only (workflow name, last node, status), once per 30 minutes per workflow and node.
+
+1. Import the file. Open node "Settings (alert address)", replace `REPLACE_WITH_ALERT_EMAIL` with the address, and set the label (`production`, or `staging` in a staging copy). Until you do, it fails loudly.
+2. Open node "Email Both Operators" and pick the `Resend (ops alerts)` credential.
+3. **Publish / activate this workflow.** n8n does not run an unpublished error workflow: no execution, no email, no warning. Publish it again after any later edit (n8n runs the published version, not the draft). The repo file stays `active: false`.
+4. In each workflow to watch (router `ma444zE8RFJCtcvl`, and the staging drafts in a staging copy), Settings, "Error workflow", choose this workflow. This edits a live workflow, so it is King's or the Merge and deploy thread's step, not part of this PR.
+5. Test: the failure must come from an automatic run (schedule or webhook) of a published watched workflow; n8n does not run error workflows for manual executions. Expect one email. No items out of "Confirm email sent" means Resend accepted it.
+6. Limits: it only fires when an execution of a linked workflow errors. A workflow that is switched off, or n8n itself down, needs the uptime check and an outside monitor. The router's own email node continues on error, so if Resend refuses the router's email the router run still looks successful and this workflow does not fire. Both use the same Resend credential, so a Resend outage or revoked key silences both.
+
 ## Turn on website down alerts (King, about 10 minutes)
 
 1. Back up n8n (`/usr/local/bin/vergeo5-n8n-backup`).
@@ -120,4 +131,5 @@ Deactivate the workflow. Remove `/etc/cron.d/vergeo5-ops-metrics` to stop the ho
 
 - Importing this file into n8n: open "Settings (alert addresses)", replace `REPLACE_WITH_ALERT_EMAIL` with the real address (comma separated for more than one), save, and publish. Until you do, every run fails loudly at that node and no alert goes out, so do not import it over the live router without filling it in.
 - The live router is not changed by this file. To move the live router to the same pattern, a person edits it in n8n; nothing here does that.
-- A test now fails the build if any file in `infra/n8n` carries a personal address or phone number.
+- A test now fails the build if any top-level workflow `*.json` file in `infra/n8n` carries an address outside vergeo5.com or an unspaced `260` phone number. It does not read `infra/n8n/live/`, the `.md` or `.mjs` files, or numbers written with spaces or dashes, so review those by eye.
+- If the placeholder is left in, the failure shows only as a failed run in n8n and nobody is emailed, so run the workflow once after import and check that it finishes.
