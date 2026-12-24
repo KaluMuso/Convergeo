@@ -22,8 +22,8 @@ export const PHONE_SIGNIN_RESTORE_ISSUE = "#1967";
 
 /**
  * The run-scoped owner approvals the phone sign-in journeys need before they may
- * request a sign-in code. The hosted workflow deliberately does not map them (the
- * owner wires them per run), so they are the one thing allowed to turn a phone
+ * request a sign-in code. The hosted workflow maps them only for a manual run with
+ * the approve_phone_signin_run box ticked (a re-run keeps it), so otherwise they are the one thing allowed to turn a phone
  * journey into an explicit, labelled skip instead of a failure.
  */
 export const OWNER_APPROVAL_FIXTURES: readonly string[] = [
