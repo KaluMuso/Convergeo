@@ -5,6 +5,13 @@ import { vendorShopHref } from "./search/search-result-href";
 const SELLER_LINK_CLASS =
   "relative z-[2] inline-flex min-h-6 max-w-full items-center truncate underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing";
 
+/**
+ * Inline variant for tight cards: the name flows as plain text, so a long name is cut by the
+ * parent's clamp part-way (`Sold by Demo S...`) instead of the whole name being dropped.
+ */
+const SELLER_LINK_FLOW_CLASS =
+  "relative z-[2] pb-2.5 pt-1.5 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing";
+
 const VENDOR_PLACEHOLDERS = ["{vendor}", "{name}"] as const;
 
 function resolveVendorPlaceholder(template: string): (typeof VENDOR_PLACEHOLDERS)[number] | null {
@@ -25,6 +32,8 @@ type SoldByVendorLabelProps = {
   vendorId?: string;
   className?: string;
   stopPropagation?: boolean;
+  /** `flow` lets the name wrap and clip like text; the default keeps a 24px tall link. */
+  variant?: "default" | "flow";
   "data-testid"?: string;
 };
 
@@ -37,6 +46,7 @@ export function SoldByVendorLabel({
   vendorId,
   className,
   stopPropagation = false,
+  variant = "default",
   "data-testid": testId,
 }: SoldByVendorLabelProps) {
   const slug = vendorSlug?.trim() ?? "";
@@ -58,6 +68,7 @@ export function SoldByVendorLabel({
         vendorName={vendorName}
         vendorId={vendorId}
         stopPropagation={stopPropagation}
+        variant={variant}
         data-testid={testId}
       />
       {after}
@@ -73,6 +84,7 @@ type SellerNameLinkProps = {
   className?: string;
   /** When nested under a card overlay link, avoid activating the overlay. */
   stopPropagation?: boolean;
+  variant?: "default" | "flow";
   "data-testid"?: string;
 };
 
@@ -83,6 +95,7 @@ export function SellerNameLink({
   vendorId,
   className,
   stopPropagation = false,
+  variant = "default",
   "data-testid": testId = "seller-name-link",
 }: SellerNameLinkProps) {
   const slug = vendorSlug.trim();
@@ -94,7 +107,13 @@ export function SellerNameLink({
     <Link
       href={vendorShopHref(locale, slug, vendorName, vendorId)}
       data-testid={testId}
-      className={className ? `${SELLER_LINK_CLASS} ${className}` : SELLER_LINK_CLASS}
+      className={
+        className
+          ? `${variant === "flow" ? SELLER_LINK_FLOW_CLASS : SELLER_LINK_CLASS} ${className}`
+          : variant === "flow"
+            ? SELLER_LINK_FLOW_CLASS
+            : SELLER_LINK_CLASS
+      }
       onClick={stopPropagation ? (event) => event.stopPropagation() : undefined}
     >
       {vendorName}
