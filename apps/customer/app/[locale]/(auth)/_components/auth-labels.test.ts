@@ -17,7 +17,9 @@ describe("localized login error labels", () => {
         const merged = deepMergeMessages(en, auth);
         const labels = createLoginLabels(locale, { auth: merged }, { variant });
         expect(labels.phone.phoneHelp).toBe(auth.login.phoneHelp);
-        expect(labels.phone.phoneHelp).not.toMatch(/SMS|WhatsApp|短信|短消息/i);
+        // King 24 Dec: the code arrives on WhatsApp, so say so. Never SMS.
+        expect(labels.phone.phoneHelp).toMatch(/WhatsApp/);
+        expect(labels.phone.phoneHelp).not.toMatch(/SMS|短信|短消息/i);
         // Help stops before the inline email control; the email action lives in emailToggle.
         const redundantEmailInHelp =
           /Utilisez l'e-mail|改用电子邮件|bomfyeni email|gwiritsani ntchito email/i;
@@ -25,10 +27,11 @@ describe("localized login error labels", () => {
         expect(auth.signup.phoneHelp).not.toMatch(redundantEmailInHelp);
         expect(auth.login.emailToggle).toMatch(/email|e-mail|电子邮件/i);
         if (locale === "bem" || locale === "nya") {
-          expect(auth.login.phoneHelp).toMatch(/^⚠ We will send a code/);
-          expect(auth.signup.phoneHelp).toMatch(/^⚠ We will send a code/);
+          expect(auth.login.phoneHelp).toMatch(/^⚠ We will send a code on WhatsApp/);
+          expect(auth.signup.phoneHelp).toMatch(/^⚠ We will send a code on WhatsApp/);
         }
-        expect(auth.signup.phoneHelp).not.toMatch(/SMS|WhatsApp|短信|短消息/i);
+        expect(auth.signup.phoneHelp).toMatch(/WhatsApp/);
+        expect(auth.signup.phoneHelp).not.toMatch(/SMS|短信|短消息/i);
         expect(labels.email.network).toBe(
           "network" in auth.errors ? auth.errors.network : en.errors.network,
         );

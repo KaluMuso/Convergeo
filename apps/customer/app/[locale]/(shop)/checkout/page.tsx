@@ -118,6 +118,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       required: t("checkout.contact.required"),
       invalidPhone: t("checkout.contact.invalidPhone"),
       sendFailed: t("checkout.contact.sendFailed"),
+      codeLimit: t("checkout.contact.codeLimit"),
       wrongCode: t("checkout.contact.wrongCode"),
       expired: t("checkout.contact.expired"),
       throttledTemplate: String(t.raw("checkout.contact.throttled")),

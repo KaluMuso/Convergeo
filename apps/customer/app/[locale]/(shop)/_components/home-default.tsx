@@ -10,13 +10,9 @@ import { absoluteApiUrl } from "../../../../lib/api-base-url";
 import { bookAVisitPath } from "../../../../lib/book-a-visit";
 import { fetchJson } from "../../../../lib/fetch-json";
 
-import { categoryDisplayName } from "./category-display-name";
 import { dealToListing, fetchDeals } from "./deals-data";
-import {
-  vendorCommercialTier,
-  vendorTrustForCard,
-  type VendorLadderLabels,
-} from "./directory/vendor-ladder-labels";
+import { formatProductCount } from "./directory/product-count";
+import { vendorTrustForCard, type VendorLadderLabels } from "./directory/vendor-ladder-labels";
 import { VendorCoverImage } from "./directory/vendor-media";
 import { HomeHeroCarousel } from "./home-hero-carousel-lazy";
 import { ListingGrid, type CatalogListing } from "./plp/listing-grid";
@@ -565,6 +561,8 @@ export function HomeServicesRail({
 }
 
 type VendorsRailLabels = {
+  productCountOne: string;
+  productCountOther: string;
   listings: string;
   reviews: string;
   rating: string;
@@ -614,21 +612,10 @@ export function HomeVendorsRail({
       </div>
       <div className={browseCardGridClass}>
         {vendors.map((vendor) => {
-          const categoryText =
-            vendor.categories.length > 0
-              ? vendor.categories.map((value) => categoryDisplayName(value)).join(", ")
-              : labels.listings;
-          const ratingValue =
-            vendor.ratingAvg !== null && vendor.ratingCount > 0
-              ? labels.rating
-                  .replace("{rating}", vendor.ratingAvg.toFixed(1))
-                  .replace("{count}", String(vendor.ratingCount))
-              : labels.noReviews;
           const trust = vendorTrustForCard(
             { preferredBadge: vendor.preferredBadge, kycTier: vendor.kycTier },
             labels.trustLabels,
           );
-          const commercial = vendorCommercialTier(vendor.commercialTier, labels.trustLabels);
           const trustLabel =
             trust.trust === "preferred"
               ? labels.preferred
@@ -645,9 +632,14 @@ export function HomeVendorsRail({
               className="min-w-0 no-underline"
             >
               <VendorCard
+                compact
                 name={vendor.displayName}
-                categoryLabel={categoryText}
+                categoryLabel=""
                 locationLabel={vendor.landmark ?? labels.location}
+                productCountLabel={formatProductCount(vendor.listingCount, {
+                  one: labels.productCountOne,
+                  other: labels.productCountOther,
+                })}
                 cover={
                   vendor.coverUrl ? (
                     <VendorCoverImage
@@ -657,19 +649,11 @@ export function HomeVendorsRail({
                     />
                   ) : undefined
                 }
-                avatar={<VendorLogo src={vendor.logoUrl} name={vendor.displayName} />}
+                avatar={<VendorLogo src={vendor.logoUrl} name={vendor.displayName} size={56} />}
                 avatarBare
                 trust={trust.trust}
                 trustLabel={trustLabel}
-                tier={commercial.tier}
-                tierLabel={commercial.tierLabel}
-                stats={[
-                  {
-                    label: labels.listings,
-                    value: String(vendor.listingCount),
-                  },
-                  { label: labels.reviews, value: ratingValue },
-                ]}
+                stats={[]}
                 ctaLabel={labels.view}
               />
             </Link>

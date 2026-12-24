@@ -33,10 +33,7 @@ import { attachOfferBadges } from "../../_components/offers/attach-offer-badges"
 import { AppliedFilterBar } from "../../_components/plp/applied-filter-bar";
 import { buildCatalogQuery, buildDisplaySearchParams } from "../../_components/plp/catalog-query";
 import { ChildCategoryNav } from "../../_components/plp/child-category-nav";
-import {
-  catalogDeliveryLabels,
-  catalogMadeToOrderLabels,
-} from "../../_components/plp/delivery-labels";
+import { catalogMadeToOrderLabels } from "../../_components/plp/delivery-labels";
 import { type FacetCounts } from "../../_components/plp/facet-panel";
 import { LazyFacetPanel, LazyMobileFilterDrawer } from "../../_components/plp/lazy-plp-facets";
 import { type CatalogListing } from "../../_components/plp/listing-grid";
@@ -333,7 +330,6 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
       delivery: t("plp.card.pill.delivery"),
       pickup: t("plp.card.pill.pickup"),
     },
-    delivery: catalogDeliveryLabels((key) => t.raw(key)),
     madeToOrder: catalogMadeToOrderLabels((key) => t.raw(key)),
     offerBadge: {
       bxgy: String(t.raw("offers.badge.bxgy")),

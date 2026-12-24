@@ -56,4 +56,52 @@ describe("VendorCard", () => {
     await user.click(screen.getByTestId("vendor-card-cta"));
     expect(onCtaClick).toHaveBeenCalledTimes(1);
   });
+
+  describe("compact", () => {
+    it("shows name with badge, area and count on one line, one button, no stats block", () => {
+      render(
+        <VendorCard
+          {...baseProps}
+          compact
+          trust="id_verified"
+          trustLabel="Verified"
+          avatar={<span data-testid="logo">L</span>}
+          productCountLabel="1 product"
+        />,
+      );
+      expect(screen.getByTestId("vendor-card")).toHaveAttribute("data-compact", "true");
+      expect(screen.getByTestId("vendor-card-trust")).toHaveTextContent("Verified");
+      expect(screen.getByTestId("vendor-card-meta")).toHaveTextContent(
+        "Kabwe, Central Province·1 product",
+      );
+      expect(screen.getByTestId("vendor-card-count")).toHaveTextContent("1 product");
+      expect(screen.getByTestId("vendor-card-logo")).toBeInTheDocument();
+      expect(screen.queryByTestId("vendor-stats")).toBeNull();
+      expect(screen.getByTestId("vendor-card-cta-label")).toHaveTextContent("View store");
+    });
+
+    it("keeps the count visible when the area is long and shows preferred and founding badges", () => {
+      render(
+        <VendorCard
+          {...baseProps}
+          compact
+          name="A very long shop name that must not push the badges out of the card"
+          locationLabel="Lusaka · near Manda Hill Shopping Centre main entrance"
+          productCountLabel="24 products"
+          trust="preferred"
+          trustLabel="Preferred shop"
+          extraBadge="Founding shop"
+        />,
+      );
+      expect(screen.getByTestId("vendor-card-count")).toHaveTextContent("24 products");
+      expect(screen.getByTestId("vendor-card-trust")).toHaveTextContent("Preferred shop");
+      expect(screen.getByText("Founding shop")).toBeInTheDocument();
+    });
+
+    it("omits the badge for self listed shops and the count when absent", () => {
+      render(<VendorCard {...baseProps} compact trust="self_listed" trustLabel="Self" />);
+      expect(screen.queryByTestId("vendor-card-trust")).toBeNull();
+      expect(screen.getByTestId("vendor-card-meta")).toHaveTextContent(/^Kabwe, Central Province$/);
+    });
+  });
 });

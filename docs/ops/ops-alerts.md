@@ -13,21 +13,21 @@ subject `[Convergeo Alert P0] <category> - <key>` (the router still says Vergeo5
 
 ## What each alert does
 
-| Alert                                                                    | Sev | Workflow                | Rule                                                                 |
-| ------------------------------------------------------------------------ | --- | ----------------------- | -------------------------------------------------------------------- |
-| Shop down / API down / API not ready                                     | P0  | `ops-uptime-checks`     | 2 failed 1-minute checks in a row; hourly reminder; recovery note    |
-| API p95 over 1.5 s                                                       | P1  | `ops-metrics-ingest`    | 2 consecutive 5-minute windows (10 min), at least 10 requests        |
-| 5xx over 2%                                                              | P1  | `ops-metrics-ingest`    | one 5-minute window, at least 20 requests                            |
-| Supabase CPU over 70% / connections over 80%                             | P1  | `ops-metrics-ingest`    | 3 windows (15 min). Needs the Supabase scrape (see below)            |
-| Hetzner CPU or memory over 80%                                           | P1  | `ops-metrics-ingest`    | 3 windows (15 min)                                                   |
-| Hetzner disk over 80%                                                    | P1  | `ops-metrics-ingest`    | immediately                                                          |
-| Metrics pushes stopped                                                   | P1  | `ops-metrics-ingest`    | no push for 20 minutes (only after the first push is seen)           |
-| Lenco webhook failures                                                   | P0  | `ops-money-checks`      | any webhook unprocessed after 10 min, or 3+ bad signatures in 15 min |
-| Payment stuck                                                            | P0  | `ops-money-checks`      | initiated/pending for over 30 min (created in the last 24 h)         |
-| Lenco balance below payouts due                                          | P0  | `ops-money-checks`      | 2 checks (10 min). Read-only `GET /accounts`; moves no money         |
-| Lenco balance unreadable                                                 | P1  | `ops-money-checks`      | 30 minutes (otherwise the low-balance alert would be silently blind) |
-| Cloudinary 70%, Supabase 80%, spend over $50, in-stock listings -10%/day | P2  | `ops-p2-digest`         | daily 08:00, email only when something crossed or could not be read  |
-| Weekly production Lighthouse under 90                                    | P2  | `ops-lighthouse-weekly` | Mondays 08:30, 3 pages, mobile                                       |
+| Alert                                                                    | Sev | Workflow                | Rule                                                                        |
+| ------------------------------------------------------------------------ | --- | ----------------------- | --------------------------------------------------------------------------- |
+| Shop, vendor, admin, API or API not ready down                           | P0  | `ops-uptime-checks`     | 3 failed 1-minute checks in a row; one email per outage; one recovery email |
+| API p95 over 1.5 s                                                       | P1  | `ops-metrics-ingest`    | 2 consecutive 5-minute windows (10 min), at least 10 requests               |
+| 5xx over 2%                                                              | P1  | `ops-metrics-ingest`    | one 5-minute window, at least 20 requests                                   |
+| Supabase CPU over 70% / connections over 80%                             | P1  | `ops-metrics-ingest`    | 3 windows (15 min). Needs the Supabase scrape (see below)                   |
+| Hetzner CPU or memory over 80%                                           | P1  | `ops-metrics-ingest`    | 3 windows (15 min)                                                          |
+| Hetzner disk over 80%                                                    | P1  | `ops-metrics-ingest`    | immediately                                                                 |
+| Metrics pushes stopped                                                   | P1  | `ops-metrics-ingest`    | no push for 20 minutes (only after the first push is seen)                  |
+| Lenco webhook failures                                                   | P0  | `ops-money-checks`      | any webhook unprocessed after 10 min, or 3+ bad signatures in 15 min        |
+| Payment stuck                                                            | P0  | `ops-money-checks`      | initiated/pending for over 30 min (created in the last 24 h)                |
+| Lenco balance below payouts due                                          | P0  | `ops-money-checks`      | 2 checks (10 min). Read-only `GET /accounts`; moves no money                |
+| Lenco balance unreadable                                                 | P1  | `ops-money-checks`      | 30 minutes (otherwise the low-balance alert would be silently blind)        |
+| Cloudinary 70%, Supabase 80%, spend over $50, in-stock listings -10%/day | P2  | `ops-p2-digest`         | daily 08:00, email only when something crossed or could not be read         |
+| Weekly production Lighthouse under 90                                    | P2  | `ops-lighthouse-weekly` | Mondays 08:30, 3 pages, mobile                                              |
 
 Payouts due = released balance that is ready to pay plus pending and processing payouts.
 Spend is an estimate: `OPS_FIXED_MONTHLY_USD` (hosting etc., set by King) plus OpenRouter month to date.
@@ -36,7 +36,15 @@ The in-stock listings number (`in_stock_listings`) is also in the `ops-money` re
 ## Known limits (be honest about these)
 
 - n8n runs on the same Hetzner box as the API. If the whole box dies, no n8n alert can fire.
-  Keep the external UptimeRobot monitors (`infra/uptimerobot.md`) as the host-down backstop.
+  So `ops-uptime-checks` cannot report the box itself being down (no n8n means no alert, and the same box
+  also serves the API). Backstop option, not created: a free outside monitor (UptimeRobot free, 5-minute
+  interval, or Better Stack free) watching `https://api.vergeo5.com/readyz` and `https://www.vergeo5.com/en/health`
+  with an email to King; monitor table in `infra/uptimerobot.md`. King creates that account, nothing is created for him.
+- Expected answers the check treats as UP: admin answers 302 to `*.cloudflareaccess.com` (redirect is not followed);
+  vendor may answer with the Vercel browser check (`x-vercel-mitigated: challenge` or "Vercel Security Checkpoint").
+  A plain 403, 404, 5xx or timeout on either is DOWN. Only a redirect to `https://<name>.cloudflareaccess.com/` counts for admin.
+  "Up" for admin and for the vendor browser check only proves that Cloudflare Access / Vercel answer, not that the app behind them works.
+- If Resend refuses the alert email, the workflow retries it on the next minute (normally one email per outage; if Resend accepts the mail but the reply is lost, the next minute can send one duplicate). The email node itself does not retry (a node retry would resend the other alerts in the same run); the next minute does. If Resend refuses mail for a whole outage, nothing is sent at all, so check the `Confirm email sent` output after the alert test (no items means the email was accepted; an item saying "email not accepted" means it failed) (step 6; a healthy dry run sends nothing, so that node does not run). An API outage can send two emails (`/healthz` and `/readyz`): one per check.
 - n8n static data (counters, open incidents) survives restarts but not a workflow re-import: re-importing
   resets "open" state, so a still-failing check will alert again.
 - Supabase CPU/connections depend on the Supabase Metrics API (beta) and the metric names
@@ -76,9 +84,9 @@ API release; until then `ops-money-checks` and `ops-p2-digest` get a 404 and sta
 Code logic is covered by `node --test infra/n8n/ops-alerts.test.mjs` (thresholds, sustained windows,
 dedupe, recovery, missing data) and `services/api/tests/test_ops_money_report.py`. On the server:
 
-- **uptime**: Execute once manually; expect no email. Temporarily point "Check Shop" at a dead URL, run twice,
-  expect one P0 email; restore the URL and run once, expect a RECOVERED email. (Manual runs do not keep
-  static data between executions, so do this step with the workflow active for two minutes, then deactivate.)
+- **uptime**: Execute once manually (after setting the alert address); expect no email. Temporarily point "Check Shop" at a dead URL, run three times,
+  expect exactly one P0 email (not a second one on run four); restore the URL and run once, expect one RECOVERED email. (Manual runs do not keep
+  static data between executions, so do this step with the workflow active for four minutes, then deactivate.)
 - **metrics**: `curl -X POST https://n8n.vergeo5.com/webhook-test/ops-host-metrics -H 'X-Ops-Metrics-Secret: ...' -d '{"host":{"disk_pct":95}}'`
   with the workflow open in the editor; expect one P1 disk email. Wrong secret gives 403 and no email.
 - **money**: after the prod API release, "Execute workflow": `Fetch Ops Money` must return the 7 fields with a real
@@ -94,3 +102,25 @@ dedupe, recovery, missing data) and `services/api/tests/test_ops_money_report.py
 ## Rollback
 
 Deactivate the workflow. Remove `/etc/cron.d/vergeo5-ops-metrics` to stop the host push. The API endpoint is read-only and can stay.
+
+## Workflow failure alert (error workflow, issue 1363)
+
+`infra/n8n/ops-failure-alert.json` emails King when a linked ops workflow (for example the Ops alert router) fails, without relying on the router itself. It ships inactive, reads no n8n environment variables, and sends metadata only (workflow name, last node, status), once per 30 minutes per workflow and node.
+
+1. Import the file. Open node "Settings (alert address)", replace `REPLACE_WITH_ALERT_EMAIL` with the address, and set the label (`production`, or `staging` in a staging copy). Until you do, it fails loudly.
+2. Open node "Email Both Operators" and pick the `Resend (ops alerts)` credential.
+3. **Publish / activate this workflow.** n8n does not run an unpublished error workflow: no execution, no email, no warning. Publish it again after any later edit (n8n runs the published version, not the draft). The repo file stays `active: false`.
+4. In each workflow to watch (router `ma444zE8RFJCtcvl`, and the staging drafts in a staging copy), Settings, "Error workflow", choose this workflow. This edits a live workflow, so it is King's or the Merge and deploy thread's step, not part of this PR.
+5. Test: the failure must come from an automatic run (schedule or webhook) of a published watched workflow; n8n does not run error workflows for manual executions. Expect one email. No items out of "Confirm email sent" means Resend accepted it.
+6. Limits: it only fires when an execution of a linked workflow errors. A workflow that is switched off, or n8n itself down, needs the uptime check and an outside monitor. The router's own email node continues on error, so if Resend refuses the router's email the router run still looks successful and this workflow does not fire. Both use the same Resend credential, so a Resend outage or revoked key silences both.
+
+## Turn on website down alerts (King, about 10 minutes)
+
+1. Back up n8n (`/usr/local/bin/vergeo5-n8n-backup`).
+2. n8n: Workflows, Import from file, `infra/n8n/ops-uptime-checks.json`. It imports inactive.
+3. Open node "Email Both Operators", pick the credential `Resend (ops alerts)` (the same Header Auth the router email uses).
+4. Open the node "Settings (alert address)" and replace `REPLACE_WITH_ALERT_EMAIL` with the alert address (comma separated for more than one), then save. Until you do, every run fails loudly with a message naming this node. This workflow reads no n8n environment variables, so no n8n setting or restart is needed. The alert router's one `$env` read (node "Find Later Runs") continues on error, so it proves nothing about env access either.
+5. Dry run: in the editor click "Execute workflow", then open node "Evaluate". It must return nothing (no alert items). Every check node should show status 200, or 302 for Admin; the text body is in `data`. A manual run does not keep the failure count between runs.
+6. Alert test (do it once; it is the only step that proves email works): set "Check Shop" URL to `https://www.vergeo5.com/does-not-exist`, switch the workflow active for four minutes (on n8n 2.x, publish after each change). Expect one `[Convergeo Alert P0] uptime - shop` email, then put the URL back, save, and (on n8n 2.x) publish again, and expect one RECOVERED email. Confirm the URL is restored before leaving it. Deactivate when done.
+7. Switch it active. It checks every minute and keeps its state across restarts.
+8. Before a planned API restart longer than 3 minutes, expect an alert; the router's mute table does not apply to this workflow.

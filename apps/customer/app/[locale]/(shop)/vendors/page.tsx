@@ -319,6 +319,7 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
               landmark: vendor.landmark,
               categories: vendor.categories,
               ratingCount: vendor.rating_count,
+              productCountLabel: t("profile.statListingsCount", { count: vendor.listing_count }),
               foundingShop: vendor.founding_shop === true,
             }))}
             labels={{

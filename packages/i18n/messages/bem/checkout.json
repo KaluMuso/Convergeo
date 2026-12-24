@@ -182,6 +182,7 @@
       "required": "Lembeni nambala yenu ya mobile",
       "invalidPhone": "Lembeni nambala ya Zambia iyasuminishwa",
       "sendFailed": "Tatwaishibe ukutuma code. Wesheni limbi.",
+      "codeLimit": "\u26a0 You asked for too many codes. Wait 10 minutes, then try again, or sign in with email or Google.",
       "wrongCode": "Code iyi tayasuminishwa",
       "expired": "Code yafwile — pepeni code yambi",
       "throttled": "Mwashesha ukucita — lindilileni {seconds}s",
