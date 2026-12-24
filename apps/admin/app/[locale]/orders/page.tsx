@@ -7,6 +7,7 @@ import { getAdminTranslator } from "../../../lib/admin-translator";
 import { AdminBoardLinks } from "../_components/admin-board-links";
 import { AdminPage } from "../_components/admin-page";
 
+import { CodConfirmCallsPanel } from "./_components/CodConfirmCallsPanel";
 import { OrderSearch } from "./_components/OrderSearch";
 
 import type { Metadata } from "next";
@@ -58,6 +59,7 @@ export default async function OrdersPage({ params }: PageProps) {
           },
         ]}
       />
+      <CodConfirmCallsPanel locale={locale} />
       <OrderSearch locale={locale} />
     </AdminPage>
   );
