@@ -7,15 +7,16 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
-import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { absoluteApiUrl, getApiBaseUrl } from "../../../../lib/api-base-url";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { fetchShopsPilotDisplay } from "../../../../lib/shops-pilot-display";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
 import { BackToTop } from "../_components/back-to-top";
 import { BROWSE_PAGE_SIZE, BrowsePager, parseBrowsePage } from "../_components/browse-pager";
 import { resolveFacetCategoryLabel } from "../_components/category-display-name";
+import { mapDirectoryVendor } from "../_components/directory/directory-wire";
 import { FilterBar } from "../_components/directory/filter-bar";
-import { ShopDirectoryGrid } from "../_components/directory/shop-directory-grid";
+import { ShopDirectoryBrowse } from "../_components/directory/shop-directory-browse";
 import { ShopsPilotBanner } from "../_components/directory/shops-pilot-banner";
 import { ShopsRecruitCard } from "../_components/directory/shops-recruit-card";
 
@@ -54,6 +55,14 @@ type DirectoryApiResponse = {
   };
   total: number;
 };
+
+function directoryFilterQuery(filters: Record<string, string>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  return params.toString();
+}
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -306,44 +315,63 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
         <EmptyState title={t("empty.title")} body={t("empty.body")} data-testid="directory-empty" />
       ) : (
         <>
-          <ShopDirectoryGrid
+          <ShopDirectoryBrowse
             locale={locale}
-            vendors={vendors.map((vendor) => ({
-              id: vendor.id,
-              slug: vendor.slug,
-              displayName: vendor.display_name,
-              logoUrl: vendor.logo_url,
-              coverUrl: vendor.cover_url ?? null,
-              preferredBadge: vendor.preferred_badge,
-              verified: vendor.verified,
-              landmark: vendor.landmark,
-              categories: vendor.categories,
-              ratingCount: vendor.rating_count,
-              foundingShop: vendor.founding_shop === true,
-            }))}
-            labels={{
+            initialVendors={vendors.map(mapDirectoryVendor)}
+            apiBaseUrl={getApiBaseUrl()}
+            queryString={directoryFilterQuery({ q, category, location, badges })}
+            page={page}
+            pageSize={BROWSE_PAGE_SIZE}
+            total={total}
+            gridLabels={{
               viewShop: t("index.viewShop"),
               newShop: t("card.newShop"),
               foundingShop: t("card.foundingShop"),
-              formatNear: (landmark) => t("card.nearLandmark", { landmark }),
+              nearLandmark: String(t.raw("card.nearLandmark")),
               defaultLocation: t("card.defaultLocation"),
               verified: t("filters.verified"),
               preferred: t("filters.preferred"),
               categoryLabels,
             }}
-          />
-          <BrowsePager
-            locale={locale}
-            pathname="/vendors"
-            searchParams={{ q, category, location, badges }}
-            page={page}
-            total={total}
-            labels={{
-              previous: t("pagination.previous"),
-              next: t("pagination.next"),
-              page: t("pagination.page"),
+            controlLabels={{
+              loadMore: tCatalog("plp.loadMore"),
+              loading: tCatalog("plp.loading"),
+              moreLoaded: String(tCatalog.raw("plp.moreLoaded")),
+              endOfResults: tCatalog("plp.endOfResults"),
+              loadError: tCatalog("plp.loadError"),
+              retry: tCatalog("plp.retry"),
             }}
           />
+          {/* Real page links stay in the HTML for search engines and keyboards; scrolling
+              loads the next page, and no-JS visitors get the visible pager. */}
+          <div className="sr-only focus-within:not-sr-only">
+            <BrowsePager
+              locale={locale}
+              pathname="/vendors"
+              searchParams={{ q, category, location, badges }}
+              page={page}
+              total={total}
+              labels={{
+                previous: t("pagination.previous"),
+                next: t("pagination.next"),
+                page: String(t.raw("pagination.page")),
+              }}
+            />
+          </div>
+          <noscript>
+            <BrowsePager
+              locale={locale}
+              pathname="/vendors"
+              searchParams={{ q, category, location, badges }}
+              page={page}
+              total={total}
+              labels={{
+                previous: t("pagination.previous"),
+                next: t("pagination.next"),
+                page: String(t.raw("pagination.page")),
+              }}
+            />
+          </noscript>
           <BackToTop label={tCatalog("plp.backToTop")} />
         </>
       )}

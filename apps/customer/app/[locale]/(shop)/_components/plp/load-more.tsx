@@ -103,7 +103,7 @@ export function PlpBrowseClient({
     [apiBaseUrl, queryString],
   );
 
-  const { items, status, hasMore, lastAppendedCount, loadMore, sentinelRef } =
+  const { items, status, hasMore, lastAppendedCount, hasLoadedMore, loadMore, sentinelRef } =
     useProgressiveLoad<CatalogListing>({
       initialItems: initialListings,
       initialCursor: nextCursor,
@@ -123,6 +123,7 @@ export function PlpBrowseClient({
         labels={controlLabels}
         onLoadMore={loadMore}
         sentinelRef={sentinelRef}
+        hasLoadedMore={hasLoadedMore}
         testIdPrefix="plp"
       />
     </>

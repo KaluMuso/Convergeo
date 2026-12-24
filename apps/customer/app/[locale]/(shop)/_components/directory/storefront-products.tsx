@@ -1,8 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { ListingGrid, type CatalogListing } from "../plp/listing-grid";
+import {
+  ProgressiveLoadControls,
+  type ProgressiveLoadControlsLabels,
+} from "../progressive-load/progressive-load-controls";
+import { useProgressiveLoad } from "../progressive-load/use-progressive-load";
 
 import { CompareOtherShopsLink, type StorefrontCompare } from "./business-home/compare-other-shops";
 
@@ -18,7 +23,77 @@ type StorefrontProductsProps = {
   listings: StorefrontListing[];
   gridLabels: Parameters<typeof ListingGrid>[0]["labels"];
   labels: { search: string; all: string; noMatches: string };
+  /** Load-more wording. Without it the whole catalogue renders at once. */
+  loadLabels?: ProgressiveLoadControlsLabels;
 };
+
+/** Products shown before the shopper scrolls or presses Load more. */
+export const STOREFRONT_PAGE_SIZE = 24;
+
+type StorefrontGridProps = Pick<StorefrontProductsProps, "locale" | "gridLabels"> & {
+  listings: StorefrontListing[];
+  resetKey: string;
+  loadLabels: ProgressiveLoadControlsLabels;
+};
+
+/**
+ * A storefront returns every active listing in one response, so the extra
+ * pages are cut from that list on the device: no more network, but the page
+ * stays light on a long catalogue. Same scroll, retry and end behaviour as the
+ * other lists.
+ */
+function StorefrontGrid({
+  locale,
+  listings,
+  gridLabels,
+  resetKey,
+  loadLabels,
+}: StorefrontGridProps) {
+  const firstPage = useMemo(() => listings.slice(0, STOREFRONT_PAGE_SIZE), [listings]);
+  const fetchPage = useCallback(
+    async (cursor: string) => {
+      const start = Number.parseInt(cursor, 10);
+      const end = start + STOREFRONT_PAGE_SIZE;
+      return {
+        items: listings.slice(start, end),
+        nextCursor: end < listings.length ? String(end) : null,
+      };
+    },
+    [listings],
+  );
+  const { items, status, hasMore, lastAppendedCount, hasLoadedMore, loadMore, sentinelRef } =
+    useProgressiveLoad<StorefrontListing>({
+      initialItems: firstPage,
+      initialCursor: listings.length > STOREFRONT_PAGE_SIZE ? String(STOREFRONT_PAGE_SIZE) : null,
+      resetKey,
+      fetchPage,
+      restore: false,
+    });
+
+  return (
+    <>
+      <ListingGrid
+        locale={locale}
+        listings={items}
+        labels={gridLabels}
+        renderFooter={(listing) => {
+          const compare = (listing as StorefrontListing).compare;
+          return compare ? <CompareOtherShopsLink compare={compare} /> : null;
+        }}
+      />
+      <ProgressiveLoadControls
+        status={status}
+        hasMore={hasMore}
+        lastAppendedCount={lastAppendedCount}
+        hasLoadedMore={hasLoadedMore}
+        labels={loadLabels}
+        onLoadMore={loadMore}
+        sentinelRef={sentinelRef}
+        testIdPrefix="storefront"
+      />
+    </>
+  );
+}
 
 /**
  * Products tab on /v/[slug]: in-store search + category chips over the
@@ -29,6 +104,7 @@ export function StorefrontProducts({
   listings,
   gridLabels,
   labels,
+  loadLabels,
 }: StorefrontProductsProps) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
@@ -120,6 +196,14 @@ export function StorefrontProducts({
         <p role="status" className="m-0 py-6 text-center text-sm text-text-2">
           {labels.noMatches}
         </p>
+      ) : loadLabels ? (
+        <StorefrontGrid
+          locale={locale}
+          listings={visible}
+          gridLabels={gridLabels}
+          resetKey={`${category ?? ""}|${query.trim()}|${visible.length}`}
+          loadLabels={loadLabels}
+        />
       ) : (
         <ListingGrid
           locale={locale}
