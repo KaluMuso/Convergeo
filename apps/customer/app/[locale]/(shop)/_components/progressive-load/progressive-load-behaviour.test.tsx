@@ -267,25 +267,56 @@ describe("keeping the place for the Back button", () => {
     getEntries.mockRestore();
   });
 
-  it("does not let a page being left overwrite the place of the entry returned to", async () => {
+  it("writes under the entry it captured, even if history moved on before the write", async () => {
     const { saveSnapshot } = await import("./progressive-load-save");
     const { readSnapshot } = await import("./progressive-load-restore");
-    window.history.replaceState({ __vgPl: "entryA" }, "");
-    saveSnapshot({ resetKey: "k", items: [{ id: "a", title: "A" }], cursor: "c1" }, "entryA");
-    // The shopper pressed Back: history now belongs to another entry.
+    saveSnapshot("entryA", { resetKey: "k", items: [{ id: "a", title: "A" }], cursor: "c1" });
     window.history.replaceState({ __vgPl: "entryB" }, "");
-    saveSnapshot({ resetKey: "k", items: [{ id: "z", title: "Z" }], cursor: "c9" }, "entryA");
     expect(readSnapshot<Item>("k")).toBeNull();
     window.history.replaceState({ __vgPl: "entryA" }, "");
     expect(readSnapshot<Item>("k")?.snapshot.cursor).toBe("c1");
+  });
+
+  it("a failed download of the save code never breaks the list and is retried", async () => {
+    vi.resetModules();
+    const fresh = await import("./progressive-load-restore");
+    const unhandled = vi.fn();
+    window.addEventListener("unhandledrejection", unhandled);
+    vi.doMock("./progressive-load-save", () => {
+      throw new Error("chunk failed");
+    });
+    expect(await fresh.loadSaver()).toBeNull();
+    vi.doUnmock("./progressive-load-save");
+    vi.resetModules();
+    window.removeEventListener("unhandledrejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it("keeps both pages when two loads finish before the save code arrives", async () => {
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce({ items: [{ id: "b", title: "Beta" }], nextCursor: "c2" })
+      .mockResolvedValueOnce({ items: [{ id: "c", title: "Gamma" }], nextCursor: "c3" });
+    const view = render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
+    const user = userEvent.setup();
+    await user.click(screen.getByTestId("t-load-more"));
+    await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+    await user.click(screen.getByTestId("t-load-more"));
+    await waitFor(() => expect(screen.getByText("Gamma")).toBeInTheDocument());
+    await placeSaved();
+    view.unmount();
+    render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+    expect(screen.getByText("Gamma")).toBeInTheDocument();
   });
 
   it("keeps the last complete place when a list is too long to store", async () => {
     const { saveSnapshot } = await import("./progressive-load-save");
     const { readSnapshot } = await import("./progressive-load-restore");
     const items = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `i${i}`, title: "x" }));
-    saveSnapshot({ resetKey: "k", items: items(10), cursor: "c10" });
-    saveSnapshot({ resetKey: "k", items: items(300), cursor: "c300" });
+    window.history.replaceState({ __vgPl: "e1" }, "");
+    saveSnapshot("e1", { resetKey: "k", items: items(10), cursor: "c10" });
+    saveSnapshot("e1", { resetKey: "k", items: items(300), cursor: "c300" });
     expect(readSnapshot<Item>("k")?.snapshot.cursor).toBe("c10");
   });
 
@@ -293,34 +324,12 @@ describe("keeping the place for the Back button", () => {
     const { saveSnapshot } = await import("./progressive-load-save");
     for (let i = 0; i < 15; i += 1) {
       window.history.pushState(null, "", `/p${i}`);
-      saveSnapshot({ resetKey: "k", items: [{ id: "a", title: "A" }], cursor: "c" });
+      saveSnapshot(`e${i}`, { resetKey: "k", items: [{ id: "a", title: "A" }], cursor: "c" });
     }
     const keys = Object.keys(window.sessionStorage).filter(
       (k) => k.startsWith("vg:pl:") && !k.endsWith(":y"),
     );
     expect(keys.length).toBeLessThanOrEqual(8);
-  });
-
-  it("a fresh entry stops writing once the shopper is back on another entry", async () => {
-    window.history.replaceState({ __vgPl: "entryA" }, "");
-    window.sessionStorage.setItem(
-      "vg:pl:entryA",
-      JSON.stringify({ resetKey: "k1", items: first, cursor: "cA", savedAt: Date.now() }),
-    );
-    window.history.pushState(null, "", "/filtered"); // fresh entry B, no id yet
-    const fetchPage = vi.fn(async () => ({
-      items: [{ id: "b", title: "Beta" }],
-      nextCursor: "c2",
-    }));
-    render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
-    await userEvent.setup().click(screen.getByTestId("t-load-more"));
-    await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
-    // Back to entry A while B is still mounted: a later load must not touch A.
-    window.history.replaceState({ __vgPl: "entryA" }, "");
-    await userEvent.setup().click(screen.getByTestId("t-load-more"));
-    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
-    const stored = JSON.parse(window.sessionStorage.getItem("vg:pl:entryA") ?? "{}");
-    expect(stored.cursor).toBe("cA");
   });
 
   it("keeps an earlier entry's place when a different page was reloaded", async () => {

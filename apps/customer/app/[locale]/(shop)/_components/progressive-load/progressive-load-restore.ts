@@ -67,6 +67,37 @@ export function discardPlaceIfReloaded(): void {
 }
 
 /** The history entry id now, so a write can tell if the shopper has already moved on. */
+/** Tags this history entry with a short id (kept in history.state) and returns it. */
+export function ensureEntryId(): string | null {
+  if (typeof window === "undefined") return null;
+  const existing = currentEntryId();
+  if (existing) return existing;
+  const id = Math.random().toString(36).slice(2, 10);
+  try {
+    const state = (window.history.state as Record<string, unknown> | null) ?? {};
+    window.history.replaceState({ ...state, [STATE_KEY]: id }, "");
+  } catch {
+    return null;
+  }
+  return id;
+}
+
+type Saver = typeof import("./progressive-load-save");
+let saverLoad: Promise<Saver | null> | null = null;
+
+/**
+ * The write side loads on first use so it stays out of every route's first-load JS.
+ * A failed download resolves to null and is retried next time: saving a place is
+ * optional and must never raise an unhandled rejection (that would reload the page).
+ */
+export function loadSaver(): Promise<Saver | null> {
+  saverLoad ??= import("./progressive-load-save").catch(() => {
+    saverLoad = null;
+    return null;
+  });
+  return saverLoad;
+}
+
 export function entryIdNow(): string | null {
   return currentEntryId();
 }

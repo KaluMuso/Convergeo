@@ -1,28 +1,12 @@
 /** Write side of the saved place; loaded on demand (see progressive-load-restore.ts). */
 import {
-  currentEntryId,
   MAX_AGE_MS,
   MAX_STORED_ITEMS,
-  STATE_KEY,
   STORAGE_PREFIX,
   storage,
   type ListSnapshot,
   type StoredSnapshot,
 } from "./progressive-load-restore";
-
-function ensureEntryId(): string | null {
-  if (typeof window === "undefined") return null;
-  const existing = currentEntryId();
-  if (existing) return existing;
-  const id = Math.random().toString(36).slice(2, 10);
-  try {
-    const state = (window.history.state as Record<string, unknown> | null) ?? {};
-    window.history.replaceState({ ...state, [STATE_KEY]: id }, "");
-  } catch {
-    return null;
-  }
-  return id;
-}
 
 /** Keep only a few recent places so sessionStorage never fills up. */
 const MAX_SAVED_PLACES = 8;
@@ -58,53 +42,37 @@ function pruneSnapshots(store: Storage, keepId: string): void {
   }
 }
 
-/** Returns the history entry id the place was saved under, or null if nothing was saved. */
-export function saveSnapshot<T>(
-  snapshot: ListSnapshot<T>,
-  expectedId?: string | null,
-): string | null {
+/** Writes go under the id the caller captured, so a late write never lands on another entry. */
+export function saveSnapshot<T>(id: string, snapshot: ListSnapshot<T>): void {
   const store = storage();
   // Too long to store whole: keep the last complete place rather than a cut list.
-  if (snapshot.items.length > MAX_STORED_ITEMS) return null;
-  if (expectedId !== undefined && currentEntryId() !== expectedId) return null;
-  const id = ensureEntryId();
-  if (!store || !id) return null;
+  if (!store || snapshot.items.length > MAX_STORED_ITEMS) return;
   pruneSnapshots(store, id);
   try {
     store.setItem(
       `${STORAGE_PREFIX}${id}`,
-      JSON.stringify({
-        ...snapshot,
-        items: snapshot.items,
-        savedAt: Date.now(),
-      } satisfies StoredSnapshot<T>),
+      JSON.stringify({ ...snapshot, savedAt: Date.now() } satisfies StoredSnapshot<T>),
     );
-    return id;
   } catch {
     // Storage full or blocked: losing the place is fine, breaking the list is not.
-    return null;
   }
 }
 
-export function saveScroll(y: number, expectedId?: string | null): void {
-  const store = storage();
-  const id = currentEntryId();
-  if (!store || !id) return;
-  if (expectedId !== undefined && expectedId !== id) return;
+export function saveScroll(id: string, y: number): void {
   try {
-    store.setItem(`${STORAGE_PREFIX}${id}:y`, String(Math.round(y)));
+    storage()?.setItem(`${STORAGE_PREFIX}${id}:y`, String(Math.round(y)));
   } catch {
     // ignore
   }
 }
 
 /** Small filter choices (search text, chip) kept with the saved place of this history entry. */
-export function saveFilters(filters: Record<string, string | null>): void {
-  const store = storage();
-  const id = ensureEntryId();
-  if (!store || !id) return;
+export function saveFilters(id: string, filters: Record<string, string | null>): void {
   try {
-    store.setItem(`${STORAGE_PREFIX}${id}:f`, JSON.stringify({ ...filters, savedAt: Date.now() }));
+    storage()?.setItem(
+      `${STORAGE_PREFIX}${id}:f`,
+      JSON.stringify({ ...filters, savedAt: Date.now() }),
+    );
   } catch {
     // ignore
   }

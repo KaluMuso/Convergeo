@@ -3,14 +3,12 @@
 import { usePrefersReducedData } from "@vergeo/ui/src/use-prefers-reduced-data";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-import { discardPlaceIfReloaded, entryIdNow, readSnapshot } from "./progressive-load-restore";
-
-/** Writing a saved place is rare, so that code loads on first use, not with the page. */
-let saverModule: Promise<typeof import("./progressive-load-save")> | null = null;
-function loadSaver() {
-  saverModule ??= import("./progressive-load-save");
-  return saverModule;
-}
+import {
+  discardPlaceIfReloaded,
+  ensureEntryId,
+  loadSaver,
+  readSnapshot,
+} from "./progressive-load-restore";
 
 /** Pages loaded by scrolling before the shopper must press Load more (keeps the footer reachable). */
 export const DEFAULT_MAX_AUTO_LOADS = 3;
@@ -114,6 +112,7 @@ export function useProgressiveLoad<T extends { id: string }>(
   const pendingScrollRef = useRef<{ y: number; items: T[] } | null>(null);
   const restoringRef = useRef(false);
   const entryIdRef = useRef<string | null>(null);
+  const placeSavedRef = useRef(false);
   const itemsRef = useRef(items);
   const resetKeyRef = useRef(resetKey);
 
@@ -131,12 +130,13 @@ export function useProgressiveLoad<T extends { id: string }>(
     seenCursorsRef.current = new Set();
     ioArmedRef.current = true;
     autoLoadsRef.current = 0;
+    placeSavedRef.current = false;
     pendingScrollRef.current = null;
 
     // Back button: bring the loaded pages and the scroll position back.
     if (restore) discardPlaceIfReloaded();
     // Writes below only count while the shopper is still on this history entry.
-    entryIdRef.current = restore ? entryIdNow() : null;
+    entryIdRef.current = restore ? ensureEntryId() : null;
     const restored = restore ? readSnapshot<T>(resetKey) : null;
     if (restored && restored.snapshot.items.length > initialItems.length) {
       const fresh = new Map(initialItems.map((item) => [item.id, item]));
@@ -149,6 +149,7 @@ export function useProgressiveLoad<T extends { id: string }>(
       autoLoadsRef.current = maxAutoLoads;
       pendingScrollRef.current = { y: restored.scrollY, items: restoredItems };
       restoringRef.current = true;
+      placeSavedRef.current = true;
     } else {
       setItems(initialItems);
       setCursor(initialCursor);
@@ -186,11 +187,11 @@ export function useProgressiveLoad<T extends { id: string }>(
       timer = window.setTimeout(() => {
         timer = null;
         if (restoringRef.current || pendingScrollRef.current) return;
-        // Only a list that already has a saved place needs its scroll kept.
-        if (!entryIdNow()) return;
-        const y = window.scrollY;
+        // Only a list that has a saved place needs its scroll kept.
         const id = entryIdRef.current;
-        void loadSaver().then((saver) => saver.saveScroll(y, id));
+        if (!id || !placeSavedRef.current) return;
+        const y = window.scrollY;
+        void loadSaver().then((saver) => saver?.saveScroll(id, y));
       }, 200);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -201,13 +202,11 @@ export function useProgressiveLoad<T extends { id: string }>(
   }, [restore]);
 
   const persistPlace = (list: T[], nextCursor: string | null) => {
-    const snapshot = { resetKey: resetKeyRef.current, items: list, cursor: nextCursor };
     const id = entryIdRef.current;
-    void loadSaver().then((saver) => {
-      const saved = saver.saveSnapshot(snapshot, id);
-      // A fresh entry gets its id on the first save; later writes must match it.
-      if (saved) entryIdRef.current = saved;
-    });
+    if (!id) return;
+    placeSavedRef.current = true;
+    const snapshot = { resetKey: resetKeyRef.current, items: list, cursor: nextCursor };
+    void loadSaver().then((saver) => saver?.saveSnapshot(id, snapshot));
   };
   const persistPlaceRef = useRef(persistPlace);
   persistPlaceRef.current = persistPlace;

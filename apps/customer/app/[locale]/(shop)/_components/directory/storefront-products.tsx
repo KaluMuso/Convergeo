@@ -7,7 +7,12 @@ import {
   ProgressiveLoadControls,
   type ProgressiveLoadControlsLabels,
 } from "../progressive-load/progressive-load-controls";
-import { discardPlaceIfReloaded, readFilters } from "../progressive-load/progressive-load-restore";
+import {
+  discardPlaceIfReloaded,
+  ensureEntryId,
+  loadSaver,
+  readFilters,
+} from "../progressive-load/progressive-load-restore";
 import { useProgressiveLoad } from "../progressive-load/use-progressive-load";
 
 import { CompareOtherShopsLink, type StorefrontCompare } from "./business-home/compare-other-shops";
@@ -30,9 +35,9 @@ type StorefrontProductsProps = {
 
 /** Saving the search text is rare, so that code loads on first use. */
 function persistFilters(filters: Record<string, string | null>) {
-  void import("../progressive-load/progressive-load-save").then((saver) =>
-    saver.saveFilters(filters),
-  );
+  const id = ensureEntryId();
+  if (!id) return;
+  void loadSaver().then((saver) => saver?.saveFilters(id, filters));
 }
 
 /** Products shown before the shopper scrolls or presses Load more. */
