@@ -12,6 +12,7 @@ export type AdminNavItemKey =
   | "intake"
   | "orders"
   | "dispatch"
+  | "codHandover"
   | "business"
   | "merch"
   | "homeFeed"
@@ -74,6 +75,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [
       { key: "orders", href: "orders" },
       { key: "dispatch", href: "orders/dispatch" },
+      { key: "codHandover", href: "orders/cod-handover" },
       { key: "business", href: "business" },
       { key: "merch", href: "merch" },
       { key: "homeFeed", href: "home-feed" },
@@ -179,7 +181,8 @@ export function adminRouteAllowedByAlternateItem(
     return capabilities.support || capabilities.orders;
   }
   return (
-    /^\/orders\/(?!dispatch$)[^/]+$/.test(rest) && (capabilities.orders || capabilities.dispatch)
+    /^\/orders\/(?!(?:dispatch|cod-handover)$)[^/]+$/.test(rest) &&
+    (capabilities.orders || capabilities.dispatch)
   );
 }
 
