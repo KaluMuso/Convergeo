@@ -18,6 +18,7 @@ describe("WhatsApp sign-in wording (English)", () => {
     ["signup", "submit"],
     ["signup", "phoneToggle"],
     ["otp", "sent"],
+    ["otp", "sentIfAccount"],
   ];
 
   it.each(keys)("%s.%s names WhatsApp and never SMS or phone sign-in", (section, key) => {

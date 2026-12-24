@@ -81,15 +81,18 @@ describe("customer otp page", () => {
     const signIn = render(
       await OtpPage({
         params: Promise.resolve({ locale: "en" }),
-        searchParams: Promise.resolve({ phone: "+260970000004", flow: "signin" }),
+        searchParams: Promise.resolve({
+          phone: "+260970000004",
+          flow: "signin",
+          next: "/en/checkout",
+        }),
       }),
     );
     expect(signIn.container.textContent).toContain("If this number has an account");
     expect(signIn.getByRole("link", { name: "Create an account" })).toHaveAttribute(
       "href",
-      "/en/signup",
+      "/en/signup?next=%2Fen%2Fcheckout",
     );
-    expect(otpFormPropsCalls.at(-1)).toMatchObject({ neutralRefusal: true });
     signIn.unmount();
 
     const signUp = render(
@@ -100,6 +103,5 @@ describe("customer otp page", () => {
     );
     expect(signUp.container.textContent).not.toContain("If this number has an account");
     expect(signUp.queryByRole("link", { name: "Create an account" })).toBeNull();
-    expect(otpFormPropsCalls.at(-1)).toMatchObject({ neutralRefusal: false });
   });
 });

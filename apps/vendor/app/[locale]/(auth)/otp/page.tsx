@@ -4,7 +4,10 @@ import { redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { maskPhone } from "../../../../../customer/app/[locale]/(auth)/_components/auth-utils";
+import {
+  forwardableNextParam,
+  maskPhone,
+} from "../../../../../customer/app/[locale]/(auth)/_components/auth-utils";
 import { OtpForm } from "../../../../../customer/app/[locale]/(auth)/_components/otp-form";
 
 type PageProps = {
@@ -48,6 +51,7 @@ export default async function VendorOtpPage({ params, searchParams }: PageProps)
   const digitLabel = String(t.raw("otp.digitLabel"));
   const resendIn = String(t.raw("otp.resendIn"));
   const signIn = flow === "signin";
+  const safeNext = typeof next === "string" ? forwardableNextParam(locale, next) : null;
   const sentMessage = String(t.raw(signIn ? "otp.sentIfAccount" : "otp.sent")).replace(
     "{phone}",
     maskPhone(phone),
@@ -67,6 +71,10 @@ export default async function VendorOtpPage({ params, searchParams }: PageProps)
     generic: t("errors.generic"),
     sendFailed: t("errors.sendFailed"),
     codeLimit: t("errors.codeLimit"),
+    // Email and Google stay as the way back, as on the vendor sign-in page.
+    sayHiHint: String(t.raw("otp.sayHiHint")).replace("{resend}", t("otp.resend")),
+    sayHiLink: t("otp.sayHiLink"),
+    otherSignIn: t("otp.otherSignIn"),
   };
 
   return (
@@ -89,12 +97,11 @@ export default async function VendorOtpPage({ params, searchParams }: PageProps)
             portal="vendor"
             defaultNextPath={`/${locale}`}
             nextParam={next}
-            neutralRefusal={signIn}
           />
 
           {signIn ? (
             <Link
-              href={`/${locale}/signup`}
+              href={`/${locale}/signup${safeNext ? `?next=${encodeURIComponent(safeNext)}` : ""}`}
               className="inline-flex min-h-11 items-center justify-center font-body text-sm font-medium text-primary underline-offset-2 hover:underline"
             >
               {t("login.signupLink")}

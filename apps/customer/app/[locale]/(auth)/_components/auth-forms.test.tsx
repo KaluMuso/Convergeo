@@ -727,7 +727,7 @@ describe("ResendCountdown", () => {
 });
 
 describe("OtpForm resend, sign-in flow", () => {
-  async function resendOnce(result: unknown, neutralRefusal: boolean) {
+  async function resendOnce(result: unknown) {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const user = userEvent.setup();
     signInWithOtp.mockReset();
@@ -736,10 +736,9 @@ describe("OtpForm resend, sign-in flow", () => {
       <OtpForm
         locale="en"
         phone="+260971234567"
-        labels={otpLabels}
+        labels={{ ...otpLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
         loginPath="/login"
         defaultNextPath="/en"
-        neutralRefusal={neutralRefusal}
       />,
     );
     await act(async () => {
@@ -756,18 +755,24 @@ describe("OtpForm resend, sign-in flow", () => {
   }
 
   it("a refused resend (no account) looks the same as an accepted one", async () => {
-    const accepted = await resendOnce({ error: null }, true);
-    const refused = await resendOnce({ error: { status: 422, message: "nope" } }, true);
-    const hook503 = await resendOnce(
-      { error: { name: "AuthRetryableFetchError", status: 503, message: "x" } },
-      true,
-    );
+    const accepted = await resendOnce({ error: null });
+    const refused = await resendOnce({ error: { status: 422, message: "nope" } });
+    const hook503 = await resendOnce({
+      error: { name: "AuthRetryableFetchError", status: 503, message: "x" },
+    });
     expect(refused).toBe(accepted);
     expect(hook503).toBe(accepted);
   });
 
-  it("outside the sign-in flow a failed resend still shows the send-failed text", async () => {
-    const text = await resendOnce({ error: { status: 422, message: "nope" } }, false);
+  it("a lost connection on resend shows the send-failed text", async () => {
+    const text = await resendOnce({
+      error: { name: "AuthRetryableFetchError", status: 0, message: "fetch failed" },
+    });
     expect(text).toContain(otpLabels.sendFailed);
+  });
+
+  it("a code limit on resend keeps its own text", async () => {
+    const text = await resendOnce({ error: { status: 429, message: "rate" } });
+    expect(text).toContain("Too many codes. Wait 10 minutes.");
   });
 });

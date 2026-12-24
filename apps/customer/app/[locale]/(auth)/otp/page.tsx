@@ -5,7 +5,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { buildPageMetadata } from "../../../../lib/page-title";
-import { maskPhone } from "../_components/auth-utils";
+import { forwardableNextParam, maskPhone } from "../_components/auth-utils";
 import { OtpForm } from "../_components/otp-form";
 
 import type { Metadata } from "next";
@@ -57,6 +57,7 @@ export default async function OtpPage({ params, searchParams }: PageProps) {
   const digitLabel = String(t.raw("otp.digitLabel"));
   const resendIn = String(t.raw("otp.resendIn"));
   const signIn = flow === "signin";
+  const safeNext = typeof next === "string" ? forwardableNextParam(locale, next) : null;
   const sentMessage = String(t.raw(signIn ? "otp.sentIfAccount" : "otp.sent")).replace(
     "{phone}",
     maskPhone(phone),
@@ -95,12 +96,11 @@ export default async function OtpPage({ params, searchParams }: PageProps) {
         loginPath="/login"
         defaultNextPath={`/${locale}`}
         nextParam={next}
-        neutralRefusal={signIn}
       />
 
       {signIn ? (
         <Link
-          href={`/${locale}/signup`}
+          href={`/${locale}/signup${safeNext ? `?next=${encodeURIComponent(safeNext)}` : ""}`}
           className="inline-flex min-h-11 items-center justify-center font-body text-sm font-medium text-primary underline-offset-2 hover:underline"
         >
           {t("login.signupLink")}

@@ -117,7 +117,11 @@ describe("vendor otp page", () => {
     render(
       await VendorOtpPage({
         params: Promise.resolve({ locale: "en" }),
-        searchParams: Promise.resolve({ phone: "+260970000004", flow: "signin" }),
+        searchParams: Promise.resolve({
+          phone: "+260970000004",
+          flow: "signin",
+          next: "//evil.test",
+        }),
       }),
     );
     expect(screen.getByText(/If this number has an account/)).toBeInTheDocument();
@@ -125,6 +129,36 @@ describe("vendor otp page", () => {
       "href",
       "/en/signup",
     );
-    expect((otpFormPropsCalls[0] as Record<string, unknown>).neutralRefusal).toBe(true);
+    const labels = (otpFormPropsCalls[0] as { labels: Record<string, string> }).labels;
+    expect(labels.otherSignIn).toBeTruthy();
+    expect(labels.sayHiHint).toBeTruthy();
+  });
+
+  it("without the flow param: no neutral line and no create-account link", async () => {
+    render(
+      await VendorOtpPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({ phone: "+260970000004" }),
+      }),
+    );
+    expect(screen.queryByText(/If this number has an account/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Create an account" })).not.toBeInTheDocument();
+  });
+
+  it("sign-in flow keeps a safe next on the create-account link", async () => {
+    render(
+      await VendorOtpPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({
+          phone: "+260970000004",
+          flow: "signin",
+          next: "/en/services",
+        }),
+      }),
+    );
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      "/en/signup?next=%2Fen%2Fservices",
+    );
   });
 });

@@ -11,6 +11,7 @@ import { CodeNotArriving } from "../../_components/code-not-arriving";
 
 import {
   isCodeLimitError,
+  isLostConnection,
   parseAuthError,
   parseRetryAfterFromResponse,
   RESEND_COOLDOWN_SECONDS,
@@ -47,13 +48,7 @@ type OtpFormProps = {
   portal?: AuthPortal;
   defaultNextPath: string;
   nextParam?: string | null;
-  /** Sign-in: a refused resend (no account) must look like any other, so it returns without an error. */
-  neutralRefusal?: boolean;
 };
-
-function isLostConnection(error: unknown): boolean {
-  return (error as { status?: number } | null)?.status === 0;
-}
 
 export function OtpForm({
   locale,
@@ -63,7 +58,6 @@ export function OtpForm({
   portal = "customer",
   defaultNextPath,
   nextParam,
-  neutralRefusal = false,
 }: OtpFormProps) {
   const router = useRouter();
   const [code, setCode] = useState("");
@@ -179,7 +173,8 @@ export function OtpForm({
       options: { shouldCreateUser: false },
     });
 
-    if (error && neutralRefusal && !isCodeLimitError(error) && !isLostConnection(error)) {
+    if (error && !isCodeLimitError(error) && !isLostConnection(error)) {
+      // A refused resend (no account) must look like an accepted one, so it returns without an error.
       return;
     }
 
