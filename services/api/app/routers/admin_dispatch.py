@@ -126,6 +126,7 @@ class TransitionIn(StrictModel):
     pod_photo_public_id: str | None = Field(default=None, max_length=255)
     cod_collected_ngwee: int | None = Field(default=None, ge=0, le=100_000_000)
     cod_collected_method: Literal["cash", "mobile_money"] | None = None
+    pin_override_reason: str | None = Field(default=None, min_length=10, max_length=500)
 
 
 class CompleteIn(StrictModel):
@@ -137,6 +138,7 @@ class CompleteIn(StrictModel):
     pod_photo_public_id: str | None = Field(default=None, max_length=255)
     cod_collected_ngwee: int | None = Field(default=None, ge=0, le=100_000_000)
     cod_collected_method: Literal["cash", "mobile_money"] | None = None
+    pin_override_reason: str | None = Field(default=None, min_length=10, max_length=500)
 
 
 class ReturnAckIn(StrictModel):
@@ -671,6 +673,7 @@ def transition_dispatch(
         failure_code=body.failure_code,
         cod_collected_ngwee=body.cod_collected_ngwee,
         cod_collected_method=body.cod_collected_method,
+        pin_override_reason=body.pin_override_reason,
     )
     recorder.record(
         action="admin.dispatch.request.transition",
@@ -739,6 +742,7 @@ def complete_dispatch(
         cod_collected_ngwee=body.cod_collected_ngwee,
         cod_collected_method=body.cod_collected_method,
         rate_limiter=enforce_handover_rate_limit,
+        pin_override_reason=body.pin_override_reason,
     )
     # The code itself is never written to the audit log.
     recorder.record(

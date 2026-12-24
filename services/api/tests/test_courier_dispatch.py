@@ -542,12 +542,33 @@ FROM public.orders WHERE id = '{order_id}';
             )
         assert pin_exc.value.code == "delivery_pin_required"
         assert fetch_dispatch(dispatch_id).status is DispatchStatus.PICKED_UP
+        # A long note is not a reason: only the explicit field overrides.
+        with pytest.raises(AppError) as note_exc:
+            dispatch_service.transition_dispatch_admin(
+                dispatch_id=dispatch_id,
+                to_status=DispatchStatus.DELIVERED,
+                actor_id=ADMIN_ID,
+                pod_photo_public_id="convergeo/pod/ord-1",
+                note="A long note that is not an override reason",
+            )
+        assert note_exc.value.code == "delivery_pin_required"
+        with pytest.raises(AppError) as complete_exc:  # the one-step /complete path too
+            dispatch_service.complete_delivery(
+                dispatch_id=dispatch_id,
+                actor_id=ADMIN_ID,
+                handover_code=None,
+                pod_photo_public_id="convergeo/pod/ord-1",
+                cod_collected_ngwee=fetch_dispatch(dispatch_id).cod_amount_ngwee,
+                cod_collected_method="cash",
+            )
+        assert complete_exc.value.code == "delivery_pin_required"
+        assert fetch_dispatch(dispatch_id).status is DispatchStatus.PICKED_UP
         dispatch_service.transition_dispatch_admin(
             dispatch_id=dispatch_id,
             to_status=DispatchStatus.DELIVERED,
             actor_id=ADMIN_ID,
             pod_photo_public_id="convergeo/pod/ord-1",
-            note="Buyer was away, neighbour signed, photo attached",
+            pin_override_reason="Buyer was away, neighbour signed, photo attached",
         )
         assert fetch_dispatch(dispatch_id).delivered_via == "pod_photo"
         assert db.run(

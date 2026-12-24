@@ -693,6 +693,7 @@ def transition_dispatch_admin(
     cod_collected_ngwee: int | None = None,
     cod_collected_method: str | None = None,
     refund_authority: bool = False,
+    pin_override_reason: str | None = None,
 ) -> AdminTransitionResult:
     dispatch = fetch_dispatch(dispatch_id)
     assert_transition(dispatch.status, to_status)
@@ -749,14 +750,11 @@ def transition_dispatch_admin(
                 )
             )
 
-    # Ops-confirmed delivery by photo has no buyer PIN: it needs the written note as the
-    # admin override reason (audited as order.delivered_without_pin). Only when the order
-    # actually carries an unverified PIN does the order gate look at it.
+    # Ops-confirmed delivery by photo has no buyer PIN: the admin must send an explicit
+    # written reason (never derived from the note), audited as order.delivered_without_pin.
     pin_override = (
-        (note or "").strip()
-        if to_status is DispatchStatus.DELIVERED and len((note or "").strip()) >= 10
-        else None
-    )
+        (pin_override_reason or "").strip() if to_status is DispatchStatus.DELIVERED else ""
+    ) or None
     order_event = (
         _preflight_order(
             dispatch.order_id,
@@ -1425,6 +1423,7 @@ def complete_delivery(
     cod_collected_ngwee: int | None,
     cod_collected_method: str | None,
     rate_limiter: Callable[[str], None] | None = None,
+    pin_override_reason: str | None = None,
 ) -> CompleteResult:
     """Deliver a picked-up job AND record the rider's cash in one step.
 
@@ -1476,6 +1475,7 @@ def complete_delivery(
         pod_photo_public_id=pod_photo_public_id,
         cod_collected_ngwee=cod_collected_ngwee,
         cod_collected_method=cod_collected_method,
+        pin_override_reason=pin_override_reason,
     )
     return CompleteResult(
         dispatch_id=dispatch_id,

@@ -657,14 +657,15 @@ def transition_order(
     if return_restock and not (event == OrderEvent.CANCEL and actor_role == ActorRole.ADMIN):
         raise ValueError("return_restock applies only to an admin cancellation")
     pin_override = (delivery_pin_override_reason or "").strip()
-    if delivery_pin_override_reason is not None and (
-        event != OrderEvent.MARK_DELIVERED
-        or actor_role != ActorRole.ADMIN
-        or len(pin_override) < 10
-    ):
-        raise ValueError(
-            "a delivery PIN override is only for an admin mark_delivered with a written reason"
-        )
+    if delivery_pin_override_reason is not None:
+        if event != OrderEvent.MARK_DELIVERED or actor_role != ActorRole.ADMIN:
+            raise ValueError("a delivery PIN override is only for an admin mark_delivered")
+        if len(pin_override) < 10:
+            raise AppError(
+                code="validation_error",
+                message="A written reason of at least 10 characters is required",
+                http_status=422,
+            )
     _validate_actor_id(actor_role, actor_id)
     if not note.strip():
         raise AppError(

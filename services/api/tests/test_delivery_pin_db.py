@@ -150,7 +150,7 @@ def test_check_order_transition_mirrors_the_gate(db: PgConn) -> None:
 def test_admin_override_needs_a_written_reason_and_is_audited(db: PgConn) -> None:
     order_id = _shipped_order(db)
     for bad in ("", "short", "   "):
-        with pytest.raises(ValueError):
+        with pytest.raises(AppError):
             _mark(order_id, ActorRole.ADMIN, ADMIN_ID, delivery_pin_override_reason=bad)
     with pytest.raises(ValueError):  # only an admin may override
         _mark(order_id, ActorRole.VENDOR, VENDOR_ID, delivery_pin_override_reason="x" * 20)
