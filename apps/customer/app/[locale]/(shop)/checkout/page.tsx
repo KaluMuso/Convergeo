@@ -171,6 +171,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
         cutoffTitle: t("checkout.fulfilment.guide.cutoffTitle"),
         cutoffBefore: t("checkout.fulfilment.guide.cutoffBefore"),
         cutoffAfter: t("checkout.fulfilment.guide.cutoffAfter"),
+        cutoffClosed: t("checkout.fulfilment.guide.cutoffClosed"),
         cutoffMadeToOrder: t("checkout.fulfilment.guide.cutoffMadeToOrder"),
         promiseTodayTemplate: String(t.raw("checkout.fulfilment.guide.promiseToday")),
         promiseTomorrowTemplate: String(t.raw("checkout.fulfilment.guide.promiseTomorrow")),

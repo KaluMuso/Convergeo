@@ -123,6 +123,7 @@ export type ProductListing = {
     landmark: string | null;
     verified?: boolean;
     memberSince?: string | null;
+    openDays?: string[] | null;
   };
   images: Array<{ publicId: string; alt: string }>;
   /** Colour/size axes; empty when the listing has no variants. */
@@ -500,6 +501,7 @@ export function PdpInteractiveBody({
                 fulfilmentMode: selectedListing.leadTimeDays ? "made_to_order" : "stocked",
                 leadTimeDays: selectedListing.leadTimeDays,
                 inStock: selectedListing.inStock,
+                openDays: selectedListing.vendor.openDays,
               }),
               catalogDeliveryLabels((key) => t.raw(key)),
             )}

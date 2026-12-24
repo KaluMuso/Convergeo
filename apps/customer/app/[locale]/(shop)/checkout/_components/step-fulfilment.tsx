@@ -176,6 +176,7 @@ export type FulfilmentGuideLabels = {
   cutoffTitle: string;
   cutoffBefore: string;
   cutoffAfter: string;
+  cutoffClosed: string;
   cutoffMadeToOrder: string;
   /** `{start}` `{end}` (and `{date}` for later) — "Order before 2 pm, get it today". */
   promiseTodayTemplate?: string;

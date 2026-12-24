@@ -7,8 +7,11 @@
  *  - stocked items dispatch and land in Lusaka the same day when ordered
  *    before the 14:00 cut-off, else the next day;
  *  - made-to-order adds `lead_time_days` (range max = lead + 1);
- *  - pickup is ready on dispatch day (made-to-order: after lead time).
+ *  - pickup is ready on dispatch day (made-to-order: after lead time);
+ *  - nothing is dispatched on a Sunday, a Zambian public holiday or a day the shop is
+ *    closed (`openDays`), so the first dispatch day skips those (24 Dec 2026).
  */
+import { isPublicHoliday } from "./zambia-holidays";
 
 export type DeliveryEstimateInput = {
   deliveryAvailable: boolean;
@@ -16,6 +19,11 @@ export type DeliveryEstimateInput = {
   fulfilmentMode?: string | null;
   leadTimeDays?: number | null;
   inStock: boolean;
+  /**
+   * Weekdays ("mon".."sun") the shop is open, from its published hours. Missing or empty
+   * means the hours are unknown, which is treated as open Monday to Saturday.
+   */
+  openDays?: readonly string[] | null;
 };
 
 export type DeliveryEstimate =
@@ -51,6 +59,30 @@ export function lusakaHour(now: Date): number {
   return lusakaClock(now).getUTCHours();
 }
 
+const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
+
+/** Can the shop dispatch on this Lusaka calendar day? Never on a Sunday or a public holiday. */
+export function isDispatchDay(
+  isoDate: string,
+  weekday: number,
+  openDays?: readonly string[] | null,
+): boolean {
+  if (weekday === 0 || isPublicHoliday(isoDate)) return false;
+  if (openDays && openDays.length > 0) return openDays.includes(DAY_KEYS[weekday] ?? "");
+  return true;
+}
+
+/** Days from today to the first dispatch day: today before the cut-off, else the next one. */
+export function daysToFirstDispatch(now: Date, openDays?: readonly string[] | null): number {
+  const { date: today, weekday, minutes } = lusakaParts(now);
+  if (minutes < LUSAKA_CUTOFF_HOUR * 60 && isDispatchDay(today, weekday, openDays)) return 0;
+  for (let offset = 1; offset <= 14; offset += 1) {
+    const day = addDays(today, offset);
+    if (isDispatchDay(day, (weekday + offset) % 7, openDays)) return offset;
+  }
+  return 1;
+}
+
 export function estimateDelivery(
   input: DeliveryEstimateInput,
   now: Date = new Date(),
@@ -60,7 +92,7 @@ export function estimateDelivery(
   }
   const madeToOrder = input.fulfilmentMode === "made_to_order";
   const lead = madeToOrder ? Math.max(1, input.leadTimeDays ?? 1) : 0;
-  const dispatchOffset = (lusakaHour(now) >= LUSAKA_CUTOFF_HOUR ? 1 : 0) + lead;
+  const dispatchOffset = daysToFirstDispatch(now, input.openDays) + lead;
   const kind = input.deliveryAvailable ? "delivery" : "pickup";
   const first = dispatchOffset;
   if (madeToOrder) {
@@ -92,6 +124,8 @@ export type ReadyDateInput = {
   kind: "delivery" | "pickup";
   /** Made-to-order lead time in days. */
   leadTimeDays: number;
+  /** Shop open weekdays; see `DeliveryEstimateInput.openDays`. */
+  openDays?: readonly string[] | null;
 };
 
 /**
@@ -103,7 +137,7 @@ export type ReadyDateInput = {
 export function estimateReadyDate(input: ReadyDateInput, now: Date = new Date()): Date {
   const lead = Math.max(1, Math.round(input.leadTimeDays));
   const offsetDays =
-    (lusakaHour(now) >= LUSAKA_CUTOFF_HOUR ? 1 : 0) + lead + (input.kind === "delivery" ? 1 : 0);
+    daysToFirstDispatch(now, input.openDays) + lead + (input.kind === "delivery" ? 1 : 0);
   return new Date(now.getTime() + offsetDays * MS_PER_DAY);
 }
 

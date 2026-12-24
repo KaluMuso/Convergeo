@@ -234,6 +234,7 @@
         "cutoffTitle": "⚠ When will it arrive?",
         "cutoffBefore": "⚠ Lusaka delivery. If the shop confirms your order before 14:00, it leaves the shop today. Most orders arrive the next day.",
         "cutoffAfter": "⚠ The shop confirmed after 14:00, so your order leaves the shop tomorrow. Most orders arrive the day after.",
+        "cutoffClosed": "⚠ Shops are not dispatching today. Your order leaves the shop on the next working day. Most orders arrive the day after.",
         "cutoffMadeToOrder": "Ifintu ifipangwa pa order fitumwa ilyo fyapwa — moneni inshita ya cila cintu.",
         "promiseToday": "Delivery lelo, {start}–{end}",
         "promiseTomorrow": "Delivery mailo, {start}–{end}",

@@ -112,6 +112,7 @@ describe("promiseCopy", () => {
     cutoffTitle: "",
     cutoffBefore: "",
     cutoffAfter: "",
+    cutoffClosed: "",
     cutoffMadeToOrder: "",
     promiseTodayTemplate: "Delivery today, {start}–{end}",
     promiseTomorrowTemplate: "Delivery tomorrow, {start}–{end}",

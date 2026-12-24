@@ -153,3 +153,73 @@ describe("Lusaka clock arithmetic (fixed UTC+2)", () => {
     }
   });
 });
+
+describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
+  const stocked = {
+    deliveryAvailable: true,
+    pickupAvailable: true,
+    fulfilmentMode: "stocked",
+    inStock: true,
+  } as const;
+  // Lusaka is UTC+2, so 07:00Z is 09:00 on the same Lusaka date.
+  const at = (iso: string) => new Date(`${iso}T07:00:00Z`);
+
+  it("Christmas Eve morning still dispatches today", () => {
+    expect(estimateDelivery(stocked, at("2026-12-24"))).toEqual({
+      kind: "delivery",
+      when: "today",
+    });
+  });
+
+  it("Christmas Eve after the cut-off waits for the 26th, two days out", () => {
+    const now = new Date("2026-12-24T13:00:00Z"); // 15:00 Lusaka
+    expect(estimateDelivery(stocked, now)).toEqual({
+      kind: "delivery",
+      when: "days",
+      min: 2,
+      max: 3,
+    });
+  });
+
+  it("Christmas Day itself is not a dispatch day (Saturday the 26th is, so tomorrow)", () => {
+    expect(estimateDelivery(stocked, at("2026-12-25"))).toEqual({
+      kind: "delivery",
+      when: "tomorrow",
+    });
+  });
+
+  it("a Sunday morning promises nothing today", () => {
+    expect(estimateDelivery(stocked, at("2026-12-27"))?.when).not.toBe("today");
+  });
+
+  it("Saturday afternoon skips Sunday and lands on Monday", () => {
+    const now = new Date("2026-12-26T13:00:00Z"); // Sat 15:00 Lusaka
+    expect(estimateDelivery(stocked, now)).toEqual({
+      kind: "delivery",
+      when: "days",
+      min: 2,
+      max: 3,
+    });
+  });
+
+  it("a shop closed on Wednesdays does not promise a Wednesday dispatch", () => {
+    const openDays = ["mon", "tue", "thu", "fri", "sat"];
+    const wed = at("2026-12-23");
+    expect(estimateDelivery({ ...stocked, openDays }, wed)).toEqual({
+      kind: "delivery",
+      when: "tomorrow",
+    });
+    expect(estimateDelivery(stocked, wed)).toEqual({ kind: "delivery", when: "today" });
+  });
+
+  it("unknown hours (empty or missing) count as open Monday to Saturday", () => {
+    const wed = at("2026-12-23");
+    expect(estimateDelivery({ ...stocked, openDays: [] }, wed)?.when).toBe("today");
+    expect(estimateDelivery({ ...stocked, openDays: null }, wed)?.when).toBe("today");
+  });
+
+  it("the made-to-order ready date also starts on a working day", () => {
+    const ready = estimateReadyDate({ kind: "pickup", leadTimeDays: 1 }, at("2026-12-25"));
+    expect(ready.toISOString().slice(0, 10)).toBe("2026-12-27");
+  });
+});

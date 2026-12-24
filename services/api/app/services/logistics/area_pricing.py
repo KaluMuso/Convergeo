@@ -37,6 +37,8 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
+from app.services.logistics.zambia_holidays import is_public_holiday
+
 logger = logging.getLogger(__name__)
 
 LUSAKA_TZ = ZoneInfo("Africa/Lusaka")
@@ -374,7 +376,11 @@ def _next_working_window(day: date, address_type: AddressType) -> tuple[date, ti
     candidate = day + timedelta(days=1)
     while True:
         weekday = candidate.weekday()
-        if weekday == 6 or (weekday == 5 and address_type == "work"):
+        if (
+            is_public_holiday(candidate)
+            or weekday == 6
+            or (weekday == 5 and address_type == "work")
+        ):
             candidate += timedelta(days=1)
             continue
         if weekday == 5:
@@ -399,7 +405,9 @@ def delivery_promise(
     today, clock, weekday = local.date(), local.time(), local.weekday()
 
     window: tuple[date, time, time]
-    if weekday < 5 and clock < ROUND1_CUTOFF:
+    if is_public_holiday(today):
+        window = _next_working_window(today, address_type)
+    elif weekday < 5 and clock < ROUND1_CUTOFF:
         window = (today, *ROUND1_WINDOW)
     elif weekday < 5 and clock < ROUND2_CUTOFF:
         round2 = WORK_ROUND2_WINDOW if address_type == "work" else HOME_ROUND2_WINDOW
