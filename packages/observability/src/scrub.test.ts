@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   EMAIL_MASK,
@@ -119,6 +119,8 @@ describe("scrub", () => {
 });
 
 describe("browserSentryEnv", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("maps the NEXT_PUBLIC_* sources onto the names the resolvers read", () => {
     vi.stubEnv("NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA", "abc123");
     vi.stubEnv("NEXT_PUBLIC_VERCEL_ENV", "production");
@@ -132,7 +134,6 @@ describe("browserSentryEnv", () => {
     }
     expect(resolveReleaseSha(browserSentryEnv())).toBe("abc123");
     expect(resolveEnvironment(browserSentryEnv())).toBe("production");
-    vi.unstubAllEnvs();
   });
 
   it("prefers the explicit Sentry settings", () => {
@@ -140,6 +141,5 @@ describe("browserSentryEnv", () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "staging");
     expect(resolveReleaseSha(browserSentryEnv())).toBe("rel1");
     expect(resolveEnvironment(browserSentryEnv())).toBe("staging");
-    vi.unstubAllEnvs();
   });
 });

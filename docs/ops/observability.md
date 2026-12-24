@@ -60,13 +60,6 @@ shared TS scrubber in `@vergeo/observability` has matching vitest coverage.
 
 **Release & source maps.** `release` = immutable git SHA (`SENTRY_RELEASE` /
 `NEXT_PUBLIC_SENTRY_RELEASE` / `GIT_SHA` / `VERCEL_GIT_COMMIT_SHA`).
-
-**Browser labels.** Next.js inlines only literal `process.env.NAME` reads in browser code, so the
-browser inits use `browserSentryEnv()` (literal reads). Release in the browser comes from
-`NEXT_PUBLIC_SENTRY_RELEASE`, `NEXT_PUBLIC_VERGEO_BUILD_ID` or `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA`;
-environment from `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_VERGEO_ENV`, `NEXT_PUBLIC_VERCEL_ENV`,
-then `NODE_ENV`. The `NEXT_PUBLIC_VERCEL_*` ones exist only while Vercel's "Automatically expose
-System Environment Variables" is on for the project.
 Because `withSentryConfig` is intentionally NOT used (it forces the SDK into first-load),
 client source-map upload runs as a **separate, gated deploy step** rather than at build
 time. On the deploy host, when `SENTRY_AUTH_TOKEN` (+ `SENTRY_ORG`, `SENTRY_PROJECT`) are
@@ -80,6 +73,13 @@ set, run after the build:
 
 A missing token is a no-op, so dev/CI/DSN-less deploys never fail for lack of a secret.
 The API uploads no browser maps; its `release` is the same git SHA for cross-linking.
+
+**Browser labels.** Next.js inlines only literal `process.env.NAME` reads in browser code, so the
+browser inits use `browserSentryEnv()` (literal reads). Release in the browser comes from
+`NEXT_PUBLIC_SENTRY_RELEASE`, `NEXT_PUBLIC_VERGEO_BUILD_ID` or `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA`;
+environment from `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_VERGEO_ENV`, `NEXT_PUBLIC_VERCEL_ENV`,
+then `NODE_ENV`. The `NEXT_PUBLIC_VERCEL_*` ones exist only while Vercel's "Automatically expose
+System Environment Variables" is on for the project.
 
 **CSP.** The browser SDK POSTs to `*.ingest.sentry.io` (and region variants
 `*.ingest.us.sentry.io`, `*.ingest.de.sentry.io`). Those hosts — and only those — were
