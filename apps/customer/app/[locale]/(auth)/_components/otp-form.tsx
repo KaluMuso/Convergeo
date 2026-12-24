@@ -49,7 +49,7 @@ type OtpFormProps = {
   defaultNextPath: string;
   nextParam?: string | null;
   /** Sign-in codes never create accounts, so a refused resend must look like an accepted one. */
-  signIn?: boolean;
+  signIn: boolean;
 };
 
 export function OtpForm({
@@ -60,7 +60,7 @@ export function OtpForm({
   portal = "customer",
   defaultNextPath,
   nextParam,
-  signIn = false,
+  signIn,
 }: OtpFormProps) {
   const router = useRouter();
   const [code, setCode] = useState("");

@@ -371,6 +371,7 @@ describe("OtpForm", () => {
     vi.stubEnv("NEXT_PUBLIC_WHATSAPP_SENDER", "+260900000001");
     const form = (
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={{
@@ -407,6 +408,7 @@ describe("OtpForm", () => {
 
     render(
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={otpLabels}
@@ -429,6 +431,7 @@ describe("OtpForm", () => {
 
     render(
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={otpLabels}
@@ -451,6 +454,7 @@ describe("OtpForm", () => {
 
     render(
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={otpLabels}
@@ -487,6 +491,7 @@ describe("OtpForm", () => {
 
     render(
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={otpLabels}
@@ -519,6 +524,7 @@ describe("OtpForm", () => {
 
     render(
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={otpLabels}
@@ -559,6 +565,7 @@ describe("OtpForm", () => {
 
       render(
         <OtpForm
+          signIn={false}
           locale="en"
           phone="+260971234567"
           labels={otpLabels}
@@ -586,6 +593,7 @@ describe("OtpForm", () => {
 
       render(
         <OtpForm
+          signIn={false}
           locale="en"
           phone="+260971234567"
           labels={otpLabels}
@@ -613,6 +621,7 @@ describe("OtpForm", () => {
 
       render(
         <OtpForm
+          signIn={false}
           locale="en"
           phone="+260971234567"
           labels={otpLabels}
@@ -642,6 +651,7 @@ describe("OtpForm", () => {
 
       render(
         <OtpForm
+          signIn={false}
           locale="en"
           phone="+260971234567"
           labels={otpLabels}
@@ -676,6 +686,7 @@ describe("OtpForm resend code limit", () => {
     // (resend never creates an account; asserted below)
     render(
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={{ ...otpLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
