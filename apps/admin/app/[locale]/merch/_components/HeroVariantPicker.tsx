@@ -33,7 +33,11 @@ export function HeroVariantPicker({ variants, selected, onSelect }: HeroVariantP
         {variants.map((variant) => {
           const style = VARIANT_STYLES[variant.variant_key] ?? VARIANT_STYLES.default!;
           const isSelected = variant.variant_key === selected;
-          const Preview = resolveHeroVariant(variant.variant_key);
+          // The carousel needs real slides to render (it reads slides.length), and the
+          // picker has none to give it, so its tile previews the plain hero instead.
+          const Preview = resolveHeroVariant(
+            variant.variant_key === "carousel" ? "default" : variant.variant_key,
+          );
           return (
             <button
               key={variant.variant_key}
