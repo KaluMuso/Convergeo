@@ -11,6 +11,14 @@ describe("StarRating display mode", () => {
     cleanup();
   });
 
+  it("lets the review count wrap under the stars instead of clipping on narrow cards", () => {
+    render(<StarRating value={4} reviewCount={3} reviewCountLabel="3 reviews" />);
+    const container = screen.getByTestId("star-rating-display");
+    expect(container.style.flexWrap).toBe("wrap");
+    expect(container.style.maxWidth).toBe("100%");
+    expect(screen.getByText("3 reviews").style.whiteSpace).toBe("nowrap");
+  });
+
   it("renders 3.5 rating with a half-filled star", () => {
     render(<StarRating value={3.5} reviewCount={12} reviewCountLabel="(12)" />);
     const container = screen.getByTestId("star-rating-display");

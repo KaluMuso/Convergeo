@@ -63,7 +63,9 @@ describe("CodConfirmCallsPanel", () => {
   });
 
   it("shows nothing to an admin who may not confirm calls", async () => {
-    request.mockRejectedValue(new ApiError("forbidden", "Insufficient admin permissions", { status: 403 }));
+    request.mockRejectedValue(
+      new ApiError("forbidden", "Insufficient admin permissions", { status: 403 }),
+    );
     const host = await mount();
     expect(host.innerHTML).toBe("");
   });

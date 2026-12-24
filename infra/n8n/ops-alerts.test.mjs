@@ -2,7 +2,7 @@
 // Dry runs of the Code nodes in the ops alert workflows (uptime, metrics, money, P2 digest, Lighthouse).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`./${f}`, import.meta.url), 'utf8'));
@@ -254,6 +254,43 @@ test('lighthouse: only scores under 90 or unmeasurable pages produce a P2', () =
   assert.deepEqual(run('ops-lighthouse-weekly.json', 'Evaluate', { byNode: good }), []);
   const o = run('ops-lighthouse-weekly.json', 'Evaluate', { byNode: { ...good, 'Lighthouse Home': ok(0.89), 'Lighthouse Search': { error: {} } } });
   assert.match(o[0].summary, /\/en scored 89/); assert.match(o[0].summary, /Could not measure/);
+});
+
+// ---- alert router: no personal addresses in the repo, recipients come from one settings node ----
+test('no workflow file in infra/n8n carries a personal address or phone number', () => {
+  const dir = new URL('./', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+  assert.ok(files.length > 5);
+  for (const f of files) {
+    const raw = readFileSync(new URL(f, dir), 'utf8');
+    const addrs = raw.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
+    for (const a of addrs) assert.ok(/@(mail\.)?vergeo5\.com$/.test(a), `${f} has a personal address`);
+    assert.ok(!/\+?260\d{9}/.test(raw), `${f} has a phone number`);
+  }
+});
+
+test('alert router: recipients come from the Settings node, which fails loudly on the placeholder', () => {
+  const w = load('ops-alert-router.json');
+  assert.equal(w.active, false);
+  const S = 'Settings (alert addresses)';
+  for (const t of ['On Workflow Error', 'API Health Event Webhook']) {
+    assert.ok(w.connections[t].main[0].some((c) => c.node === S), t);
+    assert.ok(!w.connections[t].main[0].some((c) => c.node === 'Normalise and Redact'), t);
+  }
+  assert.ok(w.connections[S].main[0].some((c) => c.node === 'Normalise and Redact'));
+  for (const n of ['Email Both Operators', 'Escalate Email to Backup', 'Email Recovered Note']) {
+    const body = w.nodes.find((x) => x.name === n).parameters.jsonBody;
+    assert.ok(body.includes(`$('${S}').first().json.alert_to`), n);
+  }
+  assert.throws(() => run('ops-alert-router.json', S, { input: { x: 1 } }), /Settings \(alert addresses\)/);
+  // With a real address filled in, the trigger payload passes through with alert_to added.
+  const node = w.nodes.find((x) => x.name === S);
+  const code = node.parameters.jsCode.replace('REPLACE_WITH_ALERT_EMAIL', 'ops@vergeo5.com, two@vergeo5.com');
+  const ctx = { $input: { all: () => [{ json: { execution: { id: '1' } } }] }, Object, Error };
+  const out = new vm.Script(`(function(){${code}})()`).runInContext(vm.createContext(ctx));
+  const j = JSON.parse(JSON.stringify(out.map((i) => i.json)));
+  assert.deepEqual(j[0].alert_to, ['ops@vergeo5.com', 'two@vergeo5.com']);
+  assert.equal(j[0].execution.id, '1');
 });
 
 // ---- failure alert (error workflow) ----
