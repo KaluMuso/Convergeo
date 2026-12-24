@@ -409,6 +409,8 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
               vendors={defaultData.topVendors}
               locale={locale}
               labels={{
+                productCountOne: raw("home.rails.vendors.productCountOne"),
+                productCountOther: raw("home.rails.vendors.productCountOther"),
                 listings: t("home.rails.vendors.listings"),
                 reviews: t("home.rails.vendors.reviews"),
                 rating: raw("home.rails.vendors.rating"),

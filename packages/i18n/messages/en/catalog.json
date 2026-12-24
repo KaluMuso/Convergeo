@@ -210,6 +210,8 @@
         "rating": "{rating} ({count})",
         "noReviews": "New",
         "preferred": "Preferred",
+        "productCountOne": "{count} product",
+        "productCountOther": "{count} products",
         "verified": "Verified",
         "location": "Zambia",
         "view": "Visit store"

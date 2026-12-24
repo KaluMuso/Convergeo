@@ -76,6 +76,8 @@ export function buildFeedLabels(t: RawTranslator, card: FeedLabels["card"]): Fee
     eventCapacity: raw("home.feed.eventCapacity"),
     visitStore: t("home.rails.vendors.view"),
     vendorListings: t("home.rails.vendors.listings"),
+    vendorProductOne: raw("home.rails.vendors.productCountOne"),
+    vendorProductOther: raw("home.rails.vendors.productCountOther"),
     vendorPreferred: t("home.rails.vendors.preferred"),
     vendorVerified: t("home.rails.vendors.verified"),
     sectionTitles,

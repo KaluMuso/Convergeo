@@ -18,7 +18,7 @@ const labels = {
 };
 
 describe("ShopDirectoryGrid", () => {
-  it("renders cover band, new-shop tag, and view-shop affordance", () => {
+  it("renders a compact card: badge, area and product count, one button", () => {
     render(
       <ShopDirectoryGrid
         locale="en"
@@ -34,6 +34,7 @@ describe("ShopDirectoryGrid", () => {
             landmark: "Arcades",
             categories: ["electronics"],
             ratingCount: 0,
+            productCountLabel: "1 product",
           },
         ]}
         labels={labels}
@@ -43,8 +44,11 @@ describe("ShopDirectoryGrid", () => {
     expect(screen.getByRole("link", { name: "Demo Shop. View shop" }).getAttribute("href")).toBe(
       "/en/v/demo-shop",
     );
-    expect(screen.getByText("New shop")).toBeInTheDocument();
-    expect(screen.getByText("Lusaka · near Arcades")).toBeInTheDocument();
+    expect(screen.getByTestId("vendor-card-trust")).toHaveTextContent("Verified");
+    expect(screen.getByTestId("vendor-card-meta")).toHaveTextContent(
+      "Lusaka · near Arcades · 1 product",
+    );
     expect(screen.getByText("View shop")).toBeInTheDocument();
+    expect(screen.queryByTestId("vendor-stats")).toBeNull();
   });
 });

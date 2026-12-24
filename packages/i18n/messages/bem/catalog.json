@@ -82,6 +82,8 @@
         "location": "Zambia",
         "noReviews": "Uupya",
         "preferred": "Asalwa",
+        "productCountOne": "{count} product",
+        "productCountOther": "{count} products",
         "rating": "{rating} ({count})",
         "reviews": "Ama-reviews",
         "verified": "Yasuminishwa",
