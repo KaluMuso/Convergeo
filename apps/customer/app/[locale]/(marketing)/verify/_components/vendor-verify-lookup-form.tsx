@@ -63,7 +63,7 @@ export function VendorVerifyLookupForm({
       </div>
       <button
         type="submit"
-        className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-primary-fg shadow-sm transition-opacity motion-safe:duration-fast motion-safe:ease-std hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:w-auto"
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-semibold text-[color:var(--primary-btn-fg)] shadow-sm transition-opacity motion-safe:duration-fast motion-safe:ease-std hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-bg sm:w-auto"
       >
         {labels.submit}
       </button>

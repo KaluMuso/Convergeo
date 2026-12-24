@@ -1312,7 +1312,18 @@
       "missing": "—"
     },
     "openDispatchBoard": "Courier dispatch board",
+    "codConfirmCalls": {
+      "title": "{count, plural, one {# cash order waiting for a call} other {# cash orders waiting for a call}}",
+      "intro": "The shop cannot send these orders until you call the customer. Open the order, call the number shown, then press “Confirmed by phone”.",
+      "hasMore": "Showing the oldest {count}. More are waiting.",
+      "waitingSince": "Placed {at}",
+      "openOrder": "Open order",
+      "error": "Could not load the cash orders waiting for a call.",
+      "retry": "Try again"
+    },
     "codPhoneConfirm": {
+      "checkoutPhoneLabel": "Phone typed at checkout (not verified)",
+      "checkoutPhoneMissing": "No phone number was typed at checkout. Ask the shop or customer another way.",
       "title": "COD phone confirmation",
       "pending": "Call the customer to confirm this cash-on-delivery order before you dispatch.",
       "confirmed": "Confirmed by phone {at}",

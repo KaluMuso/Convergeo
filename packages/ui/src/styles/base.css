@@ -1134,6 +1134,71 @@
   }
 }
 
+/* Slides: full width on wide screens. Phones: a slightly narrower slide centred in the
+   strip so the next one shows at the side. */
+.v-hero__slide {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+}
+
+.v-hero__edge {
+  display: none;
+}
+
+@media (max-width: 47.99rem) {
+  .v-hero__strip {
+    gap: var(--sp-2);
+    padding-inline: 6%;
+    scroll-padding-inline: 6%;
+  }
+
+  .v-hero__slide {
+    flex-basis: 100%;
+    border-radius: var(--r);
+    overflow: hidden;
+    transition: opacity var(--dur) var(--ease-std);
+    opacity: 0.7;
+  }
+
+  .v-hero__slide--active {
+    opacity: 1;
+  }
+
+  .v-hero__edge {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: var(--hero-overlap, 0px);
+    width: 8%;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .v-hero__edge--prev {
+    left: 0;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--panel) 55%, transparent),
+      transparent
+    );
+  }
+
+  .v-hero__edge--next {
+    right: 0;
+    background: linear-gradient(
+      270deg,
+      color-mix(in srgb, var(--panel) 55%, transparent),
+      transparent
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-hero__slide {
+    transition: none;
+  }
+}
+
 /* Invisible edge navigation: full-height hover zones on the left/right edges of the
    hero. The buttons stay in the DOM, focusable and labelled (keyboard + screen
    readers); pointers get a directional cursor and a subtle gradient on hover. Touch
@@ -1212,6 +1277,26 @@
 @media (hover: none), (pointer: coarse) {
   .v-hero__zone-chevron {
     display: none;
+  }
+}
+
+.v-hero__dot {
+  min-width: 44px;
+}
+
+.v-hero__dots-pill {
+  gap: var(--sp-1);
+}
+
+/* Many slides: narrower (24px, the AA minimum) dots keep the pill on one row
+   beside the pause button, clear of the slide button. */
+@media (max-width: 47.99rem) {
+  .v-hero__dot {
+    min-width: 24px;
+  }
+
+  .v-hero__dots-pill {
+    gap: 0;
   }
 }
 

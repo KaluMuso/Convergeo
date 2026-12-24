@@ -107,6 +107,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `courier_dispatch_request`       | ops | Courier job message         | orders@        | -      | yes                   |
 | `dispatch_stale_alert`           | ops | Courier did not accept      | orders@        | -      | yes                   |
 | `vendor_order_unconfirmed_alert` | ops | Vendor slow to confirm      | none           | -      | yes                   |
+| `admin_cod_confirm_call`         | ops | Cash order needs a call     | orders@        | -      | no                    |
 | `payout_failure_alert`           | ops | Founder alert via n8n email | none           | -      | no                    |
 | `order-support-request`          | ops | Support record              | none           | -      | no                    |
 | `lane1-return-intent`            | ops | Return intent record        | none           | -      | no                    |
