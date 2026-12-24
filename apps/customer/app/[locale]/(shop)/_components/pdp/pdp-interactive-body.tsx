@@ -23,6 +23,7 @@ import { BuyBox, type BuyBoxLabels, type BuyBoxListing } from "./buy-box";
 import { shouldShowComparison } from "./comparison-visibility";
 import { PdpGallery } from "./gallery";
 import { buildOfferPriceContext } from "./offer-price-context";
+import { PdpPlatformSupport, type PdpPlatformSupportProps } from "./pdp-platform-support";
 import { PdpWishlistButton } from "./pdp-wishlist-button";
 import { useListingPurchase } from "./use-listing-purchase";
 import {
@@ -177,6 +178,12 @@ export type PdpInteractiveBodyProps = {
   contactVendorEnabled: boolean;
   requestQuoteLabels: RequestQuoteLabels;
   reportListingLabels: ReportListingLabels;
+  platformSupport?:
+    | (Omit<PdpPlatformSupportProps, "phoneHref" | "whatsappHref"> & {
+        phoneHref: string | null;
+        whatsappHref: string | null;
+      })
+    | null;
   comparePageLabel: string;
   /** Product title block rendered at the top of the buy-box column. */
   headerSlot?: ReactNode;
@@ -222,6 +229,7 @@ export function PdpInteractiveBody({
   contactVendorEnabled,
   requestQuoteLabels,
   reportListingLabels,
+  platformSupport,
   comparePageLabel,
   headerSlot,
   relatedLabels,
@@ -340,6 +348,7 @@ export function PdpInteractiveBody({
       zoomOut: t("pdp.lightbox.zoomOut"),
       indicator: t.raw("pdp.gallery.indicator") as string,
       imagesTab: t("pdp.lightbox.imagesTab"),
+      illustrationLabel: t("pdp.gallery.illustrationLabel"),
     }),
     [galleryLabels.next, galleryLabels.previous, t],
   );
@@ -564,6 +573,16 @@ export function PdpInteractiveBody({
             />
           ) : null}
           <ReportListing listingId={selectedListing.id} labels={reportListingLabels} />
+          {platformSupport ? (
+            <PdpPlatformSupport
+              heading={platformSupport.heading}
+              body={platformSupport.body}
+              phoneHref={platformSupport.phoneHref}
+              phoneLabel={platformSupport.phoneLabel}
+              whatsappHref={platformSupport.whatsappHref}
+              whatsappLabel={platformSupport.whatsappLabel}
+            />
+          ) : null}
         </div>
       ) : null}
 

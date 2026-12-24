@@ -24,13 +24,13 @@
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
       "fallbackSubtitle": "⚠ Fananizani ogulitsa ndi mitengo. Delivery ku Lusaka; pickup pomwe shop imapereka.",
-      "fallbackTitle": "Gulani zinthu mu Zambia",
+      "fallbackTitle": "Gulani zinthu kwa ogulitsa odalirika a mu Lusaka",
       "placeholder": {
         "subtitle": "Storefront yanu ya config idzaonekera apa pamene merchandising slots ziyamba.",
         "title": "⚠ Takulandirani ku Convergeo"
       },
       "primaryCta": "Yambani kuyang'ana",
-      "secondaryCta": "Phunzirani za kugulitsa",
+      "secondaryCta": "Gulitsani pa Convergeo",
       "carousel": {
         "previous": "Slide yapitayo",
         "next": "Slide yotsatira",
@@ -120,7 +120,7 @@
       "retry": "Try again",
       "loadError": "Couldn't load more right now.",
       "forYouPersonal": "Picked from what you've been browsing",
-      "forYouTrending": "Trending with shoppers in Zambia",
+      "forYouTrending": "Trending mu Lusaka",
       "eventCapacity": "{filled}/{total} spots",
       "sections": {
         "forYou": "For you",
@@ -144,7 +144,7 @@
         "moreLoaded": "{count} more items loaded.",
         "emptyTitle": "New products are on the way",
         "emptyBody": "Sellers are listing more every week. Meanwhile, browse categories or start selling.",
-        "emptyCta": "Phunzirani za kugulitsa"
+        "emptyCta": "Gulitsani pa Convergeo"
       }
     },
     "trustStrip": {
@@ -251,6 +251,7 @@
       "rolloverZoom": "Pitani pa chithunzi kuti muwonse bwino",
       "tapToExpand": "Gwiritsani ntchito kuti mufotse",
       "openLightbox": "Tsegulani chithunzi chakukulu",
+      "illustrationLabel": "⚠ Illustration, not the actual product",
       "thumbAria": "Chithunzi {current} cha {total}",
       "moreImages": "{count, plural, one {chithunzi # chinaso} other {zithunzi # zinaso}}"
     },
@@ -289,7 +290,16 @@
         "details": "Tsatanetsatane wa chinchere",
         "measurements": "Miyeso",
         "materials": "Zogwiritsira & kusunga"
-      }
+      },
+      "keys": {
+        "warranty": "⚠ Warranty",
+        "wattage": "⚠ Wattage",
+        "capacity": "⚠ Capacity",
+        "model": "⚠ Model",
+        "installation_available": "⚠ Installation available"
+      },
+      "installationYes": "⚠ Yes",
+      "installationNo": "⚠ No"
     },
     "tabs": {
       "ariaLabel": "Zinthu za product",
@@ -494,7 +504,10 @@
       "removeChip": "Chotsani filter {filter}",
       "priceRange": "K{min} – K{max}",
       "minPriceOnly": "Kuyambira K{min}",
-      "maxPriceOnly": "Mpaka K{max}"
+      "maxPriceOnly": "Mpaka K{max}",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand: {brand}"
     },
     "loadMore": "Tengani zina",
     "loading": "Ikuyenda…",
@@ -507,7 +520,11 @@
     "facets": {
       "conditionUsed": "Yosale",
       "openFilters": "Ma-filters",
-      "filtersActive": "Ma-filters (yogwira)"
+      "filtersActive": "Ma-filters (yogwira)",
+      "installationAvailable": "⚠ Installation",
+      "installationYes": "⚠ Installation offered",
+      "installationNo": "⚠ Supply only",
+      "brand": "⚠ Brand"
     },
     "backToTop": "Bwererani pamwamba",
     "sort": {

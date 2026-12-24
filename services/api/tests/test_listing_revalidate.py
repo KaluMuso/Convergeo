@@ -128,3 +128,45 @@ def test_blocking_work_runs_off_the_event_loop() -> None:
 
     loop_thread = asyncio.run(run())
     assert seen and seen[0] != loop_thread
+
+
+class _ListTable:
+    def __init__(self, rows: list[dict[str, object]]) -> None:
+        self._rows = rows
+        self._ids: list[str] = []
+
+    def select(self, *_a: object) -> _ListTable:
+        return self
+
+    def in_(self, _column: str, ids: list[str]) -> _ListTable:
+        self._ids = ids
+        return self
+
+    def execute(self) -> SimpleNamespace:
+        return SimpleNamespace(data=[r for r in self._rows if r["id"] in self._ids])
+
+
+class _ListClient:
+    def __init__(self) -> None:
+        self.client = self
+
+    def table(self, name: str) -> _ListTable:
+        if name == "vendor_listings":
+            return _ListTable([{"id": f"L{i}", "product_id": "P1"} for i in range(60)])
+        return _ListTable([{"id": "P1", "slug": "a4-paper-ream"}])
+
+
+def test_bulk_change_sends_one_refresh_for_every_listing() -> None:
+    ids = [f"L{i}" for i in range(60)]
+    with patch.object(mod, "revalidate_customer_cache", new=AsyncMock()) as call:
+        asyncio.run(mod.revalidate_listings_change(_ListClient(), listing_ids=ids))
+    assert call.await_count == 1
+    tags = call.call_args.kwargs["tags"]
+    assert {f"listing:{i}" for i in ids} <= set(tags)
+    assert tags.count("product:a4-paper-ream") == 1
+
+
+def test_bulk_lookup_failure_still_refreshes_listing_tags() -> None:
+    with patch.object(mod, "revalidate_customer_cache", new=AsyncMock()) as call:
+        asyncio.run(mod.revalidate_listings_change(_Boom(), listing_ids=["L1"]))
+    assert call.call_args.kwargs["tags"] == ["listing:L1", "catalog-listings", "products"]

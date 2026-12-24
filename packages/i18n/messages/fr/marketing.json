@@ -34,7 +34,7 @@
     },
     "howItWorks": {
       "heading": "Comment fonctionne Convergeo",
-      "step1": "Découvrez des produits proposés par des vendeurs partout en Zambie.",
+      "step1": "Découvrez des produits proposés par des vendeurs de confiance à Lusaka.",
       "step2": "Payez avec MTN ou Airtel Mobile Money ou par carte.",
       "step3": "Votre commande est livrée ou prête à être retirée.",
       "step4": "Nous intervenons en cas de problème."
@@ -49,18 +49,19 @@
   "contact": {
     "meta": {
       "title": "Contacter Convergeo",
-      "description": "Contactez l'équipe Convergeo par téléphone ou par e-mail, ou envoyez-nous un message et nous vous répondrons par e-mail."
+      "description": "Appelez l'équipe Convergeo ou écrivez-lui sur WhatsApp, ou envoyez-nous un message et nous vous répondrons."
     },
     "hero": {
       "eyebrow": "Contact",
       "headline": "Parlez à une vraie personne",
-      "subhead": "Appelez-nous ou écrivez-nous, ou envoyez un message ci-dessous et nous répondrons par e-mail."
+      "subhead": "Appelez-nous ou écrivez sur WhatsApp, ou envoyez un message ci-dessous et nous vous répondrons."
     },
     "call": {
-      "heading": "Appelez-nous ou écrivez-nous",
-      "body": "Appelez notre équipe d'assistance au +260761359005 ou écrivez à support@vergeo5.com — du lundi au samedi, de 08h00 à 18h00.",
-      "cta": "Appeler le +260761359005",
-      "hint": "Vous préférez l'e-mail ? Écrivez à support@vergeo5.com."
+      "heading": "Appelez-nous ou écrivez sur WhatsApp",
+      "body": "Joignez notre équipe d'assistance par téléphone ou sur WhatsApp — du lundi au samedi, de 08h00 à 18h00.",
+      "cta": "Appeler le {phone}",
+      "hint": "Vous préférez WhatsApp ? Touchez le bouton ci-dessus — nous répondons pendant les heures d'assistance.",
+      "whatsappCta": "Nous écrire sur WhatsApp"
     },
     "hours": {
       "heading": "Nos horaires",
@@ -101,7 +102,7 @@
     "hero": {
       "eyebrow": "Centre d'aide",
       "headline": "Comment pouvons-nous vous aider ?",
-      "subhead": "Recherchez une réponse ou parcourez par thème. Toujours bloqué ? Écrivez à support@vergeo5.com ou appelez le +260 761 359 005."
+      "subhead": "Recherchez une réponse ou parcourez par thème. Toujours bloqué ? Appelez ou écrivez à notre équipe d'assistance sur WhatsApp."
     },
     "search": {
       "label": "Rechercher des articles d'aide",
@@ -131,8 +132,9 @@
     "cta": {
       "heading": "Vous n'avez pas trouvé de réponse ?",
       "contact": "Envoyez-nous un message",
-      "phone": "Appeler le +260761359005",
-      "body": "Écrivez à support@vergeo5.com ou appelez le +260 761 359 005. Nous répondons du lundi au samedi, de 08h00 à 18h00."
+      "phone": "Appeler le {phone}",
+      "body": "Appelez-nous ou écrivez sur WhatsApp. Nous répondons du lundi au samedi, de 08h00 à 18h00.",
+      "whatsapp": "Nous écrire sur WhatsApp"
     }
   },
   "notFound": {
@@ -215,20 +217,23 @@
   "bookAVisit": {
     "meta": {
       "title": "Planifier une visite — Convergeo",
-      "description": "Organisez la visite de l'équipe Convergeo dans votre boutique à Lusaka — appelez-nous ou envoyez-nous un e-mail."
+      "description": "Planifiez une visite de l'équipe Convergeo dans votre boutique à Lusaka — appelez-nous ou écrivez sur WhatsApp."
     },
     "hero": {
       "eyebrow": "Commerçants à Lusaka",
       "headline": "Planifier une visite",
-      "subhead": "Nous vous aidons à commencer à vendre sur Convergeo. Appelez-nous ou envoyez-nous un e-mail — aucun formulaire à remplir ici."
+      "subhead": "Nous vous aidons à vendre sur Convergeo. Appelez-nous ou écrivez sur WhatsApp — aucun formulaire sur cette page."
     },
     "cta": "Planifier une visite",
     "methods": {
       "email": {
         "label": "Nous écrire par e-mail",
         "hint": "support@vergeo5.com"
+      },
+      "whatsapp": {
+        "label": "Nous écrire sur WhatsApp"
       }
     },
-    "scheduleLine": "Nous visitons les boutiques à Lusaka du lundi au samedi. Appelez-nous ou écrivez-nous du lundi au samedi, de 08h00 à 18h00."
+    "scheduleLine": "Nous visitons les boutiques de Lusaka du lundi au samedi. Appelez-nous ou écrivez sur WhatsApp de 08h00 à 18h00."
   }
 }

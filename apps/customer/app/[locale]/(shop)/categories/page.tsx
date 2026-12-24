@@ -96,7 +96,7 @@ export default async function CategoriesPage({ params }: PageProps) {
                     {category.children.map((child) => (
                       <li key={child.id}>
                         <Link
-                          href={`/${locale}/c/${child.slug}`}
+                          href={`/${locale}/c/${category.slug}/${child.slug}`}
                           className="block min-h-11 py-1 text-sm text-text-2 transition-colors hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
                         >
                           {child.name}

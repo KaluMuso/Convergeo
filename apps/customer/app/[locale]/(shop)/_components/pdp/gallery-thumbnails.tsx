@@ -3,6 +3,8 @@
 import { CloudinaryImage } from "@vergeo/ui/src/media/cloudinary-image";
 import { type ComponentProps, type KeyboardEvent } from "react";
 
+import { isIllustrationImage } from "./illustration-marker";
+
 import type { PdpGalleryImage } from "./gallery";
 
 export const GALLERY_THUMB_PX = 60;
@@ -15,6 +17,8 @@ export type GalleryThumbnailsProps = {
   cloudName?: string;
   imageLabel: (index: number, total: number) => string;
   overflowLabel: (extra: number) => string;
+  /** Shown on AI illustrations so they are never mistaken for the real product. */
+  illustrationLabel?: string;
   onSelect: (index: number) => void;
   onOpenOverflow: () => void;
 };
@@ -26,6 +30,7 @@ export function GalleryThumbnails({
   cloudName,
   imageLabel,
   overflowLabel,
+  illustrationLabel,
   onSelect,
   onOpenOverflow,
 }: GalleryThumbnailsProps) {
@@ -76,7 +81,11 @@ export function GalleryThumbnails({
             type="button"
             role="tab"
             aria-selected={active}
-            aria-label={imageLabel(index + 1, images.length)}
+            aria-label={
+              illustrationLabel && isIllustrationImage(image.publicId)
+                ? `${imageLabel(index + 1, images.length)}. ${illustrationLabel}`
+                : imageLabel(index + 1, images.length)
+            }
             data-testid={`gallery-thumb-${index}`}
             onClick={() => onSelect(index)}
             onMouseEnter={() => onSelect(index)}
@@ -95,6 +104,16 @@ export function GalleryThumbnails({
               cloudName={cloudName}
               className="h-full w-full object-contain"
             />
+            {illustrationLabel && isIllustrationImage(image.publicId) ? (
+              <span
+                data-testid={`gallery-thumb-illustration-${index}`}
+                title={illustrationLabel}
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 truncate bg-surface/90 px-1 text-center text-[10px] font-medium leading-4 text-text-1"
+              >
+                {illustrationLabel}
+              </span>
+            ) : null}
           </button>
         );
       })}

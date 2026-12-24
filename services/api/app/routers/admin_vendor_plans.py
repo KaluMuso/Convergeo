@@ -25,6 +25,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.schemas.base import NgweeInt, StrictModel
+from app.services.ai_media.marker import is_illustration
 from app.services.kyc.caps import _count_vendor_listings
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.vendor_plans.canonical_photos import normalize_sha256
@@ -726,6 +727,14 @@ def add_product_image(
         public_id = str(source[0]["cloudinary_public_id"])
         sha = source[0].get("content_sha256")
         source_id = str(source[0]["id"])
+    if public_id is not None and is_illustration(public_id):
+        # An AI drawing is never a shared product photo (checked after the id is resolved).
+        raise AppError(
+            code="validation_error",
+            message="An AI illustration cannot be a product photo",
+            http_status=422,
+            details={"reason": "illustration_not_a_photo"},
+        )
     existing = _product_images(client, product_key)
     if len(existing) >= 8:
         raise _conflict("A product can have at most 8 photos", "admin.productImages.errors.full")

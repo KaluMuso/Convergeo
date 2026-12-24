@@ -120,6 +120,8 @@ class OrderDetailOut(BaseModel):
     status: str
     fulfilment: str
     cod: bool
+    cod_phone_confirmed_at: datetime | None = None
+    cod_phone_confirmed_by: UUID | None = None
     delivery_fee_ngwee: int
     checkout_group_id: UUID
     vendor_id: UUID
@@ -607,11 +609,18 @@ def _build_order_detail(client: ServiceRoleClient, order_row: dict[str, Any]) ->
         for row in (timeline_response.data or [])
     ]
 
+    confirmed_at = order_row.get("cod_phone_confirmed_at")
+    confirmed_by = order_row.get("cod_phone_confirmed_by")
+
     return OrderDetailOut(
         id=order_row["id"],
         status=order_row["status"],
         fulfilment=order_row["fulfilment"],
         cod=bool(order_row.get("cod")),
+        cod_phone_confirmed_at=(
+            _parse_timestamp(confirmed_at) if confirmed_at is not None else None
+        ),
+        cod_phone_confirmed_by=confirmed_by if confirmed_by is not None else None,
         delivery_fee_ngwee=int(order_row.get("delivery_fee_ngwee") or 0),
         checkout_group_id=order_row["checkout_group_id"],
         vendor_id=order_row["vendor_id"],
@@ -833,6 +842,9 @@ async def manual_dispatch(
 ) -> DispatchResponse:
     order_key = str(order_id)
     before_row = _load_order_row(service_client, order_key)
+    from app.services.orders.cod_phone_confirm import require_cod_phone_confirmed_for_dispatch
+
+    require_cod_phone_confirmed_for_dispatch(before_row)
     before = {"status": before_row["status"]}
     note = _build_dispatch_note(body)
 

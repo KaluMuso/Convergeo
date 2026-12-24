@@ -6,7 +6,7 @@
   "meta": {
     "defaultDescription": "⚠ Gulani zinthu, bookani ma-service, ndipo pezani ma-event mu Zambia pa Convergeo.",
     "defaultTitle": "⚠ Convergeo — Zambia marketplace",
-    "defaultDescriptionProducts": "⚠ Shop products from verified vendors across Zambia on Convergeo.",
+    "defaultDescriptionProducts": "⚠ Shop products from trusted Lusaka sellers on Convergeo.",
     "defaultTitleProducts": "⚠ Convergeo — Shop products in Zambia"
   },
   "common": {
@@ -112,7 +112,7 @@
     "voiceDenied": "⚠ Microphone is blocked. Allow it in your browser settings, or type your question."
   },
   "paymentTrust": {
-    "footerSeal": "Lipirani mu cash order ikafika",
+    "footerSeal": "⚠ You pay → Held by Convergeo → Released",
     "footerPaymentNote": "⚠ Mobile Money & cards with escrow"
   },
   "codTrust": {

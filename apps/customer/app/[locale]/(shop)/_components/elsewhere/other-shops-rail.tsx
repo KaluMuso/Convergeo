@@ -277,6 +277,7 @@ export async function OtherShopsRail({
     weekday: "short",
     day: "numeric",
     month: "short",
+    year: "numeric",
     timeZone: "Africa/Lusaka",
   });
   const cards = buildElsewhereCards({

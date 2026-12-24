@@ -10,6 +10,7 @@ import { isVendorAuthSetupPath } from "../../../lib/password-recovery-path";
 import { VENDOR_MAIN_CONTENT_ID } from "../../../lib/vendor-chrome";
 
 import { BusinessSwitcher } from "./business-switcher";
+import { BusinessTypeProvider } from "./business-type-context";
 import { TrialBanner } from "./trial-banner";
 import { VendorNav } from "./vendor-nav";
 import { VendorNavCapabilitiesProvider } from "./vendor-nav-capabilities-context";
@@ -115,7 +116,7 @@ export function VendorShell({
           data-vendor-main
         >
           <VendorNavCapabilitiesProvider capabilities={capabilities}>
-            {children}
+            <BusinessTypeProvider value={businessType}>{children}</BusinessTypeProvider>
           </VendorNavCapabilitiesProvider>
         </div>
       </div>

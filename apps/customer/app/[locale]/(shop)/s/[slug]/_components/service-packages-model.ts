@@ -19,7 +19,13 @@ export type ServicePackage = {
   delivery_days: number;
   revisions: number | null;
   includes: string[];
+  attributes?: Record<string, unknown>;
 };
+
+export function appointmentDurationMin(pkg: ServicePackage): number | null {
+  const raw = pkg.attributes?.duration_min;
+  return typeof raw === "number" && Number.isInteger(raw) && raw > 0 ? raw : null;
+}
 
 /**
  * Keeps the vendor's order (the API sends `sort_order`), drops duplicates and
@@ -56,6 +62,10 @@ export function normalisePackages(input: unknown): ServicePackage[] {
       includes: Array.isArray(pkg.includes)
         ? pkg.includes.filter((item): item is string => typeof item === "string")
         : [],
+      attributes:
+        pkg.attributes && typeof pkg.attributes === "object" && !Array.isArray(pkg.attributes)
+          ? (pkg.attributes as Record<string, unknown>)
+          : undefined,
     });
   }
   return valid.slice(0, MAX_PACKAGES);

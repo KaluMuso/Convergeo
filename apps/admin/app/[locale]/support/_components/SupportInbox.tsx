@@ -1,9 +1,12 @@
 "use client";
 
 import { EmptyState } from "@vergeo/ui/src/empty-state";
-import { Skeleton } from "@vergeo/ui/src/skeleton";
 import { useTranslations } from "next-intl";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import { AdminListLoading } from "../../_components/admin-list-kit/AdminListLoading";
+import { AdminListToolbar } from "../../_components/admin-list-kit/AdminListToolbar";
+import { readAdminListUrl, replaceAdminListUrl } from "../../_components/admin-list-kit/url-state";
 
 import { type ContextCard, supportApi } from "./api";
 import { ContextCardView } from "./ContextCard";
@@ -16,6 +19,7 @@ type SupportInboxProps = {
 
 export function SupportInbox({ locale }: SupportInboxProps) {
   const t = useTranslations("admin.support");
+  const tKit = useTranslations("admin.listKit.toolbar");
   const tEmpty = useTranslations("admin.boards.states.support");
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<ContextCard[]>([]);
@@ -24,9 +28,10 @@ export function SupportInbox({ locale }: SupportInboxProps) {
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
   const [logRefreshKey, setLogRefreshKey] = useState(0);
+  const initialised = useRef(false);
 
-  const runLookup = async () => {
-    const trimmed = query.trim();
+  const runLookup = async (value = query) => {
+    const trimmed = value.trim();
     if (!trimmed) {
       setError(t("lookup.needQuery"));
       return;
@@ -34,6 +39,14 @@ export function SupportInbox({ locale }: SupportInboxProps) {
     setLoading(true);
     setError(null);
     setSearched(true);
+    replaceAdminListUrl({
+      q: trimmed,
+      status: "",
+      dateFrom: "",
+      dateTo: "",
+      sort: "",
+      sortDir: "asc",
+    });
     try {
       const data = await supportApi.request<{ matches: ContextCard[] }>(
         `/admin/support/lookup?q=${encodeURIComponent(trimmed)}`,
@@ -49,49 +62,51 @@ export function SupportInbox({ locale }: SupportInboxProps) {
     }
   };
 
+  useEffect(() => {
+    if (initialised.current) return;
+    initialised.current = true;
+    const fromUrl = readAdminListUrl(window.location.search);
+    if (!fromUrl.q.trim()) return;
+    setQuery(fromUrl.q);
+    void runLookup(fromUrl.q);
+  }, []);
+
   const handleSent = () => {
     setLogRefreshKey((value) => value + 1);
   };
 
   return (
     <div className="space-y-6">
-      <form
-        className="flex flex-col gap-3 sm:flex-row"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void runLookup();
+      <AdminListToolbar
+        searchLabel={t("lookup.label")}
+        searchPlaceholder={t("lookup.placeholder")}
+        searchValue={query}
+        onSearchChange={setQuery}
+        submitLabel={loading ? t("lookup.searching") : t("lookup.submit")}
+        busy={loading}
+        onSubmit={() => void runLookup()}
+        onReset={() => {
+          setQuery("");
+          setMatches([]);
+          setSelected(null);
+          setSearched(false);
+          setError(null);
+          replaceAdminListUrl({
+            q: "",
+            status: "",
+            dateFrom: "",
+            dateTo: "",
+            sort: "",
+            sortDir: "asc",
+          });
         }}
-      >
-        <label className="min-w-0 flex-1 space-y-1 text-sm">
-          <span className="text-muted">{t("lookup.label")}</span>
-          <input
-            className="min-h-11 w-full rounded-md border border-border px-3"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t("lookup.placeholder")}
-          />
-        </label>
-        <div className="flex items-end">
-          <button
-            type="submit"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-[var(--primary-btn-fg)] sm:w-auto"
-            disabled={loading}
-          >
-            {loading ? t("lookup.searching") : t("lookup.submit")}
-          </button>
-        </div>
-      </form>
+        resetLabel={tKit("reset")}
+      />
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}
 
       {loading ? (
-        <div className="space-y-3" data-testid="support-inbox-loading" aria-busy="true">
-          <p className="sr-only">{t("lookup.searching")}</p>
-          <Skeleton height="4rem" />
-          <Skeleton height="4rem" />
-          <Skeleton height="4rem" />
-          <Skeleton height="4rem" />
-        </div>
+        <AdminListLoading label={t("lookup.searching")} testId="support-inbox-loading" />
       ) : null}
 
       {searched && !loading && matches.length === 0 && !error ? (

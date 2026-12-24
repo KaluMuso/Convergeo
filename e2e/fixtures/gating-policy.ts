@@ -17,6 +17,32 @@ export type GateKind =
   /** The assertion does not apply at this viewport / target. */
   | "VIEWPORT_NOT_APPLICABLE";
 
+/** Issue tracking the restore of the phone sign-in journeys. */
+export const PHONE_SIGNIN_RESTORE_ISSUE = "#1967";
+
+/**
+ * The run-scoped owner approvals the phone sign-in journeys need before they may
+ * request a sign-in code. The hosted workflow deliberately does not map them (the
+ * owner wires them per run), so they are the one thing allowed to turn a phone
+ * journey into an explicit, labelled skip instead of a failure.
+ */
+export const OWNER_APPROVAL_FIXTURES: readonly string[] = [
+  "E2E_OTP_RECIPIENT_APPROVED",
+  "E2E_APPROVED_RUN_ID",
+  "E2E_APPROVED_RUN_ATTEMPT",
+  "E2E_APPROVED_CUSTOMER_PHONE",
+  "E2E_APPROVED_VENDOR_PHONE",
+  "verified staging handoff",
+];
+
+/** True when the ONLY thing missing is the owner's run-scoped approval. */
+export function onlyOwnerApprovalMissing(fixtures: readonly string[]): boolean {
+  return (
+    fixtures.includes("E2E_OTP_RECIPIENT_APPROVED") &&
+    fixtures.every((name) => OWNER_APPROVAL_FIXTURES.includes(name))
+  );
+}
+
 export type GateVerdict = {
   action: "fail" | "skip";
   kind: GateKind;
@@ -48,6 +74,17 @@ export function resolveGatePolicy(input: GateInput): GateVerdict {
   const { kind, journey, fixtures = [], detail, strict } = input;
   const missing = fixtures.length ? ` — missing fixture(s): ${fixtures.join(", ")}` : "";
   const because = detail ? ` — ${detail}` : "";
+
+  // Everything is configured except the owner's run-scoped approval: skip on
+  // purpose and say so, so the skip cannot be mistaken for a pass. Any other
+  // missing fixture (transport, map, codes, ticket PIN) keeps its normal verdict.
+  if (onlyOwnerApprovalMissing(fixtures)) {
+    return {
+      action: "skip",
+      kind: "FEATURE_DISABLED",
+      reason: `FEATURE_DISABLED: ${journey} skipped on purpose: waiting on the owner's run approval for test sign-in codes (restore: ${PHONE_SIGNIN_RESTORE_ISSUE})${missing}${because}`,
+    };
+  }
 
   if (kind === "REQUIRED_STRICT" && strict) {
     return {

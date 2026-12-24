@@ -74,15 +74,15 @@
       },
       "services": {
         "title": "Services",
-        "description": "Proposez beauté, traiteur, réparations, impression et bien plus, avec la prise en charge des demandes de devis."
+        "description": "Proposez beauté, traiteur, réparations, impression et bien plus, et recevez les demandes de devis des acheteurs."
       },
       "events": {
         "title": "Événements",
-        "description": "Vendez des billets avec pointage QR dynamique. Événements gratuits sur inscription à 0 % de commission."
+        "description": "Vendez des billets et contrôlez les entrées en scannant un code QR. Événements gratuits sur inscription à 0 % de commission."
       },
       "supplies": {
         "title": "Fournitures",
-        "description": "Tarification de gros par paliers pour les entreprises vérifiées (T2+)."
+        "description": "Tarification de gros par paliers pour les entreprises vérifiées (niveau 2 et plus)."
       },
       "directory": {
         "title": "Annuaire",
@@ -146,7 +146,7 @@
         "t3": {
           "badge": "T3 · Premium",
           "title": "Partenaires sur invitation",
-          "description": "Accès API et éligibilité à l'affichage de bannières pour les vendeurs à fort volume."
+          "description": "Outils supplémentaires et éligibilité à l'affichage de bannières pour les vendeurs à fort volume."
         },
         "preferred": {
           "badge": "Convergeo Preferred",
@@ -157,6 +157,7 @@
     },
     "payout": {
       "promise": "Les clients peuvent payer par Mobile Money, par carte ou, pour les commandes éligibles jusqu’à K500, en espèces à la livraison.",
+      "promiseNoCash": "Les clients peuvent payer par Mobile Money ou par carte, avec un paiement conservé en séquestre jusqu’à la confirmation de la livraison.",
       "body": "Nous libérons les paiements en ligne vers votre solde lorsque l'acheteur confirme la livraison ou 48 heures après que la commande est marquée comme livrée. Si aucune livraison n'est enregistrée, nous libérons les fonds 7 jours après l'expédition. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement.",
       "heading": "Versements vers Mobile Money"
     },
@@ -432,6 +433,21 @@
       "drop_label": "Glissez les photos ici",
       "browse_label": "Parcourir",
       "compress_hint": "Nous réduisons les photos pour économiser vos données.",
+      "illustration": {
+        "button": "Ajouter une illustration",
+        "disclosure": "Un service d'IA dessine une image uniquement lorsque vous touchez ce bouton. C'est une image supplémentaire, jamais votre photo principale. Les acheteurs la voient avec la mention « Illustration, pas le produit réel ». Vous la vérifiez avant l'ajout.",
+        "nameLabel": "Que doit-elle montrer ?",
+        "working": "Dessin en cours…",
+        "failed": "Impossible pour le moment. Réessayez plus tard.",
+        "label": "Illustration, pas le produit réel",
+        "accept": "Ajouter à mes photos",
+        "reject": "Pas maintenant",
+        "badName": "Décrivez l'article avec des mots uniquement : pas de prix, de liens ni de numéros.",
+        "needsRealPhoto": "Ajoutez d'abord une vraie photo. Une illustration ne peut jamais être la photo principale.",
+        "notAPhoto": "Une illustration ne peut pas être votre photo principale. Gardez d'abord une vraie photo.",
+        "galleryFull": "Vous avez déjà 8 photos. Supprimez-en une d'abord.",
+        "dailyCap": "Vous avez utilisé les illustrations du jour. Réessayez demain."
+      },
       "limit_reached": "Vous avez atteint la limite de photos.",
       "upload": "Ajouter des photos",
       "uploading": "Envoi en cours…",
@@ -992,6 +1008,49 @@
       "spec_invalid": "Vérifiez les détails du produit saisis.",
       "product_required": "Choisissez un produit du catalogue.",
       "fulfilment_not_offered": "Le vendeur ne propose pas cette option pour un article de votre commande."
+    },
+    "electronicsSpec": {
+      "heading": "Détails électroniques et solaires",
+      "help": "Ces champs aident les acheteurs à comparer panneaux, batteries et appareils. Utilisez les unités du fabricant. Laissez vide en cas de doute.",
+      "warranty": "Garantie",
+      "warrantyPlaceholder": "ex. 12 mois",
+      "wattage": "Puissance",
+      "wattagePlaceholder": "ex. 100 W",
+      "capacity": "Capacité",
+      "capacityPlaceholder": "ex. 200 Ah",
+      "model": "Modèle",
+      "modelPlaceholder": "ex. XYZ-100",
+      "installationAvailable": "Installation proposée",
+      "installationUnset": "Non précisé",
+      "installationYes": "Oui, nous pouvons installer",
+      "installationNo": "Non, fourniture seule",
+      "extraDetailsHeading": "Autres détails (facultatif)"
+    },
+    "emptyByType": {
+      "shop": {
+        "title": "Aucun produit pour l'instant",
+        "body": "Ajoutez votre première annonce pour que les acheteurs puissent commander. Commencez par vos meilleures ventes en stock aujourd'hui."
+      },
+      "wholesaler": {
+        "title": "Aucune ligne de gros",
+        "body": "Publiez des prix par palier et une quantité minimale sur votre première annonce en gros."
+      },
+      "service_provider": {
+        "title": "Aucun article au catalogue",
+        "body": "Les annonces sont facultatives pour les services : ajoutez plutôt une formule de service, ou une simple ligne de catalogue."
+      },
+      "event_organiser": {
+        "title": "Aucun produit de billetterie",
+        "body": "Créez un événement avec des types de billets quand vous êtes prêt à vendre."
+      },
+      "transporter": {
+        "title": "Aucune annonce de livraison",
+        "body": "Vous n'avez pas besoin d'annonces pour prendre des missions : consultez la page des missions."
+      },
+      "institution": {
+        "title": "Rien de publié pour l'instant",
+        "body": "Ajoutez des articles approuvés que vos membres ou étudiants peuvent commander."
+      }
     }
   },
   "profile": {
@@ -1614,6 +1673,44 @@
       "quiet": "Journée calme",
       "actionNeeded": "Action requise",
       "caughtUp": "À jour"
+    },
+    "firstWeek": {
+      "heading": "Votre première semaine",
+      "shop": {
+        "intro": "Préparez votre boutique pour la première vente.",
+        "one": "Ajoutez trois annonces avec des photos nettes",
+        "two": "Ajoutez votre numéro Mobile Money de paiement",
+        "three": "Vérifiez le profil de votre boutique"
+      },
+      "wholesaler": {
+        "intro": "Préparez la vente en gros avant la visite des acheteurs.",
+        "one": "Définissez des prix par palier sur une annonce",
+        "two": "Activez une quantité minimale ou des offres groupées",
+        "three": "Trouvez des fournisseurs"
+      },
+      "service_provider": {
+        "intro": "Facilitez la réservation de vos services.",
+        "one": "Publiez un service avec des formules",
+        "two": "Complétez le profil de votre boutique",
+        "three": "Surveillez les demandes de devis"
+      },
+      "event_organiser": {
+        "intro": "Lancez votre premier événement avec billets.",
+        "one": "Créez un événement et des types de billets",
+        "two": "Essayez le scanner de billets avant votre événement",
+        "three": "Vérifiez la page de votre événement"
+      },
+      "transporter": {
+        "intro": "Commencez à gagner avec les livraisons.",
+        "one": "Consultez les missions ouvertes",
+        "two": "Confirmez vos informations de paiement"
+      },
+      "institution": {
+        "intro": "Créez un catalogue digne de confiance.",
+        "one": "Complétez votre profil public",
+        "two": "Publiez des articles de catalogue approuvés",
+        "three": "Invitez du personnel à vous aider (si besoin)"
+      }
     }
   },
   "queue": {
@@ -2582,6 +2679,32 @@
       "invalidValidity": "Saisissez un nombre de jours valide (1–30).",
       "invalidStatus": "Cette demande ne peut plus recevoir de devis.",
       "submitFailed": "Impossible d'envoyer le devis. Réessayez."
+    },
+    "emptyByType": {
+      "shop": {
+        "title": "Aucune demande de devis",
+        "body": "Les demandes de devis concernent les articles sur mesure ou fabriqués à la commande."
+      },
+      "wholesaler": {
+        "title": "Aucune demande de devis",
+        "body": "Les acheteurs qui demandent un prix de gros sur vos annonces apparaissent ici."
+      },
+      "service_provider": {
+        "title": "Aucune demande de devis",
+        "body": "Proposez des services sur devis pour recevoir des demandes."
+      },
+      "event_organiser": {
+        "title": "Aucune demande de devis",
+        "body": "Les ventes de billets sont sur votre page Événements."
+      },
+      "transporter": {
+        "title": "Aucune demande de devis",
+        "body": "Les devis de livraison se conviennent sur les missions."
+      },
+      "institution": {
+        "title": "Aucune demande de devis",
+        "body": "Les demandes apparaissent ici quand des acheteurs demandent un prix."
+      }
     }
   },
   "jobs": {
@@ -3497,6 +3620,7 @@
     "requested": "C'est fait. Nous vous recontacterons.",
     "indicativePrice": "Prix indicatif ; notre équipe confirme le prix final.",
     "teamNote": "Note de notre équipe : {note}",
+    "unavailable": "Pas encore disponible. Vous pouvez annuler votre demande.",
     "unit": {
       "one_off": "paiement unique",
       "per_month": "par mois",
@@ -3558,6 +3682,8 @@
       "validUntil": "Devis valable jusqu'au {date}",
       "unknownListing": "Produit (chargement du nom…)",
       "unknownService": "Service (chargement du nom…)",
+      "packageLabel": "Formule : {name}",
+      "packageDuration": "Durée : {minutes} min",
       "declineConfirm": "Refuser cette demande de devis ? Le client ne recevra plus de réponse de votre part sur ce fil.",
       "declining": "Refus en cours…",
       "status": {

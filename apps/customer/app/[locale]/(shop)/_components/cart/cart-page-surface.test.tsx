@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -317,5 +317,54 @@ describe("cart page surface contract", () => {
     renderInIntl(<CartPageView locale="en" labels={labels} />);
 
     expect(screen.getAllByTestId("cart-page")).toHaveLength(1);
+  });
+});
+
+describe("cart order summary vs the floating Ask button", () => {
+  type ObserverCallback = (entries: Array<{ isIntersecting: boolean }>) => void;
+  let callbacks: ObserverCallback[] = [];
+
+  beforeEach(() => {
+    callbacks = [];
+    class FakeIntersectionObserver {
+      constructor(callback: ObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete document.documentElement.dataset.cartSummaryView;
+  });
+
+  it("flags the root while the full order summary is on screen and clears it after", () => {
+    storeState.loading = false;
+    storeState.cart = populatedCart;
+
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    expect(callbacks).toHaveLength(1);
+    expect(document.documentElement.dataset.cartSummaryView).toBeUndefined();
+
+    act(() => callbacks[0]?.([{ isIntersecting: true }]));
+    expect(document.documentElement.dataset.cartSummaryView).toBe("on");
+
+    act(() => callbacks[0]?.([{ isIntersecting: false }]));
+    expect(document.documentElement.dataset.cartSummaryView).toBeUndefined();
+  });
+
+  it("clears the flag when the cart page unmounts", () => {
+    storeState.loading = false;
+    storeState.cart = populatedCart;
+
+    const view = renderInIntl(<CartPageView locale="en" labels={labels} />);
+    act(() => callbacks[0]?.([{ isIntersecting: true }]));
+    expect(document.documentElement.dataset.cartSummaryView).toBe("on");
+
+    view.unmount();
+    expect(document.documentElement.dataset.cartSummaryView).toBeUndefined();
   });
 });

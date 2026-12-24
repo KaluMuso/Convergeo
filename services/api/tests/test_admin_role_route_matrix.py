@@ -33,6 +33,7 @@ ME = "GET /admin/me/permissions"
 PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "finance.read": frozenset(
         {
+            "GET /admin/boards/cod-handover",
             "GET /admin/analytics/export",
             "GET /admin/analytics/revenue",
             "GET /admin/analytics/status",
@@ -48,6 +49,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     # D2 (founder, 2026-11-13): money operations without full `admin`. Reads included.
     "finance.operate": frozenset(
         {
+            "GET /admin/boards/cod-handover",
             "GET /admin/analytics/export",
             "GET /admin/analytics/revenue",
             "GET /admin/analytics/status",
@@ -61,6 +63,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/disputes/{dispute_id}/decide",
             "POST /admin/disputes/{dispute_id}/notes",
             "POST /admin/orders/{order_id}/cod/confirm-collection",
+            "POST /admin/orders/{order_id}/cod/confirm-phone",
             "POST /admin/orders/{order_id}/cod/refuse-collection",
             "POST /admin/orders/{order_id}/escrow",
             "POST /admin/orders/{order_id}/intervene",
@@ -82,6 +85,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     ),
     "logistics.manage": frozenset(
         {
+            "GET /admin/boards/cod-handover",
             "GET /admin/dispatch/board",
             "GET /admin/dispatch/couriers",
             "GET /admin/dispatch/requests/{dispatch_id}",
@@ -93,6 +97,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/dispatch/requests/{dispatch_id}/handover",
             "POST /admin/dispatch/requests/{dispatch_id}/notify",
             "POST /admin/dispatch/requests/{dispatch_id}/transition",
+            "POST /admin/orders/{order_id}/cod/confirm-phone",
             "POST /admin/orders/{order_id}/dispatch",
             # Logistics phase 1 + area-pair pricing (rain mode only; shadow/live stay admin).
             "GET /admin/logistics/cash/custody",
@@ -252,6 +257,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "events.manage": frozenset(
         {
             # Admin catalog control (T4): events.
+            "GET /admin/boards/event-ticket-sales",
             "GET /admin/catalog/events",
             "PATCH /admin/catalog/events/{entity_id}",
             "POST /admin/catalog/events/{entity_id}/moderate",
@@ -382,8 +388,14 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
     {
         # Admin catalog control (T4): service mutations have no rbac permission.
         "PATCH /admin/catalog/services/{entity_id}",
+        # Legal tax identity printed on receipts: admin/superadmin only, not moderators.
+        "PUT /admin/vendors/businesses/{business_id}/tpin",
         "POST /admin/catalog/services/{entity_id}/moderate",
         "POST /admin/catalog/services/{entity_id}/restore",
+        # Binding a vendor's WhatsApp number lets that number act for the shop.
+        "DELETE /admin/vendors/{vendor_id}/whatsapp-number",
+        "GET /admin/vendors/{vendor_id}/whatsapp-number",
+        "PUT /admin/vendors/{vendor_id}/whatsapp-number",
         "DELETE /admin/clip-pilot/vendors/{vendor_id}",
         "DELETE /admin/translations/overrides",
         "GET /admin/clip-pilot",
@@ -433,6 +445,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/trials",
         # Ask Vergeo answer log + auditor findings (20261127090000): admin / superadmin only.
         "GET /admin/ask-audit",
+        # Customers' WhatsApp message text: full admins only, never moderators or support.
+        "GET /admin/support/whatsapp-inbox",
         "PATCH /admin/extras/{extra_key}",
         "POST /admin/extras",
         "POST /admin/trials/{business_id}",

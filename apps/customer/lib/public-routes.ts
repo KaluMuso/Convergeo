@@ -34,6 +34,7 @@ const PUBLIC_SEGMENTS = new Set([
   "book-a-visit",
   "offline",
   "clips",
+  "verify",
 ]);
 
 export function isPublicCustomerRoute(pathname: string, method = "GET"): boolean {

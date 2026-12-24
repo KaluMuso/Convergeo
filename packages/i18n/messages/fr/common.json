@@ -6,7 +6,7 @@
   "meta": {
     "defaultDescription": "Achetez des produits, réservez des services et trouvez des événements en Zambie sur Convergeo — la place de marché multi-vendeurs.",
     "defaultTitle": "Convergeo — Produits, services et événements en Zambie",
-    "defaultDescriptionProducts": "Achetez des produits de vendeurs partout en Zambie sur Convergeo — la place de marché multi-vendeurs.",
+    "defaultDescriptionProducts": "Achetez des produits de vendeurs de confiance à Lusaka sur Convergeo — la place de marché multi-vendeurs.",
     "defaultTitleProducts": "Convergeo — Produits en Zambie"
   },
   "common": {
@@ -68,7 +68,9 @@
     "facebookAria": "Convergeo sur Facebook",
     "instagramAria": "Convergeo sur Instagram",
     "emailAria": "Envoyer un e-mail à Convergeo",
-    "countryCode": "ZM"
+    "countryCode": "ZM",
+    "whatsappAria": "Écrire à Convergeo sur WhatsApp",
+    "whatsappLabel": "WhatsApp"
   },
   "categorySelection": {
     "category": "Catégorie",
@@ -121,7 +123,7 @@
     "voiceDenied": "Le microphone est bloqué. Autorisez-le dans les paramètres du navigateur, ou tapez votre question."
   },
   "paymentTrust": {
-    "footerSeal": "Payez en espèces à l'arrivée de votre commande",
+    "footerSeal": "Vous payez → Retenu par Convergeo → Libéré",
     "footerPaymentNote": "Mobile Money et cartes avec séquestre"
   },
   "codTrust": {

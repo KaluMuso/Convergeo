@@ -190,6 +190,9 @@ export function AuthLoginShell({
   const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
   const signin = useAuthSigninMethodState({ otpEnabled, phoneEnabled });
   const { method } = signin;
+  // The divider only makes sense when something sits below it.
+  const showAlternatives =
+    (phoneEnabled && otpEnabled && method === "email") || isGoogleAuthEnabled();
   const [oauthError, setOauthError] = useState<string | null>(null);
   const switchToEmail = () => {
     signin.switchToEmail();
@@ -245,15 +248,17 @@ export function AuthLoginShell({
         />
       )}
 
-      <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-        <span className="font-body text-xs uppercase tracking-wide text-text-3">
-          {labels.divider}
-        </span>
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-      </div>
+      {showAlternatives ? (
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+          <span className="font-body text-xs uppercase tracking-wide text-text-3">
+            {labels.divider}
+          </span>
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+        </div>
+      ) : null}
 
-      {phoneEnabled && method === "email" ? (
+      {phoneEnabled && otpEnabled && method === "email" ? (
         <button
           type="button"
           className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-text-3 disabled:no-underline"
@@ -336,6 +341,7 @@ export function AuthSignupShell({
   const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
   const signin = useAuthSigninMethodState({ otpEnabled });
   const { method } = signin;
+  const showAlternatives = (otpEnabled && method === "email") || isGoogleAuthEnabled();
   const [oauthError, setOauthError] = useState<string | null>(null);
   const switchToEmail = () => {
     signin.switchToEmail();
@@ -387,15 +393,17 @@ export function AuthSignupShell({
         />
       )}
 
-      <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-        <span className="font-body text-xs uppercase tracking-wide text-text-3">
-          {labels.divider}
-        </span>
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-      </div>
+      {showAlternatives ? (
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+          <span className="font-body text-xs uppercase tracking-wide text-text-3">
+            {labels.divider}
+          </span>
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+        </div>
+      ) : null}
 
-      {method === "email" ? (
+      {otpEnabled && method === "email" ? (
         <button
           type="button"
           className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-text-3 disabled:no-underline"

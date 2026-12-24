@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import checkoutMessages from "../../../../../../../packages/i18n/messages/en/checkout.json";
@@ -21,6 +21,8 @@ const sessionState = vi.hoisted(() => ({
 const { contactRequest } = vi.hoisted(() => ({
   contactRequest: vi.fn(),
 }));
+
+const cartState = vi.hoisted(() => ({ loading: false }));
 
 vi.mock("@vergeo/auth/browser-client-lazy", () => ({
   getBrowserClient: () =>
@@ -45,7 +47,7 @@ vi.mock("../../_components/cart/cart-store", () => ({
       subtotal_ngwee: 100,
       conflicts: [],
     },
-    loading: false,
+    loading: cartState.loading,
     loadError: false,
   }),
 }));
@@ -93,6 +95,7 @@ const labels = {
 
 afterEach(() => {
   cleanup();
+  cartState.loading = false;
   contactRequest.mockReset();
 });
 
@@ -128,10 +131,38 @@ describe("checkout contact step 422 (#1372)", () => {
 
     await screen.findByTestId("checkout-contact-add-phone");
     const field = screen.getByLabelText(m.contact.nationalNumber);
-    expect(field).toHaveFocus();
+    // The shell focuses the step heading in a layout effect and the phone field takes
+    // focus from a later passive effect (#1950), so the field is in the DOM a beat
+    // before it has focus. Wait for the final state; it must still end on the field.
+    await waitFor(() => expect(field).toHaveFocus());
     expect(field).toHaveAttribute("aria-describedby");
     fireEvent.change(field, { target: { value: "971234567" } });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(field).not.toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("keeps focus on the phone field when the cart finishes refreshing after the error (#1950)", async () => {
+    const { ApiError } = await import("@vergeo/config");
+    contactRequest.mockRejectedValue(
+      new ApiError("checkout.phone_required", "A verified phone number is required for checkout", {
+        status: 422,
+        details: { field: "phone", unverified_allowed: true },
+      }),
+    );
+    const { CheckoutShell } = await import("./step-fulfilment");
+    const { rerender } = render(<CheckoutShell locale="en" labels={labels} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    const field = screen.getByLabelText(m.contact.nationalNumber);
+    await waitFor(() => expect(field).toHaveFocus());
+
+    // A cart refresh after the error flips the shell's busy flag. The step has not
+    // changed, so focus must stay on the phone field, not jump to the step heading.
+    cartState.loading = true;
+    rerender(<CheckoutShell locale="en" labels={labels} />);
+    cartState.loading = false;
+    rerender(<CheckoutShell locale="en" labels={labels} />);
+
+    await waitFor(() => expect(screen.getByLabelText(m.contact.nationalNumber)).toHaveFocus());
   });
 });

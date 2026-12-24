@@ -347,7 +347,7 @@ describe("AuthLoginShell — next destination survives the phone OTP leg", () =>
 
 describe("AuthLoginShell — email is the default tab while phone OTP is off (COD pilot)", () => {
   it.each(["customer", "vendor"] as const)(
-    "%s: email form first, phone shown as coming soon",
+    "%s: email form first, no phone toggle while phone sign-in is off",
     (variant) => {
       render(
         <AuthLoginShell
@@ -361,7 +361,7 @@ describe("AuthLoginShell — email is the default tab while phone OTP is off (CO
 
       expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Phone sign-in (coming soon)" })).toBeDisabled();
+      expect(screen.queryByText("Phone sign-in (coming soon)")).not.toBeInTheDocument();
     },
   );
 });
@@ -388,7 +388,7 @@ describe("AuthLoginShell and AuthSignupShell — deep links cannot open phone wh
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
-    expect(screen.getByTestId("phone-signin-toggle")).toBeDisabled();
+    expect(screen.queryByTestId("phone-signin-toggle")).not.toBeInTheDocument();
   });
 
   it("signup: ?method=phone and a stored phone preference keep the email form", () => {
@@ -410,7 +410,7 @@ describe("AuthLoginShell and AuthSignupShell — deep links cannot open phone wh
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
-    expect(screen.getByTestId("phone-signin-toggle")).toBeDisabled();
+    expect(screen.queryByTestId("phone-signin-toggle")).not.toBeInTheDocument();
   });
 
   it("login: with OTP on, ?method=email opens the email form", async () => {
@@ -427,5 +427,52 @@ describe("AuthLoginShell and AuthSignupShell — deep links cannot open phone wh
     );
 
     expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument();
+  });
+});
+
+describe("the divider only appears when something sits below it", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is hidden on login and signup when phone sign-in and Google are both off", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_AUTH_ENABLED", "false");
+    const login = render(
+      <AuthLoginShell
+        locale="en"
+        variant="customer"
+        labels={labels}
+        defaultNextPath="/en"
+        phoneOtpEnabled={false}
+      />,
+    );
+    expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument();
+    expect(screen.queryByText("or")).not.toBeInTheDocument();
+    login.unmount();
+
+    render(
+      <AuthSignupShell
+        locale="en"
+        labels={{ ...labels, title: "t", subtitle: "s", loginPrompt: "p", loginLink: "l" }}
+        defaultNextPath="/en"
+        phoneOtpEnabled={false}
+      />,
+    );
+    expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument();
+    expect(screen.queryByText("or")).not.toBeInTheDocument();
+  });
+
+  it("is shown when Google sign-in is on", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GOOGLE_AUTH_ENABLED", "true");
+    render(
+      <AuthLoginShell
+        locale="en"
+        variant="customer"
+        labels={labels}
+        defaultNextPath="/en"
+        phoneOtpEnabled={false}
+      />,
+    );
+    expect(await screen.findByText("or")).toBeInTheDocument();
   });
 });

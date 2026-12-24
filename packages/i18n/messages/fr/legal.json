@@ -42,7 +42,7 @@
       "orders": {
         "heading": "Commandes et livraison",
         "body": "Lorsque vous passez une commande, vous concluez un contrat avec le vendeur. Les options de livraison (expédition à Lusaka, retrait auprès des vendeurs participants, ou fret par transporteur) dépendent de l'annonce. Suivez le statut de votre commande dans votre compte.",
-        "codNote": "Le paiement à la livraison peut être proposé pour les commandes éligibles jusqu'à K500."
+        "codNote": "Paiement à la livraison pour les commandes jusqu'à K500, livraison comprise."
       },
       "tax": {
         "heading": "Régime fiscal",
@@ -100,7 +100,7 @@
       },
       "security": {
         "heading": "Sécurité",
-        "body": "Nous utilisons le chiffrement en transit, la sécurité au niveau des lignes (RLS) sur les tables de base de données, des secrets côté serveur, et des contrôles d'accès. Les documents sensibles (KYC, reçus) sont stockés dans des espaces privés avec des règles d'accès strictes."
+        "body": "Nous utilisons le chiffrement en transit, des règles d'accès qui limitent chaque personne à ses propres données, des secrets conservés côté serveur, et des contrôles d'accès. Les documents sensibles (KYC, reçus) sont stockés en privé, avec des règles d'accès strictes."
       },
       "dataRights": {
         "heading": "Vos droits sur vos données",
@@ -176,7 +176,7 @@
       },
       "commissions": {
         "heading": "Taux de commission",
-        "body": "Convergeo facture une commission par catégorie sur les ventes réussies. Les taux sont affichés avant la publication d'une annonce. Les événements gratuits sont facturés à 0 % de commission. Les taux faisant foi figurent dans la table de configuration de la plateforme et peuvent être mis à jour trimestriellement."
+        "body": "Convergeo facture une commission par catégorie sur les ventes réussies. Les taux sont affichés avant la publication d'une annonce. Les événements gratuits sont facturés à 0 % de commission. Les taux applicables sont ceux affichés dans votre tableau de bord ; ils peuvent être mis à jour trimestriellement."
       },
       "payouts": {
         "heading": "Versements et règlement",
@@ -232,7 +232,7 @@
       "defaultRate": "8 %",
       "freeEvents": "Événements gratuits",
       "freeEventsRate": "0 %",
-      "footnote": "Les taux reflètent la configuration de la plateforme (points de base : 500/800/1000/1200/500/300/500/800/0). L'administration peut les ajuster — votre tableau de bord affiche le taux avant publication."
+      "footnote": "Les taux peuvent être ajustés par Convergeo. Votre tableau de bord affiche le taux en vigueur avant publication."
     }
   }
 }

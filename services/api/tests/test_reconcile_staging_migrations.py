@@ -227,8 +227,20 @@ PENDING_REPAIR_VERSIONS = {
     "20261214200000",
     "20261219200000",
     "20261220120000",
+    # WhatsApp sign-in code send limit (additive, documented down).
+    "20261221220000",
+    "20261222161000",
+    # Inbound WhatsApp messages / admin support inbox (additive, documented down).
+    "20261222170000",
+    "20261222172000",
+    "20261222173000",
+    "20261222175000",
+    "20261222180000",
+    "20261223220000",
+    # One flag per person per Q&A item (additive, documented down).
+    "20261223221000",
     # Open disputes and cash booking share the order lock (additive, documented down).
-    "20261222140000",
+    "20261224090000",
 }
 
 

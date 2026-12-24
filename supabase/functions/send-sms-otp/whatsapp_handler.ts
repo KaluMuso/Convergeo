@@ -3,7 +3,9 @@
 import { logSmsOtpEvent } from "./logging.ts";
 import { formatPhoneForAt } from "./phone.ts";
 import {
+  acquireWhatsAppOtpSlot,
   maskedRecipient,
+  metaTimeLeftMs,
   sendWhatsAppOtp,
   whatsappOtpAllowed,
   whatsappOtpEnabled,
@@ -12,10 +14,14 @@ import {
 
 const USE_OTHER_METHOD = "Use email or Google to sign in instead.";
 
-function jsonError(status: number, message: string): Response {
+// Supabase Auth only passes a hook's message on to the app when the hook answers HTTP 200 (or 202)
+// with a JSON body {"error":{"http_code","message"}}. Any other status makes Auth drop the body
+// and show a generic 500. So failures are sent as 200 with the error object; http_code is the
+// status the app will see.
+function jsonError(httpCode: number, message: string): Response {
   return new Response(
-    JSON.stringify({ error: { http_code: status, message, retryable: false } }),
-    { status, headers: { "Content-Type": "application/json" } },
+    JSON.stringify({ error: { http_code: httpCode, message } }),
+    { status: 200, headers: { "Content-Type": "application/json" } },
   );
 }
 
@@ -30,6 +36,7 @@ export async function handleWhatsAppOtp(
   otp: string,
   env: Record<string, string | undefined>,
   fetchImpl: typeof fetch,
+  clock: () => number = Date.now,
 ): Promise<Response> {
   let to: string;
   try {
@@ -46,13 +53,28 @@ export async function handleWhatsAppOtp(
   }
   if (!whatsappOtpEnabled(env) || !whatsappOtpRecipientAllowed(to, env)) {
     logSmsOtpEvent("whatsapp_otp_unavailable", { to_tail: maskedRecipient(to) });
-    return jsonError(503, `WhatsApp codes are not available for this number yet. ${USE_OTHER_METHOD}`);
+    return jsonError(503, `WhatsApp codes are not available right now. ${USE_OTHER_METHOD}`);
   }
   if (!whatsappOtpAllowed(to)) {
     logSmsOtpEvent("whatsapp_otp_rate_limited", { to_tail: maskedRecipient(to) });
     return jsonError(429, "Too many codes requested. Wait a few minutes, or use email or Google.");
   }
-  const wa = await sendWhatsAppOtp(to, otp, env, fetchImpl);
+  const startedAt = clock();
+  const slot = await acquireWhatsAppOtpSlot(to, env, fetchImpl);
+  if (slot !== "ok") {
+    logSmsOtpEvent("whatsapp_otp_limit_blocked", { to_tail: maskedRecipient(to), provider_outcome: slot });
+    if (slot === "number_limit") {
+      return jsonError(429, "Too many codes requested. Wait a few minutes, or use email or Google.");
+    }
+    return jsonError(503, `WhatsApp codes are not available right now. ${USE_OTHER_METHOD}`);
+  }
+  const metaMs = metaTimeLeftMs(startedAt, clock());
+  if (metaMs === 0) {
+    // Not enough of Auth's 5 s hook window left to try Meta; fail cleanly instead of timing out.
+    logSmsOtpEvent("whatsapp_otp_failed", { to_tail: maskedRecipient(to), provider_outcome: "budget_exhausted" });
+    return jsonError(400, `We could not send the code on WhatsApp. ${USE_OTHER_METHOD}`);
+  }
+  const wa = await sendWhatsAppOtp(to, otp, env, fetchImpl, metaMs);
   logSmsOtpEvent(wa.ok ? "whatsapp_otp_accepted" : "whatsapp_otp_failed", {
     to_tail: maskedRecipient(to),
     provider_outcome: wa.ok ? "accepted" : wa.reason,

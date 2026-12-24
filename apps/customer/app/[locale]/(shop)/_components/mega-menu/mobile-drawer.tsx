@@ -173,7 +173,7 @@ export default function MobileDrawer({
         onClick={onClose}
         className="fixed inset-0 z-[70]"
         style={{
-          backgroundColor: "color-mix(in srgb, var(--panel) 55%, transparent)",
+          backgroundColor: "color-mix(in srgb, #000000 62%, transparent)",
         }}
       />
       <div

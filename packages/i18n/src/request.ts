@@ -228,15 +228,53 @@ function isLocale(value: string): value is Locale {
   return (LOCALES as readonly string[]).includes(value);
 }
 
-export default getRequestConfig(async ({ locale }) => {
-  const resolvedLocale = locale && isLocale(locale) ? locale : DEFAULT_LOCALE;
+type RequestConfigParams = {
+  /** Only set when a caller passes one explicitly (e.g. getTranslations({ locale })). */
+  locale?: string;
+  /** next-intl 4 supplies the route's locale here; `locale` alone is usually undefined. */
+  requestLocale?: Promise<string | undefined>;
+};
+
+/**
+ * Route locales whose ambient request context (getMessages()/getLocale() without an
+ * explicit locale) still resolves to English. Until #1969 that context was always
+ * English, and now that it follows the route it would start showing bem/nya `common`
+ * strings and checkout lines that no native speaker has checked (King, 23 Dec).
+ * Text loaded with an explicit locale (loadNamespace, getTranslations({ locale }))
+ * is unaffected and keeps showing as before.
+ *
+ * To lift: once King approves the texts (see the table in
+ * /mnt/project-files/i18n/pr-1983-newly-visible-text.md), empty this list and update the
+ * "held" test in request.test.ts.
+ */
+export const AMBIENT_LOCALES_HELD_AT_ENGLISH: readonly Locale[] = ["bem", "nya"];
+
+/** Resolves the locale for a request: explicit locale, else the route's, else English. */
+export async function resolveRequestLocale({
+  locale,
+  requestLocale,
+}: RequestConfigParams): Promise<Locale> {
+  if (locale) {
+    return isLocale(locale) ? locale : DEFAULT_LOCALE;
+  }
+  const routeLocale = await requestLocale;
+  if (!routeLocale || !isLocale(routeLocale)) {
+    return DEFAULT_LOCALE;
+  }
+  return AMBIENT_LOCALES_HELD_AT_ENGLISH.includes(routeLocale) ? DEFAULT_LOCALE : routeLocale;
+}
+
+export async function buildRequestConfig(params: RequestConfigParams) {
+  const resolvedLocale = await resolveRequestLocale(params);
   const messages = await loadMessages(resolvedLocale, ["common"]);
 
   return {
     locale: resolvedLocale,
     messages,
-    getMessageFallback({ key }) {
+    getMessageFallback({ key }: { key: string }) {
       return key;
     },
   };
-});
+}
+
+export default getRequestConfig(buildRequestConfig);

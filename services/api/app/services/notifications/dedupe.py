@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 from postgrest.exceptions import APIError
@@ -27,6 +28,21 @@ def split_dedupe_key(dedupe_key: str) -> tuple[str, str]:
     if len(parts) < 3:
         return "", ""
     return parts[0], ":".join(parts[1:-1])
+
+
+def log_hash(value: str) -> str | None:
+    """A short, stable stand-in for a value that must not be logged, to match lines up."""
+    return hashlib.sha256(value.encode()).hexdigest()[:12] if value else None
+
+
+def dedupe_log_fields(dedupe_key: str | None) -> dict[str, str | None]:
+    """What a log may hold of an outbox key: the event type and a hash of the entity.
+
+    The entity can end in a phone number (ops alerts) or be an inbound WhatsApp
+    message id, which base64-encodes one, so no part of it is logged as it is.
+    """
+    event_type, entity_id = split_dedupe_key(dedupe_key or "")
+    return {"dedupe_event_type": event_type or None, "dedupe_entity_hash": log_hash(entity_id)}
 
 
 def is_pending_dispatch(row: dict[str, Any]) -> bool:
