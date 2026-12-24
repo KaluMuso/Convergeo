@@ -203,3 +203,15 @@ def test_order_page_has_no_checkout_phone_on_an_online_paid_order(
 
     assert response.json()["checkout_contact_phone"] is None
     assert TYPED_PHONE not in response.text
+
+
+def test_checkout_phone_is_not_returned_once_the_call_is_recorded(
+    client: TestClient, fake_client: FakeSupabaseClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _as_admin(monkeypatch)
+    _seed(fake_client, _order(ORDER_ID, cod_phone_confirmed_at="2026-12-24T09:30:00+00:00"))
+
+    response = client.get(f"/admin/orders/{ORDER_ID}", headers=HEADERS)
+
+    assert response.json()["checkout_contact_phone"] is None
+    assert TYPED_PHONE not in response.text

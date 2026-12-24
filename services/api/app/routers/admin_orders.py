@@ -515,7 +515,9 @@ def _load_checkout_contact_phone(
     client: ServiceRoleClient, order_row: dict[str, Any]
 ) -> str | None:
     """The phone typed at checkout for a cash order (None for other orders or when absent)."""
-    if not order_row.get("cod") or not order_row.get("checkout_group_id"):
+    if not order_row.get("cod") or order_row.get("cod_phone_confirmed_at"):
+        return None  # not a cash order, or the call is already recorded
+    if not order_row.get("checkout_group_id"):
         return None
     response = (
         _table(client, "checkout_groups")
