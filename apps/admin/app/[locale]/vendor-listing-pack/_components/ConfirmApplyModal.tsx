@@ -48,7 +48,7 @@ export function ConfirmApplyModal({
         </button>
         <button
           type="button"
-          className="min-h-11 rounded-md bg-primary px-4 text-sm font-semibold text-primary-fg"
+          className="min-h-11 rounded-md bg-primary px-4 text-sm font-semibold text-surface"
           disabled={pending || draftCount === 0}
           data-testid="vendor-pack-confirm-apply"
           onClick={onConfirm}
