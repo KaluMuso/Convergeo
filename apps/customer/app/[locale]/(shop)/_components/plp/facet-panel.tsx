@@ -5,7 +5,7 @@ import { Checkbox } from "@vergeo/ui/src/checkbox";
 import { chromeClass } from "@vergeo/ui/src/chrome";
 import { Input } from "@vergeo/ui/src/input";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useId, useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 
 import { encodePlpFilters, type PlpFilterState } from "./plp-filters";
 
@@ -54,6 +54,8 @@ type FacetPanelProps = {
   className?: string;
   /** Called after a successful Apply / Clear navigation (e.g. close mobile drawer). */
   onApplied?: () => void;
+  /** Prefix for the price field ids; the mobile drawer passes its own so ids stay unique. */
+  idPrefix?: string;
 };
 
 function facetCount(buckets: { value: string; count: number }[], value: string): number {
@@ -67,6 +69,7 @@ export function FacetPanel({
   showElectronicsFacets = false,
   className,
   onApplied,
+  idPrefix = "plp-facets",
 }: FacetPanelProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -74,7 +77,9 @@ export function FacetPanel({
   const [isPending, startTransition] = useTransition();
   const [state, setState] = useState<PlpFilterState>(initialState);
   const [priceError, setPriceError] = useState<string | null>(null);
-  const priceGroupId = useId();
+  // Fixed, not useId(): this panel loads in a lazy boundary and a generated id
+  // differs between the server HTML and the client, which logs a hydration warning in development.
+  const priceGroupId = `${idPrefix}-price`;
   const minPriceId = `${priceGroupId}-min`;
   const maxPriceId = `${priceGroupId}-max`;
   const priceErrorId = `${priceGroupId}-error`;
