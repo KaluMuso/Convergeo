@@ -124,6 +124,30 @@ test('uptime: a failed alert email is retried next check, and a failed recovery 
   confirm(r1, [{ error: {} }]);
   assert.equal(ev(up())[0].kind, 'recover');
 });
+test('uptime: email node does not retry; confirm node is wired and handles two alerts in one run', () => {
+  const w = load(UT); const e = w.nodes.find((n) => n.name === 'Email Both Operators');
+  assert.equal(e.retryOnFail, undefined);
+  const chain = ['Every minute', 'Check Shop', 'Check Vendor', 'Check Admin', 'Check API health', 'Check API ready', 'Evaluate'];
+  for (let i = 0; i < chain.length - 1; i++) assert.ok(w.connections[chain[i]].main[0].some((c) => c.node === chain[i + 1]), chain[i]);
+  assert.ok(w.connections.Evaluate.main[0].some((c) => c.node === 'Email Both Operators'));
+  assert.ok(w.connections['Email Both Operators'].main[0].some((c) => c.node === 'Confirm email sent'));
+  const sd = {}; const ev = (b) => run(UT, 'Evaluate', { byNode: b, sd });
+  const bad = { ...up(503), 'Check Vendor': { statusCode: 500, data: 'x' } }; ev(bad); ev(bad);
+  const sent = ev(bad); assert.equal(sent.length, 2);
+  const node = w.nodes.find((n) => n.name === 'Confirm email sent');
+  const ctx = { $: () => ({ all: () => sent.map((json) => ({ json })) }), $input: { all: () => [{ json: { error: {} } }, { json: { id: 're_2' } }] }, $getWorkflowStaticData: () => sd };
+  const failed = JSON.parse(JSON.stringify(new vm.Script(`(function(){${node.parameters.jsCode}})()`).runInContext(vm.createContext(ctx))));
+  assert.deepEqual(failed.map((f) => f.json.key), [sent[0].key]);
+  assert.deepEqual(ev(bad).map((a) => a.key), [sent[0].key]);
+});
+test('uptime: Access regex needs https, a cloudflareaccess.com host and a slash', () => {
+  const sd = {}; const b = { ...up(), 'Check Admin': { statusCode: 302, headers: { location: 'http://x.cloudflareaccess.com/a' }, data: '' } };
+  run(UT, 'Evaluate', { byNode: b, sd }); run(UT, 'Evaluate', { byNode: b, sd });
+  assert.equal(run(UT, 'Evaluate', { byNode: b, sd })[0].key, 'admin');
+  const sd2 = {}; const c = { ...up(), 'Check Admin': { statusCode: 302, headers: { location: 'https://x.cloudflareaccess.com.evil.io/' }, data: '' } };
+  run(UT, 'Evaluate', { byNode: c, sd: sd2 }); run(UT, 'Evaluate', { byNode: c, sd: sd2 });
+  assert.equal(run(UT, 'Evaluate', { byNode: c, sd: sd2 })[0].key, 'admin');
+});
 test('uptime: admin check does not follow redirects; every check has a short timeout', () => {
   const w = load(UT); const n = (x) => w.nodes.find((k) => k.name === x);
   assert.equal(n('Check Admin').parameters.options.redirect.redirect.followRedirects, false);
