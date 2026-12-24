@@ -68,7 +68,10 @@ from app.staging.ticket_credentials import (  # noqa: E402
     TicketCredential,
     primary_ticket_pin,
 )
-from app.staging.transactional import apply_cod_placed  # noqa: E402
+from app.staging.transactional import (  # noqa: E402
+    apply_cod_placed,
+    confirm_cod_fixture_phone,
+)
 from supabase import create_client  # noqa: E402
 
 # Back-compat re-exports for tests importing the script module directly.
@@ -419,6 +422,10 @@ def main() -> int:
     if args.transactional_cod:
         try:
             outcome = apply_cod_placed(auth_client)
+            # The vendor-sell journey ships this order, which needs the confirmation.
+            confirm_cod_fixture_phone(
+                auth_client, [order["order_id"] for order in outcome["orders"]]
+            )
         except Exception as exc:  # noqa: BLE001
             return _die(f"COD transactional fixture failed: {exc}")
         placed = ", ".join(order["order_id"] for order in outcome["orders"])
