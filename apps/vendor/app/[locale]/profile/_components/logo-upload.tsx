@@ -59,7 +59,7 @@ export function LogoUpload({
   );
 
   const handleFile = useCallback(
-    async (file: File) => {
+    async (file: File): Promise<boolean> => {
       setUploading(true);
       setError(null);
       try {
@@ -78,9 +78,11 @@ export function LogoUpload({
         }
         onUploaded(secureUrl);
         emitToastKey("uploaded", { type: "success" });
+        return true;
       } catch {
         setError(t("profile.logo.uploadFailed"));
         notify.error(t("profile.logo.uploadFailed"));
+        return false;
       } finally {
         setUploading(false);
       }
@@ -175,8 +177,11 @@ export function LogoUpload({
           shopName={shopName}
           busy={uploading}
           onCancel={() => setPending(null)}
+          error={error}
           onConfirm={(cropped) => {
-            void handleFile(cropped).finally(() => setPending(null));
+            void handleFile(cropped).then((ok) => {
+              if (ok) setPending(null);
+            });
           }}
         />
       ) : null}

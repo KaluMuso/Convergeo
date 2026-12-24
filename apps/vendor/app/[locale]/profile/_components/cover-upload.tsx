@@ -56,7 +56,7 @@ export function CoverUpload({
   );
 
   const handleFile = useCallback(
-    async (file: File) => {
+    async (file: File): Promise<boolean> => {
       setUploading(true);
       setError(null);
       try {
@@ -75,9 +75,11 @@ export function CoverUpload({
         }
         onUploaded(secureUrl);
         emitToastKey("uploaded", { type: "success" });
+        return true;
       } catch {
         setError(t("profile.cover.uploadFailed"));
         notify.error(t("profile.cover.uploadFailed"));
+        return false;
       } finally {
         setUploading(false);
       }
@@ -157,8 +159,11 @@ export function CoverUpload({
           kind="cover"
           busy={uploading}
           onCancel={() => setPending(null)}
+          error={error}
           onConfirm={(cropped) => {
-            void handleFile(cropped).finally(() => setPending(null));
+            void handleFile(cropped).then((ok) => {
+              if (ok) setPending(null);
+            });
           }}
         />
       ) : null}
