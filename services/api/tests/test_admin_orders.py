@@ -953,3 +953,24 @@ def test_text_search_with_digits_does_not_hit_customer_phones(
         response = admin_orders_client.get(f"/admin/orders/search?q={text}", headers=headers)
         assert response.status_code == 200
         assert response.json() == [], text
+
+
+def test_masked_admin_partial_phone_with_status_returns_nothing(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _grant(monkeypatch, frozenset({"finance.read"}))
+    _seed_search_fixtures(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    def count(query: str) -> int:
+        response = admin_orders_client.get(f"/admin/orders/search?{query}", headers=headers)
+        assert response.status_code == 200, response.text
+        return len(response.json())
+
+    assert count("phone=9712345&status=placed") == 0
+    assert count("phone=4567") == 2  # last four from the phone box
+    assert count("phone=0971234567&status=placed") == 1

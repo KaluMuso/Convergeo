@@ -385,11 +385,15 @@ def _search_orders(
             )
     else:
         if phone:
-            validated_phone = _validate_phone(phone)
+            # Admins who see four digits may search by exactly the last four.
+            last_four = not full_phone and re.fullmatch(r"\d{4}", phone.strip())
+            validated_phone = phone.strip() if last_four else _validate_phone(phone)
             order_rows = _search_by_phone(client, validated_phone, full_phone=full_phone)
         if vendor and not order_rows:
             validated_vendor = _sanitize_search(vendor, field="vendor")
             order_rows = _search_by_vendor(client, validated_vendor)
+        if not full_phone and (phone or vendor) and not order_rows:
+            return []  # a partial number must not fall back to listing orders by status
         if status:
             validated_status = _validate_status(status)
             query = _table(client, "orders").select("*").eq("status", validated_status)
