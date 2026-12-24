@@ -115,7 +115,7 @@ export function ContactStepSkeleton({
   labels?: Pick<ContactStepLabels, "countryCode" | "nationalNumber" | "phonePlaceholder">;
 }) {
   return (
-    <div className="space-y-4" data-testid="checkout-loading-skeleton" aria-busy="true">
+    <div className="min-h-svh space-y-4" data-testid="checkout-loading-skeleton" aria-busy="true">
       <p className="sr-only" aria-live="polite">
         {loadingLabel}
       </p>

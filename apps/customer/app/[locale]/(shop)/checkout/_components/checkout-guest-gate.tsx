@@ -66,7 +66,7 @@ export function CheckoutGuestGate({
   if (signedOut && cart === "empty") return empty;
   if (!signedOut || cart === "reading") {
     return (
-      <p role="status" className="font-body text-sm text-text-2">
+      <p role="status" className="min-h-svh font-body text-sm text-text-2">
         {loading}
       </p>
     );
