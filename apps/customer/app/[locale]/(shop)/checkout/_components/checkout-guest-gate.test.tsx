@@ -5,6 +5,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CheckoutGuestGate } from "./checkout-guest-gate";
+import { GuestSignInPrompt } from "./guest-sign-in-prompt";
 
 const { sessionState, refreshCart } = vi.hoisted(() => ({
   sessionState: {
@@ -89,4 +90,33 @@ describe("CheckoutGuestGate", () => {
     expect(screen.getByRole("status")).toHaveTextContent("loading");
     expect(refreshCart).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["returns nothing", () => Promise.resolve(null)],
+    ["throws", () => Promise.reject(new Error("offline"))],
+  ])(
+    "with codes off and the cart read that %s, the sign-in and sign-up links show",
+    async (_n, read) => {
+      refreshCart.mockImplementation(read);
+      render(
+        <CheckoutGuestGate
+          locale="fr"
+          title="title"
+          body="body"
+          signIn="sign in"
+          createAccount="create"
+          loading="loading"
+          empty={<p>empty cart</p>}
+          checkout={
+            <GuestSignInPrompt
+              locale="fr"
+              labels={{ title: "t", body: "b", signIn: "sign in 2", createAccount: "create 2" }}
+            />
+          }
+        />,
+      );
+      expect(await screen.findByRole("link", { name: "sign in 2" })).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "create 2" })).toBeInTheDocument();
+    },
+  );
 });
