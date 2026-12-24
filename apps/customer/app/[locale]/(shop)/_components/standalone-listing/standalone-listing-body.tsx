@@ -21,7 +21,7 @@ export type StandaloneListingBodyProps = {
   };
   buyBoxLabels: BuyBoxLabels;
   pickupLabels: PickupLocationPickerLabels;
-  /** Cash-on-delivery line. Off unless `pay_at_door` is on. */
+  /** Cash-on-delivery line. Off unless cash can be chosen (see lib/cash-choosable.ts). */
   showCashOnDelivery?: boolean;
   /** Real cash limit (ngwee); null hides the cash line. */
   codCapNgwee?: number | null;

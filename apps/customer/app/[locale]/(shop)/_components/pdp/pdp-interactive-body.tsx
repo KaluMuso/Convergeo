@@ -159,7 +159,7 @@ export type PdpInteractiveBodyProps = {
   };
   comparisonCodCapNgwee: number;
   comparisonCodChipsEnabled: boolean;
-  /** Price-box cash line. Off unless `pay_at_door` is on. */
+  /** Price-box cash line. Off unless cash can be chosen (see lib/cash-choosable.ts). */
   showCashOnDelivery?: boolean;
   /** Real cash limit for the cash line; null hides it. Not the comparison cap. */
   cashLimitNgwee?: number | null;

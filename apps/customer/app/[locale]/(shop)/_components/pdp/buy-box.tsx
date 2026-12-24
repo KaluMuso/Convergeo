@@ -108,7 +108,7 @@ export type BuyBoxProps = {
   deliveryFeeNgwee?: number | null;
   /** Real cash limit (ngwee). Leave unset/null to hide the cash line. */
   codCapNgwee?: number | null;
-  /** Cash-on-delivery line. Off unless `pay_at_door` is on. */
+  /** Cash-on-delivery line. Off unless cash can be chosen (see lib/cash-choosable.ts). */
   showCashOnDelivery?: boolean;
   wishlistSlot?: ReactNode;
   /** Colour/size picker, rendered above pickup + quantity. */
