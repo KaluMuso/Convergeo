@@ -23,6 +23,8 @@ type DirectoryPageResponse = {
 export type ShopDirectoryBrowseProps = {
   locale: string;
   initialVendors: ShopDirectoryVendor[];
+  /** Two templates holding {count}, from the translated shop product plural. */
+  productCount: { one: string; other: string };
   apiBaseUrl: string;
   /** Directory filters (q, category, location, badges) without page or page_size. */
   queryString: string;
@@ -45,6 +47,7 @@ export type ShopDirectoryBrowseProps = {
 export function ShopDirectoryBrowse({
   locale,
   initialVendors,
+  productCount,
   apiBaseUrl,
   queryString,
   page,
@@ -68,11 +71,11 @@ export function ShopDirectoryBrowse({
       const body = (await response.json()) as DirectoryPageResponse;
       const current = Number.parseInt(cursor, 10);
       return {
-        items: body.items.map(mapDirectoryVendor),
+        items: body.items.map((vendor) => mapDirectoryVendor(vendor, productCount)),
         nextCursor: current * pageSize < body.total ? String(current + 1) : null,
       };
     },
-    [apiBaseUrl, pageSize, queryString],
+    [apiBaseUrl, pageSize, productCount, queryString],
   );
 
   const { items, status, hasMore, lastAppendedCount, hasLoadedMore, loadMore, sentinelRef } =

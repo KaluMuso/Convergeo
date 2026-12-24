@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   DEFAULT_COUNTRY_CODE,
   formatE164,
+  isCodeLimitError,
   isValidZambianMobile,
   normalizeNationalNumber,
   parseAuthError,
@@ -57,6 +58,7 @@ export type ContactStepLabels = {
   required: string;
   invalidPhone: string;
   sendFailed: string;
+  codeLimit?: string;
   wrongCode: string;
   expired: string;
   throttled: string;
@@ -398,8 +400,25 @@ export function StepContact({
         if (mountedRef.current) setLoading(false);
       }
     };
+    const accountSendErrorMessage = (error: unknown): string => {
+      const fieldMessage = contactFieldMessageFromApiError(error, labels);
+      if (fieldMessage) return fieldMessage;
+      if (error instanceof ApiError && error.code === "rate_limited") {
+        const wait = Number(error.details.retry_after);
+        return Number.isFinite(wait) && wait > 0
+          ? labels.throttled.replace("{seconds}", String(Math.ceil(wait)))
+          : (labels.codeLimit ?? labels.sendFailed);
+      }
+      return labels.sendFailed;
+    };
     const handleResendAccountOtp = async () => {
-      await sendAccountPhoneOtp(accessToken, phone);
+      setErrorMessage(null);
+      try {
+        await sendAccountPhoneOtp(accessToken, phone);
+      } catch (error: unknown) {
+        if (mountedRef.current) setErrorMessage(accountSendErrorMessage(error));
+        throw error;
+      }
     };
     const retryAccountContact = async () => {
       setErrorMessage(null);
@@ -594,8 +613,10 @@ export function StepContact({
         options: { shouldCreateUser: true },
       });
       if (error) {
-        // The phone code limit sends no retry-after, so do not invent a wait; sendFailed says what to do.
-        setErrorMessage(labels.sendFailed);
+        // The phone code limit sends no retry-after, so do not invent a wait; the text says what to do.
+        setErrorMessage(
+          isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
+        );
         return;
       }
       setPhone(e164);
@@ -684,9 +705,19 @@ export function StepContact({
   };
 
   const handleResend = async () => {
-    const supabase = await getBrowserClient();
+    setErrorMessage(null);
+    let supabase: Awaited<ReturnType<typeof getBrowserClient>>;
+    try {
+      supabase = await getBrowserClient();
+    } catch (loadError) {
+      setErrorMessage(labels.sendFailed);
+      throw loadError;
+    }
     const { error } = await supabase.auth.signInWithOtp({ phone });
     if (error) {
+      setErrorMessage(
+        isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
+      );
       throw error;
     }
   };

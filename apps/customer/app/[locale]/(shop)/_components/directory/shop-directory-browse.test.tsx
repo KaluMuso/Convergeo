@@ -58,6 +58,7 @@ const props = {
     preferred: "Preferred",
     categoryLabels: {},
   },
+  productCount: { one: "{count} product", other: "{count} products" },
   controlLabels: {
     loadMore: "Load more",
     loading: "Loading…",

@@ -1,8 +1,7 @@
 import { browseCardGridClass } from "@vergeo/ui/src/browse-grid";
+import { VendorCard } from "@vergeo/ui/src/vendor-card";
 import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
-
-import { categoryDisplayName } from "../category-display-name";
 
 import { VendorCoverImage } from "./vendor-media";
 
@@ -17,6 +16,8 @@ export type ShopDirectoryVendor = {
   landmark: string | null;
   categories: string[];
   ratingCount: number;
+  /** Already pluralised, e.g. "1 product". Omitted when the count is unknown. */
+  productCountLabel?: string;
   foundingShop?: boolean;
 };
 
@@ -37,16 +38,10 @@ type ShopDirectoryGridProps = {
   labels: ShopDirectoryGridLabels;
 };
 
-const COVER_BAND = "v-cover-fallback";
-
 export function ShopDirectoryGrid({ locale, vendors, labels }: ShopDirectoryGridProps) {
   return (
     <div className={`motion-fade ${browseCardGridClass}`}>
       {vendors.map((vendor, index) => {
-        const categoryText =
-          vendor.categories.length > 0
-            ? categoryDisplayName(vendor.categories[0]!, labels.categoryLabels)
-            : "";
         const locationLine = vendor.landmark
           ? labels.formatNear(vendor.landmark)
           : labels.defaultLocation;
@@ -57,70 +52,53 @@ export function ShopDirectoryGrid({ locale, vendors, labels }: ShopDirectoryGrid
           <Link
             key={vendor.id}
             href={`/${locale}/v/${vendor.slug}`}
-            className="group min-w-0 rounded-xl border border-border bg-surface no-underline shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:shadow-focusRing"
+            className="group min-w-0 rounded-xl no-underline focus-visible:outline-none focus-visible:shadow-focusRing"
             aria-label={cardLabel}
           >
-            <article className="flex h-full flex-col overflow-hidden rounded-xl">
-              <div className="relative">
-                <div className="v-cover-fallback aspect-[21/9] w-full overflow-hidden">
-                  {vendor.coverUrl ? (
-                    <VendorCoverImage
-                      coverUrl={vendor.coverUrl}
-                      alt=""
-                      priority={!lazyCover}
-                      sizes="(max-width: 360px) 100vw, (max-width: 720px) 50vw, 320px"
-                    />
-                  ) : (
-                    <div aria-hidden className={`h-full w-full ${COVER_BAND}`} />
-                  )}
-                </div>
-                <div
-                  className="pointer-events-none absolute bottom-0 left-3 z-10 translate-y-1/2"
-                  aria-hidden
-                >
-                  <VendorLogo
-                    src={vendor.logoUrl}
-                    name={vendor.displayName}
-                    size={56}
+            <VendorCard
+              compact
+              className="h-full"
+              name={vendor.displayName}
+              categoryLabel=""
+              locationLabel={locationLine}
+              productCountLabel={vendor.productCountLabel}
+              cover={
+                vendor.coverUrl ? (
+                  <VendorCoverImage
+                    coverUrl={vendor.coverUrl}
+                    alt=""
                     priority={!lazyCover}
+                    sizes="(max-width: 360px) 100vw, (max-width: 720px) 50vw, 320px"
                   />
-                </div>
-              </div>
-
-              <div className="flex min-h-0 flex-1 flex-col gap-1 px-3 pb-3 pt-9">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="m-0 min-w-0 flex-1 truncate font-display text-base font-semibold text-display-ink">
-                    {vendor.displayName}
-                  </h3>
-                  {vendor.foundingShop ? (
-                    <span className="shrink-0 rounded-pill bg-accent-tint px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-accent-deep">
-                      {labels.foundingShop}
-                    </span>
-                  ) : null}
-                </div>
-                {categoryText ? (
-                  <p className="m-0 truncate text-sm text-text-2">{categoryText}</p>
-                ) : null}
-                <p className="m-0 truncate text-sm text-text-3">{locationLine}</p>
-                <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
-                  {vendor.ratingCount === 0 ? (
-                    <span className="text-xs font-medium text-text-3">{labels.newShop}</span>
-                  ) : null}
-                  {vendor.verified ? (
-                    <span className="text-xs font-medium text-primary">{labels.verified}</span>
-                  ) : null}
-                  {vendor.preferredBadge ? (
-                    <span className="text-xs font-medium text-accent-deep">{labels.preferred}</span>
-                  ) : null}
-                </div>
-                <span
-                  aria-hidden
-                  className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-pill border border-primary bg-primary-tint px-4 text-sm font-semibold text-primary-deep group-hover:bg-primary group-hover:text-[var(--primary-btn-fg)]"
-                >
-                  {labels.viewShop}
-                </span>
-              </div>
-            </article>
+                ) : undefined
+              }
+              avatar={
+                <VendorLogo
+                  src={vendor.logoUrl}
+                  name={vendor.displayName}
+                  size={56}
+                  priority={!lazyCover}
+                />
+              }
+              avatarBare
+              trust={
+                vendor.preferredBadge
+                  ? "preferred"
+                  : vendor.verified
+                    ? "id_verified"
+                    : "self_listed"
+              }
+              trustLabel={
+                vendor.preferredBadge
+                  ? labels.preferred
+                  : vendor.verified
+                    ? labels.verified
+                    : undefined
+              }
+              extraBadge={vendor.foundingShop ? labels.foundingShop : undefined}
+              stats={[]}
+              ctaLabel={labels.viewShop}
+            />
           </Link>
         );
       })}

@@ -167,6 +167,7 @@
       "required": "Saisissez votre numéro de téléphone",
       "invalidPhone": "Ce numéro semble incorrect. Saisissez un numéro zambien comme 97X XXX XXX.",
       "sendFailed": "Impossible d'envoyer le code. Vérifiez votre réseau et réessayez.",
+      "codeLimit": "\u26a0 You asked for too many codes. Wait 10 minutes, then try again, or sign in with email or Google.",
       "wrongCode": "Ce code est faux. Vérifiez le code reçu et réessayez.",
       "expired": "Ce code a expiré. Touchez Envoyer un nouveau code.",
       "throttled": "Trop d'essais. Attendez {seconds} s, puis réessayez.",

@@ -16,6 +16,7 @@ import { BROWSE_PAGE_SIZE, BrowsePager, parseBrowsePage } from "../_components/b
 import { resolveFacetCategoryLabel } from "../_components/category-display-name";
 import { mapDirectoryVendor } from "../_components/directory/directory-wire";
 import { FilterBar } from "../_components/directory/filter-bar";
+import { productCountTemplates } from "../_components/directory/product-count";
 import { ShopDirectoryBrowse } from "../_components/directory/shop-directory-browse";
 import { ShopsPilotBanner } from "../_components/directory/shops-pilot-banner";
 import { ShopsRecruitCard } from "../_components/directory/shops-recruit-card";
@@ -206,6 +207,7 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
     badges: [],
   };
   const total = directory.total;
+  const productCount = productCountTemplates((count) => t("profile.statListingsCount", { count }));
   const platformShopCount =
     platformTotalResult.kind === "ok" ? platformTotalResult.data.total : null;
   const showFilters =
@@ -317,7 +319,8 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
         <>
           <ShopDirectoryBrowse
             locale={locale}
-            initialVendors={vendors.map(mapDirectoryVendor)}
+            initialVendors={vendors.map((vendor) => mapDirectoryVendor(vendor, productCount))}
+            productCount={productCount}
             apiBaseUrl={getApiBaseUrl()}
             queryString={directoryFilterQuery({ q, category, location, badges })}
             page={page}

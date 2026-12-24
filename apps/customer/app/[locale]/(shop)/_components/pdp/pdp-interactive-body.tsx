@@ -238,7 +238,6 @@ export function PdpInteractiveBody({
   const { askVergeo } = usePilotHideConfig();
   const logisticsPillLabels = useMemo(() => catalogLogisticsLabels(t), [t]);
   const buyBoxRef = useRef<HTMLElement | null>(null);
-  const [stickyAtcVisible, setStickyAtcVisible] = useState(false);
   const [selectedListingId, setSelectedListingId] = useState<string | null>(
     () => selectListingById(listings, initialListingId)?.id ?? null,
   );
@@ -387,10 +386,6 @@ export function PdpInteractiveBody({
     setSelectedListingId(listingId);
   }, []);
 
-  const handleStickyVisibleChange = useCallback((visible: boolean) => {
-    setStickyAtcVisible(visible);
-  }, []);
-
   const compareHref = shouldShowComparison(comparisonListings.length)
     ? `/${locale}/compare?product=${encodeURIComponent(productSlug)}`
     : null;
@@ -401,12 +396,7 @@ export function PdpInteractiveBody({
     /* Mobile (<1024px): gallery → buy-box → compare cards → vendor.
        lg+: two-column grid — gallery left, sticky buy-box right; comparison table + vendor full width. */
     <div
-      className={[
-        "flex flex-col gap-5 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] lg:gap-8",
-        stickyAtcVisible ? "pb-28 lg:pb-0" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      className="flex flex-col gap-5 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] lg:gap-8"
       data-testid="pdp-interactive-body"
       data-pdp-zoom-root
     >
@@ -594,7 +584,6 @@ export function PdpInteractiveBody({
           observeRef={buyBoxRef}
           ariaLabel={t("pdp.stickyAtc.ariaLabel")}
           locale={locale}
-          onVisibleChange={handleStickyVisibleChange}
         />
       ) : null}
       {relatedLabels ? (

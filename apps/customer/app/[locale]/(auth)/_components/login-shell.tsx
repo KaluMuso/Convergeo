@@ -36,6 +36,7 @@ export type AuthLoginLabels = {
     required: string;
     invalidPhone: string;
     sendFailed: string;
+    codeLimit?: string;
     throttled: string;
   };
   email: {
