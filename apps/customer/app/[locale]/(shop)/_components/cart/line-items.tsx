@@ -13,6 +13,7 @@ import {
   type SaleUnitLabels,
 } from "../sale-quantity";
 
+import { CartLineThumb } from "./cart-line-thumb";
 import { QtyStepper, type QtyStepperLabels } from "./qty-stepper";
 import { VariantLineLabel } from "./variant-line-label";
 
@@ -127,7 +128,8 @@ export function CartLineItem({
             : "border-border",
       ].join(" ")}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start gap-3">
+        <CartLineThumb publicId={item.image_public_id} testId={`cart-thumb-${item.listing_id}`} />
         <div className="min-w-0 flex-1">
           <h3
             className="truncate text-sm font-medium text-text outline-none focus-visible:shadow-focusRing"

@@ -28,6 +28,7 @@ from app.services.cart.grouping import (
     line_variant_options,
     listing_display_title,
 )
+from app.services.cart.line_images import lookup_cart_line_images
 from app.services.cart.merge import (
     MergeConflict,
     MergeResolution,
@@ -160,6 +161,8 @@ class CartLineResponse(BaseModel):
     #: W8 offers — list total before the offer (None when no offer priced the line).
     list_line_total_ngwee: int | None = None
     offer_id: str | None = None
+    #: Cloudinary public id of the line's thumbnail; None shows the placeholder.
+    image_public_id: str | None = None
 
 
 class OfferGiftResponse(BaseModel):
@@ -607,6 +610,7 @@ def _build_cart_response(
     )
     vendor_groups = group_by_vendor(line_views)
     vendor_names = _vendor_display_names([group.vendor_id for group in vendor_groups])
+    line_images = lookup_cart_line_images([line.listing_id for line in line_views])
     subtotal = (
         sum(line.line_total_ngwee for line in line_views)
         if offer_pricing is not None
@@ -641,6 +645,7 @@ def _build_cart_response(
                 variant_options=_variant_option_responses(line),
                 list_line_total_ngwee=line.list_line_total_ngwee,
                 offer_id=line.offer_id,
+                image_public_id=line_images.get(line.listing_id),
             )
             for line in line_views
         ],
@@ -672,6 +677,7 @@ def _build_cart_response(
                         variant_options=_variant_option_responses(item),
                         list_line_total_ngwee=item.list_line_total_ngwee,
                         offer_id=item.offer_id,
+                        image_public_id=line_images.get(item.listing_id),
                     )
                     for item in group.items
                 ],
