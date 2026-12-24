@@ -34,6 +34,7 @@ export function CodPhoneConfirmPanel({ order, onConfirmed }: Props) {
   if (!order.cod) return null;
 
   const confirmedAt = order.cod_phone_confirmed_at;
+  const checkoutPhone = order.checkout_contact_phone ?? null;
   const canConfirm = canRecordCodPhoneConfirm(permissions);
 
   const confirm = async () => {
@@ -65,6 +66,20 @@ export function CodPhoneConfirmPanel({ order, onConfirmed }: Props) {
       data-testid="cod-phone-confirm"
     >
       <p className="text-xs font-medium text-muted">{t("title")}</p>
+      {!confirmedAt && canConfirm ? (
+        <p className="text-sm" data-testid="cod-checkout-phone">
+          {checkoutPhone ? (
+            <>
+              <span className="text-muted">{t("checkoutPhoneLabel")}: </span>
+              <a href={`tel:${checkoutPhone}`} className="font-medium text-primary underline">
+                {checkoutPhone}
+              </a>
+            </>
+          ) : (
+            <span className="text-muted">{t("checkoutPhoneMissing")}</span>
+          )}
+        </p>
+      ) : null}
       {confirmedAt ? (
         <p className="text-sm text-success" data-testid="cod-phone-confirmed-at">
           {t("confirmed", {

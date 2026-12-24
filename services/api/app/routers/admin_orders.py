@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal, Protocol, cast
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.auth import CurrentUser, require_role
+from app.core.auth import CurrentUser, get_current_user, load_admin_permissions, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
@@ -122,6 +122,9 @@ class OrderDetailOut(BaseModel):
     vendor_slug: str
     customer_id: UUID
     customer_phone: str | None
+    # Cash orders only, and only for admins who may confirm the phone: the number typed at
+    # checkout. Not verified; it may differ from the profile number above.
+    checkout_contact_phone: str | None = None
     customer_display_name: str | None
     created_at: datetime
     items: list[OrderItemOut]
@@ -504,7 +507,34 @@ def _load_order_row(client: ServiceRoleClient, order_id: str) -> dict[str, Any]:
     return cast(dict[str, Any], row)
 
 
-def _build_order_detail(client: ServiceRoleClient, order_row: dict[str, Any]) -> OrderDetailOut:
+#: Who may see the checkout phone: exactly the admins who may press "Confirmed by phone".
+_CHECKOUT_PHONE_PERMISSIONS = frozenset({"logistics.manage", "finance.operate"})
+
+
+def _load_checkout_contact_phone(
+    client: ServiceRoleClient, order_row: dict[str, Any]
+) -> str | None:
+    """The phone typed at checkout for a cash order (None for other orders or when absent)."""
+    if not order_row.get("cod") or not order_row.get("checkout_group_id"):
+        return None
+    response = (
+        _table(client, "checkout_groups")
+        .select("contact_phone")
+        .eq("id", str(order_row["checkout_group_id"]))
+        .maybe_single()
+        .execute()
+    )
+    row = response.data
+    phone = row.get("contact_phone") if isinstance(row, dict) else None
+    return str(phone).strip() or None if phone else None
+
+
+def _build_order_detail(
+    client: ServiceRoleClient,
+    order_row: dict[str, Any],
+    *,
+    include_checkout_phone: bool = False,
+) -> OrderDetailOut:
     order_id = str(order_row["id"])
     vendor_map = _load_vendor_map(client, {str(order_row["vendor_id"])})
     profile_map = _load_profile_map(client, {str(order_row["customer_id"])})
@@ -620,6 +650,9 @@ def _build_order_detail(client: ServiceRoleClient, order_row: dict[str, Any]) ->
         vendor_slug=vendor.get("slug") or "—",
         customer_id=order_row["customer_id"],
         customer_phone=profile.get("phone"),
+        checkout_contact_phone=(
+            _load_checkout_contact_phone(client, order_row) if include_checkout_phone else None
+        ),
         customer_display_name=profile.get("display_name"),
         created_at=_parse_timestamp(order_row["created_at"]),
         items=items,
@@ -798,10 +831,14 @@ async def search_orders(
 @orders_router.get("/{order_id}", response_model=OrderDetailOut)
 async def get_order_detail(
     order_id: UUID,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> OrderDetailOut:
     row = _load_order_row(service_client, str(order_id))
-    return _build_order_detail(service_client, row)
+    may_confirm = bool(
+        _CHECKOUT_PHONE_PERMISSIONS & load_admin_permissions(current_user, service_client)  # type: ignore[arg-type]
+    )
+    return _build_order_detail(service_client, row, include_checkout_phone=may_confirm)
 
 
 @orders_router.post("/{order_id}/dispatch", response_model=DispatchResponse)
