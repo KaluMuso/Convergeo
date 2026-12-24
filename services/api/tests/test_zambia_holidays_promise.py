@@ -11,12 +11,12 @@ from app.services.logistics.zambia_holidays import is_public_holiday, public_hol
 HOLIDAYS_2026 = [
     "2026-01-01", "2026-03-09", "2026-03-12", "2026-04-03", "2026-04-04", "2026-04-06",
     "2026-04-28", "2026-05-01", "2026-05-25", "2026-07-06", "2026-07-07", "2026-08-03",
-    "2026-10-19", "2026-10-24", "2026-12-25",
+    "2026-10-24", "2026-12-25", "2026-12-29",
 ]  # fmt: skip
 HOLIDAYS_2027 = [
     "2027-01-01", "2027-03-08", "2027-03-12", "2027-03-26", "2027-03-27", "2027-03-29",
     "2027-04-28", "2027-05-01", "2027-05-25", "2027-07-05", "2027-07-06", "2027-08-02",
-    "2027-10-18", "2027-10-25", "2027-12-25",
+    "2027-10-25", "2027-12-25", "2027-12-29",
 ]  # fmt: skip
 
 
@@ -30,9 +30,41 @@ def test_holiday_list_matches_the_web_mirror() -> None:
 
 
 def test_sunday_holiday_moves_to_monday() -> None:
-    assert date(2026, 10, 18).weekday() == 6  # National Day of Prayer falls on a Sunday
-    assert is_public_holiday(date(2026, 10, 19))
-    assert not is_public_holiday(date(2026, 10, 18))
+    assert date(2027, 10, 24).weekday() == 6  # Independence Day falls on a Sunday
+    assert is_public_holiday(date(2027, 10, 25))
+    assert not is_public_holiday(date(2027, 10, 24))
+
+
+def test_29_december_from_2026_and_18_october_working_day_from_2026() -> None:
+    assert is_public_holiday(date(2026, 12, 29))
+    assert not is_public_holiday(date(2025, 12, 29))
+    assert date(2030, 12, 29).weekday() == 6
+    assert not is_public_holiday(date(2030, 12, 29))
+    assert is_public_holiday(date(2030, 12, 30))  # Sunday holiday: Monday off
+    assert is_public_holiday(date(2025, 10, 18))
+    for day in (date(2026, 10, 18), date(2026, 10, 19), date(2027, 10, 18), date(2028, 10, 18)):
+        assert not is_public_holiday(day)
+
+
+def test_sunday_holiday_on_a_holiday_monday_takes_the_later_date(monkeypatch) -> None:
+    # Pretend a fixed holiday falls on Sunday 28 March 2027; Monday 29 March is Easter Monday.
+    from app.services.logistics import zambia_holidays as zh
+
+    monkeypatch.setattr(zh, "_FIXED", ((3, 28, "Test day", None, None),))
+    zh.public_holidays.cache_clear()
+    try:
+        days = zh.public_holidays(2027)
+        assert date(2027, 3, 29) in days  # Easter Monday
+        assert date(2027, 3, 30) in days  # the test holiday moves to the next free day
+        assert date(2027, 3, 28) not in days
+    finally:
+        monkeypatch.undo()
+        zh.public_holidays.cache_clear()
+
+
+def test_no_sunday_is_ever_a_holiday() -> None:
+    for year in range(2026, 2061):
+        assert all(day.weekday() != 6 for day in public_holidays(year))
 
 
 def test_christmas_day_promises_no_delivery_today() -> None:

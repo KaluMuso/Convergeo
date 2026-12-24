@@ -3,76 +3,71 @@
  * nobody works. Mirrors services/api/app/services/logistics/zambia_holidays.py: the two
  * test files assert the same 2026 and 2027 dates, so change them together.
  *
- * Fixed-date holidays that fall on a Sunday are observed on the Monday after.
+ * Fixed-date holidays that fall on a Sunday are observed on the Monday after. If that Monday
+ * is already a holiday (Easter Monday, for example) it moves on to the next free working
+ * day: where the law is unclear we take the later date, so nothing is promised too early.
+ * 29 December (National Day of Prayer and Christian Heritage) counts from 2026; 18 October
+ * is an ordinary working day from 2026.
+ *
+ * Kept deliberately small: this ships in the product page's first-load JavaScript.
  */
 
-const FIXED: ReadonlyArray<readonly [month: number, day: number]> = [
-  [1, 1], // New Year's Day
-  [3, 8], // International Women's Day
-  [3, 12], // Youth Day
-  [4, 28], // Kenneth Kaunda Day
-  [5, 1], // Labour Day
-  [5, 25], // Africa Freedom Day
-  [10, 18], // National Day of Prayer
-  [10, 24], // Independence Day
-  [12, 25], // Christmas Day
+/** [month, day, fromYear, untilYear]: Women's Day, Youth Day, Kenneth Kaunda Day, Labour
+ * Day, Africa Freedom Day, Prayer Day (to 2025), Independence, Christmas, 29 December. */
+const FIXED: [number, number, number, number][] = [
+  [1, 1, 0, 9999],
+  [3, 8, 0, 9999],
+  [3, 12, 0, 9999],
+  [4, 28, 0, 9999],
+  [5, 1, 0, 9999],
+  [5, 25, 0, 9999],
+  [10, 18, 0, 2025],
+  [10, 24, 0, 9999],
+  [12, 25, 0, 9999],
+  [12, 29, 2026, 9999],
 ];
 
-const DAY_MS = 86_400_000;
+const DAY_MS = 864e5;
 
-function utc(year: number, month: number, day: number): Date {
-  return new Date(Date.UTC(year, month - 1, day));
-}
+const EASTER = "e6paum6qi3meyjauf7qi";
 
-export function toIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
+/** YYYY-MM-DD of a UTC millisecond time. */
+const iso = (time: number): string => new Date(time).toISOString().slice(0, 10);
 
-/** Western Easter Sunday (anonymous Gregorian algorithm). */
-export function easterSunday(year: number): Date {
-  const a = year % 19;
-  const b = Math.floor(year / 100);
-  const c = year % 100;
-  const d = Math.floor(b / 4);
-  const e = b % 4;
-  const f = Math.floor((b + 8) / 25);
-  const g = Math.floor((b - f + 1) / 3);
-  const h = (19 * a + b - d - g + 15) % 30;
-  const i = Math.floor(c / 4);
-  const k = c % 4;
-  const l = (32 + 2 * e + 2 * i - h - k) % 7;
-  const m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31);
-  const day = ((h + l - 7 * m + 114) % 31) + 1;
-  return utc(year, month, day);
-}
+/** First Monday of a month, as UTC milliseconds. */
+const firstMonday = (year: number, month: number): number => {
+  const first = Date.UTC(year, month - 1, 1);
+  return first + ((8 - new Date(first).getUTCDay()) % 7) * DAY_MS;
+};
 
-function firstMonday(year: number, month: number): Date {
-  const first = utc(year, month, 1);
-  return new Date(first.getTime() + ((8 - first.getUTCDay()) % 7) * DAY_MS);
-}
-
-const cache = new Map<number, ReadonlySet<string>>();
+const cache = new Map<number, Set<string>>();
 
 export function publicHolidays(year: number): ReadonlySet<string> {
-  const cached = cache.get(year);
-  if (cached) return cached;
-  const days = new Set<string>();
-  for (const [month, day] of FIXED) {
-    const holiday = utc(year, month, day);
-    days.add(toIsoDate(holiday.getUTCDay() === 0 ? new Date(holiday.getTime() + DAY_MS) : holiday));
+  let days = cache.get(year);
+  if (days) return days;
+  days = new Set<string>();
+  // Easter Sunday as days after 22 March (base 36), 2026 to 2045; the test file checks it
+  // against the Gregorian algorithm. Past 2045 Easter is simply not listed.
+  const after = Number.parseInt(EASTER[year - 2026] ?? "", 36); // NaN outside the table
+  if (after >= 0) {
+    const easter = Date.UTC(year, 2, 22 + after);
+    for (const offset of [-2, -1, 1]) days.add(iso(easter + offset * DAY_MS));
   }
-  const easter = easterSunday(year).getTime();
-  for (const offset of [-2, -1, 1]) days.add(toIsoDate(new Date(easter + offset * DAY_MS)));
-  const heroes = firstMonday(year, 7).getTime();
-  days.add(toIsoDate(new Date(heroes))); // Heroes' Day
-  days.add(toIsoDate(new Date(heroes + DAY_MS))); // Unity Day
-  days.add(toIsoDate(firstMonday(year, 8))); // Farmers' Day
+  const heroes = firstMonday(year, 7);
+  for (const time of [heroes, heroes + DAY_MS, firstMonday(year, 8)]) days.add(iso(time));
+  for (const [month, day, from, until] of FIXED) {
+    if (year < from || year > until) continue;
+    let time = Date.UTC(year, month - 1, day);
+    if (new Date(time).getUTCDay() === 0) {
+      do time += DAY_MS;
+      while (days.has(iso(time)) || new Date(time).getUTCDay() === 0);
+    }
+    days.add(iso(time));
+  }
   cache.set(year, days);
   return days;
 }
 
 /** `isoDate` is YYYY-MM-DD on the Lusaka calendar. */
-export function isPublicHoliday(isoDate: string): boolean {
-  return publicHolidays(Number.parseInt(isoDate.slice(0, 4), 10)).has(isoDate);
-}
+export const isPublicHoliday = (isoDate: string): boolean =>
+  publicHolidays(Number.parseInt(isoDate.slice(0, 4), 10)).has(isoDate);

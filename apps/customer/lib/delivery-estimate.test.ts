@@ -199,7 +199,7 @@ describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
       kind: "delivery",
       when: "days",
       min: 2,
-      max: 3,
+      max: 4, // Tuesday 29 December is a holiday, so the range ends on Wednesday
     });
   });
 
