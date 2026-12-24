@@ -425,7 +425,7 @@ def test_support_role_lookup_is_masked(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     support, _ = _client(monkeypatch, frozenset({"rbac_support"}), ("support.manage",))
     masked = support.get("/admin/support/lookup?q=mwila").json()["matches"][0]
-    assert masked["customer"]["phone"] == "+260••••••567"
+    assert masked["customer"]["phone"] == "••••4567"
     admin, _ = _client(monkeypatch, frozenset({"admin"}))
     full = admin.get("/admin/support/lookup?q=mwila").json()["matches"][0]
     assert full["customer"]["phone"] == "+260971234567"

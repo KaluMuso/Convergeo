@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal, Protocol, cast
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
+from app.core.admin_pii import can_view_full_phone, mask_phone_last4
 from app.core.auth import CurrentUser, get_current_user, require_role
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
 from app.deps import get_supabase_client
@@ -424,7 +425,9 @@ def mask_phone(phone: str | None) -> str | None:
 def _masked(card: ContextCardOut) -> ContextCardOut:
     return card.model_copy(
         update={
-            "customer": card.customer.model_copy(update={"phone": mask_phone(card.customer.phone)})
+            "customer": card.customer.model_copy(
+                update={"phone": mask_phone_last4(card.customer.phone)}
+            )
         }
     )
 
@@ -436,9 +439,9 @@ def support_lookup(
     q: Annotated[str, Query(min_length=1, max_length=_MAX_QUERY_LEN)],
 ) -> LookupResponse:
     matches = _lookup_support(service_client, q)
-    # Customer-support operators (support.manage) see masked PII; the phone stays on
-    # the server and is used by POST /send. Unrestricted admins keep the full number.
-    if not current_user.roles & {"admin", "superadmin"}:
+    # Only admins who may contact the customer see the full number; everyone else sees the
+    # last four digits. The phone stays on the server and is used by POST /send.
+    if not can_view_full_phone(current_user, service_client):
         matches = [_masked(card) for card in matches]
     return LookupResponse(matches=matches)
 

@@ -7,7 +7,8 @@ from typing import Annotated, Any, Literal, Protocol, cast
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.auth import CurrentUser, get_current_user, load_admin_permissions, require_role
+from app.core.admin_pii import can_view_full_phone, mask_phone_last4
+from app.core.auth import CurrentUser, get_current_user, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
@@ -507,10 +508,6 @@ def _load_order_row(client: ServiceRoleClient, order_id: str) -> dict[str, Any]:
     return cast(dict[str, Any], row)
 
 
-#: Who may see the checkout phone: exactly the admins who may press "Confirmed by phone".
-_CHECKOUT_PHONE_PERMISSIONS = frozenset({"logistics.manage", "finance.operate"})
-
-
 def _load_checkout_contact_phone(
     client: ServiceRoleClient, order_row: dict[str, Any]
 ) -> str | None:
@@ -806,6 +803,7 @@ def post_manual_escrow_transaction(
 
 @orders_router.get("/search", response_model=list[OrderSearchItem])
 async def search_orders(
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     order_id: Annotated[str | None, Query(max_length=MAX_SEARCH_LEN)] = None,
     phone: Annotated[str | None, Query(max_length=MAX_SEARCH_LEN)] = None,
@@ -816,8 +814,12 @@ async def search_orders(
     before_id: Annotated[UUID | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=RECENT_PAGE)] = RECENT_PAGE,
 ) -> list[OrderSearchItem]:
-    """With no criteria, returns the newest orders; page with ``before`` / ``before_id``."""
-    return _search_orders(
+    """With no criteria, returns the newest orders; page with ``before`` / ``before_id``.
+
+    Searching by a full phone number works for everyone who can search; the answer shows the
+    full number only to admins who may contact the customer, others see the last four digits.
+    """
+    items = _search_orders(
         service_client,
         order_id=order_id,
         phone=phone,
@@ -828,6 +830,12 @@ async def search_orders(
         before_id=str(before_id) if before_id is not None else None,
         limit=limit,
     )
+    if can_view_full_phone(current_user, service_client):
+        return items
+    return [
+        item.model_copy(update={"customer_phone": mask_phone_last4(item.customer_phone)})
+        for item in items
+    ]
 
 
 @orders_router.get("/{order_id}", response_model=OrderDetailOut)
@@ -837,10 +845,11 @@ async def get_order_detail(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> OrderDetailOut:
     row = _load_order_row(service_client, str(order_id))
-    may_confirm = bool(
-        _CHECKOUT_PHONE_PERMISSIONS & load_admin_permissions(current_user, service_client)  # type: ignore[arg-type]
-    )
-    return _build_order_detail(service_client, row, include_checkout_phone=may_confirm)
+    may_confirm = can_view_full_phone(current_user, service_client)
+    detail = _build_order_detail(service_client, row, include_checkout_phone=may_confirm)
+    if may_confirm:
+        return detail
+    return detail.model_copy(update={"customer_phone": mask_phone_last4(detail.customer_phone)})
 
 
 @orders_router.post("/{order_id}/dispatch", response_model=DispatchResponse)
