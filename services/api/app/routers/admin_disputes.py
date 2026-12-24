@@ -5,7 +5,8 @@ from typing import Annotated, Any, Literal, Protocol
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.auth import CurrentUser, require_role
+from app.core.admin_pii import can_view_full_phone, phone_for_admin, phone_matches
+from app.core.auth import CurrentUser, get_current_user, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
@@ -350,7 +351,7 @@ def compute_order_total_ngwee(service_client: ServiceRoleClient, order_row: dict
 
 
 def _build_order_context(
-    service_client: ServiceRoleClient, order_row: dict[str, Any]
+    service_client: ServiceRoleClient, order_row: dict[str, Any], *, full_phone: bool = False
 ) -> OrderContextOut:
     order_id = str(order_row["id"])
     vendor = _load_vendor_row(service_client, str(order_row["vendor_id"]))
@@ -438,7 +439,7 @@ def _build_order_context(
         order_total_ngwee=order_total,
         vendor_display_name=vendor.get("display_name") or "—",
         vendor_slug=vendor.get("slug") or "—",
-        customer_phone=profile.get("phone"),
+        customer_phone=phone_for_admin(profile.get("phone"), full=full_phone),
         customer_display_name=profile.get("display_name"),
         items=items,
         payments=payments,
@@ -503,10 +504,31 @@ def _sort_queue_items(
     )
 
 
+def _queue_row_matches(
+    q: str,
+    row: dict[str, Any],
+    vendor: dict[str, Any],
+    profile: dict[str, Any],
+    *,
+    full_phone: bool,
+) -> bool:
+    """Server-side search so a masked admin can still find a dispute by the full number."""
+    needle = q.strip().lower()
+    if not needle:
+        return True
+    text = " ".join(
+        str(value or "")
+        for value in (vendor.get("display_name"), vendor.get("slug"), row["order_id"], row["id"])
+    ).lower()
+    return needle in text or phone_matches(profile.get("phone"), q, full=full_phone)
+
+
 @disputes_router.get("", response_model=list[DisputeQueueItem])
 async def list_dispute_queue(
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     sort: Annotated[Literal["age", "value"], Query()] = "age",
+    q: Annotated[str | None, Query(max_length=120)] = None,
 ) -> list[DisputeQueueItem]:
     response = (
         _table(service_client, "disputes")
@@ -514,6 +536,7 @@ async def list_dispute_queue(
         .in_("status", sorted(OPEN_QUEUE_STATUSES))
         .execute()
     )
+    full_phone = can_view_full_phone(current_user, service_client)
     items: list[DisputeQueueItem] = []
     for row in _rows(response):
         order_row = _load_order_row(service_client, str(row["order_id"]))
@@ -521,6 +544,8 @@ async def list_dispute_queue(
         profile = _load_profile_row(service_client, str(order_row["customer_id"]))
         created_at = _parse_timestamp(row["created_at"])
         sla_badge, age_hours = compute_sla_badge(created_at)
+        if q and not _queue_row_matches(q, row, vendor, profile, full_phone=full_phone):
+            continue
         order_total = compute_order_total_ngwee(service_client, order_row)
         items.append(
             DisputeQueueItem(
@@ -529,7 +554,7 @@ async def list_dispute_queue(
                 status=str(row["status"]),
                 vendor_display_name=vendor.get("display_name") or "—",
                 vendor_slug=vendor.get("slug") or "—",
-                customer_phone=profile.get("phone"),
+                customer_phone=phone_for_admin(profile.get("phone"), full=full_phone),
                 order_total_ngwee=order_total,
                 created_at=created_at,
                 updated_at=_parse_timestamp(row["updated_at"]),
@@ -543,11 +568,16 @@ async def list_dispute_queue(
 @disputes_router.get("/{dispute_id}", response_model=DisputeDetailOut)
 async def get_dispute_detail(
     dispute_id: UUID,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> DisputeDetailOut:
     row = _load_dispute_row(service_client, str(dispute_id))
     order_row = _load_order_row(service_client, str(row["order_id"]))
-    order_context = _build_order_context(service_client, order_row)
+    order_context = _build_order_context(
+        service_client,
+        order_row,
+        full_phone=can_view_full_phone(current_user, service_client),
+    )
 
     paths_raw = row.get("evidence_paths")
     paths = [str(path) for path in paths_raw] if isinstance(paths_raw, list) else []

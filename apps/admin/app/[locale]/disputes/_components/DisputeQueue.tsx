@@ -10,7 +10,7 @@ import { payoutsEnabled } from "../../../../lib/payout-posture";
 import { AdminListLoading } from "../../_components/admin-list-kit/AdminListLoading";
 import { AdminListTableShell } from "../../_components/admin-list-kit/AdminListTableShell";
 import { AdminListToolbar } from "../../_components/admin-list-kit/AdminListToolbar";
-import { matchesQuery, rowInDateRange } from "../../_components/admin-list-kit/filter-rows";
+import { rowInDateRange } from "../../_components/admin-list-kit/filter-rows";
 import {
   readAdminListUrl,
   replaceAdminListUrl,
@@ -32,13 +32,14 @@ function apiSort(state: AdminListUrlState): QueueSort {
   return state.sort === "value" ? "value" : "age";
 }
 
-function rowSearchText(item: DisputeQueueItem): string {
-  return [
-    item.vendor_display_name,
-    item.vendor_slug,
-    item.customer_phone ?? "",
-    item.order_id,
-  ].join(" ");
+/**
+ * The search runs on the server: the phone shown in the table may be masked, so matching a
+ * full number in the browser would miss rows.
+ */
+export function disputeQueuePath(state: AdminListUrlState): string {
+  const search = state.q.trim();
+  const query = search ? `&q=${encodeURIComponent(search)}` : "";
+  return `/admin/disputes?sort=${apiSort(state)}${query}`;
 }
 
 export function DisputeQueue({ locale }: DisputeQueueProps) {
@@ -54,22 +55,25 @@ export function DisputeQueue({ locale }: DisputeQueueProps) {
   const [error, setError] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const initialised = useRef(false);
+  const latestLoad = useRef(0);
 
   const load = useCallback(
     async (listState: AdminListUrlState) => {
+      const loadId = ++latestLoad.current;
       setLoading(true);
       setError(null);
       setPermissionDenied(false);
       try {
-        const sort = apiSort(listState);
-        const data = await disputesApi.request<DisputeQueueItem[]>(`/admin/disputes?sort=${sort}`);
+        const data = await disputesApi.request<DisputeQueueItem[]>(disputeQueuePath(listState));
+        if (loadId !== latestLoad.current) return; // a newer search is already running
         setItems(data);
       } catch (err) {
+        if (loadId !== latestLoad.current) return;
         const failure = resolveQueueLoadFailure(err);
         setPermissionDenied(failure.permissionDenied);
         setError(t(failure.messageKey));
       } finally {
-        setLoading(false);
+        if (loadId === latestLoad.current) setLoading(false);
       }
     },
     [t],
@@ -92,10 +96,8 @@ export function DisputeQueue({ locale }: DisputeQueueProps) {
   };
 
   const visibleItems = useMemo(() => {
-    return items.filter(
-      (item) =>
-        matchesQuery(rowSearchText(item), applied.q) &&
-        rowInDateRange(item.created_at, applied.dateFrom, applied.dateTo),
+    return items.filter((item) =>
+      rowInDateRange(item.created_at, applied.dateFrom, applied.dateTo),
     );
   }, [items, applied]);
 
