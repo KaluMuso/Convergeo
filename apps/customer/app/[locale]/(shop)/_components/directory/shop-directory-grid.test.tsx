@@ -46,7 +46,7 @@ describe("ShopDirectoryGrid", () => {
     );
     expect(screen.getByTestId("vendor-card-trust")).toHaveTextContent("Verified");
     expect(screen.getByTestId("vendor-card-meta")).toHaveTextContent(
-      "Lusaka · near Arcades · 1 product",
+      "Lusaka · near Arcades·1 product",
     );
     expect(screen.getByText("View shop")).toBeInTheDocument();
     expect(screen.queryByTestId("vendor-stats")).toBeNull();

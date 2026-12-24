@@ -197,8 +197,6 @@
         "rating": "{rating} ({count})",
         "noReviews": "Nouveau",
         "preferred": "Privilégié",
-        "productCountOne": "{count} product",
-        "productCountOther": "{count} products",
         "verified": "Vérifié",
         "location": "Zambie",
         "view": "Visiter la boutique"

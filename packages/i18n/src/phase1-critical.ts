@@ -120,9 +120,6 @@ export const PHASE1_ENGLISH_ALLOWLIST = new Set([
   "COD",
   "USSD",
   "Offline",
-  // Temporary English placeholders for the shop card product count (see for-fluent-speaker-24-dec).
-  "product",
-  "products",
   "404",
   "500",
   "✓",

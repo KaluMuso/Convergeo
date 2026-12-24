@@ -47,7 +47,14 @@ type RawTranslator = {
 };
 
 /** Build the serializable label bag (raw templates for `{…}` placeholders). */
-export function buildFeedLabels(t: RawTranslator, card: FeedLabels["card"]): FeedLabels {
+export function buildFeedLabels(
+  t: RawTranslator,
+  card: FeedLabels["card"],
+  productCount: { one: string; other: string } = {
+    one: "{count} product",
+    other: "{count} products",
+  },
+): FeedLabels {
   const raw = (key: string) => String(t.raw(key));
   const titlesRaw = t.raw("home.feed.sections");
   const sectionTitles: Record<string, string> = {};
@@ -76,8 +83,8 @@ export function buildFeedLabels(t: RawTranslator, card: FeedLabels["card"]): Fee
     eventCapacity: raw("home.feed.eventCapacity"),
     visitStore: t("home.rails.vendors.view"),
     vendorListings: t("home.rails.vendors.listings"),
-    vendorProductOne: raw("home.rails.vendors.productCountOne"),
-    vendorProductOther: raw("home.rails.vendors.productCountOther"),
+    vendorProductOne: productCount.one,
+    vendorProductOther: productCount.other,
     vendorPreferred: t("home.rails.vendors.preferred"),
     vendorVerified: t("home.rails.vendors.verified"),
     sectionTitles,

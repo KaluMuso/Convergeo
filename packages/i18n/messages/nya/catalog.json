@@ -82,8 +82,6 @@
         "location": "Zambia",
         "noReviews": "Watsopano",
         "preferred": "Wosankhidwa",
-        "productCountOne": "{count} product",
-        "productCountOther": "{count} products",
         "rating": "{rating} ({count})",
         "reviews": "Ma-reviews",
         "verified": "Yatsimikizidwa",

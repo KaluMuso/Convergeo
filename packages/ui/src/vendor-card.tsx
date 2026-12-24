@@ -109,7 +109,6 @@ export function VendorCard({
   }
 
   if (compact) {
-    const metaLine = [locationLabel, productCountLabel].filter(Boolean).join(" · ");
     const showTrust = Boolean(trust && trustLabel && trust !== "self_listed");
     return (
       <Component
@@ -158,9 +157,11 @@ export function VendorCard({
           <div
             style={{
               display: "flex",
+              flexWrap: "wrap",
               alignItems: "center",
               justifyContent: "center",
-              gap: "var(--sp-2)",
+              columnGap: "var(--sp-2)",
+              rowGap: "var(--sp-1)",
               maxWidth: "100%",
               minWidth: 0,
             }}
@@ -174,6 +175,7 @@ export function VendorCard({
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
                 minWidth: 0,
+                maxWidth: "100%",
               }}
             >
               {name}
@@ -217,14 +219,33 @@ export function VendorCard({
             style={{
               margin: 0,
               maxWidth: "100%",
+              display: "flex",
+              alignItems: "baseline",
+              justifyContent: "center",
+              gap: "var(--sp-1)",
               fontSize: "var(--fs-sm)",
               color: "var(--text-2)",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
+              minWidth: 0,
             }}
           >
-            {metaLine}
+            {locationLabel ? (
+              <span
+                style={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  minWidth: 0,
+                }}
+              >
+                {locationLabel}
+              </span>
+            ) : null}
+            {locationLabel && productCountLabel ? <span aria-hidden="true">·</span> : null}
+            {productCountLabel ? (
+              <span data-testid="vendor-card-count" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+                {productCountLabel}
+              </span>
+            ) : null}
           </p>
           {onCtaClick ? (
             <button
