@@ -2,11 +2,11 @@
 // Dry runs of the Code nodes in the ops alert workflows (uptime, metrics, money, P2 digest, Lighthouse).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import vm from 'node:vm';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`./${f}`, import.meta.url), 'utf8'));
-const FILES = ['ops-uptime-checks.json', 'ops-metrics-ingest.json', 'ops-money-checks.json', 'ops-p2-digest.json', 'ops-lighthouse-weekly.json'];
+const FILES = ['ops-uptime-checks.json', 'ops-metrics-ingest.json', 'ops-money-checks.json', 'ops-p2-digest.json', 'ops-lighthouse-weekly.json', 'ops-failure-alert.json'];
 
 // Run a Code node. byNode: node name -> json (for $('name').first()); input: $input.first().json; sd: static data object.
 function run(file, nodeName, { byNode = {}, input = {}, sd = {}, env = {}, now = Date.parse('2026-12-11T10:00:00Z') } = {}) {
@@ -254,4 +254,89 @@ test('lighthouse: only scores under 90 or unmeasurable pages produce a P2', () =
   assert.deepEqual(run('ops-lighthouse-weekly.json', 'Evaluate', { byNode: good }), []);
   const o = run('ops-lighthouse-weekly.json', 'Evaluate', { byNode: { ...good, 'Lighthouse Home': ok(0.89), 'Lighthouse Search': { error: {} } } });
   assert.match(o[0].summary, /\/en scored 89/); assert.match(o[0].summary, /Could not measure/);
+});
+
+// ---- alert router: no personal addresses in the repo, recipients come from one settings node ----
+test('no workflow file in infra/n8n carries a personal address or phone number', () => {
+  const dir = new URL('./', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+  assert.ok(files.length > 5);
+  for (const f of files) {
+    const raw = readFileSync(new URL(f, dir), 'utf8');
+    const addrs = raw.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
+    for (const a of addrs) assert.ok(/@(mail\.)?vergeo5\.com$/.test(a), `${f} has a personal address`);
+    assert.ok(!/\+?260\d{9}/.test(raw), `${f} has a phone number`);
+  }
+});
+
+test('alert router: recipients come from the Settings node, which fails loudly on the placeholder', () => {
+  const w = load('ops-alert-router.json');
+  assert.equal(w.active, false);
+  const S = 'Settings (alert addresses)';
+  for (const t of ['On Workflow Error', 'API Health Event Webhook']) {
+    assert.ok(w.connections[t].main[0].some((c) => c.node === S), t);
+    assert.ok(!w.connections[t].main[0].some((c) => c.node === 'Normalise and Redact'), t);
+  }
+  assert.ok(w.connections[S].main[0].some((c) => c.node === 'Normalise and Redact'));
+  for (const n of ['Email Both Operators', 'Escalate Email to Backup', 'Email Recovered Note']) {
+    const body = w.nodes.find((x) => x.name === n).parameters.jsonBody;
+    assert.ok(body.includes(`$('${S}').first().json.alert_to`), n);
+  }
+  assert.throws(() => run('ops-alert-router.json', S, { input: { x: 1 } }), /Settings \(alert addresses\)/);
+  // With a real address filled in, the trigger payload passes through with alert_to added.
+  const node = w.nodes.find((x) => x.name === S);
+  const code = node.parameters.jsCode.replace('REPLACE_WITH_ALERT_EMAIL', 'ops@vergeo5.com, two@vergeo5.com');
+  const ctx = { $input: { all: () => [{ json: { execution: { id: '1' } } }] }, Object, Error };
+  const out = new vm.Script(`(function(){${code}})()`).runInContext(vm.createContext(ctx));
+  const j = JSON.parse(JSON.stringify(out.map((i) => i.json)));
+  assert.deepEqual(j[0].alert_to, ['ops@vergeo5.com', 'two@vergeo5.com']);
+  assert.equal(j[0].execution.id, '1');
+});
+
+// ---- failure alert (error workflow) ----
+const FA = 'ops-failure-alert.json';
+const errIn = (name = 'Ops alert router (production)', node = 'Send Email', status = 'error') => ({ workflow: { name }, execution: { lastNodeExecuted: node, status, error: { message: 'secret token abc', stack: 'x' }, id: '1' } });
+test('failure alert: one email per 30 minutes per workflow and node, metadata only', () => {
+  const sd = {}; const t = (m, i) => run(FA, 'Evaluate', { input: i, sd, now: Date.parse('2026-12-24T10:00:00Z') + m * 60000 });
+  const a = t(0, errIn()); assert.equal(a.length, 1); assert.equal(a[0].workflow, 'Ops alert router (production)');
+  assert.ok(!JSON.stringify(a).includes('secret'));
+  assert.deepEqual(t(5, errIn()), []);
+  assert.equal(t(5, errIn('Ops alert router (production)', 'Other node')).length, 1);
+  assert.equal(t(31, errIn()).length, 1);
+});
+test('failure alert: odd characters are stripped and a refused email is retried on the next failure', () => {
+  const sd = {}; const a = run(FA, 'Evaluate', { input: errIn('Router <script>\nSecret=abc123'), sd });
+  assert.ok(!/[<>\n=]/.test(a[0].workflow));
+  const node = load(FA).nodes.find((n) => n.name === 'Confirm email sent');
+  const ctx = { $: () => ({ all: () => a.map((json) => ({ json })) }), $input: { all: () => [{ json: { error: {} } }] }, $getWorkflowStaticData: () => sd };
+  new vm.Script(`(function(){${node.parameters.jsCode}})()`).runInContext(vm.createContext(ctx));
+  assert.equal(run(FA, 'Evaluate', { input: errIn('Router <script>\nSecret=abc123'), sd }).length, 1);
+});
+test('failure alert: reads no $env, settings node holds a placeholder that fails loudly, wired first', () => {
+  const w = load(FA); assert.ok(!/\$env/.test(JSON.stringify(w)));
+  const node = w.nodes.find((n) => n.name === 'Settings (alert address)');
+  assert.equal(node.onError, undefined);
+  const runIt = (code) => new vm.Script(`(function(){${code}})()`).runInContext(vm.createContext({ Error, Object, $input: { first: () => ({ json: errIn() }) } }));
+  assert.throws(() => runIt(node.parameters.jsCode), /Settings \(alert address\)/);
+  assert.throws(() => runIt(node.parameters.jsCode.replace('REPLACE_WITH_ALERT_EMAIL', 'nope')));
+  const ok = JSON.parse(JSON.stringify(runIt(node.parameters.jsCode.replace('REPLACE_WITH_ALERT_EMAIL', 'a@example.com'))));
+  assert.deepEqual(ok[0].json.alert_to, ['a@example.com']); assert.equal(ok[0].json.workflow.name, 'Ops alert router (production)');
+  assert.deepEqual(w.connections['Workflow Error Trigger'].main[0].map((c) => c.node), ['Settings (alert address)']);
+  assert.deepEqual(w.connections['Settings (alert address)'].main[0].map((c) => c.node), ['Evaluate']);
+  const email = w.nodes.find((n) => n.name === 'Email Both Operators');
+  assert.match(email.parameters.jsonBody, /to: \$json\.alert_to/); assert.equal(email.retryOnFail, undefined);
+});
+test('failure alert: an accepted email keeps the dedupe key; wiring and recipient survive', () => {
+  const w = load(FA); const sd = {};
+  const a = run(FA, 'Evaluate', { input: { ...errIn(), alert_to: ['a@example.com'], env_label: 'production' }, sd });
+  assert.deepEqual(a[0].alert_to, ['a@example.com']);
+  const node = w.nodes.find((n) => n.name === 'Confirm email sent');
+  const ctx = { $: () => ({ all: () => a.map((json) => ({ json })) }), $input: { all: () => [{ json: { id: 're_1' } }] }, $getWorkflowStaticData: () => sd };
+  assert.deepEqual(JSON.parse(JSON.stringify(new vm.Script(`(function(){${node.parameters.jsCode}})()`).runInContext(vm.createContext(ctx)))), []);
+  assert.deepEqual(run(FA, 'Evaluate', { input: errIn(), sd }), []);
+  assert.deepEqual(w.connections.Evaluate.main[0].map((c) => c.node), ['Email Both Operators']);
+  assert.deepEqual(w.connections['Email Both Operators'].main[0].map((c) => c.node), ['Confirm email sent']);
+  const email = w.nodes.find((n) => n.name === 'Email Both Operators');
+  assert.ok(email.onError === 'continueRegularOutput');
+  assert.ok(!/error\.message|execution\.error|\$json\.error/.test(email.parameters.jsonBody));
 });

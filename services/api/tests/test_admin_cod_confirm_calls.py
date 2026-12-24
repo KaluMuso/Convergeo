@@ -91,9 +91,7 @@ def _as_restricted(monkeypatch: pytest.MonkeyPatch, permissions: frozenset[str])
     _mock_verify(monkeypatch, READER_ID)
     _mock_roles(monkeypatch, {READER_ID: frozenset({"rbac_cod_calls"})})
     monkeypatch.setattr("app.core.auth.load_admin_permissions", lambda _u, _s: permissions)
-    monkeypatch.setattr(
-        "app.routers.admin_orders.load_admin_permissions", lambda _u, _s: permissions
-    )
+    monkeypatch.setattr("app.core.admin_pii.load_admin_permissions", lambda _u, _s: permissions)
 
 
 def test_board_lists_only_unconfirmed_open_cash_delivery_orders(

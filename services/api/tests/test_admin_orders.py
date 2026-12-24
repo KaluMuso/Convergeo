@@ -857,3 +857,120 @@ def test_escrow_amount_has_a_sanity_ceiling(
     _flag_on_setup(fake_client, monkeypatch)
     response = _post_release(admin_orders_client, 1_000_000_001)
     assert response.status_code == 422
+
+
+# ---- Customer phone numbers: full only for admins who contact the customer -------------------
+
+
+def _grant(monkeypatch: pytest.MonkeyPatch, permissions: frozenset[str]) -> None:
+    monkeypatch.setattr("app.core.admin_pii.load_admin_permissions", lambda _u, _c: permissions)
+
+
+@pytest.mark.parametrize("permission", ["finance.operate", "logistics.manage"])
+def test_search_and_detail_show_full_phone_to_contacting_admins(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    permission: str,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _grant(monkeypatch, frozenset({permission}))
+    _seed_search_fixtures(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    found = admin_orders_client.get("/admin/orders/search?phone=971234567", headers=headers)
+    assert [row["customer_phone"] for row in found.json()] == ["+260971234567"] * 2
+    detail = admin_orders_client.get(f"/admin/orders/{ORDER_ID}", headers=headers)
+    assert detail.json()["customer_phone"] == "+260971234567"
+
+
+def test_search_and_detail_mask_phone_for_other_admins(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _grant(monkeypatch, frozenset({"finance.read", "support.manage"}))
+    _seed_search_fixtures(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    # A full number still finds the orders, but the answer carries only the last four digits.
+    by_phone = admin_orders_client.get(
+        "/admin/orders/search?phone=%2B260971234567", headers=headers
+    )
+    by_q = admin_orders_client.get("/admin/orders/search?q=971234567", headers=headers)
+    recent = admin_orders_client.get("/admin/orders/search", headers=headers)
+    for response in (by_phone, by_q, recent):
+        assert response.status_code == 200
+        assert len(response.json()) == 2
+        assert [row["customer_phone"] for row in response.json()] == ["••••4567"] * 2
+        assert "971234567" not in response.text
+    detail = admin_orders_client.get(f"/admin/orders/{ORDER_ID}", headers=headers)
+    assert detail.status_code == 200
+    assert detail.json()["customer_phone"] == "••••4567"
+    assert "971234567" not in detail.text
+
+
+def test_masked_admin_finds_orders_only_by_complete_number_or_last_four(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _grant(monkeypatch, frozenset({"finance.read"}))
+    _seed_search_fixtures(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    def count(query: str) -> int:
+        response = admin_orders_client.get(f"/admin/orders/search?{query}", headers=headers)
+        assert response.status_code == 200
+        return len(response.json())
+
+    for found in ("phone=0971234567", "phone=260971234567", "q=%2B260971234567", "q=4567"):
+        assert count(found) == 2, found
+    # Partial numbers cannot be used to rebuild the hidden digits.
+    for partial in ("phone=9712345", "q=04567", "q=14567", "q=971234"):
+        assert count(partial) == 0, partial
+    # A contacting admin keeps partial search.
+    _grant(monkeypatch, frozenset({"logistics.manage"}))
+    assert count("phone=9712345") == 2
+
+
+def test_text_search_with_digits_does_not_hit_customer_phones(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _grant(monkeypatch, frozenset({"finance.operate"}))
+    _seed_search_fixtures(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+    for text in ("Shop 71", "a1b2c3d4"):
+        response = admin_orders_client.get(f"/admin/orders/search?q={text}", headers=headers)
+        assert response.status_code == 200
+        assert response.json() == [], text
+
+
+def test_masked_admin_partial_phone_with_status_returns_nothing(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _grant(monkeypatch, frozenset({"finance.read"}))
+    _seed_search_fixtures(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    def count(query: str) -> int:
+        response = admin_orders_client.get(f"/admin/orders/search?{query}", headers=headers)
+        assert response.status_code == 200, response.text
+        return len(response.json())
+
+    assert count("phone=9712345&status=placed") == 0
+    assert count("phone=4567") == 2  # last four from the phone box
+    assert count("phone=0971234567&status=placed") == 1

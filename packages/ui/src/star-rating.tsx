@@ -194,11 +194,20 @@ export function StarRating(props: StarRatingProps) {
     <div
       className={className}
       data-testid="star-rating-display"
-      style={{ display: "inline-flex", alignItems: "center", gap: "var(--sp-2)" }}
+      style={{
+        display: "inline-flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        columnGap: "var(--sp-2)",
+        maxWidth: "100%",
+      }}
     >
       <StarRow value={value} />
+      {/* On narrow cards the count drops under the stars instead of being clipped at the card edge. */}
       {reviewCountLabel ? (
-        <span style={{ fontSize: "var(--fs-sm)", color: "var(--text-2)" }}>{reviewCountLabel}</span>
+        <span style={{ fontSize: "var(--fs-sm)", color: "var(--text-2)", whiteSpace: "nowrap" }}>
+          {reviewCountLabel}
+        </span>
       ) : null}
     </div>
   );
