@@ -53,6 +53,10 @@ class _FakeQuery:
         self._recorder["insert"].append((self._table, payload))
         return self
 
+    def update(self, payload: dict[str, Any]) -> _FakeQuery:
+        self._recorder.setdefault("update", []).append((self._table, payload))
+        return self
+
     def select(self, *_args: Any, **_kwargs: Any) -> _FakeQuery:
         return self
 
@@ -199,6 +203,16 @@ def test_apply_drives_the_real_order_service_not_a_hand_written_insert(
     assert captured_create["address_id"] == txn.COD_ADDRESS_ID
     assert outcome["state"] == "cod_placed"
     assert outcome["orders"][0]["cod"] is True
+
+
+def test_phone_confirmation_is_recorded_for_each_seeded_order() -> None:
+    client = _FakeClient()
+    txn.confirm_cod_fixture_phone(client, ["order-1", "order-2"])
+
+    updates = client.calls["update"]
+    assert [table for table, _ in updates] == ["orders", "orders"]
+    assert all(payload["cod_phone_confirmed_at"] for _, payload in updates)
+    assert ("orders", "id", "order-2") in client.calls["filters"]
 
 
 def test_apply_creates_a_delivery_order_so_ship_is_reachable(

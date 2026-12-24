@@ -12,6 +12,7 @@ ledger inserts.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any, Final, Literal
 from uuid import uuid4
@@ -253,6 +254,18 @@ def cod_placed_fixture() -> CodPlacedFixture:
         address_id=COD_ADDRESS_ID,
         idempotency_key=COD_IDEMPOTENCY_KEY,
     )
+
+
+def confirm_cod_fixture_phone(client: Any, order_ids: list[str]) -> None:
+    """Record the phone confirmation a cash order needs before it can be sent.
+
+    Separate from ``apply_cod_placed`` (which only places the order): the vendor
+    ship journey needs it, a refusal test must be able to leave it out.
+    """
+    for order_id in order_ids:
+        client.table("orders").update({"cod_phone_confirmed_at": datetime.now(UTC).isoformat()}).eq(
+            "id", order_id
+        ).execute()
 
 
 def apply_cod_placed(
