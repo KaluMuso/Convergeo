@@ -781,7 +781,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
     // Shop layout already provides the page <main> landmark — avoid nesting.
     <div
       id="pdp-top"
-      className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 motion-rise md:py-4"
+      className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 pb-28 motion-rise md:py-4 lg:pb-4"
     >
       <Suspense fallback={null}>
         <PdpProductJsonLd product={product} locale={locale} productId={product.id} />
