@@ -147,7 +147,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
                 "<p>Your order is confirmed.</p>"
                 "<p><strong>Order:</strong> {order_id}</p>"
                 "<p><strong>Total:</strong> K{amount}</p>"
-                "<p>Your money is held safely by Convergeo until delivery.</p>"
+                "{payment_line}"
             ),
         },
     },
@@ -830,6 +830,20 @@ def _effective_template(template: str, payload: dict[str, Any]) -> str:
     return template
 
 
+def _confirmed_payment_line(payload: dict[str, Any]) -> str:
+    """Payment sentence for order_confirmed: money-held claim only for prepaid orders (#1956).
+
+    ``cod`` True means pay on delivery (cash, or Mobile Money at the door): nothing is held.
+    Missing or unreadable means we do not know, so no claim is made.
+    """
+    cod = payload.get("cod")
+    if cod is False:
+        return "<p>Your money is held safely by Convergeo until delivery.</p>"
+    if cod is True:
+        return "<p>You pay when your order arrives. Convergeo is not holding any money.</p>"
+    return ""
+
+
 def render_email_html(
     template: str | None,
     *,
@@ -884,6 +898,7 @@ def render_email_html(
             str(payload.get("destination_label") or "Mobile Money number")
         ),
         "payout_fee_line": _payout_fee_line(payload),
+        "payment_line": _confirmed_payment_line(payload),
         "sent_amount": html.escape(_payout_sent_amount(payload)),
         "failure_hint": html.escape(
             str(payload.get("failure_hint") or "Please check your payout number in the vendor app.")
