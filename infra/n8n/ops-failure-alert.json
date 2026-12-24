@@ -7,14 +7,11 @@
       "name": "Read me",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [
-        0,
-        -220
-      ],
+      "position": [0, -220],
       "parameters": {
         "height": 220,
         "width": 560,
-        "content": "Error workflow for the Ops alert router and other ops workflows: set it in each workflow's Settings, Error workflow. It emails King directly through Resend, so it does not depend on the router it watches. Metadata only (workflow name, last node, status): no payloads, tokens or customer data. The same failure is emailed once per 30 minutes. OPS_ENV_LABEL (production or staging) shows in the subject. Ships INACTIVE; import it, bind the Resend credential, then link it (docs/ops/ops-alerts.md). Limit: it only fires when a linked workflow execution errors; a workflow that is switched off, or n8n itself being down, needs the uptime check and an outside monitor."
+        "content": "Error workflow for the Ops alert router and other ops workflows: set it in each workflow's Settings, Error workflow. It emails King directly through Resend, so it does not depend on the router it watches. Metadata only (workflow name, last node, status): no payloads, tokens or customer data. The same failure is emailed once per 30 minutes. The node 'Settings (alert address)' holds the alert address and the label (production or staging); no environment variables are used. Ships INACTIVE; import it, bind the Resend credential, then link it (docs/ops/ops-alerts.md). Limit: it only fires when a linked workflow execution errors; a workflow that is switched off, or n8n itself being down, needs the uptime check and an outside monitor."
       }
     },
     {
@@ -22,25 +19,31 @@
       "name": "Workflow Error Trigger",
       "type": "n8n-nodes-base.errorTrigger",
       "typeVersion": 1,
-      "position": [
-        0,
-        0
-      ],
+      "position": [0, 0],
       "parameters": {}
+    },
+    {
+      "id": "settings",
+      "name": "Settings (alert address)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [110, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// SETTINGS: King types the alert address(es) below when importing (comma separated), and the label (production or staging).\n// The repo file keeps a placeholder on purpose. While it is still there this node fails every run, loudly.\nconst ALERT_TO = 'REPLACE_WITH_ALERT_EMAIL';\nconst ENV_LABEL = 'production';\nconst list = ALERT_TO.split(',').map(function (x) { return x.trim(); }).filter(Boolean);\nif (!list.length || list.some(function (x) { return x.indexOf('REPLACE_WITH') >= 0 || x.indexOf('@') < 1; })) {\n  throw new Error('Failure alert: open the node \"Settings (alert address)\" and replace REPLACE_WITH_ALERT_EMAIL with the real address.');\n}\nreturn [{ json: Object.assign({}, ($input.first() && $input.first().json) || {}, { alert_to: list, env_label: ENV_LABEL }) }];\n"
+      }
     },
     {
       "id": "evaluate",
       "name": "Evaluate",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        220,
-        0
-      ],
+      "position": [330, 0],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// Metadata only. Never forward execution data, payment refs, tokens or phone numbers.\nconst src = ($input.first() && $input.first().json) || {};\nconst exec = src.execution || {};\nconst wf = src.workflow || {};\nconst clean = function (v, n) { return String(v == null ? '' : v).replace(/[^A-Za-z0-9 _.:()\\/-]/g, '?').slice(0, n); };\nconst name = clean(wf.name || 'unknown workflow', 80);\nconst node = clean(exec.lastNodeExecuted || 'n/a', 60);\nconst status = clean(exec.status || 'error', 30);\nconst now = Date.now();\nconst WINDOW_MS = 30 * 60 * 1000;\nconst sd = $getWorkflowStaticData('global');\nconst sent = (sd.sent && typeof sd.sent === 'object') ? sd.sent : {};\nfor (const k of Object.keys(sent)) { if (now - Number(sent[k] || 0) > WINDOW_MS) delete sent[k]; }\nconst key = name + '|' + node;\nsd.sent = sent;\nif (sent[key]) return [];\nsent[key] = now;\nreturn [{ json: { key: key, severity: 'P1', category: 'workflow_failure', workflow: name, node: node, status: status, at: new Date(now).toISOString() } }];\n"
+        "jsCode": "// Metadata only. Never forward execution data, payment refs, tokens or phone numbers.\nconst src = ($input.first() && $input.first().json) || {};\nconst exec = src.execution || {};\nconst wf = src.workflow || {};\nconst clean = function (v, n) { return String(v == null ? '' : v).replace(/[^A-Za-z0-9 _.:()\\/-]/g, '?').slice(0, n); };\nconst name = clean(wf.name || 'unknown workflow', 80);\nconst node = clean(exec.lastNodeExecuted || 'n/a', 60);\nconst status = clean(exec.status || 'error', 30);\nconst now = Date.now();\nconst WINDOW_MS = 30 * 60 * 1000;\nconst sd = $getWorkflowStaticData('global');\nconst sent = (sd.sent && typeof sd.sent === 'object') ? sd.sent : {};\nfor (const k of Object.keys(sent)) { if (now - Number(sent[k] || 0) > WINDOW_MS) delete sent[k]; }\nconst key = name + '|' + node;\nsd.sent = sent;\nif (sent[key]) return [];\nsent[key] = now;\nreturn [{ json: { alert_to: src.alert_to, env_label: src.env_label, key: key, severity: 'P1', category: 'workflow_failure', workflow: name, node: node, status: status, at: new Date(now).toISOString() } }];\n"
       }
     },
     {
@@ -51,7 +54,7 @@
         "url": "https://api.resend.com/emails",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ from: 'Convergeo Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: (function(){ const t = String($env.OPS_ALERT_EMAIL_TO || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); if (!t.length) { throw new Error('OPS_ALERT_EMAIL_TO is not set'); } return t; })(), subject: '[Convergeo Alert ' + $json.severity + '] ' + String($env.OPS_ENV_LABEL || 'production') + ' workflow failed - ' + $json.workflow, text: 'Workflow failed: ' + $json.workflow + '\\nLast node: ' + $json.node + '\\nStatus: ' + $json.status + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nMetadata only, no customer data. The same failure is emailed once per 30 minutes. Runbook: docs/ops/ops-alerts.md' }) }}",
+        "jsonBody": "={{ JSON.stringify({ from: 'Convergeo Alerts <alerts@mail.vergeo5.com>', reply_to: 'support@vergeo5.com', to: $json.alert_to, subject: '[Convergeo Alert ' + $json.severity + '] ' + $json.env_label + ' workflow failed - ' + $json.workflow, text: 'Workflow failed: ' + $json.workflow + '\\nLast node: ' + $json.node + '\\nStatus: ' + $json.status + '\\nDetected: ' + $json.at + ' (UTC)\\nAdmin: https://admin.vergeo5.com/en/health\\n\\nMetadata only, no customer data. The same failure is emailed once per 30 minutes. Runbook: docs/ops/ops-alerts.md' }) }}",
         "options": {
           "timeout": 20000
         }
@@ -60,10 +63,7 @@
       "name": "Email Both Operators",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.4,
-      "position": [
-        440,
-        0
-      ],
+      "position": [550, 0],
       "credentials": {
         "httpHeaderAuth": {
           "id": "REPLACE_WITH_CREDENTIAL_ID",
@@ -77,10 +77,7 @@
       "name": "Confirm email sent",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        660,
-        0
-      ],
+      "position": [770, 0],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
@@ -90,6 +87,17 @@
   ],
   "connections": {
     "Workflow Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Settings (alert address)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings (alert address)": {
       "main": [
         [
           {
@@ -129,7 +137,7 @@
     "saveDataErrorExecution": "all",
     "saveDataSuccessExecution": "all"
   },
-  "versionId": "ops-failure-alert-1",
+  "versionId": "ops-failure-alert-2",
   "meta": {
     "templateCredsSetupCompleted": false
   },

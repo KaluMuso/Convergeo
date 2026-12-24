@@ -189,3 +189,17 @@ test('failure alert: odd characters are stripped and a refused email is retried 
   new vm.Script(`(function(){${node.parameters.jsCode}})()`).runInContext(vm.createContext(ctx));
   assert.equal(run(FA, 'Evaluate', { input: errIn('Router <script>\nSecret=abc123'), sd }).length, 1);
 });
+test('failure alert: reads no $env, settings node holds a placeholder that fails loudly, wired first', () => {
+  const w = load(FA); assert.ok(!/\$env/.test(JSON.stringify(w)));
+  const node = w.nodes.find((n) => n.name === 'Settings (alert address)');
+  assert.equal(node.onError, undefined);
+  const runIt = (code) => new vm.Script(`(function(){${code}})()`).runInContext(vm.createContext({ Error, Object, $input: { first: () => ({ json: errIn() }) } }));
+  assert.throws(() => runIt(node.parameters.jsCode), /Settings \(alert address\)/);
+  assert.throws(() => runIt(node.parameters.jsCode.replace('REPLACE_WITH_ALERT_EMAIL', 'nope')));
+  const ok = JSON.parse(JSON.stringify(runIt(node.parameters.jsCode.replace('REPLACE_WITH_ALERT_EMAIL', 'a@example.com'))));
+  assert.deepEqual(ok[0].json.alert_to, ['a@example.com']); assert.equal(ok[0].json.workflow.name, 'Ops alert router (production)');
+  assert.deepEqual(w.connections['Workflow Error Trigger'].main[0].map((c) => c.node), ['Settings (alert address)']);
+  assert.deepEqual(w.connections['Settings (alert address)'].main[0].map((c) => c.node), ['Evaluate']);
+  const email = w.nodes.find((n) => n.name === 'Email Both Operators');
+  assert.match(email.parameters.jsonBody, /to: \$json\.alert_to/); assert.equal(email.retryOnFail, undefined);
+});
