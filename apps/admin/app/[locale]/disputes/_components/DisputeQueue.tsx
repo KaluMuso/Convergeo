@@ -32,6 +32,16 @@ function apiSort(state: AdminListUrlState): QueueSort {
   return state.sort === "value" ? "value" : "age";
 }
 
+/**
+ * The search runs on the server: the phone shown in the table may be masked, so matching a
+ * full number in the browser would miss rows.
+ */
+export function disputeQueuePath(state: AdminListUrlState): string {
+  const search = state.q.trim();
+  const query = search ? `&q=${encodeURIComponent(search)}` : "";
+  return `/admin/disputes?sort=${apiSort(state)}${query}`;
+}
+
 export function DisputeQueue({ locale }: DisputeQueueProps) {
   const t = useTranslations("admin.disputes.queue");
   const tKit = useTranslations("admin.listKit.toolbar");
@@ -45,28 +55,25 @@ export function DisputeQueue({ locale }: DisputeQueueProps) {
   const [error, setError] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const initialised = useRef(false);
+  const latestLoad = useRef(0);
 
   const load = useCallback(
     async (listState: AdminListUrlState) => {
+      const loadId = ++latestLoad.current;
       setLoading(true);
       setError(null);
       setPermissionDenied(false);
       try {
-        const sort = apiSort(listState);
-        // The search runs on the server: the phone shown here may be masked, so matching a
-        // full number in the browser would miss rows.
-        const search = listState.q.trim();
-        const query = search ? `&q=${encodeURIComponent(search)}` : "";
-        const data = await disputesApi.request<DisputeQueueItem[]>(
-          `/admin/disputes?sort=${sort}${query}`,
-        );
+        const data = await disputesApi.request<DisputeQueueItem[]>(disputeQueuePath(listState));
+        if (loadId !== latestLoad.current) return; // a newer search is already running
         setItems(data);
       } catch (err) {
+        if (loadId !== latestLoad.current) return;
         const failure = resolveQueueLoadFailure(err);
         setPermissionDenied(failure.permissionDenied);
         setError(t(failure.messageKey));
       } finally {
-        setLoading(false);
+        if (loadId === latestLoad.current) setLoading(false);
       }
     },
     [t],

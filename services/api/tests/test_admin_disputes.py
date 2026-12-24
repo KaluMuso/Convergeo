@@ -755,3 +755,20 @@ def test_dispute_queue_search_by_phone_is_server_side_and_rule_bound(
         "app.core.admin_pii.load_admin_permissions", lambda _u, _c: frozenset({"finance.operate"})
     )
     assert found("971234", masked=False) == 2
+
+
+def test_dispute_queue_text_search_never_matches_phone_digits(
+    admin_disputes_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _seed_queue(fake_client)
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    monkeypatch.setattr(
+        "app.core.admin_pii.load_admin_permissions", lambda _u, _c: frozenset({"finance.operate"})
+    )
+    for text in ("Acme 7", "a1b2c3d4", "x9"):
+        response = admin_disputes_client.get(f"/admin/disputes?q={text}", headers=_auth_headers())
+        assert response.status_code == 200
+        assert response.json() == [], text

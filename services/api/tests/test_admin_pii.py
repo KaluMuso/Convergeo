@@ -47,3 +47,17 @@ def test_phone_matches_follows_the_same_rule() -> None:
 def test_mask_keeps_last_four() -> None:
     assert mask_phone_last4("+260971234567") == "••••4567"
     assert mask_phone_last4("123") == "••••"
+
+
+@pytest.mark.parametrize("full", [True, False])
+@pytest.mark.parametrize(
+    "text", ["Shop 24", "Chanda 2", "a1bcdefa", "a1b2c3d4", "31313131-x", "97%"]
+)
+def test_text_that_is_not_a_phone_never_searches_the_phone_field(text: str, full: bool) -> None:
+    assert phone_ilike_pattern(text, full=full) is None
+    assert not phone_matches("+260971234567", text, full=full)
+
+
+def test_phone_looking_text_with_separators_still_searches() -> None:
+    assert phone_ilike_pattern("(097) 123-4567", full=True) == "%0971234567%"
+    assert phone_ilike_pattern("+260 97 123 4567", full=False) == "%260971234567"

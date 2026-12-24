@@ -937,3 +937,19 @@ def test_masked_admin_finds_orders_only_by_complete_number_or_last_four(
     # A contacting admin keeps partial search.
     _grant(monkeypatch, frozenset({"logistics.manage"}))
     assert count("phone=9712345") == 2
+
+
+def test_text_search_with_digits_does_not_hit_customer_phones(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _grant(monkeypatch, frozenset({"finance.operate"}))
+    _seed_search_fixtures(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+    for text in ("Shop 71", "a1b2c3d4"):
+        response = admin_orders_client.get(f"/admin/orders/search?q={text}", headers=headers)
+        assert response.status_code == 200
+        assert response.json() == [], text

@@ -8,9 +8,12 @@ the search runs on the server against the stored number and only the answer is m
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.core.auth import CurrentUser, load_admin_permissions
+
+_PHONE_TEXT_RE = re.compile(r"[0-9+\-() ]+")
 
 #: Same set that may press "Confirmed by phone" on a cash order.
 CONTACT_PHONE_PERMISSIONS = frozenset({"logistics.manage", "finance.operate"})
@@ -60,7 +63,9 @@ def phone_ilike_pattern(raw: str, *, full: bool) -> str | None:
     """
     cleaned = raw.strip()
     digits = _digits(cleaned)
-    if not digits:
+    # Only text that looks like a phone number searches the phone field: "Shop 24" or an
+    # order id must not match customers whose number happens to contain those digits.
+    if not digits or not _PHONE_TEXT_RE.fullmatch(cleaned):
         return None
     if full:
         return f"%{digits}%"
