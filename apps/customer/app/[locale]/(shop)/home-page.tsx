@@ -53,7 +53,7 @@ import { HomeWholesaleRail } from "./_components/home-wholesale-rail";
 import { loadHomeMerchData, pickSlot, type HomeSectionKey } from "./_components/merch-data";
 import { MerchPreviewBanner } from "./_components/merch-preview-banner";
 import { buildOfferBadgeLabels } from "./_components/offers/offer-badge";
-import { catalogDeliveryLabels, catalogMadeToOrderLabels } from "./_components/plp/delivery-labels";
+import { catalogMadeToOrderLabels } from "./_components/plp/delivery-labels";
 
 import type { Metadata } from "next";
 
@@ -257,7 +257,6 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
     conditionNew: t("plp.card.conditionNew"),
     conditionRefurbished: t("plp.card.conditionRefurbished"),
     conditionUsed: t("plp.card.conditionUsed"),
-    delivery: catalogDeliveryLabels((key) => String(tRaw.raw(key))),
     madeToOrder: catalogMadeToOrderLabels((key) => String(tRaw.raw(key))),
     logistics: {
       nearest: raw("plp.card.pill.nearest"),

@@ -48,10 +48,7 @@ import {
 } from "../../_components/directory/vendor-ladder-labels";
 import { VendorCoverImage } from "../../_components/directory/vendor-media";
 import { buildOfferBadgeLabels, type OfferBadge } from "../../_components/offers/offer-badge";
-import {
-  catalogDeliveryLabels,
-  catalogMadeToOrderLabels,
-} from "../../_components/plp/delivery-labels";
+import { catalogMadeToOrderLabels } from "../../_components/plp/delivery-labels";
 import { catalogLogisticsLabels } from "../../_components/plp/logistics-pills";
 
 import type { DaySchedule } from "../../_components/directory/business-home/open-status";
@@ -515,7 +512,6 @@ export default async function VendorProfilePage({ params }: PageProps) {
             conditionRefurbished: t("listings.conditionRefurbished"),
             conditionUsed: tCatalog("plp.card.conditionUsed"),
             logistics: catalogLogisticsLabels(tCatalog),
-            delivery: catalogDeliveryLabels((key) => tCatalog.raw(key)),
             madeToOrder: catalogMadeToOrderLabels((key) => tCatalog.raw(key)),
             offerBadge: buildOfferBadgeLabels((key) => tCatalog.raw(key)),
           }}
