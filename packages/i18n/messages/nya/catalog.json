@@ -55,6 +55,21 @@
         "essentials": {
           "title": "Kitchen ndi zofunikira pa nyumba",
           "subtitle": "Sungani cookware, appliances, ndi zinthu za pa nyumba."
+        },
+        "office": {
+          "title": "⚠ Office and stationery for work and school",
+          "subtitle": "⚠ Paper, pens, notebooks, and supplies from Zambian shops.",
+          "cta": "⚠ Shop office and stationery"
+        },
+        "protection": {
+          "title": "⚠ Your payment is protected",
+          "subtitle": "⚠ Convergeo holds your payment through our licensed payment provider, Lenco, and does not pay the shop until your order is delivered and you confirm it.",
+          "cta": "⚠ How it works"
+        },
+        "sell": {
+          "title": "⚠ Sell on Convergeo",
+          "subtitle": "⚠ Open your shop, list your products, and reach buyers across Zambia.",
+          "cta": "⚠ Start selling"
         }
       }
     },
