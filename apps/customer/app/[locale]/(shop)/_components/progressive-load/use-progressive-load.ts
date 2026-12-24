@@ -131,6 +131,7 @@ export function useProgressiveLoad<T extends { id: string }>(
     ioArmedRef.current = true;
     autoLoadsRef.current = 0;
     placeSavedRef.current = false;
+    restoringRef.current = false;
     pendingScrollRef.current = null;
 
     // Back button: bring the loaded pages and the scroll position back.
@@ -206,7 +207,11 @@ export function useProgressiveLoad<T extends { id: string }>(
     if (!id) return;
     placeSavedRef.current = true;
     const snapshot = { resetKey: resetKeyRef.current, items: list, cursor: nextCursor };
-    void loadSaver().then((saver) => saver?.saveSnapshot(id, snapshot));
+    const y = window.scrollY;
+    void loadSaver().then((saver) => {
+      saver?.saveSnapshot(id, snapshot);
+      saver?.saveScroll(id, y);
+    });
   };
   const persistPlaceRef = useRef(persistPlace);
   persistPlaceRef.current = persistPlace;
