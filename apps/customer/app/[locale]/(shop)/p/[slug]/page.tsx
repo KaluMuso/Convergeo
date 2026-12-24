@@ -25,7 +25,7 @@ import {
   getSupportPhoneTelHref,
 } from "../../../(marketing)/contact/_components/config";
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
-import { readCashChoosable } from "../../../../../lib/cash-choosable";
+import { readCashOffer } from "../../../../../lib/cash-choosable";
 import { contactVendorCapabilityAvailable } from "../../../../../lib/enquiries-capability";
 import {
   PRODUCT_REVIEWS_LIST_CACHE_TAG,
@@ -605,21 +605,15 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   setRequestLocale(locale);
   const t = await getCatalogTranslator(locale);
   const tNav = await getNavTranslator(locale);
-  const [
-    result,
-    contactVendorEnabled,
-    storefrontConfig,
-    categoriesResult,
-    payAtDoor,
-    cashChoosable,
-  ] = await Promise.all([
-    fetchProduct(slug),
-    contactVendorCapabilityAvailable(),
-    fetchStorefrontConfig(),
-    fetchCategoriesResult(),
-    readPublicFeatureFlag("pay_at_door"),
-    readCashChoosable(),
-  ]);
+  const [result, contactVendorEnabled, storefrontConfig, categoriesResult, payAtDoor, cashOffer] =
+    await Promise.all([
+      fetchProduct(slug),
+      contactVendorCapabilityAvailable(),
+      fetchStorefrontConfig(),
+      fetchCategoriesResult(),
+      readPublicFeatureFlag("pay_at_door"),
+      readCashOffer(),
+    ]);
 
   if (result.kind === "redirect") {
     redirect(`/${locale}/p/${result.slug}`);
@@ -917,7 +911,8 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
           }}
           comparisonCodCapNgwee={comparisonCodCapNgwee}
           comparisonCodChipsEnabled={comparisonCodChipsEnabled}
-          showCashOnDelivery={cashChoosable}
+          showCashOnDelivery={cashOffer !== null}
+          cashLimitNgwee={cashOffer?.capNgwee ?? null}
           vendorLabels={{
             heading: t("pdp.vendor.heading"),
             preferredBadge: t("pdp.vendor.preferredBadge"),

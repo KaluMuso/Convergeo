@@ -114,7 +114,7 @@ describe("checkout start over the COD cap", () => {
     render(<CheckoutShell locale="en" labels={labelsFor(enMessages)} />);
 
     const notice = await screen.findByTestId("checkout-over-cod-cap");
-    expect(notice).toHaveTextContent(enMessages.checkout.overCodCap.replace("{cap}", "K500.00"));
+    expect(notice).toHaveTextContent(enMessages.checkout.overCodCap.replace("{cap}", "K500"));
     expect(notice).toHaveRole("status");
     expect(screen.getByRole("link", { name: enMessages.checkout.backToCart })).toHaveAttribute(
       "href",

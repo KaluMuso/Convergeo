@@ -15,7 +15,7 @@ import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { readCashChoosable } from "../../../../../lib/cash-choosable";
+import { readCashOffer } from "../../../../../lib/cash-choosable";
 import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
 import {
   formatListingQuantity,
@@ -183,10 +183,10 @@ export default async function StandaloneListingPage({ params }: PageProps) {
     getOptionalAccessToken(),
   ]);
   const soldByTemplate = t("pdp.standalone.soldBy", { vendor: "{vendor}" });
-  const [result, storefrontConfig, cashChoosable] = await Promise.all([
+  const [result, storefrontConfig, cashOffer] = await Promise.all([
     fetchStandaloneListing(id, accessToken),
     fetchStorefrontConfig(),
-    readCashChoosable(),
+    readCashOffer(),
   ]);
 
   if (result.kind === "not_found") {
@@ -296,7 +296,8 @@ export default async function StandaloneListingPage({ params }: PageProps) {
         }}
         buyBoxLabels={buyBoxLabels(t)}
         pickupLabels={pickupLabels(t)}
-        showCashOnDelivery={cashChoosable}
+        showCashOnDelivery={cashOffer !== null}
+        codCapNgwee={cashOffer?.capNgwee ?? null}
       />
 
       <section

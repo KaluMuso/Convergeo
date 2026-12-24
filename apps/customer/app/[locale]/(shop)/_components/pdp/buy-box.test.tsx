@@ -268,14 +268,14 @@ describe("BuyBox", () => {
     });
   });
 
-  it("hides cash on delivery until pay_at_door is on", () => {
+  it("hides the cash line until cash is on and the real limit is known", () => {
     const affordable = { ...inStockListing, priceNgwee: 20_000 };
     const { unmount } = render(
       <BuyBox listing={affordable} labels={labels} pickupLabels={pickupLabels} singleVendor />,
     );
     expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("cash up to");
     unmount();
-    render(
+    const { unmount: unmount2 } = render(
       <BuyBox
         listing={affordable}
         labels={labels}
@@ -284,8 +284,22 @@ describe("BuyBox", () => {
         showCashOnDelivery
       />,
     );
-    // The cap comes from the real setting (default K500), never a hard-coded figure.
-    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("or cash up to K500");
+    // Cash on but the limit is unknown: nothing invented, line stays hidden.
+    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("cash up to");
+    unmount2();
+    render(
+      <BuyBox
+        listing={affordable}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor
+        showCashOnDelivery
+        codCapNgwee={50_000}
+      />,
+    );
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent(
+      /^.*or cash up to K500(?!\.)/,
+    );
   });
 
   it("shows the configured cash limit and hides it above the limit", () => {
@@ -299,7 +313,7 @@ describe("BuyBox", () => {
         codCapNgwee={30_000}
       />,
     );
-    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("or cash up to K300");
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent(/or cash up to K300(?!\.)/);
     unmount();
     render(
       <BuyBox

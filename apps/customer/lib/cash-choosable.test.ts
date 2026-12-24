@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const readFlag = vi.fn<(flag: string) => Promise<boolean>>();
-vi.mock("./shops-pilot-display", () => ({ readPublicFeatureFlag: (f: string) => readFlag(f) }));
+const amounts = vi.fn<() => Promise<{ codCapNgwee: number | null; payoutThresholdNgwee: null }>>();
+vi.mock("./shops-pilot-display", () => ({
+  readPublicFeatureFlag: (f: string) => readFlag(f),
+  fetchPublicPilotAmounts: () => amounts(),
+}));
 
-import { isCashChoosable, readCashChoosable } from "./cash-choosable";
+import { isCashChoosable, readCashChoosable, readCashOffer } from "./cash-choosable";
 
 function setFlags(on: Record<string, boolean>) {
   readFlag.mockImplementation(async (flag) => on[flag] === true);
@@ -38,5 +42,40 @@ describe("readCashChoosable", () => {
     setFlags({});
     expect(await readCashChoosable()).toBe(false);
     expect(isCashChoosable({ codUnverifiedPhone: true, contactPhone: false })).toBe(false);
+  });
+});
+
+describe("readCashOffer", () => {
+  const pilot = {
+    cod_unverified_contact_phone: true,
+    checkout_unverified_contact_phone: true,
+  };
+  beforeEach(() => {
+    readFlag.mockReset();
+    amounts.mockReset();
+  });
+
+  it("returns the real limit when cash can be chosen", async () => {
+    setFlags(pilot);
+    amounts.mockResolvedValue({ codCapNgwee: 50_000, payoutThresholdNgwee: null });
+    expect(await readCashOffer()).toEqual({ capNgwee: 50_000 });
+  });
+
+  it("follows a changed limit", async () => {
+    setFlags(pilot);
+    amounts.mockResolvedValue({ codCapNgwee: 30_000, payoutThresholdNgwee: null });
+    expect(await readCashOffer()).toEqual({ capNgwee: 30_000 });
+  });
+
+  it("is null on today's live settings", async () => {
+    setFlags({ checkout_unverified_contact_phone: true });
+    amounts.mockResolvedValue({ codCapNgwee: 50_000, payoutThresholdNgwee: null });
+    expect(await readCashOffer()).toBeNull();
+  });
+
+  it("is null when the limit is unknown", async () => {
+    setFlags(pilot);
+    amounts.mockResolvedValue({ codCapNgwee: null, payoutThresholdNgwee: null });
+    expect(await readCashOffer()).toBeNull();
   });
 });

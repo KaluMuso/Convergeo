@@ -106,7 +106,8 @@ export type BuyBoxProps = {
   compareHref?: string | null;
   compareLabel?: string;
   deliveryFeeNgwee?: number | null;
-  codCapNgwee?: number;
+  /** Real cash limit (ngwee). Leave unset/null to hide the cash line. */
+  codCapNgwee?: number | null;
   /** Cash-on-delivery line. Off unless `pay_at_door` is on. */
   showCashOnDelivery?: boolean;
   wishlistSlot?: ReactNode;
@@ -208,7 +209,7 @@ export function BuyBox({
   variantSlot,
   compareAtNgwee,
   deliveryFeeNgwee,
-  codCapNgwee = 50_000,
+  codCapNgwee = null,
   showCashOnDelivery = false,
   locale = "en",
 }: BuyBoxProps) {
@@ -366,7 +367,10 @@ export function BuyBox({
   const deliveryLineNgwee = typeof deliveryFeeNgwee === "number" ? deliveryFeeNgwee : null;
   const totalPayNgwee = deliveryLineNgwee === null ? null : itemSubtotalNgwee + deliveryLineNgwee;
   const codEligible =
-    showCashOnDelivery && listing.inStock && (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
+    showCashOnDelivery &&
+    codCapNgwee !== null &&
+    listing.inStock &&
+    (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
 
   const hasSimilarItems = useHasSimilarItems();
   const stockPill = (

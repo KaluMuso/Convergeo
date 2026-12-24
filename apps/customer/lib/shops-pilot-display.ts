@@ -35,7 +35,7 @@ type PublicPilotAmountsPayload = {
 };
 
 /** Best-effort read from existing public config surfaces (no hard-coded K amounts). */
-async function fetchPublicPilotAmounts(): Promise<{
+export async function fetchPublicPilotAmounts(): Promise<{
   codCapNgwee: number | null;
   payoutThresholdNgwee: number | null;
 }> {

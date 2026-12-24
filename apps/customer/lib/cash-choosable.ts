@@ -1,4 +1,4 @@
-import { readPublicFeatureFlag } from "./shops-pilot-display";
+import { fetchPublicPilotAmounts, readPublicFeatureFlag } from "./shops-pilot-display";
 
 /** Same flag names the API reads in `cod_phone_ok` (checkout_payment.py). */
 export const COD_UNVERIFIED_PHONE_FLAG = "cod_unverified_contact_phone";
@@ -19,4 +19,14 @@ export async function readCashChoosable(): Promise<boolean> {
     readPublicFeatureFlag(UNVERIFIED_CONTACT_PHONE_FLAG),
   ]);
   return isCashChoosable({ codUnverifiedPhone, contactPhone });
+}
+
+/**
+ * What the storefront may say about cash: the real limit, and only when cash can be
+ * chosen at all. `null` hides every cash line (flags off, or the limit is unknown).
+ */
+export async function readCashOffer(): Promise<{ capNgwee: number } | null> {
+  const [choosable, amounts] = await Promise.all([readCashChoosable(), fetchPublicPilotAmounts()]);
+  const cap = amounts.codCapNgwee;
+  return choosable && cap !== null && cap > 0 ? { capNgwee: cap } : null;
 }
