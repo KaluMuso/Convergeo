@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, time
 
+import pytest
 from app.services.logistics import area_pricing as ap
 from app.services.logistics.zambia_holidays import is_public_holiday, public_holidays
 
@@ -46,7 +47,9 @@ def test_29_december_from_2026_and_18_october_working_day_from_2026() -> None:
         assert not is_public_holiday(day)
 
 
-def test_sunday_holiday_on_a_holiday_monday_takes_the_later_date(monkeypatch) -> None:
+def test_sunday_holiday_on_a_holiday_monday_takes_the_later_date(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     # Pretend a fixed holiday falls on Sunday 28 March 2027; Monday 29 March is Easter Monday.
     from app.services.logistics import zambia_holidays as zh
 
