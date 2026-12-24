@@ -18,6 +18,7 @@ from app.core.ratelimit import bump_rate_counter, raise_rate_limited
 from app.core.ratelimit_policies import ADMIN_WRITE
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.logging import error_fields
 from app.routers.admin_base import router as admin_router
 from app.routers.vendor_sourcing import (
     REQUEST_COLUMNS,
@@ -136,7 +137,7 @@ def _notify_vendor_of_quote(
             },
         )
     except Exception:  # noqa: BLE001 - never fail the audited quote on a notify error
-        logger.warning("import quote notification failed", exc_info=True)
+        logger.warning("import quote notification failed", extra=error_fields())
 
 
 def _load(client: Any, request_id: UUID) -> dict[str, Any]:

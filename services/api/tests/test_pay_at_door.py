@@ -321,10 +321,10 @@ INSERT INTO public.checkout_groups (
           {DELIVERY_FEE_NGWEE}, {TOTAL_NGWEE});
 INSERT INTO public.orders (
   id, checkout_group_id, vendor_id, customer_id, status, fulfilment, cod,
-  delivery_zone, address_id, delivery_fee_ngwee, commission_snapshot
+  delivery_zone, address_id, delivery_fee_ngwee, commission_snapshot, cod_phone_confirmed_at
 ) VALUES ('{order_id}', '{group_id}', '{SHOP_A}', '{customer_id}', 'processing',
           'delivery', true, 'lusaka_a', '{address_id}', {DELIVERY_FEE_NGWEE},
-          '{snapshot}'::jsonb);
+          '{snapshot}'::jsonb, now());
 INSERT INTO public.order_items (order_id, item_kind, qty, unit_price_ngwee, title_snapshot)
 VALUES ('{order_id}', 'product', 1, {SUBTOTAL_NGWEE}, 'Rice cooker');
 -- Zambia DPA (20261115140200): courier dispatch needs the customer's current consent.
@@ -483,8 +483,9 @@ class TestPayAtDoor:
         order_id, dispatch_id = _at_door(db)
         code = _code(db, dispatch_id)
 
+        # The buyer always sees their own code; ops still cannot verify it unpaid.
         view = dispatch_service.party_dispatch_view(order_id, include_handover_code=True)
-        assert view is not None and view["handover_code"] is None
+        assert view is not None and view["handover_code"] == code
         for path in ("code", "pod"):
             with pytest.raises(AppError) as exc:
                 if path == "code":
@@ -512,9 +513,10 @@ class TestPayAtDoor:
         assert lenco.initiated[-1].phone == CUSTOMER_PHONE
         assert lenco.initiated[-1].reference.startswith("ord-")
 
-        # The phone screen is not evidence: still withheld while pending.
+        # The phone screen is not evidence: the buyer sees the code, but ops
+        # still cannot verify it while the payment is pending (checked above).
         view = dispatch_service.party_dispatch_view(order_id, include_handover_code=True)
-        assert view is not None and view["handover_code"] is None
+        assert view is not None and view["handover_code"] == code
 
         reference = _attempts(dispatch_id)[-1].lenco_reference
         outcome = door.apply_webhook(
@@ -741,7 +743,7 @@ class TestDoorFailures:
         assert "door_payment_collected" not in {t for t, _a, _n in _postings(db, order_id)}
         assert set(totals) == {"platform_cash", "door_payment_suspense"}
         view = dispatch_service.party_dispatch_view(order_id, include_handover_code=True)
-        assert view is not None and view["handover_code"] is None
+        assert view is not None and view["handover_code"] == _code(db, dispatch_id)
 
     async def test_foreign_currency_never_settles_or_books_ngwee(
         self, db: PgConn, lenco: FakeLenco
@@ -762,7 +764,7 @@ class TestDoorFailures:
         assert again is not None and again.exception_reason == "currency_mismatch"
         assert _postings(db, order_id) == []
         view = dispatch_service.party_dispatch_view(order_id, include_handover_code=True)
-        assert view is not None and view["handover_code"] is None
+        assert view is not None and view["handover_code"] == _code(db, dispatch_id)
 
     async def test_payment_after_cancellation_goes_to_exception_queue(
         self, db: PgConn, lenco: FakeLenco
@@ -888,9 +890,9 @@ def _backdate(db: PgConn, dispatch_id: str, seconds: int) -> None:
 
 
 def _success_data(reference: str, amount_ngwee: int = TOTAL_NGWEE) -> dict[str, Any]:
-    data: dict[str, Any] = _webhook(
-        "collection.successful", reference, amount_ngwee, "successful"
-    )["data"]
+    data: dict[str, Any] = _webhook("collection.successful", reference, amount_ngwee, "successful")[
+        "data"
+    ]
     return data
 
 

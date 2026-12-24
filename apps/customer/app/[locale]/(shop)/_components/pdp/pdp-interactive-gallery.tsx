@@ -17,6 +17,7 @@ const GalleryThumbnails = dynamic(
   { ssr: false },
 );
 
+import { isIllustrationImage } from "./illustration-marker";
 import { computeZoomLayout, type ZoomLayout } from "./zoom-math";
 
 import type { LightboxLabels } from "./lightbox";
@@ -236,6 +237,7 @@ export function PdpInteractiveGallery({
           cloudName={cloudName}
           imageLabel={thumbLabel}
           overflowLabel={(extra) => t("pdp.gallery.moreImages", { count: extra })}
+          illustrationLabel={t("pdp.gallery.illustrationLabel")}
           onSelect={setCurrentIndex}
           onOpenOverflow={() => openLightbox(currentIndex)}
         />
@@ -269,6 +271,15 @@ export function PdpInteractiveGallery({
             />
           </button>
 
+          {isIllustrationImage(image.publicId) ? (
+            <span
+              data-testid="pdp-gallery-illustration-label"
+              className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-surface/90 px-2 py-1 text-xs font-medium text-text-1 shadow-sm"
+            >
+              {t("pdp.gallery.illustrationLabel")}
+            </span>
+          ) : null}
+
           {zoomReady && !coarse ? (
             <HoverZoomPane
               publicId={image.publicId}
@@ -301,6 +312,7 @@ export function PdpInteractiveGallery({
             cloudName={cloudName}
             imageLabel={thumbLabel}
             overflowLabel={(extra) => t("pdp.gallery.moreImages", { count: extra })}
+            illustrationLabel={t("pdp.gallery.illustrationLabel")}
             onSelect={setCurrentIndex}
             onOpenOverflow={() => openLightbox(currentIndex)}
           />

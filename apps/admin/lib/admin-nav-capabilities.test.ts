@@ -11,7 +11,11 @@ import { OrderDetailView } from "../app/[locale]/orders/_components/OrderDetailV
 import middleware from "../middleware";
 
 import { resolveAdminNavCapabilities } from "./admin-nav-capabilities";
-import { ADMIN_GRANTS_REUSE_MS, loadAdminPermissions, type AdminPermissions } from "./roles-api";
+import {
+  ADMIN_GRANTS_REUSE_MS,
+  loadAdminPermissions,
+  type AdminPermissions,
+} from "./roles-api";
 
 const fixture = vi.hoisted(() => ({
   pathname: "/en/orders",
@@ -26,7 +30,8 @@ vi.mock("next-intl/middleware", () => ({
   default: () => () => NextResponse.next(),
 }));
 vi.mock("@vergeo/auth/middleware", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@vergeo/auth/middleware")>();
+  const actual =
+    await importOriginal<typeof import("@vergeo/auth/middleware")>();
   return {
     ...actual,
     updateSession: async () => ({
@@ -37,7 +42,10 @@ vi.mock("@vergeo/auth/middleware", async (importOriginal) => {
   };
 });
 vi.mock("next/navigation", () => ({ usePathname: () => fixture.pathname }));
-vi.mock("next-intl", () => ({ useTranslations: () => fixture.translate }));
+vi.mock("next-intl", () => ({
+  useFormatter: () => ({ dateTime: (value: Date) => value.toISOString() }),
+  useTranslations: () => fixture.translate,
+}));
 vi.mock("next/link", () => ({ default: "a" }));
 vi.mock("@vergeo/ui/src/theme-toggle", () => ({ ThemeToggle: () => null }));
 // The notification bell polls its own API; these suites assert permission-shell fetches only.
@@ -47,7 +55,9 @@ vi.mock("../app/[locale]/_components/admin-notification-bell", () => ({
 vi.mock("../app/[locale]/_components/sign-out-button", () => ({
   SignOutButton: () => null,
 }));
-vi.mock("./access-token", () => ({ getBrowserAccessToken: () => fixture.token }));
+vi.mock("./access-token", () => ({
+  getBrowserAccessToken: () => fixture.token,
+}));
 vi.mock("@vergeo/auth/browser-client-lazy", () => ({
   getBrowserClient: async () => ({
     auth: {
@@ -111,7 +121,14 @@ describe("admin navigation from current API permissions", () => {
   });
 
   it("combines multiple role permissions without adding global controls", () => {
-    expect(visible(["finance.read", "products.manage", "vendors.manage", "finance.read"])).toEqual([
+    expect(
+      visible([
+        "finance.read",
+        "products.manage",
+        "vendors.manage",
+        "finance.read",
+      ]),
+    ).toEqual([
       "analytics",
       "kyc",
       "branches",
@@ -125,7 +142,10 @@ describe("admin navigation from current API permissions", () => {
       "vendorListingPack",
       "madeInZambia",
     ]);
-    const caps = resolveAdminNavCapabilities(["finance.read", "analytics.read"]);
+    const caps = resolveAdminNavCapabilities([
+      "finance.read",
+      "analytics.read",
+    ]);
     expect(caps.disputes).toBe(false);
     expect(caps.config).toBe(false);
     expect(caps.support).toBe(false);
@@ -164,7 +184,9 @@ describe("admin navigation from current API permissions", () => {
 
   it("exposes read-only oversight while omitting empty groups and unauthorized role management", () => {
     expect(
-      filterAdminNavGroups(resolveAdminNavCapabilities(["services.read", "inventory.read"])),
+      filterAdminNavGroups(
+        resolveAdminNavCapabilities(["services.read", "inventory.read"]),
+      ),
     ).toEqual([
       {
         key: "commerce",
@@ -202,7 +224,10 @@ function reply(value: unknown, status = 200) {
   });
 }
 
-function grants(permissions: string[] = ["finance.read"], unrestricted = false): AdminPermissions {
+function grants(
+  permissions: string[] = ["finance.read"],
+  unrestricted = false,
+): AdminPermissions {
   return { permissions, unrestricted, can_manage_roles: unrestricted };
 }
 
@@ -266,7 +291,9 @@ beforeEach(() => {
           timeline: [],
         });
       }
-      throw new Error("Forbidden external/resource operation in mounted fixture");
+      throw new Error(
+        "Forbidden external/resource operation in mounted fixture",
+      );
     }),
   );
 });
@@ -291,7 +318,11 @@ async function renderRoute(path: string, order = false) {
               locale: "en",
               orderId: "local-order",
             })
-          : React.createElement("p", { "data-protected-route": path }, "Route content"),
+          : React.createElement(
+              "p",
+              { "data-protected-route": path },
+              "Route content",
+            ),
       }),
     );
   });
@@ -304,7 +335,9 @@ async function refocus() {
 }
 
 function navHrefs() {
-  return Array.from(container.querySelectorAll("nav a"), (node) => node.getAttribute("href"));
+  return Array.from(container.querySelectorAll("nav a"), (node) =>
+    node.getAttribute("href"),
+  );
 }
 
 describe("mounted current-permission shell", () => {
@@ -320,7 +353,9 @@ describe("mounted current-permission shell", () => {
     await act(async () => {
       request.resolve(reply(grants()));
     });
-    expect(container.querySelector('[data-protected-route="/en/orders"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-protected-route="/en/orders"]'),
+    ).not.toBeNull();
     expect(navHrefs()).toEqual(["/en/analytics", "/en/orders"]);
     expect(calls[0]?.init.cache).toBe("no-store");
   });
@@ -352,11 +387,15 @@ describe("mounted current-permission shell", () => {
         );
         await renderRoute("/en/orders");
       }
-      expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionError");
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        "shell.permissionError",
+      );
       expect(container.querySelector("[data-protected-route]")).toBeNull();
       expect(navHrefs()).toEqual([]);
       await refocus();
-      expect(container.querySelector('[data-protected-route="/en/orders"]')).not.toBeNull();
+      expect(
+        container.querySelector('[data-protected-route="/en/orders"]'),
+      ).not.toBeNull();
       expect(container.querySelector('[role="alert"]')).toBeNull();
     },
   );
@@ -365,10 +404,17 @@ describe("mounted current-permission shell", () => {
     await renderRoute("/en/orders");
     current = grants(["finance.read", "products.manage"]);
     await refocus();
-    expect(navHrefs()).toEqual(["/en/analytics", "/en/moderation", "/en/catalog", "/en/orders"]);
+    expect(navHrefs()).toEqual([
+      "/en/analytics",
+      "/en/moderation",
+      "/en/catalog",
+      "/en/orders",
+    ]);
     current = grants(["products.manage"]);
     await refocus();
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionDenied",
+    );
     expect(container.querySelector("[data-protected-route]")).toBeNull();
     expect(navHrefs()).toEqual(["/en/moderation", "/en/catalog"]);
     current = grants([]);
@@ -391,7 +437,9 @@ describe("mounted current-permission shell", () => {
       old.resolve(reply(grants([], true)));
     });
     expect(navHrefs()).toEqual(["/en/moderation", "/en/catalog"]);
-    expect(container.querySelector('[data-protected-route="/en/moderation"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-protected-route="/en/moderation"]'),
+    ).not.toBeNull();
     const slower = deferred<Response>();
     nextReply = slower.promise;
     await refocus();
@@ -403,7 +451,9 @@ describe("mounted current-permission shell", () => {
       slower.resolve(reply(grants([], true)));
     });
     expect(navHrefs()).toEqual([]);
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionDenied",
+    );
   });
 
   it("invalidates grants on an auth event before resolving the next account", async () => {
@@ -420,33 +470,54 @@ describe("mounted current-permission shell", () => {
     await act(async () => {
       switched.resolve(reply(grants([])));
     });
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionDenied",
+    );
   });
 
   it("never mounts unauthorized finance action panels and removes formerly allowed panels", async () => {
     await renderRoute("/en/orders", true);
     expect(container.textContent).toContain("local-order");
-    expect(container.querySelector('[data-testid="dispatch-courier"]')).toBeNull();
+    expect(
+      container.querySelector('[data-testid="dispatch-courier"]'),
+    ).toBeNull();
     expect(container.querySelector('[data-testid="escrow-amount"]')).toBeNull();
     expect(
-      container.querySelectorAll("main input, main select, main button:not([data-copy-button])"),
+      container.querySelectorAll(
+        "main input, main select, main button:not([data-copy-button])",
+      ),
     ).toHaveLength(0);
     current = grants([], true);
     await refocus();
-    expect(container.querySelector('[data-testid="dispatch-courier"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="escrow-amount"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="dispatch-courier"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-testid="escrow-amount"]'),
+    ).not.toBeNull();
     current = grants();
     await refocus();
-    expect(container.querySelector('[data-testid="dispatch-courier"]')).toBeNull();
+    expect(
+      container.querySelector('[data-testid="dispatch-courier"]'),
+    ).toBeNull();
     expect(container.querySelector('[data-testid="escrow-amount"]')).toBeNull();
-    expect(calls.every((c) => !c.init.method || c.init.method === "GET")).toBe(true);
+    expect(calls.every((c) => !c.init.method || c.init.method === "GET")).toBe(
+      true,
+    );
   });
 
   it("denies unknown/global-control routes even when another domain was granted", async () => {
     current = grants(["products.manage"]);
-    for (const path of ["/en/roles", "/en/config", "/en/moderation/flags", "/en/unlisted"]) {
+    for (const path of [
+      "/en/roles",
+      "/en/config",
+      "/en/moderation/flags",
+      "/en/unlisted",
+    ]) {
       await renderRoute(path);
-      expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        "shell.permissionDenied",
+      );
       expect(container.querySelector("[data-protected-route]")).toBeNull();
     }
   });
@@ -455,9 +526,13 @@ describe("mounted current-permission shell", () => {
     current = grants(["products.manage"]);
     await renderRoute("/en/notifications");
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(container.querySelector('[data-protected-route="/en/notifications"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-protected-route="/en/notifications"]'),
+    ).not.toBeNull();
     await renderRoute("/en/notifications/extra");
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionDenied",
+    );
   });
 
   it("keeps mounted chrome/login/recovery transitions stable in both directions", async () => {
@@ -476,7 +551,9 @@ describe("mounted current-permission shell", () => {
     ]) {
       const before = calls.length;
       await renderRoute(path);
-      expect(container.querySelector(`[data-protected-route="${path}"]`)).not.toBeNull();
+      expect(
+        container.querySelector(`[data-protected-route="${path}"]`),
+      ).not.toBeNull();
       const bare = path !== "/en/orders";
       expect(container.querySelector("nav") === null).toBe(bare);
       expect(container.querySelector("[aria-controls]") === null).toBe(bare);
@@ -491,18 +568,24 @@ describe("mounted current-permission shell", () => {
     async (bare) => {
       current = grants([], true);
       await renderRoute("/en/orders", true);
-      expect(container.querySelector('[data-testid="escrow-amount"]')).not.toBeNull();
+      expect(
+        container.querySelector('[data-testid="escrow-amount"]'),
+      ).not.toBeNull();
       await renderRoute(bare);
       const fresh = deferred<Response>();
       nextReply = fresh.promise;
       await renderRoute("/en/orders", true);
       expect(container.querySelector('[role="status"]')).not.toBeNull();
-      expect(container.querySelector('[data-testid="escrow-amount"]')).toBeNull();
+      expect(
+        container.querySelector('[data-testid="escrow-amount"]'),
+      ).toBeNull();
       expect(navHrefs()).toEqual([]);
       await act(async () => {
         fresh.resolve(reply(grants()));
       });
-      expect(container.querySelector('[data-testid="escrow-amount"]')).toBeNull();
+      expect(
+        container.querySelector('[data-testid="escrow-amount"]'),
+      ).toBeNull();
     },
   );
 
@@ -510,7 +593,9 @@ describe("mounted current-permission shell", () => {
     current = grants([], true);
     const remove = vi.spyOn(window, "removeEventListener");
     await renderRoute("/en/orders");
-    const button = container.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+    const button = container.querySelector<HTMLButtonElement>(
+      "button[aria-controls]",
+    )!;
     await act(async () => {
       button.click();
     });
@@ -519,7 +604,9 @@ describe("mounted current-permission shell", () => {
     expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(remove.mock.calls.some(([type]) => type === "keydown")).toBe(true);
     await renderRoute("/en/orders");
-    const returned = container.querySelector<HTMLButtonElement>("button[aria-controls]")!;
+    const returned = container.querySelector<HTMLButtonElement>(
+      "button[aria-controls]",
+    )!;
     expect(returned.getAttribute("aria-expanded")).toBe("false");
     await act(async () => {
       returned.click();
@@ -553,7 +640,9 @@ describe("permission response contract", () => {
     { permissions: ["finance.read"], unrestricted: false },
   ])("rejects malformed or unknown grants %#", async (value) => {
     nextReply = Promise.resolve(reply(value));
-    await expect(loadAdminPermissions()).rejects.toThrow("Invalid admin permissions response");
+    await expect(loadAdminPermissions()).rejects.toThrow(
+      "Invalid admin permissions response",
+    );
   });
 });
 
@@ -562,7 +651,9 @@ describe("platform shell admission preserves existing auth routes", () => {
     "admits verified %s claims to the shell without assigning API authority",
     async (role) => {
       fixture.claims = { app_metadata: { roles: [role] } };
-      const response = await middleware(new NextRequest("https://admin.example.invalid/en/orders"));
+      const response = await middleware(
+        new NextRequest("https://admin.example.invalid/en/orders"),
+      );
       expect(response.headers.get("location")).toBeNull();
       expect(calls).toEqual([]);
     },
@@ -575,8 +666,12 @@ describe("platform shell admission preserves existing auth routes", () => {
         app_metadata: { roles: [role] },
         user_metadata: { roles: ["superadmin"] },
       };
-      const response = await middleware(new NextRequest("https://admin.example.invalid/en/orders"));
-      expect(new URL(response.headers.get("location")!).pathname).toBe("/en/permission-denied");
+      const response = await middleware(
+        new NextRequest("https://admin.example.invalid/en/orders"),
+      );
+      expect(new URL(response.headers.get("location")!).pathname).toBe(
+        "/en/permission-denied",
+      );
     },
   );
 
@@ -589,10 +684,14 @@ describe("platform shell admission preserves existing auth routes", () => {
     "keeps existing auth/informational route %s available without platform roles",
     async (path) => {
       fixture.signedIn = path === "/en/permission-denied";
-      const response = await middleware(new NextRequest(`https://admin.example.invalid${path}`));
+      const response = await middleware(
+        new NextRequest(`https://admin.example.invalid${path}`),
+      );
       expect(response.headers.get("location")).toBeNull();
       await renderRoute(path);
-      expect(container.querySelector(`[data-protected-route="${path}"]`)).not.toBeNull();
+      expect(
+        container.querySelector(`[data-protected-route="${path}"]`),
+      ).not.toBeNull();
       expect(container.querySelector("nav")).toBeNull();
       expect(calls).toEqual([]);
     },
@@ -600,7 +699,8 @@ describe("platform shell admission preserves existing auth routes", () => {
 });
 
 describe("route changes reuse confirmed grants while rechecking", () => {
-  const permissionCalls = () => calls.filter((c) => c.path === "/admin/me/permissions");
+  const permissionCalls = () =>
+    calls.filter((c) => c.path === "/admin/me/permissions");
 
   it("paints the next permitted route at once and still rechecks the API", async () => {
     current = grants(["finance.read", "products.manage"]);
@@ -610,11 +710,15 @@ describe("route changes reuse confirmed grants while rechecking", () => {
     nextReply = pending.promise;
     await renderRoute("/en/moderation");
     // No "checking permissions" gap: the page mounts (and can start its own fetch) now.
-    expect(container.querySelector('[data-protected-route="/en/moderation"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-protected-route="/en/moderation"]'),
+    ).not.toBeNull();
     expect(container.querySelector('[role="status"]')).toBeNull();
     expect(permissionCalls()).toHaveLength(2);
     await act(async () => pending.resolve(reply(current)));
-    expect(container.querySelector('[data-protected-route="/en/moderation"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-protected-route="/en/moderation"]'),
+    ).not.toBeNull();
   });
 
   it("still denies a route the reused grants do not cover", async () => {
@@ -623,7 +727,9 @@ describe("route changes reuse confirmed grants while rechecking", () => {
     nextReply = pending.promise;
     await renderRoute("/en/config");
     expect(container.querySelector("[data-protected-route]")).toBeNull();
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionDenied",
+    );
     await act(async () => pending.resolve(reply(current)));
   });
 
@@ -633,18 +739,31 @@ describe("route changes reuse confirmed grants while rechecking", () => {
     current = grants(["finance.read"]);
     await renderRoute("/en/moderation");
     expect(container.querySelector("[data-protected-route]")).toBeNull();
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionDenied",
+    );
   });
 
   it("fails closed when the background recheck is definitively refused", async () => {
     current = grants(["finance.read", "products.manage"]);
     await renderRoute("/en/orders");
     nextReply = Promise.resolve(
-      reply({ error: { code: "forbidden", message: "Denied", request_id: "local-only" } }, 403),
+      reply(
+        {
+          error: {
+            code: "forbidden",
+            message: "Denied",
+            request_id: "local-only",
+          },
+        },
+        403,
+      ),
     );
     await renderRoute("/en/moderation");
     expect(container.querySelector("[data-protected-route]")).toBeNull();
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionError");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionError",
+    );
   });
 
   it("keeps the page through a transport blip, since the API stays authoritative", async () => {
@@ -654,7 +773,9 @@ describe("route changes reuse confirmed grants while rechecking", () => {
     nextReply = pending.promise;
     await renderRoute("/en/moderation");
     await act(async () => pending.reject(new Error("Local transport failure")));
-    expect(container.querySelector('[data-protected-route="/en/moderation"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-protected-route="/en/moderation"]'),
+    ).not.toBeNull();
     expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -672,7 +793,9 @@ describe("route changes reuse confirmed grants while rechecking", () => {
         "shell.permissionChecking",
       );
       await act(async () => pending.resolve(reply(current)));
-      expect(container.querySelector('[data-protected-route="/en/moderation"]')).not.toBeNull();
+      expect(
+        container.querySelector('[data-protected-route="/en/moderation"]'),
+      ).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -694,7 +817,8 @@ describe("route changes reuse confirmed grants while rechecking", () => {
 });
 
 describe("refocus rechecks grants quietly", () => {
-  const typed = () => container.querySelector<HTMLInputElement>("input[data-draft]");
+  const typed = () =>
+    container.querySelector<HTMLInputElement>("input[data-draft]");
 
   async function renderWithForm(path: string) {
     fixture.pathname = path;
@@ -706,7 +830,10 @@ describe("refocus rechecks grants quietly", () => {
           children: React.createElement(
             "div",
             { "data-protected-route": path },
-            React.createElement("input", { "data-draft": "", defaultValue: "" }),
+            React.createElement("input", {
+              "data-draft": "",
+              defaultValue: "",
+            }),
           ),
         }),
       );
@@ -732,18 +859,31 @@ describe("refocus rechecks grants quietly", () => {
     current = grants(["finance.read"]);
     await refocus();
     expect(typed()).toBeNull();
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionDenied",
+    );
   });
 
   it.each([401, 403])("removes the page on a %s answer", async (status) => {
     current = grants(["finance.read", "products.manage"]);
     await renderWithForm("/en/moderation");
     nextReply = Promise.resolve(
-      reply({ error: { code: "forbidden", message: "Denied", request_id: "local-only" } }, status),
+      reply(
+        {
+          error: {
+            code: "forbidden",
+            message: "Denied",
+            request_id: "local-only",
+          },
+        },
+        status,
+      ),
     );
     await refocus();
     expect(typed()).toBeNull();
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionError");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionError",
+    );
   });
 
   it("keeps the page through a network error", async () => {
@@ -758,11 +898,39 @@ describe("refocus rechecks grants quietly", () => {
   });
 });
 
+describe("support.manage reaches the returns board without finance order tools", () => {
+  it("opens /orders/returns but denies order search and detail", async () => {
+    current = grants(["support.manage"]);
+    await renderRoute("/en/orders/returns");
+    expect(
+      container.querySelector('[data-protected-route="/en/orders/returns"]'),
+    ).not.toBeNull();
+    await renderRoute("/en/orders");
+    expect(container.querySelector("[data-protected-route]")).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionDenied",
+    );
+    await renderRoute("/en/orders/some-order");
+    expect(container.querySelector("[data-protected-route]")).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionDenied",
+    );
+  });
+
+  it("does not add an Orders nav link for support-only operators", async () => {
+    current = grants(["support.manage"]);
+    await renderRoute("/en/orders/returns");
+    expect(navHrefs()).toEqual(["/en/disputes", "/en/support"]);
+  });
+});
+
 describe("logistics.manage reaches the dispatch board and order detail only", () => {
   it("shows a Dispatch nav item and opens /orders/dispatch", async () => {
     current = grants(["logistics.manage"]);
     await renderRoute("/en/orders/dispatch");
-    expect(container.querySelector('[data-protected-route="/en/orders/dispatch"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-protected-route="/en/orders/dispatch"]'),
+    ).not.toBeNull();
     expect(navHrefs()).toEqual(["/en/orders/dispatch"]);
   });
 
@@ -774,14 +942,18 @@ describe("logistics.manage reaches the dispatch board and order detail only", ()
     ).not.toBeNull();
     await renderRoute("/en/orders");
     expect(container.querySelector("[data-protected-route]")).toBeNull();
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionDenied",
+    );
   });
 
   it("does not hand finance roles the dispatch board the API refuses them", async () => {
     current = grants(["finance.read", "finance.operate"]);
     await renderRoute("/en/orders/dispatch");
     expect(container.querySelector("[data-protected-route]")).toBeNull();
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "shell.permissionDenied",
+    );
     await renderRoute("/en/orders/some-order");
     expect(
       container.querySelector('[data-protected-route="/en/orders/some-order"]'),
@@ -790,7 +962,13 @@ describe("logistics.manage reaches the dispatch board and order detail only", ()
 
   it("keeps every other destination closed to a logistics-only role", async () => {
     current = grants(["logistics.manage"]);
-    for (const path of ["/en", "/en/config", "/en/kyc", "/en/disputes", "/en/analytics"]) {
+    for (const path of [
+      "/en",
+      "/en/config",
+      "/en/kyc",
+      "/en/disputes",
+      "/en/analytics",
+    ]) {
       await renderRoute(path);
       expect(container.querySelector("[data-protected-route]")).toBeNull();
     }
@@ -805,7 +983,9 @@ describe("explicit-grant destinations are denied by URL, not only hidden", () =>
       current.can_manage_roles = false;
       await renderRoute(path);
       expect(container.querySelector("[data-protected-route]")).toBeNull();
-      expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+        "shell.permissionDenied",
+      );
     },
   );
 
@@ -817,13 +997,17 @@ describe("explicit-grant destinations are denied by URL, not only hidden", () =>
     };
     for (const path of ["/en/roles", "/en/accounts", "/en/audit-log"]) {
       await renderRoute(path);
-      expect(container.querySelector(`[data-protected-route="${path}"]`)).not.toBeNull();
+      expect(
+        container.querySelector(`[data-protected-route="${path}"]`),
+      ).not.toBeNull();
     }
   });
 
   it("opens the audit log to a restricted role holding audit.read only", async () => {
     current = grants(["audit.read"]);
     await renderRoute("/en/audit-log");
-    expect(container.querySelector('[data-protected-route="/en/audit-log"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-protected-route="/en/audit-log"]'),
+    ).not.toBeNull();
   });
 });

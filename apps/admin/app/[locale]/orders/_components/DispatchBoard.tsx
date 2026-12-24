@@ -183,6 +183,7 @@ const ASSIGN_ERROR_KEYS: Record<string, string> = {
   dispatch_attempts_exhausted: "errors.attemptsExhausted",
   dispatch_return_not_allowed: "errors.returnNotAllowed",
   dispatch_vendor_self_delivery: "errors.vendorSelfDelivery",
+  cod_phone_confirm_required: "errors.codPhoneConfirmRequired",
 };
 
 type ReadyOrderRowProps = {
@@ -199,6 +200,7 @@ function ReadyOrderRow({ order, board, onAssigned }: ReadyOrderRowProps) {
   const [error, setError] = useState<string | null>(null);
 
   const kind = nextJobKind(order);
+  const needsCodPhone = order.cod && !order.cod_phone_confirmed_at && kind !== "returnOnly";
   const assign = async (direction: "delivery" | "return" = "delivery") => {
     if (!courierId) return;
     setBusy(true);
@@ -323,11 +325,16 @@ function ReadyOrderRow({ order, board, onAssigned }: ReadyOrderRowProps) {
               })}
             </select>
           </label>
+          {needsCodPhone ? (
+            <p className="w-full text-sm text-warning" role="status">
+              {t("errors.codPhoneConfirmRequired")}
+            </p>
+          ) : null}
           {kind !== "returnOnly" ? (
             <button
               type="button"
               className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-[var(--primary-btn-fg)] disabled:opacity-60"
-              disabled={busy || !courierId || !board.flag_enabled}
+              disabled={busy || !courierId || !board.flag_enabled || needsCodPhone}
               onClick={() => void assign("delivery")}
             >
               {busy

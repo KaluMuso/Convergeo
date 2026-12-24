@@ -22,10 +22,10 @@ export default async function PeopleAddPage({ params }: PageProps) {
   const proto = (await headers()).get("x-forwarded-proto") ?? "https";
   const siteOrigin = host ? `${proto}://${host}` : "https://www.vergeo5.com";
   return (
-    <>
+    <div className="min-w-0 overflow-x-hidden" data-testid="people-add-page">
       <h2 className="mb-4 font-display text-h2 text-display-ink">{t("add.title")}</h2>
       <PeopleSubnav locale={locale} />
       <AddPeoplePanel locale={locale} siteOrigin={siteOrigin} />
-    </>
+    </div>
   );
 }

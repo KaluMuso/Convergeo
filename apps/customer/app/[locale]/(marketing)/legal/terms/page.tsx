@@ -1,7 +1,10 @@
 import { LOCALES } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { readPublicFeatureFlag } from "../../../../../lib/shops-pilot-display";
 import { getLegalTranslator, LegalShell } from "../_components/legal-shell";
+
+import { ordersSectionBody } from "./orders-section";
 
 import type { Metadata } from "next";
 
@@ -44,12 +47,22 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function TermsPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getLegalTranslator(locale);
+  const [t, payAtDoor] = await Promise.all([
+    getLegalTranslator(locale),
+    readPublicFeatureFlag("pay_at_door"),
+  ]);
 
   const sections = SECTION_IDS.map((id) => ({
     id,
     heading: t(`terms.sections.${id}.heading`),
-    body: t(`terms.sections.${id}.body`),
+    body:
+      id === "orders"
+        ? ordersSectionBody(
+            t("terms.sections.orders.body"),
+            t("terms.sections.orders.codNote"),
+            payAtDoor,
+          )
+        : t(`terms.sections.${id}.body`),
   }));
 
   return (

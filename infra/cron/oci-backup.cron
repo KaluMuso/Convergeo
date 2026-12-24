@@ -1,0 +1,12 @@
+# Install as /etc/cron.d/vergeo5-backup-b2 on the OCI VM (root-owned, mode 0644). NOT on the Hetzner host.
+# Independent nightly encrypted production backup to Backblaze B2, plus a weekly automated test restore.
+# Switch-on is a founder decision: do not install until docs/ops/backup-b2-setup.md steps 1-6 are done.
+CRON_TZ=Africa/Lusaka
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+# Hetzner jobs run at 02:00 / 14:00 and 03:15 / 03:30; this one is offset to 03:45 so they never overlap.
+BACKUP_GPG_FPR=AC432001B8B30ADA432C882DFC701AE198392EAD
+# BACKUP_RESTORE_FPR=<fingerprint of the restore-test key, public information; set once the key exists>
+45 3 * * * root /usr/local/bin/vergeo5-db-backup-b2 >> /var/log/vergeo5-backup-b2.log 2>&1
+# Sunday 05:30, after the nightly run has also written the weekly copy. Needs docker on the VM.
+30 5 * * 0 root BACKUP_B2_ENV_FILE=/root/vergeo5-backup-b2.env /usr/local/bin/vergeo5-db-restore-test-b2 >> /var/log/vergeo5-backup-b2.log 2>&1

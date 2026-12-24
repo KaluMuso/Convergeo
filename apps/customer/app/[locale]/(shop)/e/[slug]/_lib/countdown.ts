@@ -12,7 +12,7 @@ function lusakaDateParts(date: Date): { y: number; m: number; d: number } {
 }
 
 function calendarDayIndex(parts: { y: number; m: number; d: number }): number {
-  return parts.y * 10_000 + parts.m * 100 + parts.d;
+  return Date.UTC(parts.y, parts.m - 1, parts.d) / 86_400_000;
 }
 
 export type EventCountdownKind = "ended" | "today" | "tomorrow" | "days";

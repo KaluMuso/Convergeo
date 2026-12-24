@@ -4,7 +4,7 @@ import { apiErrorSentence, createApiClient, type ApiErrorMessages } from "@verge
 import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../../../lib/api-base-url";
 
@@ -33,6 +33,8 @@ export type ReturnFormLabels = {
   evidenceRequired: string;
   /** Shown instead of the form while a return on this item is already open (#1602). */
   openReturn: string;
+  /** Shown while the return preview request is in flight. */
+  loadingPreview: string;
 };
 
 type ReturnPreview = {
@@ -89,11 +91,13 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
   const [submitted, setSubmitted] = useState(false);
   const [formError, setFormError] = useState<string | undefined>();
   const [evidenceError, setEvidenceError] = useState<string | undefined>();
+  const [previewLoading, setPreviewLoading] = useState(true);
 
-  const apiClient = createApiClient({
-    baseUrl: getApiBaseUrl(),
-    getToken: () => accessToken,
-  });
+  // Stable per token: a fresh client on every render re-ran the preview effect forever.
+  const apiClient = useMemo(
+    () => createApiClient({ baseUrl: getApiBaseUrl(), getToken: () => accessToken }),
+    [accessToken],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -104,6 +108,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
         );
         if (!cancelled) {
           setPreview(lane1);
+          setPreviewLoading(false);
         }
         try {
           const lane2 = await apiClient.request<ReturnPreview>(
@@ -120,6 +125,10 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
       } catch {
         if (!cancelled) {
           setFormError(labels.error);
+        }
+      } finally {
+        if (!cancelled) {
+          setPreviewLoading(false);
         }
       }
     }
@@ -228,11 +237,22 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
     !submitted && preview?.within_window === true && evidencePaths.length >= 1 && !submitting;
 
   return (
-    <section className="space-y-6">
+    <section
+      aria-labelledby="return-form-heading"
+      className="w-full max-w-full space-y-6 overflow-x-clip"
+    >
       <div className="space-y-1">
-        <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
+        <h2 id="return-form-heading" className="font-display text-h2 text-display-ink">
+          {labels.title}
+        </h2>
         <p className="text-sm text-text-2">{labels.body}</p>
       </div>
+
+      {previewLoading ? (
+        <p className="text-sm text-text-2" role="status" aria-live="polite">
+          {labels.loadingPreview}
+        </p>
+      ) : null}
 
       <div className="space-y-2 rounded border border-border bg-surface p-4">
         <h3 className="font-display text-h3 text-display-ink">{labels.lane1Title}</h3>

@@ -14,7 +14,7 @@
     "verified": "Verified",
     "calendarLabel": "Dates with events this month",
     "hostCta": "Host an event",
-    "hostPitch": "Sell tickets with dynamic QR check-in and get paid securely.",
+    "hostPitch": "Sell tickets, check guests in by scanning a QR code, and get paid securely.",
     "unavailableTitle": "We couldn't load events",
     "unavailableBody": "Check your connection and try again.",
     "unavailableRetry": "Try again",
@@ -253,6 +253,7 @@
     "cancelling": "Cancelling…",
     "cancelledNotice": "Transfer cancelled.",
     "pendingNotice": "Waiting for {phone} to accept this ticket",
+    "loginRequired": "Sign in to transfer this ticket",
     "claimBanner": {
       "title": "A friend sent you a ticket",
       "body": "{event} starts {datetime}. Claim it before it expires.",

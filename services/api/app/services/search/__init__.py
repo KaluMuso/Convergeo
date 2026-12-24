@@ -18,6 +18,7 @@ from app.services.search.embedding_client import (
     get_embedding_timeout_seconds,
 )
 from app.services.search.kind_totals import compute_kind_totals, filter_hits_by_kind
+from app.services.search.listing_fold import fold_listed_products, listing_product_ids
 from app.services.search.open_now import attach_open_now
 from app.services.search.query_builder import (
     DEFAULT_PAGE,
@@ -503,11 +504,15 @@ async def run_search(
     # "t-shirt") and catalogue products with no active offer are not results.
     candidates_before_guard = len(hits)
     hits = apply_relevance_guard(hits, query=trimmed, expanded_query=expanded_query)
-    guard_dropped_hits = len(hits) != candidates_before_guard
+    # A catalogue product and its live listing both match the same query (the
+    # A4 ream showed twice). Totals and facets count the pair once.
+    listing_products = listing_product_ids(client, hits)
+    folded = fold_listed_products(hits, listing_products)
+    guard_dropped_hits = len(folded) != candidates_before_guard
 
     kind_totals: SearchKindTotals | None = None
     if include_kind_totals and trimmed:
-        totals = compute_kind_totals(hits)
+        totals = compute_kind_totals(folded)
         kind_totals = SearchKindTotals.model_validate(totals)
         hits = filter_hits_by_kind(hits, kind)
 
@@ -536,6 +541,7 @@ async def run_search(
         if facets is None:
             facets = compute_search_facets(
                 hits,
+                listing_products=listing_products,
                 category_path=category_path,
                 price_min_ngwee=price_min_ngwee,
                 price_max_ngwee=price_max_ngwee,
@@ -547,6 +553,8 @@ async def run_search(
         price_min_ngwee=price_min_ngwee,
         price_max_ngwee=price_max_ngwee,
     )
+    # Fold last: a listing outside the price range must not hide its product.
+    display_hits = fold_listed_products(display_hits, listing_products)
     # Proximity-first discovery: when the searcher shares a location, re-rank the
     # whole filtered candidate window by relevance blended with distance before
     # paginating. Ranking is byte-identical when no location is supplied.

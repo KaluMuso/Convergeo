@@ -13,6 +13,8 @@
     "resultsUnknown": "Listing count unavailable",
     "childCategories": "Shop by subcategory",
     "emptyTitle": "Nothing here yet",
+    "emptyBodyNoFilters": "Sellers are joining every week. Browse categories or check back soon.",
+    "emptyBodyFiltered": "Clear your filters, or look in another category.",
     "emptyBody": "Clear your filters, or look in another category.",
     "unavailableTitle": "We couldn't load this page",
     "unavailableBody": "Check your internet and try again, or use search.",
@@ -48,7 +50,11 @@
       "apply": "Apply filters",
       "clear": "Clear filters",
       "openFilters": "Filters",
-      "filtersActive": "Filters (active)"
+      "filtersActive": "Filters (active)",
+      "installationAvailable": "Installation",
+      "installationYes": "Installation offered",
+      "installationNo": "Supply only",
+      "brand": "Brand"
     },
     "filters": {
       "appliedAria": "Applied filters",
@@ -56,7 +62,10 @@
       "removeChip": "Remove filter {filter}",
       "priceRange": "K{min} – K{max}",
       "minPriceOnly": "From K{min}",
-      "maxPriceOnly": "Up to K{max}"
+      "maxPriceOnly": "Up to K{max}",
+      "installationYes": "Installation offered",
+      "installationNo": "Supply only",
+      "brand": "Brand: {brand}"
     },
     "card": {
       "vendor": "Sold by {vendor}",
@@ -91,26 +100,27 @@
   "home": {
     "meta": {
       "title": "Shop products, services & events in Zambia",
-      "description": "Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, cash on delivery up to K500, Lusaka delivery."
+      "titleProducts": "Shop products in Zambia",
+      "description": "Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery."
     },
     "serviceBar": {
       "ariaLabel": "Delivery and pickup information",
-      "message": "Mobile Money & card escrow · Cash on delivery up to K500 · Lusaka delivery"
+      "message": "Mobile Money and card payments held in escrow · Lusaka delivery"
     },
     "merchPreview": {
       "banner": "Draft preview — merchandising changes are not live until you publish in admin."
     },
     "hero": {
       "eyebrow": "Zambia's marketplace",
-      "fallbackTitle": "Shop products from sellers across Zambia",
-      "fallbackSubtitle": "Find sellers near you. Lusaka delivery; collect from participating sellers.",
+      "fallbackTitle": "Shop products from trusted Lusaka sellers",
+      "fallbackSubtitle": "Find sellers near you. Lusaka delivery; pickup where the shop offers it.",
       "primaryCta": "Start browsing",
       "secondaryCta": "Sell on Convergeo",
       "placeholder": {
         "title": "Welcome to Convergeo",
         "subtitle": "Your config-driven storefront will appear here as merchandising slots go live."
       },
-      "escrowLine": "Pay with mobile money or card — held by Convergeo until you are happy.",
+      "escrowLine": "Pay with Mobile Money or card — held by Convergeo until you are happy.",
       "escrowStep1": "You order",
       "escrowStep2": "We deliver",
       "escrowStep3": "You pay on arrival",
@@ -129,7 +139,7 @@
         },
         "tech": {
           "title": "Phones, laptops, and everyday tech",
-          "subtitle": "Compare prices and sellers before you checkout."
+          "subtitle": "Compare prices and sellers before you check out."
         },
         "power": {
           "title": "Solar and power for home and business",
@@ -144,8 +154,8 @@
     "trust": {
       "ariaLabel": "Why shop on Convergeo",
       "sellers": "Every shop has its own page. See who you buy from.",
-      "fulfillment": "Delivery in Lusaka. Collect from participating sellers.",
-      "returns": "Broken or wrong item? Return it within 48 hours.",
+      "fulfillment": "Lusaka delivery. Pickup where the shop offers it.",
+      "returns": "Faulty or wrong item? Item and delivery refunded. Changed your mind? Item refunded, and we pay the return trip.",
       "escrow": "You pay → Held by Convergeo → Released"
     },
     "demo": {
@@ -171,6 +181,13 @@
       "title": "Shop by category",
       "viewAll": "All categories",
       "browseLabel": "Browse {category}"
+    },
+    "mobileFooter": {
+      "navLabel": "Site links",
+      "terms": "Terms",
+      "returns": "Returns",
+      "help": "Help",
+      "contact": "Contact"
     },
     "rails": {
       "newTitle": "New on Convergeo",
@@ -229,7 +246,7 @@
       "retry": "Try again",
       "loadError": "Couldn't load more right now.",
       "forYouPersonal": "Picked from what you've been browsing",
-      "forYouTrending": "Trending with shoppers in Zambia",
+      "forYouTrending": "Trending with Lusaka shoppers",
       "eventCapacity": "{filled}/{total} spots",
       "sections": {
         "forYou": "For you",
@@ -258,10 +275,10 @@
     },
     "trustStrip": {
       "ariaLabel": "Why shop on Convergeo",
-      "cod": "Mobile Money escrow · Cash on delivery up to K500",
+      "cod": "Mobile Money escrow · Pay safely online",
       "verified": "Verified sellers",
       "lusaka": "Lusaka delivery",
-      "returns": "Easy returns"
+      "returns": "Returns policy"
     },
     "dealsRail": {
       "title": "Today's deals"
@@ -337,6 +354,7 @@
       "rolloverZoom": "Roll over image to zoom in",
       "tapToExpand": "Tap to expand",
       "openLightbox": "Open full-screen image viewer",
+      "illustrationLabel": "Illustration, not the actual product",
       "thumbAria": "Image {current} of {total}",
       "moreImages": "{count, plural, one {# more image} other {# more images}}"
     },
@@ -357,7 +375,16 @@
         "details": "Item details",
         "measurements": "Measurements",
         "materials": "Materials & care"
-      }
+      },
+      "keys": {
+        "warranty": "Warranty",
+        "wattage": "Wattage",
+        "capacity": "Capacity",
+        "model": "Model",
+        "installation_available": "Installation available"
+      },
+      "installationYes": "Yes",
+      "installationNo": "No"
     },
     "about": {
       "seeMore": "See more",
@@ -467,6 +494,13 @@
         "signInRequired": "Sign in to request a quote."
       }
     },
+    "support": {
+      "heading": "Need help from Convergeo?",
+      "body": "Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00. Closed Sundays and public holidays.",
+      "phone": "Call support",
+      "whatsapp": "WhatsApp support",
+      "whatsappPrefill": "Hi Convergeo — I need help with a product on the site."
+    },
     "reportListing": {
       "cta": "Report listing",
       "heading": "Report this listing",
@@ -493,8 +527,8 @@
       "delivery": "Delivery available for this seller",
       "pickup": "Pickup available for this seller",
       "returns": "Returns & refunds",
-      "escrow": "Mobile money and cards are held in escrow; cash on delivery stays available on eligible orders.",
-      "returnEligibility": "Faulty or wrong item? Report it within 48 hours for a full refund."
+      "escrow": "Mobile Money and card payments are held in escrow until you confirm delivery.",
+      "returnEligibility": "Faulty or wrong item? Report it within 48 hours and get the item and delivery refunded. Changed your mind (where the seller allows it)? The item price is refunded, the original delivery is not, we pay the return trip and there is no restocking fee."
     },
     "condition": {
       "new": "New",
@@ -559,6 +593,13 @@
         "cta": "Set price alert",
         "subscribed": "We'll notify you when the price drops"
       }
+    },
+    "support": {
+      "heading": "Need help from Convergeo?",
+      "body": "Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
+      "phone": "Call support",
+      "whatsapp": "WhatsApp support",
+      "whatsappPrefill": "Hi Convergeo — I need help with a product on the site."
     }
   },
   "returnableBadge": {
@@ -667,7 +708,7 @@
   "deals": {
     "metaTitle": "Today's deals",
     "title": "Today's deals",
-    "subtitle": "Limited-time prices from verified sellers. Pay when it arrives.",
+    "subtitle": "Limited-time prices from verified sellers.",
     "endsIn": "Ends in {time}",
     "ended": "Ended",
     "off": "-{percent}%",
@@ -735,5 +776,38 @@
       "months": "in about {count} months"
     },
     "badge": "Made to order · ready {when}"
+  },
+  "supplies": {
+    "metaTitle": "Supplies",
+    "metaDescription": "Bulk supplies from Zambian sellers, with prices that drop as you buy more.",
+    "title": "Supplies",
+    "intro": "Buying for a shop, school or business? Order in bulk. The price per item drops as you order more.",
+    "emptyTitle": "No supplies listed yet",
+    "emptyBody": "Sellers are adding bulk supplies. Please check back soon.",
+    "unavailableTitle": "Supplies unavailable",
+    "unavailableBody": "We could not load supplies right now. Check your connection and try again.",
+    "retry": "Try again",
+    "loadMore": "Show more",
+    "back": "All supplies",
+    "breadcrumbAria": "Breadcrumb",
+    "from": "From {price} each",
+    "minOrder": "Minimum order: {count}",
+    "inStock": "In stock",
+    "outOfStock": "Out of stock",
+    "soldBy": "Sold by {vendor}",
+    "tiers": {
+      "heading": "Bulk prices",
+      "quantity": "Quantity",
+      "unitPrice": "Price each",
+      "fromQty": "{count} or more",
+      "note": "Your cart applies the price for the quantity you order."
+    },
+    "gate": {
+      "title": "A verified business account is needed to buy",
+      "bodyNone": "Supplies are sold to verified businesses. Open a business account and we will review your details.",
+      "bodyPending": "Your business account is in review. You can buy supplies once it is verified.",
+      "bodyBlocked": "Your business account is not verified, so you cannot buy supplies yet. Open it to see why.",
+      "cta": "Open business account"
+    }
   }
 }

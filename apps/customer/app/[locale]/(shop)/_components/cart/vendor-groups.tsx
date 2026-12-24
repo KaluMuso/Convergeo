@@ -9,7 +9,7 @@ import { PageHeader } from "@vergeo/ui/src/page-header";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { initializeCustomerSession } from "../../../../../lib/customer-session";
 import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
@@ -489,6 +489,50 @@ function CartPageBody({
   wishlistEnabled = true,
 }: CartPageViewProps) {
   const { cart, notices, loading, loadError } = useCartStore();
+
+  // Publish the sticky order-summary height so the floating Ask button can sit
+  // above the Checkout card instead of on top of it (phones, see globals.css).
+  const summaryRef = useRef<HTMLDivElement | null>(null);
+  const hasSummary = Boolean(cart);
+  useEffect(() => {
+    const el = summaryRef.current;
+    if (!hasSummary || !el) {
+      return;
+    }
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--cart-summary-h", `${el.offsetHeight}px`);
+    publish();
+    root.dataset.cartSummary = "on";
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(publish);
+    observer?.observe(el);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--cart-summary-h");
+      delete root.dataset.cartSummary;
+    };
+  }, [hasSummary, cart]);
+  // While the full order summary is on screen the round Ask button would sit on top of its
+  // right-aligned amounts, so hide the button then (data-cart-summary-view, see globals.css).
+  const orderSummaryRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = orderSummaryRef.current;
+    if (!hasSummary || !el || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const root = document.documentElement;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        root.dataset.cartSummaryView = "on";
+      } else {
+        delete root.dataset.cartSummaryView;
+      }
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      delete root.dataset.cartSummaryView;
+    };
+  }, [hasSummary]);
   const { refresh, updateQty, removeItem, removeUnavailableItems, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [removingUnavailable, setRemovingUnavailable] = useState(false);
@@ -788,11 +832,44 @@ function CartPageBody({
             onRemove={handleRemoveTicket}
           />
         ) : null}
+        {cart ? (
+          // Phones: only the total and the button stick, over the list. The
+          // full breakdown follows in the page.
+          <div
+            ref={summaryRef}
+            className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] z-20 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-2 shadow-2 lg:hidden"
+            data-testid="cart-sticky-bar"
+            data-cart-sticky
+          >
+            <p className="m-0 flex min-w-0 flex-col">
+              <span className="text-xs text-text-2">{labels.total}</span>
+              <span className="font-mono text-lg font-semibold text-[var(--price)]">
+                {formatK(cart.subtotal_ngwee + (cart.platform_fee_ngwee ?? 0))}
+              </span>
+            </p>
+            <Button
+              variant="primary"
+              size="lg"
+              className="min-h-11 shrink-0"
+              loading={false}
+              loadingLabel={labels.checkoutCta}
+              disabled={checkoutDisabled}
+              aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
+              data-testid="cart-bar-checkout"
+              onClick={() => {
+                window.location.href = `/${locale}/checkout`;
+              }}
+            >
+              {labels.checkoutCta}
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       {cart ? (
         <aside
-          className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] z-20 flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-2 lg:bottom-auto lg:top-20 lg:z-0 lg:shadow-1"
+          ref={orderSummaryRef}
+          className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4 shadow-1 lg:sticky lg:top-20"
           data-testid="cart-order-summary"
           style={{ borderRadius: "var(--r)" }}
         >

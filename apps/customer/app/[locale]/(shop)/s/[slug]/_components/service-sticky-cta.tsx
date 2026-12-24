@@ -129,6 +129,7 @@ export function ServiceStickyCta({
   return (
     <aside
       data-testid="service-sticky-cta"
+      data-bottom-bar
       aria-label={labels.ariaLabel}
       className={`fixed inset-x-0 z-40 p-3 lg:hidden ${chromeClass("bottom")}`}
       style={{ bottom: "calc(3.5rem + env(safe-area-inset-bottom, 0px))" }}

@@ -51,6 +51,11 @@ export function HomeTrustStrip({ labels }: HomeTrustStripProps) {
   ];
 
   return (
-    <CustomerTrustStrip ariaLabel={labels.ariaLabel} items={items} data-testid="home-trust-strip" />
+    <CustomerTrustStrip
+      ariaLabel={labels.ariaLabel}
+      items={items}
+      twoColumnsOnPhone
+      data-testid="home-trust-strip"
+    />
   );
 }

@@ -54,6 +54,63 @@ describe("FloatingActions", () => {
     );
   });
 
+  it("rests tucked away, shows after a scroll up, tucks again, and hides on scroll down", () => {
+    vi.useFakeTimers();
+    try {
+      nav.pathname = "/en/deals";
+      render(<FloatingActions locale="en" labels={labels} footer={null} />);
+      const stack = screen.getByTestId("floating-actions");
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+      const scrollTo = (y: number) => {
+        Object.defineProperty(window, "scrollY", { value: y, configurable: true });
+        act(() => {
+          window.dispatchEvent(new Event("scroll"));
+        });
+      };
+      scrollTo(400);
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+      scrollTo(300);
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
+      act(() => {
+        vi.advanceTimersByTime(2600);
+      });
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+      scrollTo(200);
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
+      scrollTo(260);
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+    }
+  });
+
+  it("shows the button briefly after Ask closes so focus lands on something visible", () => {
+    vi.useFakeTimers();
+    try {
+      nav.pathname = "/en/deals";
+      render(<FloatingActions locale="en" labels={labels} footer={null} />);
+      const stack = screen.getByTestId("floating-actions");
+      fireEvent.click(screen.getByTestId("fab-ask"));
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(stack).not.toHaveClass("v-fab-stack--tucked");
+      act(() => {
+        vi.advanceTimersByTime(2600);
+      });
+      expect(stack).toHaveClass("v-fab-stack--tucked");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hides Ask Vergeo when showAskVergeo is false", () => {
+    nav.pathname = "/en/deals";
+    render(<FloatingActions locale="en" labels={labels} footer={null} showAskVergeo={false} />);
+    expect(screen.getByTestId("floating-actions")).toBeInTheDocument();
+    expect(screen.queryByTestId("fab-ask")).not.toBeInTheDocument();
+  });
+
   it("shows Ask Vergeo on cart but hides the stack on checkout", () => {
     nav.pathname = "/en/cart";
     const { unmount: unmountCart } = render(
@@ -67,6 +124,13 @@ describe("FloatingActions", () => {
     render(<FloatingActions locale="en" labels={labels} footer={null} />);
     expect(screen.queryByTestId("floating-actions")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Ask Vergeo" })).not.toBeInTheDocument();
+  });
+
+  it("lifts the round buttons above the Checkout card on /cart (Ask stays available)", () => {
+    nav.pathname = "/en/cart";
+    render(<FloatingActions locale="en" labels={labels} footer={null} />);
+    expect(screen.getByTestId("floating-actions")).toHaveClass("v-fab-stack--cart");
+    expect(screen.getByTestId("fab-ask")).toBeInTheDocument();
   });
 
   it("keeps the 'Show site links' toggle on phones so home always has footer links", () => {

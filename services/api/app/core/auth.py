@@ -171,7 +171,11 @@ DASHBOARD_FINANCE_PERMISSIONS = frozenset({"finance.read", "finance.operate"})
 
 _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/admin/orders/search"): ("finance.read", "finance.operate"),
+    ("GET", "/admin/boards/orders-today"): ("finance.read", "finance.operate"),
+    ("GET", "/admin/boards/service-requests"): ("services.read", "services.manage"),
+    ("GET", "/admin/boards/returns"): ("finance.read", "finance.operate", "support.manage"),
     ("GET", "/admin/boards/whatsapp-outbox"): "support.manage",
+    ("GET", "/admin/boards/event-ticket-sales"): "events.manage",
     ("GET", "/admin/orders/{order_id}"): ("finance.read", "finance.operate", "logistics.manage"),
     ("GET", "/admin/disputes"): ("finance.read", "finance.operate", "support.manage"),
     ("GET", "/admin/disputes/{dispute_id}"): ("finance.read", "finance.operate", "support.manage"),
@@ -319,6 +323,10 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("POST", "/admin/orders/{order_id}/escrow"): "finance.operate",
     ("POST", "/admin/orders/{order_id}/intervene"): "finance.operate",
     ("POST", "/admin/orders/{order_id}/cod/confirm-collection"): "finance.operate",
+    ("POST", "/admin/orders/{order_id}/cod/confirm-phone"): (
+        "logistics.manage",
+        "finance.operate",
+    ),
     ("POST", "/admin/orders/{order_id}/cod/refuse-collection"): "finance.operate",
     ("POST", "/admin/disputes/{dispute_id}/decide"): "finance.operate",
     ("GET", "/admin/disputes/{dispute_id}/notes"): (

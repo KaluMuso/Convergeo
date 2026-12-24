@@ -132,8 +132,15 @@ def _needs_action_for_order(
     return bool(actions)
 
 
+# A finished order never belongs under "Do this now", even if a caller still
+# attaches a pack action. Cancelled orders are already off the queue list.
+_HOME_FINISHED_STATUSES = frozenset({"completed", "cancelled"})
+
+
 def _queue_item_needs_action(item: OrderQueueItem) -> bool:
     """Prefer persisted available_actions (already payment-gated) over recompute."""
+    if item.status in _HOME_FINISHED_STATUSES:
+        return False
     return bool(item.available_actions)
 
 

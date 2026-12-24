@@ -42,6 +42,11 @@ vi.mock("../../../account/_components/account-api", () => ({
 
 import { StepContact, type ContactStepLabels } from "./step-contact";
 
+// Each test types a phone number and six OTP digits. userEvent's default per-key delay is a
+// real timer, so a loaded CI runner can pass the 5s default; delay:null removes it and this
+// raises the ceiling for the slow tail.
+vi.setConfig({ testTimeout: 30_000 });
+
 const labels: ContactStepLabels = {
   title: "Your contact details",
   subtitle: "Order updates",
@@ -78,7 +83,8 @@ async function submitOtp(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
   await user.click(screen.getByRole("button", { name: labels.sendOtp }));
 
-  const group = await screen.findByRole("group", { name: labels.otpAria });
+  // Generous timeout: under a loaded full-suite run the OTP step can take over the 1s default.
+  const group = await screen.findByRole("group", { name: labels.otpAria }, { timeout: 8000 });
   const inputs = group.querySelectorAll("input");
   for (let index = 0; index < 6; index += 1) {
     await user.type(inputs[index]!, String(index + 1));
@@ -108,6 +114,33 @@ afterEach(() => {
 });
 
 describe("StepContact authenticated OTP ordering", () => {
+  it("offers a guest the say-Hi link and a way back to checkout through email or Google", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+    vi.stubEnv("NEXT_PUBLIC_WHATSAPP_SENDER", "+260900000001");
+    window.history.pushState({}, "", "/fr/checkout");
+    const user = userEvent.setup({ delay: null });
+    render(
+      <StepContact
+        labels={{
+          ...labels,
+          sayHiHint: "No code yet?",
+          sayHiLink: "Say Hi",
+          otherSignIn: "Use email or Google",
+        }}
+        onComplete={vi.fn()}
+      />,
+    );
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    expect(await screen.findByRole("link", { name: "Use email or Google" })).toHaveAttribute(
+      "href",
+      "/fr/login?next=%2Ffr%2Fcheckout",
+    );
+    expect(screen.getByRole("link", { name: "Say Hi" })).toBeInTheDocument();
+    vi.unstubAllEnvs();
+    window.history.pushState({}, "", "/");
+  });
+
   it("orders verify, cart merge, contact persistence, then Fulfilment", async () => {
     const events: string[] = [];
     verifyOtp.mockImplementation(async () => {
@@ -126,7 +159,7 @@ describe("StepContact authenticated OTP ordering", () => {
       return { contact_skipped: false };
     });
     const onComplete = vi.fn(() => events.push("onComplete"));
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
 
     render(<StepContact labels={labels} onComplete={onComplete} />);
     await submitOtp(user);
@@ -148,7 +181,7 @@ describe("StepContact authenticated OTP ordering", () => {
       .mockRejectedValueOnce(new Error("merge failed"))
       .mockResolvedValueOnce({ access_token: "real-session-token" });
     const onComplete = vi.fn();
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
 
     render(<StepContact labels={labels} onComplete={onComplete} />);
     await submitOtp(user);
@@ -181,7 +214,7 @@ it("does not resume accepted OTP work after the contact surface unmounts", async
     }),
   );
   const onComplete = vi.fn();
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   const view = render(<StepContact labels={labels} onComplete={onComplete} />);
   await submitOtp(user);
   expect(verifyOtp).toHaveBeenCalledOnce();

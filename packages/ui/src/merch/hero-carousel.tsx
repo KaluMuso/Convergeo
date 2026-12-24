@@ -15,6 +15,8 @@ import { usePrefersReducedData } from "../use-prefers-reduced-data";
 
 const DEFAULT_AUTO_ADVANCE_MS = 5000;
 const CONTROL_MIN_SIZE_PX = 44;
+/** Titles longer than this step down one size on phones so they hold to two lines. */
+const HERO_LONG_TITLE_CHARS = 42;
 
 export type HeroCarouselSlide = {
   key: string;
@@ -84,6 +86,7 @@ export function HeroCarousel({
   const carouselId = useId();
   const stripRef = useRef<HTMLDivElement>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [mediaLoaded, setMediaLoaded] = useState<Set<number>>(() => new Set([0]));
   const [liveMessage, setLiveMessage] = useState("");
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
@@ -96,6 +99,18 @@ export function HeroCarousel({
   const prefersReducedData = usePrefersReducedData();
 
   const total = slides.length;
+
+  useEffect(() => {
+    setMediaLoaded((prev) => {
+      if (prev.has(currentIndex)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.add(currentIndex);
+      return next;
+    });
+  }, [currentIndex]);
+
   const canAutoAdvance =
     total > 1 && !prefersReducedMotion && !prefersReducedData && autoAdvanceMs > 0;
 
@@ -317,7 +332,7 @@ export function HeroCarousel({
                 position: "relative",
                 flex: "0 0 100%",
                 scrollSnapAlign: "start",
-                minHeight: "calc(clamp(22rem, 46vw, 30rem) + var(--hero-overlap, 0px))",
+                minHeight: "calc(clamp(15rem, 46vw, 30rem) + var(--hero-overlap, 0px))",
                 display: "grid",
                 alignItems: "end",
               }}
@@ -330,7 +345,18 @@ export function HeroCarousel({
                   overflow: "hidden",
                 }}
               >
-                {slide.media}
+                {mediaLoaded.has(index) ? (
+                  slide.media
+                ) : (
+                  <div
+                    aria-hidden
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      background: "var(--bg-2)",
+                    }}
+                  />
+                )}
                 <div className="v-hero__slide-scrim" aria-hidden />
               </div>
 
@@ -345,7 +371,18 @@ export function HeroCarousel({
                       {slide.eyebrow}
                     </p>
                   ) : null}
-                  {slide.title ? <p className="v-hero__title font-display">{slide.title}</p> : null}
+                  {slide.title ? (
+                    <p
+                      className={`v-hero__title font-display${
+                        typeof slide.title === "string" &&
+                        slide.title.length > HERO_LONG_TITLE_CHARS
+                          ? " v-hero__title--long"
+                          : ""
+                      }`}
+                    >
+                      {slide.title}
+                    </p>
+                  ) : null}
                   {slide.subtitle ? <p className="v-hero__subtitle">{slide.subtitle}</p> : null}
                   {slide.cta ? (
                     <div
@@ -468,7 +505,22 @@ export function HeroCarousel({
                   pointerEvents: "auto",
                 }}
               >
-                {isPaused ? labels.resume : labels.pause}
+                <svg
+                  aria-hidden
+                  viewBox="0 0 24 24"
+                  width="20"
+                  height="20"
+                  fill="currentColor"
+                  focusable="false"
+                  data-testid="hero-carousel-pause-icon"
+                >
+                  {isPaused ? (
+                    <path d="M8 5.5v13l11-6.5-11-6.5Z" />
+                  ) : (
+                    <path d="M7 5h3.5v14H7V5Zm6.5 0H17v14h-3.5V5Z" />
+                  )}
+                </svg>
+                <span className="sr-only">{isPaused ? labels.resume : labels.pause}</span>
               </button>
             ) : null}
             <div
@@ -511,7 +563,7 @@ export function HeroCarousel({
                       background:
                         index === currentIndex
                           ? "var(--primary)"
-                          : "color-mix(in srgb, var(--panel-text) 72%, transparent)",
+                          : "color-mix(in srgb, var(--text) 55%, transparent)",
                       transition: prefersReducedMotion
                         ? undefined
                         : "width var(--dur) var(--ease-std)",

@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError } from "@vergeo/config";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -23,6 +24,7 @@ type DispatchPanelProps = {
 
 export function DispatchPanel({ order, events: DISPATCH_EVENTS, onSuccess }: DispatchPanelProps) {
   const t = useTranslations("admin.orders.dispatch");
+  const tCod = useTranslations("admin.orders.codPhoneConfirm");
   const [courier, setCourier] = useState<DispatchCourier>(DEFAULT_DISPATCH_COURIER);
   const [courierOther, setCourierOther] = useState("");
   const [trackingNote, setTrackingNote] = useState("");
@@ -33,11 +35,14 @@ export function DispatchPanel({ order, events: DISPATCH_EVENTS, onSuccess }: Dis
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [success, setSuccess] = useState(false);
 
+  const codPhoneConfirmed = !order.cod || Boolean(order.cod_phone_confirmed_at);
+
   const ready = isDispatchFormReady({
     courier,
     courierOther,
     trackingNote,
     confirmedManual,
+    codPhoneConfirmed,
   });
 
   const submit = async () => {
@@ -60,6 +65,10 @@ export function DispatchPanel({ order, events: DISPATCH_EVENTS, onSuccess }: Dis
       setConfirmedManual(false);
       onSuccess();
     } catch (err) {
+      if (err instanceof ApiError && err.code === "cod_phone_confirm_required") {
+        setError(tCod("requiredForDispatch"));
+        return;
+      }
       const classified = classifyAdminRequestError(err);
       if (classified.kind === "permission") {
         setPermissionDenied(true);
@@ -142,10 +151,17 @@ export function DispatchPanel({ order, events: DISPATCH_EVENTS, onSuccess }: Dis
         <span className="text-muted">{t("confirmManual")}</span>
       </label>
 
+      {!codPhoneConfirmed ? (
+        <p className="text-sm text-warning" role="status">
+          {tCod("requiredForDispatch")}
+        </p>
+      ) : null}
       {permissionDenied ? (
         <p className="text-sm text-warning">{error}</p>
       ) : error ? (
-        <p className="text-sm text-danger">{error}</p>
+        <p className="text-sm text-danger" role="alert">
+          {error}
+        </p>
       ) : null}
       {success ? <p className="text-sm text-success">{t("success")}</p> : null}
 

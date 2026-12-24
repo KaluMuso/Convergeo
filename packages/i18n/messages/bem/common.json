@@ -1,11 +1,13 @@
 {
   "app": {
     "name": "⚠ Convergeo",
-    "tagline": "⚠ Zambia's marketplace — pay when it arrives"
+    "tagline": "⚠ Zambia's marketplace — Mobile Money & escrow"
   },
   "meta": {
     "defaultDescription": "⚠ Shiteni ifintu, bookeni ma-service, no sangeni ma-event mu Zambia pa Convergeo.",
-    "defaultTitle": "⚠ Convergeo — Zambia marketplace"
+    "defaultTitle": "⚠ Convergeo — Zambia marketplace",
+    "defaultDescriptionProducts": "⚠ Shop products from trusted Lusaka sellers on Convergeo.",
+    "defaultTitleProducts": "⚠ Convergeo — Shop products in Zambia"
   },
   "common": {
     "loading": "Ilekete…",
@@ -110,8 +112,8 @@
     "voiceDenied": "⚠ Microphone is blocked. Allow it in your browser settings, or type your question."
   },
   "paymentTrust": {
-    "footerSeal": "Lipileni mu cash ilyo order yafika",
-    "footerPaymentNote": "Cash on delivery · Ukulipila pa intaneti kukesa"
+    "footerSeal": "⚠ You pay → Held by Convergeo → Released",
+    "footerPaymentNote": "⚠ Mobile Money & cards with escrow"
   },
   "codTrust": {
     "line": "⚠ You pay on delivery → We deliver → You confirm"
@@ -130,7 +132,7 @@
       "escrow": "⚠ Held by Convergeo until you're happy",
       "verified": "Verified sellers",
       "returns": "Returns policy",
-      "momoCod": "Pay with Mobile Money or cash on delivery"
+      "momoCod": "⚠ Pay with Mobile Money or card"
     },
     "recentlyViewed": {
       "title": "Recently viewed",

@@ -112,6 +112,11 @@ async function flagAccessible(flag: string): Promise<boolean> {
   }
 }
 
+/** Whether vendor business types (flag `vendor_business_types`) are on; fail closed. */
+export async function isBusinessTypesEnabled(): Promise<boolean> {
+  return flagAccessible(BUSINESS_TYPES_FLAG_KEY);
+}
+
 /** Whether the vendor Clips studio route may render (server-side, fail closed). */
 export async function isClipsRouteAccessible(): Promise<boolean> {
   return flagAccessible(CLIPS_FLAG);

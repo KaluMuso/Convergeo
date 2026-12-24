@@ -147,6 +147,8 @@ export type FulfilmentStepLabels = {
   outsideZone: string;
   /** Shown when the seller does not offer a hand-over route for an item. */
   notOffered?: string;
+  /** Shown beside a disabled “I will collect it” choice. */
+  pickupUnavailable?: string;
   mixedHint: string;
   continue: string;
   subtotal: string;
@@ -354,6 +356,9 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       otpAria: messages.contact.otpAria,
       otpDigit: messages.contact.otpDigitTemplate,
       resend: messages.contact.resend,
+      sayHiHint: messages.contact.sayHiHint?.replace("{resend}", messages.contact.resend ?? ""),
+      sayHiLink: messages.contact.sayHiLink,
+      otherSignIn: messages.contact.otherSignIn,
       resendIn: messages.contact.resendInTemplate,
       changePhone: messages.contact.changePhone,
       loading: messages.contact.loading,
@@ -393,6 +398,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       pickupClosed: messages.fulfilment.pickupClosed,
       outsideZone: messages.fulfilment.outsideZone,
       notOffered: messages.fulfilment.notOffered,
+      pickupUnavailable: messages.fulfilment.pickupUnavailable,
       mixedHint: messages.fulfilment.mixedHint,
       continue: messages.fulfilment.continue,
       subtotal: messages.fulfilment.subtotal,
