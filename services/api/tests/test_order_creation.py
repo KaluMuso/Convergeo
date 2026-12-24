@@ -376,6 +376,14 @@ def release_cod_slot(conn: PgConn, customer_id: str = CUSTOMER_ID) -> None:
         f"UPDATE public.orders SET cod = false WHERE customer_id = '{customer_id}' AND cod;"
     )
     assert result.ok, result.error
+    # #1810: these tests prove order math, not the K500 cash cap, so lift the cap for them.
+    # The cap itself is proven in tests/test_cod_cap_strikes_real_db.py.
+    cap = conn.run(
+        "INSERT INTO public.platform_config (key, value, description) "
+        "VALUES ('cod_open_cap_ngwee', '100000000'::jsonb, 'test: cap lifted') "
+        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;"
+    )
+    assert cap.ok, cap.error
 
 
 def _group_status(conn: PgConn, session_id: str) -> str:
