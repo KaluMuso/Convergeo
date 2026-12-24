@@ -44,6 +44,8 @@ export function ResendCountdown({
     try {
       await onResend();
       setSecondsLeft(cooldownSeconds);
+    } catch {
+      // The caller already showed its own error; keep the button ready to try again.
     } finally {
       setLoading(false);
     }

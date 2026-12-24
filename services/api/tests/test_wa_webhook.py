@@ -1686,16 +1686,16 @@ def test_unmatched_status_title_cannot_forge_a_log_line_or_leak_a_number(
 
 
 _HOSTILE_TITLES = [
-    "260 971 715 270",
-    "+260-971-715-270",
-    "260.971.715.270",
-    "(260) 97 171 5270",
-    "260,971,715,270",
-    "260_971_715_270",
-    "2 6 0 9 7 1 7 1 5 2 7 0",
-    "260971\u200b715270",
+    "260 970 000 001",
+    "+260-970-000-001",
+    "260.970.000.001",
+    "(260) 97 000 0001",
+    "260,970,000,001",
+    "260_970_000_001",
+    "2 6 0 9 7 0 0 0 0 0 0 1",
+    "260970\u200b000001",
     f"see {WAMID} please",
-    "260971715270",
+    "260970000001",
 ]
 
 
@@ -1727,7 +1727,7 @@ def test_unmatched_status_title_masks_numbers_and_ids_in_line_and_record(
     record_titles = " ".join(str(e["title"]) for e in records[0].__dict__["meta_errors"])
     for text in (line, record_titles):
         digits_only = "".join(ch for ch in text if ch.isdigit())
-        assert "260971715270" not in digits_only.replace("131026", "")
+        assert "260970000001" not in digits_only.replace("131026", "")
         assert "wamid" not in text.lower()
         assert WAMID[:-6] not in text
     assert "131026" in line
@@ -1743,10 +1743,10 @@ def test_unmatched_status_caps_numeric_fields_and_cleans_status_extra(
     webhook_client: TestClient,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    payload = _status_payload(message_id=WAMID, status="Failed\n260971715270")
+    payload = _status_payload(message_id=WAMID, status="Failed\n260970000001")
     status = payload["entry"][0]["changes"][0]["value"]["statuses"][0]
-    status["timestamp"] = "260971715270"
-    status["errors"] = [{"code": 260971715270, "title": "x"}]
+    status["timestamp"] = "260970000001"
+    status["errors"] = [{"code": 260970000001, "title": "x"}]
     body = json.dumps(payload).encode("utf-8")
 
     with caplog.at_level("WARNING"):
@@ -1761,7 +1761,7 @@ def test_unmatched_status_caps_numeric_fields_and_cleans_status_extra(
 
     record = [r for r in caplog.records if "unknown outbox message" in r.getMessage()][0]
     rendered = f"{record.getMessage()} {record.__dict__['status']} {record.__dict__['meta_errors']}"
-    assert "260971715270" not in rendered
+    assert "260970000001" not in rendered
     assert "meta_ts=None" in record.getMessage()
     assert "\n" not in record.__dict__["status"]
 

@@ -136,7 +136,7 @@ export function SavedItemsPanel({ locale, labels, signedIn }: Props) {
 
       {!hydrated ? (
         <div
-          className="min-h-svh space-y-3"
+          className="space-y-3"
           data-testid="saved-items-loading"
           aria-busy="true"
         >

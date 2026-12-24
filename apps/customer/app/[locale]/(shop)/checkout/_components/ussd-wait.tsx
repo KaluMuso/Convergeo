@@ -477,7 +477,7 @@ export function PendingPaymentShell({
 
   if (sessionLoading || (!statusPayload && !loadError)) {
     return (
-      <div className="min-h-svh space-y-4" aria-live="polite">
+      <div className="space-y-4" aria-live="polite">
         <h1 className="font-display text-h1 text-display-ink">{labels.neutralTitle}</h1>
         <div className="flex items-center gap-3">
           <Spinner label={labels.loading} />

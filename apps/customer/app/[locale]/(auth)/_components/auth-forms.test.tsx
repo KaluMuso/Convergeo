@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -173,6 +173,54 @@ describe("PhoneForm", () => {
       expect(screen.getByRole("alert")).toHaveTextContent(phoneLabels.sendFailed);
     });
     expect(screen.getByRole("alert")).not.toHaveTextContent("60");
+  });
+
+  it("sign-in (login mode) never asks Auth to create an account", async () => {
+    const user = userEvent.setup();
+    render(<PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" mode="login" />);
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(signInWithOtp).toHaveBeenCalled());
+    expect(signInWithOtp.mock.calls[0]![0]).toMatchObject({ options: { shouldCreateUser: false } });
+  });
+
+  it("shows its own code-limit text when the code limit answers 429", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({ error: { status: 429 } });
+    render(
+      <PhoneForm
+        locale="en"
+        labels={{ ...phoneLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        otpPath="/otp"
+      />,
+    );
+
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Too many codes. Wait 10 minutes.");
+    });
+    expect(screen.getByRole("alert")).not.toHaveTextContent(phoneLabels.sendFailed);
+  });
+
+  it("keeps the send-failed text for other send errors even when a code-limit text exists", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({ error: { status: 400, code: "unexpected_failure" } });
+    render(
+      <PhoneForm
+        locale="en"
+        labels={{ ...phoneLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        otpPath="/otp"
+      />,
+    );
+
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(phoneLabels.sendFailed);
+    });
   });
 
   /**
@@ -547,6 +595,43 @@ describe("OtpForm", () => {
         expect(verifyOtp).toHaveBeenCalledTimes(2);
       });
     });
+  });
+});
+
+describe("OtpForm resend code limit", () => {
+  it("shows its own code-limit text when a resend answers 429, then clears it on success", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const user = userEvent.setup();
+    signInWithOtp
+      .mockResolvedValueOnce({ error: { status: 429 } })
+      .mockResolvedValueOnce({ error: null });
+    // (resend never creates an account; asserted below)
+    render(
+      <OtpForm
+        locale="en"
+        phone="+260971234567"
+        labels={{ ...otpLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        loginPath="/login"
+        defaultNextPath="/en"
+      />,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(61_000);
+    });
+    await user.click(screen.getByRole("button", { name: "Resend code" }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Too many codes. Wait 10 minutes.");
+    });
+    expect(screen.getByRole("alert")).not.toHaveTextContent(otpLabels.sendFailed);
+
+    await user.click(screen.getByRole("button", { name: "Resend code" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Too many codes. Wait 10 minutes.")).not.toBeInTheDocument();
+    });
+    for (const call of signInWithOtp.mock.calls) {
+      expect(call[0]).toEqual({ phone: "+260971234567", options: { shouldCreateUser: false } });
+    }
   });
 });
 

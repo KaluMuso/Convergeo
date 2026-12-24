@@ -36,7 +36,8 @@ export default async function OtpPage({ params, searchParams }: PageProps) {
     return null;
   }
 
-  if (!phone) {
+  // WhatsApp sign-in is off: the code page is not reachable by a direct link either.
+  if (!phone || process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED !== "true") {
     redirect(`/${locale}/login`);
   }
 
@@ -70,6 +71,7 @@ export default async function OtpPage({ params, searchParams }: PageProps) {
     throttled,
     generic: t("errors.generic"),
     sendFailed: t("errors.sendFailed"),
+    codeLimit: t("errors.codeLimit"),
     sayHiHint: String(t.raw("otp.sayHiHint")).replace("{resend}", t("otp.resend")),
     sayHiLink: t("otp.sayHiLink"),
     otherSignIn: t("otp.otherSignIn"),

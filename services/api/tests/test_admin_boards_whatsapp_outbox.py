@@ -71,7 +71,7 @@ def test_mask_destination_reads_canonical_to_key() -> None:
     masked = _mask_destination({"to": "+260971234567"})
     assert masked is not None
     assert "971234567" not in (masked or "")
-    assert masked.startswith("+")
+    assert masked == "••••4567"
 
 
 @pytest.mark.parametrize("role", ["customer", "vendor"])

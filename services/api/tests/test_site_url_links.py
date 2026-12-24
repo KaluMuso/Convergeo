@@ -63,7 +63,7 @@ def test_out_for_delivery_fallback_link_uses_the_environment_site(
     monkeypatch.setenv("WHATSAPP_ORDER_TEMPLATES_V2", "true")
     rendered = whatsapp.render_whatsapp_template(
         "order_shipped",
-        {"to": "+260971715270", "order_reference": "2D9521A0", "tracking_info": "Courier: Sam."},
+        {"to": "+260970000001", "order_reference": "2D9521A0", "tracking_info": "Courier: Sam."},
     )
     assert rendered.meta_template_name == "out_for_delivery"
     assert rendered.body_parameters[2] == f"{STAGING_SITE_URL}/en/account/orders"
@@ -113,7 +113,7 @@ def test_shipped_message_parameters_carry_short_number_and_staging_link(
     monkeypatch.setenv("ENV", "staging")
     monkeypatch.setenv("WHATSAPP_ORDER_TEMPLATES_V2", "true")
     payload = dict(_shipped(_fresh_client()))
-    payload["to"] = "+260971715270"
+    payload["to"] = "+260970000001"
     rendered = whatsapp.render_whatsapp_template("order_shipped", payload)
     ref, _note, link = rendered.body_parameters
     assert ref == ORDER_ID.replace("-", "")[:8].upper()

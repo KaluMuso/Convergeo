@@ -29,7 +29,7 @@ export function GroupCheckoutLazy(props: GroupCheckoutProps) {
     <Suspense
       fallback={
         <section
-          className="min-h-svh space-y-4 px-4 py-6"
+          className="space-y-4 px-4 py-6"
           data-testid="group-checkout"
           aria-busy="true"
         >

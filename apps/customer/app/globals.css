@@ -305,6 +305,14 @@ body:has([data-testid="fab-footer-toggle"]) .v-back-to-top {
   }
 }
 
+/* A short page (the cart) marks itself with data-shop-short: the shop main then drops its
+   full-screen minimum height, so the footer sits right under the content instead of below a
+   screen of empty space. The footer still reaches the bottom of the window through the body's
+   flex column. Browsers without :has() keep the old full-height main. */
+.shop-main:has([data-shop-short]) {
+  min-height: 0;
+}
+
 /* Cart (phones): the sticky total + Checkout bar is published as
    --cart-summary-h (and data-cart-summary) by the cart page; ride above it (3.5rem = its bottom offset). */
 @media (max-width: 63.99rem) {

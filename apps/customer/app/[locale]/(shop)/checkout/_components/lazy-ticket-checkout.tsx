@@ -17,7 +17,7 @@ export function LazyTicketCheckout(props: TicketCheckoutProps) {
     <Suspense
       fallback={
         <section
-          className="min-h-svh space-y-6 p-4"
+          className="space-y-6 p-4"
           aria-busy="true"
           data-testid="ticket-checkout-loading"
         >

@@ -40,7 +40,7 @@ function Switch({ locale, labels, groupLabels }: Props) {
  */
 function EntrySkeleton({ labels }: { labels: CheckoutShellLabels }) {
   return (
-    <div className="min-h-svh space-y-6" aria-busy="true" data-testid="checkout-entry-skeleton">
+    <div className="space-y-6" aria-busy="true" data-testid="checkout-entry-skeleton">
       <h1 className="font-display text-h1 text-display-ink">{labels.pageTitle}</h1>
       <div className="space-y-4">
         <div className="space-y-1">

@@ -11,6 +11,8 @@ import { useProgressiveLoad, type ProgressivePage } from "./use-progressive-load
 
 afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "");
   vi.restoreAllMocks();
 });
 

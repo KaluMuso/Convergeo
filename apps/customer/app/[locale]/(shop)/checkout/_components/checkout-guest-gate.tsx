@@ -1,10 +1,10 @@
 "use client";
 
-import { LinkButton } from "@vergeo/ui/src/link-button";
-import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useSession } from "../../../../../lib/customer-session";
+
+import { GuestSignInPrompt } from "./guest-sign-in-prompt";
 
 type CheckoutGuestGateProps = {
   locale: string;
@@ -66,28 +66,11 @@ export function CheckoutGuestGate({
   if (signedOut && cart === "empty") return empty;
   if (!signedOut || cart === "reading") {
     return (
-      <p role="status" className="min-h-svh font-body text-sm text-text-2">
+      <p role="status" className="font-body text-sm text-text-2">
         {loading}
       </p>
     );
   }
 
-  const next = encodeURIComponent(`/${locale}/checkout`);
-  return (
-    <section className="space-y-4" data-testid="checkout-guest-gate">
-      <h1 className="font-display text-h2 text-display-ink">{title}</h1>
-      <p className="font-body text-sm text-text">{body}</p>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-        <LinkButton href={`/${locale}/login?next=${next}`} LinkComponent={Link}>
-          {signIn}
-        </LinkButton>
-        <Link
-          href={`/${locale}/signup?next=${next}`}
-          className="inline-flex min-h-11 items-center justify-center font-body text-sm font-medium text-primary underline-offset-2 hover:underline"
-        >
-          {createAccount}
-        </Link>
-      </div>
-    </section>
-  );
+  return <GuestSignInPrompt locale={locale} labels={{ title, body, signIn, createAccount }} />;
 }

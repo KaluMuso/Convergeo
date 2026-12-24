@@ -254,7 +254,7 @@ export function PostJobForm({ locale, initialCategory }: PostJobFormProps) {
   if (sessionLoading) {
     return (
       <p
-        className="min-h-svh font-body text-sm text-text-3"
+        className="font-body text-sm text-text-3"
         role="status"
         aria-live="polite"
         aria-busy="true"

@@ -336,10 +336,7 @@ export function TicketCheckout({
   const eventName = order?.eventTitle || order?.title;
 
   return (
-    <section
-      className={`mx-auto flex w-full max-w-lg flex-col gap-4${loading || session.loading ? " min-h-svh" : ""}`}
-      data-testid="ticket-checkout"
-    >
+    <section className="mx-auto flex w-full max-w-lg flex-col gap-4" data-testid="ticket-checkout">
       <h1 className="font-display text-h2 text-display-ink">{labels.pageTitle}</h1>
       {loading || session.loading ? <p className="text-sm text-text-2">{labels.loading}</p> : null}
       {!loading && !session.loading && !session.session ? (

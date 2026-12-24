@@ -48,6 +48,8 @@ export type CartLine = {
   wholesale: boolean;
   line_total_ngwee: number;
   title_override: string | null;
+  /** Thumbnail (Cloudinary public id); absent or null shows the placeholder. */
+  image_public_id?: string | null;
   sale_unit?: SaleUnit;
   unit_step_milli?: number;
   min_steps?: number;
