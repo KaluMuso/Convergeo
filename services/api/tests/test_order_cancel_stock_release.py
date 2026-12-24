@@ -32,7 +32,7 @@ CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
 VENDOR_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 VENDOR_A_OWNER = "33333333-3333-3333-3333-333333333333"
 ADMIN_ID = "66666666-6666-6666-6666-666666666666"
-PRICE = 40_000
+PRICE = 20_000  # K200: two cash orders stay under the K500 cap (#1810)
 _DB_NAME = "vergeo5_order_stock_release_test"
 
 
