@@ -7,11 +7,7 @@ import {
   ProgressiveLoadControls,
   type ProgressiveLoadControlsLabels,
 } from "../progressive-load/progressive-load-controls";
-import {
-  discardPlaceIfReloaded,
-  readFilters,
-  saveFilters,
-} from "../progressive-load/progressive-load-restore";
+import { discardPlaceIfReloaded, readFilters } from "../progressive-load/progressive-load-restore";
 import { useProgressiveLoad } from "../progressive-load/use-progressive-load";
 
 import { CompareOtherShopsLink, type StorefrontCompare } from "./business-home/compare-other-shops";
@@ -31,6 +27,13 @@ type StorefrontProductsProps = {
   /** Load-more wording. Without it the whole catalogue renders at once. */
   loadLabels?: ProgressiveLoadControlsLabels;
 };
+
+/** Saving the search text is rare, so that code loads on first use. */
+function persistFilters(filters: Record<string, string | null>) {
+  void import("../progressive-load/progressive-load-save").then((saver) =>
+    saver.saveFilters(filters),
+  );
+}
 
 /** Products shown before the shopper scrolls or presses Load more. */
 export const STOREFRONT_PAGE_SIZE = 24;
@@ -125,12 +128,12 @@ export function StorefrontProducts({
   }, []);
   const changeQuery = (value: string) => {
     setQuery(value);
-    saveFilters({ query: value, category });
+    persistFilters({ query: value, category });
   };
   const changeCategory = (value: string | null) => {
     if (value === category) return;
     setCategory(value);
-    saveFilters({ query, category: value });
+    persistFilters({ query, category: value });
   };
 
   const categories = useMemo(() => {

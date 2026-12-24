@@ -44,6 +44,16 @@ const make = (count: number): StorefrontListing[] =>
     pickupAvailable: false,
   }));
 
+/** Saving a place loads on first use; wait until it has landed before leaving the page. */
+const placeSaved = (suffix = "") =>
+  waitFor(() =>
+    expect(
+      Object.keys(window.sessionStorage).some((k) =>
+        suffix ? k.endsWith(suffix) : /^vg:pl:[^:]+$/.test(k),
+      ),
+    ).toBe(true),
+  );
+
 const loadLabels = {
   loadMore: "Load more",
   loading: "Loading…",
@@ -103,6 +113,7 @@ describe("StorefrontProducts load more", () => {
     await waitFor(() =>
       expect(screen.getAllByRole("listitem")).toHaveLength(STOREFRONT_PAGE_SIZE + 5),
     );
+    await placeSaved();
     view.unmount();
     render_(STOREFRONT_PAGE_SIZE + 5);
     expect(screen.getAllByRole("listitem")).toHaveLength(STOREFRONT_PAGE_SIZE + 5);
@@ -113,6 +124,7 @@ describe("StorefrontProducts load more", () => {
     const view = render_(STOREFRONT_PAGE_SIZE + 5);
     await user.type(screen.getByRole("searchbox"), "Item 1");
     await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(11));
+    await placeSaved(":f");
     view.unmount();
     render_(STOREFRONT_PAGE_SIZE + 5);
     await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(11));
@@ -141,6 +153,7 @@ describe("StorefrontProducts load more", () => {
     await waitFor(() =>
       expect(screen.getAllByRole("listitem")).toHaveLength(STOREFRONT_PAGE_SIZE + 5),
     );
+    await placeSaved();
     view.unmount();
     render(ui);
     expect(screen.getAllByRole("listitem")).toHaveLength(STOREFRONT_PAGE_SIZE + 5);

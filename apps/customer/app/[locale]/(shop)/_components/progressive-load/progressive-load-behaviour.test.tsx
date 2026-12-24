@@ -61,6 +61,16 @@ function Harness({
   );
 }
 
+/** Saving a place loads on first use; wait until it has landed before leaving the page. */
+const placeSaved = (suffix = "") =>
+  waitFor(() =>
+    expect(
+      Object.keys(window.sessionStorage).some((k) =>
+        suffix ? k.endsWith(suffix) : /^vg:pl:[^:]+$/.test(k),
+      ),
+    ).toBe(true),
+  );
+
 const first: Item[] = [{ id: "a", title: "Alpha" }];
 
 beforeEach(() => {
@@ -151,7 +161,12 @@ describe("keeping the place for the Back button", () => {
     window.dispatchEvent(new Event("scroll"));
     vi.advanceTimersByTime(300);
     vi.useRealTimers();
+    // Writing the place loads on first use, so wait for it to land.
+    await waitFor(() =>
+      expect(Object.keys(window.sessionStorage).some((k) => k.endsWith(":y"))).toBe(true),
+    );
 
+    await placeSaved();
     view.unmount();
     // Back button: same history entry, the server renders the first page again.
     render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
@@ -173,6 +188,7 @@ describe("keeping the place for the Back button", () => {
     const view = render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
     await userEvent.setup().click(screen.getByTestId("t-load-more"));
     await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+    await placeSaved();
     view.unmount();
 
     // A new history entry has no saved place.
@@ -189,6 +205,7 @@ describe("keeping the place for the Back button", () => {
     const view = render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
     await userEvent.setup().click(screen.getByTestId("t-load-more"));
     await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+    await placeSaved();
     view.unmount();
 
     render(
@@ -205,6 +222,7 @@ describe("keeping the place for the Back button", () => {
     const view = render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
     await userEvent.setup().click(screen.getByTestId("t-load-more"));
     await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+    await placeSaved();
     view.unmount();
 
     const later = Date.now() + 31 * 60 * 1000;
@@ -221,6 +239,7 @@ describe("keeping the place for the Back button", () => {
     const view = render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
     await userEvent.setup().click(screen.getByTestId("t-load-more"));
     await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+    await placeSaved();
     view.unmount();
 
     vi.resetModules();
@@ -249,7 +268,8 @@ describe("keeping the place for the Back button", () => {
   });
 
   it("does not let a page being left overwrite the place of the entry returned to", async () => {
-    const { saveSnapshot, readSnapshot } = await import("./progressive-load-restore");
+    const { saveSnapshot } = await import("./progressive-load-save");
+    const { readSnapshot } = await import("./progressive-load-restore");
     window.history.replaceState({ __vgPl: "entryA" }, "");
     saveSnapshot({ resetKey: "k", items: [{ id: "a", title: "A" }], cursor: "c1" }, "entryA");
     // The shopper pressed Back: history now belongs to another entry.
@@ -261,7 +281,8 @@ describe("keeping the place for the Back button", () => {
   });
 
   it("keeps the last complete place when a list is too long to store", async () => {
-    const { saveSnapshot, readSnapshot } = await import("./progressive-load-restore");
+    const { saveSnapshot } = await import("./progressive-load-save");
+    const { readSnapshot } = await import("./progressive-load-restore");
     const items = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `i${i}`, title: "x" }));
     saveSnapshot({ resetKey: "k", items: items(10), cursor: "c10" });
     saveSnapshot({ resetKey: "k", items: items(300), cursor: "c300" });
@@ -269,7 +290,7 @@ describe("keeping the place for the Back button", () => {
   });
 
   it("removes old saved places so storage does not fill up", async () => {
-    const { saveSnapshot } = await import("./progressive-load-restore");
+    const { saveSnapshot } = await import("./progressive-load-save");
     for (let i = 0; i < 15; i += 1) {
       window.history.pushState(null, "", `/p${i}`);
       saveSnapshot({ resetKey: "k", items: [{ id: "a", title: "A" }], cursor: "c" });
