@@ -41,7 +41,7 @@ test('operator addresses come from env, not the file; brand is Convergeo', () =>
     assert.ok(!/Vergeo5 Alert/.test(raw), `${f} uses the old brand in the alert`);
   }
   const email = load('ops-uptime-checks.json').nodes.find((n) => n.name === 'Email Both Operators');
-  assert.match(email.parameters.jsonBody, /OPS_ALERT_EMAIL_TO/);
+  assert.match(email.parameters.jsonBody, /Settings \(alert address\)/);
   assert.match(email.parameters.jsonBody, /Convergeo Alert/);
 });
 
@@ -127,7 +127,7 @@ test('uptime: a failed alert email is retried next check, and a failed recovery 
 test('uptime: email node does not retry; confirm node is wired and handles two alerts in one run', () => {
   const w = load(UT); const e = w.nodes.find((n) => n.name === 'Email Both Operators');
   assert.equal(e.retryOnFail, undefined);
-  const chain = ['Every minute', 'Check Shop', 'Check Vendor', 'Check Admin', 'Check API health', 'Check API ready', 'Evaluate'];
+  const chain = ['Every minute', 'Settings (alert address)', 'Check Shop', 'Check Vendor', 'Check Admin', 'Check API health', 'Check API ready', 'Evaluate'];
   for (let i = 0; i < chain.length - 1; i++) assert.ok(w.connections[chain[i]].main[0].some((c) => c.node === chain[i + 1]), chain[i]);
   assert.ok(w.connections.Evaluate.main[0].some((c) => c.node === 'Email Both Operators'));
   assert.ok(w.connections['Email Both Operators'].main[0].some((c) => c.node === 'Confirm email sent'));
@@ -147,6 +147,19 @@ test('uptime: Access regex needs https, a cloudflareaccess.com host and a slash'
   const sd2 = {}; const c = { ...up(), 'Check Admin': { statusCode: 302, headers: { location: 'https://x.cloudflareaccess.com.evil.io/' }, data: '' } };
   run(UT, 'Evaluate', { byNode: c, sd: sd2 }); run(UT, 'Evaluate', { byNode: c, sd: sd2 });
   assert.equal(run(UT, 'Evaluate', { byNode: c, sd: sd2 })[0].key, 'admin');
+});
+test('uptime: no $env use; the alert address is a placeholder that fails loudly until King sets it', () => {
+  const w = load(UT); const raw = JSON.stringify(w.nodes.filter((n) => !/^SMS/.test(n.name) || !n.disabled)); // the disabled SMS node is the only one allowed
+  assert.ok(!/\$env/.test(raw), 'uptime workflow must not read $env outside the disabled SMS node');
+  const node = w.nodes.find((n) => n.name === 'Settings (alert address)');
+  assert.match(node.parameters.jsCode, /REPLACE_WITH_ALERT_EMAIL/);
+  const runIt = (code) => new vm.Script(`(function(){${code}})()`).runInContext(vm.createContext({ Error }));
+  assert.throws(() => runIt(node.parameters.jsCode), /Settings \(alert address\)/);
+  const ok = runIt(node.parameters.jsCode.replace('REPLACE_WITH_ALERT_EMAIL', 'ops@example.com, b@example.com'));
+  assert.deepEqual(JSON.parse(JSON.stringify(ok[0].json.alert_to)), ['ops@example.com', 'b@example.com']);
+  assert.throws(() => runIt(node.parameters.jsCode.replace('REPLACE_WITH_ALERT_EMAIL', 'not-an-address')));
+  assert.ok(w.connections['Every minute'].main[0].some((c) => c.node === 'Settings (alert address)'));
+  assert.ok(w.connections['Settings (alert address)'].main[0].some((c) => c.node === 'Check Shop'));
 });
 test('uptime: admin check does not follow redirects; every check has a short timeout', () => {
   const w = load(UT); const n = (x) => w.nodes.find((k) => k.name === x);

@@ -84,7 +84,7 @@ API release; until then `ops-money-checks` and `ops-p2-digest` get a 404 and sta
 Code logic is covered by `node --test infra/n8n/ops-alerts.test.mjs` (thresholds, sustained windows,
 dedupe, recovery, missing data) and `services/api/tests/test_ops_money_report.py`. On the server:
 
-- **uptime**: Execute once manually; expect no email. Temporarily point "Check Shop" at a dead URL, run three times,
+- **uptime**: Execute once manually (after setting the alert address); expect no email. Temporarily point "Check Shop" at a dead URL, run three times,
   expect exactly one P0 email (not a second one on run four); restore the URL and run once, expect one RECOVERED email. (Manual runs do not keep
   static data between executions, so do this step with the workflow active for four minutes, then deactivate.)
 - **metrics**: `curl -X POST https://n8n.vergeo5.com/webhook-test/ops-host-metrics -H 'X-Ops-Metrics-Secret: ...' -d '{"host":{"disk_pct":95}}'`
@@ -108,7 +108,7 @@ Deactivate the workflow. Remove `/etc/cron.d/vergeo5-ops-metrics` to stop the ho
 1. Back up n8n (`/usr/local/bin/vergeo5-n8n-backup`).
 2. n8n: Workflows, Import from file, `infra/n8n/ops-uptime-checks.json`. It imports inactive.
 3. Open node "Email Both Operators", pick the credential `Resend (ops alerts)` (the same Header Auth the router email uses).
-4. Check n8n env `OPS_ALERT_EMAIL_TO` is set (comma separated) and that `N8N_BLOCK_ENV_ACCESS_IN_NODE=false` is set explicitly (n8n 2.x blocks env access in nodes when it is unset). The live workflows use fixed URLs and credentials, so them working does not prove env access is allowed; the alert router does not read `$env` either. If env access is blocked, every alert email fails. Changing it is a live n8n setting plus a restart, so it is King's step.
+4. Open the node "Settings (alert address)" and replace `REPLACE_WITH_ALERT_EMAIL` with the alert address (comma separated for more than one), then save. Until you do, every run fails loudly with a message naming this node. This workflow reads no n8n environment variables, so no n8n setting or restart is needed. The alert router's one `$env` read (node "Find Later Runs") continues on error, so it proves nothing about env access either.
 5. Dry run: in the editor click "Execute workflow", then open node "Evaluate". It must return nothing (no alert items). Every check node should show status 200, or 302 for Admin; the text body is in `data`. A manual run does not keep the failure count between runs.
 6. Alert test (do it once; it is the only step that proves email works): set "Check Shop" URL to `https://www.vergeo5.com/does-not-exist`, switch the workflow active for four minutes (on n8n 2.x, publish after each change). Expect one `[Convergeo Alert P0] uptime - shop` email, then put the URL back, save, and (on n8n 2.x) publish again, and expect one RECOVERED email. Confirm the URL is restored before leaving it. Deactivate when done.
 7. Switch it active. It checks every minute and keeps its state across restarts.
