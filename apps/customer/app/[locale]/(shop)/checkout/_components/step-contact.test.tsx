@@ -194,6 +194,73 @@ describe("StepContact authenticated OTP ordering", () => {
     window.history.pushState({}, "", "/");
   });
 
+  it("never creates an account: the first send passes shouldCreateUser false", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+    const user = userEvent.setup({ delay: null });
+    render(<StepContact labels={labels} onComplete={vi.fn()} />);
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    await screen.findByRole("group", { name: labels.otpAria });
+    expect(signInWithOtp).toHaveBeenCalledWith(
+      expect.objectContaining({ options: { shouldCreateUser: false } }),
+    );
+    vi.unstubAllEnvs();
+  });
+
+  it("never creates an account: resend passes shouldCreateUser false", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
+    render(<StepContact labels={labels} onComplete={vi.fn()} />);
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    await screen.findByRole("group", { name: labels.otpAria });
+    await act(async () => {
+      vi.advanceTimersByTime(120_000);
+    });
+    await user.click(screen.getByRole("button", { name: labels.resend }));
+    expect(signInWithOtp).toHaveBeenCalledTimes(2);
+    expect(signInWithOtp).toHaveBeenLastCalledWith(
+      expect.objectContaining({ options: { shouldCreateUser: false } }),
+    );
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it("a failed send shows the same sign-in and sign-up links whatever the reason", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+    window.history.pushState({}, "", "/en/checkout");
+    signInWithOtp.mockResolvedValue({ error: { message: "Signups not allowed for otp" } });
+    const user = userEvent.setup({ delay: null });
+    render(
+      <StepContact
+        labels={{
+          ...labels,
+          guestGate: {
+            title: "Sign in to check out",
+            body: "Your items are saved.",
+            signIn: "Sign in",
+            createAccount: "Create an account",
+          },
+        }}
+        onComplete={vi.fn()}
+      />,
+    );
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    expect(await screen.findByText(labels.sendFailed)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+      "href",
+      "/en/login?next=%2Fen%2Fcheckout",
+    );
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      "/en/signup?next=%2Fen%2Fcheckout",
+    );
+    vi.unstubAllEnvs();
+    window.history.pushState({}, "", "/");
+  });
+
   it("orders verify, cart merge, contact persistence, then Fulfilment", async () => {
     const events: string[] = [];
     verifyOtp.mockImplementation(async () => {

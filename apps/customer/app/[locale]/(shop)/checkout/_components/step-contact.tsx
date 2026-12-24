@@ -37,7 +37,11 @@ import {
 } from "../../../account/_components/account-api";
 import { contactFieldMessageFromApiError } from "../_lib/contact-step-errors";
 
-import { GuestSignInPrompt, type GuestSignInPromptLabels } from "./guest-sign-in-prompt";
+import {
+  GuestSignInLinks,
+  GuestSignInPrompt,
+  type GuestSignInPromptLabels,
+} from "./guest-sign-in-prompt";
 
 export type ContactStepLabels = {
   title: string;
@@ -165,6 +169,10 @@ export function ContactStepSkeleton({
       </div>
     </div>
   );
+}
+
+function guestLocale(): string {
+  return typeof window === "undefined" ? "en" : window.location.pathname.split("/")[1] || "en";
 }
 
 export function StepContact({
@@ -629,7 +637,8 @@ export function StepContact({
       const supabase = await getBrowserClient();
       const { error } = await supabase.auth.signInWithOtp({
         phone: e164,
-        options: { shouldCreateUser: true },
+        // This form signs in existing accounts only; it must never create one.
+        options: { shouldCreateUser: false },
       });
       if (error) {
         // The phone code limit sends no retry-after, so do not invent a wait; the text says what to do.
@@ -732,8 +741,16 @@ export function StepContact({
       setErrorMessage(labels.sendFailed);
       throw loadError;
     }
-    const { error } = await supabase.auth.signInWithOtp({ phone });
+    const { error } = await supabase.auth.signInWithOtp({
+      phone,
+      options: { shouldCreateUser: false },
+    });
     if (error) {
+      if (!isCodeLimitError(error) && labels.codeIfAccount) {
+        // A refused number looks the same as any other: no error, just the neutral line.
+        setAccountNotice(labels.codeIfAccount);
+        throw error;
+      }
       setErrorMessage(
         isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
       );
@@ -743,9 +760,7 @@ export function StepContact({
 
   if (!isPhoneOtpEnabled() && labels.guestGate) {
     // Signed out and no code can be sent: the sign-in prompt is the way forward.
-    const promptLocale =
-      typeof window === "undefined" ? "en" : window.location.pathname.split("/")[1] || "en";
-    return <GuestSignInPrompt locale={promptLocale} labels={labels.guestGate} />;
+    return <GuestSignInPrompt locale={guestLocale()} labels={labels.guestGate} />;
   }
 
   if (phase === "phone") {
@@ -801,6 +816,10 @@ export function StepContact({
             {labels.sendOtp}
           </Button>
         </form>
+        {errorMessage && labels.guestGate ? (
+          // Same links for every failure, so the screen never says whether a number has an account.
+          <GuestSignInLinks locale={guestLocale()} labels={labels.guestGate} />
+        ) : null}
       </div>
     );
   }

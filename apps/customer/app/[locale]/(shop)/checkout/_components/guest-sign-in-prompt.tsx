@@ -18,22 +18,38 @@ export function GuestSignInPrompt({
   locale: string;
   labels: GuestSignInPromptLabels;
 }) {
-  const next = encodeURIComponent(`/${locale}/checkout`);
   return (
     <section className="space-y-4" data-testid="checkout-guest-gate">
       <h1 className="font-display text-h2 text-display-ink">{labels.title}</h1>
       <p className="font-body text-sm text-text">{labels.body}</p>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-        <LinkButton href={`/${locale}/login?next=${next}`} LinkComponent={Link}>
-          {labels.signIn}
-        </LinkButton>
-        <Link
-          href={`/${locale}/signup?next=${next}`}
-          className="inline-flex min-h-11 items-center justify-center font-body text-sm font-medium text-primary underline-offset-2 hover:underline"
-        >
-          {labels.createAccount}
-        </Link>
-      </div>
+      <GuestSignInLinks locale={locale} labels={labels} />
     </section>
+  );
+}
+
+/** Sign in and create account links that return to checkout. Same links whatever the reason. */
+export function GuestSignInLinks({
+  locale,
+  labels,
+}: {
+  locale: string;
+  labels: Pick<GuestSignInPromptLabels, "signIn" | "createAccount">;
+}) {
+  const next = encodeURIComponent(`/${locale}/checkout`);
+  return (
+    <div
+      className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4"
+      data-testid="checkout-guest-links"
+    >
+      <LinkButton href={`/${locale}/login?next=${next}`} LinkComponent={Link}>
+        {labels.signIn}
+      </LinkButton>
+      <Link
+        href={`/${locale}/signup?next=${next}`}
+        className="inline-flex min-h-11 items-center justify-center font-body text-sm font-medium text-primary underline-offset-2 hover:underline"
+      >
+        {labels.createAccount}
+      </Link>
+    </div>
   );
 }
