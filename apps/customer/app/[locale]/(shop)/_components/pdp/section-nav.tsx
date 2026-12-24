@@ -108,7 +108,7 @@ export function PdpSectionNav({
                 className={[
                   "inline-flex min-h-11 shrink-0 items-center rounded-full px-3 text-sm focus-visible:outline-none focus-visible:shadow-focusRing",
                   active === item.id
-                    ? "bg-primary text-primary-fg"
+                    ? "bg-primary text-[color:var(--primary-btn-fg)]"
                     : "bg-bg-2 text-text-2 hover:bg-bg",
                 ].join(" ")}
               >
