@@ -12,6 +12,7 @@ import {
   DEFAULT_COUNTRY_CODE,
   formatE164,
   forwardableNextParam,
+  isCodeLimitError,
   isValidZambianMobile,
   normalizeNationalNumber,
   parseRetryAfterFromResponse,
@@ -28,6 +29,8 @@ type PhoneFormLabels = {
   required: string;
   invalidPhone: string;
   sendFailed: string;
+  /** Shown when the code limit is hit (3 codes per 10 minutes); falls back to sendFailed. */
+  codeLimit?: string;
   throttled: string;
 };
 
@@ -105,8 +108,10 @@ export function PhoneForm({
 
       if (error) {
         // The WhatsApp sign-in code limit is 3 codes per 10 minutes and Auth gives no retry-after,
-        // so a "wait 60 seconds" count would be wrong. sendFailed points to email or Google.
-        setFormError(labels.sendFailed);
+        // so a "wait 60 seconds" count would be wrong. codeLimit says to wait and points to email or Google.
+        setFormError(
+          isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
+        );
         return;
       }
 

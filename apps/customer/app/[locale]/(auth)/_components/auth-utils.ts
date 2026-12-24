@@ -147,6 +147,11 @@ export function parseAuthError(error: unknown): ParsedAuthError {
   return { code: "generic" };
 }
 
+/** True when Auth refused a code send because the number or network hit the code limit. */
+export function isCodeLimitError(error: unknown): boolean {
+  return parseAuthError(error).code === "throttled";
+}
+
 export function parseRetryAfterFromResponse(
   response: Response,
   body?: unknown,

@@ -54,7 +54,7 @@ export function HeroVariantPicker({ variants, selected, onSelect }: HeroVariantP
                     title={t("previewTitle")}
                     subtitle={t("previewSubtitle")}
                     primaryCta={
-                      <span className="rounded-pill bg-primary px-2 py-0.5 text-xs">
+                      <span className="rounded-pill bg-primary px-2 py-0.5 text-xs text-surface">
                         {t("previewCta")}
                       </span>
                     }

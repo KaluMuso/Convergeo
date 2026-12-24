@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { redirectMock } = vi.hoisted(() => ({
   redirectMock: vi.fn((path: string) => {
@@ -38,6 +38,7 @@ vi.mock("../../../../../customer/app/[locale]/(auth)/_components/otp-form", () =
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
   vi.clearAllMocks();
   otpFormPropsCalls.length = 0;
 });
@@ -45,6 +46,21 @@ afterEach(() => {
 import VendorOtpPage from "./page";
 
 describe("vendor otp page", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+  });
+
+  it("redirects to Vendor /login when WhatsApp sign-in is off, even with a phone", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "false");
+    await expect(
+      VendorOtpPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({ phone: "+260970000004" }),
+      }),
+    ).rejects.toThrow("NEXT_REDIRECT:/en/login");
+    expect(otpFormPropsCalls).toHaveLength(0);
+  });
+
   it("redirects to Vendor /login when the phone query param is missing", async () => {
     await expect(
       VendorOtpPage({
