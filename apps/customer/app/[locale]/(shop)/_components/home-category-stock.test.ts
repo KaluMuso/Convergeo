@@ -28,7 +28,11 @@ describe("home category stock gating", () => {
       "fashion",
       "power",
       "essentials",
+      "office",
+      "protection",
+      "sell",
     ]);
+    expect(filtered.length).toBeGreaterThanOrEqual(3);
   });
 
   it("filters home category tiles by has_listings", () => {
