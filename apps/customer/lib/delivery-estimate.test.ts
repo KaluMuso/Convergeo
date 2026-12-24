@@ -172,13 +172,13 @@ describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
     });
   });
 
-  it("Christmas Eve after the cut-off waits for the 26th, two days out", () => {
+  it("Christmas Eve after the cut-off waits for the 26th, range end skips Sunday", () => {
     const now = new Date("2026-12-24T13:00:00Z"); // 15:00 Lusaka
     expect(estimateDelivery(stocked, now)).toEqual({
       kind: "delivery",
       when: "days",
       min: 2,
-      max: 3,
+      max: 4,
     });
   });
 
@@ -239,8 +239,8 @@ describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
       { ...stocked, fulfilmentMode: "made_to_order", leadTimeDays: 1 },
       at("2026-12-24"),
     );
-    // dispatch today (24th), +1 lead = 25th holiday -> 26th (2 days out)
-    expect(est).toEqual({ kind: "delivery", when: "days", min: 2, max: 3 });
+    // dispatch today (24th), +1 lead = 25th holiday -> 26th (2 days out); range end 27th (Sunday) -> 28th
+    expect(est).toEqual({ kind: "delivery", when: "days", min: 2, max: 4 });
   });
 
   it("a shop that publishes only Sundays promises nothing", () => {

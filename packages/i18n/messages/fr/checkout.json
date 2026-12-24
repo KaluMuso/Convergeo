@@ -217,9 +217,7 @@
         "promiseToday": "Livraison aujourd'hui, {start}–{end}",
         "promiseTomorrow": "Livraison demain, {start}–{end}",
         "promiseLater": "Livraison le {date}, {start}–{end}",
-        "cutoffTitle": "Quand arrivera ma commande ?",
-        "cutoffBefore": "Livraison à Lusaka. Si la boutique confirme votre commande avant 14h00, elle part aujourd'hui. La plupart des commandes arrivent le lendemain.",
-        "cutoffAfter": "La boutique a confirmé après 14h00, votre commande partira donc demain. La plupart des commandes arrivent le surlendemain."
+        "cutoffTitle": "Quand arrivera ma commande ?"
       },
       "notOffered": "Ce vendeur ne propose pas cette option de remise pour un article de votre panier.",
       "pickupUnavailable": "Ce vendeur ne propose pas le retrait pour cet article. Choisissez la livraison, ou un vendeur qui propose le retrait.",
@@ -381,7 +379,6 @@
         "step1Title": "Le vendeur accepte",
         "step1Body": "Il vérifie qu'il a l'article. Vous suivez chaque étape sur la page de commande.",
         "step2Title": "Votre commande est expédiée",
-        "step2Body": "Si le vendeur accepte avant 14 h (heure de Lusaka), les articles en stock partent en général le jour même. Sinon, le lendemain.",
         "step3Title": "Vous payez à l'arrivée",
         "step3Body": "Payez {amount} en espèces au livreur — ou en boutique si vous la retirez.",
         "helpTitle": "Besoin de modifier ou d'annuler ?",

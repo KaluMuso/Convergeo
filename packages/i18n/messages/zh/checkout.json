@@ -211,9 +211,7 @@
         "promiseToday": "今天送达，{start}–{end}",
         "promiseTomorrow": "明天送达，{start}–{end}",
         "promiseLater": "{date}送达，{start}–{end}",
-        "cutoffTitle": "什么时候能送达？",
-        "cutoffBefore": "卢萨卡同城配送。若店铺在 14:00 前确认订单，当天即可发出，大多数订单次日送达。",
-        "cutoffAfter": "店铺在 14:00 后确认订单，您的订单将于明日发出，大多数订单后天送达。"
+        "cutoffTitle": "什么时候能送达？"
       },
       "notOffered": "卖家不为您购物车中的某件商品提供该交付方式。",
       "pickupUnavailable": "此商品不提供自提。请选择配送，或选择提供自提的其他卖家。",
@@ -375,7 +373,6 @@
         "step1Title": "卖家确认",
         "step1Body": "卖家会确认有货。您可以在订单页查看每一步。",
         "step2Title": "订单发出",
-        "step2Body": "卖家在卢萨卡时间 14:00 前确认的话，有货商品通常当天发出；之后的明天发出。",
         "step3Title": "送达时付款",
         "step3Body": "以现金向骑手支付 {amount}——自取则在店内支付。",
         "helpTitle": "需要修改或取消？",

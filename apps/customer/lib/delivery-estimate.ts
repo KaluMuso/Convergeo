@@ -110,11 +110,11 @@ export function estimateDelivery(
   const kind = input.deliveryAvailable ? "delivery" : "pickup";
   const first = workingDayOffset(now, dispatchOffset);
   if (madeToOrder) {
-    return { kind, when: "days", min: first, max: first + 1 };
+    return { kind, when: "days", min: first, max: workingDayOffset(now, first + 1) };
   }
   if (first === 0) return { kind, when: "today" };
   if (first === 1) return { kind, when: "tomorrow" };
-  return { kind, when: "days", min: first, max: first + 1 };
+  return { kind, when: "days", min: first, max: workingDayOffset(now, first + 1) };
 }
 
 export function formatDeliveryEstimate(
