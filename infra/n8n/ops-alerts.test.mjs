@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`./${f}`, import.meta.url), 'utf8'));
-const FILES = ['ops-uptime-checks.json', 'ops-metrics-ingest.json', 'ops-money-checks.json', 'ops-p2-digest.json', 'ops-lighthouse-weekly.json'];
+const FILES = ['ops-uptime-checks.json', 'ops-metrics-ingest.json', 'ops-money-checks.json', 'ops-p2-digest.json', 'ops-lighthouse-weekly.json', 'ops-failure-alert.json'];
 
 // Run a Code node. byNode: node name -> json (for $('name').first()); input: $input.first().json; sd: static data object.
 function run(file, nodeName, { byNode = {}, input = {}, sd = {}, env = {}, now = Date.parse('2026-12-11T10:00:00Z') } = {}) {
@@ -168,4 +168,24 @@ test('lighthouse: only scores under 90 or unmeasurable pages produce a P2', () =
   assert.deepEqual(run('ops-lighthouse-weekly.json', 'Evaluate', { byNode: good }), []);
   const o = run('ops-lighthouse-weekly.json', 'Evaluate', { byNode: { ...good, 'Lighthouse Home': ok(0.89), 'Lighthouse Search': { error: {} } } });
   assert.match(o[0].summary, /\/en scored 89/); assert.match(o[0].summary, /Could not measure/);
+});
+
+// ---- failure alert (error workflow) ----
+const FA = 'ops-failure-alert.json';
+const errIn = (name = 'Ops alert router (production)', node = 'Send Email', status = 'error') => ({ workflow: { name }, execution: { lastNodeExecuted: node, status, error: { message: 'secret token abc', stack: 'x' }, id: '1' } });
+test('failure alert: one email per 30 minutes per workflow and node, metadata only', () => {
+  const sd = {}; const t = (m, i) => run(FA, 'Evaluate', { input: i, sd, now: Date.parse('2026-12-24T10:00:00Z') + m * 60000 });
+  const a = t(0, errIn()); assert.equal(a.length, 1); assert.equal(a[0].workflow, 'Ops alert router (production)');
+  assert.ok(!JSON.stringify(a).includes('secret'));
+  assert.deepEqual(t(5, errIn()), []);
+  assert.equal(t(5, errIn('Ops alert router (production)', 'Other node')).length, 1);
+  assert.equal(t(31, errIn()).length, 1);
+});
+test('failure alert: odd characters are stripped and a refused email is retried on the next failure', () => {
+  const sd = {}; const a = run(FA, 'Evaluate', { input: errIn('Router <script>\nSecret=abc123'), sd });
+  assert.ok(!/[<>\n=]/.test(a[0].workflow));
+  const node = load(FA).nodes.find((n) => n.name === 'Confirm email sent');
+  const ctx = { $: () => ({ all: () => a.map((json) => ({ json })) }), $input: { all: () => [{ json: { error: {} } }] }, $getWorkflowStaticData: () => sd };
+  new vm.Script(`(function(){${node.parameters.jsCode}})()`).runInContext(vm.createContext(ctx));
+  assert.equal(run(FA, 'Evaluate', { input: errIn('Router <script>\nSecret=abc123'), sd }).length, 1);
 });
