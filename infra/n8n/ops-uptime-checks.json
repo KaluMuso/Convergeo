@@ -1,10 +1,10 @@
 {
-  "name": "Ops uptime checks (shop and API)",
+  "name": "Ops uptime checks (shop, vendor, admin, API)",
   "nodes": [
     {
       "parameters": {
-        "content": "Uptime checks every minute: shop, API /healthz, API /readyz. P0 after 2 failures in a row; reminder hourly while down; RECOVERED email. SMS node ships DISABLED (no SMS provider live). Runs on the same host as the API, so an external UptimeRobot monitor stays the host-down backstop (docs/ops/ops-alerts.md).",
-        "height": 160,
+        "content": "Uptime checks every minute: shop, vendor, admin, API /healthz, API /readyz. P0 after 3 failures in a row (about 3 minutes); ONE email per outage and ONE recovery email, no reminders. Admin is up when it answers with a Cloudflare Access redirect (302); the vendor site is up when Vercel shows its browser check. SMS node ships DISABLED. Runs on the same host as the API, so it cannot report that host being down: use an outside monitor as backstop (docs/ops/ops-alerts.md).",
+        "height": 200,
         "width": 520
       },
       "id": "note",
@@ -35,7 +35,7 @@
         "method": "GET",
         "url": "https://www.vergeo5.com/en/health",
         "options": {
-          "timeout": 10000,
+          "timeout": 8000,
           "response": {
             "response": {
               "fullResponse": true,
@@ -55,9 +55,58 @@
     {
       "parameters": {
         "method": "GET",
+        "url": "https://vendor.vergeo5.com/en/health",
+        "options": {
+          "timeout": 8000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "check-vendor",
+      "name": "Check Vendor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [440, 500],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://admin.vergeo5.com/en/health",
+        "options": {
+          "timeout": 8000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text"
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "check-admin",
+      "name": "Check Admin",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [660, 500],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
         "url": "https://api.vergeo5.com/healthz",
         "options": {
-          "timeout": 10000,
+          "timeout": 8000,
           "response": {
             "response": {
               "fullResponse": true,
@@ -79,7 +128,7 @@
         "method": "GET",
         "url": "https://api.vergeo5.com/readyz",
         "options": {
-          "timeout": 10000,
+          "timeout": 8000,
           "response": {
             "response": {
               "fullResponse": true,
@@ -100,7 +149,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const MIN = 60 * 1000;\nconst now = Date.now();\nconst sd = $getWorkflowStaticData('global');\nconst alerts = [];\nfunction emit(sev, category, key, summary, kind) {\n  alerts.push({ json: { severity: sev, category: category, key: key, kind: kind, summary: summary, at: new Date(now).toISOString() } });\n}\n\nsd.up = sd.up || {};\nconst REMIND_MS = 60 * MIN;\nfunction bodyText(r) { const b = r.body; return typeof b === 'string' ? b : JSON.stringify(b || ''); }\nconst targets = [\n  { key: 'shop', name: 'Shop (www.vergeo5.com/en/health)', node: 'Check Shop', ok: function (r) { return r.statusCode === 200 && /ok/i.test(bodyText(r)); } },\n  { key: 'api_health', name: 'API /healthz', node: 'Check API health', ok: function (r) { return r.statusCode === 200 && /ok/i.test(bodyText(r)); } },\n  { key: 'api_ready', name: 'API /readyz', node: 'Check API ready', ok: function (r) { return r.statusCode === 200 && /\"status\"\\s*:\\s*\"ok\"/.test(bodyText(r)); } },\n];\nfor (const t of targets) {\n  const r = ($(t.node).first() || { json: {} }).json || {};\n  const up = !r.error && t.ok(r);\n  const st = sd.up[t.key] || { fails: 0, open: false, notified: 0 };\n  if (up) {\n    if (st.open) emit('P0', 'uptime', t.key, t.name + ' is back up.', 'recover');\n    sd.up[t.key] = { fails: 0, open: false, notified: 0 };\n    continue;\n  }\n  st.fails += 1;\n  const why = r.error ? 'no response (' + String((r.error && r.error.code) || 'error').slice(0, 20) + ')' : 'HTTP ' + (r.statusCode || '?');\n  if (st.fails >= 2 && !st.open) {\n    st.open = true; st.notified = now;\n    emit('P0', 'uptime', t.key, t.name + ' failed 2 checks in a row: ' + why + '.', 'open');\n  } else if (st.open && now - st.notified >= REMIND_MS) {\n    st.notified = now;\n    emit('P0', 'uptime', t.key, t.name + ' is STILL down: ' + why + '.', 'open');\n  }\n  sd.up[t.key] = st;\n}\nreturn alerts;\n"
+        "jsCode": "const MIN = 60 * 1000;\nconst now = Date.now();\nconst sd = $getWorkflowStaticData('global');\nconst alerts = [];\nfunction emit(sev, category, key, summary, kind) {\n  alerts.push({ json: { severity: sev, category: category, key: key, kind: kind, summary: summary, at: new Date(now).toISOString() } });\n}\n\nsd.up = sd.up || {};\nconst FAILS_TO_ALERT = 3;\nfunction bodyText(r) { const b = r.body; return typeof b === 'string' ? b : JSON.stringify(b || ''); }\nfunction hdr(r, name) { const h = r.headers || {}; const v = h[name] || h[name.toLowerCase()]; return String(v || ''); }\n// Vercel browser check shown to robots: the site is reachable, so it is not down.\nfunction vercelChallenge(r) { return /challenge/i.test(hdr(r, 'x-vercel-mitigated')) || ((r.statusCode === 403 || r.statusCode === 429) && /Vercel Security Checkpoint/i.test(bodyText(r))); }\n// Admin sits behind Cloudflare Access: a redirect to cloudflareaccess.com (or the Access 401/403) means up.\nfunction accessGate(r) {\n  const loc = hdr(r, 'location');\n  if ([301, 302, 303, 307, 308].indexOf(r.statusCode) >= 0) return /cloudflareaccess\\.com|\\/cdn-cgi\\/access\\//i.test(loc);\n  return r.statusCode === 200 && /cloudflareaccess\\.com/i.test(bodyText(r));\n}\nconst targets = [\n  { key: 'shop', name: 'Shop (www.vergeo5.com/en/health)', node: 'Check Shop', ok: function (r) { return r.statusCode === 200 && /ok/i.test(bodyText(r)); } },\n  { key: 'vendor', name: 'Vendor site (vendor.vergeo5.com/en/health)', node: 'Check Vendor', ok: function (r) { return (r.statusCode === 200 && /ok/i.test(bodyText(r))) || vercelChallenge(r); } },\n  { key: 'admin', name: 'Admin site (admin.vergeo5.com, Cloudflare sign-in)', node: 'Check Admin', ok: accessGate },\n  { key: 'api_health', name: 'API /healthz', node: 'Check API health', ok: function (r) { return r.statusCode === 200 && /ok/i.test(bodyText(r)); } },\n  { key: 'api_ready', name: 'API /readyz', node: 'Check API ready', ok: function (r) { return r.statusCode === 200 && /\"status\"\\s*:\\s*\"ok\"/.test(bodyText(r)); } },\n];\nfor (const t of targets) {\n  const r = ($(t.node).first() || { json: {} }).json || {};\n  const up = !r.error && t.ok(r);\n  const st = sd.up[t.key] || { fails: 0, open: false, notified: 0 };\n  if (up) {\n    if (st.open) emit('P0', 'uptime', t.key, t.name + ' is back up.', 'recover');\n    sd.up[t.key] = { fails: 0, open: false, notified: 0 };\n    continue;\n  }\n  st.fails += 1;\n  const why = r.error ? 'no response (' + String((r.error && r.error.code) || 'error').slice(0, 20) + ')' : 'HTTP ' + (r.statusCode || '?');\n  if (st.fails >= FAILS_TO_ALERT && !st.open) {\n    st.open = true; st.notified = now;\n    emit('P0', 'uptime', t.key, t.name + ' failed ' + FAILS_TO_ALERT + ' checks in a row: ' + why + '.', 'open');\n  }\n  sd.up[t.key] = st;\n}\nreturn alerts;\n"
       },
       "id": "evaluate",
       "name": "Evaluate",
@@ -241,7 +290,7 @@
       "main": [
         [
           {
-            "node": "Check API health",
+            "node": "Check Vendor",
             "type": "main",
             "index": 0
           }
@@ -296,6 +345,28 @@
           }
         ]
       ]
+    },
+    "Check Vendor": {
+      "main": [
+        [
+          {
+            "node": "Check Admin",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Admin": {
+      "main": [
+        [
+          {
+            "node": "Check API health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
   "active": false,
@@ -305,7 +376,7 @@
     "saveDataErrorExecution": "all",
     "saveDataSuccessExecution": "all"
   },
-  "versionId": "ops-uptime-checks-1",
+  "versionId": "ops-uptime-checks-2",
   "meta": {
     "templateCredsSetupCompleted": false
   },
