@@ -195,6 +195,17 @@ export function useProgressiveLoad<T extends { id: string }>(
     };
   }, [restore]);
 
+  const persistPlace = (list: T[], nextCursor: string | null) => {
+    const saved = saveSnapshot(
+      { resetKey: resetKeyRef.current, items: list, cursor: nextCursor },
+      entryIdRef.current,
+    );
+    // A fresh entry gets its id on the first save; later writes must match it.
+    if (saved) entryIdRef.current = saved;
+  };
+  const persistPlaceRef = useRef(persistPlace);
+  persistPlaceRef.current = persistPlace;
+
   const loadMore = useCallback(() => {
     const next = cursorRef.current;
     if (!next) return;
@@ -230,21 +241,13 @@ export function useProgressiveLoad<T extends { id: string }>(
         if (nextCursor && (nextCursor === next || seenCursorsRef.current.has(nextCursor))) {
           setCursor(null);
           setStatus("complete");
-          if (restore)
-            saveSnapshot(
-              { resetKey: resetKeyRef.current, items: merged, cursor: null },
-              entryIdRef.current,
-            );
+          if (restore) persistPlaceRef.current(merged, null);
           return;
         }
 
         setCursor(nextCursor);
         setStatus(nextCursor ? "ready" : "complete");
-        if (restore)
-          saveSnapshot(
-            { resetKey: resetKeyRef.current, items: merged, cursor: nextCursor },
-            entryIdRef.current,
-          );
+        if (restore) persistPlaceRef.current(merged, nextCursor);
       })
       .catch((err: unknown) => {
         if (requestId !== requestIdRef.current) return;

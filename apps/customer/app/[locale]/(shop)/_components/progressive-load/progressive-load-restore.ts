@@ -97,7 +97,9 @@ export function discardPlaceIfReloaded(): void {
       PerformanceNavigationTiming | undefined;
     const id = currentEntryId();
     const store = storage();
-    if (entry?.type === "reload" && id && store) {
+    const sameAddress = (a: string, b: string) => a.split("#")[0] === b.split("#")[0];
+    // Only the document that was reloaded: an earlier entry keeps its place.
+    if (entry?.type === "reload" && sameAddress(entry.name, window.location.href) && id && store) {
       store.removeItem(`${STORAGE_PREFIX}${id}`);
       store.removeItem(`${STORAGE_PREFIX}${id}:y`);
     }
@@ -111,13 +113,17 @@ export function entryIdNow(): string | null {
   return currentEntryId();
 }
 
-export function saveSnapshot<T>(snapshot: ListSnapshot<T>, expectedId?: string | null): void {
+/** Returns the history entry id the place was saved under, or null if nothing was saved. */
+export function saveSnapshot<T>(
+  snapshot: ListSnapshot<T>,
+  expectedId?: string | null,
+): string | null {
   const store = storage();
   // Too long to store whole: keep the last complete place rather than a cut list.
-  if (snapshot.items.length > MAX_STORED_ITEMS) return;
-  if (expectedId && currentEntryId() !== expectedId) return;
+  if (snapshot.items.length > MAX_STORED_ITEMS) return null;
+  if (expectedId !== undefined && currentEntryId() !== expectedId) return null;
   const id = ensureEntryId();
-  if (!store || !id) return;
+  if (!store || !id) return null;
   pruneSnapshots(store, id);
   try {
     store.setItem(
@@ -128,8 +134,10 @@ export function saveSnapshot<T>(snapshot: ListSnapshot<T>, expectedId?: string |
         savedAt: Date.now(),
       } satisfies StoredSnapshot<T>),
     );
+    return id;
   } catch {
     // Storage full or blocked: losing the place is fine, breaking the list is not.
+    return null;
   }
 }
 
@@ -137,7 +145,7 @@ export function saveScroll(y: number, expectedId?: string | null): void {
   const store = storage();
   const id = currentEntryId();
   if (!store || !id) return;
-  if (expectedId && expectedId !== id) return;
+  if (expectedId !== undefined && expectedId !== id) return;
   try {
     store.setItem(`${STORAGE_PREFIX}${id}:y`, String(Math.round(y)));
   } catch {

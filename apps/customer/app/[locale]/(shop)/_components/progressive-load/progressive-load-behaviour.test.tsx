@@ -226,7 +226,9 @@ describe("keeping the place for the Back button", () => {
     vi.resetModules();
     const getEntries = vi
       .spyOn(performance, "getEntriesByType")
-      .mockReturnValue([{ type: "reload" } as PerformanceNavigationTiming]);
+      .mockReturnValue([
+        { type: "reload", name: window.location.href } as PerformanceNavigationTiming,
+      ]);
     const fresh = await import("./use-progressive-load");
     function Fresh() {
       const state = fresh.useProgressiveLoad<Item>({
@@ -276,5 +278,41 @@ describe("keeping the place for the Back button", () => {
       (k) => k.startsWith("vg:pl:") && !k.endsWith(":y"),
     );
     expect(keys.length).toBeLessThanOrEqual(8);
+  });
+
+  it("a fresh entry stops writing once the shopper is back on another entry", async () => {
+    window.history.replaceState({ __vgPl: "entryA" }, "");
+    window.sessionStorage.setItem(
+      "vg:pl:entryA",
+      JSON.stringify({ resetKey: "k1", items: first, cursor: "cA", savedAt: Date.now() }),
+    );
+    window.history.pushState(null, "", "/filtered"); // fresh entry B, no id yet
+    const fetchPage = vi.fn(async () => ({
+      items: [{ id: "b", title: "Beta" }],
+      nextCursor: "c2",
+    }));
+    render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
+    await userEvent.setup().click(screen.getByTestId("t-load-more"));
+    await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+    // Back to entry A while B is still mounted: a later load must not touch A.
+    window.history.replaceState({ __vgPl: "entryA" }, "");
+    await userEvent.setup().click(screen.getByTestId("t-load-more"));
+    await waitFor(() => expect(fetchPage).toHaveBeenCalledTimes(2));
+    const stored = JSON.parse(window.sessionStorage.getItem("vg:pl:entryA") ?? "{}");
+    expect(stored.cursor).toBe("cA");
+  });
+
+  it("keeps an earlier entry's place when a different page was reloaded", async () => {
+    const { discardPlaceIfReloaded } = await import("./progressive-load-restore");
+    window.history.replaceState({ __vgPl: "list" }, "");
+    window.sessionStorage.setItem("vg:pl:list", "{}");
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+      { type: "reload", name: "http://localhost/some-other-page" } as PerformanceNavigationTiming,
+    ]);
+    vi.resetModules();
+    const fresh = await import("./progressive-load-restore");
+    fresh.discardPlaceIfReloaded();
+    expect(window.sessionStorage.getItem("vg:pl:list")).toBe("{}");
+    expect(typeof discardPlaceIfReloaded).toBe("function");
   });
 });
