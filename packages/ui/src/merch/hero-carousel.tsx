@@ -111,6 +111,33 @@ export function HeroCarousel({
     });
   }, [currentIndex]);
 
+  // Phones show the next slide's edge, so load it ahead of time (not on data saver).
+  useEffect(() => {
+    if (prefersReducedData || total < 2) {
+      return;
+    }
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    if (!window.matchMedia("(max-width: 47.99rem)").matches) {
+      return;
+    }
+    // The hook above is false on the first pass, so read the data-saver signals directly.
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData || window.matchMedia("(prefers-reduced-data: reduce)").matches) {
+      return;
+    }
+    setMediaLoaded((prev) => {
+      const nextIndex = normalizeIndex(currentIndex + 1, total);
+      if (prev.has(nextIndex)) {
+        return prev;
+      }
+      const next = new Set(prev);
+      next.add(nextIndex);
+      return next;
+    });
+  }, [currentIndex, prefersReducedData, total]);
+
   const canAutoAdvance =
     total > 1 && !prefersReducedMotion && !prefersReducedData && autoAdvanceMs > 0;
 
@@ -131,7 +158,9 @@ export function HeroCarousel({
           // Scroll ONLY the strip. `scrollIntoView` also scrolls every scrollable
           // ancestor (the window), which yanked the page back to the hero on
           // each auto-advance.
-          const left = slide.offsetLeft;
+          // Centre the slide: on phones neighbours peek in at both sides; on wide
+          // screens the slide fills the strip so the offset is zero.
+          const left = slide.offsetLeft - (strip.clientWidth - slide.offsetWidth) / 2;
           if (typeof strip.scrollTo === "function") {
             strip.scrollTo({
               left,
@@ -308,6 +337,7 @@ export function HeroCarousel({
         ref={stripRef}
         onScroll={handleScroll}
         data-testid="hero-carousel-strip"
+        className="v-hero__strip"
         style={{
           display: "flex",
           overflowX: "auto",
@@ -328,10 +358,9 @@ export function HeroCarousel({
               aria-label={slideLabel}
               aria-hidden={!isActive}
               inert={!isActive ? true : undefined}
+              className={`v-hero__slide${isActive ? " v-hero__slide--active" : ""}`}
               style={{
                 position: "relative",
-                flex: "0 0 100%",
-                scrollSnapAlign: "start",
                 minHeight: "calc(clamp(15rem, 46vw, 30rem) + var(--hero-overlap, 0px))",
                 display: "grid",
                 alignItems: "end",
@@ -420,6 +449,9 @@ export function HeroCarousel({
 
       {total > 1 ? (
         <>
+          {/* Soft side shading (phones): same dark edge fade as the desktop hover zones, always on. */}
+          <div aria-hidden className="v-hero__edge v-hero__edge--prev" />
+          <div aria-hidden className="v-hero__edge v-hero__edge--next" />
           {/* Edge hover zones replace visible arrow buttons. Still real <button>s:
               focusable, labelled, keyboard + screen-reader operable (ArrowLeft/Right
               on the region also work). Touch users swipe the strip. */}
@@ -527,7 +559,6 @@ export function HeroCarousel({
               className={`v-hero__dots-pill ${glassClass("card")}`}
               style={{
                 display: "flex",
-                gap: "var(--sp-1)",
                 pointerEvents: "auto",
               }}
             >
@@ -541,9 +572,9 @@ export function HeroCarousel({
                     scrollToIndex(index, "smooth", true);
                   }}
                   data-testid={`hero-carousel-dot-${index}`}
+                  className="v-hero__dot"
                   style={{
                     minHeight: `${CONTROL_MIN_SIZE_PX}px`,
-                    minWidth: `${CONTROL_MIN_SIZE_PX}px`,
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",

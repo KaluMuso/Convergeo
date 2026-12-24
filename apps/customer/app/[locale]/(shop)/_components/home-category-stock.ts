@@ -26,7 +26,7 @@ export function filterCuratedHeroSlides(
   categories: StockSignal[],
 ): HomeHeroSlideDef[] {
   return slides.filter((slide) => {
-    if (slide.primary || !slide.categorySlug) {
+    if (slide.primary || slide.alwaysShown || !slide.categorySlug) {
       return true;
     }
     return categoryHasBrowsableListings(slide.categorySlug, categories);
