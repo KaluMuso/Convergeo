@@ -172,7 +172,7 @@ test("approved sandbox scope rejects production project, API, and customer origi
   assert.equal(otp.state.continued, 0);
 });
 
-test("hosted workflow has no provider or recipient approval injection", () => {
+test("hosted workflow has no provider approval injection; phone sign-in approval is opt-in per run", () => {
   const workflow = readFileSync(
     new URL("../../../.github/workflows/e2e.yml", import.meta.url),
     "utf8",
@@ -180,13 +180,25 @@ test("hosted workflow has no provider or recipient approval injection", () => {
   for (const key of [
     "E2E_PAID_TICKET_PROVIDER_APPROVED",
     "E2E_MOMO_PROVIDER_APPROVED",
-    "E2E_OTP_RECIPIENT_APPROVED",
-    "E2E_APPROVED_RUN_ID",
-    "E2E_APPROVED_CUSTOMER_PHONE",
-    "E2E_APPROVED_VENDOR_PHONE",
     "E2E_APPROVED_MOMO_NUMBER",
+    "E2E_APPROVED_MOMO_RAIL",
   ]) {
     assert.doesNotMatch(workflow, new RegExp(`^\\s+${key}:`, "m"));
+  }
+  // The synthetic phone sign-in approval may be mapped only behind the manual,
+  // default-off checkbox, outside the protected staging operation.
+  for (const key of [
+    "E2E_OTP_RECIPIENT_APPROVED",
+    "E2E_APPROVED_RUN_ID",
+    "E2E_APPROVED_RUN_ATTEMPT",
+    "E2E_APPROVED_CUSTOMER_PHONE",
+    "E2E_APPROVED_VENDOR_PHONE",
+  ]) {
+    const line = workflow.match(new RegExp(`^\\s+${key}:(.*)$`, "m"));
+    assert.ok(line, `${key} must be mapped behind the opt-in`);
+    assert.match(line[1], /github\.event_name == 'workflow_dispatch'/);
+    assert.match(line[1], /inputs\.internal_operation_id == ''/);
+    assert.match(line[1], /inputs\.approve_phone_signin_run == true/);
   }
 });
 
