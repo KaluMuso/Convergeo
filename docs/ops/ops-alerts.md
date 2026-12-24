@@ -113,3 +113,11 @@ Deactivate the workflow. Remove `/etc/cron.d/vergeo5-ops-metrics` to stop the ho
 6. Alert test (do it once; it is the only step that proves email works): set "Check Shop" URL to `https://www.vergeo5.com/does-not-exist`, switch the workflow active for four minutes (on n8n 2.x, publish after each change). Expect one `[Convergeo Alert P0] uptime - shop` email, then put the URL back, save, and (on n8n 2.x) publish again, and expect one RECOVERED email. Confirm the URL is restored before leaving it. Deactivate when done.
 7. Switch it active. It checks every minute and keeps its state across restarts.
 8. Before a planned API restart longer than 3 minutes, expect an alert; the router's mute table does not apply to this workflow.
+
+## Alert router: set the recipients on import (issue 1363 cleanup)
+
+`infra/n8n/ops-alert-router.json` no longer holds any personal address. The three email nodes ("Email Both Operators", "Escalate Email to Backup", "Email Recovered Note") read the recipients from one node, **"Settings (alert addresses)"**, which sits right after both triggers.
+
+- Importing this file into n8n: open "Settings (alert addresses)", replace `REPLACE_WITH_ALERT_EMAIL` with the real address (comma separated for more than one), save, and publish. Until you do, every run fails loudly at that node and no alert goes out, so do not import it over the live router without filling it in.
+- The live router is not changed by this file. To move the live router to the same pattern, a person edits it in n8n; nothing here does that.
+- A test now fails the build if any file in `infra/n8n` carries a personal address or phone number.
