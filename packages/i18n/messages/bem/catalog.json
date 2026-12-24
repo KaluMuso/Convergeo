@@ -55,6 +55,21 @@
         "essentials": {
           "title": "Kitchen na essentials sha pa ng'anda",
           "subtitle": "Stockeni cookware, appliances, na household goods."
+        },
+        "office": {
+          "title": "⚠ Office and stationery for work and school",
+          "subtitle": "⚠ Paper, pens, notebooks, and supplies from Zambian shops.",
+          "cta": "⚠ Shop office and stationery"
+        },
+        "protection": {
+          "title": "⚠ Your payment is protected",
+          "subtitle": "⚠ Convergeo holds your payment through our licensed payment provider, Lenco, while your order is on its way.",
+          "cta": "⚠ How it works"
+        },
+        "sell": {
+          "title": "⚠ Sell on Convergeo",
+          "subtitle": "⚠ Open your shop, list your products, and reach buyers across Zambia.",
+          "cta": "⚠ Start selling"
         }
       }
     },

@@ -87,6 +87,17 @@ on:
           - vendor-auth
           - checkout-honesty
           - performance
+      approve_phone_signin_run:
+        # Off by default and applies to THIS run only. It lets the phone sign-in
+        # journeys request a test sign-in code for the two synthetic personas.
+        # It sends nothing real: the hosted test-OTP map answers, and the
+        # preflight still blocks any transport other than "disabled".
+        # Note: GitHub's "Re-run" keeps the ticked box, so a re-run is approved
+        # again under its new attempt number.
+        description: "Approve phone sign-in test codes for this run only (synthetic personas)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   actions: read
@@ -173,10 +184,19 @@ jobs:
       # reset is a guarded, once-per-run CLI step below — not a remotely
       # callable mutation endpoint. E2E_TICKET_PIN is minted by that step and
       # injected via GITHUB_ENV after masking; it is never a stored secret.
-      # Provider credentials are not approval. Run-scoped provider and recipient
-      # approval variables are deliberately NOT mapped into this workflow.
-      # The outbound preflight keeps checkout and OTP closed until a separate,
-      # exact target/recipient authorization is wired by an owner.
+      # Provider credentials are not approval. Provider (MoMo, paid ticket)
+      # approvals are deliberately NOT mapped into this workflow.
+      # The one exception is the synthetic phone sign-in approval below. It is
+      # opt-in per run (manual dispatch checkbox, default off), bound to this run
+      # id and attempt, limited to the two canonical synthetic numbers, and never
+      # set by a schedule, a pull request or the protected staging operation
+      # (which passes internal_operation_id). The numbers must match
+      # e2e/fixtures/seed.generated.ts; a test asserts it.
+      E2E_OTP_RECIPIENT_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' && inputs.approve_phone_signin_run == true && '1' || '' }}
+      E2E_APPROVED_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' && inputs.approve_phone_signin_run == true && github.run_id || '' }}
+      E2E_APPROVED_RUN_ATTEMPT: ${{ github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' && inputs.approve_phone_signin_run == true && github.run_attempt || '' }}
+      E2E_APPROVED_CUSTOMER_PHONE: ${{ github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' && inputs.approve_phone_signin_run == true && '+260970000001' || '' }}
+      E2E_APPROVED_VENDOR_PHONE: ${{ github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' && inputs.approve_phone_signin_run == true && '+260970000004' || '' }}
       # Lenco sandbox pay leg — founder gate F9b. Missing evidence fails the
       # strict MoMo certification spec before any checkout/provider initiation.
       LENCO_SANDBOX: ${{ secrets.LENCO_SANDBOX }}

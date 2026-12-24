@@ -16,6 +16,15 @@ export type HomeHeroSlideDef = {
   subtitleKey?: string;
   /** Slide 1 carries brand wordmark + primary CTAs. */
   primary?: boolean;
+  /**
+   * Slides that are always true (no stock signal needed) and never dropped. They keep the
+   * carousel at three or more slides even when most category slides are hidden.
+   */
+  alwaysShown?: boolean;
+  /** Locale-relative path (no locale prefix) for the single slide button. */
+  ctaPath?: string;
+  /** catalog message key for the slide button label. */
+  ctaLabelKey?: string;
 };
 
 export const HOME_HERO_FALLBACK_SLIDES: HomeHeroSlideDef[] = [
@@ -52,5 +61,30 @@ export const HOME_HERO_FALLBACK_SLIDES: HomeHeroSlideDef[] = [
     publicId: "demo/categories/kitchenware",
     titleKey: "home.hero.slides.essentials.title",
     subtitleKey: "home.hero.slides.essentials.subtitle",
+  },
+  {
+    key: "office",
+    categorySlug: "office-stationery",
+    publicId: "demo/categories/paper-notebooks",
+    titleKey: "home.hero.slides.office.title",
+    subtitleKey: "home.hero.slides.office.subtitle",
+    ctaPath: "/c/office-stationery",
+    ctaLabelKey: "home.hero.slides.office.cta",
+  },
+  {
+    key: "protection",
+    alwaysShown: true,
+    titleKey: "home.hero.slides.protection.title",
+    subtitleKey: "home.hero.slides.protection.subtitle",
+    ctaPath: "/help",
+    ctaLabelKey: "home.hero.slides.protection.cta",
+  },
+  {
+    key: "sell",
+    alwaysShown: true,
+    titleKey: "home.hero.slides.sell.title",
+    subtitleKey: "home.hero.slides.sell.subtitle",
+    ctaPath: "/sell",
+    ctaLabelKey: "home.hero.slides.sell.cta",
   },
 ];
