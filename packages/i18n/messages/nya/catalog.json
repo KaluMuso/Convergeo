@@ -63,7 +63,7 @@
         },
         "protection": {
           "title": "⚠ Your payment is protected",
-          "subtitle": "⚠ Convergeo holds your payment through our licensed payment provider, Lenco, and does not pay the shop until your order is delivered and you confirm it.",
+          "subtitle": "⚠ Convergeo holds your payment through our licensed payment provider, Lenco, while your order is on its way.",
           "cta": "⚠ How it works"
         },
         "sell": {

@@ -122,6 +122,11 @@ export function HeroCarousel({
     if (!window.matchMedia("(max-width: 47.99rem)").matches) {
       return;
     }
+    // The hook above is false on the first pass, so read the data-saver signals directly.
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (conn?.saveData || window.matchMedia("(prefers-reduced-data: reduce)").matches) {
+      return;
+    }
     setMediaLoaded((prev) => {
       const nextIndex = normalizeIndex(currentIndex + 1, total);
       if (prev.has(nextIndex)) {

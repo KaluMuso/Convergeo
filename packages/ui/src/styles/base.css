@@ -1153,7 +1153,7 @@
   }
 
   .v-hero__slide {
-    flex-basis: 88%;
+    flex-basis: 100%;
     border-radius: var(--r);
     overflow: hidden;
     transition: opacity var(--dur) var(--ease-std);
@@ -1288,7 +1288,11 @@
    beside the pause button, clear of the slide button. */
 @media (max-width: 47.99rem) {
   .v-hero__dot {
-    min-width: 28px;
+    min-width: 24px;
+  }
+
+  .v-hero__dots-pill {
+    gap: 0;
   }
 }
 

@@ -35,6 +35,14 @@ describe("home category stock gating", () => {
     expect(filtered.length).toBeGreaterThanOrEqual(3);
   });
 
+  it("keeps exactly the three always-true slides when every category is empty", () => {
+    const allEmpty = HOME_HERO_FALLBACK_SLIDES.flatMap((slide) =>
+      slide.categorySlug ? [{ slug: slide.categorySlug, has_listings: false }] : [],
+    );
+    const filtered = filterCuratedHeroSlides(HOME_HERO_FALLBACK_SLIDES, allEmpty);
+    expect(filtered.map((slide) => slide.key)).toEqual(["marketplace", "protection", "sell"]);
+  });
+
   it("filters home category tiles by has_listings", () => {
     const tiles = filterHomeCategoryTiles([
       {
