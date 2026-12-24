@@ -39,7 +39,7 @@ SELECT
   'pending'
 FROM (
   SELECT DISTINCT ur.user_id FROM public.user_roles ur
-  WHERE (ur.role IN ('admin', 'superadmin') OR ur.role LIKE 'rbac\_%') AND ({can_confirm})
+  WHERE (ur.role IN ('admin', 'superadmin') OR ur.role LIKE 'rbac\\_%') AND ({can_confirm})
 ) AS a
 ON CONFLICT (dedupe_key) DO NOTHING;
 """
