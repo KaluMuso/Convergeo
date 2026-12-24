@@ -48,11 +48,7 @@ import {
   withoutIllustrations,
 } from "../../_components/pdp/illustration-marker";
 import { LazyPdpDetailsTabs } from "../../_components/pdp/lazy-pdp-details-tabs";
-import {
-  LazyAboutThisItem,
-  LazyPdpSectionNav,
-  LazyPdpSpecTable,
-} from "../../_components/pdp/lazy-pdp-fold";
+import { LazyAboutThisItem, LazyPdpSpecTable } from "../../_components/pdp/lazy-pdp-fold";
 import { LazyProductQuestions } from "../../_components/pdp/lazy-product-questions";
 import { LazyProductViewTracker } from "../../_components/pdp/lazy-product-view-tracker";
 import { NoSellersPanel } from "../../_components/pdp/no-sellers-panel";
@@ -510,7 +506,9 @@ function toComparisonListings(
 
 function productImageUrls(product: ProductDetail): string[] {
   // AI illustrations are never product data for Google (they are not the real product).
-  return resolveCloudinaryImageUrls(withoutIllustrations(product.images.map((image) => image.public_id)));
+  return resolveCloudinaryImageUrls(
+    withoutIllustrations(product.images.map((image) => image.public_id)),
+  );
 }
 
 function lowestListingPriceNgwee(listings: Listing[]): number | null {
@@ -1062,22 +1060,6 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
           />
         </Suspense>
       ) : null}
-
-      <LazyPdpSectionNav
-        items={[
-          { id: "pdp-top", label: t("pdp.sectionNav.top") },
-          ...(overviewParagraphs.length > 0
-            ? [{ id: "pdp-about", label: t("pdp.sectionNav.about") }]
-            : []),
-          { id: "pdp-specs", label: t("pdp.sectionNav.specs") },
-          { id: "pdp-reviews", label: t("pdp.sectionNav.reviews") },
-          { id: "pdp-similar", label: t("pdp.sectionNav.similar") },
-        ]}
-        productTitle={product.name}
-        thumbnailPublicId={images[0]?.publicId}
-        thumbnailAlt={product.name}
-        cloudName={cloudName}
-      />
 
       <LazyPdpDetailsTabs
         labels={{
