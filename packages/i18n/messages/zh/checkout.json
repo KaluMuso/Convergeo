@@ -163,6 +163,7 @@
       "sendFailed": "验证码发送失败。请检查网络后重试。",
       "codeLimit": "\u26a0 You asked for too many codes. Wait 10 minutes, then try again, or sign in with email or Google.",
       "codesOff": "\u26a0 We can't check phone numbers right now. Please contact Convergeo support to place your order.",
+      "codeIfAccount": "\u26a0 If this number has an account, we sent a code on WhatsApp. No code? Create an account below.",
       "wrongCode": "验证码不对。请核对手机上收到的验证码后重试。",
       "expired": "验证码已过期。请点“重新发送验证码”。",
       "throttled": "尝试次数太多。请等 {seconds} 秒后再试。",

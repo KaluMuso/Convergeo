@@ -184,6 +184,7 @@
       "sendFailed": "Tatwaishibe ukutuma code. Wesheni limbi.",
       "codeLimit": "\u26a0 You asked for too many codes. Wait 10 minutes, then try again, or sign in with email or Google.",
       "codesOff": "\u26a0 We can't check phone numbers right now. Please contact Convergeo support to place your order.",
+      "codeIfAccount": "\u26a0 If this number has an account, we sent a code on WhatsApp. No code? Create an account below.",
       "wrongCode": "Code iyi tayasuminishwa",
       "expired": "Code yafwile — pepeni code yambi",
       "throttled": "Mwashesha ukucita — lindilileni {seconds}s",

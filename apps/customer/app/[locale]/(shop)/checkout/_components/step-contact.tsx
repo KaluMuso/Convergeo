@@ -86,6 +86,8 @@ export type ContactStepLabels = {
   guestGate?: GuestSignInPromptLabels;
   /** No way to add a phone is left (codes off, no pilot contact-number path): point to support. */
   codesOff?: string;
+  /** After a refused send: the same code screen for every number, so accounts are never revealed. */
+  codeIfAccount?: string;
 };
 
 type StepContactProps = {
@@ -190,6 +192,7 @@ export function StepContact({
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [needsPhone, setNeedsPhone] = useState(false);
   /** Server says an unverified contact number is accepted (pilot flag on). */
@@ -641,12 +644,21 @@ export function StepContact({
         options: { shouldCreateUser: false },
       });
       if (error) {
+        if (labels.codeIfAccount && !isCodeLimitError(error)) {
+          // Auth refuses a number with no account. Go to the same code screen as for a number that has
+          // one, so the page never tells the two apart. (A direct call to Supabase still can.)
+          setPhone(e164);
+          setAccountNotice(labels.codeIfAccount);
+          setPhase("otp");
+          return;
+        }
         // The phone code limit sends no retry-after, so do not invent a wait; the text says what to do.
         setErrorMessage(
           isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
         );
         return;
       }
+      setAccountNotice(null);
       setPhone(e164);
       setPhase("otp");
     } catch {
@@ -828,6 +840,14 @@ export function StepContact({
     <div className="space-y-4">
       {showIntro ? <ContactStepIntro labels={labels} /> : null}
       <div className="flex flex-col gap-4">
+        {accountNotice ? (
+          <p className="font-body text-sm text-text" data-testid="checkout-code-if-account">
+            {accountNotice}
+          </p>
+        ) : null}
+        {accountNotice && labels.guestGate ? (
+          <GuestSignInLinks locale={guestLocale()} labels={labels.guestGate} />
+        ) : null}
         <OtpField
           value={code}
           onChange={setCode}

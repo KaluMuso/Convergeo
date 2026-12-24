@@ -227,15 +227,18 @@ describe("StepContact authenticated OTP ordering", () => {
     vi.unstubAllEnvs();
   });
 
-  it("a failed send shows the same sign-in and sign-up links whatever the reason", async () => {
+  it("a refused number gets the same code screen as any number, with the sign-up link", async () => {
     vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
     window.history.pushState({}, "", "/en/checkout");
-    signInWithOtp.mockResolvedValue({ error: { message: "Signups not allowed for otp" } });
+    signInWithOtp.mockResolvedValue({
+      error: { message: "Signups not allowed for otp", status: 422 },
+    });
     const user = userEvent.setup({ delay: null });
     render(
       <StepContact
         labels={{
           ...labels,
+          codeIfAccount: "If this number has an account, we sent a code on WhatsApp.",
           guestGate: {
             title: "Sign in to check out",
             body: "Your items are saved.",
@@ -248,7 +251,11 @@ describe("StepContact authenticated OTP ordering", () => {
     );
     await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
     await user.click(screen.getByRole("button", { name: labels.sendOtp }));
-    expect(await screen.findByText(labels.sendFailed)).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: labels.otpAria })).toBeInTheDocument();
+    expect(screen.getByTestId("checkout-code-if-account")).toHaveTextContent(
+      "If this number has an account",
+    );
+    expect(screen.queryByText(labels.sendFailed)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
       "href",
       "/en/login?next=%2Fen%2Fcheckout",
@@ -259,6 +266,23 @@ describe("StepContact authenticated OTP ordering", () => {
     );
     vi.unstubAllEnvs();
     window.history.pushState({}, "", "/");
+  });
+
+  it("a code limit still says so and stays on the phone form", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+    signInWithOtp.mockResolvedValue({ error: { message: "rate limit", status: 429 } });
+    const user = userEvent.setup({ delay: null });
+    render(
+      <StepContact
+        labels={{ ...labels, codeIfAccount: "If this number has an account, we sent a code." }}
+        onComplete={vi.fn()}
+      />,
+    );
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    expect(await screen.findByText(labels.sendFailed)).toBeInTheDocument();
+    expect(screen.queryByTestId("checkout-code-if-account")).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
   });
 
   it("orders verify, cart merge, contact persistence, then Fulfilment", async () => {

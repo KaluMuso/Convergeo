@@ -101,6 +101,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
         createAccount: t("guestGate.createAccount"),
       },
       codesOff: t("checkout.contact.codesOff"),
+      codeIfAccount: t("checkout.contact.codeIfAccount"),
       title: t("checkout.contact.title"),
       subtitle: t("checkout.contact.subtitle"),
       phoneLabel: t("checkout.contact.phoneLabel"),

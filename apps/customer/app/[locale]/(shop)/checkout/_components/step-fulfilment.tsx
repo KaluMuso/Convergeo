@@ -368,6 +368,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       codeLimit: messages.contact.codeLimit,
       guestGate: messages.contact.guestGate,
       codesOff: messages.contact.codesOff,
+      codeIfAccount: messages.contact.codeIfAccount,
       wrongCode: messages.contact.wrongCode,
       expired: messages.contact.expired,
       throttled: messages.contact.throttledTemplate,
