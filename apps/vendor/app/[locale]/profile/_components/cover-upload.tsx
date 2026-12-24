@@ -13,6 +13,8 @@ import {
 } from "../../listings/_components/image-manager";
 import { Button, Spinner } from "../../listings/new/_lib/ui";
 
+import { ImageCropper } from "./image-cropper";
+
 type SignUploadResponse = {
   cloud_name: string;
   api_key: string;
@@ -42,6 +44,7 @@ export function CoverUpload({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<File | null>(null);
 
   const apiClient = useMemo(
     () =>
@@ -53,11 +56,7 @@ export function CoverUpload({
   );
 
   const handleFile = useCallback(
-    async (fileList: FileList | null) => {
-      const file = fileList?.[0];
-      if (!file) {
-        return;
-      }
+    async (file: File) => {
       setUploading(true);
       setError(null);
       try {
@@ -119,7 +118,14 @@ export function CoverUpload({
             accept="image/*"
             className="sr-only"
             disabled={disabled || uploading}
-            onChange={(event) => void handleFile(event.target.files)}
+            onChange={(event) => {
+              const picked = event.target.files?.[0];
+              event.target.value = "";
+              if (picked) {
+                setError(null);
+                setPending(picked);
+              }
+            }}
           />
           <Button
             type="button"
@@ -145,6 +151,17 @@ export function CoverUpload({
         ) : null}
       </div>
       <p className="text-xs text-text-3">{t("profile.cover.help")}</p>
+      {pending ? (
+        <ImageCropper
+          file={pending}
+          kind="cover"
+          busy={uploading}
+          onCancel={() => setPending(null)}
+          onConfirm={(cropped) => {
+            void handleFile(cropped).finally(() => setPending(null));
+          }}
+        />
+      ) : null}
       {uploading ? <Spinner label={t("profile.cover.uploading")} /> : null}
       {error ? <p className="text-sm text-danger">{error}</p> : null}
     </div>
