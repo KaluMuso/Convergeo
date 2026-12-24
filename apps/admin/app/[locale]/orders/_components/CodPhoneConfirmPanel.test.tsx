@@ -54,16 +54,12 @@ async function mount(
 describe("CodPhoneConfirmPanel", () => {
   it("shows confirm button for logistics role when pending", async () => {
     const host = await mount();
-    expect(
-      host.querySelector('[data-testid="cod-phone-confirm-button"]'),
-    ).not.toBeNull();
+    expect(host.querySelector('[data-testid="cod-phone-confirm-button"]')).not.toBeNull();
   });
 
   it("hides confirm button without permission", async () => {
     const host = await mount(baseOrder, ["finance.read"]);
-    expect(
-      host.querySelector('[data-testid="cod-phone-confirm-button"]'),
-    ).toBeNull();
+    expect(host.querySelector('[data-testid="cod-phone-confirm-button"]')).toBeNull();
   });
 
   it("shows timestamp when already confirmed", async () => {
@@ -71,12 +67,8 @@ describe("CodPhoneConfirmPanel", () => {
       ...baseOrder,
       cod_phone_confirmed_at: "2026-06-15T14:30:00.000Z",
     });
-    expect(
-      host.querySelector('[data-testid="cod-phone-confirmed-at"]'),
-    ).not.toBeNull();
-    expect(
-      host.querySelector('[data-testid="cod-phone-confirm-button"]'),
-    ).toBeNull();
+    expect(host.querySelector('[data-testid="cod-phone-confirmed-at"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="cod-phone-confirm-button"]')).toBeNull();
   });
 
   it("shows the checkout phone, labelled as unverified, to an admin who can confirm", async () => {
@@ -98,10 +90,9 @@ describe("CodPhoneConfirmPanel", () => {
   });
 
   it("does not show the checkout phone to an admin who cannot confirm", async () => {
-    const host = await mount(
-      { ...baseOrder, checkout_contact_phone: "+260977123456" },
-      ["finance.read"],
-    );
+    const host = await mount({ ...baseOrder, checkout_contact_phone: "+260977123456" }, [
+      "finance.read",
+    ]);
     expect(host.querySelector('[data-testid="cod-checkout-phone"]')).toBeNull();
     expect(host.textContent).not.toContain("+260977123456");
   });

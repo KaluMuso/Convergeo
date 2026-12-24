@@ -129,6 +129,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "");
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });

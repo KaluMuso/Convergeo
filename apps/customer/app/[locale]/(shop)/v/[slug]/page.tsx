@@ -501,6 +501,14 @@ export default async function VendorProfilePage({ params }: PageProps) {
             all: t("profile.allCategories"),
             noMatches: t("profile.noMatches"),
           }}
+          loadLabels={{
+            loadMore: tCatalog("plp.loadMore"),
+            loading: tCatalog("plp.loading"),
+            moreLoaded: String(tCatalog.raw("plp.moreLoaded")),
+            endOfResults: tCatalog("plp.endOfResults"),
+            loadError: tCatalog("plp.loadError"),
+            retry: tCatalog("plp.retry"),
+          }}
           gridLabels={{
             vendor: String(t.raw("listings.vendor")),
             noReviews: t("listings.noReviews"),
