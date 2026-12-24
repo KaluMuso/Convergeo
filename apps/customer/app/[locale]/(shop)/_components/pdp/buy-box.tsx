@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 
+import { formatKWhole } from "../../../../../lib/format-k-whole";
 import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import {
   catalogSaleUnitLabels,
@@ -463,7 +464,7 @@ export function BuyBox({
           <p className="m-0 text-xs text-text-2" data-testid="pdp-payment-methods">
             {t("pdp.value.totalPay.momo")}
             {codEligible
-              ? ` ${t("pdp.value.totalPay.codUpTo", { cap: formatK(codCapNgwee, { locale: `${locale}-ZM` }) })}`
+              ? ` ${t("pdp.value.totalPay.codUpTo", { cap: formatKWhole(codCapNgwee, { locale: `${locale}-ZM` }) })}`
               : null}
           </p>
         ) : null}

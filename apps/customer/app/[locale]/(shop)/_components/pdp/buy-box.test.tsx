@@ -285,7 +285,7 @@ describe("BuyBox", () => {
       />,
     );
     // The cap comes from the real setting (default K500), never a hard-coded figure.
-    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("or cash up to K500.00");
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("or cash up to K500");
   });
 
   it("shows the configured cash limit and hides it above the limit", () => {
@@ -299,7 +299,7 @@ describe("BuyBox", () => {
         codCapNgwee={30_000}
       />,
     );
-    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("or cash up to K300.00");
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("or cash up to K300");
     unmount();
     render(
       <BuyBox

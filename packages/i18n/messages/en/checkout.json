@@ -290,7 +290,7 @@
         "step1": "Nothing is charged now.",
         "step2": "Pay {amount} in cash when your order arrives — to the rider, or at the shop if you collect.",
         "step3": "Riders may not carry change, so have the exact amount ready if you can.",
-        "capNote": "You can pay when it arrives for orders up to {cap}, including delivery.",
+        "capNote": "Cash up to {cap}, including delivery.",
         "overCap": "Your order is {total}. To pay when it arrives, remove some items, or make smaller orders of {cap} or less.",
         "editCart": "Edit cart"
       },
