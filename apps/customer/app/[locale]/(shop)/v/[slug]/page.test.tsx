@@ -252,6 +252,17 @@ describe("Business Home page", () => {
 });
 
 describe("Business Home section switches", () => {
+  it("puts the logo in front of the cover and groups the buttons", async () => {
+    render(await VendorProfilePage({ params: params() }));
+    // The cover is `relative`; an unpositioned logo wrapper paints behind it.
+    const wrap = screen.getByTestId("vendor-logo-wrap");
+    expect(wrap.className).toContain("relative");
+    expect(wrap.className).toContain("z-10");
+    const actions = screen.getByTestId("vendor-actions");
+    expect(within(actions).getByRole("button", { name: "Follow" })).toBeInTheDocument();
+    expect(within(actions).getByTestId("bh-directions")).toBeInTheDocument();
+  });
+
   it("hides a section the API switched off even when the shop has items", async () => {
     vi.stubGlobal(
       "fetch",

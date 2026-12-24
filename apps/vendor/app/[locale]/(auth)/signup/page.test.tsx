@@ -43,7 +43,7 @@ import VendorSignupPage from "./page";
  * on the vendor app without an invite. Renders the real page and shell.
  */
 describe("vendor signup page", () => {
-  it("renders seller sign-up with phone creation and a way back to sign-in", async () => {
+  it("renders seller sign-up by email only, even with WhatsApp sign-in on, and a way back to sign-in", async () => {
     vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
     render(
       await VendorSignupPage({
@@ -55,7 +55,11 @@ describe("vendor signup page", () => {
     expect(
       screen.getByRole("heading", { name: /create your seller account/i }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: /phone|mobile|whatsapp/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("phone-signin-toggle")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /sign in/i })).toHaveAttribute("href", "/en/login");
   });
 
