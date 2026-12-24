@@ -3,7 +3,12 @@
 import { usePrefersReducedData } from "@vergeo/ui/src/use-prefers-reduced-data";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
-import { readSnapshot, saveScroll, saveSnapshot } from "./progressive-load-restore";
+import {
+  isReloadedDocument,
+  readSnapshot,
+  saveScroll,
+  saveSnapshot,
+} from "./progressive-load-restore";
 
 /** Pages loaded by scrolling before the shopper must press Load more (keeps the footer reachable). */
 export const DEFAULT_MAX_AUTO_LOADS = 3;
@@ -104,7 +109,8 @@ export function useProgressiveLoad<T extends { id: string }>(
   /** Re-arm IO only after the sentinel leaves the viewport (no idle loops). */
   const ioArmedRef = useRef(true);
   const autoLoadsRef = useRef(0);
-  const pendingScrollRef = useRef<number | null>(null);
+  const pendingScrollRef = useRef<{ y: number; items: T[] } | null>(null);
+  const restoringRef = useRef(false);
   const itemsRef = useRef(items);
   const resetKeyRef = useRef(resetKey);
 
@@ -125,15 +131,18 @@ export function useProgressiveLoad<T extends { id: string }>(
     pendingScrollRef.current = null;
 
     // Back button: bring the loaded pages and the scroll position back.
-    const restored = restore ? readSnapshot<T>(resetKey) : null;
+    const restored = restore && !isReloadedDocument() ? readSnapshot<T>(resetKey) : null;
     if (restored && restored.snapshot.items.length > initialItems.length) {
-      setItems(restored.snapshot.items);
+      const fresh = new Map(initialItems.map((item) => [item.id, item]));
+      const restoredItems = restored.snapshot.items.map((item) => fresh.get(item.id) ?? item);
+      setItems(restoredItems);
       setCursor(restored.snapshot.cursor);
       setStatus(restored.snapshot.cursor ? "ready" : "complete");
       setHasLoadedMore(true);
       // Restored lists wait for a deliberate press rather than loading again.
       autoLoadsRef.current = maxAutoLoads;
-      pendingScrollRef.current = restored.scrollY;
+      pendingScrollRef.current = { y: restored.scrollY, items: restoredItems };
+      restoringRef.current = true;
     } else {
       setItems(initialItems);
       setCursor(initialCursor);
@@ -144,18 +153,23 @@ export function useProgressiveLoad<T extends { id: string }>(
     setErrorMessage(null);
   }, [resetKey, initialItems, initialCursor]);
 
+  // Scroll only once the restored items are in the page, so the height is right.
   useLayoutEffect(() => {
-    const y = pendingScrollRef.current;
-    if (y === null || y <= 0) return;
+    const pending = pendingScrollRef.current;
+    if (!pending || items !== pending.items) return;
     pendingScrollRef.current = null;
+    const { y } = pending;
+    if (y <= 0) {
+      restoringRef.current = false;
+      return;
+    }
     window.scrollTo(0, y);
-    // The router may scroll after us; apply once more on the next frames.
-    const first = window.requestAnimationFrame(() => window.scrollTo(0, y));
-    const second = window.setTimeout(() => window.scrollTo(0, y), 120);
-    return () => {
-      window.cancelAnimationFrame(first);
-      window.clearTimeout(second);
-    };
+    // The router or browser may scroll after us; apply again on the next frames.
+    window.requestAnimationFrame(() => window.scrollTo(0, y));
+    window.setTimeout(() => {
+      window.scrollTo(0, y);
+      restoringRef.current = false;
+    }, 150);
   }, [items]);
 
   useEffect(() => {
@@ -165,6 +179,7 @@ export function useProgressiveLoad<T extends { id: string }>(
       if (timer !== null) return;
       timer = window.setTimeout(() => {
         timer = null;
+        if (restoringRef.current || pendingScrollRef.current) return;
         saveScroll(window.scrollY);
       }, 200);
     };

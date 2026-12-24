@@ -67,7 +67,6 @@ function StorefrontGrid({
       initialCursor: listings.length > STOREFRONT_PAGE_SIZE ? String(STOREFRONT_PAGE_SIZE) : null,
       resetKey,
       fetchPage,
-      restore: false,
     });
 
   return (

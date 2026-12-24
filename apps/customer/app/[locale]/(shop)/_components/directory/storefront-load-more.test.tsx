@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../plp/listing-grid", () => ({
   ListingGrid: ({ listings }: { listings: Array<{ id: string; title: string }> }) => (
@@ -20,6 +20,10 @@ import {
   type StorefrontListing,
 } from "./storefront-products";
 
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "");
+});
 afterEach(cleanup);
 
 const make = (count: number): StorefrontListing[] =>
@@ -90,5 +94,17 @@ describe("StorefrontProducts load more", () => {
     await user.type(screen.getByRole("searchbox"), "Item 1");
     // Item 1, Item 10 to Item 19 = 11 matches, all on the first page.
     await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(11));
+  });
+
+  it("keeps the loaded products after Back", async () => {
+    const user = userEvent.setup();
+    const view = render_(STOREFRONT_PAGE_SIZE + 5);
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("listitem")).toHaveLength(STOREFRONT_PAGE_SIZE + 5),
+    );
+    view.unmount();
+    render_(STOREFRONT_PAGE_SIZE + 5);
+    expect(screen.getAllByRole("listitem")).toHaveLength(STOREFRONT_PAGE_SIZE + 5);
   });
 });

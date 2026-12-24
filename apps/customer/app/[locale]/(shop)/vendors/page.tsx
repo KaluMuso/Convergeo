@@ -344,7 +344,7 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
           />
           {/* Real page links stay in the HTML for search engines and keyboards; scrolling
               loads the next page, and no-JS visitors get the visible pager. */}
-          <div className="sr-only focus-within:not-sr-only">
+          <div className={page > 1 ? "" : "sr-only focus-within:not-sr-only"}>
             <BrowsePager
               locale={locale}
               pathname="/vendors"

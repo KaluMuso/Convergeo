@@ -137,7 +137,10 @@ describe("keeping the place for the Back button", () => {
       items: [{ id: "b", title: "Beta" }],
       nextCursor: "c2",
     }));
-    const scrollTo = vi.fn();
+    const renderedWhenScrolled: number[] = [];
+    const scrollTo = vi.fn(() => {
+      renderedWhenScrolled.push(screen.queryAllByRole("listitem").length);
+    });
     vi.stubGlobal("scrollTo", scrollTo);
     const view = render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
     await userEvent.setup().click(screen.getByTestId("t-load-more"));
@@ -155,6 +158,8 @@ describe("keeping the place for the Back button", () => {
 
     expect(screen.getByText("Beta")).toBeInTheDocument();
     expect(scrollTo).toHaveBeenCalledWith(0, 640);
+    // It only scrolls once the restored pages are in the page.
+    expect(renderedWhenScrolled[0]).toBe(2);
     // It continues from the saved cursor, not from the start.
     await userEvent.setup().click(screen.getByTestId("t-load-more"));
     await waitFor(() => expect(fetchPage).toHaveBeenLastCalledWith("c2", expect.anything()));
@@ -206,5 +211,54 @@ describe("keeping the place for the Back button", () => {
     vi.spyOn(Date, "now").mockReturnValue(later);
     render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
     expect(screen.queryByText("Beta")).not.toBeInTheDocument();
+  });
+
+  it("does not restore after a plain reload, so fresh data shows", async () => {
+    const fetchPage = vi.fn(async () => ({
+      items: [{ id: "b", title: "Beta" }],
+      nextCursor: null,
+    }));
+    const view = render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
+    await userEvent.setup().click(screen.getByTestId("t-load-more"));
+    await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+    view.unmount();
+
+    vi.resetModules();
+    const getEntries = vi
+      .spyOn(performance, "getEntriesByType")
+      .mockReturnValue([{ type: "reload" } as PerformanceNavigationTiming]);
+    const fresh = await import("./use-progressive-load");
+    function Fresh() {
+      const state = fresh.useProgressiveLoad<Item>({
+        initialItems: first,
+        initialCursor: "c1",
+        resetKey: "k1",
+        fetchPage,
+      });
+      return <p data-testid="count">{state.items.length}</p>;
+    }
+    render(<Fresh />);
+    expect(screen.getByTestId("count")).toHaveTextContent("1");
+    getEntries.mockRestore();
+  });
+
+  it("keeps the last complete place when a list is too long to store", async () => {
+    const { saveSnapshot, readSnapshot } = await import("./progressive-load-restore");
+    const items = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `i${i}`, title: "x" }));
+    saveSnapshot({ resetKey: "k", items: items(10), cursor: "c10" });
+    saveSnapshot({ resetKey: "k", items: items(300), cursor: "c300" });
+    expect(readSnapshot<Item>("k")?.snapshot.cursor).toBe("c10");
+  });
+
+  it("removes old saved places so storage does not fill up", async () => {
+    const { saveSnapshot } = await import("./progressive-load-restore");
+    for (let i = 0; i < 15; i += 1) {
+      window.history.pushState(null, "", `/p${i}`);
+      saveSnapshot({ resetKey: "k", items: [{ id: "a", title: "A" }], cursor: "c" });
+    }
+    const keys = Object.keys(window.sessionStorage).filter(
+      (k) => k.startsWith("vg:pl:") && !k.endsWith(":y"),
+    );
+    expect(keys.length).toBeLessThanOrEqual(8);
   });
 });

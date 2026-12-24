@@ -51,16 +51,66 @@ function ensureEntryId(): string | null {
   return id;
 }
 
+/** Keep only a few recent places so sessionStorage never fills up. */
+const MAX_SAVED_PLACES = 8;
+
+function pruneSnapshots(store: Storage, keepId: string): void {
+  try {
+    const found: Array<{ key: string; savedAt: number }> = [];
+    for (let i = 0; i < store.length; i += 1) {
+      const key = store.key(i);
+      if (!key || !key.startsWith(STORAGE_PREFIX) || key.endsWith(":y")) continue;
+      let savedAt = 0;
+      try {
+        savedAt = (JSON.parse(store.getItem(key) ?? "{}") as { savedAt?: number }).savedAt ?? 0;
+      } catch {
+        // unreadable: treated as expired
+      }
+      found.push({ key, savedAt });
+    }
+    const now = Date.now();
+    const fresh = found
+      .filter((entry) => now - entry.savedAt < MAX_AGE_MS || entry.key.endsWith(keepId))
+      .sort((a, b) => b.savedAt - a.savedAt);
+    const keep = new Set(fresh.slice(0, MAX_SAVED_PLACES - 1).map((entry) => entry.key));
+    for (const entry of found) {
+      if (keep.has(entry.key) || entry.key.endsWith(keepId)) continue;
+      store.removeItem(entry.key);
+      store.removeItem(`${entry.key}:y`);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+let documentChecked = false;
+
+/** A plain reload must show fresh data, so the first mount after one never restores. */
+export function isReloadedDocument(): boolean {
+  if (documentChecked) return false;
+  documentChecked = true;
+  try {
+    const entry = performance.getEntriesByType("navigation")[0] as
+      PerformanceNavigationTiming | undefined;
+    return entry?.type === "reload";
+  } catch {
+    return false;
+  }
+}
+
 export function saveSnapshot<T>(snapshot: ListSnapshot<T>): void {
   const store = storage();
+  // Too long to store whole: keep the last complete place rather than a cut list.
+  if (snapshot.items.length > MAX_STORED_ITEMS) return;
   const id = ensureEntryId();
   if (!store || !id) return;
+  pruneSnapshots(store, id);
   try {
     store.setItem(
       `${STORAGE_PREFIX}${id}`,
       JSON.stringify({
         ...snapshot,
-        items: snapshot.items.slice(0, MAX_STORED_ITEMS),
+        items: snapshot.items,
         savedAt: Date.now(),
       } satisfies StoredSnapshot<T>),
     );
