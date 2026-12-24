@@ -6,7 +6,7 @@
 --
 -- Rollback (documented, not run automatically):
 --   drop trigger if exists orders_create_delivery_pin on public.orders;
---   drop function if exists public.create_order_delivery_pin(), public.verify_order_delivery_pin(uuid, text);
+--   drop function if exists public.create_order_delivery_pin(), public.verify_order_delivery_pin(uuid, text, text);
 --   drop table if exists public.order_delivery_pins;
 
 create table if not exists public.order_delivery_pins (

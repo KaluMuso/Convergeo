@@ -753,8 +753,8 @@ def transition_dispatch_admin(
     # Ops-confirmed delivery by photo has no buyer PIN: the admin must send an explicit
     # written reason (never derived from the note), audited as order.delivered_without_pin.
     pin_override = (
-        (pin_override_reason or "").strip() if to_status is DispatchStatus.DELIVERED else ""
-    ) or None
+        pin_override_reason if to_status is DispatchStatus.DELIVERED else None
+    )  # validated (trimmed, 10+) by check_order_transition before anything is committed
     order_event = (
         _preflight_order(
             dispatch.order_id,

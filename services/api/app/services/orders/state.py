@@ -542,6 +542,14 @@ def check_order_transition(
             event=event.value,
             actor_role=actor_role.value,
         )
+    if delivery_pin_override_reason is not None and len(delivery_pin_override_reason.strip()) < 10:
+        # Same rule transition_order applies, checked BEFORE any caller commits a second
+        # aggregate (a dispatch marked delivered, rider cash recorded).
+        raise AppError(
+            code="validation_error",
+            message="A written reason of at least 10 characters is required",
+            http_status=422,
+        )
     if (
         event == OrderEvent.MARK_DELIVERED
         and check_delivery_pin
