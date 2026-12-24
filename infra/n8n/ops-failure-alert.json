@@ -11,7 +11,7 @@
       "parameters": {
         "height": 220,
         "width": 560,
-        "content": "Error workflow for the Ops alert router and other ops workflows: set it in each workflow's Settings, Error workflow. It emails King directly through Resend, so it does not depend on the router it watches. Metadata only (workflow name, last node, status): no payloads, tokens or customer data. The same failure is emailed once per 30 minutes. The node 'Settings (alert address)' holds the alert address and the label (production or staging); no environment variables are used. Ships INACTIVE; import it, bind the Resend credential, then link it (docs/ops/ops-alerts.md). Limit: it only fires when a linked workflow execution errors; a workflow that is switched off, or n8n itself being down, needs the uptime check and an outside monitor."
+        "content": "Error workflow for the Ops alert router and other ops workflows: set it in each workflow's Settings, Error workflow. It emails King directly through Resend, so it does not depend on the router it watches. Metadata only (workflow name, last node, status): no payloads, tokens or customer data. The same failure is emailed once per 30 minutes. The node 'Settings (alert address)' holds the alert address and the label (production or staging); no environment variables are used. The repo file ships inactive. After import: set the address, bind the Resend credential, PUBLISH it (n8n does not run an unpublished error workflow), then link it. Publish again after every edit (docs/ops/ops-alerts.md). Limit: it only fires when a linked workflow execution errors; a workflow that is switched off, or n8n itself being down, needs the uptime check and an outside monitor."
       }
     },
     {
@@ -137,7 +137,7 @@
     "saveDataErrorExecution": "all",
     "saveDataSuccessExecution": "all"
   },
-  "versionId": "ops-failure-alert-2",
+  "versionId": "ops-failure-alert-3",
   "meta": {
     "templateCredsSetupCompleted": false
   },

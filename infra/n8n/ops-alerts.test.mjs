@@ -203,3 +203,17 @@ test('failure alert: reads no $env, settings node holds a placeholder that fails
   const email = w.nodes.find((n) => n.name === 'Email Both Operators');
   assert.match(email.parameters.jsonBody, /to: \$json\.alert_to/); assert.equal(email.retryOnFail, undefined);
 });
+test('failure alert: an accepted email keeps the dedupe key; wiring and recipient survive', () => {
+  const w = load(FA); const sd = {};
+  const a = run(FA, 'Evaluate', { input: { ...errIn(), alert_to: ['a@example.com'], env_label: 'production' }, sd });
+  assert.deepEqual(a[0].alert_to, ['a@example.com']);
+  const node = w.nodes.find((n) => n.name === 'Confirm email sent');
+  const ctx = { $: () => ({ all: () => a.map((json) => ({ json })) }), $input: { all: () => [{ json: { id: 're_1' } }] }, $getWorkflowStaticData: () => sd };
+  assert.deepEqual(JSON.parse(JSON.stringify(new vm.Script(`(function(){${node.parameters.jsCode}})()`).runInContext(vm.createContext(ctx)))), []);
+  assert.deepEqual(run(FA, 'Evaluate', { input: errIn(), sd }), []);
+  assert.deepEqual(w.connections.Evaluate.main[0].map((c) => c.node), ['Email Both Operators']);
+  assert.deepEqual(w.connections['Email Both Operators'].main[0].map((c) => c.node), ['Confirm email sent']);
+  const email = w.nodes.find((n) => n.name === 'Email Both Operators');
+  assert.ok(email.onError === 'continueRegularOutput');
+  assert.ok(!/error\.message|execution\.error|\$json\.error/.test(email.parameters.jsonBody));
+});
