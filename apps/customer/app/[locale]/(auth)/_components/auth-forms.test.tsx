@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -585,6 +585,39 @@ describe("OtpForm", () => {
       await waitFor(() => {
         expect(verifyOtp).toHaveBeenCalledTimes(2);
       });
+    });
+  });
+});
+
+describe("OtpForm resend code limit", () => {
+  it("shows its own code-limit text when a resend answers 429, then clears it on success", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const user = userEvent.setup();
+    signInWithOtp
+      .mockResolvedValueOnce({ error: { status: 429 } })
+      .mockResolvedValueOnce({ error: null });
+    render(
+      <OtpForm
+        locale="en"
+        phone="+260971234567"
+        labels={{ ...otpLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        loginPath="/login"
+        defaultNextPath="/en"
+      />,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(61_000);
+    });
+    await user.click(screen.getByRole("button", { name: "Resend code" }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Too many codes. Wait 10 minutes.");
+    });
+    expect(screen.getByRole("alert")).not.toHaveTextContent(otpLabels.sendFailed);
+
+    await user.click(screen.getByRole("button", { name: "Resend code" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Too many codes. Wait 10 minutes.")).not.toBeInTheDocument();
     });
   });
 });

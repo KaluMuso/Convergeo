@@ -108,7 +108,7 @@ export function PhoneForm({
 
       if (error) {
         // The WhatsApp sign-in code limit is 3 codes per 10 minutes and Auth gives no retry-after,
-        // so a "wait 60 seconds" count would be wrong. sendFailed points to email or Google.
+        // so a "wait 60 seconds" count would be wrong. codeLimit says to wait and points to email or Google.
         setFormError(
           isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
         );

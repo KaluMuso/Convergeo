@@ -24,7 +24,8 @@ export default async function VendorOtpPage({ params, searchParams }: PageProps)
     return null;
   }
 
-  if (!phone) {
+  // WhatsApp sign-in is off: the code page is not reachable by a direct link either.
+  if (!phone || process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED !== "true") {
     redirect(`/${locale}/login`);
   }
 

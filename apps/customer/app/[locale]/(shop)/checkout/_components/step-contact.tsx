@@ -688,6 +688,7 @@ export function StepContact({
   };
 
   const handleResend = async () => {
+    setErrorMessage(null);
     const supabase = await getBrowserClient();
     const { error } = await supabase.auth.signInWithOtp({ phone });
     if (error) {
