@@ -559,7 +559,6 @@ export function HeroCarousel({
               className={`v-hero__dots-pill ${glassClass("card")}`}
               style={{
                 display: "flex",
-                gap: "var(--sp-1)",
                 pointerEvents: "auto",
               }}
             >

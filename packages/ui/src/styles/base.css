@@ -1284,7 +1284,11 @@
   min-width: 44px;
 }
 
-/* Many slides: narrower (still 28px, above the 24px AA minimum) dots keep the pill on one row
+.v-hero__dots-pill {
+  gap: var(--sp-1);
+}
+
+/* Many slides: narrower (24px, the AA minimum) dots keep the pill on one row
    beside the pause button, clear of the slide button. */
 @media (max-width: 47.99rem) {
   .v-hero__dot {
