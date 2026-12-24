@@ -33,7 +33,9 @@ export function GroupCheckoutLazy(props: GroupCheckoutProps) {
           data-testid="group-checkout"
           aria-busy="true"
         >
-          <h1 className="font-display text-h1 text-display-ink">{props.labels.pageTitle}</h1>
+          <h1 className="font-display text-h1 text-display-ink">
+            {props.labels.pageTitle}
+          </h1>
           <p className="font-body text-sm text-text-3" aria-live="polite">
             {props.labels.loading}
           </p>
