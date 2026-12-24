@@ -107,4 +107,15 @@ describe("StorefrontProducts load more", () => {
     render_(STOREFRONT_PAGE_SIZE + 5);
     expect(screen.getAllByRole("listitem")).toHaveLength(STOREFRONT_PAGE_SIZE + 5);
   });
+
+  it("keeps the search text after Back", async () => {
+    const user = userEvent.setup();
+    const view = render_(STOREFRONT_PAGE_SIZE + 5);
+    await user.type(screen.getByRole("searchbox"), "Item 1");
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(11));
+    view.unmount();
+    render_(STOREFRONT_PAGE_SIZE + 5);
+    await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(11));
+    expect(screen.getByRole("searchbox")).toHaveValue("Item 1");
+  });
 });

@@ -1,12 +1,17 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ListingGrid, type CatalogListing } from "../plp/listing-grid";
 import {
   ProgressiveLoadControls,
   type ProgressiveLoadControlsLabels,
 } from "../progressive-load/progressive-load-controls";
+import {
+  discardPlaceIfReloaded,
+  readFilters,
+  saveFilters,
+} from "../progressive-load/progressive-load-restore";
 import { useProgressiveLoad } from "../progressive-load/use-progressive-load";
 
 import { CompareOtherShopsLink, type StorefrontCompare } from "./business-home/compare-other-shops";
@@ -108,6 +113,24 @@ export function StorefrontProducts({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
 
+  // Back: bring the search text and category chip back with the loaded products.
+  useEffect(() => {
+    discardPlaceIfReloaded();
+    const saved = readFilters();
+    if (saved) {
+      setQuery(saved.query ?? "");
+      setCategory(saved.category ?? null);
+    }
+  }, []);
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    saveFilters({ query: value, category });
+  };
+  const changeCategory = (value: string | null) => {
+    setCategory(value);
+    saveFilters({ query, category: value });
+  };
+
   const categories = useMemo(() => {
     const seen = new Map<string, { name: string; count: number }>();
     for (const listing of listings) {
@@ -158,7 +181,7 @@ export function StorefrontProducts({
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => changeQuery(event.target.value)}
             placeholder={labels.search}
             className="min-h-11 w-full rounded-pill border border-border bg-surface pl-10 pr-4 text-sm text-text placeholder:text-text-3 focus:border-primary focus:outline-none"
           />
@@ -172,7 +195,7 @@ export function StorefrontProducts({
             <button
               type="button"
               aria-pressed={category === null}
-              onClick={() => setCategory(null)}
+              onClick={() => changeCategory(null)}
               className={chip(category === null)}
             >
               {labels.all}
@@ -182,7 +205,7 @@ export function StorefrontProducts({
                 key={slug}
                 type="button"
                 aria-pressed={category === slug}
-                onClick={() => setCategory(category === slug ? null : slug)}
+                onClick={() => changeCategory(category === slug ? null : slug)}
                 className={chip(category === slug)}
               >
                 {entry.name}

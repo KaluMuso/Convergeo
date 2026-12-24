@@ -59,7 +59,8 @@ function pruneSnapshots(store: Storage, keepId: string): void {
     const found: Array<{ key: string; savedAt: number }> = [];
     for (let i = 0; i < store.length; i += 1) {
       const key = store.key(i);
-      if (!key || !key.startsWith(STORAGE_PREFIX) || key.endsWith(":y")) continue;
+      if (!key || !key.startsWith(STORAGE_PREFIX) || key.endsWith(":y") || key.endsWith(":f"))
+        continue;
       let savedAt = 0;
       try {
         savedAt = (JSON.parse(store.getItem(key) ?? "{}") as { savedAt?: number }).savedAt ?? 0;
@@ -77,6 +78,7 @@ function pruneSnapshots(store: Storage, keepId: string): void {
       if (keep.has(entry.key) || entry.key.endsWith(keepId)) continue;
       store.removeItem(entry.key);
       store.removeItem(`${entry.key}:y`);
+      store.removeItem(`${entry.key}:f`);
     }
   } catch {
     // ignore
@@ -102,6 +104,7 @@ export function discardPlaceIfReloaded(): void {
     if (entry?.type === "reload" && sameAddress(entry.name, window.location.href) && id && store) {
       store.removeItem(`${STORAGE_PREFIX}${id}`);
       store.removeItem(`${STORAGE_PREFIX}${id}:y`);
+      store.removeItem(`${STORAGE_PREFIX}${id}:f`);
     }
   } catch {
     // ignore
@@ -167,6 +170,33 @@ export function readSnapshot<T>(
     if (!(Date.now() - parsed.savedAt < MAX_AGE_MS)) return null;
     const y = Number(store.getItem(`${STORAGE_PREFIX}${id}:y`));
     return { snapshot: parsed, scrollY: Number.isFinite(y) && y > 0 ? y : 0 };
+  } catch {
+    return null;
+  }
+}
+
+/** Small filter choices (search text, chip) kept with the saved place of this history entry. */
+export function saveFilters(filters: Record<string, string | null>): void {
+  const store = storage();
+  const id = ensureEntryId();
+  if (!store || !id) return;
+  try {
+    store.setItem(`${STORAGE_PREFIX}${id}:f`, JSON.stringify({ ...filters, savedAt: Date.now() }));
+  } catch {
+    // ignore
+  }
+}
+
+export function readFilters(): Record<string, string | null> | null {
+  const store = storage();
+  const id = currentEntryId();
+  if (!store || !id) return null;
+  try {
+    const raw = store.getItem(`${STORAGE_PREFIX}${id}:f`);
+    if (!raw) return null;
+    const { savedAt, ...filters } = JSON.parse(raw) as Record<string, string | number | null>;
+    if (!(Date.now() - Number(savedAt) < MAX_AGE_MS)) return null;
+    return filters as Record<string, string | null>;
   } catch {
     return null;
   }
