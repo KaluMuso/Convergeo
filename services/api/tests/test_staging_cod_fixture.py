@@ -53,10 +53,6 @@ class _FakeQuery:
         self._recorder["insert"].append((self._table, payload))
         return self
 
-    def update(self, payload: dict[str, Any]) -> _FakeQuery:
-        self._recorder.setdefault("update", []).append((self._table, payload))
-        return self
-
     def select(self, *_args: Any, **_kwargs: Any) -> _FakeQuery:
         return self
 
@@ -205,14 +201,22 @@ def test_apply_drives_the_real_order_service_not_a_hand_written_insert(
     assert outcome["orders"][0]["cod"] is True
 
 
-def test_phone_confirmation_is_recorded_for_each_seeded_order() -> None:
+def test_phone_confirmation_goes_through_the_guarded_service(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, str]] = []
+
+    def confirm(_service: Any, *, order_id: str, actor_id: str) -> dict[str, Any]:
+        calls.append((order_id, actor_id))
+        return {}
+
+    monkeypatch.setattr("app.services.orders.cod_phone_confirm.confirm_cod_phone", confirm)
     client = _FakeClient()
     txn.confirm_cod_fixture_phone(client, ["order-1", "order-2"])
 
-    updates = client.calls["update"]
-    assert [table for table, _ in updates] == ["orders", "orders"]
-    assert all(payload["cod_phone_confirmed_at"] for _, payload in updates)
-    assert ("orders", "id", "order-2") in client.calls["filters"]
+    assert [order_id for order_id, _ in calls] == ["order-1", "order-2"]
+    assert all(actor_id for _, actor_id in calls)
+    assert "orders" not in client.tables
 
 
 def test_apply_creates_a_delivery_order_so_ship_is_reachable(
