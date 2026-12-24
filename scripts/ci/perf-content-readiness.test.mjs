@@ -361,3 +361,66 @@ test("owned variants match immutable manifest hashes and genuine WebP file signa
     assert.equal(bytes.length, entry.bytes);
   }
 });
+
+test("guest checkout: the sign-in prompt counts only with its sign-in and sign-up links", () => {
+  const requested = "http://localhost:3000/en/checkout";
+  const base = {
+    ...snapshot,
+    url: requested,
+    heading: "Checkout",
+    checkoutReady: false,
+    checkoutGuestPromptReady: false,
+  };
+  // Phone form still passes, as before.
+  assert.equal(
+    qualifyContent(requested, { ...base, checkoutReady: true }, {}).passed,
+    true,
+  );
+  // Prompt with both links passes, with its own reason.
+  const prompt = qualifyContent(
+    requested,
+    { ...base, checkoutGuestPromptReady: true },
+    {},
+  );
+  assert.equal(prompt.passed, true);
+  assert.equal(prompt.reason, "checkout_guest_sign_in_prompt_rendered");
+  // Blank page (heading only, no form and no prompt links) fails.
+  assert.equal(qualifyContent(requested, base, {}).passed, false);
+  // A loading state or an error message fails even if the prompt flag is set.
+  assert.equal(
+    qualifyContent(
+      requested,
+      { ...base, checkoutGuestPromptReady: true, skeleton: true },
+      {},
+    ).passed,
+    false,
+  );
+  assert.equal(
+    qualifyContent(
+      requested,
+      { ...base, checkoutGuestPromptReady: true, errorBoundary: true },
+      {},
+    ).passed,
+    false,
+  );
+  assert.equal(
+    qualifyContent(
+      requested,
+      {
+        ...base,
+        checkoutGuestPromptReady: true,
+        heading: "Something went wrong",
+      },
+      {},
+    ).passed,
+    false,
+  );
+  assert.equal(
+    qualifyContent(
+      requested,
+      { ...base, checkoutGuestPromptReady: true, unavailable: true },
+      {},
+    ).passed,
+    false,
+  );
+});

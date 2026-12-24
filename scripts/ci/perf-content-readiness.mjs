@@ -22,8 +22,14 @@ export function qualifyContent(url, snapshot, payload) {
       ? { passed: true, reason: "search_form_rendered" }
       : { passed: false, reason: "search_content_missing" };
   if (pathname === "/en/checkout")
-    return snapshot.heading === "Checkout" && snapshot.checkoutReady
-      ? { passed: true, reason: "checkout_contact_form_rendered" }
+    return snapshot.heading === "Checkout" &&
+      (snapshot.checkoutReady || snapshot.checkoutGuestPromptReady)
+      ? {
+          passed: true,
+          reason: snapshot.checkoutReady
+            ? "checkout_contact_form_rendered"
+            : "checkout_guest_sign_in_prompt_rendered",
+        }
       : { passed: false, reason: "checkout_content_missing" };
   if (pathname === "/en/cart")
     return snapshot.heading === "Your cart" && snapshot.cartReady
@@ -188,6 +194,20 @@ export function readMeasuredSnapshot() {
       document.querySelector('main input[type="search"][name="q"]'),
     ),
     checkoutReady: isVisible(document.querySelector('main input[type="tel"]')),
+    // While WhatsApp sign-in is off a signed-out shopper sees the sign-in prompt instead of the phone
+    // form. It counts only with its real sign-in AND sign-up links on the page, so an empty shell,
+    // a loading state or an error message cannot pass.
+    checkoutGuestPromptReady:
+      isVisible(
+        document.querySelector(
+          'main [data-testid="checkout-guest-gate"] a[href*="/login"]',
+        ),
+      ) &&
+      isVisible(
+        document.querySelector(
+          'main [data-testid="checkout-guest-gate"] a[href*="/signup"]',
+        ),
+      ),
     cartReady: isVisible(
       document.querySelector('main [data-testid="cart-empty-trust-list"]'),
     ),
