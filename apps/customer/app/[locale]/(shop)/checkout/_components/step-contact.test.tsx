@@ -227,45 +227,67 @@ describe("StepContact authenticated OTP ordering", () => {
     vi.unstubAllEnvs();
   });
 
-  it("a refused number gets the same code screen as any number, with the sign-up link", async () => {
+  it("a refused number and an accepted number see the same screen, after send and after resend", async () => {
     vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
     window.history.pushState({}, "", "/en/checkout");
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const guestLabels = {
+      ...labels,
+      codeIfAccount: "If this number has an account, we sent a code on WhatsApp.",
+      guestGate: {
+        title: "Sign in to check out",
+        body: "Your items are saved.",
+        signIn: "Sign in",
+        createAccount: "Create an account",
+      },
+    };
+    async function run(result: unknown) {
+      signInWithOtp.mockReset();
+      signInWithOtp.mockResolvedValue(result);
+      const user = userEvent.setup({ delay: null, advanceTimers: vi.advanceTimersByTime });
+      const view = render(<StepContact labels={guestLabels} onComplete={vi.fn()} />);
+      await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+      await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+      await screen.findByRole("group", { name: labels.otpAria });
+      const afterSend = view.container.textContent;
+      const linksAfterSend = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+      await act(async () => {
+        vi.advanceTimersByTime(120_000);
+      });
+      await user.click(screen.getByRole("button", { name: labels.resend }));
+      const afterResend = view.container.textContent;
+      view.unmount();
+      return { afterSend, linksAfterSend, afterResend };
+    }
+    const accepted = await run({ error: null });
+    const refused = await run({ error: { message: "Signups not allowed for otp", status: 422 } });
+    expect(refused.afterSend).toContain("If this number has an account");
+    expect(refused.afterSend).toBe(accepted.afterSend);
+    expect(refused.linksAfterSend).toEqual(accepted.linksAfterSend);
+    expect(refused.linksAfterSend).toContain("/en/signup?next=%2Fen%2Fcheckout");
+    expect(refused.afterResend).toBe(accepted.afterResend);
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    window.history.pushState({}, "", "/");
+  });
+
+  it("being offline keeps its own message and stays on the phone form", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
     signInWithOtp.mockResolvedValue({
-      error: { message: "Signups not allowed for otp", status: 422 },
+      error: { name: "AuthRetryableFetchError", status: 0, message: "fetch failed" },
     });
     const user = userEvent.setup({ delay: null });
     render(
       <StepContact
-        labels={{
-          ...labels,
-          codeIfAccount: "If this number has an account, we sent a code on WhatsApp.",
-          guestGate: {
-            title: "Sign in to check out",
-            body: "Your items are saved.",
-            signIn: "Sign in",
-            createAccount: "Create an account",
-          },
-        }}
+        labels={{ ...labels, codeIfAccount: "If this number has an account." }}
         onComplete={vi.fn()}
       />,
     );
     await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
     await user.click(screen.getByRole("button", { name: labels.sendOtp }));
-    expect(await screen.findByRole("group", { name: labels.otpAria })).toBeInTheDocument();
-    expect(screen.getByTestId("checkout-code-if-account")).toHaveTextContent(
-      "If this number has an account",
-    );
-    expect(screen.queryByText(labels.sendFailed)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-      "href",
-      "/en/login?next=%2Fen%2Fcheckout",
-    );
-    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
-      "href",
-      "/en/signup?next=%2Fen%2Fcheckout",
-    );
+    expect(await screen.findByText(labels.sendFailed)).toBeInTheDocument();
+    expect(screen.queryByTestId("checkout-code-if-account")).not.toBeInTheDocument();
     vi.unstubAllEnvs();
-    window.history.pushState({}, "", "/");
   });
 
   it("a code limit still says so and stays on the phone form", async () => {

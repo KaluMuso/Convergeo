@@ -173,6 +173,12 @@ export function ContactStepSkeleton({
   );
 }
 
+/** A failed fetch says nothing about accounts, so it keeps its own "check your network" message. */
+function isOfflineError(error: unknown): boolean {
+  const e = error as { name?: string; status?: number } | null;
+  return e?.name === "AuthRetryableFetchError" || e?.status === 0;
+}
+
 function guestLocale(): string {
   return typeof window === "undefined" ? "en" : window.location.pathname.split("/")[1] || "en";
 }
@@ -644,7 +650,7 @@ export function StepContact({
         options: { shouldCreateUser: false },
       });
       if (error) {
-        if (labels.codeIfAccount && !isCodeLimitError(error)) {
+        if (labels.codeIfAccount && !isOfflineError(error) && !isCodeLimitError(error)) {
           // Auth refuses a number with no account. Go to the same code screen as for a number that has
           // one, so the page never tells the two apart. (A direct call to Supabase still can.)
           setPhone(e164);
@@ -658,7 +664,8 @@ export function StepContact({
         );
         return;
       }
-      setAccountNotice(null);
+      // Same line after every send, accepted or refused, so the two screens match.
+      setAccountNotice(labels.codeIfAccount ?? null);
       setPhone(e164);
       setPhase("otp");
     } catch {
@@ -758,10 +765,9 @@ export function StepContact({
       options: { shouldCreateUser: false },
     });
     if (error) {
-      if (!isCodeLimitError(error) && labels.codeIfAccount) {
-        // A refused number looks the same as any other: no error, just the neutral line.
-        setAccountNotice(labels.codeIfAccount);
-        throw error;
+      if (!isCodeLimitError(error) && !isOfflineError(error) && labels.codeIfAccount) {
+        // A refused number must look like any other: return normally, so the countdown restarts too.
+        return;
       }
       setErrorMessage(
         isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
@@ -772,7 +778,7 @@ export function StepContact({
 
   if (!isPhoneOtpEnabled() && labels.guestGate) {
     // Signed out and no code can be sent: the sign-in prompt is the way forward.
-    return <GuestSignInPrompt locale={guestLocale()} labels={labels.guestGate} />;
+    return <GuestSignInPrompt locale={guestLocale()} labels={labels.guestGate} heading="h2" />;
   }
 
   if (phase === "phone") {

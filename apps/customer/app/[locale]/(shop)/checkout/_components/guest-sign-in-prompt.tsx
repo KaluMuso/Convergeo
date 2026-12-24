@@ -14,13 +14,16 @@ export type GuestSignInPromptLabels = {
 export function GuestSignInPrompt({
   locale,
   labels,
+  heading: Heading = "h1",
 }: {
   locale: string;
   labels: GuestSignInPromptLabels;
+  /** Use h2 where the page already has an h1. */
+  heading?: "h1" | "h2";
 }) {
   return (
     <section className="space-y-4" data-testid="checkout-guest-gate">
-      <h1 className="font-display text-h2 text-display-ink">{labels.title}</h1>
+      <Heading className="font-display text-h2 text-display-ink">{labels.title}</Heading>
       <p className="font-body text-sm text-text">{labels.body}</p>
       <GuestSignInLinks locale={locale} labels={labels} />
     </section>
