@@ -56,6 +56,7 @@ export default async function SignupPage({ params, searchParams }: PageProps) {
       required: t("errors.required"),
       invalidPhone: t("errors.invalidPhone"),
       sendFailed: t("errors.sendFailed"),
+      codeLimit: t("errors.codeLimit"),
       throttled,
     },
     email: {
