@@ -4,6 +4,7 @@ import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
+import { fetchRead } from "../../../../../lib/fetch-read";
 import {
   filterAvailable,
   getStorefrontAvailability,
@@ -152,7 +153,7 @@ async function fetchElsewhere(
   );
   if (!url) return null;
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: { revalidate: 900, tags: ["directory", "elsewhere"] },
     });
     if (!response.ok) return null;

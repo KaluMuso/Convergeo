@@ -1,6 +1,7 @@
 import { cache } from "react";
 
 import { absoluteApiUrl } from "./api-base-url";
+import { fetchRead } from "./fetch-read";
 
 /** Booleans from ``GET /public/config/pilot-hide`` — fail-open (all true) when unreachable. */
 export type PilotHideConfig = {
@@ -61,7 +62,7 @@ export const fetchPilotHideConfig = cache(async (): Promise<PilotHideConfig> => 
     return DEFAULT_PILOT_HIDE_CONFIG;
   }
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: { revalidate: 60 },
       signal: AbortSignal.timeout(1_500),
     });
