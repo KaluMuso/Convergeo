@@ -7,6 +7,7 @@
 import { formatNumber } from "@vergeo/i18n";
 
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
+import { fetchRead } from "../../../../../lib/fetch-read";
 
 export type CommissionRate = {
   categoryKey: string;
@@ -55,7 +56,7 @@ export async function fetchCommissionRates(): Promise<CommissionRate[]> {
   }
 
   try {
-    const response = await fetch(url, { next: { revalidate: 300 } });
+    const response = await fetchRead(url, { next: { revalidate: 300 } });
     if (!response.ok) {
       return [...COMMISSION_RATES];
     }
