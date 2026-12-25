@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
@@ -243,5 +243,5 @@ def test_a_shop_sees_every_dispute_newest_first() -> None:
         {**base, "id": "d-other", "order_id": "z-other-shop", "created_at": "2026-12-22"},
     ]
     with patch("app.services.disputes.service._serialize_dispute", side_effect=lambda row: row):
-        found = list_vendor_disputes(SimpleNamespace(client=db), vendor_id=VENDOR)  # type: ignore[arg-type]
-    assert [row["id"] for row in found] == ["d-new", "d-old"]  # type: ignore[index]
+        found = list_vendor_disputes(SimpleNamespace(client=db), vendor_id=VENDOR)
+    assert [cast(dict[str, Any], row)["id"] for row in found] == ["d-new", "d-old"]
