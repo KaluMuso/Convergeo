@@ -15,7 +15,6 @@ from app.services.identity import lookup_confirmed_phone_strict
 from app.services.whatsapp.bindings import resolve_bound_vendor
 from app.services.whatsapp.flags import PERSONA_FLAGS, flags_on
 from app.services.whatsapp.phones import e164, rows
-from app.supabase_client import SupabaseServiceClient
 
 Persona = Literal["admin", "vendor", "courier", "customer", "unknown"]
 # Few profiles share a number. More than this are not checked, and match nobody new.
@@ -44,9 +43,16 @@ class Sender:
     state: dict[str, Any] = field(default_factory=dict)
 
 
+@dataclass(frozen=True, slots=True)
+class _Service:
+    """The client the way the sign-in lookup takes it."""
+
+    client: Any
+
+
 def _confirmed(client: Any, profile_id: str, phone: str) -> bool:
     """The sign-in service holds this very number for the account, confirmed by a code."""
-    held = lookup_confirmed_phone_strict(SupabaseServiceClient(client), user_id=profile_id)
+    held = lookup_confirmed_phone_strict(_Service(client), user_id=profile_id)
     return e164(held) == phone
 
 
