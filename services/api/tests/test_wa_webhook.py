@@ -1118,21 +1118,32 @@ def test_stale_start_is_ignored(
     assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
 
 
-def test_stop_still_applies_when_replayed(
-    webhook_client: TestClient,
-    store: InMemoryStore,
+@pytest.mark.parametrize(
+    ("later", "still_on"), [(0, True), (1, False)], ids=["redelivered", "sent-again"]
+)
+def test_a_new_stop_applies_and_an_old_one_does_not_undo_a_later_choice(
+    webhook_client: TestClient, store: InMemoryStore, later: int, still_on: bool
 ) -> None:
-    store.seed_profile(notif_prefs={"whatsapp": True, "sms": True, "email": True})
+    """Meta can deliver one STOP twice. The message time decides, never the clock of the test."""
+    on = {"whatsapp": True, "sms": True, "email": True}
+    store.seed_profile(notif_prefs=dict(on))
+    sent = int(time.time()) - 60
 
-    assert _post_opt(webhook_client, body="STOP", message_id="wamid.stop-5") == 200
-    store.profiles[PROFILE_ID]["notif_prefs"] = {"whatsapp": True, "sms": True, "email": True}
-    assert _post_opt(webhook_client, body="STOP", message_id="wamid.stop-5") == 200
+    def stop(message_id: str, timestamp: int) -> None:
+        code = _post_opt(webhook_client, body="STOP", message_id=message_id, timestamp=timestamp)
+        assert code == 200
 
-    assert store.profiles[PROFILE_ID]["notif_prefs"] == {
-        "whatsapp": False,
-        "sms": False,
-        "email": False,
-    }
+    def channels() -> list[bool]:
+        return [store.profiles[PROFILE_ID]["notif_prefs"][channel] for channel in on]
+
+    stop("wamid.stop-5", sent)
+    stop("wamid.stop-5", sent)
+    assert channels() == [False] * 3
+
+    # The person switches messages on again in the app, then the second STOP arrives.
+    store.profiles[PROFILE_ID]["notif_prefs"] = dict(on)
+    stop("wamid.stop-6" if later else "wamid.stop-5", sent + later)
+    assert channels() == [still_on] * 3
 
 
 def test_duplicate_status_events_are_idempotent(
