@@ -562,6 +562,50 @@ class TestCancelUnansweredAttempt:
         response = self._post(monkeypatch, fake_client, outcome="cancelled")
         assert response.status_code == 200
         assert response.json()["result"] == "cancelled"
+        # Pay-later is off: the order is gone and the buyer starts from the cart.
+        assert response.json()["order_kept"] is False
+
+    def test_cancelled_attempt_keeps_the_order_with_pay_later(
+        self, monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+    ) -> None:
+        monkeypatch.setattr("app.routers.payment_status.pay_later_on", lambda _c: True)
+        response = self._post(monkeypatch, fake_client, outcome="cancelled")
+        assert response.json()["order_kept"] is True
+
+    @pytest.mark.parametrize(
+        ("payment", "order", "flag", "kept"),
+        [
+            ("cancelled", "placed", True, True),
+            ("cancelled", "placed", False, False),
+            ("cancelled", "cancelled", True, False),
+            ("failed", "placed", True, False),
+        ],
+    )
+    def test_status_says_whether_the_order_is_kept(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        fake_client: FakeSupabaseClient,
+        payment: str,
+        order: str,
+        flag: bool,
+        kept: bool,
+    ) -> None:
+        _mock_auth(monkeypatch, CUSTOMER_A_ID)
+        _seed_group(fake_client, customer_id=CUSTOMER_A_ID)
+        _seed_order(fake_client, customer_id=CUSTOMER_A_ID, cod=False)
+        for row in fake_client.tables["orders"].rows:
+            row["status"] = order
+        _seed_payment(fake_client, status=payment)
+        monkeypatch.setattr("app.routers.payment_status.pay_later_on", lambda _c: flag)
+        service_wrapper = _mock_supabase(monkeypatch, fake_client)
+        app = create_app()
+        app.dependency_overrides[get_supabase_client] = lambda: service_wrapper
+        with TestClient(app, raise_server_exceptions=False) as client:
+            response = client.get(
+                f"/payments/status?group={CHECKOUT_GROUP_ID}", headers=_auth_headers(TOKEN_A)
+            )
+        assert response.status_code == 200
+        assert response.json()["order_kept"] is kept
 
     def test_other_customer_forbidden(
         self, monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient

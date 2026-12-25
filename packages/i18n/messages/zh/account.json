@@ -427,5 +427,58 @@
     "body": "我们无法加载此页面。",
     "retry": "重试",
     "back": "返回账户中心"
+  },
+  "orders": {
+    "tabs": {
+      "aria": "订单列表",
+      "all": "全部订单",
+      "toPay": "待付款"
+    },
+    "toPay": {
+      "countdown": {
+        "headline": "请在此时间前付款，否则订单将被取消",
+        "withinMinutes": "请在 {minutes} 分钟内付款",
+        "withinHoursOnly": "请在 {hours} 小时内付款",
+        "withinHoursMinutes": "请在 {hours} 小时 {minutes} 分钟内付款",
+        "withinDaysHoursMinutes": "请在 {days} 天 {hours} 小时 {minutes} 分钟内付款",
+        "expired": "已超时",
+        "ariaLabel": "{time}"
+      },
+      "priceTotal": "现在应付总额",
+      "vendorLine": "来自 {vendor}",
+      "itemCount": "{count} 件商品",
+      "viewOrder": "查看订单",
+      "networkLegend": "移动网络",
+      "phone": {
+        "label": "接收付款提示的手机号",
+        "help": "MTN 以 096 或 076 开头，Airtel 以 097 或 077 开头。",
+        "placeholder": "例如 97 123 4567"
+      },
+      "rail": {
+        "mtn": "MTN",
+        "airtel": "Airtel"
+      },
+      "payAll": "全部付款",
+      "payOne": "立即付款",
+      "paying": "正在发送提示…",
+      "inProgress": "请查看手机并批准付款提示。",
+      "cancel": {
+        "prompt": "没有提示？取消并重试",
+        "confirmTitle": "取消此次付款尝试？",
+        "confirmBody": "我们会向运营商确认未扣款，之后可重新发送提示。",
+        "confirmAction": "是的，取消尝试",
+        "confirmDismiss": "继续等待",
+        "cancelling": "正在取消…",
+        "error": "暂时无法取消，请稍候或查看手机。",
+        "collected": "付款已在处理中，请勿重复支付。"
+      },
+      "errors": {
+        "invalidPhone": "请输入有效的赞比亚手机号。",
+        "railMismatch": "该号码与您选择的网络不一致。",
+        "railZamtel": "Zamtel 号码暂不支持在此付款，请使用 MTN 或 Airtel。",
+        "inFlight": "该订单已有付款提示在进行中。",
+        "generic": "无法开始付款，请稍后再试。"
+      }
+    }
   }
 }
