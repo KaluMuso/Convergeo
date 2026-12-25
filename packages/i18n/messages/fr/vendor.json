@@ -131,20 +131,20 @@
     },
     "kyc": {
       "heading": "Niveaux de vérification",
-      "intro": "Aucune annonce non vérifiée n'est publiée. Commencez au niveau T1 et évoluez à mesure que vous grandissez.",
+      "intro": "Aucune annonce non vérifiée n'est publiée. Commencez comme vendeur et évoluez à mesure que vous grandissez.",
       "tiers": {
         "t1": {
-          "badge": "T1 · Vendeur",
+          "badge": "Vendeur",
           "description": "Photo du NRC + selfie. 30 produits le premier mois, puis 20 ; les 5 premières commandes sont plafonnées à K500 chacune.",
           "title": "Commencer à vendre"
         },
         "t2": {
-          "badge": "T2 · Entreprise vérifiée",
+          "badge": "Entreprise vérifiée",
           "title": "Augmentez vos plafonds",
           "description": "Certificat PACRA + TPIN de l'entreprise. Badge vérifié, onglet fournitures et limites plus élevées."
         },
         "t3": {
-          "badge": "T3 · Premium",
+          "badge": "Premium",
           "title": "Partenaires sur invitation",
           "description": "Outils supplémentaires et éligibilité à l'affichage de bannières pour les vendeurs à fort volume."
         },

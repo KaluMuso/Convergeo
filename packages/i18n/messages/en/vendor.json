@@ -131,20 +131,20 @@
     },
     "kyc": {
       "heading": "Verification tiers",
-      "intro": "No unverified listings go public. Start at T1 and upgrade as you grow.",
+      "intro": "No unverified listings go public. Start as a seller and upgrade as you grow.",
       "tiers": {
         "t1": {
-          "badge": "T1 · Seller",
+          "badge": "Seller",
           "title": "Start selling",
           "description": "NRC photo + selfie. 30 products in your first month, then 20; first 5 orders capped at K500 each."
         },
         "t2": {
-          "badge": "T2 · Verified business",
+          "badge": "Verified business",
           "title": "Lift your caps",
           "description": "PACRA certificate + company TPIN. Verified badge, supplies tab, and higher limits."
         },
         "t3": {
-          "badge": "T3 · Premium",
+          "badge": "Premium",
           "title": "Invited partners",
           "description": "Extra tools and banner placement eligibility for high-volume sellers."
         },
