@@ -238,9 +238,13 @@
         "confirmPaid": "确定取消此门票吗？门票将失效，并退还 {amount}。",
         "confirmYes": "是，取消",
         "confirmNo": "保留门票",
-        "confirmOptOut": "不接受新日期吗？此门票将失效，退款会进入处理。"
+        "confirmOptOut": "不接受新日期吗？此门票将失效，退款会进入处理。",
+        "alreadyUsed": "此门票已使用或已取消，因此无法再取消。"
       }
-    }
+    },
+    "loadFailedTitle": "无法加载您的门票",
+    "loadFailedBody": "您的门票安全无虞。请检查网络连接后重试。",
+    "retry": "重试"
   },
   "access": {
     "title": "活动访问",

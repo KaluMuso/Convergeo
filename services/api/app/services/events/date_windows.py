@@ -12,6 +12,13 @@ MAX_RUNNING_EVENT = timedelta(days=7)
 DateWindow = Literal["tonight", "this_weekend", "next_week", "next_month"]
 
 
+def event_time_text(moment: datetime) -> str:
+    """An event time as guests read it in a message: Lusaka time, like the event page."""
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=ZoneInfo("UTC"))
+    return moment.astimezone(LUSAKA_TZ).strftime("%d %b %Y, %H:%M")
+
+
 def tonight_window(ref: datetime | None = None) -> tuple[datetime, datetime]:
     local = (ref or datetime.now(LUSAKA_TZ)).astimezone(LUSAKA_TZ)
     end = datetime.combine(local.date(), time(23, 59, 59, 999999), tzinfo=LUSAKA_TZ)

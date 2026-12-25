@@ -2309,7 +2309,10 @@
         "disputeSuspended": "因活动纠纷成立，售票发布已暂停。",
         "highValue": "该活动需要先进行核实通话才能发布，请联系 Convergeo 支持。",
         "generic": "出了点问题，请重试。",
-        "pickOrganiser": "请先选择主办方。"
+        "pickOrganiser": "请先选择主办方。",
+        "notEditable": "此请求已无法编辑。",
+        "proposerNotActive": "您的店铺目前无法发起活动提议。",
+        "selfOrganiser": "请选择其他主办方。您不能邀请自己的店铺。"
       }
     },
     "approval": {
@@ -2354,7 +2357,8 @@
         "loadFailed": "无法加载按日期限额。",
         "saveFailed": "无法保存按日期限额。",
         "belowSold": "某个限额低于该日期已售出的门票数量。",
-        "invalid": "请输入整数张数（0 或以上），或将日期留空。"
+        "invalid": "请输入整数张数（0 或以上），或将日期留空。",
+        "exceedsCapacity": "该日期的上限总和超过了座位数。请降低其中一项。"
       }
     },
     "pricing": {
@@ -2412,7 +2416,7 @@
       "priceFreeHelp": "免费 RSVP 始终为 K0.00。",
       "qtyCapLabel": "数量上限（可选）",
       "qtyCapPlaceholder": "无限制",
-      "qtyCapHelp": "此类型门票的总销售数量上限。",
+      "qtyCapHelp": "每个日期此类型门票的最大数量。",
       "perCustomerCapLabel": "每位客户上限（可选）",
       "perCustomerCapPlaceholder": "无限制",
       "perCustomerCapHelp": "单个买家可持有此类型门票的最大数量。",
@@ -2444,7 +2448,12 @@
       "duplicateTier": "已存在同名档位",
       "duplicateFixed": "此活动已有固定价格类型",
       "oversell": "已售罄，此上限下已无余票",
-      "unauthorized": "登录以管理门票类型"
+      "unauthorized": "登录以管理门票类型",
+      "capBelowSold": "上限不能低于某一日期已预订的票数。",
+      "belowDiscount": "该价格不高于您的早鸟价或团体价。请先修改或删除这些优惠。",
+      "hasSales": "已有人持有该票种，因此无法删除。",
+      "hasHistory": "此票种曾被预订，因此无法删除。如需停止预订，请将每个日期的上限设为 0。",
+      "limitInvalid": "请输入 1 或以上的整数作为上限，留空表示不限。"
     },
     "paidNotOpen": "Convergeo 暂未开放付费门票。您可以先设置好，目前只能预订免费门票。"
   },
@@ -2727,7 +2736,15 @@
         "sync": "前往场地前，请在网络良好时同步每部手机。"
       },
       "revokeFailed": "无法移除此人，请重试。",
-      "roleOwner": "所有者"
+      "roleOwner": "所有者",
+      "promoPercentInvalid": "折扣不能超过 100%。",
+      "promoDatesInvalid": "请检查日期。优惠码的结束时间必须在未来，且晚于开始时间。",
+      "codeTaken": "此活动已有该代码。请换一个。",
+      "promoStop": "停用",
+      "promoStopLabel": "停用代码 {code}",
+      "promoStopConfirm": "停用 {code}？之后将无人能再使用。已完成的预订价格不变。",
+      "promoStopped": "已停用",
+      "promoStopFailed": "无法停用该代码。请重试。"
     }
   },
   "eventRoster": {

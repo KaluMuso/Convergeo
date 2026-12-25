@@ -112,7 +112,7 @@ export function TicketActions({ ticketId, status }: TicketActionsProps) {
             setError(t("cancel.noReschedule"));
             return;
           }
-          setError(t("cancel.failed"));
+          setError(t(code === "ticket_not_cancellable" ? "cancel.alreadyUsed" : "cancel.failed"));
           return;
         }
         const refund =

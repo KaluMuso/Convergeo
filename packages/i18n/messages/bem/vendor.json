@@ -2504,7 +2504,10 @@
         "disputeSuspended": "⚠ Ticketed publishing is paused after upheld event disputes.",
         "highValue": "⚠ This event needs a verification call before it can be published. Contact Convergeo support.",
         "generic": "⚠ Something went wrong. Try again.",
-        "pickOrganiser": "⚠ Choose an organiser first."
+        "pickOrganiser": "⚠ Choose an organiser first.",
+        "notEditable": "⚠ This request can’t be edited any more.",
+        "proposerNotActive": "⚠ Your shop can’t propose events right now.",
+        "selfOrganiser": "⚠ Choose a different organiser. You can’t invite your own shop."
       }
     },
     "approval": {
@@ -2549,7 +2552,8 @@
         "loadFailed": "Could not load per-date limits.",
         "saveFailed": "Could not save per-date limits.",
         "belowSold": "A limit is below the number of tickets already sold for that date.",
-        "invalid": "Enter a whole number of tickets (0 or more), or leave a date blank."
+        "invalid": "Enter a whole number of tickets (0 or more), or leave a date blank.",
+        "exceedsCapacity": "⚠ The limits for this date add up to more than its places. Lower one of them."
       }
     },
     "pricing": {
@@ -2607,7 +2611,7 @@
       "priceFreeHelp": "Free RSVP is always K0.00.",
       "qtyCapLabel": "Quantity cap (optional)",
       "qtyCapPlaceholder": "Unlimited",
-      "qtyCapHelp": "⚠ Max tickets of this type across all sales.",
+      "qtyCapHelp": "⚠ The most tickets of this type for each date.",
       "perCustomerCapLabel": "Per-customer cap (optional)",
       "perCustomerCapPlaceholder": "Unlimited",
       "perCustomerCapHelp": "Max tickets one buyer can hold for this type.",
@@ -2639,7 +2643,12 @@
       "duplicateTier": "⚠ A tier with this name already exists",
       "duplicateFixed": "⚠ This event already has a fixed-price type",
       "oversell": "Sold out — no tickets left at this cap",
-      "unauthorized": "Sign in to manage ticket types"
+      "unauthorized": "Sign in to manage ticket types",
+      "capBelowSold": "⚠ The limit can’t be lower than the tickets already booked for one date.",
+      "belowDiscount": "⚠ This price is not above your early-bird or group price. Change or remove those discounts first.",
+      "hasSales": "⚠ People already hold this ticket type, so it can’t be deleted.",
+      "hasHistory": "⚠ Someone booked this ticket type before, so it can’t be deleted. To stop bookings, set its limit for each date to 0.",
+      "limitInvalid": "⚠ Enter limits as whole numbers of 1 or more, or leave them blank for no limit."
     },
     "paidNotOpen": "⚠ Paid tickets are not on sale on Convergeo yet. You can set them up now; only free tickets can be booked."
   },
@@ -2971,7 +2980,15 @@
         "sync": "⚠ Sync each phone on good internet before you leave for the venue."
       },
       "revokeFailed": "⚠ Could not remove that person. Try again.",
-      "roleOwner": "⚠ Owner"
+      "roleOwner": "⚠ Owner",
+      "promoPercentInvalid": "⚠ A discount can’t be more than 100%.",
+      "promoDatesInvalid": "⚠ Check the dates. The code must end in the future and after it starts.",
+      "codeTaken": "⚠ This event already has this code. Choose another one.",
+      "promoStop": "⚠ Stop",
+      "promoStopLabel": "⚠ Stop code {code}",
+      "promoStopConfirm": "⚠ Stop {code}? Nobody can use it after this. Bookings already made keep their price.",
+      "promoStopped": "⚠ Stopped",
+      "promoStopFailed": "⚠ Could not stop the code. Try again."
     }
   },
   "eventRoster": {

@@ -215,6 +215,7 @@ export default function TransferTicketPage({ params }: PageProps) {
   const startsAt = new Date(ticket.instance.starts_at).toLocaleString(locale, {
     dateStyle: "full",
     timeStyle: "short",
+    timeZone: "Africa/Lusaka",
   });
   const cutoffMs = new Date(ticket.instance.starts_at).getTime() - 6 * 60 * 60 * 1000;
   const cutoffPassed = Date.now() > cutoffMs;

@@ -17,6 +17,7 @@ from app.services.events.capacity_tree import (
 )
 from app.services.kyc.state_machine import ServiceRoleClient
 from fastapi import APIRouter, Depends
+from postgrest.exceptions import APIError
 from pydantic import Field, field_validator, model_validator
 
 router = APIRouter(
@@ -152,11 +153,12 @@ class TicketTypeUpdateRequest(StrictModel):
     perks: str | None = Field(default=None, max_length=500)
     pass_kind: Literal["instance", "event_pass"] | None = None
 
-    @field_validator("qty_cap", "per_customer_cap", mode="before")
+    @field_validator("kind", "name", "price_ngwee", "attendee_named", "pass_kind", mode="before")
     @classmethod
-    def allow_null_caps(cls, value: object) -> object:
+    def not_cleared(cls, value: object) -> object:
+        # Leaving a field out keeps it; only the limits and perks can be cleared with null.
         if value is None:
-            return None
+            raise ValueError("cannot be null")
         return value
 
     @model_validator(mode="after")
@@ -241,6 +243,17 @@ def _assert_event_owned(event: dict[str, Any], vendor_id: str, *, event_id: str)
             message="Event does not belong to the authenticated organiser",
             http_status=403,
             details={"event_id": event_id, "vendor_id": vendor_id},
+        )
+
+
+def _assert_event_open(event: dict[str, Any]) -> None:
+    """A finished event keeps the tickets and prices its guests booked."""
+    if event.get("status") in {"cancelled", "completed"}:
+        raise AppError(
+            code="not_editable",
+            message="Tickets of a finished event cannot be changed",
+            http_status=422,
+            details={"message_key": "vendor.events.errors.not_editable"},
         )
 
 
@@ -471,6 +484,7 @@ def create_ticket_type(
     vendor = _load_vendor_for_owner(service_client, user.id)
     event = _load_event(service_client, event_id)
     _assert_event_owned(event, str(vendor["id"]), event_id=event_id)
+    _assert_event_open(event)
 
     _validate_kind_price(body.kind, body.price_ngwee)
     _validate_tier_config(
@@ -531,6 +545,7 @@ def update_ticket_type(
     existing = _load_ticket_type(service_client, ticket_type_id)
     event = _load_event(service_client, str(existing["event_id"]))
     _assert_event_owned(event, str(vendor["id"]), event_id=str(existing["event_id"]))
+    _assert_event_open(event)
 
     updates = body.model_dump(exclude_unset=True)
     if "perks" in updates and isinstance(updates["perks"], str):
@@ -556,6 +571,20 @@ def update_ticket_type(
 
     if "name" in updates:
         updates["name"] = next_name
+    if next_price < int(existing["price_ngwee"]):
+        _assert_above_discounts(service_client, existing, next_price)
+    if updates.get("qty_cap") is not None:
+        most_sold = max(_sold_by_instance(service_client, ticket_type_id).values(), default=0)
+        if int(updates["qty_cap"]) < most_sold:
+            raise AppError(
+                code="capacity_below_sold",
+                message="The limit is below the tickets already booked for one date",
+                http_status=422,
+                details={
+                    "message_key": "vendor.tickets.errors.capBelowSold",
+                    "tickets_sold": most_sold,
+                },
+            )
 
     with watch_event_change(service_client, str(existing["event_id"])):
         response = (
@@ -587,6 +616,7 @@ def delete_ticket_type(
     existing = _load_ticket_type(service_client, ticket_type_id)
     event = _load_event(service_client, str(existing["event_id"]))
     _assert_event_owned(event, str(vendor["id"]), event_id=str(existing["event_id"]))
+    _assert_event_open(event)
 
     sold = _count_tickets_sold(service_client, ticket_type_id)
     if sold > 0:
@@ -594,11 +624,29 @@ def delete_ticket_type(
             code="ticket_type_has_sales",
             message="Cannot delete a ticket type with issued tickets",
             http_status=409,
-            details={"ticket_type_id": ticket_type_id, "tickets_sold": sold},
+            details={
+                "ticket_type_id": ticket_type_id,
+                "tickets_sold": sold,
+                "message_key": "vendor.tickets.errors.hasSales",
+            },
         )
 
-    with watch_event_change(service_client, str(existing["event_id"])):
-        service_client.client.table("ticket_types").delete().eq("id", ticket_type_id).execute()
+    try:
+        with watch_event_change(service_client, str(existing["event_id"])):
+            service_client.client.table("ticket_types").delete().eq("id", ticket_type_id).execute()
+    except APIError as exc:
+        if exc.code != "23503":  # foreign key: cancelled tickets or orders still name it
+            raise
+        raise AppError(
+            code="ticket_type_has_sales",
+            message="Cancelled tickets still belong to this ticket type",
+            http_status=409,
+            details={
+                "ticket_type_id": ticket_type_id,
+                "tickets_sold": 0,
+                "message_key": "vendor.tickets.errors.hasHistory",
+            },
+        ) from exc
 
 
 @router.get(
@@ -633,6 +681,7 @@ def set_allocations(
     event_id = str(ticket_type["event_id"])
     event = _load_event(service_client, event_id)
     _assert_event_owned(event, str(vendor["id"]), event_id=event_id)
+    _assert_event_open(event)
 
     valid_instance_ids = {
         str(instance["id"]) for instance in _load_event_instances(service_client, event_id)
@@ -645,7 +694,7 @@ def set_allocations(
                 http_status=422,
                 details={
                     "instance_id": entry.instance_id,
-                    "message_key": "vendor.tickets.errors.allocationInstanceInvalid",
+                    "message_key": "vendor.tickets.allocation.errors.saveFailed",
                 },
             )
 
@@ -663,7 +712,7 @@ def set_allocations(
                     "instance_id": entry.instance_id,
                     "allocation": entry.allocation,
                     "sold": already,
-                    "message_key": "vendor.tickets.errors.allocationBelowSold",
+                    "message_key": "vendor.tickets.allocation.errors.belowSold",
                 },
             )
 
@@ -720,7 +769,7 @@ def _parse_future_cutoff(raw: str) -> str:
             code="invalid_early_bird_cutoff",
             message="early_bird_until must be a valid ISO-8601 timestamp",
             http_status=422,
-            details={"message_key": "vendor.tickets.errors.earlyBirdBadDate"},
+            details={"message_key": "vendor.tickets.pricing.errors.dateInvalid"},
         ) from None
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=UTC)
@@ -729,7 +778,7 @@ def _parse_future_cutoff(raw: str) -> str:
             code="early_bird_cutoff_in_past",
             message="early_bird_until must be in the future",
             http_status=422,
-            details={"message_key": "vendor.tickets.errors.earlyBirdPast"},
+            details={"message_key": "vendor.tickets.pricing.errors.pastCutoff"},
         )
     return text
 
@@ -767,6 +816,22 @@ def _build_pricing_response(
     )
 
 
+def _assert_above_discounts(
+    service_client: ServiceRoleClient, ticket_type: dict[str, Any], price_ngwee: int
+) -> None:
+    """The normal price must stay above the early-bird and group prices set on it."""
+    discounts = [tier.price_ngwee for tier in _load_price_tiers(service_client, ticket_type["id"])]
+    if ticket_type.get("early_bird_price_ngwee") is not None:
+        discounts.append(int(ticket_type["early_bird_price_ngwee"]))
+    if discounts and price_ngwee <= max(discounts):
+        raise AppError(
+            code="price_below_discount",
+            message="The price must stay above its early-bird and group prices",
+            http_status=422,
+            details={"message_key": "vendor.tickets.errors.belowDiscount"},
+        )
+
+
 def _assert_discountable(ticket_type: dict[str, Any]) -> int:
     """Discounts only apply to paid ticket types; returns the base price (ngwee)."""
     base_price = int(ticket_type["price_ngwee"])
@@ -775,7 +840,7 @@ def _assert_discountable(ticket_type: dict[str, Any]) -> int:
             code="pricing_not_allowed_on_free",
             message="Early-bird and group pricing are only allowed on paid ticket types",
             http_status=422,
-            details={"message_key": "vendor.tickets.errors.pricingOnFree"},
+            details={"message_key": "vendor.tickets.pricing.errors.onFree"},
         )
     return base_price
 
@@ -785,12 +850,15 @@ def _resolve_owned_ticket_type(
     *,
     ticket_type_id: str,
     owner_user_id: str,
+    to_change: bool = False,
 ) -> dict[str, Any]:
     """Load a ticket type and assert the authenticated organiser owns its event."""
     vendor = _load_vendor_for_owner(service_client, owner_user_id)
     ticket_type = _load_ticket_type(service_client, ticket_type_id)
     event = _load_event(service_client, str(ticket_type["event_id"]))
     _assert_event_owned(event, str(vendor["id"]), event_id=str(ticket_type["event_id"]))
+    if to_change:
+        _assert_event_open(event)
     return ticket_type
 
 
@@ -820,7 +888,7 @@ def set_early_bird(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> PricingConfigResponse:
     ticket_type = _resolve_owned_ticket_type(
-        service_client, ticket_type_id=ticket_type_id, owner_user_id=user.id
+        service_client, ticket_type_id=ticket_type_id, owner_user_id=user.id, to_change=True
     )
 
     if body.early_bird_price_ngwee is not None and body.early_bird_until is not None:
@@ -833,7 +901,7 @@ def set_early_bird(
                 details={
                     "base_price_ngwee": base_price,
                     "early_bird_price_ngwee": body.early_bird_price_ngwee,
-                    "message_key": "vendor.tickets.errors.earlyBirdNotDiscount",
+                    "message_key": "vendor.tickets.pricing.errors.notDiscount",
                 },
             )
         cutoff = _parse_future_cutoff(body.early_bird_until)
@@ -865,7 +933,7 @@ def set_price_tiers(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> PricingConfigResponse:
     ticket_type = _resolve_owned_ticket_type(
-        service_client, ticket_type_id=ticket_type_id, owner_user_id=user.id
+        service_client, ticket_type_id=ticket_type_id, owner_user_id=user.id, to_change=True
     )
 
     if body.tiers:
@@ -880,7 +948,7 @@ def set_price_tiers(
                         "base_price_ngwee": base_price,
                         "min_qty": tier.min_qty,
                         "price_ngwee": tier.price_ngwee,
-                        "message_key": "vendor.tickets.errors.tierNotDiscount",
+                        "message_key": "vendor.tickets.pricing.errors.tierNotDiscount",
                     },
                 )
 

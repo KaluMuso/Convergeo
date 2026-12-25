@@ -231,9 +231,13 @@
         "confirmPaid": "Annuler ce billet ? Il ne fonctionnera plus et {amount} vous seront remboursés.",
         "confirmYes": "Oui, annuler",
         "confirmNo": "Garder mon billet",
-        "confirmOptOut": "Refuser la nouvelle date ? Ce billet ne fonctionnera plus et votre remboursement sera mis en attente."
+        "confirmOptOut": "Refuser la nouvelle date ? Ce billet ne fonctionnera plus et votre remboursement sera mis en attente.",
+        "alreadyUsed": "Ce billet a déjà été utilisé ou annulé, il ne peut donc pas être annulé."
       }
-    }
+    },
+    "loadFailedTitle": "Impossible de charger vos billets",
+    "loadFailedBody": "Vos billets sont en sécurité. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer"
   },
   "transfer": {
     "back": "Retour au billet",

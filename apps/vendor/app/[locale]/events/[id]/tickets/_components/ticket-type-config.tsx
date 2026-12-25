@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { VendorErrorState } from "../../../../_components/async-state";
 import { Button, FormField, Input, Select, Spinner } from "../../../../listings/new/_lib/ui";
 import { EventApprovalNote } from "../../../_components/event-approval-note";
+import { eventErrorText } from "../../../_lib/event-errors";
 import { createEventsClient, type EventReadResponse } from "../../../_lib/events-client";
 import {
   isValidFreePrice,
@@ -62,16 +63,13 @@ function draftFromType(type: TicketTypeSummary): TypeDraft {
   };
 }
 
-function parseOptionalPositiveInt(value: string): number | null {
+/** Blank means no limit; anything that isn't a whole number above zero is a mistake. */
+function parseLimit(value: string): number | null | "invalid" {
   const trimmed = value.trim();
   if (!trimmed) {
     return null;
   }
-  const parsed = Number.parseInt(trimmed, 10);
-  if (!Number.isFinite(parsed) || parsed <= 0) {
-    return null;
-  }
-  return parsed;
+  return /^[1-9]\d{0,8}$/.test(trimmed) ? Number(trimmed) : "invalid";
 }
 
 export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
@@ -90,6 +88,7 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
   const [pricingTypeId, setPricingTypeId] = useState<string | null>(null);
   const [standing, setStanding] = useState<EventReadResponse | null>(null);
 
+  const signedIn = Boolean(session);
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const ticketsClient = useMemo(() => createTicketsClient(getToken), [getToken]);
 
@@ -122,12 +121,12 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
     if (sessionLoading) {
       return;
     }
-    if (!session) {
+    if (!signedIn) {
       setLoading(false);
       return;
     }
     void loadTypes();
-  }, [loadTypes, session, sessionLoading]);
+  }, [loadTypes, signedIn, sessionLoading]);
 
   const resetForm = () => {
     setDraft(EMPTY_DRAFT);
@@ -180,14 +179,21 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
       return;
     }
 
+    const qtyCap = parseLimit(draft.qtyCap);
+    const perCustomerCap = parseLimit(draft.perCustomerCap);
+    if (qtyCap === "invalid" || perCustomerCap === "invalid") {
+      setError(t("tickets.errors.limitInvalid"));
+      return;
+    }
+
     const priceNgwee =
       draft.kind === "free_rsvp" ? 0 : zmwDecimalToNgwee(draft.priceZmw.replace(/,/g, ""));
     const payload = {
       kind: draft.kind,
       name: draft.name.trim(),
       price_ngwee: priceNgwee,
-      qty_cap: parseOptionalPositiveInt(draft.qtyCap),
-      per_customer_cap: parseOptionalPositiveInt(draft.perCustomerCap),
+      qty_cap: qtyCap,
+      per_customer_cap: perCustomerCap,
       attendee_named: draft.attendeeNamed,
       perks: draft.perks.trim() || null,
     };
@@ -204,8 +210,8 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
       setNotice(t("tickets.saved"));
       resetForm();
       await loadTypes();
-    } catch {
-      setError(t("tickets.errors.saveFailed"));
+    } catch (caught) {
+      setError(eventErrorText(caught, t, "tickets.errors.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -224,8 +230,8 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
         resetForm();
       }
       await loadTypes();
-    } catch {
-      setError(t("tickets.errors.deleteFailed"));
+    } catch (caught) {
+      setError(eventErrorText(caught, t, "tickets.errors.deleteFailed"));
     } finally {
       setSaving(false);
     }
@@ -259,6 +265,13 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
     );
   }
 
+  // Next to Save while the form is open, so it is on screen on a phone.
+  const errorNote = error ? (
+    <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
+      {error}
+    </p>
+  ) : null;
+
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-4 overflow-x-clip">
       <div className="flex flex-col gap-1">
@@ -286,11 +299,7 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
           {t("tickets.paidNotOpen")}
         </p>
       ) : null}
-      {error ? (
-        <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {showForm ? null : errorNote}
       {notice ? (
         <p className="rounded-md bg-primary/10 px-3 py-2 text-sm text-primary" role="status">
           {notice}
@@ -320,11 +329,11 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
                     </p>
                   ) : null}
                 </div>
-                <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row">
+                <div className="flex shrink-0 gap-2">
                   <Button
                     type="button"
                     variant="secondary"
-                    className="min-h-11 w-full sm:w-auto"
+                    className="min-h-11"
                     onClick={() => startEdit(type)}
                     loadingLabel=""
                   >
@@ -333,7 +342,7 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
                   <Button
                     type="button"
                     variant="ghost"
-                    className="min-h-11 w-full sm:w-auto"
+                    className="min-h-11"
                     disabled={saving || type.tickets_sold > 0}
                     onClick={() => void handleDelete(type.id)}
                     loadingLabel=""
@@ -492,6 +501,7 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
               />
             </FormField>
 
+            {errorNote}
             <div className="flex gap-2 pt-1">
               <Button
                 type="button"

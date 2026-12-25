@@ -119,9 +119,7 @@ def _seeded(*, paid: bool = True, holder: bool = True) -> _Client:
             ],
             "order_item_tickets": [{"order_item_id": ORDER_ITEM_ID, "instance_id": INSTANCE_ID}],
             "order_items": [{"id": ORDER_ITEM_ID, "order_id": ORDER_ID}],
-            "orders": [
-                {"id": ORDER_ID, "customer_id": BUYER_ID, "checkout_group_id": GROUP_ID}
-            ],
+            "orders": [{"id": ORDER_ID, "customer_id": BUYER_ID, "checkout_group_id": GROUP_ID}],
             "payments": [
                 {"checkout_group_id": GROUP_ID, "status": "success" if paid else "failed"}
             ],
@@ -169,7 +167,7 @@ def test_cancellation_flags_paid_order_and_notifies_buyer_and_holder() -> None:
 
     buyer_row = next(row for row in outbox if row["payload"]["recipient_id"] == BUYER_ID)
     assert buyer_row["payload"]["event_title"] == "Jazz"
-    assert buyer_row["payload"]["event_date"] == "15 Aug 2026, 18:00 UTC"
+    assert buyer_row["payload"]["event_date"] == "15 Aug 2026, 20:00"
     assert buyer_row["payload"]["refund_status"] == "queued"
     assert "refund" in buyer_row["payload"]["refund_detail"].lower()
     assert "queued automatically" in buyer_row["payload"]["refund_detail"].lower()
@@ -198,9 +196,7 @@ def test_voided_holder_is_still_notified_after_database_cancellation() -> None:
     ):
         result = process_event_cancellation(_Service(client), event_id=EVENT_ID, event_title="Jazz")
 
-    recipients = {
-        row["payload"]["recipient_id"] for row in _rows(client, "notification_outbox")
-    }
+    recipients = {row["payload"]["recipient_id"] for row in _rows(client, "notification_outbox")}
     assert recipients == {BUYER_ID, HOLDER_ID}
     assert result.recipients_notified == 2
 
@@ -245,6 +241,20 @@ def test_cancellation_skips_unpaid_orders_but_still_notifies_holder() -> None:
     assert outbox[0]["payload"]["refund_status"] == "none"
 
 
+def test_each_schedule_change_is_announced() -> None:
+    client = _seeded(holder=True)
+    for venue in ("Lusaka Showgrounds", "Levy Hall", "Lusaka Showgrounds"):
+        _notify_schedule_change(
+            client,
+            event_id=EVENT_ID,
+            event_title="Jazz Night",
+            venue=venue,
+            holder_user_ids={HOLDER_ID},
+        )
+    told = [row["payload"]["venue"] for row in _rows(client, "notification_outbox")]
+    assert told == ["Lusaka Showgrounds", "Levy Hall", "Lusaka Showgrounds"]
+
+
 def test_schedule_change_enqueues_event_schedule_changed_template() -> None:
     client = _seeded(holder=True)
     _notify_schedule_change(
@@ -259,9 +269,9 @@ def test_schedule_change_enqueues_event_schedule_changed_template() -> None:
     assert len(outbox) == 1
     row = outbox[0]
     assert row["template"] == "event_schedule_changed"
-    assert row["dedupe_key"] == f"event_schedule_changed:{EVENT_ID}:{HOLDER_ID}:whatsapp"
+    assert row["dedupe_key"].startswith(f"event_schedule_changed:{EVENT_ID}:{HOLDER_ID}:")
     assert row["payload"]["recipient_id"] == HOLDER_ID
     assert row["payload"]["event_title"] == "Jazz Night"
-    assert row["payload"]["event_date"] == "15 Aug 2026, 18:00 UTC"
+    assert row["payload"]["event_date"] == "15 Aug 2026, 20:00"
     assert row["payload"]["venue"] == "Lusaka Showgrounds"
     assert "todo" not in row["payload"]

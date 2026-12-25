@@ -476,6 +476,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /organiser/events/{event_id}/team": STANDARD_WRITE,
     "DELETE /organiser/events/{event_id}/team/{member_id}": STANDARD_WRITE,
     "POST /organiser/events/{event_id}/promos": STANDARD_WRITE,
+    "POST /organiser/events/{event_id}/promos/{promo_id}/stop": STANDARD_WRITE,
     "POST /organiser/events/{event_id}/affiliates": STANDARD_WRITE,
     "POST /payments/card/session": PAYMENT_WRITE,
     "POST /payments/card/{payment_id}/verify": PAYMENT_WRITE,

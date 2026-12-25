@@ -34,6 +34,7 @@ from app.services.events.archetypes import (
     validate_details,
 )
 from app.services.events.cancellation import process_event_cancellation
+from app.services.events.date_windows import event_time_text
 from app.services.events.recurrence import RecurrenceError, materialize_recurrence_instances
 from app.services.events.type_policy import (
     VISIBILITIES,
@@ -812,10 +813,11 @@ def _validate_instances_capacity(
             )
 
 
-def _instances_changed(
+def _dates_changed(
     existing: list[dict[str, Any]],
     incoming: list[EventInstanceInput],
 ) -> bool:
+    """Whether guests need to hear about it; more or fewer places is not a new date."""
     if len(existing) != len(incoming):
         return True
     existing_by_id = {str(row["id"]): row for row in existing if row.get("id")}
@@ -833,8 +835,6 @@ def _instances_changed(
             prior_ends = _instance_ends_at(prior)
             if prior_ends is None or prior_ends != _parse_starts_at(item.ends_at):
                 return True
-        if int(prior.get("capacity") or 0) != item.capacity:
-            return True
     return False
 
 
@@ -847,8 +847,10 @@ def _schedule_event_date_label(client: Any, event_id: str) -> str:
     ]
     if not starts_at_values:
         return ""
-    earliest = min(starts_at_values)
-    return earliest.astimezone(UTC).strftime("%d %b %Y, %H:%M UTC")
+    now = datetime.now(UTC)
+    return event_time_text(
+        min((at for at in starts_at_values if at >= now), default=min(starts_at_values))
+    )
 
 
 def _record_event_reschedule(
@@ -891,6 +893,8 @@ def _notify_schedule_change(
     holder_user_ids: set[str],
 ) -> None:
     event_date = _schedule_event_date_label(client, event_id)
+    # Every change is told once: a second new date must not count as already sent.
+    change_id = datetime.now(UTC).strftime("%Y%m%d%H%M%S%f")
     for holder_id in holder_user_ids:
         payload = {
             "event_id": event_id,
@@ -902,7 +906,7 @@ def _notify_schedule_change(
         emit_event(
             client,
             event=_SCHEDULE_CHANGE_EVENT,
-            entity_id=f"{event_id}:{holder_id}",
+            entity_id=f"{event_id}:{holder_id}:{change_id}",
             recipient_id=holder_id,
             payload=payload,
         )
@@ -1532,7 +1536,7 @@ def _apply_event_update(
 
     if has_sales:
         venue_changed = body.venue is not None and body.venue != venue_before
-        dates_changed = body.instances is not None and _instances_changed(
+        dates_changed = body.instances is not None and _dates_changed(
             instances_before,
             body.instances,
         )

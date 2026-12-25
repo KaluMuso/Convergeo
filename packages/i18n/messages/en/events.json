@@ -238,9 +238,13 @@
         "confirmPaid": "Cancel this ticket? It will stop working and {amount} will be refunded.",
         "confirmYes": "Yes, cancel it",
         "confirmNo": "Keep my ticket",
-        "confirmOptOut": "Opt out of the new date? This ticket will stop working and your refund will be queued."
+        "confirmOptOut": "Opt out of the new date? This ticket will stop working and your refund will be queued.",
+        "alreadyUsed": "This ticket was already used or cancelled, so it can’t be cancelled."
       }
-    }
+    },
+    "loadFailedTitle": "We could not load your tickets",
+    "loadFailedBody": "Your tickets are safe. Check your connection and try again.",
+    "retry": "Try again"
   },
   "access": {
     "title": "Event access",
