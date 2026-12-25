@@ -240,23 +240,44 @@ def test_a_dispute_opening_deadlocks_neither_with_an_order_transition_nor_the_re
     assert dispute.ok, dispute.error  # a deadlock would abort one of them
 
 
+def _open_dispute_after_commission(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch, order_id: str
+) -> str:
+    """Open a dispute once the collection and commission posted, before the shop release.
+
+    That is the gap the release's own in-transaction dispute check exists for: the up-front
+    check and the collection guard have both already passed.
+    """
+    dispute_id = str(uuid.uuid4())
+    real_capture = cod.capture_order_commission
+
+    def capture_then_dispute(**kwargs: Any) -> Any:
+        captured = real_capture(**kwargs)
+        opened = db.run(
+            "INSERT INTO public.disputes (id, order_id, opener_user_id, status) "
+            f"VALUES ('{dispute_id}', '{order_id}', '{CUSTOMER_ID}', 'open');"
+        )
+        assert opened.ok, opened.error
+        return captured
+
+    monkeypatch.setattr(cod, "capture_order_commission", capture_then_dispute)
+    return dispute_id
+
+
 def test_a_dispute_that_slips_in_before_the_release_does_not_wedge_later_refunds(
     db: PgConn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from app.services.escrow.order_money_gate import decide_refund_phase_under_gate
 
     order_id = _cash_order(db)
-    # The up-front dispute check saw nothing; the dispute opens before the release posts.
-    monkeypatch.setattr(release_accounting, "order_has_open_dispute", lambda _oid: False)
-    assert db.run(
-        "INSERT INTO public.disputes (id, order_id, opener_user_id, status) "
-        f"VALUES ('{uuid.uuid4()}', '{order_id}', '{CUSTOMER_ID}', 'open');"
-    ).ok
+    _open_dispute_after_commission(db, monkeypatch, order_id)
 
     with pytest.raises(AppError) as exc:
         _confirm(order_id)
 
     assert (exc.value.code, exc.value.http_status) == ("release_held", 409)
+    assert _collections(db, order_id) == 1  # the dispute landed after the collection
+    assert _releases(db, order_id) == 0  # and the shop was not paid around it
     assert (
         _scalar(
             db,
@@ -272,19 +293,27 @@ def test_a_dispute_that_slips_in_before_the_release_does_not_wedge_later_refunds
 def _held_booking(db: PgConn, monkeypatch: pytest.MonkeyPatch) -> str:
     """A cash order whose collection posted but whose shop payment a dispute held."""
     order_id = _cash_order(db)
-    monkeypatch.setattr(release_accounting, "order_has_open_dispute", lambda _oid: False)
-    dispute = str(uuid.uuid4())
-    assert db.run(
-        "INSERT INTO public.disputes (id, order_id, opener_user_id, status) "
-        f"VALUES ('{dispute}', '{order_id}', '{CUSTOMER_ID}', 'open');"
-    ).ok
-    with pytest.raises(AppError):
-        _confirm(order_id)
+    with monkeypatch.context() as patched:
+        dispute = _open_dispute_after_commission(db, patched, order_id)
+        with pytest.raises(AppError) as exc:
+            _confirm(order_id)
+    assert exc.value.code == "release_held"
+    assert (_collections(db, order_id), _releases(db, order_id)) == (1, 0)
     assert db.run(
         "BEGIN; SET LOCAL session_replication_role = replica; "
         f"DELETE FROM public.disputes WHERE id = '{dispute}'; COMMIT;"
     ).ok
     return order_id
+
+
+def _collections(db: PgConn, order_id: str) -> int:
+    return int(
+        _scalar(
+            db,
+            "SELECT count(*) FROM public.ledger_transactions "
+            f"WHERE idempotency_key = 'cod-collect-{order_id}';",
+        )
+    )
 
 
 def _releases(db: PgConn, order_id: str) -> int:
