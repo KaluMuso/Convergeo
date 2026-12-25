@@ -9,9 +9,9 @@ from typing import Any
 from app.core.sentry import scrub_lines
 from app.settings import get_settings
 
-# These clients log every request URL at INFO, and our database filters and signed
-# links live in the query string.
-_QUIET_LOGGERS = ("httpx", "httpcore")
+# These log every request URL at INFO, and database filters and signed links live in the
+# query string. ``api_request_completed`` already records method, path, status and duration.
+_QUIET_LOGGERS = ("httpx", "httpcore", "uvicorn.access")
 
 
 class JsonFormatter(logging.Formatter):

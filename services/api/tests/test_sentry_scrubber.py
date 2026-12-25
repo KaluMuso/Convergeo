@@ -207,8 +207,20 @@ def test_deeply_nested_event_is_dropped_not_leaked() -> None:
 
 def test_long_inputs_scrub_quickly() -> None:
     start = time.perf_counter()
-    for text in ("0 " * 100_000, "+260" + "1 " * 50_000, "(" * 100_000, "0977" + "-" * 100_000):
+    prefixes = ("sk-", "re_", "sb_secret_", "https://", "x://a:", "/a", " /", "Key (a)=(")
+    for text in (
+        *(prefix * 10_000 for prefix in prefixes),
+        "Failing row contains (" * 1_000,
+        "0 " * 100_000,
+        "+260" + "1 " * 50_000,
+        "(" * 100_000,
+        "0977" + "-" * 100_000,
+    ):
         assert before_send({"message": text}) is not None
+    assert time.perf_counter() - start < 5
+    # The multi-line path has no overall length cap.
+    start = time.perf_counter()
+    sentry_module.scrub_lines("Key (a)=(\n" * 2_000 + "Failing row contains (\n" * 2_000)
     assert time.perf_counter() - start < 5
 
 

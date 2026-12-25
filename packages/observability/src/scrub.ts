@@ -84,20 +84,25 @@ const TOKEN_RE = new RegExp(
   [
     String.raw`bearer\s+[A-Za-z0-9._-]+`,
     String.raw`\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b`,
-    // Prefixed provider keys. The digit lookahead keeps snake_case identifiers readable.
-    String.raw`\b(?:sb_secret_|sk[-_]|re_)(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{16,}`,
+    // Prefixed provider keys. The digit lookahead keeps snake_case identifiers readable;
+    // it is bounded because this runs on caller-controlled text.
+    String.raw`\bsb_secret_[A-Za-z0-9_-]{16,}`,
+    String.raw`\bsk_(?:live|test)_[A-Za-z0-9]{16,}`,
+    String.raw`\b(?:sk[-_]|re_)(?=[A-Za-z_-]{0,64}\d)[A-Za-z0-9_-]{16,}`,
     String.raw`\bcloudinary://[^\s"'<>]+`,
   ].join("|"),
   "gi",
 );
 // Credentials inside any URL, then query strings and fragments (filters, signed-link and
 // sign-in tokens), national registration card numbers, and row values quoted by Postgres.
-const URL_CREDENTIALS_RE = /(\b[A-Za-z][A-Za-z0-9+.-]{0,20}:\/\/)[^\s/@:"']+:[^\s/@"']+@/g;
-const URL_QUERY_RE = /(\bhttps?:\/\/[^\s?#"'<>]+)[?#][^\s"'<>]+/gi;
+const URL_CREDENTIALS_RE = /(\b[A-Za-z][A-Za-z0-9+.-]{0,20}:\/\/)[^\s/@:"']*:[^\s/@"']+@/g;
+const URL_QUERY_RE = /(\b(?:https?|wss?):\/\/[^\s?#"'<>]+)[?#][^\s"'<>]+/gi;
+const PATH_QUERY_RE = /(?<![^\s"'(=])(\/[^\s?#"'<>]*)\?[^\s"'<>]+/g;
 const NRC_RE = /(?<!\d)\d{6}(?:\/|%2[Ff])\d{2}(?:\/|%2[Ff])\d(?!\d)/g;
-const PG_ROW_RE = /(Failing row contains )\([^\n]*/g;
-const PG_KEY_RE = /(Key \([^)\n]{1,200}\)=)\([^)\n]*\)/g;
-const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const PG_ROW_RE = /(Failing row contains )\((?:.{0,8192}?\)(?=\.(?:\s|$|["'\\]))|.*)/gs;
+const PG_KEY_RE =
+  /([Kk]ey \([^\n]{1,200}?\)=)\((?:.{0,4096}?\)(?= (?:already exists|is not present|is still referenced|is duplicated|conflicts with)|\.(?:\s|$|["'\\]))|[^\n]*)/gs;
+const EMAIL_RE = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // Separator between phone digits: optional ")" then space / NBSP / dot / dash / slash / "+" /
 // "%20". Keep in lockstep with services/api/app/core/sentry.py; both suites assert the shared
 // fixture phone-fixtures.json.
@@ -127,6 +132,7 @@ export function scrubText(input: string): string {
     .replace(TOKEN_RE, TOKEN_MASK)
     .replace(URL_CREDENTIALS_RE, `$1${TOKEN_MASK}@`)
     .replace(URL_QUERY_RE, `$1?${QUERY_MASK}`)
+    .replace(PATH_QUERY_RE, `$1?${QUERY_MASK}`)
     .replace(EMAIL_RE, EMAIL_MASK)
     .replace(NRC_RE, ID_MASK)
     .replace(PHONE_RE, PHONE_MASK);

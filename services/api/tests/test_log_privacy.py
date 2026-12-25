@@ -22,7 +22,7 @@ PHONE = "+260977123456"
 def restore_logging() -> Iterator[None]:
     root = logging.getLogger()
     handlers, level = list(root.handlers), root.level
-    names = ("httpx", "httpcore")
+    names = ("httpx", "httpcore", "uvicorn.access")
     levels = {name: logging.getLogger(name).level for name in names}
     yield
     root.handlers[:] = handlers
@@ -38,10 +38,10 @@ def _format(message: str, *args: Any, exc_info: Any = None) -> dict[str, Any]:
     return parsed
 
 
-def test_http_client_loggers_are_quiet(restore_logging: None) -> None:
+def test_url_loggers_are_quiet(restore_logging: None) -> None:
     configure_logging()
     logging.getLogger().setLevel(logging.INFO)  # what production runs at
-    for name in ("httpx", "httpcore", "httpcore.http11"):
+    for name in ("httpx", "httpcore", "httpcore.http11", "uvicorn.access"):
         assert not logging.getLogger(name).isEnabledFor(logging.INFO), name
         assert logging.getLogger(name).isEnabledFor(logging.WARNING), name
     assert logging.getLogger("app.middleware").isEnabledFor(logging.INFO)
@@ -52,6 +52,20 @@ def test_message_is_scrubbed() -> None:
     assert line["message"] == (
         "lookup failed https://db.invalid/rest?[redacted-query] for [redacted-phone]"
     )
+
+
+def test_access_line_loses_its_query() -> None:
+    line = _format('%s - "%s %s HTTP/%s" %d', "1.1.1.1:1", "GET", "/x?token=canary", "1.1", 200)
+    assert "canary" not in line["message"]
+    assert "GET /x?[redacted-query]" in line["message"]
+
+
+def test_database_row_spanning_lines_is_masked_in_a_traceback() -> None:
+    try:
+        raise ValueError("bad\nDETAIL:  Failing row contains (1, Road\nnext to canary, x).")
+    except ValueError:
+        line = _format("failed", exc_info=sys.exc_info())
+    assert "canary" not in line["exc_info"]
 
 
 def test_traceback_is_scrubbed_and_keeps_its_last_line() -> None:
