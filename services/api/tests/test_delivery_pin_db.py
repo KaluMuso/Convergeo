@@ -359,6 +359,7 @@ def test_auto_release_candidates_skip_orders_with_an_unverified_pin(db: PgConn) 
 
     ids = _list_auto_release_candidates(limit=500, cursor=None, now=datetime.now(UTC))
     assert pinned not in ids
+    assert legacy in ids
 
 
 @pytest.mark.parametrize("target", ["delivered", "completed", "cancelled"])
@@ -454,7 +455,42 @@ def test_the_pin_never_reaches_logs_or_error_text(
     assert not any(pin == tok for tok in haystack.replace(",", " ").split())
     # The audit trail never stores the PIN either.
     audit = db.run(
-        "SELECT coalesce(string_agg(after::text || before::text, ' '),'') "
+        "SELECT coalesce(string_agg(coalesce(after::text,'') || coalesce(before::text,''),' '),'') "
         f"FROM public.audit_log WHERE entity_id='{order_id}';"
     ).rows
     assert all(pin not in row.replace(order_id, "") for row in audit)
+
+
+def test_a_failed_pin_lookup_holds_and_never_pays(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fail closed: if the PIN row cannot be read, the order is treated as unverified."""
+    from app.services.escrow import release
+    from app.services.orders import state
+    from app.services.orders.audit import SqlResult
+
+    boom = SqlResult(ok=False, rows=[], error="connection lost")
+    monkeypatch.setattr(release, "run_sql_script", lambda _s: boom)
+    monkeypatch.setattr(state, "run_sql_script", lambda _s: boom)
+    assert release._delivery_pin_unverified(str(uuid.uuid4())) is True
+    assert state._delivery_pin_unverified(str(uuid.uuid4())) is True
+
+
+def test_sentry_never_attaches_local_variables(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A 500 while a PIN is being typed must not ship the request body in frame variables."""
+    import sentry_sdk
+    from app.core import sentry as sentry_mod
+
+    seen: dict[str, object] = {}
+    monkeypatch.setattr(sentry_sdk, "init", lambda **kw: seen.update(kw))
+    monkeypatch.setattr(sentry_sdk, "set_tag", lambda *a, **k: None)
+
+    class _S:
+        sentry_dsn = "https://k@example.invalid/1"
+        sentry_release = "r"
+        git_sha = ""
+        sentry_environment = "test"
+        env = "test"
+        sentry_sample_rate = 1.0
+        sentry_traces_sample_rate = 0.0
+
+    assert sentry_mod.init_sentry(_S()) is True  # type: ignore[arg-type]
+    assert seen["include_local_variables"] is False

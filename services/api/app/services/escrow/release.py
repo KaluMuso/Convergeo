@@ -416,7 +416,10 @@ def _delivery_pin_unverified(order_id: str) -> bool:
         "SELECT EXISTS (SELECT 1 FROM public.order_delivery_pins "
         f"WHERE order_id = {_sql_uuid(order_id, 'order_id')} AND verified_at IS NULL)::text;"
     )
-    return bool(result.ok and result.rows and result.rows[0] in {"t", "true"})
+    if not result.ok or not result.rows:
+        # Fail closed: if we cannot tell, treat the PIN as unverified (hold, never pay).
+        return True
+    return result.rows[0] in {"t", "true"}
 
 
 def _post_release(*, order_id: str, vendor_id: str, net_ngwee: int) -> str:

@@ -224,6 +224,8 @@ def init_sentry(settings: Settings) -> bool:
         sample_rate=settings.sentry_sample_rate,
         traces_sample_rate=settings.sentry_traces_sample_rate,
         max_breadcrumbs=50,
+        # Stack-frame variables can hold the raw request body (e.g. a delivery PIN being typed).
+        include_local_variables=False,
     )
     sentry_sdk.set_tag("application", "api")
     if release:

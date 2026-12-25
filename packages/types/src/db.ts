@@ -6365,6 +6365,7 @@ export type Database = {
           locked_until?: string | null
           order_id: string
           pin: string
+          total_failed_attempts?: number
           verified_at?: string | null
           verified_via?: string | null
         }
