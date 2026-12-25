@@ -22,8 +22,14 @@ export function qualifyContent(url, snapshot, payload) {
       ? { passed: true, reason: "search_form_rendered" }
       : { passed: false, reason: "search_content_missing" };
   if (pathname === "/en/checkout")
-    return snapshot.heading === "Checkout" && snapshot.checkoutReady
-      ? { passed: true, reason: "checkout_contact_form_rendered" }
+    return snapshot.heading === "Checkout" &&
+      (snapshot.checkoutReady || snapshot.checkoutGuestPromptReady)
+      ? {
+          passed: true,
+          reason: snapshot.checkoutReady
+            ? "checkout_contact_form_rendered"
+            : "checkout_guest_sign_in_prompt_rendered",
+        }
       : { passed: false, reason: "checkout_content_missing" };
   if (pathname === "/en/cart")
     return snapshot.heading === "Your cart" && snapshot.cartReady
@@ -137,7 +143,7 @@ export function readMeasuredSnapshot() {
   );
   const skeleton = Array.from(
     document.querySelectorAll(
-      'main [data-testid="skeleton"], main [data-testid="product-card-skeleton"]',
+      'main [data-testid="skeleton"], main [data-testid="product-card-skeleton"], main [data-testid="checkout-entry-skeleton"], main [data-testid="checkout-loading-skeleton"]',
     ),
   ).some(isVisible);
   const titleElement = pdp
@@ -187,7 +193,23 @@ export function readMeasuredSnapshot() {
     searchReady: isVisible(
       document.querySelector('main input[type="search"][name="q"]'),
     ),
-    checkoutReady: isVisible(document.querySelector('main input[type="tel"]')),
+    checkoutReady: isVisible(
+      document.querySelector('main input[type="tel"]:not([readonly])'),
+    ),
+    // While WhatsApp sign-in is off a signed-out shopper sees the sign-in prompt instead of the phone
+    // form. It counts only with its real sign-in AND sign-up links on the page, so an empty shell,
+    // a loading state or an error message cannot pass.
+    checkoutGuestPromptReady:
+      isVisible(
+        document.querySelector(
+          'main [data-testid="checkout-guest-gate"] a[href*="/login"]',
+        ),
+      ) &&
+      isVisible(
+        document.querySelector(
+          'main [data-testid="checkout-guest-gate"] a[href*="/signup"]',
+        ),
+      ),
     cartReady: isVisible(
       document.querySelector('main [data-testid="cart-empty-trust-list"]'),
     ),
@@ -338,11 +360,31 @@ function diagnostics(snapshot) {
   };
 }
 
-export async function inspectMeasuredContent(url, page) {
+// Checkout shows its loading placeholder until the session check settles, and the
+// snapshot is taken right after Lighthouse returns, so a slow settle looked like a
+// stuck page. Wait (bounded) for the placeholder to go; if it never goes, the
+// snapshot still fails as a loading placeholder. Applies to checkout only.
+export const CHECKOUT_SETTLE_TIMEOUT_MS = 15_000;
+const CHECKOUT_SETTLE_INTERVAL_MS = 500;
+
+export async function inspectMeasuredContent(url, page, options = {}) {
+  const {
+    settleTimeoutMs = CHECKOUT_SETTLE_TIMEOUT_MS,
+    settleIntervalMs = CHECKOUT_SETTLE_INTERVAL_MS,
+  } = options;
   try {
     if (!page || page.url() !== url)
       return { passed: false, reason: "measured_page_missing_or_changed" };
-    const snapshot = await page.evaluate(readMeasuredSnapshot);
+    let snapshot = await page.evaluate(readMeasuredSnapshot);
+    if (new URL(url).pathname === "/en/checkout") {
+      const deadline = Date.now() + settleTimeoutMs;
+      while (snapshot?.skeleton === true && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, settleIntervalMs));
+        if (page.url() !== url)
+          return { passed: false, reason: "measured_page_missing_or_changed" };
+        snapshot = await page.evaluate(readMeasuredSnapshot);
+      }
+    }
     let payload = {};
     if (
       ["/en", "/en/c/electronics", "/en/p/smartphone-x1"].includes(

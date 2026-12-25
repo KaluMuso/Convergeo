@@ -48,10 +48,7 @@ import {
 } from "../../_components/directory/vendor-ladder-labels";
 import { VendorCoverImage } from "../../_components/directory/vendor-media";
 import { buildOfferBadgeLabels, type OfferBadge } from "../../_components/offers/offer-badge";
-import {
-  catalogDeliveryLabels,
-  catalogMadeToOrderLabels,
-} from "../../_components/plp/delivery-labels";
+import { catalogMadeToOrderLabels } from "../../_components/plp/delivery-labels";
 import { catalogLogisticsLabels } from "../../_components/plp/logistics-pills";
 
 import type { DaySchedule } from "../../_components/directory/business-home/open-status";
@@ -504,6 +501,14 @@ export default async function VendorProfilePage({ params }: PageProps) {
             all: t("profile.allCategories"),
             noMatches: t("profile.noMatches"),
           }}
+          loadLabels={{
+            loadMore: tCatalog("plp.loadMore"),
+            loading: tCatalog("plp.loading"),
+            moreLoaded: String(tCatalog.raw("plp.moreLoaded")),
+            endOfResults: tCatalog("plp.endOfResults"),
+            loadError: tCatalog("plp.loadError"),
+            retry: tCatalog("plp.retry"),
+          }}
           gridLabels={{
             vendor: String(t.raw("listings.vendor")),
             noReviews: t("listings.noReviews"),
@@ -515,7 +520,6 @@ export default async function VendorProfilePage({ params }: PageProps) {
             conditionRefurbished: t("listings.conditionRefurbished"),
             conditionUsed: tCatalog("plp.card.conditionUsed"),
             logistics: catalogLogisticsLabels(tCatalog),
-            delivery: catalogDeliveryLabels((key) => tCatalog.raw(key)),
             madeToOrder: catalogMadeToOrderLabels((key) => tCatalog.raw(key)),
             offerBadge: buildOfferBadgeLabels((key) => tCatalog.raw(key)),
           }}
@@ -617,8 +621,9 @@ export default async function VendorProfilePage({ params }: PageProps) {
             <div aria-hidden className="v-cover-fallback h-full w-full" />
           )}
         </div>
-        <div className="flex flex-col gap-3 px-1 pt-3 sm:flex-row sm:items-end sm:gap-4 sm:px-4">
-          <div className="-mt-10 shrink-0 sm:-mt-12">
+        <div className="flex flex-col items-center gap-2 px-1 pt-2 text-center sm:flex-row sm:items-start sm:gap-4 sm:px-4 sm:pt-3 sm:text-left">
+          {/* relative + z-10: the cover is positioned, so the logo must be too or it paints behind the banner. */}
+          <div className="relative z-10 -mt-12 shrink-0 sm:-mt-12" data-testid="vendor-logo-wrap">
             <VendorLogo
               src={vendor.logo_url}
               name={vendor.display_name}
@@ -627,14 +632,14 @@ export default async function VendorProfilePage({ params }: PageProps) {
               priority
             />
           </div>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1 space-y-1 sm:pt-3">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
               <h1 className="m-0 font-display text-h1 font-bold text-display-ink">
                 {vendor.display_name}
               </h1>
               <CornerRibbon trust={trustRibbon.trust} trustLabel={trustRibbon.trustLabel} />
             </div>
-            <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-2">
+            <p className="m-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-text-2 sm:justify-start">
               {hasRating ? (
                 <span className="font-semibold text-text">
                   ★ {reviews.rating_avg?.toFixed(1)}{" "}
@@ -665,7 +670,10 @@ export default async function VendorProfilePage({ params }: PageProps) {
             </p>
           </div>
           {/* Three buttons (§8.3): Follow, WhatsApp, Directions — plus Share. */}
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div
+            className="grid w-full max-w-sm shrink-0 grid-cols-2 gap-2 sm:flex sm:mt-3 sm:w-auto sm:max-w-none sm:flex-wrap [&>*]:w-full sm:[&>*]:w-auto [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1"
+            data-testid="vendor-actions"
+          >
             <FollowVendorButton
               vendorId={vendor.id}
               locale={locale}

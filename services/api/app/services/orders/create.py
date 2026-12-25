@@ -17,6 +17,7 @@ from app.services.coupons.rules import scale_snapshot_for_vendor_discount
 from app.services.coupons.store import map_reservation_error
 from app.services.notifications.dedupe import build_dedupe_key
 from app.services.orders.audit import sql_literal
+from app.services.orders.cod_call_alert import cod_confirm_call_alert_sql
 from app.services.orders.state import OrderStatus
 from app.services.payments.state import expire_checkout_group_if_unpaid
 from app.services.pilot_limits import (
@@ -1678,6 +1679,21 @@ INSERT INTO public.notification_outbox (
 ) ON CONFLICT (dedupe_key) DO NOTHING;
 """
             )
+            if order.fulfilment == "delivery":
+                # The shop cannot send a cash delivery order until an admin confirms the
+                # customer's phone (#2003): tell those admins now, in the same transaction.
+                statements.append(
+                    cod_confirm_call_alert_sql(
+                        order_id=order.order_id,
+                        order_reference=order_display_reference(order.order_id),
+                        total_ngwee=max(
+                            0,
+                            order.subtotal_ngwee
+                            + order.delivery_fee_ngwee
+                            - order.coupon_discount_ngwee,
+                        ),
+                    )
+                )
 
     if ticket_order is not None:
         statements.extend(

@@ -1,8 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ListingGrid, type CatalogListing } from "../plp/listing-grid";
+import {
+  ProgressiveLoadControls,
+  type ProgressiveLoadControlsLabels,
+} from "../progressive-load/progressive-load-controls";
+import {
+  discardPlaceIfReloaded,
+  ensureEntryId,
+  loadSaver,
+  readFilters,
+} from "../progressive-load/progressive-load-restore";
+import { useProgressiveLoad } from "../progressive-load/use-progressive-load";
 
 import { CompareOtherShopsLink, type StorefrontCompare } from "./business-home/compare-other-shops";
 
@@ -18,7 +29,83 @@ type StorefrontProductsProps = {
   listings: StorefrontListing[];
   gridLabels: Parameters<typeof ListingGrid>[0]["labels"];
   labels: { search: string; all: string; noMatches: string };
+  /** Load-more wording. Without it the whole catalogue renders at once. */
+  loadLabels?: ProgressiveLoadControlsLabels;
 };
+
+/** Saving the search text is rare, so that code loads on first use. */
+function persistFilters(filters: Record<string, string | null>) {
+  const id = ensureEntryId();
+  if (!id) return;
+  void loadSaver().then((saver) => saver?.saveFilters(id, filters));
+}
+
+/** Products shown before the shopper scrolls or presses Load more. */
+export const STOREFRONT_PAGE_SIZE = 24;
+
+type StorefrontGridProps = Pick<StorefrontProductsProps, "locale" | "gridLabels"> & {
+  listings: StorefrontListing[];
+  resetKey: string;
+  loadLabels: ProgressiveLoadControlsLabels;
+};
+
+/**
+ * A storefront returns every active listing in one response, so the extra
+ * pages are cut from that list on the device: no more network, but the page
+ * stays light on a long catalogue. Same scroll, retry and end behaviour as the
+ * other lists.
+ */
+function StorefrontGrid({
+  locale,
+  listings,
+  gridLabels,
+  resetKey,
+  loadLabels,
+}: StorefrontGridProps) {
+  const firstPage = useMemo(() => listings.slice(0, STOREFRONT_PAGE_SIZE), [listings]);
+  const fetchPage = useCallback(
+    async (cursor: string) => {
+      const start = Number.parseInt(cursor, 10);
+      const end = start + STOREFRONT_PAGE_SIZE;
+      return {
+        items: listings.slice(start, end),
+        nextCursor: end < listings.length ? String(end) : null,
+      };
+    },
+    [listings],
+  );
+  const { items, status, hasMore, lastAppendedCount, hasLoadedMore, loadMore, sentinelRef } =
+    useProgressiveLoad<StorefrontListing>({
+      initialItems: firstPage,
+      initialCursor: listings.length > STOREFRONT_PAGE_SIZE ? String(STOREFRONT_PAGE_SIZE) : null,
+      resetKey,
+      fetchPage,
+    });
+
+  return (
+    <>
+      <ListingGrid
+        locale={locale}
+        listings={items}
+        labels={gridLabels}
+        renderFooter={(listing) => {
+          const compare = (listing as StorefrontListing).compare;
+          return compare ? <CompareOtherShopsLink compare={compare} /> : null;
+        }}
+      />
+      <ProgressiveLoadControls
+        status={status}
+        hasMore={hasMore}
+        lastAppendedCount={lastAppendedCount}
+        hasLoadedMore={hasLoadedMore}
+        labels={loadLabels}
+        onLoadMore={loadMore}
+        sentinelRef={sentinelRef}
+        testIdPrefix="storefront"
+      />
+    </>
+  );
+}
 
 /**
  * Products tab on /v/[slug]: in-store search + category chips over the
@@ -29,9 +116,30 @@ export function StorefrontProducts({
   listings,
   gridLabels,
   labels,
+  loadLabels,
 }: StorefrontProductsProps) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string | null>(null);
+
+  // Back: bring the search text and category chip back with the loaded products.
+  useEffect(() => {
+    discardPlaceIfReloaded();
+    const saved = readFilters();
+    if (saved) {
+      setQuery(saved.query ?? "");
+      const known = listings.some((listing) => listing.categorySlug === saved.category);
+      setCategory(known ? (saved.category ?? null) : null);
+    }
+  }, []);
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    persistFilters({ query: value, category });
+  };
+  const changeCategory = (value: string | null) => {
+    if (value === category) return;
+    setCategory(value);
+    persistFilters({ query, category: value });
+  };
 
   const categories = useMemo(() => {
     const seen = new Map<string, { name: string; count: number }>();
@@ -83,7 +191,7 @@ export function StorefrontProducts({
           <input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => changeQuery(event.target.value)}
             placeholder={labels.search}
             className="min-h-11 w-full rounded-pill border border-border bg-surface pl-10 pr-4 text-sm text-text placeholder:text-text-3 focus:border-primary focus:outline-none"
           />
@@ -97,7 +205,7 @@ export function StorefrontProducts({
             <button
               type="button"
               aria-pressed={category === null}
-              onClick={() => setCategory(null)}
+              onClick={() => changeCategory(null)}
               className={chip(category === null)}
             >
               {labels.all}
@@ -107,7 +215,7 @@ export function StorefrontProducts({
                 key={slug}
                 type="button"
                 aria-pressed={category === slug}
-                onClick={() => setCategory(category === slug ? null : slug)}
+                onClick={() => changeCategory(category === slug ? null : slug)}
                 className={chip(category === slug)}
               >
                 {entry.name}
@@ -120,6 +228,14 @@ export function StorefrontProducts({
         <p role="status" className="m-0 py-6 text-center text-sm text-text-2">
           {labels.noMatches}
         </p>
+      ) : loadLabels ? (
+        <StorefrontGrid
+          locale={locale}
+          listings={visible}
+          gridLabels={gridLabels}
+          resetKey={`${category ?? ""}|${query.trim()}|${visible.length}`}
+          loadLabels={loadLabels}
+        />
       ) : (
         <ListingGrid
           locale={locale}

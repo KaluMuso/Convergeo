@@ -1,4 +1,5 @@
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
+import { fetchRead } from "../../../../../lib/fetch-read";
 
 import type { ListingCondition } from "../pdp/condition-badge";
 import type { SaleUnit } from "../sale-quantity";
@@ -43,9 +44,7 @@ export type StandaloneListing = {
 };
 
 export type StandaloneListingFetchResult =
-  | { kind: "listing"; data: StandaloneListing }
-  | { kind: "not_found" }
-  | { kind: "unavailable" };
+  { kind: "listing"; data: StandaloneListing } | { kind: "not_found" } | { kind: "unavailable" };
 
 export function standaloneListingCacheTag(id: string): string {
   return `listing:${id}`;
@@ -66,7 +65,7 @@ export async function fetchStandaloneListing(
   }
 
   try {
-    const response = await fetch(
+    const response = await fetchRead(
       url,
       accessToken
         ? {

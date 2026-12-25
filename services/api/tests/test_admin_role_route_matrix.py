@@ -49,6 +49,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     # D2 (founder, 2026-11-13): money operations without full `admin`. Reads included.
     "finance.operate": frozenset(
         {
+            "GET /admin/boards/cod-confirm-calls",
             "GET /admin/boards/cod-handover",
             "GET /admin/analytics/export",
             "GET /admin/analytics/revenue",
@@ -86,6 +87,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     ),
     "logistics.manage": frozenset(
         {
+            "GET /admin/boards/cod-confirm-calls",
             "GET /admin/boards/cod-handover",
             "GET /admin/dispatch/board",
             "GET /admin/dispatch/couriers",

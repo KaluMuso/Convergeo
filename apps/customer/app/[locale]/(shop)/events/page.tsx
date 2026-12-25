@@ -12,6 +12,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
 import { BrowsePager, parseBrowsePage, sliceBrowsePage } from "../_components/browse-pager";
@@ -157,7 +158,7 @@ async function fetchEvents(params: {
     if (!url) {
       return { kind: "unavailable" };
     }
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: { revalidate, tags: ["events"] },
     });
     if (!response.ok) {
@@ -264,7 +265,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
   try {
     const taxonomyUrl = absoluteApiUrl("/categories/events");
     if (!taxonomyUrl) throw new Error("API URL unavailable");
-    const response = await fetch(taxonomyUrl, { next: { revalidate: 60 } });
+    const response = await fetchRead(taxonomyUrl, { next: { revalidate: 60 } });
     if (response.ok) {
       const rows: unknown = await response.json();
       if (Array.isArray(rows))
