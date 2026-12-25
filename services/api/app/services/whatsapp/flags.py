@@ -1,4 +1,4 @@
-"""Feature flags for the vendor WhatsApp lane. Missing or unreadable means off."""
+"""Feature flags for the WhatsApp lanes. Missing or unreadable means off."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+WHATSAPP_ENGINE = "whatsapp_engine"
 WA_VENDOR_MENU = "wa_vendor_menu"
 WA_VENDOR_ADD_PRODUCT = "wa_vendor_add_product"
 WA_VENDOR_SHOP = "wa_vendor_shop"

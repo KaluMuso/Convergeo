@@ -89,7 +89,7 @@ The sender's phone (`messages[].from`, E.164) is matched in this order. First ma
 
 ### 2.4 Flags (all default OFF, fail closed, admin-write, audited in `config_audit`)
 
-`whatsapp_engine` (master) · `wa_persona_customer|vendor|admin|unknown` · `wa_flow_<name>` per Flow · `wa_marketing` (separate from everything) · existing env switches `WHATSAPP_SEND_ENABLED` / `WHATSAPP_PROD_ALLOWLIST` remain the outermost kill switch, so nothing reaches real users until King widens the allowlist.
+`whatsapp_engine` (master) · `wa_persona_customer|vendor|admin|unknown` · `wa_flow_<name>` per Flow · `wa_marketing` (separate from everything) · existing env switches `WHATSAPP_SEND_ENABLED` / `WHATSAPP_PROD_ALLOWLIST` remain the outermost kill switch, so nothing reaches real users until King widens the allowlist. `whatsapp_inbound` must be on before `whatsapp_engine`: messages the engine keeps for a person go to that inbox.
 
 ## 3. Menus per persona
 

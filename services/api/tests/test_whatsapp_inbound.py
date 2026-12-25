@@ -106,7 +106,14 @@ def _item(text: str, msg_id: str = "wamid.1") -> dict[str, Any]:
     return {"id": msg_id, "from": "260971000001", "type": "text", "text": {"body": text}}
 
 
-def _run(db: _FakeDb, text: str, sent: list[tuple[str, str]], msg_id: str = "wamid.1") -> str:
+def _run(
+    db: _FakeDb,
+    text: str,
+    sent: list[tuple[str, str]],
+    msg_id: str = "wamid.1",
+    *,
+    auto_reply: bool = True,
+) -> str:
     def send(to: str, body: str) -> bool:
         sent.append((to, body))
         return True
@@ -118,6 +125,7 @@ def _run(db: _FakeDb, text: str, sent: list[tuple[str, str]], msg_id: str = "wam
         profile=PROFILE,
         load_messages=lambda loc: MESSAGES.get(loc, {}),
         send=send,
+        auto_reply=auto_reply,
     )
 
 
@@ -152,6 +160,13 @@ def test_verified_phone_gets_order_status_once() -> None:
     # Meta retry of the same message: stored once, no second reply.
     assert _run(db, "Where is my order?", sent) == "duplicate"
     assert len(sent) == 1
+
+
+def test_without_auto_reply_the_message_is_only_kept_for_a_person() -> None:
+    db = _FakeDb()
+    sent: list[tuple[str, str]] = []
+    assert _run(db, "where is my order", sent, auto_reply=False) == "stored"
+    assert sent == [] and db.rows["wamid.1"]["status"] == "open"
 
 
 def test_explicit_order_reference_is_left_for_a_person() -> None:

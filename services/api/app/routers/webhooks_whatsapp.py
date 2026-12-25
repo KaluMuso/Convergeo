@@ -966,19 +966,28 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
         ):
             continue
 
+        from app.services.whatsapp.engine import Verdict, handle_engine_message
         from app.services.whatsapp.inbound import handle_vendor_whatsapp
 
-        if handle_vendor_whatsapp(client, phone=sender, message=item):
+        verdict = handle_engine_message(client, phone=sender, message=item)
+        if verdict is Verdict.HANDLED:
+            continue
+        if verdict is Verdict.PASS and handle_vendor_whatsapp(client, phone=sender, message=item):
             continue
 
         outcome = handle_inbound_message(
             client,
+            auto_reply=verdict is Verdict.PASS,
             sender=sender,
             item=item,
             profile=_resolve_unique_profile_by_phone(client, sender),
             load_messages=_load_notifications_messages,
         )
         if outcome == "disabled":
+            if verdict is Verdict.STORE:
+                logger.warning(
+                    "whatsapp.engine_message_not_kept whatsapp_inbound is off or unreadable"
+                )
             _log_unknown_inbound(phone=sender, message=item)
 
 

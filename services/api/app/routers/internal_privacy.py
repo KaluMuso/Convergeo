@@ -10,6 +10,7 @@ from app.services.privacy.export_purge import (
     ServiceRoleClient,
     run_export_purge,
 )
+from app.services.whatsapp.engine import purge_engine_rows
 from app.services.whatsapp_inbound import purge_old_inbound_messages
 from fastapi import APIRouter, Depends, Request
 
@@ -64,5 +65,10 @@ async def export_purge_tick(
 async def whatsapp_inbound_purge_tick(
     service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> dict[str, int]:
-    """Delete WhatsApp inbound messages older than 90 days (daily n8n tick)."""
-    return {"deleted": purge_old_inbound_messages(service.client)}
+    """Delete WhatsApp messages older than 90 days and expired engine rows (daily n8n tick)."""
+    try:
+        deleted = purge_old_inbound_messages(service.client)
+    finally:
+        # Each tidy-up runs even when the other one fails; a failure still fails the tick.
+        engine_deleted = purge_engine_rows(service.client)
+    return {"deleted": deleted, "engine_deleted": engine_deleted}
