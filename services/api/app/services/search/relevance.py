@@ -44,9 +44,12 @@ FILLER_WORDS = frozenset(
         "lusaka", "kitwe", "ndola", "livingstone", "kabwe", "chipata", "zambia",
     }
 )  # fmt: skip
-# Ranking by word coverage looks at the first few words and hits only (bounded CPU).
-COVERAGE_MAX_TOKENS = 6
+# Ranking by word coverage is for short phrases: longer questions keep their fused (semantic)
+# order. Bounded CPU: few query words, few synonym words, first hits, first words of a hit.
+COVERAGE_MAX_TOKENS = 4
+COVERAGE_MAX_EXTRA_TOKENS = 4
 COVERAGE_MAX_HITS = 100
+MAX_HIT_WORDS = 60
 # Tokens shorter than this must match a whole word ("in" must not match "painting").
 MIN_SUBSTRING_TOKEN_LENGTH = 4
 
@@ -117,7 +120,7 @@ def _token_in_hit(token: str, haystack: str, compact: str, words: set[str]) -> b
 def _hit_index(hit: SearchHit) -> tuple[str, str, set[str]]:
     haystack = _hit_text(hit)
     # Compact form so "t-shirt" matches "tshirt" and "T Shirt" ("tshirt" vs "t shirt").
-    return haystack, re.sub(r"[^a-z0-9]", "", haystack), set(tokenize(haystack))
+    return haystack, re.sub(r"[^a-z0-9]", "", haystack), set(tokenize(haystack)[:MAX_HIT_WORDS])
 
 
 def hit_matches_lexically(hit: SearchHit, tokens: list[str]) -> bool:
@@ -143,14 +146,15 @@ def rank_by_token_coverage(
     "Samsung Phone Charger" can outrank "Samsung Galaxy A15" for "samsung phone". Counting
     the query words each hit really contains (title, brand/body, category, aliases; typo
     tolerant) fixes the order of multi-word searches. Filler words ("for", "in", "lusaka")
-    never count, and fewer than two real words leaves the order alone.
+    never count, and fewer than two, or more than four, real words leaves the order alone.
     """
-    tokens = [t for t in significant_tokens(query) if t not in FILLER_WORDS][:COVERAGE_MAX_TOKENS]
-    if len(tokens) < 2 or len(hits) < 2:
+    own = significant_tokens(query)
+    tokens = [t for t in own if t not in FILLER_WORDS]
+    if len(tokens) < 2 or len(tokens) > COVERAGE_MAX_TOKENS or len(hits) < 2:
         return hits
     extra = [
-        t for t in significant_tokens(expanded_query) if t not in tokens and t not in FILLER_WORDS
-    ]
+        t for t in significant_tokens(expanded_query) if t not in own and t not in FILLER_WORDS
+    ][:COVERAGE_MAX_EXTRA_TOKENS]
     window, rest = hits[:COVERAGE_MAX_HITS], hits[COVERAGE_MAX_HITS:]
     scored: list[tuple[int, int, SearchHit]] = []
     for position, hit in enumerate(window):

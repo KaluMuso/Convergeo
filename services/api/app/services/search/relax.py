@@ -6,12 +6,13 @@ and compares the whole query to a title in its trigram lane. Natural shopper phr
 words no listing contains, so with the semantic lane missing (query vector timed out or
 failed) the shopper sees "no results" although the shop has the item.
 
-When the strict call returns nothing we try, in order: (1) common spellings and joined words
-swapped for the usual one ("tires" -> "tyres", "tshirt" -> "t shirt"), (2) the query with
-filler words and price phrases removed, (3) that query without its first word ("gaming
+When the strict call returns nothing we try, in order: (1) the query with filler words and
+price phrases removed, (2) common spellings and joined words swapped for the usual one
+("tires" -> "tyres", "tshirt" -> "t shirt"), (3) that query without its first word ("gaming
 laptop" -> "laptop"; English puts the thing being bought last) and (4) without its last
-word ("dell laptop" -> "dell"). The results are merged in that order. Strict matches are
-never replaced: this runs only on an empty result.
+word ("dell laptop" -> "dell"). The shopper's own words come before any swap, and the first
+variant with results wins. Strict matches are never replaced: this runs only on an empty
+result.
 """
 
 from __future__ import annotations
@@ -89,8 +90,8 @@ def relaxed_queries(query: str) -> list[str]:
             variants.append(candidate)
 
     substituted = [COMPOUND_SPLITS.get(t) or EQUIVALENT_WORDS.get(t) or t for t in tokens]
-    add(substituted)
     add(tokens)
+    add(substituted)
     if len(tokens) >= 2:
         add(tokens[1:])  # "gaming laptop" -> "laptop"
         add(tokens[:-1])  # "dell laptop" -> "dell"

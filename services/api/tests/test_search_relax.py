@@ -19,6 +19,7 @@ from tests.test_search_relevance import _hit
         ("tires", ["tyres"]),
         ("tshirt", ["t shirt"]),
         ("refrigerator", ["fridge"]),
+        ("where can i buy headphones in lusaka", ["headphones", "earbuds"]),
         ("gaming laptop", ["laptop", "gaming"]),
         ("dell laptop", ["laptop", "dell"]),
         ("phone under K500", ["phone"]),
@@ -210,3 +211,22 @@ def test_error_in_every_fallback_still_returns_an_empty_answer() -> None:
         )
     )
     assert result.total == 0
+
+
+def test_coverage_rerank_is_bounded_and_skips_long_questions() -> None:
+    long_query = "something to keep my food cold in the hot weather season"
+    first, second = _hit("Dog Food 5kg"), _hit("Fridge 2 Door 300L")
+    assert rank_by_token_coverage([first, second], query=long_query) == [first, second]
+
+
+def test_coverage_rerank_ignores_words_beyond_the_synonym_cap() -> None:
+    import time
+
+    hits = [_hit(f"item {i}", body=" ".join(f"word{j}" for j in range(400))) for i in range(100)]
+    started = time.perf_counter()
+    rank_by_token_coverage(
+        hits,
+        query="red blue",
+        expanded_query="red blue " + " ".join(f"syn{i}" for i in range(60)),
+    )
+    assert time.perf_counter() - started < 1.0
