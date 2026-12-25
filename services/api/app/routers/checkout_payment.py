@@ -14,7 +14,11 @@ from app.services.identity import lookup_confirmed_phone
 from app.services.orders.events import emit_payment_start_funnel
 from app.services.payments.gate import PaymentsDisabledError, payments_enabled
 from app.services.payments.network import network_for_msisdn, rail_matches_number
-from app.services.pilot_gate import require_events_live_for_group
+from app.services.pilot_gate import (
+    cash_on_delivery_on,
+    require_cash_on_delivery,
+    require_events_live_for_group,
+)
 from app.services.pilot_limits import enforce_one_open_cod_order
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -362,10 +366,12 @@ async def get_payment_options(
     discount_raw = group.get("discount_ngwee", 0)
     discount = discount_raw if isinstance(discount_raw, int) else 0
     coupon_code = group.get("coupon_code") if discount > 0 else None
-    # COD only within the cap (D9), never for event tickets, and never for a
-    # discounted (coupon) or gift checkout: those are prepaid only.
+    # COD only while its switch is on, within the cap (D9), never for event tickets, and
+    # never for a discounted (coupon) or gift checkout: those are prepaid only.
+    cash_on = cash_on_delivery_on(service)
     cod_otherwise_eligible = (
-        total <= cod_cap
+        cash_on
+        and total <= cod_cap
         and discount == 0
         and not _is_gift_checkout(service, session_id)
         and not _session_has_tickets(service, session_id)
@@ -404,6 +410,8 @@ async def validate_payment_method(
     subtotal, delivery_fee, total = _session_totals(group)
     cod_cap = _load_cod_cap_ngwee(service)
     if body.method == "cod":
+        # First, so a buyer who opened checkout before the switch went off is told why.
+        require_cash_on_delivery(service)
         _reject_cod_for_coupon_or_gift(service, body.session_id, group)
         require_verified_phone_for_cod(
             service, method=body.method, user_id=current_user.id, session_id=body.session_id
@@ -444,5 +452,5 @@ async def validate_payment_method(
         delivery_fee_ngwee=delivery_fee,
         total_ngwee=total,
         cod_cap_ngwee=cod_cap,
-        cod_eligible=total <= cod_cap and not has_tickets,
+        cod_eligible=cash_on_delivery_on(service) and total <= cod_cap and not has_tickets,
     )

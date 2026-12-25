@@ -1,4 +1,5 @@
 const DANGEROUS_EXACT = new Set([
+  "cash_on_delivery",
   "pay_at_door",
   "services_live",
   "events_live",
