@@ -17,6 +17,12 @@ from app.services.notifications.adapters.base import (
 )
 from app.services.notifications.adapters.sms import sms_configured
 from app.services.notifications.adapters.whatsapp import whatsapp_configured
+from app.services.notifications.alert_email import (
+    AlertFactsUnavailable,
+    alert_email_allowed,
+    with_alert_facts,
+)
+from app.services.notifications.alert_unsubscribe import is_alert_email
 from app.services.notifications.dedupe import (
     DEFAULT_CHANNEL_ORDER,
     is_pending_dispatch,
@@ -188,6 +194,9 @@ def marketing_consent_ok(
     if channel == "sms":
         # Marketing is never sent by SMS, whatever the stored preference says.
         return False
+    if channel == "email" and is_alert_email(template):
+        # Asked for item by item: that subscription is the consent (alert emails on only).
+        return alert_email_allowed(notif_prefs)
     if not channel_consented(channel, notif_prefs):
         return False
     if (
@@ -744,7 +753,9 @@ class NotificationDispatcher:
             )
 
         requested_channel = str(fresh.get("channel", "whatsapp"))
-        channel = resolve_channel(requested_channel, notif_prefs)
+        alert_email = is_alert_email(template_name)
+        # Price-drop / back-in-stock alerts exist only as email.
+        channel = "email" if alert_email else resolve_channel(requested_channel, notif_prefs)
         if (
             channel == "whatsapp"
             and recipient_id is not None
@@ -888,8 +899,14 @@ class NotificationDispatcher:
         # the PIN is derived here, in memory only. `payload_dict` (reference form) is
         # what every persisting path below (fallback rows, suppression) keeps using.
         try:
-            send_payload = resolve_pickup_secrets(self.client, payload_dict)
-        except PinResolveTransientError:
+            if alert_email and template_name is not None:
+                # Live price, stock and subscription; the unsubscribe token is never stored.
+                send_payload = with_alert_facts(
+                    self.client, template_name, payload_dict, str(recipient_id)
+                )
+            else:
+                send_payload = resolve_pickup_secrets(self.client, payload_dict)
+        except (PinResolveTransientError, AlertFactsUnavailable):
             # Temporary DB/network error: keep the row pending and retry with backoff
             # (terminal `failed` once attempts are exhausted), never silently drop it.
             attempts = int(fresh.get("attempts", 0)) + 1
@@ -910,7 +927,9 @@ class NotificationDispatcher:
         if send_payload is None:
             # Token re-issued, order no longer ready, or unresolvable: sending a stale
             # or missing PIN would mislead the customer. Close the row without sending.
-            self.mark_suppressed(row_id, reason="pickup_pin_unavailable", payload=original_payload)
+            # Same for an alert that was turned off or is no longer true.
+            reason = "alert_no_longer_valid" if alert_email else "pickup_pin_unavailable"
+            self.mark_suppressed(row_id, reason=reason, payload=original_payload)
             return "skipped"
 
         if channel == "email" and "pickup_pin" in send_payload:

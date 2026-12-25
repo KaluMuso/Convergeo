@@ -17,6 +17,7 @@ from app.services.notifications.adapters.base import (
     SendResult,
     transport_failure_kind,
 )
+from app.services.notifications.alert_email import render_alert_email
 from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.email_blocks import build_recommendations_html
 from app.services.notifications.email_markup import build_order_jsonld
@@ -1113,7 +1114,9 @@ class ResendEmailAdapter:
                 message="missing email recipient",
             )
 
-        if not message.template or message.template not in EMAIL_TEMPLATES:
+        # Price-drop / back-in-stock alerts; None unless switched on with live facts.
+        alert = render_alert_email(message.template, message.payload)
+        if not message.template or (alert is None and message.template not in EMAIL_TEMPLATES):
             # Never render an unknown template as a payment receipt to a real person.
             return SendResult(
                 success=False,
@@ -1122,16 +1125,24 @@ class ResendEmailAdapter:
             )
 
         locale = str(message.payload.get("locale") or "en")
-        subject, html_body, subject_key, body_key = render_email_html(
-            message.template,
-            locale=locale,
-            payload=message.payload,
-        )
-        text_part: dict[str, str] = {}
-        if order_emails_v2_enabled():
-            text_part["text"] = render_email_plain_text(
-                message.template, locale=locale, payload=message.payload
+        extra_parts: dict[str, Any] = {}
+        if alert is not None:
+            stream = email_stream_for(message.template)
+            subject = f"{stream.subject_prefix} {alert.subject}"
+            html_body = alert.html_body
+            subject_key = f"notifications.email.{message.template}.subject"
+            body_key = f"notifications.email.{message.template}.body"
+            extra_parts = {"text": alert.text, "headers": alert.headers}
+        else:
+            subject, html_body, subject_key, body_key = render_email_html(
+                message.template,
+                locale=locale,
+                payload=message.payload,
             )
+            if order_emails_v2_enabled():
+                extra_parts["text"] = render_email_plain_text(
+                    message.template, locale=locale, payload=message.payload
+                )
 
         owns_client = self.client is None
         http = self.client or httpx.AsyncClient(timeout=15.0)
@@ -1148,7 +1159,7 @@ class ResendEmailAdapter:
                     "reply_to": self.reply_to,
                     "subject": subject,
                     "html": html_body,
-                    **text_part,
+                    **extra_parts,
                     "tags": [
                         {
                             "name": "template",

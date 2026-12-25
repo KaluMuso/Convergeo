@@ -235,5 +235,17 @@
       }
     },
     "scheduleLine": "Nous visitons les boutiques de Lusaka du lundi au samedi. Appelez-nous ou écrivez sur WhatsApp de 08h00 à 18h00."
+  },
+  "alertUnsubscribe": {
+    "title": "Désactiver une alerte",
+    "heading": "Désactiver cette alerte ?",
+    "body": "Vous ne recevrez plus cette alerte. Vos autres alertes restent actives.",
+    "button": "Désactiver cette alerte",
+    "working": "Désactivation…",
+    "doneHeading": "Cette alerte est désactivée",
+    "doneBody": "Vous ne recevrez plus cette alerte. Vous pouvez en créer une nouvelle sur la page de l'article à tout moment.",
+    "invalidHeading": "Ce lien ne fonctionne pas",
+    "invalidBody": "Ouvrez à nouveau le lien depuis votre e-mail. S'il ne fonctionne toujours pas, contactez l'assistance et nous désactiverons l'alerte pour vous.",
+    "failed": "Nous n'avons pas pu désactiver l'alerte. Vérifiez votre connexion et réessayez."
   }
 }

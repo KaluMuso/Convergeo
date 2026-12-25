@@ -12,6 +12,7 @@ from app.core.internal_token import InternalTokenMisconfigured, resolve_internal
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.listings.availability import is_listing_available
+from app.services.notifications.alert_unsubscribe import alert_emails_enabled
 from app.services.notifications.dedupe import enqueue_outbox_row
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
@@ -85,6 +86,8 @@ def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> Non
         )
         if row.get("status") == "active"
     }
+    by_email = alert_emails_enabled()
+    channel = "email" if by_email else "whatsapp"
     for sub in subs:
         listing = listings.get(str(sub["listing_id"]))
         if listing is None:
@@ -95,6 +98,8 @@ def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> Non
             "listing_id": str(sub["listing_id"]),
             "price_ngwee": price,
         }
+        if by_email:
+            payload["alert_id"] = str(sub["id"])
         if sub["kind"] == "price_drop":
             baseline = int(sub.get("baseline_price_ngwee") or price)
             target = sub.get("target_price_ngwee")
@@ -105,7 +110,7 @@ def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> Non
                 client,
                 event_type="price_drop",
                 entity_id=f"{sub['id']}:{price}",
-                channel="whatsapp",
+                channel=channel,
                 template="price_drop_alert",
                 payload={**payload, "previous_price_ngwee": baseline},
             )
@@ -118,7 +123,7 @@ def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> Non
                 client,
                 event_type="back_in_stock",
                 entity_id=f"{sub['id']}:{now.date().isoformat()}",
-                channel="whatsapp",
+                channel=channel,
                 template="back_in_stock_alert",
                 payload=payload,
             )
