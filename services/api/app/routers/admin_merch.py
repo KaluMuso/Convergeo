@@ -402,7 +402,8 @@ def _is_site_link(href: str) -> bool:
     if text == "" or text.startswith("#"):
         return True
     # "/.//host" and "/%2e//host" turn into "//host", another site, once a browser tidies them.
-    path = re.split(r"[?#]", text.partition("://")[2] or text)[0].lower().replace("%2e", ".")
+    own_part = text[len("https://") :] if text.lower().startswith("https://") else text
+    path = re.split(r"[?#]", own_part)[0].lower().replace("%2e", ".")
     if "//" in path or any(part in {".", ".."} for part in path.split("/")):
         return False
     if text.startswith("/"):

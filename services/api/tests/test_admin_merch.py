@@ -354,6 +354,11 @@ FOREIGN_LINKS = [
     "/\\\\example.com",
     "/\t/example.com",
     "/.//example.com",
+    "//example.com?x=://ok",
+    "//example.com/#://a",
+    "//example.com/://a",
+    "/.//example.com?u=://a",
+    "https:///example.com",
     "/en/..//example.com",
     "/%2e//example.com",
     "https://www.vergeo5.com//example.com",
@@ -414,7 +419,17 @@ def test_an_older_draft_with_a_foreign_link_cannot_be_published(
     assert "promo_href" not in hero["payload"]
 
 
-@pytest.mark.parametrize("href", ["/search?q=a", "#deals", "", "https://www.vergeo5.com/en/events"])
+@pytest.mark.parametrize(
+    "href",
+    [
+        "/search?q=a",
+        "/en/search?q=a//b",
+        "/en/x?u=https://a.example//b",
+        "#deals",
+        "",
+        "https://www.vergeo5.com/en/events",
+    ],
+)
 def test_homepage_links_to_our_own_pages_are_saved(
     merch_client: TestClient,
     fake_client: FakeSupabaseClient,
