@@ -22,6 +22,16 @@ const PLATFORM_LABEL_KEYS: Record<string, string> = {
   event_advance_min_kyc_tier: "platform.advanceMinKycTier",
   event_advance_min_successful_events: "platform.advanceMinEvents",
   event_advance_repayment_days: "platform.advanceRepaymentDays",
+  wa_rate_marketing_usd_micro: "platform.waRateMarketing",
+  wa_rate_utility_usd_micro: "platform.waRateUtility",
+  wa_rate_authentication_usd_micro: "platform.waRateAuthentication",
+  wa_rate_service_usd_micro: "platform.waRateService",
+  wa_service_free_monthly: "platform.waServiceFree",
+  wa_cap_total_usd_micro: "platform.waCapTotal",
+  wa_cap_marketing_usd_micro: "platform.waCapMarketing",
+  wa_budget_alert_pct: "platform.waBudgetAlert",
+  wa_emergency_cap_pct: "platform.waEmergencyCap",
+  wa_unknown_daily_replies: "platform.waUnknownReplies",
 };
 
 const DANGEROUS_KEYS = new Set(["cod_cap_ngwee"]);

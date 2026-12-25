@@ -76,7 +76,7 @@ The sender's phone (`messages[].from`, E.164) is matched in this order. First ma
 
 ### 2.2 Sessions and state
 
-`wa_sessions(phone_hash, persona, node, pending_action jsonb, confirm_token_hash, expires_at, last_inbound_at)`. Sessions expire at 24h (the service window) or 30 minutes idle for pending confirms. Phone stored encrypted; logs carry masked numbers only (`mask_recipient`). Window-open state is derived from `last_inbound_at`.
+`wa_sessions(phone_hash, persona, node, pending_action jsonb, confirm_token_hash, expires_at, last_inbound_at)`. Sessions expire at 24h (the service window) or 30 minutes idle for pending confirms. **As built (25 Dec):** the phone is plain text in service-role-only tables, like the existing WhatsApp tables, because it is matched on every message and hashing so few possible numbers hides little; the replay table holds no phone at all, and rows are removed when the number or account goes and by a daily purge. Logs carry masked numbers only (`mask_recipient`). Window-open state is derived from `last_inbound_at`.
 
 ### 2.3 WhatsApp Flows
 
