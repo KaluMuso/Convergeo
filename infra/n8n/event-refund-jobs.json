@@ -161,7 +161,7 @@
   "versionId": "batch-q8-event-refund-jobs",
   "meta": {
     "templateCredsSetupCompleted": false,
-    "description": "Pilot events cancellation refunds (inactive). Fails the run when dead or manual_review counters are non-zero so the money error handler pages ops. One attempt per run (the schedule is the retry); bind settings.errorWorkflow to money-workflow-error-alert on import. N8N_PILOT_TICKS_DRY_RUN skips the HTTP call."
+    "description": "Pilot events cancellation refunds (inactive). Fails the run when dead, manual_review or needs_destination counters are non-zero so the money error handler pages ops. One attempt per run (the schedule is the retry); bind settings.errorWorkflow to money-workflow-error-alert on import. N8N_PILOT_TICKS_DRY_RUN skips the HTTP call."
   },
   "tags": [
     {

@@ -26,7 +26,7 @@ Each export includes: **HTTP 200 + JSON body assertion**, **3× transport retry 
 (`REPLACE_WITH_MONEY_ERROR_WORKFLOW_ID` → bind to `money-workflow-error-alert.json` on import),
 and **`N8N_PILOT_TICKS_DRY_RUN`** (only the exact value `false` calls the API; unset or anything else
 skips the POST and emits zero counters). n8n reads it from its env file, so changing it needs
-`docker compose up -d --force-recreate n8n`; a plain restart keeps the old value.
+`docker compose up -d --force-recreate n8n` (`n8n-staging` on staging); a plain restart keeps the old value.
 
 ## Preconditions (all environments)
 

@@ -272,7 +272,7 @@ if (body.manual_review > 0) throw new Error('Event refund jobs need manual revie
 if (body.needs_destination > 0) throw new Error('Event refund jobs need a payout destination for ' + body.needs_destination + ' item(s)');`,
     ),
     metaDescription:
-      "Pilot events cancellation refunds (inactive). Fails the run when dead or manual_review counters are non-zero so the money error handler pages ops. One attempt per run (the schedule is the retry); bind settings.errorWorkflow to money-workflow-error-alert on import. N8N_PILOT_TICKS_DRY_RUN skips the HTTP call.",
+      "Pilot events cancellation refunds (inactive). Fails the run when dead, manual_review or needs_destination counters are non-zero so the money error handler pages ops. One attempt per run (the schedule is the retry); bind settings.errorWorkflow to money-workflow-error-alert on import. N8N_PILOT_TICKS_DRY_RUN skips the HTTP call.",
     tags: [
       { name: "M10", createdAt: "2026-12-19T00:00:00.000Z", updatedAt: "2026-12-19T00:00:00.000Z" },
       {
@@ -318,7 +318,7 @@ if (body.needs_destination > 0) throw new Error('Event refund jobs need a payout
     credentialName: "Vergeo5 Internal Job Completion",
     httpNodeName: "Auto-Confirm Due Service Jobs",
     timeoutMs: 120000,
-    executionTimeoutSec: 300,
+    executionTimeoutSec: 420,
     dryRunJs: dryRunCode(SERVICE_COUNTERS),
     assertJs: assertCode(SERVICE_COUNTERS),
     metaDescription:

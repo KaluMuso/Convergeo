@@ -145,3 +145,14 @@ test("event-release: unread orders fail the run", () => {
     /unread/,
   );
 });
+
+test("the execution timeout outlasts every attempt", () => {
+  for (const [file] of BATCH_Q8) {
+    const workflow = load(file);
+    const http = workflow.nodes.find((n) => n.type === "n8n-nodes-base.httpRequest");
+    const tries = http.retryOnFail ? http.maxTries : 1;
+    const worstMs =
+      tries * http.parameters.options.timeout + (tries - 1) * (http.waitBetweenTries ?? 0);
+    assert.ok(workflow.settings.executionTimeout * 1000 > worstMs, file);
+  }
+});
