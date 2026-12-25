@@ -914,6 +914,9 @@ def render_email_html(
         "payout_fee_line": _payout_fee_line(payload),
         "payment_line": _confirmed_payment_line(payload),
         "report_by": html.escape(_report_by(payload)),
+        "return_url": html.escape(
+            str(payload.get("return_url") or f"{public_site_url()}/en/account/orders")
+        ),
         "report_url": html.escape(
             str(payload.get("report_url") or f"{public_site_url()}/en/account/orders")
         ),

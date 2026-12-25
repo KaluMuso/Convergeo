@@ -24,7 +24,9 @@ logger = logging.getLogger(__name__)
 ORDER_DELIVERED_EMAIL_ENV = "ORDER_DELIVERED_EMAIL_ENABLED"
 ORDER_DELIVERED_EVENT = "order_delivered"
 DELIVERED_REPORT_TEMPLATE = "order_delivered_report"
-# Heading of the "Report a problem" form on the customer order page.
+# Faulty or wrong items go to the return page: it is the form that opens a return (and holds
+# the money). The "Report a problem" form is only for an order that never arrived.
+# Heading of that form on the customer order page.
 REPORT_FORM_ANCHOR = "report-problem-heading"
 
 
@@ -104,6 +106,7 @@ def enqueue_delivered_email(client: Any, order_id: str) -> dict[str, Any] | None
     if delivered_at is None:
         raise ValueError("order has no delivered event")
     deadline = delivered_at + timedelta(hours=report_window_hours())
+    order_url = order_links(order_id)["order_url"]
     return enqueue_outbox_row(
         client,
         event_type=ORDER_DELIVERED_EVENT,
@@ -116,7 +119,8 @@ def enqueue_delivered_email(client: Any, order_id: str) -> dict[str, Any] | None
             "recipient_id": str(customer_id),
             "fulfilment": str(orders[0].get("fulfilment") or ""),
             "report_deadline": deadline.astimezone(UTC).isoformat(),
-            "report_url": f"{order_links(order_id)['order_url']}#{REPORT_FORM_ANCHOR}",
+            "return_url": f"{order_url}/return",
+            "report_url": f"{order_url}#{REPORT_FORM_ANCHOR}",
         },
     )
 

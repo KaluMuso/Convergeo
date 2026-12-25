@@ -126,8 +126,12 @@ def test_email_states_lusaka_deadline_and_links_to_the_report_form(locale: str) 
     # 21:30 UTC is 23:30 in Lusaka.
     assert "by Sunday 27 December 2026, 23:30 (Lusaka time)" in body
     url = f"https://shop.example/en/account/orders/{ORDER_ID}#report-problem-heading"
-    assert f'<a href="{url}">Report a problem</a>' in body
-    assert url in render_email_plain_text(TEMPLATE, locale=locale, payload=payload)
+    assert f'<a href="{url}">report a problem</a>' in body
+    returns = f"https://shop.example/en/account/orders/{ORDER_ID}/return"
+    assert f'<a href="{returns}">Request a return</a>' in body
+    assert "at least one photo" in body
+    text = render_email_plain_text(TEMPLATE, locale=locale, payload=payload)
+    assert url in text and returns in text
 
 
 def test_pickup_order_says_collected() -> None:
@@ -139,8 +143,11 @@ def test_pickup_order_says_collected() -> None:
     assert "was collected" in body
 
 
-def test_report_link_target_exists_on_the_order_page() -> None:
+def test_link_targets_exist_in_the_customer_app() -> None:
     from pathlib import Path
+
+    orders = Path(__file__).resolve().parents[3] / "apps/customer/app/[locale]/account/orders"
+    assert (orders / "[id]/return/page.tsx").is_file()
 
     page = (
         Path(__file__).resolve().parents[3]
