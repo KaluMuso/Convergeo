@@ -36,6 +36,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
   const [actionHint, setActionHint] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [approveWithoutPhoto, setApproveWithoutPhoto] = useState(false);
   // A ref, not state: two fast clicks land before React re-renders with `submitting`.
   const inFlight = useRef(false);
 
@@ -63,6 +64,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
     setSelected(null);
     setMode("view");
     setReason("");
+    setApproveWithoutPhoto(false);
     setActionError(null);
     setActionHint(null);
   };
@@ -197,14 +199,6 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
                       <div className="flex flex-wrap justify-end gap-2">
                         <button
                           type="button"
-                          disabled={submitting}
-                          className="inline-flex min-h-11 items-center rounded-md bg-success px-3 text-sm font-medium text-on-danger"
-                          onClick={() => void decide(item, "active")}
-                        >
-                          {t("approve")}
-                        </button>
-                        <button
-                          type="button"
                           className="inline-flex min-h-11 items-center rounded-md border border-danger px-3 text-sm font-medium text-danger"
                           onClick={() => {
                             setRejectingId(rejectingId === item.id ? null : item.id);
@@ -220,6 +214,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
                             setSelected(item);
                             setMode("view");
                             setReason("");
+                            setApproveWithoutPhoto(false);
                             setActionError(null);
                           }}
                         >
@@ -276,6 +271,22 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
               {selected.name} · {selected.slug}
             </p>
 
+            <dl
+              className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm"
+              data-testid="approval-summary"
+            >
+              <dt className="text-muted">{t("vendor")}</dt>
+              <dd className="break-words text-text">{selected.vendor_display_name ?? "—"}</dd>
+              <dt className="text-muted">{t("price")}</dt>
+              <dd className="text-text">
+                {typeof selected.price_ngwee === "number"
+                  ? formatK(selected.price_ngwee, { locale })
+                  : "—"}
+              </dd>
+              <dt className="text-muted">{t("dialog.category")}</dt>
+              <dd className="break-words text-text">{selected.category_name ?? "—"}</dd>
+            </dl>
+
             <section className="mt-4 space-y-2">
               <h4 className="text-sm font-semibold text-text">{t("dialog.images")}</h4>
               {selected.image_urls.length > 0 ? (
@@ -290,7 +301,20 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted">{t("dialog.noImages")}</p>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted">{t("dialog.noImages")}</p>
+                  {mode === "view" ? (
+                    <label className="flex items-center gap-2 text-sm text-text">
+                      <input
+                        type="checkbox"
+                        data-testid="approve-without-photo"
+                        checked={approveWithoutPhoto}
+                        onChange={(event) => setApproveWithoutPhoto(event.target.checked)}
+                      />
+                      {t("dialog.approveWithoutPhoto")}
+                    </label>
+                  ) : null}
+                </div>
               )}
             </section>
 
@@ -339,7 +363,9 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
                     type="button"
                     className="inline-flex min-h-11 items-center rounded-md bg-success px-4 text-sm font-medium text-white"
                     onClick={() => void submit("active")}
-                    disabled={submitting}
+                    disabled={
+                      submitting || (selected.image_urls.length === 0 && !approveWithoutPhoto)
+                    }
                   >
                     {submitting ? t("dialog.submitting") : t("dialog.approve")}
                   </button>

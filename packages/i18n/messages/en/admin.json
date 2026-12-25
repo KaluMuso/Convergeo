@@ -870,6 +870,8 @@
         "title": "Review canonical product",
         "images": "Listing images",
         "noImages": "No images uploaded.",
+        "approveWithoutPhoto": "I know there is no photo and I want to approve it anyway.",
+        "category": "Category",
         "approve": "Approve",
         "reject": "Reject",
         "rejectReason": "Rejection reason",
