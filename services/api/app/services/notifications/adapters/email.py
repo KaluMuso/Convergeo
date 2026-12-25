@@ -848,6 +848,23 @@ def _confirmed_payment_line(payload: dict[str, Any]) -> str:
     return ""
 
 
+def _return_links(payload: dict[str, Any]) -> str:
+    """One "Request a return" link per returnable item, named when there are several."""
+    raw = payload.get("return_items")
+    items = [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
+    if not items:
+        url = html.escape(f"{public_site_url()}/en/account/orders")
+        return f'<p><a href="{url}">Request a return</a></p>'
+    links = []
+    for number, item in enumerate(items, start=1):
+        label = "Request a return"
+        if len(items) > 1:
+            label += f": {item.get('title') or f'item {number}'}"
+        url = html.escape(str(item.get("url") or ""))
+        links.append(f'<p><a href="{url}">{html.escape(label)}</a></p>')
+    return "".join(links)
+
+
 def _report_by(payload: dict[str, Any]) -> str:
     """ "by Sunday 27 December 2026, 14:05 (Lusaka time)", rounded down to the minute."""
     try:
@@ -914,9 +931,7 @@ def render_email_html(
         "payout_fee_line": _payout_fee_line(payload),
         "payment_line": _confirmed_payment_line(payload),
         "report_by": html.escape(_report_by(payload)),
-        "return_url": html.escape(
-            str(payload.get("return_url") or f"{public_site_url()}/en/account/orders")
-        ),
+        "return_links": _return_links(payload),
         "report_url": html.escape(
             str(payload.get("report_url") or f"{public_site_url()}/en/account/orders")
         ),

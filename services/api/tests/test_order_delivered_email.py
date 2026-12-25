@@ -40,7 +40,8 @@ def _orders(*kinds: str, delivered_at: str | None = "2026-12-25T21:30:59+00:00")
         {"id": ORDER_ID, "customer_id": CUSTOMER_ID, "fulfilment": "delivery"}
     )
     client.tables["order_items"].rows.extend(
-        {"order_id": ORDER_ID, "item_kind": kind} for kind in kinds
+        {"id": f"item-{n}", "order_id": ORDER_ID, "item_kind": kind}
+        for n, kind in enumerate(kinds)
     )
     if delivered_at:
         client.tables["order_events"].rows.append(
@@ -127,11 +128,29 @@ def test_email_states_lusaka_deadline_and_links_to_the_report_form(locale: str) 
     assert "by Sunday 27 December 2026, 23:30 (Lusaka time)" in body
     url = f"https://shop.example/en/account/orders/{ORDER_ID}#report-problem-heading"
     assert f'<a href="{url}">report a problem</a>' in body
-    returns = f"https://shop.example/en/account/orders/{ORDER_ID}/return"
+    item_id = client.tables["order_items"].rows[0].get("id")
+    returns = f"https://shop.example/en/account/orders/{ORDER_ID}/return?item={item_id}"
     assert f'<a href="{returns}">Request a return</a>' in body
+    assert "Order not delivered" in body
     assert "at least one photo" in body
     text = render_email_plain_text(TEMPLATE, locale=locale, payload=payload)
     assert url in text and returns in text
+
+
+def test_each_item_gets_its_own_return_link_and_gifts_get_none() -> None:
+    client = _orders("product")
+    lines = client.tables["order_items"].rows
+    first = lines[0]
+    lines[:] = [
+        {**first, "id": "a", "title_snapshot": "Kettle <2L>"},
+        {**first, "id": "b", "title_snapshot": "Iron"},
+        {**first, "id": "g", "title_snapshot": "Free mug", "is_offer_gift": True},
+    ]
+    _deliver(client)
+    _, body, _, _ = render_email_html(TEMPLATE, payload=_outbox(client)[0]["payload"])
+    assert "?item=a" in body and "Request a return: Kettle &lt;2L&gt;" in body
+    assert "?item=b" in body and "Request a return: Iron" in body
+    assert "?item=g" not in body and "Free mug" not in body
 
 
 def test_pickup_order_says_collected() -> None:

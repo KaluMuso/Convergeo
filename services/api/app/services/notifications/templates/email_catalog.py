@@ -104,10 +104,11 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p>Your order <strong>{order_id}</strong> was {delivered_word}.</p>"
         "<p>If an item is faulty or not what you ordered, request a return "
         "<strong>{report_by}</strong>.</p>"
-        '<p><a href="{return_url}">Request a return</a></p>'
+        "{return_links}"
         "<p>Sign in first. You need to add at least one photo.</p>"
         "<p>If you did not get this order, "
-        '<a href="{report_url}">report a problem</a> straight away.</p>'
+        '<a href="{report_url}">report a problem</a> straight away and choose '
+        "<strong>Order not delivered</strong>.</p>"
         "<p>If everything is fine, you do not need to do anything.</p>",
     ),
     "order_refund_required": (

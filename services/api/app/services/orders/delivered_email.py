@@ -24,8 +24,8 @@ logger = logging.getLogger(__name__)
 ORDER_DELIVERED_EMAIL_ENV = "ORDER_DELIVERED_EMAIL_ENABLED"
 ORDER_DELIVERED_EVENT = "order_delivered"
 DELIVERED_REPORT_TEMPLATE = "order_delivered_report"
-# Faulty or wrong items go to the return page: it is the form that opens a return (and holds
-# the money). The "Report a problem" form is only for an order that never arrived.
+# Faulty or wrong items go to the return page: it is the form that opens a return. The
+# "Report a problem" form is only for an order that never arrived.
 # Heading of that form on the customer order page.
 REPORT_FORM_ANCHOR = "report-problem-heading"
 
@@ -77,11 +77,19 @@ def _delivered_at(client: Any, order_id: str) -> datetime | None:
     return min(times) if times else None
 
 
-def _has_goods(client: Any, order_id: str) -> bool:
+def _goods(client: Any, order_id: str) -> list[dict[str, Any]]:
+    """Product lines a buyer can return: a free gift goes back with the item it came with."""
     items = _rows(
-        client.table("order_items").select("item_kind").eq("order_id", order_id).execute()
+        client.table("order_items")
+        .select("id, item_kind, title_snapshot, is_offer_gift")
+        .eq("order_id", order_id)
+        .execute()
     )
-    return any(item.get("item_kind") == "product" for item in items)
+    return [
+        item
+        for item in items
+        if item.get("item_kind") == "product" and item.get("is_offer_gift") is not True
+    ]
 
 
 def enqueue_delivered_email(client: Any, order_id: str) -> dict[str, Any] | None:
@@ -90,7 +98,10 @@ def enqueue_delivered_email(client: Any, order_id: str) -> dict[str, Any] | None
     Raises when the facts cannot be read (the caller logs): an email without a true
     deadline is never queued.
     """
-    if not order_delivered_email_enabled() or not _has_goods(client, order_id):
+    if not order_delivered_email_enabled():
+        return None
+    goods = _goods(client, order_id)
+    if not goods:
         return None
     orders = _rows(
         client.table("orders")
@@ -119,7 +130,14 @@ def enqueue_delivered_email(client: Any, order_id: str) -> dict[str, Any] | None
             "recipient_id": str(customer_id),
             "fulfilment": str(orders[0].get("fulfilment") or ""),
             "report_deadline": deadline.astimezone(UTC).isoformat(),
-            "return_url": f"{order_url}/return",
+            # One link per item: the return page files against the item named in the link.
+            "return_items": [
+                {
+                    "title": " ".join(str(item.get("title_snapshot") or "").split())[:80],
+                    "url": f"{order_url}/return?item={item['id']}",
+                }
+                for item in goods
+            ],
             "report_url": f"{order_url}#{REPORT_FORM_ANCHOR}",
         },
     )
