@@ -10793,6 +10793,48 @@ export type Database = {
           },
         ]
       }
+      vendor_supplier_invoices: {
+        Row: {
+          brand_note: string | null
+          created_at: string
+          id: string
+          status: string
+          storage_path: string
+          vendor_id: string
+        }
+        Insert: {
+          brand_note?: string | null
+          created_at?: string
+          id?: string
+          status?: string
+          storage_path: string
+          vendor_id: string
+        }
+        Update: {
+          brand_note?: string | null
+          created_at?: string
+          id?: string
+          status?: string
+          storage_path?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_supplier_invoices_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "vendor_supplier_invoices_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vendors: {
         Row: {
           archetype: string | null
