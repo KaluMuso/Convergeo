@@ -59,6 +59,7 @@ export function MobileFilterDrawer({
           showElectronicsFacets={showElectronicsFacets}
           className="border-0 p-0 shadow-none"
           onApplied={() => setOpen(false)}
+          idPrefix="plp-facets-drawer"
         />
       </Modal>
     </div>
