@@ -74,6 +74,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
     status: "active" | "rejected",
     rejectReasonText?: string,
   ) => {
+    if (selected?.id !== item.id) setApproveWithoutPhoto(false);
     setSelected(item);
     const effectiveReason = rejectReasonText ?? reason;
     if (status === "rejected" && effectiveReason.trim().length < 3) {
@@ -361,7 +362,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
                   </button>
                   <button
                     type="button"
-                    className="inline-flex min-h-11 items-center rounded-md bg-success px-4 text-sm font-medium text-white"
+                    className="inline-flex min-h-11 items-center rounded-md bg-success px-4 text-sm font-medium text-white disabled:opacity-60"
                     onClick={() => void submit("active")}
                     disabled={
                       submitting || (selected.image_urls.length === 0 && !approveWithoutPhoto)
