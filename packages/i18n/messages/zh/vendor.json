@@ -3329,7 +3329,7 @@
       "phone": "店铺电话",
       "phoneHelp": "买家可以看到此号码，请勿填写私人号码。",
       "whatsapp": "WhatsApp 号码（可选）",
-      "whatsappHelp": "买家可通过此号码给您发消息。",
+      "whatsappHelp": "买家可以看到此号码并给您发消息。",
       "email": "电子邮箱（可选）",
       "payout": "收款",
       "payoutNumber": "移动支付收款号码",

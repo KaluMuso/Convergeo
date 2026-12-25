@@ -3560,7 +3560,7 @@
       "phone": "Téléphone de la boutique",
       "phoneHelp": "Les acheteurs peuvent voir ce numéro. N'utilisez pas un numéro privé.",
       "whatsapp": "Numéro WhatsApp (facultatif)",
-      "whatsappHelp": "Les acheteurs peuvent vous écrire à ce numéro.",
+      "whatsappHelp": "Les acheteurs peuvent voir ce numéro et vous y écrire.",
       "email": "E-mail (facultatif)",
       "payout": "Versements",
       "payoutNumber": "Numéro mobile money de versement",
