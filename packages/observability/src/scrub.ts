@@ -83,7 +83,7 @@ const SENSITIVE_KEYS = new Set(["vars", "query_string", "http.query", "http.frag
 const TOKEN_RE = new RegExp(
   [
     String.raw`bearer\s+[A-Za-z0-9._-]+`,
-    String.raw`\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b`,
+    String.raw`\beyJ[A-Za-z0-9_-]{1,1024}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b`,
     // Prefixed provider keys. The digit lookahead keeps snake_case identifiers readable;
     // it is bounded because this runs on caller-controlled text.
     String.raw`\bsb_secret_[A-Za-z0-9_-]{16,}`,
@@ -96,12 +96,12 @@ const TOKEN_RE = new RegExp(
 // Credentials inside any URL, then query strings and fragments (filters, signed-link and
 // sign-in tokens), national registration card numbers, and row values quoted by Postgres.
 const URL_CREDENTIALS_RE = /(\b[A-Za-z][A-Za-z0-9+.-]{0,20}:\/\/)[^\s/@:"']*:[^\s/@"']+@/g;
-const URL_QUERY_RE = /(\b(?:https?|wss?):\/\/[^\s?#"'<>]+)[?#][^\s"'<>]+/gi;
-const PATH_QUERY_RE = /(?<![^\s"'(=])(\/[^\s?#"'<>]*)\?[^\s"'<>]+/g;
+const URL_QUERY_RE = /(\b(?:https?|wss?):\/\/[^\s?#"'<>]{1,2048})[?#][^\s"'<>]+/gi;
+const PATH_QUERY_RE = /(?<![^\s"'(=])(\/[^\s?#"'<>]{0,512})\?[^\s"'<>]+/g;
 const NRC_RE = /(?<!\d)\d{6}(?:\/|%2[Ff])\d{2}(?:\/|%2[Ff])\d(?!\d)/g;
-const PG_ROW_RE = /(Failing row contains )\((?:.{0,8192}?\)(?=\.(?:\s|$|["'\\]))|.*)/gs;
+const PG_ROW_RE = /(Failing row contains )\((?:.{0,8192}?\)(?=\.(?:\n|$|["'\\]))|.*)/gs;
 const PG_KEY_RE =
-  /([Kk]ey \([^\n]{1,200}?\)=)\((?:.{0,4096}?\)(?= (?:already exists|is not present|is still referenced|is duplicated|conflicts with)|\.(?:\s|$|["'\\]))|[^\n]*)/gs;
+  /([Kk]ey \([^\n]{1,200}?\)=)\((?:.{0,4096}?\)(?= (?:already exists|is not present|is still referenced|is duplicated|conflicts with)|\.(?:\n|$|["'\\]))|[^\n]*)/gs;
 const EMAIL_RE = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // Separator between phone digits: optional ")" then space / NBSP / dot / dash / slash / "+" /
 // "%20". Keep in lockstep with services/api/app/core/sentry.py; both suites assert the shared

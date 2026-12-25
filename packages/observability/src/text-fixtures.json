@@ -63,6 +63,14 @@
     {
       "text": "Key (a)=(Jane) conflicts with existing key (a)=(Mary).",
       "expect": "Key (a)=([redacted]) conflicts with existing key (a)=([redacted])."
+    },
+    {
+      "text": "Failing row contains (1, Case (black). Contact Jane, 5 Road).",
+      "expect": "Failing row contains ([redacted])."
+    },
+    {
+      "text": "Key (name)=(Shop (Lsk). Jane) already exists.",
+      "expect": "Key (name)=([redacted]) already exists."
     }
   ],
   "untouched": [

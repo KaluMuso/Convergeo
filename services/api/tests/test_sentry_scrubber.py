@@ -205,20 +205,25 @@ def test_deeply_nested_event_is_dropped_not_leaked() -> None:
     assert before_send(deep) is None
 
 
-def test_long_inputs_scrub_quickly() -> None:
+@pytest.mark.parametrize(
+    "unit",
+    ("sk-", "re_", "sb_secret_", "https://", "x://a:", "/a", " /", "=/", "(/", "a@", "-eyJ")
+    + ("Key (a)=(", "Failing row contains (", "0 ", "+260 1", "(", "0977-"),
+)
+def test_long_inputs_scrub_quickly(unit: str) -> None:
+    text = unit * (sentry_module.MAX_TEXT_LEN // len(unit) + 1)
+    # Quadratic patterns took 0.2 s or more here; the fastest of three hides machine noise.
+    best = min(_seconds_to_scrub(text) for _ in range(3))
+    assert best < 0.15
+
+
+def _seconds_to_scrub(text: str) -> float:
     start = time.perf_counter()
-    prefixes = ("sk-", "re_", "sb_secret_", "https://", "x://a:", "/a", " /", "Key (a)=(")
-    for text in (
-        *(prefix * 10_000 for prefix in prefixes),
-        "Failing row contains (" * 1_000,
-        "0 " * 100_000,
-        "+260" + "1 " * 50_000,
-        "(" * 100_000,
-        "0977" + "-" * 100_000,
-    ):
-        assert before_send({"message": text}) is not None
-    assert time.perf_counter() - start < 5
-    # The multi-line path has no overall length cap.
+    assert before_send({"message": text}) is not None
+    return time.perf_counter() - start
+
+
+def test_many_unfinished_database_lines_scrub_quickly() -> None:
     start = time.perf_counter()
     sentry_module.scrub_lines("Key (a)=(\n" * 2_000 + "Failing row contains (\n" * 2_000)
     assert time.perf_counter() - start < 5

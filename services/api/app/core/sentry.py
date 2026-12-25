@@ -103,7 +103,7 @@ _SENSITIVE_KEYS: frozenset[str] = frozenset({"vars", "query_string", "http.query
 # Value-level patterns applied to free-text strings.
 _TOKEN_RE = re.compile(
     r"(?i)bearer\s+[A-Za-z0-9._\-]+"  # `Bearer <jwt|opaque>`
-    r"|\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\b"  # bare JWT
+    r"|\beyJ[A-Za-z0-9_\-]{1,1024}\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\b"  # bare JWT
     # Prefixed provider keys. The digit lookahead keeps snake_case identifiers readable;
     # it is bounded because this runs on caller-controlled text.
     r"|\bsb_secret_[A-Za-z0-9_\-]{16,}"
@@ -118,10 +118,10 @@ _URL_CREDENTIALS_RE = re.compile(
 )
 # Query strings and fragments hold filters, signed-link tokens and sign-in tokens.
 _URL_QUERY_RE = re.compile(
-    r"(\b(?:https?|wss?)://[^\s?#\"'<>]+)[?#][^\s\"'<>]+", re.IGNORECASE | re.ASCII
+    r"(\b(?:https?|wss?)://[^\s?#\"'<>]{1,2048})[?#][^\s\"'<>]+", re.IGNORECASE | re.ASCII
 )
 # The same for a bare request target, as access logs print it: GET /path?query
-_PATH_QUERY_RE = re.compile(r"(?<![^\s\"'(=])(/[^\s?#\"'<>]*)\?[^\s\"'<>]+")
+_PATH_QUERY_RE = re.compile(r"(?<![^\s\"'(=])(/[^\s?#\"'<>]{0,512})\?[^\s\"'<>]+")
 # National registration card number, plain or URL-encoded slashes.
 _NRC_RE = re.compile(r"(?<!\d)\d{6}(?:/|%2[Ff])\d{2}(?:/|%2[Ff])\d(?!\d)")
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]{1,64}@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
@@ -143,12 +143,12 @@ _PHONE_RE = re.compile(
 # Postgres quotes row values in constraint errors. Values may hold newlines and brackets,
 # so match up to the sentence that follows; without one, mask to the end.
 _PG_ROW_RE = re.compile(
-    r"(Failing row contains )\((?:.{0,8192}?\)(?=\.(?:\s|$|[\"'\\]))|.*)", re.DOTALL
+    r"(Failing row contains )\((?:.{0,8192}?\)(?=\.(?:\n|$|[\"'\\]))|.*)", re.DOTALL
 )
 _PG_KEY_RE = re.compile(
     r"([Kk]ey \([^\n]{1,200}?\)=)\("
     r"(?:.{0,4096}?\)(?= (?:already exists|is not present|is still referenced"
-    r"|is duplicated|conflicts with)|\.(?:\s|$|[\"'\\]))|[^\n]*)",
+    r"|is duplicated|conflicts with)|\.(?:\n|$|[\"'\\]))|[^\n]*)",
     re.DOTALL,
 )
 
