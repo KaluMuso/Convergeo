@@ -1603,6 +1603,7 @@ export type Database = {
       }
       checkout_groups: {
         Row: {
+          cod_phone_hashes: string[] | null
           cod_phone_keys: string[] | null
           contact_phone: string | null
           coupon_code: string | null
@@ -1621,6 +1622,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          cod_phone_hashes?: string[] | null
           cod_phone_keys?: string[] | null
           contact_phone?: string | null
           coupon_code?: string | null
@@ -1639,6 +1641,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cod_phone_hashes?: string[] | null
           cod_phone_keys?: string[] | null
           contact_phone?: string | null
           coupon_code?: string | null
@@ -2037,7 +2040,7 @@ export type Database = {
           kind: string
           note: string
           order_id: string
-          phone_keys: string[]
+          phone_hashes: string[]
           reset_at: string | null
           reset_by: string | null
           reset_reason: string | null
@@ -2050,7 +2053,7 @@ export type Database = {
           kind: string
           note: string
           order_id: string
-          phone_keys?: string[]
+          phone_hashes?: string[]
           reset_at?: string | null
           reset_by?: string | null
           reset_reason?: string | null
@@ -2063,7 +2066,7 @@ export type Database = {
           kind?: string
           note?: string
           order_id?: string
-          phone_keys?: string[]
+          phone_hashes?: string[]
           reset_at?: string | null
           reset_by?: string | null
           reset_reason?: string | null
@@ -11672,6 +11675,10 @@ export type Database = {
         Returns: number
       }
       clip_vendor_in_pilot: { Args: { p_vendor_id: string }; Returns: boolean }
+      cod_phone_hash: {
+        Args: { p_key: string }
+        Returns: string
+      }
       cod_phone_key: {
         Args: { p_phone: string }
         Returns: string

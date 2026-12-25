@@ -381,10 +381,10 @@ strike_admin_router = APIRouter(prefix="/admin/cod-strikes", tags=["admin-cod"])
 def admin_reset_cod_strike(
     strike_id: str,
     body: CodStrikeResetRequest,
-    user: Annotated[CurrentUser, Depends(require_role("admin"))],
+    user: Annotated[CurrentUser, Depends(require_role("superadmin"))],
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> CodStrikeResetResponse:
-    """Clear one strike once; a written reason is mandatory."""
+    """Clear one strike once; superadmin only, and a written reason is mandatory."""
     reset_cod_strike(strike_id=strike_id, reason=body.reason, actor_id=user.id)
     recorder.mark_recorded()
     return CodStrikeResetResponse(strike_id=strike_id, reset=True)

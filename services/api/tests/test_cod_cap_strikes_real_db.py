@@ -362,8 +362,17 @@ def test_strike_lands_on_the_phone_saved_at_placement(
     order = _place(db, pg_service, account=ACCOUNT_A, total=10_000)
     _set_phone(db, ACCOUNT_A, "+260971555555")
     strike = _refuse(db, str(order.orders[0].order_id))
-    keys = db.run(f"SELECT phone_keys FROM public.cod_strikes WHERE id = '{strike}';").rows
-    assert keys == ["{+260971234567}"]
+    stored = db.run(
+        f"SELECT phone_hashes = ARRAY[public.cod_phone_hash('+260971234567')] "
+        f"FROM public.cod_strikes WHERE id = '{strike}';"
+    ).rows
+    assert stored == ["t"]
+    assert (
+        "+260"
+        not in db.run(
+            f"SELECT phone_hashes::text FROM public.cod_strikes WHERE id = '{strike}';"
+        ).rows[0]
+    )
 
 
 def test_cash_without_any_phone_is_refused_but_prepaid_is_not(
@@ -374,3 +383,31 @@ def test_cash_without_any_phone_is_refused_but_prepaid_is_not(
         _place(db, pg_service, account=ACCOUNT_A, total=10_000)
     assert excinfo.value.code == "checkout.cod_phone_required"
     assert len(_place(db, pg_service, account=ACCOUNT_A, total=10_000, method="momo").orders) == 1
+
+
+def test_closing_a_cash_order_clears_raw_phones_but_a_later_strike_still_blocks(
+    db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
+) -> None:
+    _set_phone(db, ACCOUNT_A, SHARED_PHONE)
+    _set_phone(db, ACCOUNT_B, SHARED_PHONE)
+    order_ids = []
+    for _ in range(2):
+        order = _place(db, pg_service, account=ACCOUNT_A, total=10_000)
+        order_ids.append(str(order.orders[0].order_id))
+        group = db.run(
+            f"SELECT checkout_group_id FROM public.orders WHERE id = '{order_ids[-1]}';"
+        ).rows[0]
+        # The door refusal closes the order (cancelled); raw phones leave the checkout.
+        assert db.run(
+            f"UPDATE public.orders SET status = 'cancelled' WHERE id = '{order_ids[-1]}';"
+        ).ok
+        left = db.run(
+            f"SELECT cod_phone_keys IS NULL, cod_phone_hashes IS NOT NULL "
+            f"FROM public.checkout_groups WHERE id = '{group}';"
+        ).rows
+        assert left == ["t|t"]
+        _refuse(db, order_ids[-1])  # admin confirms the refusal afterwards
+    for account in (ACCOUNT_A, ACCOUNT_B):
+        with pytest.raises(AppError) as excinfo:
+            _place(db, pg_service, account=account, total=10_000)
+        assert excinfo.value.code == "checkout.cod_disabled_strikes"

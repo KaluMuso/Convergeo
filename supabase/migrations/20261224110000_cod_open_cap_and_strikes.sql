@@ -21,7 +21,11 @@
 -- Courier-fault is not a strike kind: record_cod_strike() rejects anything but refusal / no_show.
 -- Additive. Reversible (roll the API back first; it calls these functions):
 --   delete from public.platform_config where key = 'cod_open_cap_ngwee';
---   alter table public.checkout_groups drop column if exists cod_phone_keys;
+--   drop trigger if exists orders_clear_cod_phone_keys on public.orders;
+--   drop function if exists public.clear_cod_phone_keys_on_close();
+--   drop function if exists public.cod_phone_hash(text);
+--   delete from public.platform_config where key = 'cod_phone_hash_salt';
+--   alter table public.checkout_groups drop column if exists cod_phone_keys, drop column if exists cod_phone_hashes;
 --   drop function if exists public.assert_cod_cash_allowed(uuid, uuid);
 --   drop function if exists public.reset_cod_strike(uuid, uuid, text);
 --   drop function if exists public.record_cod_strike(uuid, text, text, uuid);
@@ -30,6 +34,27 @@
 --   drop function if exists public.cod_phone_key(text);
 
 alter table public.checkout_groups add column if not exists cod_phone_keys text[];
+alter table public.checkout_groups add column if not exists cod_phone_hashes text[];
+
+comment on column public.checkout_groups.cod_phone_keys is
+  'Phone numbers used by the open-cash cap. Cleared when the cash orders of the checkout close (erasure policy, King 25 Dec: option A).';
+comment on column public.checkout_groups.cod_phone_hashes is
+  'Salted one-way codes of the same numbers; kept so a later strike can still match the phone. Not a phone number.';
+
+-- One-way code of a phone key (salted SHA-256). The salt is a platform_config row seeded below.
+create or replace function public.cod_phone_hash(p_key text)
+returns text
+language sql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+  select encode(
+    sha256(convert_to(
+      coalesce((select value #>> '{}' from public.platform_config where key = 'cod_phone_hash_salt'), '')
+      || ':' || p_key, 'UTF8')),
+    'hex');
+$$;
 
 create or replace function public.cod_phone_key(p_phone text)
 returns text
@@ -50,7 +75,7 @@ create table if not exists public.cod_strikes (
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null unique references public.orders (id) on delete restrict,
   customer_id uuid not null references auth.users (id) on delete restrict,
-  phone_keys text[] not null default '{}',
+  phone_hashes text[] not null default '{}',
   kind text not null check (kind in ('refusal', 'no_show')),
   note text not null check (length(btrim(note)) > 0),
   created_by uuid not null,
@@ -66,8 +91,8 @@ create table if not exists public.cod_strikes (
 
 create index if not exists cod_strikes_customer_active_idx
   on public.cod_strikes (customer_id) where reset_at is null;
-create index if not exists cod_strikes_phone_keys_idx
-  on public.cod_strikes using gin (phone_keys) where reset_at is null;
+create index if not exists cod_strikes_phone_hashes_idx
+  on public.cod_strikes using gin (phone_hashes) where reset_at is null;
 
 alter table public.cod_strikes enable row level security;
 alter table public.cod_strikes force row level security;
@@ -112,6 +137,7 @@ declare
   v_order record;
   v_id uuid;
   v_keys text[];
+  v_hashes text[];
 begin
   if p_kind not in ('refusal', 'no_show') then
     raise exception 'FIXA_COD_STRIKE_KIND: only refusal or no_show count as a strike';
@@ -135,17 +161,18 @@ begin
     return v_id; -- replay: one strike per order
   end if;
   select coalesce(
-           (select g.cod_phone_keys from public.checkout_groups g
+           (select g.cod_phone_hashes from public.checkout_groups g
              where g.id = v_order.checkout_group_id),
-           public.cod_strike_keys(v_order.customer_id, v_order.checkout_group_id))
-    into v_keys;
-  insert into public.cod_strikes (order_id, customer_id, phone_keys, kind, note, created_by)
-  values (p_order_id, v_order.customer_id, v_keys, p_kind, btrim(p_note), p_actor)
+           array(select public.cod_phone_hash(k) from unnest(
+             public.cod_strike_keys(v_order.customer_id, v_order.checkout_group_id)) k))
+    into v_hashes;
+  insert into public.cod_strikes (order_id, customer_id, phone_hashes, kind, note, created_by)
+  values (p_order_id, v_order.customer_id, v_hashes, p_kind, btrim(p_note), p_actor)
   returning id into v_id;
   insert into public.audit_log (actor, action, entity_type, entity_id, before, after, reason)
   values (p_actor, 'admin.cod.strike_recorded', 'cod_strike', v_id, null,
           jsonb_build_object('order_id', p_order_id, 'customer_id', v_order.customer_id,
-                             'kind', p_kind, 'phone_keys', to_jsonb(v_keys)),
+                             'kind', p_kind, 'phone_codes', coalesce(array_length(v_hashes, 1), 0)),
           btrim(p_note));
   return v_id;
 end;
@@ -198,6 +225,7 @@ set search_path = pg_catalog, public
 as $$
 declare
   v_keys text[];
+  v_hashes text[];
   v_key text;
   v_cap bigint := 50000;
   v_raw jsonb;
@@ -210,7 +238,9 @@ begin
   if coalesce(array_length(v_keys, 1), 0) = 0 then
     raise exception 'FIXA_COD_PHONE_REQUIRED';
   end if;
-  update public.checkout_groups set cod_phone_keys = v_keys where id = p_group;
+  v_hashes := array(select public.cod_phone_hash(k) from unnest(v_keys) k);
+  update public.checkout_groups
+     set cod_phone_keys = v_keys, cod_phone_hashes = v_hashes where id = p_group;
   for v_key in select unnest(v_keys) order by 1 loop
     perform pg_advisory_xact_lock(hashtext('cod_phone:' || v_key));
   end loop;
@@ -218,7 +248,7 @@ begin
   select count(*) into v_strikes
     from public.cod_strikes s
    where s.reset_at is null
-     and (s.customer_id = p_customer or s.phone_keys && v_keys);
+     and (s.customer_id = p_customer or s.phone_hashes && v_hashes);
   if v_strikes >= 2 then
     raise exception 'FIXA_COD_STRIKES_BLOCKED';
   end if;
@@ -254,6 +284,35 @@ begin
 end;
 $$;
 
+-- When the last open cash order of a checkout closes, drop the raw phone numbers from it.
+create or replace function public.clear_cod_phone_keys_on_close()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  if new.cod and new.status in ('delivered', 'completed', 'cancelled')
+     and old.status is distinct from new.status
+     and not exists (
+       select 1 from public.orders o
+        where o.checkout_group_id = new.checkout_group_id and o.cod
+          and o.status not in ('delivered', 'completed', 'cancelled')) then
+    update public.checkout_groups set cod_phone_keys = null
+     where id = new.checkout_group_id and cod_phone_keys is not null;
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists orders_clear_cod_phone_keys on public.orders;
+create trigger orders_clear_cod_phone_keys
+  after update of status on public.orders
+  for each row execute function public.clear_cod_phone_keys_on_close();
+
+revoke all on function public.clear_cod_phone_keys_on_close() from public, anon, authenticated;
+revoke all on function public.cod_phone_hash(text) from public, anon, authenticated;
+grant execute on function public.cod_phone_hash(text) to service_role;
 revoke all on function public.cod_phone_key(text) from public;
 revoke all on function public.cod_strike_keys(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.record_cod_strike(uuid, text, text, uuid) from public, anon, authenticated;
@@ -268,4 +327,9 @@ grant execute on function public.assert_cod_cash_allowed(uuid, uuid) to service_
 insert into public.platform_config (key, value, description) values
   ('cod_open_cap_ngwee', '50000'::jsonb,
    'Most a buyer (account or phone) may have in open undelivered cash orders in total, delivery included. 50000 = K500.')
+on conflict (key) do nothing;
+
+insert into public.platform_config (key, value, description)
+values ('cod_phone_hash_salt', to_jsonb(gen_random_uuid()::text),
+        'Salt for the one-way phone codes kept on cash strikes. Do not change: it would unlink existing strikes.')
 on conflict (key) do nothing;
