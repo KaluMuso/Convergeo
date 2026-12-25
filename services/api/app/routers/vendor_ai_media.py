@@ -10,6 +10,7 @@ import os
 from typing import Annotated
 
 from app.core.auth import CurrentUser, require_role
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.routers.vendor_ai_assist import VariantGroupOut
 from app.routers.vendor_listings import _load_vendor_for_owner
@@ -20,7 +21,11 @@ from app.settings import get_settings
 from fastapi import APIRouter, Depends, Path
 from pydantic import Field, model_validator
 
-router = APIRouter(prefix="/vendor/ai-media", tags=["vendor-ai-media"])
+router = APIRouter(
+    prefix="/vendor/ai-media",
+    tags=["vendor-ai-media"],
+    dependencies=[Depends(enforce_registered_policy)],
+)
 
 _UUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 

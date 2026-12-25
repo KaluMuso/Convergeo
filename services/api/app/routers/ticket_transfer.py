@@ -28,6 +28,7 @@ from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limi
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
+from app.services.identity import AuthLookupError, lookup_confirmed_phone_strict
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.state import sql_uuid
@@ -279,18 +280,19 @@ def _load_transfer(service_client: _ServiceRoleClient, transfer_id: str) -> dict
 
 
 def _load_verified_phone(service_client: _ServiceRoleClient, user_id: str) -> str | None:
-    response = (
-        service_client.client.table("profiles")
-        .select("phone")
-        .eq("id", user_id)
-        .maybe_single()
-        .execute()
-    )
-    row = _single_row(response)
-    if row is None:
-        return None
-    phone = row.get("phone")
-    if not isinstance(phone, str) or not phone.strip():
+    """The caller's SMS-confirmed phone from the shared lookup, normalised.
+
+    ``None`` means no confirmed phone. An Auth outage is a retryable 503, not "no phone".
+    """
+    try:
+        phone = lookup_confirmed_phone_strict(service_client, user_id=user_id)
+    except AuthLookupError as exc:
+        raise AppError(
+            code="auth_lookup_unavailable",
+            message="Could not check your phone number right now. Please try again.",
+            http_status=503,
+        ) from exc
+    if phone is None:
         return None
     return _normalize_phone(phone)
 

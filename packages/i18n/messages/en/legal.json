@@ -46,7 +46,7 @@
         "codNote": "Cash on delivery for orders up to K500, including delivery."
       },
       "tax": {
-        "heading": "Tax posture",
+        "heading": "Tax",
         "body": "Convergeo is registered for Turnover Tax with ZRA. Receipts are numbered in sequence from day one, ready for ZRA. We do not charge VAT at launch; receipts are built so we can switch on ZRA Smart Invoice reporting when VAT registration applies."
       },
       "prohibited": {
@@ -76,12 +76,12 @@
         "body": "Convergeo respects your privacy. This policy explains what data we collect, why we collect it, how long we keep it, and your rights under the Zambia Data Protection Act (DPA)."
       },
       "controller": {
-        "heading": "Data controller",
+        "heading": "Who looks after your data",
         "body": "Convergeo operates vergeo5.com and is the data controller for personal data processed through the customer app, subject to applicable Zambian law. Company: Convergeo Online Services (registered business name, PACRA registration no. 320180016220). Address: Plot 404A/100, Ibex Hill, Kabulonga, Lusaka, Zambia. Phone: +260761359005."
       },
       "dataCollected": {
         "heading": "Data we collect",
-        "body": "We collect account details (phone, email, name), order and payment references, delivery addresses (landmark + GPS where provided), device and usage data, communications (email and in-app messages), and KYC documents for vendors. Payment card data is handled by Lenco's hosted widget — we do not store full card numbers."
+        "body": "We collect account details (phone, email, name), order and payment references, delivery addresses (landmark + GPS where provided), device and usage data, communications (email and in-app messages), and ID documents for vendors. Payment card data is handled by Lenco's hosted widget — we do not store full card numbers."
       },
       "legalBasis": {
         "heading": "Legal basis & consent",
@@ -93,7 +93,7 @@
       },
       "sharing": {
         "heading": "Sharing",
-        "body": "We share data with vendors (fulfilment), payment partners (Lenco), messaging providers (Resend, for email), and infrastructure providers that host and secure the platform (Hetzner for our servers, Supabase for our database, Vercel for the web apps, Cloudflare for DNS and security), and with authorities when legally required. All processors are bound by contract."
+        "body": "We share data with vendors (fulfilment), payment partners (Lenco), messaging providers (Resend, for email), and infrastructure providers that host and secure the platform (Hetzner for our servers, Supabase for our database, Vercel for the web apps, Cloudflare for DNS and security), analytics and error-monitoring providers (Google Analytics, only with your consent, and Sentry), and an AI provider (OpenRouter) that receives the words you search for and your Ask Vergeo questions so we can return results and answers, and with authorities when legally required."
       },
       "retention": {
         "heading": "Retention",
@@ -101,7 +101,7 @@
       },
       "security": {
         "heading": "Security",
-        "body": "We use encryption in transit, access rules that limit each person to their own data, secrets kept on the server, and access controls. Sensitive documents (KYC, receipts) are stored privately, with strict access rules."
+        "body": "We use encryption in transit, access rules that limit each person to their own data, secrets kept on the server, and access controls. Sensitive documents (ID documents, receipts) are stored privately, with strict access rules."
       },
       "dataRights": {
         "heading": "Your data rights",
@@ -109,7 +109,7 @@
       },
       "cookies": {
         "heading": "Cookies & analytics",
-        "body": "We use essential cookies for sessions and security. Analytics (e.g. GA4) may be used with consent where required. You can manage preferences in your browser."
+        "body": "Essential cookies keep you signed in, keep the site secure, and remember your guest cart and your analytics choice. Beyond that we use three kinds of tracking. (1) Our own usage tracking is on by default. It stores a random visitor ID in your browser storage (not a cookie) and records events such as the products you view, the words you search for, and your cart and checkout steps in our own database, hosted by Supabase. The ID is not your name or phone number. If you are signed in, your cart and checkout records are linked to your account. About 30 days after each record, a daily clean-up removes your account link and visitor ID from it and keeps the rest (the clean-up runs once a day, so this can take a little longer). Checkout records keep a checkout reference that can still be matched to your order. Separate product-view counts, which include products shown on your screen, and a second copy of usage events such as product views and searches also carry the visitor ID. The 30-day clean-up does not cover them. The “Share usage analytics” setting does not switch this tracking off. If you use Ask Vergeo, we save your questions and the answers, linked to your account if you are signed in, or saved with your IP address if you are not. The 30-day clean-up does not cover this saved copy. (2) Google Analytics (GA4) loads only after you give consent through the “Share usage analytics” setting in Account > Data & privacy, and sets its own cookies. (3) Sentry receives a basic visit signal when pages open, and error reports when something breaks; before sending error reports, we remove phone numbers, email addresses and sign-in details. Recently viewed items are also saved to your account when you are signed in. Your browser keeps recent searches and similar items on your own device; clearing your browser storage removes only what is stored there."
       },
       "children": {
         "heading": "Children",
@@ -139,7 +139,7 @@
       },
       "lane1Steps": {
         "heading": "Faulty or wrong items — how to report",
-        "body": "1. Open your order in Account → Orders. 2. Select Report a problem within 48 hours of delivery. 3. Upload clear photos showing the issue. 4. Keep the item in received condition until instructed. 5. Admin reviews and releases escrow refund or arranges return."
+        "body": "1. Open your order in Account → Orders. 2. Select Request a return within 48 hours of delivery. 3. Upload clear photos showing the issue. 4. Keep the item in received condition until instructed. 5. The shop answers first. If it agrees, we send your refund. If it disagrees, our team reviews and decides. We arrange collection where needed."
       },
       "lane2": {
         "heading": "Change of mind (seller opt-in)",
@@ -196,7 +196,7 @@
         "body": "You may not list: second-hand clothing (salaula), used phones, fresh produce, alcohol, pharmaceuticals, live animals, or heavy building materials (cement, sand, heavy aggregates). Launch categories are limited to approved departments."
       },
       "kyc": {
-        "heading": "KYC & compliance",
+        "heading": "ID checks & compliance",
         "body": "Vendors must complete identity verification before payouts. We may request TPIN and business documents for tax records. ZRA-ready receipts are generated for qualifying transactions."
       },
       "termination": {
@@ -229,7 +229,7 @@
       "suppliesWholesaleRate": "3%",
       "groceriesStaples": "Groceries & staples",
       "groceriesStaplesRate": "5%",
-      "defaultCategory": "Default (unmapped categories)",
+      "defaultCategory": "All other products",
       "defaultRate": "8%",
       "freeEvents": "Free events",
       "freeEventsRate": "0%",

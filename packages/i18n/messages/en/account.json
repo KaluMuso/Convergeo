@@ -169,11 +169,11 @@
     "retentionNote": "Orders, payments, and tax records are retained in anonymised form for at least seven years as required by Zambian law. Ledger entries are never deleted.",
     "analytics": {
       "title": "Analytics",
-      "description": "Help us improve Convergeo by letting us see how you use it, such as which pages you visit.",
+      "description": "Help us improve Convergeo by letting us see how you use it, such as which products you view.",
       "toggleLabel": "Share usage analytics",
-      "on": "On: we can see which pages you visit and, after you sign in, link them to your account. Links are deleted after 30 days.",
-      "off": "Off: we keep only anonymous counts, such as how many people viewed a page. No journeys are recorded and nothing is linked to you.",
-      "gpc": "Your browser is sending Global Privacy Control, so analytics stays off. We respect that browser setting."
+      "on": "On: Google Analytics runs only if you turned this on yourself. If you never changed it, turn it off and on again to allow it. We still keep our own basic usage records, such as product views, searches, and cart and checkout steps. If you are signed in, cart and checkout records are linked to your account until we remove the link after about 30 days. Recently viewed items and saved Ask Vergeo questions are kept separately and are not covered by this.",
+      "off": "Off: Google Analytics will not load. If it was already running, reload the page to stop it. We still keep our own basic usage records, such as product views, searches, and cart and checkout steps. If you are signed in, cart and checkout records are linked to your account until we remove the link after about 30 days. Recently viewed items and saved Ask Vergeo questions are kept separately and are not covered by this.",
+      "gpc": "Your browser is sending Global Privacy Control, so this setting is locked. Google Analytics stays off unless you allowed it earlier in this browser."
     },
     "export": {
       "title": "Export my data",

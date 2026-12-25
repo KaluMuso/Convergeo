@@ -106,6 +106,11 @@ export function DeliveryCard({ locale, order, board }: Props) {
         <div className="space-y-1">
           <dt className="text-xs text-muted">{t("customer")}</dt>
           <dd className="text-sm text-text">{order.customer_display_name ?? "—"}</dd>
+          {phone && order.customer_phone_unverified ? (
+            <dd className="text-xs text-warning" data-testid="phone-unverified">
+              {t("phoneFromCheckout")}
+            </dd>
+          ) : null}
           {phone && phoneMasked ? (
             <dd className="font-mono text-sm text-text" data-testid="phone-masked">
               {phone}

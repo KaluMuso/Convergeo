@@ -320,12 +320,9 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
     ? buildTopCategorySuggestions(visibleCategories, locale)
     : [];
 
-  const suggestionTerms = [
-    t("suggestionTerms.phones"),
-    t("suggestionTerms.chitenge"),
-    t("suggestionTerms.kitchenware"),
-    t("suggestionTerms.lusakaVendors"),
-  ];
+  // Only suggest what a buyer can open: the categories below already hide empty ones. Fixed search
+  // words (phones, chitenge, kitchenware) found nothing on a small catalogue, so none are offered.
+  const suggestionTerms: string[] = [];
 
   const browseDiscoveryChips = [
     {
