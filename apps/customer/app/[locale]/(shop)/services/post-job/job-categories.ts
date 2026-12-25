@@ -43,8 +43,8 @@ export async function fetchJobCategories(): Promise<readonly JobCategory[]> {
       signal: AbortSignal.timeout(2_000),
     });
     if (!response.ok) return FALLBACK_JOB_CATEGORIES;
-    const body: unknown = await response.json();
-    const rows = Array.isArray(body) ? body.filter(isJobCategory) : [];
+    const published: unknown = await response.json();
+    const rows = Array.isArray(published) ? published.filter(isJobCategory) : [];
     const tops = new Set(rows.filter((row) => !row.parent_slug).map((row) => row.slug));
     return rows.length > 0
       ? rows.map(({ slug, name, parent_slug }) => ({
