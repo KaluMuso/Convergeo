@@ -52,8 +52,11 @@ def test_retry_relaxed_skips_a_failing_variant() -> None:
             raise RuntimeError("rpc timeout")
         return ["c"]
 
+    def always_fails(_variant: str) -> list[str]:
+        raise RuntimeError("rpc down")
+
     assert retry_relaxed("gaming laptop", search) == ["c"]
-    assert retry_relaxed("gaming laptop", lambda _v: 1 / 0) == []
+    assert retry_relaxed("gaming laptop", always_fails) == []
 
 
 def test_filler_words_do_not_reorder_results() -> None:
