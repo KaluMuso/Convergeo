@@ -172,8 +172,12 @@ def handle_inbound_message(
     profile: dict[str, Any] | None,
     load_messages: LoadMessages,
     send: SendText = send_text_reply,
+    auto_reply: bool = True,
 ) -> str:
-    """Return: disabled | duplicate | stored | auto_replied."""
+    """Return: disabled | duplicate | stored | auto_replied.
+
+    ``auto_reply=False`` only keeps the message for a person.
+    """
     if not inbound_enabled(client):
         return "disabled"
     wa_id = item.get("id")
@@ -206,7 +210,7 @@ def handle_inbound_message(
     if not inserted:
         return "duplicate"
 
-    if intent != "order_status" or not isinstance(profile_id, str):
+    if not auto_reply or intent != "order_status" or not isinstance(profile_id, str):
         return "stored"
     if not _sender_owns_confirmed_phone(client, profile_id, sender):
         return "stored"
