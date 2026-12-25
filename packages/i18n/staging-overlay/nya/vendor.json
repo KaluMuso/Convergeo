@@ -1725,7 +1725,6 @@
   "pitch.valueProps.events.description": "⚠ Gulitsani matikiti ndi kodi ya QR yolowera. Zochitika zaulere zili ndi komishoni ya 0%.",
   "pitch.valueProps.products.description": "⚠ Ikani m'katalogi yathu yayikulu — ogula amayerekeza mitengo kwa ogulitsa onse.",
   "pitch.valueProps.services.description": "⚠ Perekani ntchito za kukongola, kuphika, kukonza, kusindikiza ndi zina ndi zopempha mtengo.",
-  "pitch.valueProps.supplies.description": "⚠ Mitengo yochuluka yamabizinesi otsimikizidwa (T2+).",
   "plans.atLimit": "⚠ Mwagwiritsa ntchito zinthu zonse pa plan yanu.",
   "plans.billingUnavailable": "⚠ Kulipira ma-plan sikunayambebe pano. Gulu lathu lidzakuthandizani kukweza.",
   "plans.free": "⚠ Zaulere",

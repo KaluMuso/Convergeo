@@ -81,7 +81,7 @@
       },
       "supplies": {
         "title": "供货",
-        "description": "为已认证企业（二级及以上）提供批发分级定价。"
+        "description": "为已认证企业提供批发分级定价。"
       },
       "directory": {
         "title": "商户目录",

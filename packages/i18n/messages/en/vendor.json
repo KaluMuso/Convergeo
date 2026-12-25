@@ -82,7 +82,7 @@
       },
       "supplies": {
         "title": "Supplies",
-        "description": "Wholesale price tiers for verified businesses (Tier 2 and above)."
+        "description": "Wholesale price tiers for verified businesses."
       },
       "directory": {
         "title": "Directory",
