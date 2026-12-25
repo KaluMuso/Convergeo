@@ -3,7 +3,12 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ENQUIRY_MESSAGE_PAGE, EnquiryInbox, type EnquiryInboxApi } from "./enquiry-inbox";
+import {
+  ENQUIRY_MESSAGE_PAGE,
+  ENQUIRY_THREAD_PAGE,
+  EnquiryInbox,
+  type EnquiryInboxApi,
+} from "./enquiry-inbox";
 
 afterEach(cleanup);
 
@@ -28,6 +33,10 @@ const labels = {
   closing: "closing",
   closeFailed: "not closed",
   closedNote: "no more messages",
+  sent: "sent",
+  sendRejected: "not allowed",
+  tooFast: "too fast",
+  older: "older",
 };
 
 function fakeApi(overrides: Partial<EnquiryInboxApi> = {}) {
@@ -110,5 +119,43 @@ describe("EnquiryInbox", () => {
     await openThread();
     expect(await screen.findByText("newest")).toBeTruthy();
     expect(listMessages).toHaveBeenLastCalledWith("t1", ENQUIRY_MESSAGE_PAGE);
+  });
+
+  it("keeps a draft while the conversation is collapsed", async () => {
+    show(fakeApi());
+    await openThread();
+    await userEvent.type(screen.getByLabelText("your reply"), "half written");
+    const row = screen.getByRole("button", { name: /Sandals/ });
+    await userEvent.click(row);
+    await userEvent.click(row);
+    expect((screen.getByLabelText("your reply") as HTMLTextAreaElement).value).toBe("half written");
+  });
+
+  it("says why a message was refused", async () => {
+    const api = fakeApi({
+      reply: vi.fn(async () => {
+        throw Object.assign(new Error("x"), { code: "enquiry.prohibited_content" });
+      }),
+    });
+    show(api);
+    await openThread();
+    await userEvent.type(screen.getByLabelText("your reply"), "Yes");
+    await userEvent.click(screen.getByRole("button", { name: "send" }));
+    expect(await screen.findByText("not allowed")).toBeTruthy();
+  });
+
+  it("loads older conversations on request", async () => {
+    const listThreads = vi.fn(async (offset: number) =>
+      Array.from({ length: offset === 0 ? ENQUIRY_THREAD_PAGE : 1 }, (_, i) => ({
+        id: `t${offset + i}`,
+        status: "open",
+        subject_title: `Item ${offset + i}`,
+        last_message_at: null,
+      })),
+    );
+    show(fakeApi({ listThreads }));
+    await userEvent.click(await screen.findByRole("button", { name: "older" }));
+    expect(await screen.findByText(`Item ${ENQUIRY_THREAD_PAGE}`)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "older" })).toBeNull();
   });
 });

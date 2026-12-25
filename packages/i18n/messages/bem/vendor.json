@@ -4021,6 +4021,10 @@
     "closeCancel": "⚠ Keep it open",
     "closing": "⚠ Closing…",
     "closeFailed": "⚠ We could not close this conversation. Try again.",
-    "closedNote": "⚠ This conversation is closed. No new messages can be sent."
+    "closedNote": "⚠ This conversation is closed. No new messages can be sent.",
+    "sent": "⚠ Message sent.",
+    "sendRejected": "⚠ This message has content we do not allow. Change it and try again.",
+    "tooFast": "⚠ You are sending too fast. Wait a few minutes and try again.",
+    "older": "⚠ Show older conversations"
   }
 }

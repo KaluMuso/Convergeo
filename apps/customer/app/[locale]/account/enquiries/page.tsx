@@ -33,11 +33,11 @@ export default async function AccountEnquiriesPage({ params }: PageProps) {
   }
 
   setRequestLocale(locale);
-  const { accountId, accessToken } = await getAccountListSession(locale);
+  const { accountId } = await getAccountListSession(locale);
 
   return (
     <AccountListBoundary accountId={accountId}>
-      <CustomerEnquiryInbox accessToken={accessToken} />
+      <CustomerEnquiryInbox />
     </AccountListBoundary>
   );
 }

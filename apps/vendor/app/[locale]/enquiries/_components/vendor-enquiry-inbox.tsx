@@ -25,8 +25,12 @@ export function VendorEnquiryInbox() {
   const api = useMemo<EnquiryInboxApi>(() => {
     const client = createApiClient({ baseUrl: getApiBaseUrl(), getToken: () => token ?? null });
     return {
-      listThreads: async () =>
-        (await client.request<{ items: EnquiryThread[] }>("/enquiries?role=vendor&limit=50")).items,
+      listThreads: async (offset) =>
+        (
+          await client.request<{ items: EnquiryThread[] }>(
+            `/enquiries?role=vendor&limit=50&offset=${offset}`,
+          )
+        ).items,
       listMessages: async (id, offset) =>
         (
           await client.request<{ items: EnquiryMessage[] }>(
@@ -66,6 +70,10 @@ export function VendorEnquiryInbox() {
     closing: t("closing"),
     closeFailed: t("closeFailed"),
     closedNote: t("closedNote"),
+    sent: t("sent"),
+    sendRejected: t("sendRejected"),
+    tooFast: t("tooFast"),
+    older: t("older"),
   };
 
   return (

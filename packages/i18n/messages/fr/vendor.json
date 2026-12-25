@@ -3927,6 +3927,10 @@
     "closeCancel": "Garder ouverte",
     "closing": "Fermeture…",
     "closeFailed": "Impossible de fermer cette conversation. Réessayez.",
-    "closedNote": "Cette conversation est fermée. Aucun nouveau message ne peut être envoyé."
+    "closedNote": "Cette conversation est fermée. Aucun nouveau message ne peut être envoyé.",
+    "sent": "Message envoyé.",
+    "sendRejected": "Ce message contient un contenu non autorisé. Modifiez-le et réessayez.",
+    "tooFast": "Vous envoyez trop vite. Attendez quelques minutes et réessayez.",
+    "older": "Voir les conversations plus anciennes"
   }
 }

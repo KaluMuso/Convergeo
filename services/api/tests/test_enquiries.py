@@ -600,3 +600,19 @@ class TestInboxList:
         owner = _make_client(user_id=VENDOR_OWNER, fake=fake)
         items = owner.get("/enquiries?role=vendor").json()["items"]
         assert items[0]["subject_title"] == "Leather sandals"
+
+    @pytest.mark.parametrize("change", [{"status": "paused"}, {"wholesale": True}])
+    def test_buyer_loses_the_title_of_a_subject_they_can_no_longer_see(
+        self, fake: FakeClient, change: dict[str, Any]
+    ) -> None:
+        listing_id = _open_enquiry(_make_client(user_id=CUSTOMER_A, fake=fake)).json()["thread"][
+            "subject_id"
+        ]
+        for row in fake.table("vendor_listings").rows:
+            if row["id"] == listing_id:
+                row.update({"title_override": "Leather sandals", **change})
+        buyer = _make_client(user_id=CUSTOMER_A, fake=fake)
+        assert buyer.get("/enquiries?role=customer").json()["items"][0]["subject_title"] is None
+        owner = _make_client(user_id=VENDOR_OWNER, fake=fake)
+        items = owner.get("/enquiries?role=vendor").json()["items"]
+        assert items[0]["subject_title"] == "Leather sandals"

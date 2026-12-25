@@ -716,7 +716,7 @@ async def list_enquiries(
         merged[str(row["id"])] = row
     ordered = sorted(merged.values(), key=_thread_sort_key, reverse=True)
     page = ordered[offset : offset + limit]
-    titles = subject_titles(service_client.client, page)
+    titles = subject_titles(service_client.client, page, user_id=current_user.id)
     return EnquiryThreadListResponse(
         items=[
             _thread_response({**row, "subject_title": titles.get(str(row["subject_id"]))})

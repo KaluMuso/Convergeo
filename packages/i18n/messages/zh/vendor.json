@@ -3645,6 +3645,10 @@
     "closeCancel": "保持打开",
     "closing": "正在关闭…",
     "closeFailed": "无法关闭此对话，请重试。",
-    "closedNote": "此对话已关闭，无法再发送消息。"
+    "closedNote": "此对话已关闭，无法再发送消息。",
+    "sent": "消息已发送。",
+    "sendRejected": "此消息包含不允许的内容，请修改后重试。",
+    "tooFast": "发送过于频繁，请几分钟后再试。",
+    "older": "查看更早的对话"
   }
 }
