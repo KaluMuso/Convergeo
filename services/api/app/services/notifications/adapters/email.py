@@ -1105,7 +1105,11 @@ class ResendEmailAdapter:
         return cls(api_key=api_key, sender_domain=sender_domain, reply_to=reply_to, client=client)
 
     async def send(self, message: OutboxMessage) -> SendResult:
-        to = str(message.payload.get("email") or message.payload.get("to") or "").strip()
+        to = str(message.payload.get("email") or "").strip()
+        if not to:
+            # A row first queued for WhatsApp can carry a phone number in ``to``.
+            other = str(message.payload.get("to") or "").strip()
+            to = other if "@" in other else ""
         if not to:
             return SendResult(
                 success=False,

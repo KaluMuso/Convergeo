@@ -566,6 +566,21 @@ def test_cancel_alone_does_not_opt_out(
     assert store.profiles[PROFILE_ID]["notif_prefs"] == SAVED
 
 
+def test_a_number_on_two_accounts_stops_both_and_starts_none(
+    webhook_client: TestClient, store: InMemoryStore
+) -> None:
+    store.seed_profile()
+    store.seed_profile(profile_id="second-account")
+
+    assert _post_opt(webhook_client, body="STOP") == 200
+    prefs = [row["notif_prefs"] for row in store.profiles.values()]
+    assert prefs == [{"whatsapp": False, "sms": False, "email": False}] * 2
+    assert len(store.outbox) == 1
+
+    assert _post_opt(webhook_client, body="START", message_id="wamid.start-both") == 200
+    assert [row["notif_prefs"]["whatsapp"] for row in store.profiles.values()] == [False, False]
+
+
 def test_a_tap_on_a_stop_button_opts_out(
     webhook_client: TestClient,
     store: InMemoryStore,

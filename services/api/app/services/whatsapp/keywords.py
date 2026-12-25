@@ -5,7 +5,8 @@ discontinue, or otherwise opt out of communications". So STOP is read generously
 when the whole message is about our messages: "cancel", "stop my order" and "don't send it
 yet" are about an order and never opt anyone out.
 
-Bemba and Nyanja words wait for a fluent speaker.
+A lone "cancel" may mean either; the message menus ask which (#1840). Bemba and Nyanja words
+wait for a fluent speaker.
 """
 
 from __future__ import annotations
@@ -14,28 +15,43 @@ import re
 import unicodedata
 from typing import Literal
 
-_ABOUT = r"(?: (?:any|all|these|those|this|the|your|more|marketing|whatsapp|convergeo))*"
+_ABOUT = r"(?: (?:any|all|more|these|those|this|the|your|marketing|whatsapp|convergeo|vergeo5))*"
 _MESSAGES = (
     r"(?: (?:messages?|msgs?|texts?|sms|whatsapps?|ads?|adverts?|offers?|promos?|promotions?"
-    r"|marketing|updates?|notifications?|spam))"
+    r"|marketing|updates?|notifications?|spam|anything))"
 )
-_SENDING = r"(?:sending|messaging|texting|contacting|spamming|bothering|disturbing)"
+_SENDING = (
+    r"(?:sending|messaging|texting|contacting|calling|spamming|bothering|disturbing"
+    r"|receiving|getting)"
+)
+_NOT = r"(?:do not|dont)"
+_BEFORE = (
+    r"(?:(?:please|pls|plz|kindly|hi|hello|hey|ok|okay|(?:can|could|will|would) you"
+    r"|i want you to) )*"
+)
+_WISH = r"(?:i want to |i would like to |id like to )?"
+_LIST = r"(?: from (?:the|your|this) list)?"
+_AFTER = (
+    r"(?: (?:please|pls|plz|now|anymore|any more|again|thanks|thank you|boss|sir|madam|guys"
+    r"|on whatsapp|from (?:you|convergeo|vergeo5)|convergeo|vergeo5))*"
+)
 _STOP = re.compile(
-    r"(?:(?:please|pls|plz|kindly|hi|hello) )*"
+    rf"{_BEFORE}"
     r"(?:"
     r"stop(?: stop)*|stop ?all|stop (?:it|this)"
-    rf"|stop{_ABOUT}{_MESSAGES}"
-    rf"|stop {_SENDING}(?: me)?(?:{_ABOUT}{_MESSAGES})?"
-    rf"|(?:no more|(?:do not|dont) send(?: me)?){_ABOUT}{_MESSAGES}"
-    r"|(?:do not|dont) (?:message|msg|text|contact|whatsapp) me"
-    r"|(?:i want to |i would like to )?(?:unsubscribe|opt ?out)(?: me)?"
-    rf"(?: (?:from|of){_ABOUT}{_MESSAGES}?)?"
-    r"|remove me(?: from (?:the|your|this) list)?"
-    r"|quit|end"
+    rf"|(?:stop|cancel){_ABOUT}{_MESSAGES}"
+    rf"|{_WISH}stop {_SENDING}(?: me)?(?:{_ABOUT}{_MESSAGES})?"
+    rf"|(?:no more|{_NOT} send(?: me)?){_ABOUT}{_MESSAGES}"
+    rf"|i {_NOT} want(?: to (?:receive|get))?{_ABOUT}{_MESSAGES}"
+    rf"|{_NOT} (?:message|msg|text|contact|call|whatsapp) me"
+    rf"|{_WISH}(?:unsubscribe|opt ?out)(?: me)?(?:{_LIST}|(?: (?:from|of){_ABOUT}{_MESSAGES}?)?)"
+    rf"|opt me out|remove (?:me|my number){_LIST}"
+    r"|cancel (?:my |the )?subscription"
+    r"|leave me alone|quit|end"
     r"|arret(?:er|ez)?|(?:me )?desabonner|desabonnez moi"
     r"|退订|停止"
     r")"
-    r"(?: (?:please|pls|plz|now|anymore|any more|again|thanks|thank you))*"
+    rf"{_AFTER}"
 )
 _START = frozenset({"start", "subscribe", "unstop"})
 
@@ -52,10 +68,10 @@ def read_opt_keyword(text: str) -> Literal["stop", "start"] | None:
     # A long text is a real message for a person, whatever word it starts with.
     if len(text) > 100:
         return None
-    # A question is not a request to opt out.
-    if "?" in text:
-        return None
     plain = _plain(text)
+    # "Stop?" asks something. "Can you stop messaging me?" is a request, however it ends.
+    if "?" in text and len(plain.split()) < 3:
+        return None
     if _STOP.fullmatch(plain):
         return "stop"
     return "start" if plain in _START else None

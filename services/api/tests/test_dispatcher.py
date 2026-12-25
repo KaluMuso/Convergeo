@@ -1724,3 +1724,35 @@ async def test_points_earned_email_blocked_when_offers_true_has_no_opt_in_time(
     assert stats.skipped == 1
     assert noop.sent == []
     assert store.outbox[str(row["id"])]["payload"]["suppression_reason"] == "marketing_opt_out"
+
+
+@pytest.mark.asyncio
+async def test_an_unreadable_opt_in_rule_never_means_whatsapp(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {},
+    }
+    _seed_row(
+        store,
+        event_type="order_confirmed",
+        entity_id="ord-unreadable",
+        payload={"recipient_id": "user-1"},
+    )
+    real = store.table
+
+    def table(name: str) -> Any:
+        if name == "feature_flags":
+            raise ConnectionError("database is away")
+        return real(name)
+
+    monkeypatch.setattr(store, "table", table)
+    await dispatcher.run_batch()
+
+    assert [m.channel for m in noop.sent] == ["email"]
