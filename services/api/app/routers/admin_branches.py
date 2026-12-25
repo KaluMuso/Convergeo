@@ -172,6 +172,17 @@ class BranchDetail(BaseModel):
     history: list[EventOut]
 
 
+#: Another owner's payout number or phone. Reviewers compare them, so the end is enough.
+_MASKED_DETAILS = frozenset({"payout_msisdn", "phone"})
+
+
+def _masked_details(details: dict[str, Any]) -> dict[str, Any]:
+    return {
+        key: f"***{str(value)[-3:]}" if key in _MASKED_DETAILS and value else value
+        for key, value in details.items()
+    }
+
+
 def _flag_out(row: dict[str, Any], names: dict[str, str]) -> FlagOut:
     matched = row.get("matched_vendor_id")
     vendor_id = str(row.get("vendor_id"))
@@ -185,7 +196,7 @@ def _flag_out(row: dict[str, Any], names: dict[str, str]) -> FlagOut:
         matched_vendor_id=str(matched) if matched else None,
         matched_vendor_name=names.get(str(matched)) if matched else None,
         score=float(row.get("score") or 0),
-        details=details,
+        details=_masked_details(details),
         status=str(row.get("status") or "open"),
         resolution_note=row.get("resolution_note"),
         created_at=str(row["created_at"]) if row.get("created_at") else None,

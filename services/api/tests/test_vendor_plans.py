@@ -833,7 +833,7 @@ def test_moderator_can_manage_product_images_but_not_plans(harness: Harness) -> 
 # Vendor photos: plan cap, sha256 recording, dedup scoping
 # ---------------------------------------------------------------------------
 def _attach(h: Harness, listing: str, public_id: str, sha: str | None = None) -> Any:
-    body: dict[str, Any] = {"cloudinary_public_id": public_id}
+    body: dict[str, Any] = {"cloudinary_public_id": f"listings/{VENDOR_A}/{public_id}"}
     if sha is not None:
         body["content_sha256"] = sha
     return h.client.post(f"/vendor/listings/{listing}/images", json=body, headers=AUTH)

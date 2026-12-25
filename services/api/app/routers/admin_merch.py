@@ -17,6 +17,7 @@ from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
+from app.services.ask.sanitize import is_allowed_url
 from app.services.pilot_hide import ADS_FLASH_DEALS_FLAG, pilot_hide_enabled
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
@@ -393,6 +394,36 @@ def _validate_variant_key(variant_key: str) -> None:
         )
 
 
+def _is_site_link(href: str) -> bool:
+    text = href.strip()
+    if any(ch.isspace() or ord(ch) < 32 for ch in text) or "\\" in text:
+        return False
+    if text == "" or text.startswith("#"):
+        return True
+    if text.startswith("/"):
+        return not text.startswith("//")
+    return text.lower().startswith("https://") and is_allowed_url(text)
+
+
+def _validate_links(value: Any) -> None:
+    """Homepage links stay on our own site, wherever they sit in the payload."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if str(key).lower().endswith("href") and item is not None:
+                if not isinstance(item, str) or not _is_site_link(item):
+                    raise AppError(
+                        code="validation_error",
+                        message="Links must start with / or point to our own site",
+                        http_status=422,
+                        details={"field": str(key)},
+                    )
+            else:
+                _validate_links(item)
+    elif isinstance(value, list):
+        for item in value:
+            _validate_links(item)
+
+
 @merch_admin_router.get("/hero-variants", response_model=list[HeroVariantOut])
 def list_hero_variants() -> list[HeroVariantOut]:
     return [
@@ -423,6 +454,7 @@ def create_merch_slot(
     _validate_slot_key(body.slot_key)
     _validate_variant_key(body.variant_key)
 
+    _validate_links(body.payload)
     payload = _apply_default_flag(body.payload, body.is_default)
     insert_row = {
         "slot_key": body.slot_key,
@@ -483,6 +515,7 @@ def update_merch_slot(
 
     payload = _normalize_payload(before_row.get("payload"))
     if body.payload is not None:
+        _validate_links(body.payload)
         draft_key = payload.get(DRAFT_PAYLOAD_KEY)
         payload = {**_strip_internal_payload_keys(body.payload)}
         if draft_key is not None:
@@ -546,6 +579,7 @@ def save_merch_draft(
             draft_state[field] = None  # cleared on purpose, not left out
 
     if body.payload is not None:
+        _validate_links(body.payload)
         draft_state["payload"] = body.payload
 
     payload[DRAFT_PAYLOAD_KEY] = draft_state
@@ -605,6 +639,7 @@ def publish_merch_draft(
     published_payload = _strip_internal_payload_keys(payload)
     draft_payload = draft_raw.get("payload")
     if isinstance(draft_payload, dict):
+        _validate_links(draft_payload)
         published_payload = {**published_payload, **draft_payload}
 
     update_fields["payload"] = published_payload
