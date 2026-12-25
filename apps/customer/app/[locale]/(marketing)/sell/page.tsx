@@ -5,15 +5,17 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { readPublicFeatureFlag } from "../../../../lib/shops-pilot-display";
+import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 
 import { fetchCommissionRates } from "./_components/commission-rates";
 import { CommissionTable } from "./_components/commission-table";
 import { Cta } from "./_components/cta";
-import { Faq, FAQ_KEYS } from "./_components/faq";
+import { Faq, FAQ_KEYS, faqAnswerKey } from "./_components/faq";
 import { Hero } from "./_components/hero";
 import { HowItWorks } from "./_components/how-it-works";
 import { KycExplainer } from "./_components/kyc-explainer";
 import { PayoutPromise } from "./_components/payout-promise";
+import { type SellLive } from "./_components/sell-live";
 
 import type { Metadata } from "next";
 
@@ -66,7 +68,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-function buildFaqSchema(t: PitchTranslator) {
+function buildFaqSchema(t: PitchTranslator, live: SellLive) {
   return {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -75,7 +77,7 @@ function buildFaqSchema(t: PitchTranslator) {
       name: t(`faq.items.${key}.question`),
       acceptedAnswer: {
         "@type": "Answer",
-        text: t(`faq.items.${key}.answer`),
+        text: t(faqAnswerKey(key, live)),
       },
     })),
   };
@@ -85,10 +87,15 @@ export default async function SellPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getPitchTranslator(locale);
-  const faqSchema = buildFaqSchema(t);
   const commissionRates = await fetchCommissionRates();
   // Fail closed: a missing flag row or read error counts as OFF (no cash claim).
   const payAtDoor = await readPublicFeatureFlag("pay_at_door");
+  const [availability, supplies] = await Promise.all([
+    getStorefrontAvailability(),
+    readPublicFeatureFlag("business_buyers"),
+  ]);
+  const live: SellLive = { ...availability, supplies };
+  const faqSchema = buildFaqSchema(t, live);
 
   return (
     <>
@@ -97,12 +104,12 @@ export default async function SellPage({ params }: PageProps) {
         type="application/ld+json"
       />
       <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} overflow-x-hidden`}>
-        <Hero locale={locale} t={t} />
-        <CommissionTable locale={locale} rates={commissionRates} t={t} />
+        <Hero locale={locale} t={t} live={live} />
+        <CommissionTable locale={locale} rates={commissionRates} t={t} live={live} />
         <HowItWorks t={t} />
-        <KycExplainer t={t} />
+        <KycExplainer t={t} live={live} />
         <PayoutPromise t={t} payAtDoor={payAtDoor} />
-        <Faq t={t} />
+        <Faq t={t} live={live} />
         <Cta locale={locale} t={t} />
       </main>
     </>

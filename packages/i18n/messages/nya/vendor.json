@@ -64,7 +64,8 @@
       "primaryCta": "⚠ Book a visit",
       "secondaryCta": "⚠ Onani commissions",
       "existingSellerCta": "Mukugulitsa kale? Tsegulani vendor portal",
-      "freeTierNote": "⚠ Once your ID is verified and approved, you get 30 products in your first month, then 20."
+      "freeTierNote": "⚠ Once your ID is verified and approved, you get 30 products in your first month, then 20.",
+      "subheadlineNow": "⚠ Reach buyers across Zambia with your products and your business profile — all from one vendor app."
     },
     "valueProps": {
       "heading": "Njira zisanu zokula",
@@ -87,7 +88,8 @@
       "directory": {
         "title": "Malo a ogulitsa",
         "description": "Get discovered with your storefront, hours, and location on the map."
-      }
+      },
+      "headingNow": "⚠ Ways to grow"
     },
     "commission": {
       "heading": "⚠ Commissions zosavuta",
@@ -106,7 +108,8 @@
         "default": "All other categories",
         "free_events": "Free RSVP events"
       },
-      "rate": "{rate}%"
+      "rate": "{rate}%",
+      "footnoteNow": "⚠ Rates may be reviewed quarterly."
     },
     "howItWorks": {
       "heading": "How it works",
@@ -141,12 +144,13 @@
         "t2": {
           "badge": "T2 · Verified business",
           "title": "Lift your caps",
-          "description": "PACRA certificate + company TPIN. Verified badge, supplies tab, and higher limits."
+          "description": "PACRA certificate + company TPIN. Verified badge, supplies tab, and higher limits.",
+          "descriptionNow": "⚠ PACRA certificate + company TPIN. Verified badge and higher limits."
         },
         "t3": {
           "badge": "T3 · Premium",
           "title": "Invited partners",
-          "description": "⚠ Extra tools and banner placement eligibility for high-volume sellers."
+          "description": "⚠ For high-volume sellers, by invitation."
         },
         "preferred": {
           "badge": "⚠ Convergeo Preferred",
@@ -174,7 +178,8 @@
         },
         "whatCanISell": {
           "question": "What can I sell?",
-          "answer": "Zinthu, services, event tickets, wholesale supplies, and directory listings across our launch categories — groceries, beauty, fashion, electronics, home goods, and more. Prohibited items (used phones, alcohol, pharma, etc.) are blocked."
+          "answer": "Zinthu, services, event tickets, wholesale supplies, and directory listings across our launch categories — groceries, beauty, fashion, electronics, home goods, and more. Prohibited items (used phones, alcohol, pharma, etc.) are blocked.",
+          "answerNow": "⚠ Products across our launch categories — groceries, beauty, fashion, electronics, home goods, and more — plus a directory listing for your shop. Prohibited items (used phones, alcohol, pharma, etc.) are blocked."
         },
         "kyc": {
           "question": "How long does verification take?",
