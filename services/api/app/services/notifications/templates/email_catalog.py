@@ -317,10 +317,10 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     ),
     "kyc_nudge": (
         VENDORS,
-        "Finish your Convergeo verification",
-        "<p>Your vendor verification has been waiting for a while.</p>"
-        "<p>Open the Convergeo vendor app and go to Verification to finish it. "
-        "Reply to this email if you are stuck and we will help.</p>",
+        "Your Convergeo verification is still being reviewed",
+        "<p>You sent your vendor verification and we are still reviewing it.</p>"
+        "<p>You do not need to do anything. If we need more from you, we will tell you "
+        "in the Convergeo vendor app and by email. Reply to this email if you have a question.</p>",
     ),
     "vendor_onboarding_nudge": (
         VENDORS,
