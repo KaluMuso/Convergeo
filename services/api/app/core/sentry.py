@@ -26,6 +26,8 @@ REDACTED = "[redacted]"
 EMAIL_MASK = "[redacted-email]"
 PHONE_MASK = "[redacted-phone]"
 TOKEN_MASK = "[redacted-token]"
+ID_MASK = "[redacted-id]"
+QUERY_MASK = "[redacted-query]"
 
 # Keys whose VALUE is PII/secret regardless of content — redacted wholesale.
 # Matched case-insensitively as a substring of the key.
@@ -68,13 +70,53 @@ _SENSITIVE_KEY_PARTS: tuple[str, ...] = (
     "payment_payload",
     "encrypted_payload",
     "lenco",
+    "nrc",
+    "birth",
+    "dob",
+    "full_name",
+    "fullname",
+    "first_name",
+    "firstname",
+    "last_name",
+    "lastname",
+    "legal_name",
+    "legalname",
+    "display_name",
+    "displayname",
+    "account_name",
+    "accountname",
+    "holder_name",
+    "holdername",
+    "contact_name",
+    "contactname",
+    "customer_name",
+    "customername",
+    "recipient_name",
+    "recipientname",
+    "buyer_name",
+    "buyername",
 )
+
+# Exact keys (lower case) that carry raw request or stack-frame values.
+_SENSITIVE_KEYS: frozenset[str] = frozenset({"vars", "query_string", "http.query", "http.fragment"})
 
 # Value-level patterns applied to free-text strings.
 _TOKEN_RE = re.compile(
     r"(?i)bearer\s+[A-Za-z0-9._\-]+"  # `Bearer <jwt|opaque>`
     r"|\beyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\b"  # bare JWT
+    # Prefixed provider keys. The digit lookahead keeps snake_case identifiers readable.
+    r"|\b(?:sb_secret_|sk[-_]|re_)(?=[A-Za-z_\-]*\d)[A-Za-z0-9_\-]{16,}"
+    r"|\bcloudinary://[^\s\"'<>]+"
 )
+# Credentials inside any URL: scheme://user:password@host
+_URL_CREDENTIALS_RE = re.compile(r"(\b[A-Za-z][A-Za-z0-9+.\-]{0,20}://)[^\s/@:\"']+:[^\s/@\"']+@")
+# Query strings and fragments hold filters, signed-link tokens and sign-in tokens.
+_URL_QUERY_RE = re.compile(r"(\bhttps?://[^\s?#\"'<>]+)[?#][^\s\"'<>]+", re.IGNORECASE)
+# National registration card number, plain or URL-encoded slashes.
+_NRC_RE = re.compile(r"(?<!\d)\d{6}(?:/|%2[Ff])\d{2}(?:/|%2[Ff])\d(?!\d)")
+# Postgres quotes row values in constraint errors.
+_PG_ROW_RE = re.compile(r"(Failing row contains )\([^\n]*")
+_PG_KEY_RE = re.compile(r"(Key \([^)\n]{1,200}\)=)\([^)\n]*\)")
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 # Separator between phone digits: optional ")" then one of space / NBSP / dot / dash / slash / "+"
 # (form-encoded space) / "%20". Keep in lockstep with packages/observability/src/scrub.ts; the
@@ -101,19 +143,31 @@ TRUNCATED_MARK = "[truncated]"
 
 
 def _scrub_text(text: str) -> str:
-    """Mask PII patterns inside a free-text string. Order matters: tokens first
-    (they can embed `.`), then emails, then phone numbers."""
+    """Mask PII patterns inside a free-text string. Order matters: quoted database
+    rows, tokens and URLs first (they can embed the rest), then emails, ID and phone
+    numbers."""
     if len(text) > MAX_TEXT_LEN:
         text = text[:MAX_TEXT_LEN] + TRUNCATED_MARK
+    text = _PG_ROW_RE.sub(rf"\1({REDACTED})", text)
+    text = _PG_KEY_RE.sub(rf"\1({REDACTED})", text)
     text = _TOKEN_RE.sub(TOKEN_MASK, text)
+    text = _URL_CREDENTIALS_RE.sub(rf"\1{TOKEN_MASK}@", text)
+    text = _URL_QUERY_RE.sub(rf"\1?{QUERY_MASK}", text)
     text = _EMAIL_RE.sub(EMAIL_MASK, text)
+    text = _NRC_RE.sub(ID_MASK, text)
     text = _PHONE_RE.sub(PHONE_MASK, text)
     return text
 
 
+def scrub_lines(text: str) -> str:
+    """Scrub multi-line text (a traceback) line by line, so the length cap applies to
+    each line and the exception at the end is kept."""
+    return "\n".join(_scrub_text(line) for line in text.split("\n"))
+
+
 def _key_is_sensitive(key: str) -> bool:
     lowered = key.lower()
-    return any(part in lowered for part in _SENSITIVE_KEY_PARTS)
+    return lowered in _SENSITIVE_KEYS or any(part in lowered for part in _SENSITIVE_KEY_PARTS)
 
 
 def scrub(obj: Any) -> Any:
@@ -221,6 +275,10 @@ def init_sentry(settings: Settings) -> bool:
         before_breadcrumb=before_breadcrumb,
         # Never let the SDK attach request bodies / headers / cookies itself.
         send_default_pii=False,
+        # Local variables hold whatever the failing function held: settings, request
+        # bodies, whole rows. The scrubber cannot recognise all of that, so none is sent.
+        include_local_variables=False,
+        max_request_body_size="never",
         sample_rate=settings.sentry_sample_rate,
         traces_sample_rate=settings.sentry_traces_sample_rate,
         max_breadcrumbs=50,

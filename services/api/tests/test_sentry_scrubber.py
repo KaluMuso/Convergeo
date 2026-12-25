@@ -184,6 +184,8 @@ def test_init_registers_transaction_hook(monkeypatch: pytest.MonkeyPatch) -> Non
     assert captured["before_send_transaction"] is before_send_transaction
     assert captured["before_breadcrumb"] is before_breadcrumb
     assert captured["send_default_pii"] is False
+    assert captured["include_local_variables"] is False
+    assert captured["max_request_body_size"] == "never"
 
 
 def test_scrubber_failure_drops_event_fail_closed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -265,3 +267,105 @@ def test_init_sentry_noop_without_dsn() -> None:
     assert settings.sentry_dsn == ""
     # No DSN -> must not initialise the SDK (no network, CI-safe).
     assert init_sentry(settings) is False
+
+
+_TEXT_FIXTURES = json.loads(
+    (
+        Path(__file__).resolve().parents[3]
+        / "packages"
+        / "observability"
+        / "src"
+        / "text-fixtures.json"
+    ).read_text(encoding="utf-8")
+)
+
+
+@pytest.mark.parametrize("case", _TEXT_FIXTURES["masked"], ids=lambda c: str(c["expect"]))
+def test_text_fixture_masked(case: dict[str, str]) -> None:
+    assert scrub(case["text"]) == case["expect"]
+
+
+@pytest.mark.parametrize("text", _TEXT_FIXTURES["untouched"])
+def test_text_fixture_untouched(text: str) -> None:
+    assert scrub(text) == text
+
+
+def test_personal_and_raw_value_keys_redacted() -> None:
+    scrubbed = scrub(
+        {
+            "full_name": "Jane Example",
+            "nrc_number": "x",
+            "date_of_birth": "2000-01-01",
+            "recipient_name": "Jane",
+            "vars": {"anything": "Jane"},
+            "query_string": "q=Jane",
+            "filename": "app/main.py",
+        }
+    )
+    assert scrubbed.pop("filename") == "app/main.py"
+    assert set(scrubbed.values()) == {REDACTED}
+
+
+def test_captured_exception_carries_no_local_values() -> None:
+    """End to end through the real SDK with an in-memory transport."""
+    import sentry_sdk
+    from sentry_sdk.envelope import Envelope
+    from sentry_sdk.transport import Transport
+
+    sent: list[dict[str, Any]] = []
+
+    class _Memory(Transport):
+        def capture_envelope(self, envelope: Envelope) -> None:
+            event = envelope.get_event()
+            if event is not None:
+                sent.append(dict(event))
+
+    captured: dict[str, Any] = {}
+    real_init = sentry_sdk.init
+    settings = Settings(SENTRY_DSN="https://public@o0.ingest.invalid/0")  # type: ignore[call-arg]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sentry_sdk, "init", lambda **kw: captured.update(kw))
+        init_sentry(settings)
+    try:
+        real_init(**captured, transport=_Memory)
+        try:
+            private_local = "canary-local-value"
+            raise RuntimeError("boom " + str(len(private_local)))
+        except RuntimeError as exc:
+            sentry_sdk.capture_exception(exc)
+        sentry_sdk.flush()
+    finally:
+        real_init()  # Back to an inactive client for the other tests.
+
+    assert len(sent) == 1
+    frames = sent[0]["exception"]["values"][0]["stacktrace"]["frames"]
+    assert frames
+    assert all("vars" not in frame for frame in frames)
+
+
+def test_settings_never_print_secret_values() -> None:
+    settings = Settings(
+        SUPABASE_URL="https://example.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY="canary-service",
+        SUPABASE_ANON_KEY="canary-anon",
+        CLOUDINARY_URL="canary-cloudinary",
+        UPSTASH_REDIS_REST_TOKEN="canary-upstash",
+        SOCIAL_PHONE_PEPPER="canary-pepper",
+        CUSTOMER_REVALIDATE_SECRET="canary-revalidate",
+        CLOUDINARY_WEBHOOK_SECRET="canary-webhook",
+        N8N_WEBHOOK_URL="https://canary.invalid/hook",
+        SENTRY_DSN="https://canary@o0.ingest.invalid/0",
+    )
+    assert "canary" not in repr(settings)
+    assert "canary" not in str(settings)
+
+
+def test_settings_validation_error_hides_input() -> None:
+    with pytest.raises(ValueError) as exc:
+        Settings(
+            SUPABASE_URL="https://example.supabase.co",
+            SUPABASE_SERVICE_ROLE_KEY="canary-service",
+            SUPABASE_ANON_KEY="canary-anon",
+            SENTRY_SAMPLE_RATE="canary-rate",  # type: ignore[arg-type]
+        )
+    assert "canary" not in str(exc.value)

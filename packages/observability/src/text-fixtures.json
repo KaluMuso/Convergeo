@@ -1,0 +1,43 @@
+{
+  "masked": [
+    {
+      "text": "key sb_secret_EXAMPLE0example1example here",
+      "expect": "key [redacted-token] here"
+    },
+    {
+      "text": "cloudinary://111:example@demo failed",
+      "expect": "[redacted-token] failed"
+    },
+    {
+      "text": "postgres://user:example@db.invalid/x",
+      "expect": "postgres://[redacted-token]@db.invalid/x"
+    },
+    {
+      "text": "GET https://db.example.invalid/rest/v1/profiles?full_name=eq.Jane&x=1 200",
+      "expect": "GET https://db.example.invalid/rest/v1/profiles?[redacted-query] 200"
+    },
+    {
+      "text": "at https://example.invalid/en#access=abc",
+      "expect": "at https://example.invalid/en?[redacted-query]"
+    },
+    {
+      "text": "nrc 123456/78/9 rejected",
+      "expect": "nrc [redacted-id] rejected"
+    },
+    {
+      "text": "DETAIL: Failing row contains (1, Jane, 2000-01-01).",
+      "expect": "DETAIL: Failing row contains ([redacted])"
+    },
+    {
+      "text": "Key (slug)=(jane-shop) already exists.",
+      "expect": "Key (slug)=([redacted]) already exists."
+    }
+  ],
+  "untouched": [
+    "re_engagement_notification_template sent",
+    "task-list-with-long-name-2026 done",
+    "paid 2026/12/25 on time",
+    "https://example.invalid/en/orders",
+    "order ord-abc123 total K1,234.56"
+  ]
+}

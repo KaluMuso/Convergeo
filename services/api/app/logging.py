@@ -6,7 +6,12 @@ import sys
 from datetime import UTC, datetime
 from typing import Any
 
+from app.core.sentry import scrub_lines
 from app.settings import get_settings
+
+# These clients log every request URL at INFO, and our database filters and signed
+# links live in the query string.
+_QUIET_LOGGERS = ("httpx", "httpcore")
 
 
 class JsonFormatter(logging.Formatter):
@@ -14,7 +19,7 @@ class JsonFormatter(logging.Formatter):
         payload: dict[str, Any] = {
             "timestamp": datetime.now(UTC).isoformat(),
             "level": record.levelname,
-            "message": record.getMessage(),
+            "message": scrub_lines(record.getMessage()),
             "logger": record.name,
         }
 
@@ -68,7 +73,7 @@ class JsonFormatter(logging.Formatter):
             payload["exception_frames"] = exception_frames
 
         if record.exc_info:
-            payload["exc_info"] = self.formatException(record.exc_info)
+            payload["exc_info"] = scrub_lines(self.formatException(record.exc_info))
 
         return json.dumps(payload, ensure_ascii=True)
 
@@ -94,6 +99,9 @@ def configure_logging() -> None:
     for logger_name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
         logging.getLogger(logger_name).handlers.clear()
         logging.getLogger(logger_name).propagate = True
+
+    for logger_name in _QUIET_LOGGERS:
+        logging.getLogger(logger_name).setLevel(logging.WARNING)
 
 
 def log_with_request(
