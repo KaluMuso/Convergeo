@@ -65,31 +65,75 @@ def is_short_query(query: str) -> bool:
     return 0 < len(tokens) <= SHORT_QUERY_MAX_TOKENS
 
 
+def _common_prefix_length(a: str, b: str) -> int:
+    count = 0
+    for left, right in zip(a, b, strict=False):
+        if left != right:
+            break
+        count += 1
+    return count
+
+
+def _is_near_word(token: str, word: str) -> bool:
+    """Typo-tolerant word match: similar spelling, or a long shared start ("charga"/"charger")."""
+    if abs(len(word) - len(token)) > 2:
+        return False
+    if SequenceMatcher(None, token, word).ratio() >= FUZZY_TOKEN_RATIO:
+        return True
+    return _common_prefix_length(token, word) >= max(MIN_FUZZY_TOKEN_LENGTH + 1, len(token) - 1)
+
+
 def _hit_text(hit: SearchHit) -> str:
     parts = [hit.title, hit.body or "", hit.category_path or ""]
     parts.extend(hit.locale_terms or [])
     return " ".join(parts).lower()
 
 
+def _token_in_hit(token: str, haystack: str, compact: str, words: set[str]) -> bool:
+    base = stem(token)
+    if token in haystack or token in compact or base in haystack:
+        return True
+    return len(token) >= MIN_FUZZY_TOKEN_LENGTH and any(_is_near_word(token, w) for w in words)
+
+
+def _hit_index(hit: SearchHit) -> tuple[str, str, set[str]]:
+    haystack = _hit_text(hit)
+    # Compact form so "t-shirt" matches "tshirt" and "T Shirt" ("tshirt" vs "t shirt").
+    return haystack, re.sub(r"[^a-z0-9]", "", haystack), set(tokenize(haystack))
+
+
 def hit_matches_lexically(hit: SearchHit, tokens: list[str]) -> bool:
     """True when any query token appears in, or is a near-typo of, the hit's text."""
     if not tokens:
         return True
-    haystack = _hit_text(hit)
-    words = set(tokenize(haystack))
-    # Compact form so "t-shirt" matches "tshirt" and "T Shirt" ("tshirt" vs "t shirt").
-    compact = re.sub(r"[^a-z0-9]", "", haystack)
-    for token in tokens:
-        base = stem(token)
-        if token in haystack or token in compact or base in haystack:
-            return True
-        if len(token) >= MIN_FUZZY_TOKEN_LENGTH:
-            for word in words:
-                if abs(len(word) - len(token)) <= 2 and (
-                    SequenceMatcher(None, token, word).ratio() >= FUZZY_TOKEN_RATIO
-                ):
-                    return True
-    return False
+    haystack, compact, words = _hit_index(hit)
+    return any(_token_in_hit(token, haystack, compact, words) for token in tokens)
+
+
+def rank_by_token_coverage(
+    hits: list[SearchHit], *, query: str, expanded_query: str = ""
+) -> list[SearchHit]:
+    """Put hits that match more of the query's words first; ties keep their fused order.
+
+    The trigram lane compares the whole query to a title, so a short title such as
+    "Samsung Phone Charger" can outrank "Samsung Galaxy A15" for "samsung phone". Counting
+    the query words each hit really contains (title, brand/body, category, aliases; typo
+    tolerant) fixes the order of multi-word searches. One-word queries are left alone.
+    """
+    tokens = significant_tokens(query)
+    if len(tokens) < 2 or len(hits) < 2:
+        return hits
+    extra = [t for t in significant_tokens(expanded_query) if t not in tokens]
+    scored: list[tuple[int, int, SearchHit]] = []
+    for position, hit in enumerate(hits):
+        haystack, compact, words = _hit_index(hit)
+        matched = sum(1 for token in tokens if _token_in_hit(token, haystack, compact, words))
+        # A synonym/alias expansion counts once, so "foni" == "phone" is not a bonus word.
+        if matched < len(tokens) and any(_token_in_hit(t, haystack, compact, words) for t in extra):
+            matched += 1
+        scored.append((-matched, position, hit))
+    scored.sort(key=lambda item: (item[0], item[1]))
+    return [hit for _m, _p, hit in scored]
 
 
 def has_active_offer(hit: SearchHit) -> bool:

@@ -30,7 +30,12 @@ from app.services.search.query_builder import (
     normalize_page_size,
     paginate,
 )
-from app.services.search.relevance import apply_relevance_guard, has_active_offer
+from app.services.search.relax import relaxed_queries, retry_relaxed
+from app.services.search.relevance import (
+    apply_relevance_guard,
+    has_active_offer,
+    rank_by_token_coverage,
+)
 from app.services.search.search_facets import (
     SearchFacets,
     call_search_query_facets,
@@ -489,6 +494,20 @@ async def run_search(
     if rpc_degraded:
         degraded = True
         embedding = None
+    guard_expansion = expanded_query
+    if not hits and trimmed:
+        # Strict AND-matching found nothing (natural phrases carry words no listing has):
+        # retry with filler removed / modifiers dropped, keyword lanes only.
+        hits = retry_relaxed(
+            trimmed,
+            lambda variant: call_search_rrf(
+                client, query=variant, embedding=None, filters=base_filters
+            ),
+            key=lambda hit: hit.id,
+        )
+        if hits:
+            # The guard must also accept words the fallback searched for ("earbuds").
+            guard_expansion = " ".join([expanded_query, *relaxed_queries(trimmed)])
 
     if degraded and trimmed:
         reason = "vector_rpc_fallback" if rpc_degraded else (embed_reason or "unknown")
@@ -503,7 +522,8 @@ async def run_search(
     # Relevance guard: unrelated fuzzy/semantic neighbours (e.g. event tiers for
     # "t-shirt") and catalogue products with no active offer are not results.
     candidates_before_guard = len(hits)
-    hits = apply_relevance_guard(hits, query=trimmed, expanded_query=expanded_query)
+    hits = apply_relevance_guard(hits, query=trimmed, expanded_query=guard_expansion)
+    hits = rank_by_token_coverage(hits, query=trimmed, expanded_query=guard_expansion)
     # A catalogue product and its live listing both match the same query (the
     # A4 ream showed twice). Totals and facets count the pair once.
     listing_products = listing_product_ids(client, hits)
