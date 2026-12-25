@@ -17,9 +17,7 @@ afterEach(() => {
 describe("usePickupLocationSelection", () => {
   it("starts unknown (null) and never null-as-not-required", () => {
     vi.mocked(fetchPickupLocations).mockReturnValue(new Promise(() => {})); // never resolves
-    const { result } = renderHook(() =>
-      usePickupLocationSelection("listing-1"),
-    );
+    const { result } = renderHook(() => usePickupLocationSelection("listing-1"));
     expect(result.current.branchTracked).toBeNull();
     expect(result.current.loading).toBe(true);
   });
@@ -29,9 +27,7 @@ describe("usePickupLocationSelection", () => {
       branchTracked: false,
       locations: [],
     });
-    const { result } = renderHook(() =>
-      usePickupLocationSelection("listing-legacy"),
-    );
+    const { result } = renderHook(() => usePickupLocationSelection("listing-legacy"));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.branchTracked).toBe(false);
@@ -41,13 +37,9 @@ describe("usePickupLocationSelection", () => {
   it("resolves branchTracked=true with the active branches for a tracked listing", async () => {
     vi.mocked(fetchPickupLocations).mockResolvedValue({
       branchTracked: true,
-      locations: [
-        { id: "branch-1", landmark: "East Park Mall", lat: -15.4, lng: 28.3 },
-      ],
+      locations: [{ id: "branch-1", landmark: "East Park Mall", lat: -15.4, lng: 28.3 }],
     });
-    const { result } = renderHook(() =>
-      usePickupLocationSelection("listing-tracked"),
-    );
+    const { result } = renderHook(() => usePickupLocationSelection("listing-tracked"));
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.branchTracked).toBe(true);
@@ -55,57 +47,68 @@ describe("usePickupLocationSelection", () => {
   });
 
   it("fails closed on a fetch error — branchTracked stays null, never false", async () => {
-    vi.mocked(fetchPickupLocations).mockRejectedValue(
-      new Error("network error"),
-    );
-    const { result } = renderHook(() =>
-      usePickupLocationSelection("listing-1"),
-    );
+    vi.mocked(fetchPickupLocations).mockRejectedValue(new Error("network error"));
+    const { result } = renderHook(() => usePickupLocationSelection("listing-1"));
 
     await waitFor(() => expect(result.current.loadError).toBe(true));
     expect(result.current.branchTracked).toBeNull();
     expect(result.current.locations).toEqual([]);
   });
 
-  it("never auto-selects — selectedLocationId stays null until selectLocation is called", async () => {
+  it("selects the only branch for the buyer", async () => {
+    vi.mocked(fetchPickupLocations).mockResolvedValue({
+      branchTracked: true,
+      locations: [{ id: "branch-1", landmark: "East Park Mall", lat: -15.4, lng: 28.3 }],
+    });
+    const { result } = renderHook(() => usePickupLocationSelection("listing-1"));
+    await waitFor(() => expect(result.current.selectedLocationId).toBe("branch-1"));
+  });
+
+  it("never chooses between two branches", async () => {
     vi.mocked(fetchPickupLocations).mockResolvedValue({
       branchTracked: true,
       locations: [
         { id: "branch-1", landmark: "East Park Mall", lat: -15.4, lng: 28.3 },
+        { id: "branch-2", landmark: "Manda Hill", lat: -15.41, lng: 28.31 },
       ],
     });
-    const { result } = renderHook(() =>
-      usePickupLocationSelection("listing-1"),
-    );
+    const { result } = renderHook(() => usePickupLocationSelection("listing-1"));
     await waitFor(() => expect(result.current.loading).toBe(false));
-
     expect(result.current.selectedLocationId).toBeNull();
+  });
 
-    act(() => {
-      result.current.selectLocation("branch-1");
-    });
-    await waitFor(() =>
-      expect(result.current.selectedLocationId).toBe("branch-1"),
+  it("drops the filled-in branch when the listing changes to one with a choice", async () => {
+    vi.mocked(fetchPickupLocations).mockImplementation(async (id) => ({
+      branchTracked: true,
+      locations: (id === "one" ? ["branch-1"] : ["branch-2", "branch-3"]).map((branch) => ({
+        id: branch,
+        landmark: branch,
+        lat: -15.4,
+        lng: 28.3,
+      })),
+    }));
+    const { result, rerender } = renderHook(
+      ({ id }: { id: string }) => usePickupLocationSelection(id),
+      { initialProps: { id: "one" } },
     );
+    await waitFor(() => expect(result.current.selectedLocationId).toBe("branch-1"));
+    rerender({ id: "two" });
+    await waitFor(() => expect(result.current.locations).toHaveLength(2));
+    expect(result.current.selectedLocationId).toBeNull();
   });
 
   it("resets selection and status when the listing id changes", async () => {
     vi.mocked(fetchPickupLocations).mockResolvedValue({
       branchTracked: true,
-      locations: [
-        { id: "branch-1", landmark: "East Park Mall", lat: -15.4, lng: 28.3 },
-      ],
+      locations: [{ id: "branch-1", landmark: "East Park Mall", lat: -15.4, lng: 28.3 }],
     });
     const { result, rerender } = renderHook(
-      ({ listingId }: { listingId: string | null }) =>
-        usePickupLocationSelection(listingId),
+      ({ listingId }: { listingId: string | null }) => usePickupLocationSelection(listingId),
       { initialProps: { listingId: "listing-1" } },
     );
     await waitFor(() => expect(result.current.loading).toBe(false));
     act(() => result.current.selectLocation("branch-1"));
-    await waitFor(() =>
-      expect(result.current.selectedLocationId).toBe("branch-1"),
-    );
+    await waitFor(() => expect(result.current.selectedLocationId).toBe("branch-1"));
 
     vi.mocked(fetchPickupLocations).mockResolvedValue({
       branchTracked: false,

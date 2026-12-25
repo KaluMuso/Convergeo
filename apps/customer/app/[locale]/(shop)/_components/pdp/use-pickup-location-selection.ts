@@ -25,16 +25,12 @@ export type PickupLocationSelection = {
  * add-to-cart surfaces enforce the same required-branch-selection contract
  * instead of duplicating the fetch/fail-closed logic.
  */
-export function usePickupLocationSelection(
-  listingId: string | null,
-): PickupLocationSelection {
+export function usePickupLocationSelection(listingId: string | null): PickupLocationSelection {
   const [branchTracked, setBranchTracked] = useState<boolean | null>(null);
   const [locations, setLocations] = useState<PickupLocation[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [selectedLocationId, setSelectedLocationId] = useState<string | null>(
-    null,
-  );
+  const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedLocationId(null);
@@ -57,6 +53,12 @@ export function usePickupLocationSelection(
         }
         setBranchTracked(result.branchTracked);
         setLocations(result.locations);
+        // One branch is no choice at all, so fill it in. With two or more the
+        // buyer picks: the branch decides where the item is collected.
+        const [only, ...others] = result.locations;
+        if (result.branchTracked && only && others.length === 0) {
+          setSelectedLocationId(only.id);
+        }
       })
       .catch(() => {
         if (cancelled) {

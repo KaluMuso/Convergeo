@@ -71,21 +71,14 @@ describe("useListingPurchase — required pickup branch gate", () => {
       locations: [],
     });
     const { result } = renderHook(() => useListingPurchase(listing, labels));
-    await waitFor(() =>
-      expect(result.current?.pickupBranchTracked).toBe(false),
-    );
+    await waitFor(() => expect(result.current?.pickupBranchTracked).toBe(false));
 
     await act(async () => {
       result.current?.handleAddToCart();
     });
 
     await waitFor(() => {
-      expect(addCartItem).toHaveBeenCalledWith(
-        "listing-1",
-        1,
-        undefined,
-        undefined,
-      );
+      expect(addCartItem).toHaveBeenCalledWith("listing-1", 1, undefined, undefined);
     });
   });
 
@@ -94,6 +87,7 @@ describe("useListingPurchase — required pickup branch gate", () => {
       branchTracked: true,
       locations: [
         { id: "branch-1", landmark: "East Park Mall", lat: -15.4, lng: 28.3 },
+        { id: "branch-2", landmark: "Manda Hill", lat: -15.41, lng: 28.31 },
       ],
     });
     const { result } = renderHook(() => useListingPurchase(listing, labels));
@@ -110,9 +104,7 @@ describe("useListingPurchase — required pickup branch gate", () => {
   it("sends pickup_location_id + fulfilment=pickup once a branch is selected", async () => {
     vi.mocked(fetchPickupLocations).mockResolvedValue({
       branchTracked: true,
-      locations: [
-        { id: "branch-1", landmark: "East Park Mall", lat: -15.4, lng: 28.3 },
-      ],
+      locations: [{ id: "branch-1", landmark: "East Park Mall", lat: -15.4, lng: 28.3 }],
     });
     const { result } = renderHook(() => useListingPurchase(listing, labels));
     await waitFor(() => expect(result.current?.pickupBranchTracked).toBe(true));
@@ -120,9 +112,7 @@ describe("useListingPurchase — required pickup branch gate", () => {
     act(() => {
       result.current?.selectPickupLocation("branch-1");
     });
-    await waitFor(() =>
-      expect(result.current?.selectedPickupLocationId).toBe("branch-1"),
-    );
+    await waitFor(() => expect(result.current?.selectedPickupLocationId).toBe("branch-1"));
 
     await act(async () => {
       result.current?.handleAddToCart();
@@ -162,17 +152,11 @@ describe("shared purchase while cart actions load", () => {
       branchTracked: false,
       locations: [],
     });
-    cartMocks.addCartItem.mockRejectedValueOnce(
-      new Error("Response lost after commit"),
-    );
+    cartMocks.addCartItem.mockRejectedValueOnce(new Error("Response lost after commit"));
     const { result } = renderHook(() => useListingPurchase(listing, labels));
-    await waitFor(() =>
-      expect(result.current?.pickupBranchTracked).toBe(false),
-    );
+    await waitFor(() => expect(result.current?.pickupBranchTracked).toBe(false));
     act(() => result.current?.handleAddToCart());
-    await waitFor(() =>
-      expect(result.current?.addError).toBe(labels.addToCartErrorLabel),
-    );
+    await waitFor(() => expect(result.current?.addError).toBe(labels.addToCartErrorLabel));
     expect(result.current?.adding).toBe(false);
 
     const delivery = deferred<void>();
@@ -206,17 +190,9 @@ describe("shared purchase while cart actions load", () => {
       expect(result.current?.adding).toBe(false);
       expect(result.current?.addError).toBeNull();
       expect(result.current?.addedMessage).toBe(labels.addToCartLabel);
-      expect(cartMocks.setLastAddedMessage).toHaveBeenCalledExactlyOnceWith(
-        labels.addToCartLabel,
-      );
+      expect(cartMocks.setLastAddedMessage).toHaveBeenCalledExactlyOnceWith(labels.addToCartLabel);
       expect(openMiniCart).toHaveBeenCalledOnce();
-      expect(addCartItem).toHaveBeenNthCalledWith(
-        2,
-        "listing-1",
-        1,
-        undefined,
-        undefined,
-      );
+      expect(addCartItem).toHaveBeenNthCalledWith(2, "listing-1", 1, undefined, undefined);
     } finally {
       delivery.resolve();
       clientCompletion.resolve();
@@ -235,9 +211,7 @@ describe("shared purchase while cart actions load", () => {
       locations: [{ id: "branch-1", landmark: "Mall", lat: -15.4, lng: 28.3 }],
     });
     const { result } = renderHook(() => useListingPurchase(listing, labels));
-    await waitFor(() =>
-      expect(result.current?.pickupLocations).toHaveLength(1),
-    );
+    await waitFor(() => expect(result.current?.pickupLocations).toHaveLength(1));
     act(() => result.current?.selectPickupLocation("branch-1"));
     act(() => {
       result.current?.handleAddToCart();
@@ -263,9 +237,7 @@ describe("shared purchase while cart actions load", () => {
     });
     await waitFor(() => expect(result.current?.adding).toBe(false));
     expect(openMiniCart).toHaveBeenCalledOnce();
-    expect(cartMocks.setLastAddedMessage).toHaveBeenCalledExactlyOnceWith(
-      labels.addToCartLabel,
-    );
+    expect(cartMocks.setLastAddedMessage).toHaveBeenCalledExactlyOnceWith(labels.addToCartLabel);
     expect(result.current?.addedMessage).toBe(labels.addToCartLabel);
   });
 
@@ -278,20 +250,14 @@ describe("shared purchase while cart actions load", () => {
       locations: [],
     });
     const { result } = renderHook(() => useListingPurchase(listing, labels));
-    await waitFor(() =>
-      expect(result.current?.pickupBranchTracked).toBe(false),
-    );
+    await waitFor(() => expect(result.current?.pickupBranchTracked).toBe(false));
     act(() => result.current?.handleAddToCart());
-    await waitFor(() =>
-      expect(result.current?.addError).toBe(labels.addToCartErrorLabel),
-    );
+    await waitFor(() => expect(result.current?.addError).toBe(labels.addToCartErrorLabel));
     expect(result.current?.adding).toBe(false);
     expect(addCartItem).not.toHaveBeenCalled();
     expect(openMiniCart).not.toHaveBeenCalled();
     vi.doMock("../cart/mini-cart-drawer", () => cartMocks);
-    cartMocks.addCartItem.mockRejectedValueOnce(
-      new Error("Request unavailable"),
-    );
+    cartMocks.addCartItem.mockRejectedValueOnce(new Error("Request unavailable"));
     act(() => result.current?.handleAddToCart());
     await waitFor(() => expect(result.current?.adding).toBe(false));
     expect(result.current?.addError).toBe(labels.addToCartErrorLabel);

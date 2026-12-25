@@ -31,6 +31,8 @@ export type VendorSummary = {
   location: VendorLocation | null;
   verified?: boolean;
   member_since?: string | null;
+  /** Weekdays the shop publishes hours for; null/absent = unknown. */
+  open_days?: string[] | null;
 };
 
 export type Listing = {
