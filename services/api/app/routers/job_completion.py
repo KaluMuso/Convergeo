@@ -34,7 +34,9 @@ from app.services.orders.audit import (
     run_sql_script,
     sql_literal,
 )
-from app.services.rfq.booked_jobs import PROVIDER_COMPLETE_ACTION
+from app.services.rfq.booked_jobs import (
+    PROVIDER_COMPLETE_ACTION as PROVIDER_COMPLETE_ACTION,  # tests read it from here
+)
 from app.services.rfq.payment_obligations import ServiceObligationOut, list_service_obligations
 from app.services.stock.claim import sql_uuid
 from fastapi import APIRouter, Depends, Request

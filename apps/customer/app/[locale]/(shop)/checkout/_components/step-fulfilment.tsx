@@ -16,6 +16,7 @@ import {
   useSession,
 } from "../../../../../lib/customer-session";
 import { focusCheckoutStep } from "../../../../../lib/focus-checkout-step";
+import { pilotLimitRefusalMessage } from "../../../../../lib/pilot-order-cap";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 import { useCartStore } from "../../_components/cart/cart-store";
 import {
@@ -257,6 +258,8 @@ export type CheckoutShellLabels = {
   payment: Omit<PaymentStepLabels, "codIneligible"> & {
     codIneligibleTemplate: string;
     pilotOrderLimit: string;
+    pilotDailyLimit: string;
+    pilotPlatformLimit: string;
   };
   review: {
     title: string;
@@ -464,6 +467,8 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       paymentsDisabled: messages.payment.paymentsDisabled,
       codGuide: messages.payment.codGuide,
       pilotOrderLimitTemplate: messages.payment.pilotOrderLimit,
+      pilotDailyLimitTemplate: messages.payment.pilotDailyLimit,
+      pilotPlatformLimit: messages.payment.pilotPlatformLimit,
     },
     review: {
       title: messages.review.title,
@@ -1088,6 +1093,17 @@ function IdentityCheckoutShell({
                   setStep(1);
                 }
                 return;
+              }
+              if (failure.kind === "pilot_limit") {
+                const message = pilotLimitRefusalMessage(
+                  {
+                    order: labels.payment.pilotOrderLimitTemplate,
+                    dailyCustomer: labels.payment.pilotDailyLimitTemplate,
+                    dailyPlatform: labels.payment.pilotPlatformLimit,
+                  },
+                  failure,
+                );
+                throw new Error(message ?? labels.review.placeOrderUnavailable);
               }
               throw new Error(
                 failure.kind === "cod_ineligible"

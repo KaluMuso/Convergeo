@@ -22,6 +22,7 @@ from app.core.env_guards import (
 )
 from app.errors import AppError
 from app.routers.ticket_verify import verify_and_check_in_ticket
+from app.services.listings.variants import GroupSpec, VariantSpec, validate_variant_payload
 from app.services.tickets.qr import extract_pin_for_holder
 from app.staging.scanner_ticket import issue_scanner_certification_ticket
 from app.staging.seed_sql import (
@@ -43,6 +44,7 @@ from app.staging.synthetic_contract import (
     persona_by_key,
     product_fixture,
 )
+from app.staging.synthetic_variants import VARIANT_GROUPS, VARIANT_LISTING_ID, VARIANTS
 from app.staging.transactional import (
     TransactionalState,
     classify_state,
@@ -113,6 +115,49 @@ def test_product_d_is_wholesale_only() -> None:
     listing = product_fixture("PRODUCT_D").listings[0]
     assert listing.wholesale is True
     assert listing.moq >= 2
+
+
+def test_product_e_variants_form_a_valid_vendor_payload() -> None:
+    listing = product_fixture("PRODUCT_E").listings[0]
+    assert listing.listing_id == VARIANT_LISTING_ID
+    assert listing.stock_qty == sum(int(v["stock_qty"]) for v in VARIANTS)
+
+    groups = [
+        GroupSpec(
+            name=group["name"],
+            display=group["display"],
+            values=tuple((v["label"], v.get("swatch_hex")) for v in group["values"]),
+        )
+        for group in VARIANT_GROUPS
+    ]
+    variants = [
+        VariantSpec(
+            options=tuple(variant["options"]),
+            sku=None,
+            stock_qty=variant["stock_qty"],
+            price_ngwee=variant["price_ngwee"],
+            compare_at_ngwee=None,
+            image_public_id=None,
+            status="active",
+        )
+        for variant in VARIANTS
+    ]
+    validate_variant_payload(
+        groups,
+        variants,
+        listing={"product_class": "A", "price_ngwee": listing.price_ngwee},
+        listing_image_ids=(),
+    )
+    # The states a picker has to show: sold out, a price change, a missing pair.
+    assert any(v["stock_qty"] == 0 for v in VARIANTS)
+    assert any(v["price_ngwee"] not in (None, listing.price_ngwee) for v in VARIANTS)
+    assert len(VARIANTS) < 3 * 2
+
+
+def test_seed_sql_writes_variants_through_the_vendor_write_path_after_the_listing() -> None:
+    sql = build_seed_sql()
+    call = sql.index("public.vendor_replace_listing_variants(")
+    assert sql.index(f"'{VARIANT_LISTING_ID}'") < call < sql.index("COMMIT;")
 
 
 def test_contract_rejects_zero_price() -> None:
@@ -378,7 +423,14 @@ def _assert_contract_proof(conn: PgConn) -> None:
         )
         + ")"
     )
-    assert location_stock.ok and location_stock.rows == ["5"]
+    assert location_stock.ok and location_stock.rows == ["6"]
+
+    variant_stock = conn.run(
+        f"SELECT stock_qty::text FROM public.vendor_listings WHERE id = '{VARIANT_LISTING_ID}'"
+    )
+    assert variant_stock.ok and variant_stock.rows == [
+        str(sum(int(v["stock_qty"]) for v in VARIANTS))
+    ]
 
     business_buyer = persona_by_key("BUSINESS_BUYER")
     buyer = conn.run(
