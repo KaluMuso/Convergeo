@@ -116,6 +116,10 @@ def _place(
     )
 
 
+def _cancel_all(db: PgConn) -> bool:
+    return db.run("UPDATE public.orders SET status = 'cancelled' WHERE cod;").ok
+
+
 def _refuse(db: PgConn, order_id: str, kind: StrikeKind = "refusal") -> str:
     """The buyer refused: the order is closed, then an admin confirms the strike."""
     assert db.run(f"UPDATE public.orders SET status = 'cancelled' WHERE id = '{order_id}';").ok
@@ -470,20 +474,74 @@ def test_an_open_or_delivered_order_never_counts_as_a_strike(
     assert db.run("SELECT count(*) FROM public.cod_strikes;").rows == ["0"]
 
 
-def test_a_failed_delivery_counts_even_before_the_order_is_cancelled(
+@pytest.mark.parametrize(
+    ("status", "direction", "attempts", "counts"),
+    [
+        ("shipped", "delivery", ["customer_refused"], True),
+        ("shipped", "delivery", ["customer_unavailable"], True),
+        ("shipped", "delivery", ["courier_no_show"], False),
+        ("shipped", "delivery", ["customer_refused", "courier_no_show"], False),
+        ("shipped", "return", ["customer_unavailable"], False),
+        ("delivered", "delivery", ["customer_unavailable"], False),
+    ],
+)
+def test_only_a_delivery_the_buyer_failed_counts_before_cancelling(
+    db: PgConn,
+    db_url_env: None,
+    pg_service: SupabaseServiceClient,
+    status: str,
+    direction: str,
+    attempts: list[str],
+    counts: bool,
+) -> None:
+    order_id = str(_place(db, pg_service, account=ACCOUNT_A, total=10_000).orders[0].order_id)
+    rows = ", ".join(
+        f"('{order_id}', gen_random_uuid(), 'failed', '{direction}', '{code}', "
+        f"now() + interval '{number} minutes')"
+        for number, code in enumerate(attempts)
+    )
+    setup = db.run(
+        "BEGIN; SET LOCAL session_replication_role = replica; "
+        f"UPDATE public.orders SET status = '{status}' WHERE id = '{order_id}'; "
+        "INSERT INTO public.dispatch_requests (order_id, courier_partner_id, status, direction, "
+        f"failure_code, created_at) VALUES {rows}; COMMIT;"
+    )
+    assert setup.ok, setup.error
+    if counts:
+        assert record_cod_strike(order_id=order_id, kind="refusal", note="x", actor_id=ADMIN)
+        return
+    with pytest.raises(AppError) as excinfo:
+        record_cod_strike(order_id=order_id, kind="refusal", note="x", actor_id=ADMIN)
+    assert excinfo.value.code == "cod_strike_order_not_failed"
+
+
+def test_two_shops_in_one_checkout_count_as_one_refusal(
+    db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
+) -> None:
+    first = str(_place(db, pg_service, account=ACCOUNT_A, total=10_000).orders[0].order_id)
+    assert _cancel_all(db)  # frees the one-open rule for the second order
+    second = str(_place(db, pg_service, account=ACCOUNT_A, total=10_000).orders[0].order_id)
+    assert db.run(
+        "BEGIN; SET LOCAL session_replication_role = replica; "
+        "UPDATE public.orders SET vendor_id = gen_random_uuid(), "
+        "checkout_group_id = (SELECT checkout_group_id FROM "
+        f"public.orders WHERE id = '{first}') WHERE id = '{second}'; COMMIT;"
+    ).ok
+    _refuse(db, first)
+    _refuse(db, second)
+    assert db.run("SELECT count(*) FROM public.cod_strikes;").rows == ["2"]
+    assert _place(db, pg_service, account=ACCOUNT_A, total=10_000).orders
+
+
+def test_a_cleared_strike_cannot_be_recorded_again(
     db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
 ) -> None:
     order_id = str(_place(db, pg_service, account=ACCOUNT_A, total=10_000).orders[0].order_id)
-    failed = db.run(
-        "BEGIN; SET LOCAL session_replication_role = replica; "
-        "INSERT INTO public.dispatch_requests (order_id, courier_partner_id, status) "
-        f"VALUES ('{order_id}', gen_random_uuid(), 'failed'); COMMIT;"
-    )
-    assert failed.ok, failed.error
-    strike = record_cod_strike(
-        order_id=order_id, kind="no_show", note="nobody answered", actor_id=ADMIN
-    )
-    assert strike
+    strike = _refuse(db, order_id)
+    reset_cod_strike(strike_id=strike, reason="mistaken", actor_id=ADMIN)
+    with pytest.raises(AppError) as excinfo:
+        _refuse(db, order_id)
+    assert excinfo.value.code == "cod_strike_already_reset"
 
 
 class _StrikeQuery:

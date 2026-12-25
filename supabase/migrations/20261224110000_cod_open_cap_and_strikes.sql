@@ -149,6 +149,7 @@ as $$
 declare
   v_order record;
   v_id uuid;
+  v_reset_at timestamptz;
   v_keys text[];
   v_hashes text[];
 begin
@@ -169,14 +170,27 @@ begin
   if not v_order.cod then
     raise exception 'FIXA_COD_STRIKE_ORDER: not a cash order';
   end if;
-  select id into v_id from public.cod_strikes where order_id = p_order_id;
+  select id, reset_at into v_id, v_reset_at
+    from public.cod_strikes where order_id = p_order_id;
   if found then
+    if v_reset_at is not null then
+      raise exception 'FIXA_COD_STRIKE_ALREADY_RESET: this order''s strike was cleared';
+    end if;
     return v_id; -- replay: one strike per order
   end if;
-  -- Only an outcome counts: the order was cancelled, or a delivery attempt failed.
-  if v_order.status <> 'cancelled' and not exists (
-    select 1 from public.dispatch_requests d
-     where d.order_id = p_order_id and d.status = 'failed'
+  -- Only an outcome the buyer caused counts: the order was cancelled, or its newest delivery
+  -- attempt failed because the buyer refused or could not be reached. A courier or shop fault,
+  -- a failed return leg and an order that was delivered after all never count.
+  if v_order.status <> 'cancelled' and not (
+    v_order.status not in ('delivered', 'completed')
+    and coalesce((
+      select d.status = 'failed'
+             and d.failure_code in ('customer_refused', 'customer_unavailable')
+        from public.dispatch_requests d
+       where d.order_id = p_order_id and d.direction = 'delivery'
+       order by d.created_at desc, d.id desc
+       limit 1
+    ), false)
   ) then
     raise exception 'FIXA_COD_STRIKE_NOT_FAILED: the order is neither cancelled nor a failed delivery';
   end if;
@@ -264,8 +278,11 @@ begin
     perform pg_advisory_xact_lock(hashtext('cod_phone:' || v_key));
   end loop;
 
-  select count(*) into v_strikes
+  -- One checkout is one decision by the buyer: refusing a parcel from each of two shops that
+  -- were ordered together counts once.
+  select count(distinct so.checkout_group_id) into v_strikes
     from public.cod_strikes s
+    join public.orders so on so.id = s.order_id
    where s.reset_at is null
      and (s.customer_id = p_customer or s.phone_hashes && v_hashes);
   if v_strikes >= 2 then
