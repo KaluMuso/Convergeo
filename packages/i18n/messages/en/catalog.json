@@ -754,7 +754,7 @@
     "failed": "Couldn't save this search. Try again."
   },
   "delivery": {
-    "deliveryToday": "Leaves the shop today. Most arrive tomorrow",
+    "deliveryToday": "Leaves the shop today. Most arrive the next working day",
     "deliveryTomorrow": "Leaves the shop tomorrow",
     "deliveryDays": "Lusaka delivery in {min}–{max} days",
     "pickupToday": "Pickup today",
