@@ -50,7 +50,10 @@ export const ROUTE_SPEC = {
   moderation: { admin: ["flags", "hubs", "moderation"] },
   notifications: {},
   offers: { admin: ["boards", "offers"] },
-  orders: { admin: ["boards", "common", "dispatch", "orders"], services: ["funding"] },
+  orders: {
+    admin: ["boards", "common", "dispatch", "disputes", "orders"],
+    services: ["funding"],
+  },
   roles: { admin: ["common", "rolesUi"] },
   services: { admin: ["boards", "oversightUi"] },
   support: { admin: ["boards", "support"] },

@@ -3096,8 +3096,8 @@
       "hint": "Aucun compteur de notifications échouées n'est encore disponible dans cette console. Consultez le journal support pour l'historique des messages."
     },
     "returns": {
-      "title": "Retours à traiter",
-      "hint": "Demandes de retour en attente d'une réponse."
+      "title": "Retours en attente de la boutique",
+      "hint": "Demandes de retour auxquelles la boutique n'a pas encore répondu."
     }
   },
   "app": {

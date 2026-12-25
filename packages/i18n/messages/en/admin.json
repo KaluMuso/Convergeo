@@ -178,7 +178,7 @@
       },
       "returnsInProgress": {
         "title": "Returns in progress",
-        "subtitle": "Return requests still open, oldest first. They turn overdue after 48 hours. Read-only.",
+        "subtitle": "Return requests still open, unanswered ones first. A request is overdue when the shop has not answered within 48 hours. Read-only.",
         "empty": "No returns in progress.",
         "loading": "Loading returns…",
         "retry": "Try again",
@@ -189,6 +189,7 @@
         "changedMind": "Changed their mind",
         "buyer": "Buyer: {name} · {phone}",
         "shop": "Shop: {name}",
+        "itemPrice": "item price {amount}",
         "noName": "no name",
         "noPhone": "no phone",
         "photos": {
@@ -2557,8 +2558,8 @@
       "hint": "No failed-notification count is available in this console yet. Check the support log for message history."
     },
     "returns": {
-      "title": "Returns to answer",
-      "hint": "Return requests waiting for an answer."
+      "title": "Returns waiting for the shop",
+      "hint": "Return requests the shop has not answered yet."
     }
   },
   "auditLogUi": {

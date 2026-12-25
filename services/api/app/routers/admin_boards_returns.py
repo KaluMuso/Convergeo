@@ -1,7 +1,7 @@
 """Read-only admin board: returns still in progress (not completed or rejected).
 
-Oldest first, with the time left. The photos are loaded for one return at a time, because
-each one needs a short-lived private link.
+Unanswered ones first, then oldest first, with the time left. The photos
+are loaded for one return at a time, because each one needs a short-lived private link.
 """
 
 from __future__ import annotations
@@ -104,6 +104,8 @@ def returns_in_progress_board(
             "order_items(order_id, title_snapshot, qty, unit_price_ngwee)"
         )
         .in_("status", list(_IN_PROGRESS))
+        # "requested" before "approved": the ones nobody has answered must fit first.
+        .order("status", desc=True)
         .order("created_at", desc=False)
         .limit(100)
         .execute()

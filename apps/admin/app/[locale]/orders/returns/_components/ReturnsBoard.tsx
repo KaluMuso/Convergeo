@@ -89,10 +89,12 @@ export function ReturnsBoard({ locale }: { locale: string }) {
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-medium capitalize">{row.status}</p>
-              <DisputeSlaBadge badge={row.sla_badge} />
+              {/* The 48 hours are for the shop's answer, so an approved return has no clock. */}
+              {row.status === "requested" ? <DisputeSlaBadge badge={row.sla_badge} /> : null}
             </div>
             <p className="text-sm">
-              {row.item_title ?? row.id.slice(0, 8)} · {formatK(row.item_total_ngwee)}
+              {row.item_title ?? row.id.slice(0, 8)} ·{" "}
+              {t("itemPrice", { amount: formatK(row.item_total_ngwee) })}
             </p>
             <p className="text-xs text-muted">{row.lane === 1 ? t("faulty") : t("changedMind")}</p>
             <p className="text-xs text-muted">
