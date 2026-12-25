@@ -17,7 +17,13 @@ import jwt
 import psycopg
 import pytest
 from app.core.admin_audit import get_admin_audit_recorder
-from app.core.auth import CurrentUser, admin_permissions_for_request, get_current_user
+from app.core.auth import (
+    CurrentUser,
+    admin_permissions_for_request,
+    get_current_user,
+    load_admin_permissions,
+    load_custom_role_permissions,
+)
 from app.deps import get_supabase_client
 from app.main import create_app
 from app.supabase_client import get_supabase_service_client
@@ -198,6 +204,33 @@ def test_moderator_and_custom_role_permissions_are_combined(
     )
     assert orders.status_code == 200, orders.text
     assert orders.json() == []
+
+
+def test_moderator_with_an_unrelated_custom_role_stays_a_moderator() -> None:
+    """An admin-only route counts the custom role's rights, not the moderator's own."""
+    service = FakeService(["finance.read"])
+    user = CurrentUser(
+        id="00000000-0000-0000-0000-000000000002",
+        roles=frozenset({"moderator", "rbac_finance"}),
+        token="test",
+    )
+    assert load_custom_role_permissions(user, service) == {"finance.read"}
+    assert "vendors.manage" in load_admin_permissions(user, service)
+
+
+def test_moderator_with_an_unrelated_custom_role_is_refused_admin_only_routes(
+    role_client: tuple[TestClient, FakeService, Any],
+) -> None:
+    client, service, app = role_client
+    service.permissions = ["finance.read"]
+    app.dependency_overrides[get_supabase_client] = lambda: service
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(
+        id="00000000-0000-0000-0000-000000000002",
+        roles=frozenset({"moderator", "rbac_finance"}),
+        token="test",
+    )
+    # Branch review needs an admin, or a custom role that itself holds vendors.manage.
+    assert client.get("/admin/branches").status_code == 403
 
 
 def test_standalone_superadmin_inherits_admin_routes_and_finance_cannot_mutate(

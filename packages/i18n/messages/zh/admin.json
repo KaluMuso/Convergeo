@@ -1871,6 +1871,7 @@
       "primary": "主店",
       "note": "给商家的备注（要求补充信息或拒绝时必填）",
       "flagsBlock": "批准前请先处理未处理的重复标记。",
+      "adminOnly": "只有管理员才能批准分店。",
       "history": "历史记录"
     },
     "actions": {
@@ -1917,6 +1918,7 @@
       "primary": "主店通过 KYC 审核。",
       "flagResolved": "该标记已处理。",
       "payoutOtherOwner": "收款号码绝不能在不同店主之间共用。",
+      "confirmedDuplicate": "该店铺已确认为重复店铺，无法批准，请拒绝。",
       "noPacra": "该企业没有 PACRA 号码。",
       "invalidTransition": "该分店尚不能做出此决定。",
       "permission": "您没有执行此操作的权限。",

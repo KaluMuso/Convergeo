@@ -84,6 +84,9 @@ class VendorStatusPatch(BaseModel):
     reason_template: RejectReasonTemplate | None = None
     reviewer_notes: str | None = Field(default=None, max_length=2000)
     checklist: KycChecklistIn | None = None
+    #: The submission the reviewer had open. Required to approve: a newer one may have
+    #: arrived since, with photos nobody has looked at.
+    kyc_record_id: UUID | None = None
 
     @model_validator(mode="after")
     def validate_reject_reason(self) -> VendorStatusPatch:
@@ -270,6 +273,24 @@ def get_vendor_kyc_detail(
     )
 
 
+def _require_viewed_record(body: VendorStatusPatch, current_record_id: str) -> None:
+    """Decide only on the submission that was on the reviewer's screen."""
+    if body.kyc_record_id is None:
+        if body.action == "approve":
+            raise AppError(
+                code="kyc_record_required",
+                message="Reload the ID check and review it again before approving",
+                http_status=422,
+            )
+        return
+    if str(body.kyc_record_id) != current_record_id:
+        raise AppError(
+            code="kyc_record_changed",
+            message="The shop sent new documents. Review them before deciding",
+            http_status=409,
+        )
+
+
 @vendors_router.patch("/{vendor_id}/status", response_model=KycDecisionResponse)
 def patch_vendor_kyc_status(
     vendor_id: UUID,
@@ -291,6 +312,7 @@ def patch_vendor_kyc_status(
         )
 
     record_id = str(kyc_row["id"])
+    _require_viewed_record(body, record_id)
     row = _load_kyc_record_row(service_client, record_id)
     tier = int(row["tier"])
     before = _snapshot_before_decision(service_client, vendor_id=vendor_id_str, kyc_row=row)

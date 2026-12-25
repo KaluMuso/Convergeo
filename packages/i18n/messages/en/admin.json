@@ -747,6 +747,7 @@
         "checklistHint": "Tick every item in the checklist to enable Approve.",
         "adminOnly": "Only an admin can approve a vendor.",
         "licenceNeedsFullReview": "This shop needs a regulator licence. Open the full review to approve it.",
+        "recordChanged": "The shop sent new documents. Check them again before you decide.",
         "rejectVisibleToVendor": "The vendor will see this reason.",
         "confirmApprove": "Approve {vendor}? They will be notified and can start selling.",
         "approveConfirm": "Yes, approve",
@@ -3320,6 +3321,7 @@
       "primary": "main shop",
       "note": "Note to the vendor (required to request info or reject)",
       "flagsBlock": "Resolve the open duplicate flags before approving.",
+      "adminOnly": "Only an admin can approve a branch.",
       "history": "History"
     },
     "actions": {
@@ -3366,6 +3368,7 @@
       "primary": "The main shop is verified through KYC.",
       "flagResolved": "This flag is already resolved.",
       "payoutOtherOwner": "A payout number can never be shared across owners.",
+      "confirmedDuplicate": "This shop is a confirmed duplicate, so it can't be approved. Reject it instead.",
       "noPacra": "This business has no PACRA number.",
       "invalidTransition": "This branch is not ready for that decision.",
       "permission": "You do not have permission for this action.",

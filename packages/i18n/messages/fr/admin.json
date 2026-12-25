@@ -552,6 +552,7 @@
         "checklistHint": "Cochez chaque élément de la liste de contrôle pour activer Approuver.",
         "adminOnly": "Seul un administrateur peut approuver un vendeur.",
         "licenceNeedsFullReview": "Cette boutique nécessite une licence réglementaire. Ouvrez l'examen complet pour l'approuver.",
+        "recordChanged": "La boutique a envoyé de nouveaux documents. Vérifiez-les avant de décider.",
         "rejectVisibleToVendor": "Le vendeur verra ce motif.",
         "confirmApprove": "Approuver {vendor} ? Il sera notifié et pourra commencer à vendre.",
         "approveConfirm": "Oui, approuver",
@@ -2654,6 +2655,7 @@
       "primary": "boutique principale",
       "note": "Note au vendeur (obligatoire pour demander des infos ou refuser)",
       "flagsBlock": "Traitez les doublons ouverts avant d'approuver.",
+      "adminOnly": "Seul un administrateur peut approuver une succursale.",
       "history": "Historique"
     },
     "actions": {
@@ -2700,6 +2702,7 @@
       "primary": "La boutique principale est vérifiée via le KYC.",
       "flagResolved": "Ce signalement est déjà traité.",
       "payoutOtherOwner": "Un numéro de versement ne peut jamais être partagé entre propriétaires.",
+      "confirmedDuplicate": "Cette boutique est un doublon confirmé et ne peut pas être approuvée. Refusez-la plutôt.",
       "noPacra": "Cette entreprise n'a pas de numéro PACRA.",
       "invalidTransition": "Cette succursale n'est pas prête pour cette décision.",
       "permission": "Vous n'avez pas l'autorisation pour cette action.",

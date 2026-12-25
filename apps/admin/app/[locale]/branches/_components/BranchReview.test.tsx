@@ -8,6 +8,7 @@ import { BranchReview } from "./BranchReview";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const request = vi.fn();
+let unrestricted = true;
 
 vi.mock("next-intl", () => {
   const t = (key: string) => key;
@@ -17,6 +18,9 @@ vi.mock("next/link", () => ({
   default: ({ children, href }: { children: React.ReactNode; href: string }) => (
     <a href={href}>{children}</a>
   ),
+}));
+vi.mock("../../../../lib/roles-api", () => ({
+  useAdminPermissions: () => ({ unrestricted }),
 }));
 vi.mock("./api", () => ({
   branchesApi: { request: (...args: unknown[]) => request(...args) },
@@ -70,6 +74,7 @@ async function mount() {
 }
 
 beforeEach(() => {
+  unrestricted = true;
   request.mockReset();
   request.mockResolvedValue(DETAIL);
 });
@@ -92,5 +97,25 @@ describe("BranchReview", () => {
     expect(approve).toBeTruthy();
     expect(approve?.className).toContain("min-h-11");
     expect(document.body.querySelector("#branch-review-note")).not.toBeNull();
+  });
+
+  const approveButton = () =>
+    Array.from(document.body.querySelectorAll("button")).find((button) =>
+      button.textContent?.includes("branches.actions.approve"),
+    );
+
+  it("shows no Approve button to a reviewer who is not a full admin", async () => {
+    unrestricted = false;
+    await mount();
+    expect(approveButton()).toBeUndefined();
+    expect(document.body.textContent).toContain("branches.detail.adminOnly");
+    expect(document.body.textContent).toContain("branches.actions.reject");
+  });
+
+  it("keeps Approve off for a confirmed duplicate", async () => {
+    request.mockResolvedValue({ ...DETAIL, flags: [{ id: "f-1", status: "confirmed" }] });
+    await mount();
+    expect(approveButton()?.disabled).toBe(true);
+    expect(document.body.textContent).toContain("branches.errors.confirmedDuplicate");
   });
 });

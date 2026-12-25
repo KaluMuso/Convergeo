@@ -54,7 +54,7 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
   const canApprove = mayApprove && isChecklistComplete(checks) && !needsLicence;
 
   const submit = async (action: "approve" | "reject") => {
-    if (action === "approve" && !canApprove) {
+    if (!detail || (action === "approve" && !canApprove)) {
       return;
     }
     if (action === "reject" && reason.trim().length < 3) {
@@ -69,6 +69,7 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
           action === "approve"
             ? {
                 action: "approve",
+                kyc_record_id: detail.kyc_record_id,
                 checklist: {
                   nrc_legible: checks.nrcLegible,
                   name_matches: checks.nameMatches,
@@ -78,6 +79,7 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
               }
             : {
                 action: "reject",
+                kyc_record_id: detail.kyc_record_id,
                 reason: reason.trim(),
                 reason_template: "other",
               },
@@ -85,6 +87,14 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
       });
       onComplete();
     } catch (err) {
+      if (err instanceof ApiError && err.code === "kyc_record_changed") {
+        // The shop sent new photos: show them and start the checks again.
+        setChecks(EMPTY_CHECKS);
+        setMode("view");
+        await load();
+        setError(t("recordChanged"));
+        return;
+      }
       setError(
         err instanceof ApiError && err.code === "kyc_checklist_incomplete"
           ? t("checklistHint")

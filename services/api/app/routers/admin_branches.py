@@ -3,7 +3,8 @@
 Mounted on the shared ``/admin`` router, so ``require_admin_scope`` and the
 audited route class apply: every decision writes exactly one ``audit_log`` row
 (the DB transition also appends ``vendor_branch_events`` history). RBAC: mapped
-to ``vendors.manage`` (same as KYC review). Every mutation: admin authz +
+to ``vendors.manage`` (same as KYC review), except approval: it makes a shop live, so it is
+for full admins only. Every mutation: admin authz +
 Pydantic validation + in-router ``ADMIN_WRITE`` rate limit keyed by the admin.
 
 Status changes go through ``transition_vendor_branch`` (guarded state machine):
@@ -24,6 +25,7 @@ from app.core.ratelimit_policies import ADMIN_WRITE
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
+from app.routers.admin_kyc import ensure_can_approve_shop
 from app.schemas.base import StrictModel
 from app.services.branches.evidence_paths import assert_branch_evidence_storage_path
 from app.services.branches.rules import EVIDENCE_BUCKET, raise_mapped
@@ -535,6 +537,25 @@ def _decide(
     )
 
 
+def _refuse_confirmed_duplicate(client: Any, branch_id: UUID) -> None:
+    """A confirmed duplicate stays closed; resolving the flag must not open the shop."""
+    confirmed = _rows(
+        client.table("vendor_branch_flags")
+        .select("id")
+        .eq("vendor_id", str(branch_id))
+        .eq("status", "confirmed")
+        .limit(1)
+        .execute()
+    )
+    if confirmed:
+        raise AppError(
+            code="conflict",
+            message="a confirmed duplicate can't be approved",
+            http_status=409,
+            details={"message_key": "admin.branches.errors.confirmedDuplicate"},
+        )
+
+
 @branches_router.post("/{branch_id}/approve", response_model=DecisionOut)
 def approve_branch(
     branch_id: UUID,
@@ -543,6 +564,8 @@ def approve_branch(
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
     user: Annotated[CurrentUser, Depends(get_current_user)],
 ) -> DecisionOut:
+    ensure_can_approve_shop(user)
+    _refuse_confirmed_duplicate(service_client.client, branch_id)
     note = body.note.strip() if body.note else None
     return _decide(service_client.client, recorder, user.id, branch_id, "approved", note)
 

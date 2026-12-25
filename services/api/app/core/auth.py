@@ -209,7 +209,6 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/admin/branches/{branch_id}"): "vendors.manage",
     ("POST", "/admin/vendors/{vendor_id}/listing-pack"): "vendors.manage",
     ("POST", "/admin/vendors/{vendor_id}/listing-pack/preview"): "vendors.manage",
-    ("POST", "/admin/branches/{branch_id}/approve"): "vendors.manage",
     ("POST", "/admin/branches/{branch_id}/request-info"): "vendors.manage",
     ("POST", "/admin/branches/{branch_id}/reject"): "vendors.manage",
     ("POST", "/admin/branches/flags/{flag_id}/resolve"): "vendors.manage",
@@ -485,15 +484,22 @@ def load_admin_permissions(
         if "moderator" in user.roles
         else frozenset()
     )
+    return base_permissions | load_custom_role_permissions(user, service_client)
+
+
+def load_custom_role_permissions(
+    user: CurrentUser, service_client: SupabaseServiceClient
+) -> frozenset[str]:
+    """Only what the user's custom (``rbac_``) roles grant, without any fixed role's rights."""
     keys = sorted(role for role in user.roles if role.startswith("rbac_"))
     if not keys:
-        return base_permissions
+        return frozenset()
     response = (
         service_client.client.table("admin_roles").select("permissions").in_("key", keys).execute()
     )
     if not isinstance(response.data, list):
-        return base_permissions
-    return base_permissions | frozenset(
+        return frozenset()
+    return frozenset(
         permission
         for row in response.data
         if isinstance(row, dict)
@@ -544,9 +550,11 @@ def require_role(*required_roles: str) -> Callable[..., Awaitable[CurrentUser]]:
                 _admin_route_template(request), request.method
             )
             if permissions:
+                # A moderator's own rights must not pass an admin-only route just because
+                # they also hold some unrelated custom role.
                 allowed = bool(
                     permissions
-                    & load_admin_permissions(current_user, get_supabase_service_client())
+                    & load_custom_role_permissions(current_user, get_supabase_service_client())
                 )
         if not allowed:
             if request.url.path.startswith("/admin"):

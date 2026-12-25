@@ -183,7 +183,6 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/branches/{branch_id}",
             "POST /admin/branches/businesses/{business_id}/pacra",
             "POST /admin/branches/flags/{flag_id}/resolve",
-            "POST /admin/branches/{branch_id}/approve",
             "POST /admin/branches/{branch_id}/reject",
             "POST /admin/branches/{branch_id}/request-info",
             "POST /admin/extras/requests/{request_id}/transition",
@@ -404,6 +403,7 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "PUT /admin/vendors/businesses/{business_id}/tpin",
         # Approving a shop's ID check makes it live: full admins only (founder, 2026-12-25).
         "POST /admin/kyc/{kyc_record_id}/approve",
+        "POST /admin/branches/{branch_id}/approve",
         "POST /admin/catalog/services/{entity_id}/moderate",
         "POST /admin/catalog/services/{entity_id}/restore",
         # Binding a vendor's WhatsApp number lets that number act for the shop.

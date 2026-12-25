@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 MODERATOR_ID = "11111111-1111-1111-1111-111111111111"
 VENDOR_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 KYC_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc"
+OTHER_KYC_ID = "cccccccc-9999-4999-8999-cccccccccccc"
 VALID_TOKEN = "valid.jwt.token"
 
 
@@ -298,7 +299,7 @@ def test_patch_vendor_approve_dispatches_n8n(
     response = api_client.patch(
         f"/admin/vendors/{VENDOR_ID}/status",
         headers=_auth_headers(),
-        json={"action": "approve", "checklist": ALL_CHECKS},
+        json={"action": "approve", "checklist": ALL_CHECKS, "kyc_record_id": KYC_ID},
     )
     assert response.status_code == 200
     assert scheduled
@@ -323,7 +324,7 @@ def test_patch_vendor_approve_fails_if_document_disappeared(
     response = api_client.patch(
         f"/admin/vendors/{VENDOR_ID}/status",
         headers=_auth_headers(),
-        json={"action": "approve", "checklist": ALL_CHECKS},
+        json={"action": "approve", "checklist": ALL_CHECKS, "kyc_record_id": KYC_ID},
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "kyc_document_missing"
@@ -331,6 +332,46 @@ def test_patch_vendor_approve_fails_if_document_disappeared(
     assert fake_client.tables["vendors"].rows[0]["status"] == "pending_kyc"
     assert fake_client.tables["kyc_records"].rows[0]["status"] == "submitted"
     assert fake_client.tables["notification_outbox"].rows == []
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "code"),
+    [
+        # An older page that does not say which submission it showed.
+        ({"action": "approve", "checklist": ALL_CHECKS}, 422, "kyc_record_required"),
+        # The shop sent new photos while the old ones were on screen.
+        (
+            {"action": "approve", "checklist": ALL_CHECKS, "kyc_record_id": OTHER_KYC_ID},
+            409,
+            "kyc_record_changed",
+        ),
+        (
+            {"action": "reject", "reason": "Blurred photo", "kyc_record_id": OTHER_KYC_ID},
+            409,
+            "kyc_record_changed",
+        ),
+    ],
+)
+def test_decision_needs_the_submission_that_was_viewed(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    body: dict[str, object],
+    status: int,
+    code: str,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"admin"}))
+    _seed_vendor_queue(fake_client)
+    decide = MagicMock()
+    monkeypatch.setattr("app.routers.admin_vendors.transition_approve", decide)
+    monkeypatch.setattr("app.routers.admin_vendors.transition_reject", decide)
+
+    response = api_client.patch(
+        f"/admin/vendors/{VENDOR_ID}/status", headers=_auth_headers(), json=body
+    )
+    assert response.status_code == status
+    assert response.json()["error"]["code"] == code
+    decide.assert_not_called()
 
 
 def test_vendor_kyc_detail_rejects_foreign_document_path(
@@ -397,7 +438,7 @@ def test_vendor_endpoints_forbid_customer(
         api_client.patch(
             f"/admin/vendors/{VENDOR_ID}/status",
             headers=_auth_headers(),
-            json={"action": "approve"},
+            json={"action": "approve", "kyc_record_id": KYC_ID},
         ).status_code
         == 403
     )
@@ -418,7 +459,7 @@ def test_patch_vendor_approve_refused_without_full_checklist(
     _seed_vendor_queue(fake_client)
     approve = MagicMock()
     monkeypatch.setattr("app.routers.admin_vendors.transition_approve", approve)
-    body: dict[str, object] = {"action": "approve"}
+    body: dict[str, object] = {"action": "approve", "kyc_record_id": KYC_ID}
     if checklist is not None:
         body["checklist"] = checklist
 
@@ -445,7 +486,7 @@ def test_patch_vendor_approve_refuses_licence_tier_without_licence_details(
     response = api_client.patch(
         f"/admin/vendors/{VENDOR_ID}/status",
         headers=_auth_headers(),
-        json={"action": "approve", "checklist": ALL_CHECKS},
+        json={"action": "approve", "checklist": ALL_CHECKS, "kyc_record_id": KYC_ID},
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "kyc_licence_required"
@@ -465,7 +506,7 @@ def test_patch_vendor_approve_is_admin_only(
     response = api_client.patch(
         f"/admin/vendors/{VENDOR_ID}/status",
         headers=_auth_headers(),
-        json={"action": "approve", "checklist": ALL_CHECKS},
+        json={"action": "approve", "checklist": ALL_CHECKS, "kyc_record_id": KYC_ID},
     )
     assert response.status_code == 403
     approve.assert_not_called()
@@ -482,7 +523,7 @@ def test_patch_vendor_checklist_rejects_unknown_or_non_bool_items(
         response = api_client.patch(
             f"/admin/vendors/{VENDOR_ID}/status",
             headers=_auth_headers(),
-            json={"action": "approve", "checklist": bad},
+            json={"action": "approve", "checklist": bad, "kyc_record_id": KYC_ID},
         )
         assert response.status_code == 422
 

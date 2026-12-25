@@ -709,6 +709,32 @@ def test_admin_approve_blocked_by_open_flags(h: Harness) -> None:
     assert h.db.rows("audit_log") == []
 
 
+def test_custom_role_cannot_approve_a_branch(h: Harness, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "app.core.auth.load_custom_role_permissions", lambda *_: frozenset({"vendors.manage"})
+    )
+    _pending(h)
+    h.as_user(ADMIN_ID, "rbac_vendor_ops")
+    response = h.client.post(f"/admin/branches/{BRANCH_A2}/approve", json={}, headers=AUTH)
+    assert response.status_code == 403
+    assert h.db.rpc_calls == []
+
+
+def test_confirmed_duplicate_cannot_be_approved(h: Harness) -> None:
+    _pending(h)
+    h.as_user(ADMIN_ID, "admin")
+    h.db.tables["vendor_branch_flags"] = [
+        {"id": FLAG_ID, "vendor_id": BRANCH_A2, "kind": "same_name", "status": "confirmed"}
+    ]
+    response = h.client.post(f"/admin/branches/{BRANCH_A2}/approve", json={}, headers=AUTH)
+    assert response.status_code == 409
+    assert (
+        response.json()["error"]["details"]["message_key"]
+        == "admin.branches.errors.confirmedDuplicate"
+    )
+    assert h.db.rpc_calls == []
+
+
 @pytest.mark.parametrize("path", ["request-info", "reject"])
 def test_admin_info_and_reject_need_a_note(h: Harness, path: str) -> None:
     h.as_user(ADMIN_ID, "admin")

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ApiError } from "@vergeo/config";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +13,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const request = vi.fn();
 let unrestricted = true;
+let loadedRecordId = "k-1";
 
 vi.mock("next-intl", () => {
   const t = (key: string) => key; // stable identity: the dialog's load() depends on it
@@ -30,6 +32,7 @@ vi.mock("./DocViewer", () => ({ DocViewer: () => null }));
 vi.mock("./api", () => ({
   kycApi: { request: (...args: unknown[]) => request(...args) },
   loadVendorKycDetail: vi.fn(async () => ({
+    kyc_record_id: loadedRecordId,
     documents: [],
     momo_name_match: null,
   })),
@@ -77,6 +80,7 @@ async function tickAll() {
 beforeEach(() => {
   request.mockReset();
   unrestricted = true;
+  loadedRecordId = "k-1";
 });
 afterEach(async () => {
   await act(async () => root?.unmount());
@@ -130,6 +134,7 @@ describe("KycReviewDialog approve gate", () => {
     expect(path).toBe("/admin/vendors/v-1/status");
     expect(JSON.parse(init.body)).toEqual({
       action: "approve",
+      kyc_record_id: "k-1",
       checklist: {
         nrc_legible: true,
         name_matches: true,
@@ -137,5 +142,30 @@ describe("KycReviewDialog approve gate", () => {
         not_expired: true,
       },
     });
+  });
+
+  it("starts the checks again when the shop sent new documents", async () => {
+    request.mockRejectedValue(new ApiError("kyc_record_changed", "changed", { status: 409 }));
+    await mount(1);
+    await tickAll();
+    await act(async () => approveButton().click());
+    loadedRecordId = "k-2";
+    const confirm = Array.from(host!.querySelectorAll("button")).find(
+      (b) => b.textContent === "approveConfirm",
+    ) as HTMLButtonElement;
+    await act(async () => confirm.click());
+    expect(host!.querySelector('[role="alert"]')?.textContent).toBe("recordChanged");
+    expect(approveButton().disabled).toBe(true);
+
+    request.mockReset();
+    request.mockResolvedValue({});
+    await tickAll();
+    await act(async () => approveButton().click());
+    const again = Array.from(host!.querySelectorAll("button")).find(
+      (b) => b.textContent === "approveConfirm",
+    ) as HTMLButtonElement;
+    await act(async () => again.click());
+    const [, init] = request.mock.calls[0] as [string, { body: string }];
+    expect(JSON.parse(init.body).kyc_record_id).toBe("k-2");
   });
 });
