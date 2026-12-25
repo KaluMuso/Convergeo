@@ -80,6 +80,17 @@ class RecordedTests(unittest.TestCase):
         self.assertFalse(sm.matches_applied(SQL, APPLIED[:1]))
         self.assertFalse(sm.matches_applied(SQL, []))
 
+    def test_semicolon_moved_into_a_line_comment_fails(self) -> None:
+        applied = ["alter table t add a int -- note", "alter table t enable row level security"]
+        hidden = "alter table t add a int -- note; alter table t enable row level security;"
+        kept = "alter table t add a int -- note\n;\nalter table t enable row level security;"
+        self.assertFalse(sm.matches_applied(hidden, applied))
+        self.assertTrue(sm.matches_applied(kept, applied))
+
+    def test_only_ascii_whitespace_is_ignored(self) -> None:
+        self.assertFalse(sm.matches_applied("drop table foo\u00a0;", ["drop table foo"]))
+        self.assertFalse(sm.matches_applied("select 1;\n-- x\rdrop table t;", ["select 1"]))
+
     def test_parse_recorded_reads_json_rows(self) -> None:
         out = '20261210120000|["select \'a|b\'","-- c\\nselect 2"]\n'
         self.assertEqual(

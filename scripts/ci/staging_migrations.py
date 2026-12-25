@@ -51,6 +51,10 @@ def _is_db_path(path: str) -> bool:
     return bool(path) and (path.startswith(rv.MIGRATION_PREFIX) or path in rv.MIGRATION_PATHS)
 
 
+# ASCII whitespace only: Postgres treats e.g. a non-breaking space as part of a name.
+_SPACE = " \t\r\n\f\v"
+
+
 def matches_applied(text: str, statements: list[str]) -> bool:
     """True when the file is exactly the statements staging applied, joined by semicolons.
 
@@ -59,12 +63,17 @@ def matches_applied(text: str, statements: list[str]) -> bool:
     aside), separated only by whitespace and at least one semicolon. After the last one only
     whitespace, semicolons and line comments may remain. Anything else fails closed.
     """
-    rest = text.replace("\r\n", "\n").lstrip()
+    rest = text.replace("\r\n", "\n").lstrip(_SPACE)
     if not statements:
         return False
+    previous = ""
     for index, statement in enumerate(statements):
         if index:
-            gap = re.match(r"\s*;[\s;]*", rest)
+            # After a line comment the semicolon must start a new line, or it (and the next
+            # statement) would be inside the comment.
+            comment = "--" in previous.rsplit("\n", 1)[-1]
+            pattern = r"[ \t\r\f\v]*\n\s*;[\s;]*" if comment else r"\s*;[\s;]*"
+            gap = re.match(pattern, rest, re.ASCII)
             if gap is None:
                 return False
             rest = rest[gap.end():]
@@ -72,7 +81,8 @@ def matches_applied(text: str, statements: list[str]) -> bool:
         if not wanted or not rest.startswith(wanted):
             return False
         rest = rest[len(wanted):]
-    return re.fullmatch(r"(?:[\s;]|--[^\n]*(?:\n|$))*", rest) is not None
+        previous = wanted
+    return re.fullmatch(r"(?:[\s;]|--[^\r\n]*(?:[\r\n]|$))*", rest, re.ASCII) is not None
 
 
 def migrations_recorded_on_staging(
@@ -146,7 +156,8 @@ def staging_versions(url: str) -> dict[str, list[str]] | None:
 def parse_recorded(out: str) -> dict[str, list[str]]:
     """Parse ``version|json array`` lines (JSON escapes newlines, so one row per line)."""
     result: dict[str, list[str]] = {}
-    for line in out.splitlines():
+    # split("\n") only: JSON leaves U+2028 and U+0085 unescaped and splitlines() would cut there.
+    for line in out.split("\n"):
         version, separator, payload = line.partition("|")
         if separator:
             result[version.strip()] = [str(item) for item in json.loads(payload) if item is not None]
