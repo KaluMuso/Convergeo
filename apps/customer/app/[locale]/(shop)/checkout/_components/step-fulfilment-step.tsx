@@ -15,9 +15,11 @@ import {
   type DeliveryPromise,
   LUSAKA_CUTOFF_HOUR,
   deliveryPromise,
+  daysToFirstDispatch,
   lusakaHour,
 } from "../../../../../lib/delivery-estimate";
 import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
+import { commonOpenDays, shopConfirmsDay } from "../../../../../lib/shop-open-days";
 import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
 import { AreaPicker, type DeliveryArea } from "./area-picker";
@@ -118,6 +120,8 @@ export function StepFulfilment({
   // undefined = not loaded yet; null = failed (the landmark still prices delivery).
   const [areas, setAreas] = useState<DeliveryArea[] | null | undefined>(undefined);
   const [serverPromise, setServerPromise] = useState<DeliveryPromise | null>(null);
+  // The API found no day to promise (shop hours): the shop confirms it.
+  const [serverNeedsShop, setServerNeedsShop] = useState(false);
   const [choices, setChoices] = useState<GroupChoice[]>(
     session.vendor_groups.map((group) => ({
       vendor_id: group.vendor_id,
@@ -146,6 +150,9 @@ export function StepFulfilment({
       current.map((choice) => (choice.vendor_id === vendorId ? { ...choice, fulfilment } : choice)),
     );
     setTotals(null);
+    // The promise depends on which shops deliver, so the old server answer is stale.
+    setServerPromise(null);
+    setServerNeedsShop(false);
   };
 
   const deliveryWanted = choices.some((choice) => choice.fulfilment === "delivery");
@@ -206,6 +213,7 @@ export function StepFulfilment({
         total_ngwee: number;
         groups: FulfilmentGroupResult[];
         delivery_promise?: ApiPromise | null;
+        delivery_promise_needs_shop?: boolean;
       }>("/checkout/steps/fulfilment", {
         method: "POST",
         body: JSON.stringify({
@@ -221,6 +229,7 @@ export function StepFulfilment({
         }),
       });
       const apiPromise = response.delivery_promise;
+      setServerNeedsShop(response.delivery_promise_needs_shop === true);
       setServerPromise(
         apiPromise
           ? {
@@ -238,6 +247,16 @@ export function StepFulfilment({
         groups: response.groups ?? [],
         addressId,
         landmark: deliveryNeeded ? landmark.trim() : null,
+        deliveryOpenDays: commonOpenDays(
+          choices
+            .filter((choice) => choice.fulfilment === "delivery")
+            .map(
+              (choice) =>
+                session.vendor_groups.find((g) => g.vendor_id === choice.vendor_id)?.open_days,
+            ),
+        ),
+        addressType,
+        promiseNeedsShop: response.delivery_promise_needs_shop === true,
       };
       setTotals(nextTotals);
       if (isOverPilotOrderCap(nextTotals.total_ngwee, pilotMaxOrderNgwee)) {
@@ -280,7 +299,22 @@ export function StepFulfilment({
     group.items.some((item) => item.fulfilment_mode === "made_to_order"),
   );
   // Lusaka clock, read once per render; the copy is advisory (vendor confirms dispatch).
-  const afterCutoff = lusakaHour(new Date()) >= LUSAKA_CUTOFF_HOUR;
+  // First dispatch day skips Sundays and public holidays, so a day-before-a-holiday order
+  // is never told "tomorrow" when tomorrow nobody dispatches.
+  const openDays = commonOpenDays(
+    choices
+      .filter((choice) => choice.fulfilment === "delivery")
+      .map(
+        (choice) => session.vendor_groups.find((g) => g.vendor_id === choice.vendor_id)?.open_days,
+      ),
+  );
+  const dispatchDelay = daysToFirstDispatch(new Date(), openDays);
+  const cutoffCopy: "before" | "after" | "closed" =
+    dispatchDelay === 0
+      ? "before"
+      : dispatchDelay === 1 && lusakaHour(new Date()) >= LUSAKA_CUTOFF_HOUR
+        ? "after"
+        : "closed";
   // The same-day cut-off is a Lusaka dispatch promise: only for delivery, and only
   // while the address is (or may still be) inside a Lusaka delivery zone. Pickup
   // orders and addresses the API placed outside every zone never see it.
@@ -288,17 +322,22 @@ export function StepFulfilment({
     errorMessage === labels.outsideZone ||
     (totals?.groups ?? []).some((group) => group.fulfilment === "delivery" && !group.delivery_zone);
   const showDispatchCutoff = Boolean(guide) && deliverySelected && !outsideZone;
-  const promise = serverPromise ?? deliveryPromise(new Date(), addressType);
-  const promiseLine = deliverySelected
-    ? promiseCopy(promise, guide, (iso) =>
-        new Intl.DateTimeFormat(`${locale}-ZM`, {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-          timeZone: "UTC",
-        }).format(new Date(`${iso}T00:00:00Z`)),
-      )
-    : null;
+  const promise = shopConfirmsDay(openDays)
+    ? null
+    : (serverPromise ?? deliveryPromise(new Date(), addressType, false, openDays));
+  // No day can be promised (no shared open day, Sunday only, hours unreadable): the shop confirms.
+  const needsShop = deliverySelected && (serverNeedsShop || promise === null);
+  const promiseLine =
+    deliverySelected && promise
+      ? promiseCopy(promise, guide, (iso) =>
+          new Intl.DateTimeFormat(`${locale}-ZM`, {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            timeZone: "UTC",
+          }).format(new Date(`${iso}T00:00:00Z`)),
+        )
+      : null;
 
   return (
     <div className="space-y-5">
@@ -323,9 +362,15 @@ export function StepFulfilment({
         >
           <p className="font-body text-sm font-semibold text-text">{guide.cutoffTitle}</p>
           <p className="font-body text-sm text-text-2">
-            {afterCutoff ? guide.cutoffAfter : guide.cutoffBefore}
+            {needsShop
+              ? guide.shopConfirmsDay
+              : cutoffCopy === "before"
+                ? guide.cutoffBefore
+                : cutoffCopy === "after"
+                  ? guide.cutoffAfter
+                  : guide.cutoffClosed}
           </p>
-          {promiseLine ? (
+          {promiseLine && !needsShop ? (
             <p className="font-body text-sm font-semibold text-text" data-testid="checkout-promise">
               {promiseLine}
             </p>
@@ -346,12 +391,14 @@ export function StepFulfilment({
                 setAreaSlug(slug);
                 setTotals(null);
                 setServerPromise(null);
+                setServerNeedsShop(false);
               }}
               addressType={addressType}
               onAddressTypeChange={(type) => {
                 setAddressType(type);
                 setTotals(null);
                 setServerPromise(null);
+                setServerNeedsShop(false);
               }}
               labels={areaLabels}
             />

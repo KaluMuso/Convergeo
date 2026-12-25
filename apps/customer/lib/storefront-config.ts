@@ -1,4 +1,5 @@
 import { absoluteApiUrl, getApiBaseUrl } from "./api-base-url";
+import { fetchRead } from "./fetch-read";
 
 /**
  * Read-only storefront display thresholds from `GET /public/config/storefront`
@@ -68,7 +69,7 @@ export async function fetchStorefrontConfig(): Promise<StorefrontConfig> {
     return EMPTY_STOREFRONT_CONFIG;
   }
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: { revalidate: 60 },
       signal: AbortSignal.timeout(2_000),
     });
