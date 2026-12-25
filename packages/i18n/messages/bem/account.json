@@ -213,7 +213,7 @@
       },
       "priceTotal": "⚠ Total to pay now",
       "vendorLine": "⚠ From {vendor}",
-      "itemCount": "⚠ {count} items",
+      "itemCount": "⚠ Items: {count}",
       "viewOrder": "⚠ View order",
       "networkLegend": "⚠ Mobile network",
       "phone": {

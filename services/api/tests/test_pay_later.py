@@ -21,6 +21,7 @@ from app.services.orders.unpaid_window import (
     load_window_minutes,
     parse_window_minutes,
     pay_by,
+    pay_later_for_checkout,
     pay_later_on,
 )
 from app.services.payments import unanswered
@@ -163,6 +164,7 @@ class TestReminderJob:
         assert (now - timedelta(minutes=90)).isoformat() in sql  # 30 min before expiry
         assert (now - timedelta(minutes=120)).isoformat() in sql  # not already expired
         assert "'initiated', 'ussd_pushed', 'pay_offline', 'success'" in sql
+        assert "oi.item_kind <> 'product'" in sql  # no reminder for tickets and services
 
     def test_job_notifies_each_order_once_per_tick(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(jobs, "_pay_later_on", lambda: True)
@@ -334,6 +336,88 @@ class TestSwitchedOff:
         assert "('pay_later', false," in TestClaimMigration.SQL
 
 
+class _Tables:
+    """One canned answer per table; filters are not applied."""
+
+    def __init__(self, **tables: Any) -> None:
+        self.tables = tables
+        self.name = ""
+
+    def table(self, name: str) -> _Tables:
+        self.name = name
+        return self
+
+    def select(self, *_a: Any) -> _Tables:
+        return self
+
+    eq = in_ = limit = select
+
+    def execute(self) -> Any:
+        data = self.tables[self.name]
+        if isinstance(data, Exception):
+            raise data
+        return SimpleNamespace(data=data)
+
+
+def _line(order_id: str, kind: str = "product") -> dict[str, Any]:
+    return {"order_id": order_id, "item_kind": kind}
+
+
+class TestOnlyProductCheckoutsArePaidLater:
+    ORDERS = [{"id": "a"}, {"id": "b"}]
+
+    @pytest.mark.parametrize(
+        ("on", "lines", "expected"),
+        [
+            (True, [_line("a"), _line("b")], True),
+            (False, [_line("a"), _line("b")], False),
+            (True, [_line("a"), _line("b", "ticket")], False),
+            (True, [_line("a"), _line("b", "service_deposit")], False),
+            (True, [_line("a")], False),  # an order whose lines are missing
+            (True, [], False),
+            (True, RuntimeError("down"), False),
+        ],
+    )
+    def test_checkout(self, on: bool, lines: Any, expected: bool) -> None:
+        client = _Tables(feature_flags=[{"enabled": on}], orders=self.ORDERS, order_items=lines)
+        assert pay_later_for_checkout(client, GROUP) is expected
+
+    @pytest.mark.parametrize(
+        ("lines", "second_awaits", "expected"),
+        [
+            ([_line("a"), _line("b")], True, 2),
+            ([_line("a"), _line("b", "ticket")], True, 0),
+            ([_line("a"), _line("b")], False, 0),  # one shop's order was cancelled
+        ],
+    )
+    def test_the_list_shows_a_checkout_only_when_it_can_be_paid(
+        self, lines: Any, second_awaits: bool, expected: int
+    ) -> None:
+        def order(order_id: str, awaiting: bool) -> co.OrderSummaryOut:
+            return co.OrderSummaryOut(
+                id=order_id,
+                vendor_id="v",
+                vendor_name="Shop",
+                status="placed" if awaiting else "cancelled",
+                fulfilment="delivery",
+                cod=False,
+                paid=False,
+                payment_mode="prepaid",
+                total_ngwee=100,
+                item_count=1,
+                created_at="2026-12-07T10:00:00Z",
+                awaiting_payment=awaiting,
+                pay_by="2026-12-07T12:00:00Z" if awaiting else None,
+            )
+
+        shown = co._whole_checkout_awaiting(
+            SimpleNamespace(client=_Tables(order_items=lines)),
+            [order("a", True), order("b", second_awaits)],
+        )
+        assert sum(o.awaiting_payment for o in shown) == expected
+        assert sum(o.pay_by is not None for o in shown) == expected
+
+
 class TestSwitchedOnCallers:
     """The attempt closes but the order stays; unpaid holds do not use up the daily cap."""
 
@@ -342,7 +426,7 @@ class TestSwitchedOnCallers:
         self, monkeypatch: pytest.MonkeyPatch, status: str
     ) -> None:
         closed: list[str] = []
-        monkeypatch.setattr(unanswered, "pay_later_on", lambda _c: True)
+        monkeypatch.setattr(unanswered, "pay_later_for_checkout", lambda _c, _g: True)
         monkeypatch.setattr(
             unanswered, "apply_payment_status", lambda _s, **kw: closed.append(kw["payment_id"])
         )

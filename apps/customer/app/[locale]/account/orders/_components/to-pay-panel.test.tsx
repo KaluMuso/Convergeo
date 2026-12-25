@@ -185,6 +185,7 @@ describe("ToPayPanel", () => {
       getPaymentStatus.mockClear();
       getPaymentStatus.mockResolvedValue(waitingStatus);
       render(<ToPayPanel locale="en" accessToken="token" groups={[group]} labels={labels} />);
+      await screen.findByTestId("to-pay-in-progress");
       await vi.advanceTimersByTimeAsync(11_000);
       expect(getPaymentStatus.mock.calls.length).toBeGreaterThanOrEqual(3);
     } finally {
@@ -215,6 +216,26 @@ describe("ToPayPanel", () => {
     expect(push).toHaveBeenCalledWith(
       `/en/checkout/pending/${encodeURIComponent(group.checkout_group_id)}`,
     );
+  });
+
+  it("sends an open card payment back to the card page", async () => {
+    getPaymentStatus.mockResolvedValue({ ...waitingStatus, status: "initiated", rail: "card" });
+    render(
+      <ToPayPanel
+        locale="en"
+        accessToken="token"
+        groups={[group]}
+        labels={labels}
+        cancelMinMs={0}
+      />,
+    );
+    expect(await screen.findByTestId("to-pay-card")).toHaveAttribute(
+      "href",
+      `/en/checkout/card/pay-1?group=${group.checkout_group_id}`,
+    );
+    expect(screen.queryByTestId("to-pay-pay")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("to-pay-in-progress")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("to-pay-cancel-prompt")).not.toBeInTheDocument();
   });
 
   it("blocks Pay all while a prompt is in progress", async () => {

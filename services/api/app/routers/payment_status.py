@@ -18,7 +18,7 @@ from app.routers.checkout_payment import (
 )
 from app.schemas.base import NgweeInt, StrictModel
 from app.services.orders.state import ActorRole
-from app.services.orders.unpaid_window import pay_later_on
+from app.services.orders.unpaid_window import pay_later_for_checkout
 from app.services.payments.base import (
     PaymentStrategy,
 )
@@ -358,7 +358,7 @@ async def get_payment_status(
     if status.status == PaymentStatus.CANCELLED.value and all(
         order.get("status") == "placed" for order in orders
     ):
-        status.order_kept = pay_later_on(service.client)
+        status.order_kept = pay_later_for_checkout(service.client, checkout_group_id)
     return status
 
 
@@ -570,7 +570,7 @@ async def cancel_unanswered_payment(
         return PaymentCancelResponse(
             checkout_group_id=body.checkout_group_id,
             result="cancelled",
-            order_kept=pay_later_on(service.client),
+            order_kept=pay_later_for_checkout(service.client, body.checkout_group_id),
         )
     if outcome == UnansweredOutcome.COLLECTED:
         raise AppError(

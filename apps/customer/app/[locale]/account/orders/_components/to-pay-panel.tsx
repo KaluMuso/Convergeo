@@ -6,6 +6,7 @@ import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { FormField } from "@vergeo/ui/src/form-field";
 import { Input } from "@vergeo/ui/src/input";
+import { LinkButton } from "@vergeo/ui/src/link-button";
 import { Modal } from "@vergeo/ui/src/modal";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -151,8 +152,14 @@ export function ToPayPanel({
     return resolveMomoPollOutcome(status) === "waiting";
   };
 
+  /** An open card payment is finished on the card page; there is no phone prompt to cancel. */
+  const openCardPaymentId = (groupId: string): string | null =>
+    isWaiting(groupId) && statusByGroup[groupId]?.rail === "card"
+      ? (statusByGroup[groupId]?.payment_id ?? null)
+      : null;
+
   const canCancel = (groupId: string): boolean => {
-    if (!isWaiting(groupId)) {
+    if (!isWaiting(groupId) || openCardPaymentId(groupId)) {
       return false;
     }
     const since = waitingSince[groupId];
@@ -192,9 +199,9 @@ export function ToPayPanel({
     } catch (caught) {
       setError(paymentErrorMessage(caught, labels.errors));
       await refreshStatus(group.checkout_group_id);
-    } finally {
       setBusyGroup(null);
     }
+    // After a good start the button stays busy until the waiting page opens.
   };
 
   const confirmCancel = async () => {
@@ -224,7 +231,8 @@ export function ToPayPanel({
         const payBy = groupPayBy(group);
         const awaitingTotal = groupAwaitingTotalNgwee(group);
         const awaitingOrders = group.orders.filter((order) => order.awaiting_payment);
-        const waiting = isWaiting(group.checkout_group_id);
+        const cardPaymentId = openCardPaymentId(group.checkout_group_id);
+        const waiting = isWaiting(group.checkout_group_id) && !cardPaymentId;
 
         return (
           <article
@@ -281,41 +289,43 @@ export function ToPayPanel({
               </p>
             </div>
 
-            <div className="space-y-3 rounded-card border border-border bg-surface p-4">
-              <fieldset>
-                <legend className="mb-2 text-sm font-medium text-display-ink">
-                  {labels.networkLegend}
-                </legend>
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <PaymentRailChoice
-                    name={`${railGroupId}-${group.checkout_group_id}`}
-                    rail="mtn"
-                    label={labels.railMtn}
-                    checked={rail === "mtn"}
-                    onChange={() => setRail("mtn")}
-                  />
-                  <PaymentRailChoice
-                    name={`${railGroupId}-${group.checkout_group_id}`}
-                    rail="airtel"
-                    label={labels.railAirtel}
-                    checked={rail === "airtel"}
-                    onChange={() => setRail("airtel")}
-                  />
-                </div>
-              </fieldset>
+            {cardPaymentId ? null : (
+              <div className="space-y-3 rounded-card border border-border bg-surface p-4">
+                <fieldset>
+                  <legend className="mb-2 text-sm font-medium text-display-ink">
+                    {labels.networkLegend}
+                  </legend>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <PaymentRailChoice
+                      name={`${railGroupId}-${group.checkout_group_id}`}
+                      rail="mtn"
+                      label={labels.railMtn}
+                      checked={rail === "mtn"}
+                      onChange={() => setRail("mtn")}
+                    />
+                    <PaymentRailChoice
+                      name={`${railGroupId}-${group.checkout_group_id}`}
+                      rail="airtel"
+                      label={labels.railAirtel}
+                      checked={rail === "airtel"}
+                      onChange={() => setRail("airtel")}
+                    />
+                  </div>
+                </fieldset>
 
-              <FormField label={labels.phoneLabel} helpText={labels.phoneHelp}>
-                <Input
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel-national"
-                  placeholder={labels.phonePlaceholder}
-                  value={nationalNumber}
-                  onChange={(event) => setNationalNumber(event.target.value)}
-                  data-testid="to-pay-phone"
-                />
-              </FormField>
-            </div>
+                <FormField label={labels.phoneLabel} helpText={labels.phoneHelp}>
+                  <Input
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel-national"
+                    placeholder={labels.phonePlaceholder}
+                    value={nationalNumber}
+                    onChange={(event) => setNationalNumber(event.target.value)}
+                    data-testid="to-pay-phone"
+                  />
+                </FormField>
+              </div>
+            )}
 
             {waiting ? (
               <p role="status" className="text-sm text-text-2" data-testid="to-pay-in-progress">
@@ -334,18 +344,31 @@ export function ToPayPanel({
               </button>
             ) : null}
 
-            <Button
-              type="button"
-              size="lg"
-              className="w-full"
-              disabled={payDisabled(group)}
-              loading={busyGroup === group.checkout_group_id}
-              loadingLabel={labels.paying}
-              onClick={() => void startPay(group)}
-              data-testid="to-pay-pay"
-            >
-              {awaitingOrders.length > 1 ? labels.payAll : labels.payOne}
-            </Button>
+            {cardPaymentId && !isPayByExpired(payBy) ? (
+              <LinkButton
+                href={`/${locale}/checkout/card/${encodeURIComponent(cardPaymentId)}?group=${encodeURIComponent(group.checkout_group_id)}`}
+                variant="primary"
+                size="lg"
+                className="w-full"
+                LinkComponent={Link}
+                data-testid="to-pay-card"
+              >
+                {labels.payOne}
+              </LinkButton>
+            ) : (
+              <Button
+                type="button"
+                size="lg"
+                className="w-full"
+                disabled={payDisabled(group)}
+                loading={busyGroup === group.checkout_group_id}
+                loadingLabel={labels.paying}
+                onClick={() => void startPay(group)}
+                data-testid="to-pay-pay"
+              >
+                {awaitingOrders.length > 1 ? labels.payAll : labels.payOne}
+              </Button>
+            )}
           </article>
         );
       })}

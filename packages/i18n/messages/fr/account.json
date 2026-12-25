@@ -451,7 +451,7 @@
       },
       "priceTotal": "Total à payer maintenant",
       "vendorLine": "Chez {vendor}",
-      "itemCount": "{count} articles",
+      "itemCount": "Articles : {count}",
       "viewOrder": "Voir la commande",
       "networkLegend": "Réseau mobile",
       "phone": {

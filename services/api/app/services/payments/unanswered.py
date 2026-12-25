@@ -14,8 +14,9 @@ transition (stock and coupon are released by its triggers). If the buyer approve
 prompt afterwards, the late collection is recorded as a ``payment_cancelled`` exception and
 refunded to the paying number by the late-collection path; it never reaches a vendor.
 
-With the ``pay_later`` flag on, only the attempt is closed: the order stays ``placed`` (stock
-and coupon still reserved) until its payment window ends, so the buyer can pay again.
+With the ``pay_later`` flag on, a checkout with only products just has its attempt closed: the
+order stays ``placed`` (stock and coupon still reserved) until its payment window ends, so the
+buyer can pay again.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ from typing import Any
 
 from app.errors import AppError
 from app.services.orders.state import ActorRole, OrderEvent, transition_order
-from app.services.orders.unpaid_window import pay_later_on
+from app.services.orders.unpaid_window import pay_later_for_checkout
 from app.services.payments.base import (
     ProviderOutcome,
     QueryStatusRequest,
@@ -163,7 +164,7 @@ async def cancel_unanswered_attempt(
     attempts = _waiting_attempts(service, checkout_group_id)
     current = now or datetime.now(UTC)
     if not attempts:
-        if pay_later_on(service.client):
+        if pay_later_for_checkout(service.client, checkout_group_id):
             return UnansweredOutcome.NOT_APPLICABLE
         # A previous call cancelled the attempt but the order cancel was refused or failed:
         # finish it (the guarded cancel still refuses if money was collected).
@@ -213,7 +214,7 @@ async def cancel_unanswered_attempt(
             # The attempt moved concurrently (e.g. webhook success): do not touch the order.
             logger.warning("unanswered.payment_not_cancelled", extra={"payment_id": attempt.id})
             return UnansweredOutcome.UNVERIFIED
-    if pay_later_on(service.client):
+    if pay_later_for_checkout(service.client, checkout_group_id):
         return UnansweredOutcome.CANCELLED
     done = _cancel_placed_orders(
         service,

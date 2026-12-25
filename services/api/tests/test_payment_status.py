@@ -568,7 +568,9 @@ class TestCancelUnansweredAttempt:
     def test_cancelled_attempt_keeps_the_order_with_pay_later(
         self, monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
     ) -> None:
-        monkeypatch.setattr("app.routers.payment_status.pay_later_on", lambda _c: True)
+        monkeypatch.setattr(
+            "app.routers.payment_status.pay_later_for_checkout", lambda _c, _g: True
+        )
         response = self._post(monkeypatch, fake_client, outcome="cancelled")
         assert response.json()["order_kept"] is True
 
@@ -596,7 +598,9 @@ class TestCancelUnansweredAttempt:
         for row in fake_client.tables["orders"].rows:
             row["status"] = order
         _seed_payment(fake_client, status=payment)
-        monkeypatch.setattr("app.routers.payment_status.pay_later_on", lambda _c: flag)
+        monkeypatch.setattr(
+            "app.routers.payment_status.pay_later_for_checkout", lambda _c, _g: flag
+        )
         service_wrapper = _mock_supabase(monkeypatch, fake_client)
         app = create_app()
         app.dependency_overrides[get_supabase_client] = lambda: service_wrapper

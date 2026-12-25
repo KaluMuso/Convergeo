@@ -56,6 +56,43 @@ def pay_later_on(client: Any) -> bool:
         return False
 
 
+def only_products(client: Any, order_ids: list[str]) -> bool:
+    """True when every line is an ordinary product; any error or a missing id means no.
+
+    Tickets and services are never paid later: their places are held for minutes, not hours,
+    and they have their own checkout pages.
+    """
+    if not order_ids:
+        return False
+    try:
+        response = (
+            client.table("order_items").select("order_id, item_kind").in_("order_id", order_ids)
+        ).execute()
+        rows = getattr(response, "data", None)
+        if not isinstance(rows, list):
+            return False
+        return {str(row["order_id"]) for row in rows} >= set(order_ids) and all(
+            row["item_kind"] == "product" for row in rows
+        )
+    except Exception:
+        return False
+
+
+def pay_later_for_checkout(client: Any, checkout_group_id: str) -> bool:
+    """True when this checkout's unpaid orders stay open for a later payment."""
+    if not pay_later_on(client):
+        return False
+    try:
+        response = (
+            client.table("orders").select("id").eq("checkout_group_id", checkout_group_id).execute()
+        )
+        rows = getattr(response, "data", None)
+        order_ids = [str(row["id"]) for row in rows] if isinstance(rows, list) else []
+    except Exception:
+        return False
+    return only_products(client, order_ids)
+
+
 def load_window_minutes(client: Any) -> int:
     """Read the window through a Supabase table client; any error means the default."""
     try:

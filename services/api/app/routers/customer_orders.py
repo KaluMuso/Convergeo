@@ -8,7 +8,12 @@ from app.errors import AppError
 from app.schemas.base import NgweeInt, StrictModel
 from app.services.listings.variants import snapshot_options
 from app.services.order_item_titles import display_title, resolve_missing_titles
-from app.services.orders.unpaid_window import load_window_minutes, pay_by, pay_later_on
+from app.services.orders.unpaid_window import (
+    load_window_minutes,
+    only_products,
+    pay_by,
+    pay_later_on,
+)
 from app.services.pickup.tokens import (
     QR_ROTATE_SECONDS,
     derive_pin,
@@ -521,6 +526,25 @@ def _pay_later_window(service_client: _ServiceRoleClient) -> int | None:
     return load_window_minutes(client) if pay_later_on(client) else None
 
 
+def _whole_checkout_awaiting(
+    service_client: _ServiceRoleClient, summaries: list[OrderSummaryOut]
+) -> list[OrderSummaryOut]:
+    """A checkout is paid as a whole, so its orders wait for payment together or not at all.
+
+    ``claim_payable_payment`` refuses a checkout with an order that is no longer ``placed``,
+    and tickets and services are never paid later.
+    """
+    if not any(order.awaiting_payment for order in summaries):
+        return summaries
+    if all(order.awaiting_payment for order in summaries) and only_products(
+        service_client.client, [order.id for order in summaries]
+    ):
+        return summaries
+    return [
+        order.model_copy(update={"awaiting_payment": False, "pay_by": None}) for order in summaries
+    ]
+
+
 def _build_order_summary(
     *,
     order_row: dict[str, Any],
@@ -738,6 +762,7 @@ def list_customer_orders(
             if str(row["created_at"]) > str(group_created_at):
                 group_created_at = row["created_at"]
 
+        summaries = _whole_checkout_awaiting(service_client, summaries)
         awaiting = [o for o in summaries if o.awaiting_payment]
         groups.append(
             CheckoutGroupOut(
@@ -798,7 +823,7 @@ def get_customer_order(
         service_client,
         order_row,
         vendor_name=vendor_names.get(str(order_row["vendor_id"]), "Vendor"),
-        related_orders=related_summaries,
+        related_orders=_whole_checkout_awaiting(service_client, related_summaries),
     )
 
 

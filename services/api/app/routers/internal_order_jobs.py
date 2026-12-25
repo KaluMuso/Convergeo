@@ -631,6 +631,10 @@ WHERE o.status = 'placed'
     JOIN public.payments p ON p.checkout_group_id = scope.checkout_group_id
     WHERE p.status IN ('initiated', 'ussd_pushed', 'pay_offline', 'success')
   )
+  AND NOT EXISTS (
+    SELECT 1 FROM public.order_items oi
+    WHERE oi.order_id = o.id AND oi.item_kind <> 'product'
+  )
   {cursor_filter}
 ORDER BY o.id ASC
 LIMIT {int(limit)};
