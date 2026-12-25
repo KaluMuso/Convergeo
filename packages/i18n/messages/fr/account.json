@@ -418,6 +418,10 @@
       "successTitle": "Devis ajouté au panier",
       "successBody": "Votre panier contient désormais cet article au tarif convenu.",
       "viewCart": "Voir le panier",
+      "priceChanged": {
+        "body": "Le vendeur a modifié ce devis. Rien n'a été ajouté à votre panier.",
+        "cta": "Voir le nouveau devis"
+      },
       "errors": {
         "expired": "Ce devis a expiré. Demandez un nouveau tarif au vendeur.",
         "invalidStatus": "Ce devis ne peut plus être accepté.",

@@ -413,6 +413,10 @@
       "successTitle": "报价已加入购物车",
       "successBody": "您的购物车现已按报价金额加入该商品。",
       "viewCart": "查看购物车",
+      "priceChanged": {
+        "body": "商家已更改此报价，购物车中未加入任何商品。",
+        "cta": "查看新报价"
+      },
       "errors": {
         "expired": "此报价已过期，请向商家索取新报价。",
         "invalidStatus": "此报价已无法接受。",

@@ -85,10 +85,11 @@ export function createRfqApiClient(getToken: () => string | null | Promise<strin
     getThread(threadId: string) {
       return client.request<RfqThread>(`/rfq/${threadId}`);
     },
-    acceptQuoteIntoCart(rfqId: string, qty = 1) {
+    /** `priceNgwee` is the price on screen: the API refuses if the shop has changed it. */
+    acceptQuoteIntoCart(rfqId: string, priceNgwee: number, qty = 1) {
       return client.request("/cart/rfq/" + encodeURIComponent(rfqId) + "/accept", {
         method: "POST",
-        body: JSON.stringify({ qty }),
+        body: JSON.stringify({ qty, expected_price_ngwee: priceNgwee }),
       });
     },
   };
