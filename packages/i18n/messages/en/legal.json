@@ -228,6 +228,8 @@
       "eventTicketsRate": "5%",
       "suppliesWholesale": "Supplies & wholesale",
       "suppliesWholesaleRate": "3%",
+      "officeStationery": "Office & stationery",
+      "officeStationeryRate": "3%",
       "groceriesStaples": "Groceries & staples",
       "groceriesStaplesRate": "5%",
       "defaultCategory": "All other products",
