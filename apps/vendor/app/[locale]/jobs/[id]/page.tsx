@@ -11,6 +11,7 @@ import { getApiBaseUrl } from "../../../../lib/api-base-url";
 import { VendorErrorState } from "../../_components/async-state";
 import { VendorPage } from "../../_components/vendor-page";
 import { Badge, Button, Spinner } from "../../listings/new/_lib/ui";
+import { CustomerContact, type CustomerDetails } from "../_components/customer-contact";
 import { DeclineJob } from "../_components/decline-job";
 import { jobCategoryLabel, STAGE_BADGE, type BookedJob } from "../_lib/booked-job";
 
@@ -26,6 +27,8 @@ type ProviderJob = {
     status: string;
   };
   booked: BookedJob | null;
+  /** Sent by the API only while the job is paid for and not finished. */
+  customer?: CustomerDetails | null;
 };
 
 type PageProps = {
@@ -194,6 +197,8 @@ export default function VendorJobPage({ params }: PageProps) {
           </p>
         ) : null}
       </section>
+
+      {detail.customer ? <CustomerContact customer={detail.customer} /> : null}
 
       <section
         className="space-y-3 rounded border border-border bg-surface p-4"

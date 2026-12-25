@@ -20,6 +20,7 @@ from app.services.search.embedding_client import (
 from app.services.search.kind_totals import compute_kind_totals, filter_hits_by_kind
 from app.services.search.listing_fold import fold_listed_products, listing_product_ids
 from app.services.search.open_now import attach_open_now
+from app.services.search.private_numbers import hide_private_numbers
 from app.services.search.query_builder import (
     DEFAULT_PAGE,
     DEFAULT_PAGE_SIZE,
@@ -588,7 +589,7 @@ async def run_search(
         page=normalized_page,
         page_size=normalized_page_size,
         total=total,
-        results=page_items,
+        results=await asyncio.to_thread(hide_private_numbers, client, page_items),
         degraded=degraded,
         facets=facets,
         kind_totals=kind_totals,
@@ -754,6 +755,8 @@ def run_suggest(
     hits = attach_route_slugs(client, hits)
     if not include_offerless:
         hits = [hit for hit in hits if has_active_offer(hit)]
+
+    hits = hide_private_numbers(client, hits)
 
     suggestions: list[SuggestItem] = []
     seen_titles: set[str] = set()

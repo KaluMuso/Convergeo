@@ -23,6 +23,7 @@ from app.schemas.offers import (
     OfferPreviewResponse,
     OfferWriteRequest,
 )
+from app.services.moderation.private_text import require_phone_free
 from app.services.offers.manage import (
     assert_items_owned,
     assert_within_discount_cap,
@@ -139,7 +140,7 @@ def _header_payload(body: OfferWriteRequest) -> dict[str, Any]:
     starts = body.starts_at or datetime.now(UTC)
     return {
         "offer_type": body.offer_type,
-        "title": body.title.strip(),
+        "title": require_phone_free(body.title, "title"),
         "status": body.status,
         "starts_at": starts.isoformat(),
         "ends_at": body.ends_at.isoformat() if body.ends_at else None,

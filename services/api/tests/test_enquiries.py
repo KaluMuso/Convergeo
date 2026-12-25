@@ -28,6 +28,7 @@ VENDOR_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 LISTING_ID = "10101010-1010-1010-1010-101010101010"
 WHOLESALE_LISTING_ID = "20202020-2020-2020-2020-202020202020"
 EVENT_ID = "30303030-3030-3030-3030-303030303030"
+SERVICE_ID = "40404040-4040-4040-4040-404040404040"
 ABSENT_UUID = "99999999-9999-9999-9999-999999999999"
 
 
@@ -569,3 +570,29 @@ class TestRateLimit:
         assert response.status_code == 429
         assert response.json()["error"]["code"] == "rate_limited"
         assert len(fake.table("enquiry_messages").rows) == 1
+
+
+def test_service_enquiries_need_their_switch_and_hide_numbers_and_addresses(
+    fake: FakeClient,
+) -> None:
+    fake.table("services").rows.append(
+        {"id": SERVICE_ID, "vendor_id": VENDOR_ID, "status": "active"}
+    )
+    text = "I live at Plot 1234 Woodlands, ring 0211 234 567 or 0977123456 24/7"
+    client = _make_client(user_id=CUSTOMER_A, fake=fake)
+    closed = _open_enquiry(client, subject_kind="service", subject_id=SERVICE_ID, body=text)
+    assert closed.json()["error"]["code"] == "pilot.coming_soon"
+    assert fake.table("enquiry_messages").rows == []
+
+    for flag in ("services_live", "services_direct_quotes"):
+        fake.table("feature_flags").rows.append({"flag": flag, "enabled": True})
+    opened = _open_enquiry(client, subject_kind="service", subject_id=SERVICE_ID, body=text)
+    assert opened.status_code == 201, opened.text
+    thread = str(fake.table("enquiry_threads").rows[0]["id"])
+    owner = _make_client(user_id=VENDOR_OWNER, fake=fake)
+    reply = owner.post(f"/enquiries/{thread}/messages", json={"body": text})
+    assert reply.status_code == 201, reply.text
+    bodies = [str(row["body"]) for row in fake.table("enquiry_messages").rows]
+    assert len(bodies) == 2
+    for body in bodies:
+        assert not any(part in body for part in ("1234", "0211", "0977"))

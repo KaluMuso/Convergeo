@@ -547,5 +547,38 @@
       "providerUnavailable": "Ce prestataire n'accepte pas de réservations pour le moment. Veuillez en choisir un autre.",
       "paymentsOff": "Le paiement en ligne n'est pas disponible pour le moment. Les services ne peuvent donc pas encore être réservés. Veuillez réessayer plus tard."
     }
+  },
+  "booked": {
+    "title": "Votre travail réservé",
+    "stage": {
+      "unpaid": "En attente de votre paiement",
+      "to_do": "Payé",
+      "to_confirm": "À vérifier par vous",
+      "completed": "Terminé"
+    },
+    "next": {
+      "unpaid": "Payez pour confirmer {name}. Après le paiement, son numéro de téléphone s'affiche ici.",
+      "to_do": "Vous avez payé et Convergeo garde l'argent. Appelez {name} pour convenir de l'heure.",
+      "to_confirm": "{name} indique que le travail est fini. Vérifiez-le, puis confirmez ci-dessous.",
+      "completed": "Vous avez confirmé ce travail. Merci."
+    },
+    "call": "Appeler {name} : {phone}",
+    "noPhone": "{name} n'a pas ajouté de numéro de téléphone. Contactez le support et nous vous aiderons.",
+    "address": {
+      "title": "Où se trouve le travail ?",
+      "privacy": "Seul {name} peut voir cette adresse, et seulement jusqu'à ce que vous confirmiez la fin du travail.",
+      "label": "Choisissez une adresse",
+      "placeholder": "Choisissez une de vos adresses enregistrées",
+      "save": "Partager cette adresse",
+      "saving": "Enregistrement…",
+      "change": "Changer d'adresse",
+      "add": "Ajouter une adresse",
+      "none": "Vous n'avez pas encore d'adresse enregistrée. Ajoutez-en une, puis revenez ici."
+    },
+    "errors": {
+      "loadFailed": "Impossible de charger votre réservation. Vérifiez votre connexion et réessayez.",
+      "addressFailed": "Impossible d'enregistrer l'adresse. Réessayez."
+    },
+    "retry": "Réessayer"
   }
 }

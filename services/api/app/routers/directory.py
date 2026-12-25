@@ -23,7 +23,13 @@ from app.services.listings.demo import (
     fetch_demo_only_vendor_ids,
     fetch_demo_service_ids,
 )
+from app.services.moderation.private_text import (
+    public_service_row,
+    public_shop_name,
+    public_shop_row,
+)
 from app.services.offers.badges import vendor_listing_badges
+from app.services.rfq.public_numbers import shops_with_private_numbers, without_private_numbers
 from app.services.vendors.hours import (
     LUSAKA_TZ,
     is_open_at,
@@ -727,6 +733,7 @@ def list_directory_vendors(
     )
     vendor_rows = vendors_response.data or []
     vendor_ids = [str(row["id"]) for row in vendor_rows if row.get("id")]
+    vendor_rows = without_private_numbers(client, vendor_rows)
     # D25 / VC-P06: vendors whose catalogue is entirely demo seed inventory are
     # excluded from the public directory (demo lives on demo routes only).
     demo_only_vendor_ids = fetch_demo_only_vendor_ids(client, vendor_ids)
@@ -851,6 +858,7 @@ def _fetch_vendor_services(client: Any, vendor_id: str) -> list[VendorServiceIte
     for row in response.data or []:
         if not isinstance(row, dict) or not row.get("id"):
             continue
+        row = public_service_row(row)
         images = row.get("portfolio_images")
         image = images[0] if isinstance(images, list) and images else None
         price = row.get("from_price_ngwee")
@@ -1045,6 +1053,9 @@ def get_vendor_profile(
         raise AppError("vendor.not_found", "Vendor not found", 404)
 
     vendor_id = str(row["id"])
+    number_is_private = vendor_id in shops_with_private_numbers(client, [vendor_id])
+    if number_is_private:
+        row = {**public_shop_row(row), "whatsapp_msisdn": None}
     preferred_badge = bool(row.get("preferred_badge"))
     from app.services.kyc.eligibility import load_approved_tiers_for_client
 
@@ -1475,7 +1486,7 @@ def _elsewhere_services(
         out.append(
             ElsewhereService(
                 id=str(r["id"]),
-                title=str(r.get("title") or ""),
+                title=str(public_service_row(r).get("title") or ""),
                 from_price_ngwee=int(price) if price is not None else None,
                 bookable=bool(r.get("bookable")),
                 booking_price_ngwee=(
@@ -1614,7 +1625,7 @@ def _business_summary(client: Any, row: dict[str, Any]) -> BusinessSummary | Non
         siblings = (
             client.table("vendors")
             .select(
-                "slug, display_name, status, branch_status, contact_phone, whatsapp_msisdn, "
+                "id, slug, display_name, status, branch_status, contact_phone, whatsapp_msisdn, "
                 "vendor_locations(landmark, lat, lng, hours, address, map_url)"
             )
             .eq("business_id", str(business_id))
@@ -1628,6 +1639,13 @@ def _business_summary(client: Any, row: dict[str, Any]) -> BusinessSummary | Non
         ) or []
         if not siblings:
             return None
+        private = shops_with_private_numbers(client, [str(item["id"]) for item in siblings])
+        siblings = [
+            {**public_shop_row(item), "contact_phone": None, "whatsapp_msisdn": None}
+            if str(item["id"]) in private
+            else item
+            for item in siblings
+        ]
         business = (
             client.table("vendor_businesses")
             .select("legal_name")
@@ -1642,7 +1660,9 @@ def _business_summary(client: Any, row: dict[str, Any]) -> BusinessSummary | Non
     links = [link for link in (_branch_link(sibling) for sibling in siblings) if link]
     if not links:
         return None
-    return BusinessSummary(name=str(name or row.get("display_name") or ""), other_branches=links)
+    return BusinessSummary(
+        name=public_shop_name(name or row.get("display_name")), other_branches=links
+    )
 
 
 def _rate_limit_directory_read(request: Request, supabase: _ServiceClient) -> None:

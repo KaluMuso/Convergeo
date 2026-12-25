@@ -11,7 +11,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.categories.taxonomy import FALLBACK_SERVICE_SLUGS, allowed_slugs
-from app.services.moderation.contact_strip import strip_contacts
+from app.services.moderation.private_text import strip_private
 from app.services.pilot_gate import require_services_live
 from app.services.rfq.broadcast import broadcast_job
 from app.services.rfq.engagement import compute_deposit_ngwee, read_service_deposit_pct
@@ -157,23 +157,14 @@ def _validated_category(client: Any, category: str) -> str:
     return slug
 
 
-def _strip_all(text: str) -> tuple[str, int]:
-    """Strip until nothing is left: removing one contact can join the halves of another."""
-    hits = 0
-    while (result := strip_contacts(text.strip(), notice="")).hit_count:
-        text, hits = result.clean_text, hits + result.hit_count
-    return text.strip(), hits
-
-
 def _without_contacts(description: str, service_area: str) -> tuple[str, str, int]:
-    """Job text as providers will see it, without phone numbers, emails or links.
+    """Job text as providers will see it, without contacts or a street address.
 
-    Quotes get the same treatment, so neither side can take the job off the platform before
-    a price is accepted.
+    Quotes and booking notes get the same treatment: both sides see each other's details
+    only after payment.
     """
-    text, text_hits = _strip_all(description)
-    area, area_hits = _strip_all(service_area)
-    area = area.strip(" ,.-")
+    stripped, stripped_area = strip_private(description), strip_private(service_area)
+    text, area = stripped.clean_text, stripped_area.clean_text.strip(" ,.-")
     if len(text) < MIN_DESCRIPTION_LENGTH or not area:
         raise AppError(
             code="validation_error",
@@ -181,7 +172,7 @@ def _without_contacts(description: str, service_area: str) -> tuple[str, str, in
             http_status=400,
             details={"message_key": "services.postJob.errors.required"},
         )
-    return text, area, text_hits + area_hits
+    return text, area, stripped.hit_count + stripped_area.hit_count
 
 
 def _validate_preferred_date(preferred_date: date | None) -> None:

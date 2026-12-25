@@ -25,7 +25,7 @@ from app.core.ratelimit import bump_rate_counter, raise_rate_limited
 from app.core.ratelimit_policies import STANDARD_WRITE
 from app.deps import get_supabase_client
 from app.errors import AppError
-from app.routers.services_listings import UUID_RE
+from app.routers.services_listings import UUID_RE, _clean_includes, _validated_title
 from app.routers.services_listings import _assert_vendor_owns_service as _owns_service
 from app.schemas.service_archetypes import (
     attribute_text,
@@ -40,6 +40,7 @@ from app.schemas.service_packages import (
     to_vendor,
 )
 from app.services.kyc.state_machine import ServiceRoleClient
+from app.services.moderation.private_text import strip_listing_text
 from app.services.moderation.prohibited import screen_listing
 from app.services.service_packages import state
 from fastapi import APIRouter, Depends, Response
@@ -120,13 +121,15 @@ def _load_owned_package(
 def _fields(body: PackageUpsertRequest, service: dict[str, Any]) -> dict[str, Any]:
     """Row fields; attributes are validated against the service's effective archetype."""
     return {
-        "attributes": validate_offer_attributes(effective_archetype(service), body.attributes),
-        "name": body.name,
-        "description": body.description,
+        "attributes": strip_listing_text(
+            validate_offer_attributes(effective_archetype(service), body.attributes)
+        ),
+        "name": _validated_title(body.name),
+        "description": strip_listing_text(body.description),
         "price_ngwee": body.price_ngwee,
         "delivery_days": body.delivery_days,
         "revisions": body.revisions,
-        "includes": body.includes,
+        "includes": _clean_includes(body.includes),
     }
 
 

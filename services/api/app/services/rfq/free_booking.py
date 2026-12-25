@@ -15,6 +15,7 @@ from datetime import date
 from typing import Any, Literal
 
 from app.errors import AppError
+from app.services.moderation.private_text import strip_private
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.rfq.engagement import provider_unavailable
 from app.services.rfq.notices import (
@@ -128,7 +129,7 @@ WHERE s.id = {svc};
             details={"message_key": "services.booking.errors.ownService"},
         )
 
-    note_clean = (note or "").strip()[:MAX_NOTE_LEN] or None
+    note_clean = strip_private(note).clean_text[:MAX_NOTE_LEN] or None
     note_sql = sql_literal(note_clean) if note_clean else "NULL"
     date_sql = sql_literal(preferred_date.isoformat()) + "::date" if preferred_date else "NULL"
     booking_id = str(uuid.uuid4())

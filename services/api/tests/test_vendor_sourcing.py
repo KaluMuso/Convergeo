@@ -345,13 +345,33 @@ def test_services_tab_includes_logistics_and_packaging(h: Harness) -> None:
     b = h.db.tables["vendors"][1]
     for sid, cat in (("s-log", "logistics"), ("s-pack", "packaging")):
         h.db.tables["services"].append(
-            {"id": sid, "vendor_id": VENDOR_B, "category": cat, "status": "active", "title": cat,
-             "description": None, "service_area": "Lusaka", "from_price_ngwee": None,
-             "portfolio_images": [], "vendors": b}
+            {"id": sid, "vendor_id": VENDOR_B, "category": cat, "status": "active",
+             "title": f"{cat} 0977123456", "description": None, "service_area": "Lusaka 0966123456",
+             "from_price_ngwee": None, "portfolio_images": [], "vendors": b}
         )  # fmt: skip
-    ids = {i["id"] for i in search(h, tab="services")["items"]}
+    items = {i["id"]: i for i in search(h, tab="services")["items"]}
+    assert (items["s-log"]["title"], items["s-log"]["landmark"]) == ("logistics", "Lusaka")
+    ids = set(items)
     assert {"s-log", "s-pack", "s-print"} <= ids and "s-beauty" not in ids
     assert [i["id"] for i in search(h, tab="services", category="logistics")["items"]] == ["s-log"]
+
+
+def test_service_shops_numbers_are_hidden_while_services_are_open(h: Harness) -> None:
+    def numbers(tab: str) -> dict[str, str | None]:
+        items = search(h, tab=tab)["items"]
+        return {item["shop_name"]: item["whatsapp_msisdn"] for item in items}
+
+    assert numbers("services")["Bravo"] == "260977000000"
+    h.db.tables["feature_flags"] = [{"flag": "services_live", "enabled": True}]
+    # A paused service hides it too: a booked job may still be waiting for payment.
+    for service in h.db.tables["services"]:
+        if service["id"] == "s-beauty":
+            service["status"] = "paused"
+    h.db.tables["vendors"][1]["display_name"] = "Bravo 0977000000"
+    assert numbers("services")["Bravo"] is None
+    suppliers = numbers("suppliers")
+    assert suppliers["Bravo"] is None
+    assert suppliers["Charlie"] == "260977000000"
 
 
 def test_services_tab_only_business_verticals(h: Harness) -> None:

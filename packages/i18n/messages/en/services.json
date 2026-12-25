@@ -547,5 +547,38 @@
     },
     "compareSubheading": "Compare what each package includes.",
     "postJobNote": "Want one of these? Post a job and say which package you like. Providers will send you their prices."
+  },
+  "booked": {
+    "title": "Your booked job",
+    "stage": {
+      "unpaid": "Waiting for your payment",
+      "to_do": "Paid",
+      "to_confirm": "Ready for you to check",
+      "completed": "Finished"
+    },
+    "next": {
+      "unpaid": "Pay to confirm {name}. After you pay, you can see their phone number here.",
+      "to_do": "You paid and Convergeo is holding the money. Call {name} to agree the time.",
+      "to_confirm": "{name} says the work is done. Check it, then confirm below.",
+      "completed": "You confirmed this job. Thank you."
+    },
+    "call": "Call {name}: {phone}",
+    "noPhone": "{name} has not added a phone number. Contact support and we will help.",
+    "address": {
+      "title": "Where is the job?",
+      "privacy": "Only {name} can see this address, and only until you confirm the job is done.",
+      "label": "Choose an address",
+      "placeholder": "Pick one of your saved addresses",
+      "save": "Share this address",
+      "saving": "Saving…",
+      "change": "Change address",
+      "add": "Add a new address",
+      "none": "You have no saved address yet. Add one, then come back here."
+    },
+    "errors": {
+      "loadFailed": "We could not load your booking. Check your internet and try again.",
+      "addressFailed": "We could not save the address. Try again."
+    },
+    "retry": "Try again"
   }
 }

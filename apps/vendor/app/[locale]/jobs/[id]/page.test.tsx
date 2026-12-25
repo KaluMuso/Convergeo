@@ -114,6 +114,24 @@ describe("VendorJobPage", () => {
     expect(screen.queryByText("vendor.jobs.booked.decline.open")).toBeNull();
   });
 
+  it("shows how to reach the customer only when the API sends it", async () => {
+    request.mockResolvedValue(booked("to_do"));
+    const first = show();
+    await screen.findByText(MARK);
+    expect(screen.queryByTestId("job-customer")).toBeNull();
+    first.unmount();
+
+    const phone = "+260970000111";
+    const address = { landmark: "Blue gate", area: "Chalala", lat: -15.4, lng: 28.3 };
+    request.mockResolvedValue({ ...booked("to_do"), customer: { phone, address } });
+    show();
+    const card = await screen.findByTestId("job-customer");
+    expect(card.textContent).toContain("Blue gate, Chalala");
+    const links = [...card.querySelectorAll("a")].map((link) => link.getAttribute("href"));
+    expect(links[0]).toBe(`tel:${phone}`);
+    expect(links[1]).toContain("destination=-15.4,28.3");
+  });
+
   it("lets the shop retry when the job cannot be loaded", async () => {
     request.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(booked("to_do"));
     show();

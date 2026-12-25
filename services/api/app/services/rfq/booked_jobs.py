@@ -10,6 +10,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.services.moderation.private_text import public_shop_name
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.stock.claim import sql_uuid
 
@@ -36,7 +37,7 @@ class BookedJob:
 
 def _parse(raw: str) -> BookedJob:
     row: dict[str, Any] = json.loads(raw)
-    return BookedJob(**row)
+    return BookedJob(**{**row, "vendor_name": public_shop_name(row["vendor_name"])})
 
 
 def list_booked_jobs(

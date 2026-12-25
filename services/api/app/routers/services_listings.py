@@ -31,6 +31,11 @@ from app.services.categories.taxonomy import (
 )
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.listings.demo import fetch_demo_service_ids, has_non_genuine_media
+from app.services.moderation.private_text import (
+    public_service_row,
+    public_shop_name,
+    strip_listing_text,
+)
 from app.services.moderation.prohibited import screen_listing
 from app.services.reviews.service_ratings import fetch_service_ratings
 from app.services.service_packages import state as package_state
@@ -79,7 +84,8 @@ MAX_INCLUDE_LEN = 160
 
 def _clean_includes(items: list[str]) -> list[str]:
     """Trim, drop empties, cap item length, and cap the count of include bullets."""
-    cleaned = [item.strip()[:MAX_INCLUDE_LEN] for item in items if item.strip()]
+    texts = [strip_listing_text(item.strip()) or "" for item in items]
+    cleaned = [text[:MAX_INCLUDE_LEN] for text in texts if text]
     return cleaned[:MAX_INCLUDES]
 
 
@@ -102,7 +108,7 @@ def _screen_attributes(title: str, attributes: dict[str, Any], category: str | N
 
 
 def _validated_title(value: str | None) -> str:
-    title = value.strip() if value is not None else ""
+    title = (strip_listing_text(value) or "").strip()
     if len(title) < 2:
         raise AppError(
             code="validation_error",
@@ -222,8 +228,8 @@ class ServiceVendorListResponse(StrictModel):
 class ServiceCreateRequest(StrictModel):
     category: ServiceVertical
     title: str = Field(min_length=2, max_length=200)
-    description: str | None = None
-    service_area: str | None = None
+    description: str | None = Field(default=None, max_length=5000)
+    service_area: str | None = Field(default=None, max_length=300)
     from_price_ngwee: NgweeInt | None = None
     is_free: bool = False
     bookable: bool = False
@@ -275,8 +281,8 @@ class ServiceCreateRequest(StrictModel):
 class ServiceUpdateRequest(StrictModel):
     category: ServiceVertical | None = None
     title: str | None = Field(default=None, min_length=2, max_length=200)
-    description: str | None = None
-    service_area: str | None = None
+    description: str | None = Field(default=None, max_length=5000)
+    service_area: str | None = Field(default=None, max_length=300)
     from_price_ngwee: NgweeInt | None = None
     is_free: bool | None = None
     bookable: bool | None = None
@@ -527,7 +533,7 @@ def _provider_from_vendor(
     return ProviderSummary(
         id=str(vendor_row.get("id") or ""),
         slug=str(vendor_row.get("slug") or ""),
-        display_name=str(vendor_row.get("display_name") or ""),
+        display_name=public_shop_name(vendor_row.get("display_name")),
         preferred_badge=bool(vendor_row.get("preferred_badge")),
         response_time_tier=response_time_tier_value,
     )
@@ -557,6 +563,7 @@ def _to_browse_item(
     response_time_tier_value: ResponseTimeTier | None,
     rating: tuple[float, int] | None = None,
 ) -> ServiceBrowseItem:
+    row = public_service_row(row)
     service_id = str(row["id"])
     vendor_row = _parse_vendor_embed(row.get("vendors"))
     return ServiceBrowseItem(
@@ -585,6 +592,7 @@ def _to_detail(
     *,
     response_time_tier_value: ResponseTimeTier | None,
 ) -> ServiceDetailResponse:
+    row = public_service_row(row)
     service_id = str(row["id"])
     vendor_row = _parse_vendor_embed(row.get("vendors"))
     return ServiceDetailResponse(
@@ -772,7 +780,7 @@ def get_service_detail(
     archetype = detail.archetype
     public: list[PublicPackageOut] = []
     for pkg in packages.get(service_id, []):
-        item = to_public(pkg)
+        item = to_public(public_service_row(pkg))
         # Tolerant read: attributes that no longer validate degrade to {} (ST-7).
         public.append(
             item.model_copy(
@@ -842,7 +850,9 @@ def create_vendor_service(
             },
         )
     archetype_value = payload.archetype or derive_archetype(payload.category)
-    attributes = validate_service_attributes(archetype_value, payload.attributes)
+    attributes = strip_listing_text(
+        validate_service_attributes(archetype_value, payload.attributes)
+    )
     _screen_attributes(title, attributes, payload.category)
     insert_row = {
         "archetype": payload.archetype,
@@ -851,8 +861,8 @@ def create_vendor_service(
         "vendor_id": vendor["id"],
         "category": payload.category,
         "title": title,
-        "description": payload.description,
-        "service_area": payload.service_area,
+        "description": strip_listing_text(payload.description),
+        "service_area": strip_listing_text(payload.service_area),
         "from_price_ngwee": payload.from_price_ngwee,
         "is_free": payload.is_free,
         "bookable": payload.bookable,
@@ -934,8 +944,8 @@ def update_vendor_service(
         if updates.get("attributes") is None:
             updates.pop("attributes", None)
         if "attributes" in updates:
-            updates["attributes"] = validate_service_attributes(
-                archetype_value, updates["attributes"]
+            updates["attributes"] = strip_listing_text(
+                validate_service_attributes(archetype_value, updates["attributes"])
             )
             _screen_attributes(
                 str(updates.get("title", existing.get("title") or "")),
@@ -952,6 +962,9 @@ def update_vendor_service(
     title = _validated_title(updates.get("title", existing.get("title")))
     if "title" in updates:
         updates["title"] = title
+    for field in ("description", "service_area"):
+        if field in updates:
+            updates[field] = strip_listing_text(updates[field])
 
     guard = screen_listing(
         title=title,

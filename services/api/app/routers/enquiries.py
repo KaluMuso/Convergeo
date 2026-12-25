@@ -33,9 +33,11 @@ from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.business.access import fetch_business_buyer
-from app.services.moderation.contact_strip import strip_contacts
+from app.services.moderation.contact_strip import NOTICE_TOKEN, strip_contacts
+from app.services.moderation.private_text import strip_private
 from app.services.moderation.prohibited import screen_listing
 from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.pilot_gate import SERVICES_DIRECT_QUOTES_FLAG, require_service_way
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import Field, field_validator
 
@@ -278,13 +280,14 @@ def _screen_body(body: str) -> None:
         )
 
 
-def _mask_contacts(body: str) -> str:
+def _mask_contacts(body: str, *, service: bool) -> str:
     """Pre-escrow disintermediation guard — the SAME strip used on
     pre-acceptance RFQ quotes (M11-P06). Each contact span is replaced with a
     visible notice token, never silently deleted. Truncated defensively so a
-    token-inflated body can never violate the DB's 2000-char CHECK."""
-    masked = strip_contacts(body).clean_text.strip()
-    return masked[:MAX_BODY_CHARS]
+    token-inflated body can never violate the DB's 2000-char CHECK. About a service, landlines
+    and street addresses go too, as on posted jobs."""
+    masked = strip_private(body, NOTICE_TOKEN) if service else strip_contacts(body)
+    return masked.clean_text.strip()[:MAX_BODY_CHARS]
 
 
 # ---------------------------------------------------------------------------
@@ -579,6 +582,9 @@ async def create_enquiry(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> CreateEnquiryResponse:
+    if body.subject_kind == "service":
+        # The same switch as asking one provider for a price.
+        require_service_way(service_client, SERVICES_DIRECT_QUOTES_FLAG)
     _rate_limit(
         request,
         current_user.id,
@@ -606,7 +612,7 @@ async def create_enquiry(
             details={},
         )
 
-    stored_body = _mask_contacts(body.body)
+    stored_body = _mask_contacts(body.body, service=body.subject_kind == "service")
     now = _now_iso()
 
     existing = _fetch_open_thread(
@@ -762,7 +768,7 @@ async def post_enquiry_message(
             details={},
         )
 
-    stored_body = _mask_contacts(body.body)
+    stored_body = _mask_contacts(body.body, service=thread.get("subject_kind") == "service")
     now = _now_iso()
     message = _insert_message(
         service_client,

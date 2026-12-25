@@ -20,6 +20,7 @@ from app.schemas.offers import (
     PublicOfferOut,
     PublicOffersResponse,
 )
+from app.services.moderation.private_text import phone_free
 from app.services.offers.badges import advertisable, badge_for, listing_badges_unchecked
 from app.services.offers.engine import OfferDef, PricingLine, price_cart
 from app.services.offers.manage import listing_title
@@ -195,7 +196,7 @@ def offers_for_listing(
                 id=offer.id,
                 vendor_id=offer.vendor_id,
                 offer_type=offer.offer_type,
-                title=offer.title,
+                title=str(phone_free(offer.title)),
                 ends_at=None,
                 badge=badge_for(offer),
                 items=items,

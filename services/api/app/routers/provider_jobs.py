@@ -8,6 +8,7 @@ from uuid import UUID
 from app.core.auth import CurrentUser, get_current_user
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.routers.job_booking import JobAddressItem, address_item
 from app.routers.quotes import (
     MatchedJobItem,
     _assert_provider_matched,
@@ -19,6 +20,7 @@ from app.routers.quotes import (
 from app.routers.vendor_orders import _load_vendor_for_owner
 from app.schemas.base import StrictModel
 from app.services.rfq.booked_jobs import BookedJob, BookedJobStage, list_booked_jobs
+from app.services.rfq.job_contacts import read_job_contacts
 from app.services.rfq.matching import CategoryTree, load_category_tree, load_job_areas
 from fastapi import APIRouter, Depends
 
@@ -47,10 +49,18 @@ class BookedJobsResponse(StrictModel):
     items: list[BookedJobItem]
 
 
+class CustomerDetails(StrictModel):
+    phone: str | None
+    #: Missing until the customer picks one of their addresses.
+    address: JobAddressItem | None
+
+
 class ProviderJobResponse(StrictModel):
     job: MatchedJobItem
     #: Set once the customer has accepted this shop's price.
     booked: BookedJobItem | None = None
+    #: Only the winning shop, and only while the job is paid for and not finished.
+    customer: CustomerDetails | None = None
 
 
 def _booked_item(job: BookedJob, tree: CategoryTree) -> BookedJobItem:
@@ -105,6 +115,7 @@ def provider_job(
                 code="not_found", message="This job no longer takes prices", http_status=404
             )
     booked = list_booked_jobs(vendor_id=vendor_id, job_id=job_key, include_completed=True)
+    contacts = read_job_contacts(job_key) if booked else None
     tree = load_category_tree(client)
     return ProviderJobResponse(
         job=matched_job_item(
@@ -114,4 +125,9 @@ def provider_job(
             own_quote=_serialize_quote_row(quotes[0]) if quotes else None,
         ),
         booked=_booked_item(booked[0], tree) if booked else None,
+        customer=CustomerDetails(
+            phone=contacts.customer_phone, address=address_item(contacts.address)
+        )
+        if contacts
+        else None,
     )

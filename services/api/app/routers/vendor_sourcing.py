@@ -24,8 +24,10 @@ from app.schemas.base import NgweeInt, StrictModel
 from app.services.kyc.caps import _load_vendor_for_owner
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.listings.demo import fetch_demo_listing_ids
+from app.services.moderation.private_text import phone_free, public_service_row, public_shop_name
 from app.services.moderation.prohibited import screen_listing
 from app.services.pilot_hide import VENDOR_IMPORTS_FLAG, require_pilot_hide
+from app.services.rfq.public_numbers import shops_with_private_numbers
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, field_validator
 
@@ -384,6 +386,7 @@ def _shop_item(row: dict[str, Any]) -> SourcingItem:
 
 
 def _service_item(row: dict[str, Any]) -> SourcingItem:
+    row = public_service_row(row)
     vendor = _vendor_embed(row)
     images = row.get("portfolio_images") or []
     return SourcingItem(
@@ -539,6 +542,14 @@ def search_sourcing(
             viewer_verified=viewer_verified,
         )
     page = items[offset : offset + limit]
+    private = shops_with_private_numbers(client, {item.vendor_id for item in page})
+    for item in page:
+        if item.vendor_id in private:
+            item.whatsapp_msisdn = None
+            item.shop_name = public_shop_name(item.shop_name)
+            item.landmark = phone_free(item.landmark)
+            if item.kind == "shop":
+                item.title = item.shop_name
     next_offset = offset + limit if offset + limit < len(items) else None
     return SourcingSearchResponse(
         tab=tab, viewer_verified=viewer_verified, items=page, next_offset=next_offset

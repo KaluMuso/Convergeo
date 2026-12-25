@@ -13,6 +13,7 @@ from app.schemas.offers import (
     OfferPreviewResponse,
     OfferWriteRequest,
 )
+from app.services.moderation.private_text import public_service_row
 from app.services.offers.engine import (
     OfferDef,
     OfferItemDef,
@@ -110,7 +111,7 @@ def load_targets(client: Any, items: list[dict[str, Any]]) -> dict[str, dict[str
             out[str(row["id"])] = {
                 "kind": "service",
                 "vendor_id": str(row.get("vendor_id")),
-                "title": row.get("title"),
+                "title": public_service_row(row).get("title"),
                 "unit_price_ngwee": reference if isinstance(reference, int) else None,
                 "available": row.get("status") != "paused",
                 "bookable": bookable,

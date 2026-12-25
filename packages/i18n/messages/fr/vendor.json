@@ -2781,6 +2781,14 @@
         "to_confirm": "Vous avez marqué cette mission comme terminée. Nous avons demandé au client de vérifier le travail et de confirmer.",
         "completed": "Le client a confirmé que cette mission est terminée."
       },
+      "customer": {
+        "title": "Client",
+        "call": "Appeler le {phone}",
+        "noPhone": "Le client n'a pas de numéro enregistré. Contactez le support et nous vous aiderons.",
+        "noAddress": "Le client n'a pas encore partagé l'adresse. Appelez-le et demandez-lui de l'ajouter sur la page du travail.",
+        "map": "Ouvrir dans les cartes",
+        "privacy": "Utilisez-les seulement pour ce travail. Ils sont de nouveau masqués à la fin du travail."
+      },
       "closed": "Ce travail est fermé. Vous n'avez rien à faire.",
       "decline": {
         "open": "Je ne peux pas faire ce travail",

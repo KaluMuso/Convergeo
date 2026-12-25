@@ -20,6 +20,7 @@ import uuid
 from typing import Any, Protocol
 
 from app.errors import AppError
+from app.services.moderation.private_text import public_service_row, strip_private
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.rfq.engagement import (
     AcceptResult,
@@ -172,8 +173,8 @@ def create_booking(
         )
 
     category = str(service["category"])
-    title = str(service.get("title") or "")
-    note_clean = (note or "").strip()[:MAX_NOTE_LEN]
+    title = str(public_service_row(service).get("title") or "")
+    note_clean = strip_private(note).clean_text[:MAX_NOTE_LEN]
     description = note_clean or f"Direct booking: {title}"
 
     script = f"""
