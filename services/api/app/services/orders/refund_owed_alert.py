@@ -53,19 +53,40 @@ ON CONFLICT (dedupe_key) DO NOTHING;
 """
 
 
+def _rows(response: Any) -> list[dict[str, Any]]:
+    data = getattr(response, "data", None)
+    if isinstance(data, dict):
+        return [data]
+    return [row for row in (data or []) if isinstance(row, dict)]
+
+
 def _order_amount_ngwee(service_client: Any, order_id: str) -> int | None:
-    row = (
-        service_client.client.table("orders")
-        .select("total_ngwee")
+    """Lines + delivery fee - coupon: what the buyer paid for this one order.
+
+    ``orders`` has no total column (the same sum the order page and the "order accepted"
+    message use). ``None`` when the lines cannot be read, so a wrong amount is never sent.
+    """
+    client = service_client.client
+    items = _rows(
+        client.table("order_items")
+        .select("qty, unit_price_ngwee")
+        .eq("order_id", order_id)
+        .execute()
+    )
+    if not items:
+        return None
+    total = sum(int(row["qty"]) * int(row["unit_price_ngwee"]) for row in items)
+    orders = _rows(
+        client.table("orders")
+        .select("delivery_fee_ngwee, coupon_discount_ngwee")
         .eq("id", order_id)
         .maybe_single()
         .execute()
     )
-    data = getattr(row, "data", None)
-    if isinstance(data, list):
-        data = data[0] if data else None
-    value = data.get("total_ngwee") if isinstance(data, dict) else None
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
+    if orders:
+        total += int(orders[0].get("delivery_fee_ngwee") or 0)
+        total -= int(orders[0].get("coupon_discount_ngwee") or 0)
+    return max(total, 0)
 
 
 def alert_refund_owed(service_client: Any, *, order_id: str) -> bool:

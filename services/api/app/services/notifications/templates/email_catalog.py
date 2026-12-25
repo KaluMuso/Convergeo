@@ -305,10 +305,11 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     "admin_refund_owed": (
         ORDERS,
         "Refund owed: order {order_id} (K{amount})",
-        "<p>A paid order was cancelled and its refund did not start by itself.</p>"
-        "<p>Order <strong>{order_id}</strong>: <strong>K{amount}</strong> is owed back to "
-        "the buyer. We promised the money back within 24 hours.</p>"
-        "<p>Open the admin app, find the order, and pay the refund by hand. "
+        "<p>A paid order was cancelled and its refund may not have started by itself.</p>"
+        "<p>Order <strong>{order_id}</strong>: up to <strong>K{amount}</strong> may be owed "
+        "back to the buyer. We promised the money back within 24 hours.</p>"
+        "<p>Open the admin app, find the order, and check its refund and payout status "
+        "first. Pay by hand only if no refund or payout exists for it. "
         "This email is sent once per order.</p>",
     ),
     "review_request": (

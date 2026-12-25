@@ -17,20 +17,55 @@ from app.services.orders.refund_owed_alert import (
 ORDER_ID = "11111111-2222-3333-4444-555555555555"
 
 
-def _client(total: Any) -> MagicMock:
+class _Table:
+    """Fake table that rejects any column the real schema lacks (orders has no total)."""
+
+    COLUMNS = {
+        "order_items": {"qty", "unit_price_ngwee"},
+        "orders": {"delivery_fee_ngwee", "coupon_discount_ngwee"},
+    }
+
+    def __init__(self, name: str, rows: Any) -> None:
+        self.name, self.rows = name, rows
+
+    def select(self, cols: str) -> _Table:
+        for col in (c.strip() for c in cols.split(",")):
+            assert col in self.COLUMNS[self.name], f"no column {col} on {self.name}"
+        return self
+
+    def eq(self, *_: Any) -> _Table:
+        return self
+
+    def maybe_single(self) -> _Table:
+        return self
+
+    def execute(self) -> Any:
+        return SimpleNamespace(data=self.rows)
+
+
+def _client(total: Any, *, delivery: int = 0, coupon: int = 0) -> MagicMock:
     client = MagicMock()
-    query = client.client.table.return_value.select.return_value.eq.return_value
-    query.maybe_single.return_value.execute.return_value = SimpleNamespace(
-        data={"total_ngwee": total}
-    )
+    items = [] if total is None else [{"qty": 1, "unit_price_ngwee": total}]
+    rows = {
+        "order_items": items,
+        "orders": {"delivery_fee_ngwee": delivery, "coupon_discount_ngwee": coupon},
+    }
+    client.client.table.side_effect = lambda name: _Table(name, rows[name])
     return client
+
+
+def test_amount_is_lines_plus_delivery_minus_coupon() -> None:
+    from app.services.orders.refund_owed_alert import _order_amount_ngwee
+
+    assert _order_amount_ngwee(_client(5000, delivery=1000, coupon=200), ORDER_ID) == 5800
+    assert _order_amount_ngwee(_client(None), ORDER_ID) is None
 
 
 def test_sql_is_once_per_order_per_admin_and_has_no_contact_details() -> None:
     sql = refund_owed_alert_sql(order_id=ORDER_ID, order_reference="11112222", amount_ngwee=12345)
-    assert f"'{REFUND_OWED_TEMPLATE}:' || '{ORDER_ID}'::uuid::text" in sql.replace("\n", " ") or (
-        ORDER_ID in sql
-    )
+    assert f"'{REFUND_OWED_TEMPLATE}:' || " in sql
+    assert ORDER_ID in sql
+    assert "a.user_id::text || ':email'" in sql
     assert "ON CONFLICT (dedupe_key) DO NOTHING" in sql
     assert "finance.operate" in sql
     assert "'amount_ngwee', 12345" in sql
