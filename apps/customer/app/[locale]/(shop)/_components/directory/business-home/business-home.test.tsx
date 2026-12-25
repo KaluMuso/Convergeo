@@ -94,6 +94,37 @@ describe("buildStorefrontCompare", () => {
   });
 });
 
+it("passes the holiday note from the Find us section to each branch", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(Date.UTC(2026, 11, 25, 8, 0)));
+  render(
+    <FindUsSection
+      branches={[
+        {
+          landmark: "Soweto Market, stall 12",
+          lat: -15.42,
+          lng: 28.27,
+          schedule: [{ day: "fri", opens: "08:00", closes: "17:00" }],
+        },
+      ]}
+      labels={{
+        heading: "Find us",
+        directions: "Directions",
+        directionsTo: (place) => `Directions to ${place}`,
+        hoursNotShared: "Opening hours not shared yet",
+        hoursRange: (o, c) => `${o}–${c}`,
+        day: (day) => day,
+        open: "Open now",
+        closed: "Closed now",
+        holidayNote: "Public holiday today. The shop's hours may differ.",
+      }}
+    />,
+  );
+  expect(screen.getByTestId("open-status")).toHaveTextContent("Open now");
+  expect(screen.getByTestId("open-status-holiday")).toBeInTheDocument();
+  vi.useRealTimers();
+});
+
 describe("isOpenAt (Lusaka clock, mirrors API)", () => {
   // 2026-08-03 is a Monday. Lusaka = UTC+2.
   const utc = (day: number, hour: number, minute = 0) =>
