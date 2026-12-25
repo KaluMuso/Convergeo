@@ -1578,6 +1578,23 @@ def test_failed_digest_with_email_off_enqueues_nothing(
     assert [row for row in store.outbox.values() if row["channel"] != "whatsapp"] == []
 
 
+@pytest.mark.parametrize(
+    ("template", "wanted"), [("order_confirmed", ["email"]), ("review_request", [])]
+)
+def test_a_failure_reported_later_leaves_email_for_order_messages_only(
+    webhook_client: TestClient, store: InMemoryStore, template: str, wanted: list[str]
+) -> None:
+    store.seed_outbox(
+        whatsapp_message_id=WAMID, event_type=template, entity_id="ord-test-1", template=template
+    )
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": False, "email": False})
+
+    _post_failed_status(webhook_client)
+
+    others = [row["channel"] for row in store.outbox.values() if row["channel"] != "whatsapp"]
+    assert others == wanted
+
+
 def test_failed_marketing_message_after_stop_enqueues_no_fallback(
     webhook_client: TestClient,
     store: InMemoryStore,

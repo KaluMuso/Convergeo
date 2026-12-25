@@ -1727,17 +1727,22 @@ async def test_points_earned_email_blocked_when_offers_true_has_no_opt_in_time(
 
 
 @pytest.mark.asyncio
-async def test_an_unreadable_opt_in_rule_never_means_whatsapp(
+@pytest.mark.parametrize("readable", [True, False])
+@pytest.mark.parametrize("prefs", [{}, {"whatsapp": True, "email": False}, {"email": False}])
+async def test_without_a_recorded_opt_in_an_order_message_never_uses_whatsapp(
     store: InMemoryOutboxStore,
     noop: NoopAdapter,
     dispatcher: NotificationDispatcher,
     monkeypatch: pytest.MonkeyPatch,
+    prefs: dict[str, Any],
+    readable: bool,
 ) -> None:
+    store.flags["whatsapp_opt_in_required"] = True
     store.profiles["user-1"] = {
         "id": "user-1",
         "phone": "+260970000000",
         "locale": "en",
-        "notif_prefs": {},
+        "notif_prefs": prefs,
     }
     _seed_row(
         store,
@@ -1748,7 +1753,7 @@ async def test_an_unreadable_opt_in_rule_never_means_whatsapp(
     real = store.table
 
     def table(name: str) -> Any:
-        if name == "feature_flags":
+        if name == "feature_flags" and not readable:
             raise ConnectionError("database is away")
         return real(name)
 

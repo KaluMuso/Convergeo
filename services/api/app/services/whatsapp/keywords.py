@@ -18,7 +18,7 @@ from typing import Literal
 _ABOUT = r"(?: (?:any|all|more|these|those|this|the|your|marketing|whatsapp|convergeo|vergeo5))*"
 _MESSAGES = (
     r"(?: (?:messages?|msgs?|texts?|sms|whatsapps?|ads?|adverts?|offers?|promos?|promotions?"
-    r"|marketing|updates?|notifications?|spam|anything))"
+    r"|marketing|updates?|notifications?|spam))"
 )
 _SENDING = (
     r"(?:sending|messaging|texting|contacting|calling|spamming|bothering|disturbing"
@@ -26,7 +26,7 @@ _SENDING = (
 )
 _NOT = r"(?:do not|dont)"
 _BEFORE = (
-    r"(?:(?:please|pls|plz|kindly|hi|hello|hey|ok|okay|(?:can|could|will|would) you"
+    r"(?:(?:please|pls|plz|kindly|just|i said|hi|hello|hey|ok|okay|(?:can|could|will|would) you"
     r"|i want you to) )*"
 )
 _WISH = r"(?:i want to |i would like to |id like to )?"
@@ -38,15 +38,15 @@ _AFTER = (
 _STOP = re.compile(
     rf"{_BEFORE}"
     r"(?:"
-    r"stop(?: stop)*|stop ?all|stop (?:it|this)"
-    rf"|(?:stop|cancel){_ABOUT}{_MESSAGES}"
+    r"stop(?: (?:please )?stop)*|stop ?all|stop (?:it|this|that)"
+    rf"|stop{_ABOUT}{_MESSAGES}"
+    r"|cancel(?: (?:all|the|these|your|my|whatsapp))* (?:messages|texts|notifications|subscription)"
     rf"|{_WISH}stop {_SENDING}(?: me)?(?:{_ABOUT}{_MESSAGES})?"
-    rf"|(?:no more|{_NOT} send(?: me)?){_ABOUT}{_MESSAGES}"
+    rf"|(?:no|no more|{_NOT} send(?: me)?){_ABOUT}{_MESSAGES}|{_NOT} send me anything"
     rf"|i {_NOT} want(?: to (?:receive|get))?{_ABOUT}{_MESSAGES}"
     rf"|{_NOT} (?:message|msg|text|contact|call|whatsapp) me"
     rf"|{_WISH}(?:unsubscribe|opt ?out)(?: me)?(?:{_LIST}|(?: (?:from|of){_ABOUT}{_MESSAGES}?)?)"
-    rf"|opt me out|remove (?:me|my number){_LIST}"
-    r"|cancel (?:my |the )?subscription"
+    rf"|opt me out|unsub|remove (?:me|my number){_LIST}|take me off(?: (?:the|your|this) list)?"
     r"|leave me alone|quit|end"
     r"|arret(?:er|ez)?|(?:me )?desabonner|desabonnez moi"
     r"|退订|停止"
@@ -69,9 +69,11 @@ def read_opt_keyword(text: str) -> Literal["stop", "start"] | None:
     if len(text) > 100:
         return None
     plain = _plain(text)
+    # "STOP. Do not message me again": every part has to say it.
+    parts = [part for part in map(_plain, re.split(r"[.,;!\n]+", text)) if part]
     # "Stop?" asks something. "Can you stop messaging me?" is a request, however it ends.
     if "?" in text and len(plain.split()) < 3:
         return None
-    if _STOP.fullmatch(plain):
+    if _STOP.fullmatch(plain) or (parts and all(map(_STOP.fullmatch, parts))):
         return "stop"
     return "start" if plain in _START else None

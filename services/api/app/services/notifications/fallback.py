@@ -134,6 +134,8 @@ def resolve_primary_channel(
                 )
 
     for channel in DEFAULT_CHANNEL_ORDER:
+        if channel == CHANNEL_WHATSAPP and not whatsapp_opt_in:
+            continue
         if channel_enabled(channel, prefs):
             reason = (
                 FallbackReason.PRIMARY
