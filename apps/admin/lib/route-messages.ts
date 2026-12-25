@@ -34,7 +34,7 @@ export const ROUTE_SPEC = {
   business: { admin: ["business"] },
   catalog: { admin: ["catalog", "common"] },
   clips: { admin: ["clips"] },
-  config: { admin: ["config", "vendorPlans"] },
+  config: { admin: ["config", "vendorPlans", "common"] },
   coupons: { admin: ["coupons"] },
   disputes: { admin: ["common", "disputes"] },
   events: { admin: ["boards", "common", "events"] },

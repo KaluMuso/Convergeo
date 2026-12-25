@@ -14,6 +14,12 @@ vi.mock("next-intl", () => {
   return { useTranslations: () => t };
 });
 vi.mock("@vergeo/ui/src/toast", () => ({ emitToastKey: vi.fn() }));
+vi.mock("../../_components/ConfirmModal", () => ({
+  ConfirmModal: (props: { open: boolean; onConfirm: () => Promise<unknown> }) =>
+    props.open ? (
+      <button data-testid="zone-confirm" onClick={() => void props.onConfirm()} />
+    ) : null,
+}));
 vi.mock("./api", () => ({
   configApi: { request: (...args: unknown[]) => request(...args) },
 }));
@@ -55,5 +61,76 @@ describe("DeliveryZoneEditor", () => {
     request.mockResolvedValue([]);
     await mount();
     expect(document.body.querySelector("[data-testid='delivery-zones-empty']")).not.toBeNull();
+  });
+
+  const zone = { zone_key: "lusaka_core", label: "Lusaka core", fee_ngwee: 1500, active: true };
+
+  function feeInput() {
+    return document.body.querySelector<HTMLInputElement>("#zone-fee-lusaka_core")!;
+  }
+  async function typeFee(value: string) {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(feeInput(), value);
+      feeInput().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  }
+  async function clickSave() {
+    await act(async () => {
+      document.body
+        .querySelector<HTMLElement>("[data-testid='delivery-zone-card-lusaka_core'] button")!
+        .click();
+    });
+  }
+  const patches = () => request.mock.calls.filter(([, init]) => init?.method === "PATCH");
+
+  it("shows the fee in kwacha and saves it as ngwee", async () => {
+    request.mockResolvedValue([zone]);
+    await mount();
+    expect(feeInput().value).toBe("15");
+    await typeFee("25.50");
+    await clickSave();
+    expect(JSON.parse(patches()[0]![1].body).fee_ngwee).toBe(2550);
+  });
+
+  it("refuses an empty fee box instead of saving it as free", async () => {
+    request.mockResolvedValue([zone]);
+    await mount();
+    await typeFee("");
+    await clickSave();
+    expect(patches()).toHaveLength(0);
+    expect(document.body.querySelector("[data-testid='delivery-zone-form-error']")).not.toBeNull();
+  });
+
+  it("refuses text that is not an amount", async () => {
+    request.mockResolvedValue([zone]);
+    await mount();
+    await typeFee("abc");
+    await clickSave();
+    expect(patches()).toHaveLength(0);
+  });
+
+  it("asks before switching a zone off", async () => {
+    request.mockResolvedValue([zone]);
+    await mount();
+    await act(async () => {
+      document.body.querySelector<HTMLInputElement>("#zone-active-lusaka_core")!.click();
+    });
+    await clickSave();
+    expect(patches()).toHaveLength(0);
+    await act(async () => {
+      document.body.querySelector<HTMLElement>("[data-testid='zone-confirm']")!.click();
+    });
+    expect(patches()).toHaveLength(1);
+    expect(JSON.parse(patches()[0]![1].body).active).toBe(false);
+  });
+
+  it("asks before a paid zone becomes free", async () => {
+    request.mockResolvedValue([zone]);
+    await mount();
+    await typeFee("0");
+    await clickSave();
+    expect(patches()).toHaveLength(0);
+    expect(document.body.querySelector("[data-testid='zone-confirm']")).not.toBeNull();
   });
 });
