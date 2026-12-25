@@ -201,12 +201,11 @@ def test_a_message_whose_first_run_never_finished_goes_to_a_person() -> None:
     assert route.seen == []
 
 
-@pytest.mark.parametrize(
-    "message", [_message(age=601), _message(age=-400), _message(timestamp=None)]
-)
-def test_an_old_or_undated_message_triggers_no_action(message: dict[str, Any]) -> None:
+@pytest.mark.parametrize("sent", [{"age": 601}, {"age": -400}, {"timestamp": None}])
+def test_an_old_or_undated_message_triggers_no_action(sent: dict[str, Any]) -> None:
     db, route = FakeDb("whatsapp_engine"), Route()
-    assert _run(db, message, route) is Verdict.STORE
+    # Dated here, not in the list above: a long run may reach this test minutes after that.
+    assert _run(db, _message(**sent), route) is Verdict.STORE
     assert route.seen == [] and db.events[0]["outcome"] == "store"
 
 
