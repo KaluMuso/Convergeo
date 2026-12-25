@@ -232,6 +232,44 @@ def test_suspending_a_shop_ends_a_session_that_does_not_name_it_yet(db: PgConn) 
     assert (rows[-1]["sessions"], rows[-1]["confirmations"]) == (0, 0)
 
 
+def test_deleting_an_account_without_a_phone_still_cleans_up(db: PgConn) -> None:
+    rows = _script(
+        db,
+        f"UPDATE public.profiles SET phone = NULL WHERE id = {_OWNER};"
+        + _LIVE[_LIVE.index("INSERT INTO public.wa_sessions") :]
+        + f"UPDATE public.profiles SET deleted_at = now() WHERE id = {_OWNER};"
+        + _LEFT,
+    )
+    assert set(rows[-1].values()) == {0}
+
+
+def test_an_admin_number_other_than_the_profile_phone_is_cleared_too(db: PgConn) -> None:
+    rows = _script(
+        db,
+        f"UPDATE public.profiles SET phone = '+260970000007' WHERE id = {_OWNER};"
+        + _LIVE[_LIVE.index("INSERT INTO public.wa_sessions") :]
+        + f"UPDATE public.profiles SET phone = '+260970000008' WHERE id = {_OWNER};"
+        + _LEFT,
+    )
+    assert (rows[-1]["sessions"], rows[-1]["confirmations"], rows[-1]["allowed"]) == (0, 0, 0)
+
+
+def test_the_number_is_always_locked_before_the_conversation(db: PgConn) -> None:
+    """Same-table triggers run in name order. The other order can deadlock with an unbind."""
+    result = db.run(
+        "SELECT c.relname || ':' || t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid = "
+        "t.tgrelid WHERE c.relname IN ('profiles', 'vendors') AND (t.tgname LIKE "
+        "'whatsapp\\_numbers%' OR t.tgname LIKE '%engine%') "
+        "ORDER BY c.relname, t.tgname COLLATE \"C\""
+    )
+    assert result.rows == [
+        "profiles:whatsapp_numbers_phone_change",
+        "profiles:whatsapp_zz_engine_phone_change",
+        "vendors:whatsapp_numbers_owner_change",
+        "vendors:whatsapp_zz_engine_vendor_change",
+    ]
+
+
 def test_deleting_an_account_removes_tickets_from_an_earlier_number(db: PgConn) -> None:
     rows = _script(
         db,
@@ -370,7 +408,7 @@ def test_a_retry_of_the_same_message_is_not_counted_twice(db: PgConn) -> None:
 
 
 def test_a_failed_message_gives_its_cost_back_and_late_failures_do_not(db: PgConn) -> None:
-    failed, delivered = str(uuid.uuid4()), str(uuid.uuid4())
+    failed, delivered, unknown = (str(uuid.uuid4()) for _ in range(3))
     settle = "SELECT public.wa_settle_spend('{}', {});"
     rows = _script(
         db,
@@ -379,9 +417,11 @@ def test_a_failed_message_gives_its_cost_back_and_late_failures_do_not(db: PgCon
         + settle.format(failed, "false")
         + settle.format(delivered, "true")
         + settle.format(delivered, "false")
+        + _spend("utility", outbox=unknown)
+        + settle.format(unknown, "null")
         + _spend("utility"),
     )
-    assert rows[-1]["total_usd_micro"] == 8000
+    assert rows[-1]["total_usd_micro"] == 12000
 
 
 def test_a_new_month_starts_from_zero(db: PgConn) -> None:

@@ -16,8 +16,8 @@
 -- client policies.
 --
 -- Rollback, in this order:
---   drop trigger wa_engine_phone_change on public.profiles;
---   drop trigger wa_engine_vendor_change on public.vendors;
+--   drop trigger whatsapp_zz_engine_phone_change on public.profiles;
+--   drop trigger whatsapp_zz_engine_vendor_change on public.vendors;
 --   drop trigger wa_engine_binding_change on public.whatsapp_vendor_numbers;
 --   drop function private.wa_engine_on_phone_change(), private.wa_engine_on_vendor_change(),
 --     private.wa_engine_on_binding_change();
@@ -420,6 +420,7 @@ $$;
 
 -- Meta said what happened: delivered keeps the cost, failed gives it back. A late "failed" after
 -- "delivered" changes nothing, and a late "delivered" after "failed" counts the cost again.
+-- Not knowing (null) changes nothing either: the cost stays reserved.
 create function public.wa_settle_spend(p_outbox_id uuid, p_delivered boolean)
 returns boolean
 language sql
@@ -431,6 +432,7 @@ as $$
        set status = case when p_delivered then 'settled' else 'released' end,
            settled_at = now()
      where outbox_id = p_outbox_id
+       and p_delivered is not null
        and status <> 'settled'
        and status <> case when p_delivered then 'settled' else 'released' end
     returning 1
@@ -468,7 +470,9 @@ end;
 $$;
 
 -- 8. A changed number, owner or shop status ends the conversation at once -------------------
--- Always confirmations first, then sessions: two changes at once must not block each other.
+-- Two changes at once must not block each other, so rows are always locked in one order: the
+-- bound number, then confirmations, then sessions. Triggers on one table run in name order. The
+-- "zz" in two names below makes them run after whatsapp_numbers_*, which locks the number.
 
 create or replace function private.wa_engine_on_phone_change()
 returns trigger
@@ -479,16 +483,22 @@ as $$
 declare
   v_old text := '+' || regexp_replace(coalesce(old.phone, ''), '\D', '', 'g');
   v_new text := '+' || regexp_replace(coalesce(new.phone, ''), '\D', '', 'g');
+  -- An admin may use a number that is not the one on their profile.
+  v_phones text[] := array[v_old, v_new] || array(
+    select s.phone from public.wa_sessions s where s.profile_id = new.id
+    union
+    select a.phone from public.admin_whatsapp_allowlist a where a.profile_id = new.id
+  );
 begin
-  delete from public.wa_confirmations where phone in (v_old, v_new);
-  delete from public.wa_sessions where profile_id = new.id or phone in (v_old, v_new);
+  delete from public.wa_confirmations where phone = any (v_phones);
+  delete from public.wa_sessions where profile_id = new.id or phone = any (v_phones);
   update public.admin_whatsapp_allowlist set revoked_at = now()
    where profile_id = new.id and revoked_at is null;
-  if new.phone is null then
-    -- Account deletion clears the phone: remove what still holds the number.
+  if new.phone is null or new.deleted_at is not null then
+    -- The account or its number is gone: remove what still holds a number of theirs.
     delete from public.admin_whatsapp_allowlist where profile_id = new.id;
     delete from public.wa_handoffs
-     where profile_id = new.id or (profile_id is null and phone = v_old);
+     where profile_id = new.id or (profile_id is null and phone = any (v_phones));
   else
     -- Keep tickets from the old number with the account, so deleting it later removes them too.
     update public.wa_handoffs set profile_id = new.id where profile_id is null and phone = v_old;
@@ -535,12 +545,14 @@ revoke all on function private.wa_engine_on_phone_change() from public, anon, au
 revoke all on function private.wa_engine_on_vendor_change() from public, anon, authenticated;
 revoke all on function private.wa_engine_on_binding_change() from public, anon, authenticated;
 
-create trigger wa_engine_phone_change
-  after update of phone on public.profiles
-  for each row when (old.phone is distinct from new.phone)
+create trigger whatsapp_zz_engine_phone_change
+  after update of phone, deleted_at on public.profiles
+  for each row
+  when (old.phone is distinct from new.phone
+        or (old.deleted_at is null and new.deleted_at is not null))
   execute function private.wa_engine_on_phone_change();
 
-create trigger wa_engine_vendor_change
+create trigger whatsapp_zz_engine_vendor_change
   after update of owner_user_id, status, kyc_tier on public.vendors
   for each row
   when (old.owner_user_id is distinct from new.owner_user_id
