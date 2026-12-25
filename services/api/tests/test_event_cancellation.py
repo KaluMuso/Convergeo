@@ -39,6 +39,9 @@ class _Query:
         self._filters.append(("in", column, list(values)))
         return self
 
+    def gt(self, column: str, value: Any) -> _Query:
+        raise AssertionError("one page is enough for these rows")
+
     def order(self, column: str, *_a: Any, **_k: Any) -> _Query:
         self._order_column = column
         return self

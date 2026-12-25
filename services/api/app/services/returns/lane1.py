@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from app.errors import AppError
 from app.services.branches.context import scope_owner_vendor_query
+from app.services.db_chunk import fetch_all_in, fetch_all_rows
 from app.services.identity import AuthLookupError
 from app.services.ledger.engine import (
     LedgerAccountNotFoundError,
@@ -780,25 +781,35 @@ def list_vendor_pending_returns(
     vendor = _load_vendor_for_owner(service_client, vendor_owner_id)
     vendor_id = str(vendor["id"])
 
-    orders_response = (
-        service_client.client.table("orders")
-        .select("id, customer_id, delivery_fee_ngwee, created_at")
-        .eq("vendor_id", vendor_id)
-        .execute()
+    # Start from the open returns (few) instead of every order item on the platform (many).
+    returns = fetch_all_rows(
+        lambda: (
+            service_client.client.table("returns")
+            .select("*")
+            .eq("status", "requested")
+            .eq("lane", 1)
+        )
     )
-    order_rows = _rows(orders_response)
-    order_ids = {str(row["id"]) for row in order_rows}
-    order_by_id = {str(row["id"]): row for row in order_rows}
-
-    if not order_ids:
-        return []
-
-    items_response = service_client.client.table("order_items").select("*").execute()
-    item_by_id = {
-        str(row["id"]): row
-        for row in _rows(items_response)
-        if str(row.get("order_id")) in order_ids
-    }
+    returned_items = fetch_all_in(
+        [str(row["order_item_id"]) for row in returns if row.get("order_item_id")],
+        lambda chunk: service_client.client.table("order_items").select("*").in_("id", chunk),
+    )
+    orders = fetch_all_in(
+        [str(row["order_id"]) for row in returned_items if row.get("order_id")],
+        lambda chunk: (
+            service_client.client.table("orders")
+            .select("id, customer_id, delivery_fee_ngwee, created_at")
+            .in_("id", chunk)
+            .eq("vendor_id", vendor_id)
+        ),
+    )
+    order_by_id = {str(row["id"]): row for row in orders}
+    # All items of those orders, because a bundle gift sits on its own order item.
+    items = fetch_all_in(
+        list(order_by_id),
+        lambda chunk: service_client.client.table("order_items").select("*").in_("order_id", chunk),
+    )
+    item_by_id = {str(row["id"]): row for row in items}
 
     gifts_by_parent: dict[str, list[dict[str, Any]]] = {}
     for gift in item_by_id.values():
@@ -814,15 +825,8 @@ def list_vendor_pending_returns(
                 }
             )
 
-    returns_response = (
-        service_client.client.table("returns")
-        .select("*")
-        .eq("status", "requested")
-        .eq("lane", 1)
-        .execute()
-    )
     pending: list[dict[str, Any]] = []
-    for ret in _rows(returns_response):
+    for ret in returns:
         item = item_by_id.get(str(ret.get("order_item_id")))
         if item is None:
             continue
