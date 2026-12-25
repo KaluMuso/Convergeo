@@ -898,6 +898,11 @@ def render_email_html(
             str(payload.get("destination_label") or "Mobile Money number")
         ),
         "payout_fee_line": _payout_fee_line(payload),
+        "pay_when": (
+            "when you collect it"
+            if payload.get("fulfilment") == "pickup"
+            else "when it arrives"
+        ),
         "payment_line": _confirmed_payment_line(payload),
         "sent_amount": html.escape(_payout_sent_amount(payload)),
         "failure_hint": html.escape(

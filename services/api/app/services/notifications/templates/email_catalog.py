@@ -83,6 +83,13 @@ RICH_ORDER_LABELS: dict[str, str] = {
 
 CATALOG: dict[str, tuple[str, str, str]] = {
     # --- Customer: order / support / events --------------------------------------
+    "order_placed": (
+        ORDERS,
+        "We have your Convergeo order {order_id}",
+        "<p>We have your order <strong>{order_id}</strong>.</p>"
+        "<p>The shop still has to accept it.</p>"
+        "<p>You pay <strong>K{amount}</strong> {pay_when}.</p>",
+    ),
     "order_status_changed": (
         ORDERS,
         "Update on your Convergeo order {order_id}",
