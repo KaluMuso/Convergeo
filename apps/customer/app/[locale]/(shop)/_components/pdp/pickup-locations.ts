@@ -1,4 +1,5 @@
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
+import { fetchRead } from "../../../../../lib/fetch-read";
 
 export type PickupLocation = {
   id: string;
@@ -44,7 +45,7 @@ export async function fetchPickupLocations(listingId: string): Promise<PickupLoc
     throw new Error("pickup-locations API unavailable");
   }
   const token = await currentAccessToken();
-  const response = await fetch(url, {
+  const response = await fetchRead(url, {
     credentials: "include",
     ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
   });

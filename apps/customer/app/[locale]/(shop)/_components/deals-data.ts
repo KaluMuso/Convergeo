@@ -1,4 +1,5 @@
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 
 import type { CatalogListing } from "./plp/listing-grid";
 
@@ -36,7 +37,7 @@ export async function fetchDeals(limit: number, revalidate = 60): Promise<DealsR
     return null;
   }
   try {
-    const response = await fetch(url, { next: { revalidate, tags: ["deals"] } });
+    const response = await fetchRead(url, { next: { revalidate, tags: ["deals"] } });
     if (!response.ok) {
       return null;
     }

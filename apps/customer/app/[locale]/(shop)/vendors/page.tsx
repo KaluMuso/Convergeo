@@ -8,6 +8,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { fetchShopsPilotDisplay } from "../../../../lib/shops-pilot-display";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
@@ -113,7 +114,7 @@ async function fetchDirectory(query: Record<string, string>): Promise<DirectoryF
     if (!url) {
       return { kind: "unavailable" };
     }
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: { revalidate, tags: ["directory"] },
     });
     if (!response.ok) {

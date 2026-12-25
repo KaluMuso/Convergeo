@@ -353,6 +353,13 @@ def harness(_module_harness: _Harness, monkeypatch: pytest.MonkeyPatch) -> _Harn
     wrapper = _Wrapper(_module_harness)
     monkeypatch.setattr("app.deps.get_supabase_service_client", lambda: wrapper)
     monkeypatch.setattr("app.supabase_client.get_supabase_service_client", lambda: wrapper)
+    # The fake client has no Auth admin API. Answer the confirmed-phone lookup with a
+    # confirmed number that is not persona A's, so ticket transfer routes still reach the
+    # ownership refusal (403) instead of an Auth outage (503).
+    monkeypatch.setattr(
+        "app.routers.ticket_transfer.lookup_confirmed_phone_strict",
+        lambda _client, *, user_id: "+260000000000",
+    )
     return _module_harness
 
 

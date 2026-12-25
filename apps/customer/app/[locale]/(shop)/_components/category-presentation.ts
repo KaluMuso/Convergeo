@@ -6,6 +6,7 @@
  */
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 
 export const CATEGORY_PRESENTATION_REVALIDATE_SECONDS = 300;
 export const CATEGORY_PRESENTATION_CACHE_TAG = "category-presentation";
@@ -80,7 +81,7 @@ export async function fetchCategoryPresentations(): Promise<Map<string, Category
     return new Map();
   }
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: {
         revalidate: CATEGORY_PRESENTATION_REVALIDATE_SECONDS,
         tags: [CATEGORY_PRESENTATION_CACHE_TAG],
