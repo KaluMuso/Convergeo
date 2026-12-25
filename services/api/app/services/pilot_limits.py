@@ -29,6 +29,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 from app.errors import AppError
+from app.services.db_chunk import fetch_all_in, fetch_all_rows
 
 ORDER_KEY = "pilot_max_order_ngwee"
 DAILY_CUSTOMER_KEY = "pilot_max_daily_customer_ngwee"
@@ -130,25 +131,26 @@ def _format_k(ngwee: int) -> str:
 def _spent_today_ngwee(
     client: Any, *, customer_id: str | None, exclude_group_id: str, since: datetime
 ) -> int:
-    query = (
-        client.table("checkout_groups")
-        .select("id, total_ngwee")
-        .in_("status", list(_COUNTED_GROUP_STATUSES))
-        .gte("created_at", since.isoformat())
-        .neq("id", exclude_group_id)
-    )
-    if customer_id is not None:
-        query = query.eq("customer_id", customer_id)
-    groups = _rows(query.execute())
-    if not groups:
-        return 0
-    group_ids = [str(g["id"]) for g in groups]
-    live = _rows(
-        client.table("orders")
-        .select("checkout_group_id")
-        .in_("checkout_group_id", group_ids)
-        .neq("status", "cancelled")
-        .execute()
+    def groups_today() -> Any:
+        query = (
+            client.table("checkout_groups")
+            .select("id, total_ngwee")
+            .in_("status", list(_COUNTED_GROUP_STATUSES))
+            .gte("created_at", since.isoformat())
+            .neq("id", exclude_group_id)
+        )
+        return query if customer_id is None else query.eq("customer_id", customer_id)
+
+    # A list cut short at 1,000 rows would count too little and let the cap be passed.
+    groups = fetch_all_rows(groups_today)
+    live = fetch_all_in(
+        [str(g["id"]) for g in groups],
+        lambda chunk: (
+            client.table("orders")
+            .select("id, checkout_group_id")
+            .in_("checkout_group_id", chunk)
+            .neq("status", "cancelled")
+        ),
     )
     live_ids = {str(o["checkout_group_id"]) for o in live}
     return sum(int(g["total_ngwee"]) for g in groups if str(g["id"]) in live_ids)

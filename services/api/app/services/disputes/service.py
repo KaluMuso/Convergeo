@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal, cast
 
 from app.errors import AppError
+from app.services.db_chunk import fetch_all_in, fetch_all_rows
 from app.services.disputes.state import (
     TERMINAL_STATUSES,
     ActorRole,
@@ -629,21 +630,19 @@ def list_vendor_disputes(
     *,
     vendor_id: str,
 ) -> list[DisputeRecord]:
-    orders_response = (
-        service_client.client.table("orders").select("id").eq("vendor_id", vendor_id).execute()
+    orders = fetch_all_rows(
+        lambda: service_client.client.table("orders").select("id").eq("vendor_id", vendor_id)
     )
-    order_ids = [str(row["id"]) for row in _rows(orders_response)]
-    if not order_ids:
-        return []
-
-    response = (
-        service_client.client.table("disputes")
-        .select(
-            "id, order_id, opener_user_id, status, evidence_paths, "
-            "vendor_response, admin_decision, created_at, updated_at"
-        )
-        .in_("order_id", order_ids)
-        .order("created_at", desc=True)
-        .execute()
+    disputes = fetch_all_in(
+        [str(row["id"]) for row in orders],
+        lambda chunk: (
+            service_client.client.table("disputes")
+            .select(
+                "id, order_id, opener_user_id, status, evidence_paths, "
+                "vendor_response, admin_decision, created_at, updated_at"
+            )
+            .in_("order_id", chunk)
+        ),
     )
-    return [_serialize_dispute(row) for row in _rows(response)]
+    disputes.sort(key=lambda row: str(row.get("created_at") or ""), reverse=True)
+    return [_serialize_dispute(row) for row in disputes]

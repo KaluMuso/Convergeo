@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
+from app.services.db_chunk import fetch_all_in
 from app.services.escrow.event_release import MASS_REFUND_FLAG_ACTION
 from app.services.events.refund_jobs import (
     enqueue_organiser_cancel_refund_job,
@@ -99,58 +100,58 @@ def _refund_detail(refund_status: str) -> str:
 
 
 def _holder_ids(client: Any, instance_ids: list[str]) -> set[str]:
-    if not instance_ids:
-        return set()
-    resp = (
-        client.table("tickets")
-        .select("holder_user_id, status")
-        .in_("instance_id", instance_ids)
-        .execute()
+    rows = fetch_all_in(
+        instance_ids,
+        lambda chunk: (
+            client.table("tickets").select("id, holder_user_id, status").in_("instance_id", chunk)
+        ),
     )
     return {
         str(row["holder_user_id"])
-        for row in _rows(resp)
+        for row in rows
         if row.get("holder_user_id") and str(row.get("status") or "") in _SOLD_TICKET_STATUSES
     }
 
 
 def _paid_orders(client: Any, instance_ids: list[str]) -> list[tuple[str, str]]:
-    """[(order_id, customer_id)] for ticket orders on this event with a paid checkout."""
-    if not instance_ids:
-        return []
-    oit = (
-        client.table("order_item_tickets")
-        .select("order_item_id, instance_id")
-        .in_("instance_id", instance_ids)
-        .execute()
+    """[(order_id, customer_id)] for ticket orders on this event with a paid checkout.
+
+    Every read goes through ``fetch_all_in``: a list cut short at 1,000 rows would leave
+    some buyers without a refund job or a message.
+    """
+    tickets = fetch_all_in(
+        instance_ids,
+        lambda chunk: (
+            client.table("order_item_tickets")
+            .select("order_item_id, instance_id")
+            .in_("instance_id", chunk)
+        ),
+        key="order_item_id",
     )
-    order_item_ids = sorted({str(r["order_item_id"]) for r in _rows(oit) if r.get("order_item_id")})
-    if not order_item_ids:
-        return []
-    oi = client.table("order_items").select("id, order_id").in_("id", order_item_ids).execute()
-    order_ids = sorted({str(r["order_id"]) for r in _rows(oi) if r.get("order_id")})
-    if not order_ids:
-        return []
-    orders = _rows(
-        client.table("orders")
-        .select("id, customer_id, checkout_group_id")
-        .in_("id", order_ids)
-        .execute()
+    order_item_ids = sorted({str(r["order_item_id"]) for r in tickets if r.get("order_item_id")})
+    items = fetch_all_in(
+        order_item_ids,
+        lambda chunk: client.table("order_items").select("id, order_id").in_("id", chunk),
+    )
+    order_ids = sorted({str(r["order_id"]) for r in items if r.get("order_id")})
+    orders = fetch_all_in(
+        order_ids,
+        lambda chunk: (
+            client.table("orders").select("id, customer_id, checkout_group_id").in_("id", chunk)
+        ),
     )
     group_ids = sorted({str(r["checkout_group_id"]) for r in orders if r.get("checkout_group_id")})
-    paid_groups: set[str] = set()
-    if group_ids:
-        pays = (
+    payments = fetch_all_in(
+        group_ids,
+        lambda chunk: (
             client.table("payments")
-            .select("checkout_group_id, status")
-            .in_("checkout_group_id", group_ids)
-            .execute()
-        )
-        paid_groups = {
-            str(r["checkout_group_id"])
-            for r in _rows(pays)
-            if str(r.get("status") or "") == "success"
-        }
+            .select("id, checkout_group_id, status")
+            .in_("checkout_group_id", chunk)
+        ),
+    )
+    paid_groups = {
+        str(r["checkout_group_id"]) for r in payments if str(r.get("status") or "") == "success"
+    }
     return [
         (str(o["id"]), str(o.get("customer_id") or ""))
         for o in orders
