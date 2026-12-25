@@ -229,4 +229,23 @@ describe("VariantsEditor", () => {
     );
     expect(screen.getByRole("note")).toHaveTextContent("listings.variants.unsupported.wholesale");
   });
+
+  it("never offers Save after the options failed to load, so a save cannot wipe the real sizes", async () => {
+    const api = client();
+    api.getVariants.mockRejectedValueOnce(new ApiError("network_error", "down", { status: 0 }));
+    renderEditor(api);
+    expect(await screen.findByTestId("variants-load-failed")).toBeInTheDocument();
+    expect(screen.queryByTestId("variants-save")).not.toBeInTheDocument();
+    expect(api.replaceVariants).not.toHaveBeenCalled();
+  });
+
+  it("loads the real options when the shop taps Try again after a failed load", async () => {
+    const api = client();
+    api.getVariants.mockRejectedValueOnce(new ApiError("network_error", "down", { status: 0 }));
+    renderEditor(api);
+    fireEvent.click(await screen.findByTestId("variants-retry-load"));
+    expect(await screen.findByTestId("variants-matrix")).toBeInTheDocument();
+    expect(screen.getByTestId("variants-save")).toBeInTheDocument();
+    expect(api.getVariants).toHaveBeenCalledTimes(2);
+  });
 });
