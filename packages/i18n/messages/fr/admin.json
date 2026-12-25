@@ -558,7 +558,8 @@
         "approveConfirm": "Oui, approuver",
         "rejectConfirm": "Rejeter et notifier le vendeur",
         "back": "Retour",
-        "retry": "Réessayer"
+        "retry": "Réessayer",
+        "branchReviewRequired": "Il s'agit d'une succursale ajoutée. Approuvez-la depuis la page Succursales."
       },
       "emptyHint": "Les nouvelles soumissions apparaîtront ici."
     },
@@ -653,7 +654,8 @@
       "vendorSeesEmpty": "(choisir un motif)",
       "noDocuments": "Aucun document n'a été téléversé.",
       "openFullSize": "Ouvrir en taille réelle",
-      "refreshDocs": "Actualiser les liens"
+      "refreshDocs": "Actualiser les liens",
+      "notAllowed": "Votre rôle ne permet pas cette décision. Demandez à un administrateur."
     },
     "reasons": {
       "blurry_document": "Le document est flou ou illisible",

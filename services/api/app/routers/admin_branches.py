@@ -27,7 +27,10 @@ from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.routers.admin_kyc import ensure_can_approve_shop
 from app.schemas.base import StrictModel
-from app.services.branches.evidence_paths import assert_branch_evidence_storage_path
+from app.services.branches.evidence_paths import (
+    assert_branch_evidence_storage_path,
+    is_business_certificate_path,
+)
 from app.services.branches.rules import EVIDENCE_BUCKET, raise_mapped
 from app.services.kyc.state_machine import ServiceRoleClient
 from fastapi import APIRouter, Depends, Query
@@ -351,9 +354,12 @@ def get_branch_detail(
     )
     business = business_rows[0] if business_rows else None
     if business and business.get("pacra_cert_path"):
+        cert_path = str(business["pacra_cert_path"])
         business = {
             **business,
-            "pacra_cert_url": _signed_download(client, str(business["pacra_cert_path"])),
+            "pacra_cert_url": _signed_download(client, cert_path)
+            if is_business_certificate_path(business_id=str(business["id"]), storage_path=cert_path)
+            else None,
         }
         business.pop("pacra_cert_path", None)
     siblings = _rows(
@@ -618,7 +624,16 @@ def resolve_duplicate_flag(
     if not rows:
         raise _not_found("Flag")
     before = rows[0]
-    if before.get("status") != "open":
+    # A wrong "confirmed" keeps a shop closed for good, so a full admin may take it back.
+    # Payout-number flags carry a payout hold and stay as they were decided.
+    undoing = (
+        before.get("status") == "confirmed"
+        and body.resolution == "cleared"
+        and not str(before.get("kind") or "").startswith("payout_")
+    )
+    if undoing:
+        ensure_can_approve_shop(user)
+    elif before.get("status") != "open":
         raise AppError(
             code="conflict",
             message="flag already resolved",
@@ -643,7 +658,7 @@ def resolve_duplicate_flag(
             }
         )
         .eq("id", str(flag_id))
-        .eq("status", "open")
+        .eq("status", str(before["status"]))
         .execute()
     )
     if not updated:

@@ -167,7 +167,11 @@ export function DecisionPanel({
       setError(
         err instanceof ApiError && err.code === "kyc_checklist_incomplete"
           ? td("checklistHint")
-          : adminErrorMessage(err, te, td("failure")),
+          : err instanceof ApiError && err.code === "branch_review_required"
+            ? tq("branchReviewRequired")
+            : err instanceof ApiError && err.status === 403
+              ? td("notAllowed")
+              : adminErrorMessage(err, te, td("failure")),
       );
       return false;
     } finally {

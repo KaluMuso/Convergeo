@@ -753,7 +753,8 @@
         "approveConfirm": "Yes, approve",
         "rejectConfirm": "Reject and notify vendor",
         "back": "Back",
-        "retry": "Retry"
+        "retry": "Retry",
+        "branchReviewRequired": "This is an added branch. Approve it on the Branches page."
       },
       "emptyHint": "New submissions will appear here."
     },
@@ -848,7 +849,8 @@
       "openFullSize": "Open full size",
       "refreshDocs": "Refresh links",
       "notFound": "Not found",
-      "notFoundBody": "This KYC application does not exist or was removed."
+      "notFoundBody": "This KYC application does not exist or was removed.",
+      "notAllowed": "Your role can't make this decision. Ask a full admin."
     },
     "reasons": {
       "blurry_document": "Document is blurry or unreadable",

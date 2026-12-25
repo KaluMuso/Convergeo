@@ -35,9 +35,11 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
     try {
       const data = await loadVendorKycDetail(item.vendor_id);
       setDetail(data);
+      return true;
     } catch {
       setError(t("failure"));
       setDetail(null);
+      return false;
     } finally {
       setLoadingDocs(false);
     }
@@ -91,8 +93,7 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
         // The shop sent new photos: show them and start the checks again.
         setChecks(EMPTY_CHECKS);
         setMode("view");
-        await load();
-        setError(t("recordChanged"));
+        if (await load()) setError(t("recordChanged"));
         return;
       }
       setError(
@@ -100,9 +101,11 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
           ? t("checklistHint")
           : err instanceof ApiError && err.code === "kyc_licence_required"
             ? t("licenceNeedsFullReview")
-            : err instanceof ApiError && err.status === 403
-              ? t("adminOnly")
-              : t("failure"),
+            : err instanceof ApiError && err.code === "branch_review_required"
+              ? t("branchReviewRequired")
+              : err instanceof ApiError && err.status === 403
+                ? t("adminOnly")
+                : t("failure"),
       );
     } finally {
       setSubmitting(false);

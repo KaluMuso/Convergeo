@@ -611,6 +611,30 @@ def test_registered_business_needs_pacra_and_certificate(h: Harness) -> None:
     assert bad_path.status_code == 422
 
 
+@pytest.mark.parametrize(
+    "tail",
+    [
+        f"../{BIZ_B}/pacra-1.jpg",
+        "nested/pacra-1.jpg",
+        "pacra-1.jpg/../x",
+        "other-1.jpg",
+        "%2e%2e/x",
+    ],
+)
+def test_certificate_path_must_be_the_one_we_signed(h: Harness, tail: str) -> None:
+    path = f"businesses/{BIZ_A}/{tail}"
+    response = h.client.patch(
+        f"/vendor/businesses/{BIZ_A}", json={"pacra_cert_path": path}, headers=AUTH
+    )
+    assert response.status_code == 422
+    # A path stored before this check is not opened for staff either.
+    h.db.tables["vendor_businesses"][0]["pacra_cert_path"] = path
+    h.as_user(ADMIN_ID, "admin")
+    detail = h.client.get(f"/admin/branches/{BRANCH_A2}", headers=AUTH)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["business"]["pacra_cert_url"] is None
+
+
 def test_unregistered_with_pacra_number_is_invalid(h: Harness) -> None:
     response = h.client.patch(
         f"/vendor/businesses/{BIZ_A}",
@@ -791,6 +815,30 @@ def test_resolving_twice_conflicts(h: Harness) -> None:
         headers=AUTH,
     )
     assert response.status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("role", "kind", "expected"),
+    [
+        ("admin", "name_similar", 200),
+        ("superadmin", "name_similar", 200),
+        ("moderator", "name_similar", 403),
+        ("admin", "payout_shared_same_owner", 409),
+    ],
+)
+def test_only_a_full_admin_takes_back_a_confirmed_duplicate(
+    h: Harness, role: str, kind: str, expected: int
+) -> None:
+    h.as_user(ADMIN_ID, role)
+    h.db.tables["vendor_branch_flags"] = [_flag(kind) | {"status": "confirmed"}]
+    response = h.client.post(
+        f"/admin/branches/flags/{FLAG_ID}/resolve",
+        json={"resolution": "cleared", "note": "checked again, different owner"},
+        headers=AUTH,
+    )
+    assert response.status_code == expected, response.text
+    status = h.db.rows("vendor_branch_flags")[0]["status"]
+    assert status == ("cleared" if expected == 200 else "confirmed")
 
 
 # ---------------------------------------------------------------------------

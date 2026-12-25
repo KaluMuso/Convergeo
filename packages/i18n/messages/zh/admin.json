@@ -430,6 +430,9 @@
         "due_soon": "即将到期",
         "overdue": "已逾期",
         "unknown": "未知"
+      },
+      "dialog": {
+        "branchReviewRequired": "这是新增分店，请在分店页面批准。"
       }
     },
     "detail": {
@@ -490,7 +493,8 @@
       "success": "决定已记录——商家将收到通知。",
       "failure": "无法保存决定。",
       "notFound": "未找到",
-      "notFoundBody": "此 KYC 申请不存在或已被删除。"
+      "notFoundBody": "此 KYC 申请不存在或已被删除。",
+      "notAllowed": "您的角色无法做出此决定，请联系管理员。"
     },
     "reasons": {
       "blurry_document": "文件模糊或无法辨认",
