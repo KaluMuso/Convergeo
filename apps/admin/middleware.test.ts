@@ -119,6 +119,8 @@ describe("recovery composition with current verified-claims authorization", () =
     resolveGatedRedirectMock.mockImplementation(actual.resolveGatedRedirect);
     vi.mocked(createPortalRedirect).mockImplementation(actual.createPortalRedirect);
     vi.mocked(getLocaleFromPath).mockImplementation(actual.getLocaleFromPath);
+    // An earlier suite may have called it; "was not called" must mean in this test.
+    resolveGatedRedirectMock.mockClear();
   });
 
   afterEach(() => {

@@ -9,6 +9,8 @@ import { ShareLinkButton } from "./share-link-button";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  // One test defines navigator.share; the next must start without it.
+  Reflect.deleteProperty(window.navigator, "share");
 });
 
 describe("ShareLinkButton", () => {

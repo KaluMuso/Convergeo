@@ -155,11 +155,18 @@ async def test_discovery_home_limiter_off_loop_and_overlapped(
 
 @pytest.mark.asyncio
 async def test_home_cache_io_does_not_block_loop(monkeypatch: pytest.MonkeyPatch) -> None:
-    def _slow_get(*_a: Any, **_k: Any) -> None:
-        time.sleep(0.1)
+    loop = asyncio.get_running_loop()
+    loop_answered: list[bool] = []
 
-    monkeypatch.setattr(home_mod, "get_cached_json", _slow_get)
-    monkeypatch.setattr(home_mod, "set_cached_json", lambda *_a, **_k: time.sleep(0.1))
+    def _blocking_io(*_a: Any, **_k: Any) -> None:
+        # Hold this call until the event loop runs a callback. If the call is on
+        # the loop's own thread, the callback cannot run and the wait times out.
+        answered = threading.Event()
+        loop.call_soon_threadsafe(answered.set)
+        loop_answered.append(answered.wait(timeout=2))
+
+    monkeypatch.setattr(home_mod, "get_cached_json", _blocking_io)
+    monkeypatch.setattr(home_mod, "set_cached_json", _blocking_io)
     monkeypatch.setattr(home_mod, "list_catalog", lambda *_a, **_k: home_mod._empty_catalog())
     monkeypatch.setattr(
         home_mod, "build_browse_response", lambda *_a, **_k: type("R", (), {"items": []})()
@@ -170,18 +177,9 @@ async def test_home_cache_io_does_not_block_loop(monkeypatch: pytest.MonkeyPatch
         lambda *_a, **_k: home_mod._empty_directory(page_size=6),
     )
     monkeypatch.setattr(home_mod, "fetch_trending_listings", lambda *_a, **_k: [])
-    ticks = 0
-
-    async def _ticker() -> None:
-        nonlocal ticks
-        while True:
-            await asyncio.sleep(0.01)
-            ticks += 1
-
-    ticker = asyncio.create_task(_ticker())
     await home_mod.build_home_feed(MagicMock(), trending_limit=0)
-    ticker.cancel()
-    assert ticks >= 10
+    assert loop_answered
+    assert all(loop_answered)
 
 
 def test_candidate_build_is_single_flight(monkeypatch: pytest.MonkeyPatch) -> None:

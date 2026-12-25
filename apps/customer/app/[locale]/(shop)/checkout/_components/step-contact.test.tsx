@@ -257,6 +257,9 @@ describe("StepContact authenticated OTP ordering", () => {
         vi.advanceTimersByTime(120_000);
       });
       await user.click(screen.getByRole("button", { name: labels.resend }));
+      // The send finishes after the click returns. Read the screen only once the
+      // countdown has started again, not part way there.
+      await screen.findByRole("button", { name: labels.resendIn.replace("{seconds}", "60") });
       const afterResend = view.container.textContent;
       view.unmount();
       return { afterSend, linksAfterSend, afterResend };

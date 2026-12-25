@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { Footer, type FooterColumn } from "./footer";
 
@@ -159,6 +159,9 @@ const columns: FooterColumn[] = [
     links: [{ key: "help", href: "/en/help", label: "Help centre" }],
   },
 ];
+
+// No vitest globals in this package, so nothing unmounts between tests by itself.
+afterEach(cleanup);
 
 describe("Footer", () => {
   it("renders provided links and labels via LinkComponent", () => {

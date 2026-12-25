@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { Stepper } from "./stepper";
 
@@ -12,6 +12,9 @@ const steps = [
   { key: "pay", label: "Pay" },
   { key: "review", label: "Review" },
 ];
+
+// No vitest globals in this package, so nothing unmounts between tests by itself.
+afterEach(cleanup);
 
 describe("Stepper", () => {
   it("renders done, current, and upcoming states", () => {
