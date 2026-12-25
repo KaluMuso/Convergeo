@@ -251,7 +251,7 @@
     "emptyCart": "Votre panier est vide.",
     "retry": "Réessayer",
     "backToCart": "Retour au panier",
-    "overCodCap": "Le paiement à la livraison est limité aux commandes jusqu’à {cap}, livraison comprise. Payez ce montant par Mobile Money MTN ou Airtel ou par carte, ou retirez des articles pour continuer.",
+    "overCodCap": "Le paiement à l’arrivée est limité aux commandes jusqu’à {cap}, livraison comprise. Le paiement en ligne n’est pas disponible pour le moment. Retirez des articles pour continuer.",
     "loading": "Démarrage du paiement…",
     "error": "Un problème est survenu. Vérifiez votre connexion et réessayez.",
     "payment": {

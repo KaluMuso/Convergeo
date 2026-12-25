@@ -161,7 +161,7 @@
     "emptyCart": "Cart yanu ndi yopanda kanthu.",
     "error": "China chake chalakwika. Yesaninso.",
     "loading": "Ikuyamba checkout…",
-    "overCodCap": "⚠ Cash on delivery is only for orders up to {cap}, including delivery. Pay with MTN or Airtel Mobile Money or card for this total, or remove some items to go on.",
+    "overCodCap": "⚠ Cash on delivery is only for orders up to {cap}, including delivery. Online payment is not available right now. Remove some items to go on.",
     "pageTitle": "Kugula",
     "contact": {
       "title": "Zambiri zanu",
