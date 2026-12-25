@@ -23,8 +23,8 @@ from tests.test_csv_import import (
     _mock_supabase,
 )
 
-PHONE = "+260971715270"
-SENDER = "260971715270"
+PHONE = "+260970000001"
+SENDER = "260970000001"
 VENDOR = str(uuid.uuid4())
 OTHER_VENDOR = str(uuid.uuid4())
 OWNER = str(uuid.uuid4())
@@ -279,14 +279,14 @@ def test_removing_the_number_drops_unconfirmed_actions() -> None:
     assert _take(db, code) is None
 
 
-@pytest.mark.parametrize("sender", ["", "US.13491208655", "kaluba", "ZM.260971715270"])
+@pytest.mark.parametrize("sender", ["", "US.13491208655", "kaluba", "ZM.260970000001"])
 def test_a_sender_without_a_phone_number_is_refused_without_counting(sender: str) -> None:
     db = _bound()
     assert guard.admit_vendor_message(db, phone=sender, message=_message(), now=NOW) is None
     assert db.hits == {}
 
 
-@pytest.mark.parametrize("typed", ["+260 971 715-270", "(260) 971715270", SENDER, PHONE])
+@pytest.mark.parametrize("typed", ["+260 970 000-001", "(260) 970000001", SENDER, PHONE])
 def test_numbers_typed_with_spacing_or_a_plus_still_work(typed: str) -> None:
     assert e164(typed) == PHONE
 
@@ -393,7 +393,7 @@ def test_vendor_cannot_bind_or_remove_a_number(vendor: TestClient, db: FakeDb) -
 def test_admin_binds_reads_and_removes_with_masked_audit(admin: TestClient, db: FakeDb) -> None:
     put = admin.put(URL, headers=_auth_headers(), json={"phone": PHONE})
     assert put.status_code == 200, put.text
-    assert put.json()["phone_last4"] == "5270"
+    assert put.json()["phone_last4"] == "0001"
     assert admin.get(URL, headers=_auth_headers()).json()["bound"] is True
     assert admin.delete(URL, headers=_auth_headers()).json()["bound"] is False
     assert admin.delete(URL, headers=_auth_headers()).status_code == 404

@@ -47,8 +47,8 @@ const labels: AuthLoginLabels = {
   phone: {
     countryCode: "Country code",
     nationalNumber: "Phone number",
-    phoneLabel: "Mobile number",
-    phoneHelp: "We will send a code to your phone. No code?",
+    phoneLabel: "WhatsApp number",
+    phoneHelp: "We will send a code on WhatsApp. No code?",
     phonePlaceholder: "97 123 4567",
     submit: "Continue with phone",
     loading: "Loading",
@@ -74,7 +74,7 @@ const labels: AuthLoginLabels = {
   },
   divider: "or",
   emailToggle: "Use email instead",
-  phoneToggle: "Phone sign-in (coming soon)",
+  phoneToggle: "Continue with WhatsApp",
   google: "Continue with Google",
   googleLoading: "Signing in with Google",
   genericError: "Something went wrong",
@@ -186,21 +186,23 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
 
     // Default method is phone — this is the regression the vendor login page
     // previously failed: phoneEnabled={false} rendered EmailForm only.
-    expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /phone|mobile|whatsapp/i })).toBeInTheDocument();
     expect(screen.queryByLabelText(/email address/i)).not.toBeInTheDocument();
 
-    const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
+    const help = screen.getByText("We will send a code on WhatsApp. No code?").closest("p");
     expect(help).not.toBeNull();
     const toggle = within(help as HTMLElement).getByRole("button", { name: "Use email instead" });
     await user.click(toggle);
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^password/i)).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: /phone|mobile|whatsapp/i }),
+    ).not.toBeInTheDocument();
 
     // And back to phone — the email/password path never disappears from the UI.
-    await user.click(screen.getByRole("button", { name: "Phone sign-in (coming soon)" }));
-    expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue with WhatsApp" }));
+    expect(screen.getByRole("textbox", { name: /phone|mobile|whatsapp/i })).toBeInTheDocument();
   });
 
   it("vendor: SMS help exposes a wired email control (not inert duplicate copy)", async () => {
@@ -216,7 +218,7 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
       />,
     );
 
-    const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
+    const help = screen.getByText("We will send a code on WhatsApp. No code?").closest("p");
     expect(
       within(help as HTMLElement).getByRole("button", { name: "Use email instead" }),
     ).toBeInTheDocument();
@@ -240,7 +242,9 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/^password/i)).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: /phone|mobile|whatsapp/i }),
+    ).not.toBeInTheDocument();
     // No method toggle at all when phone is disabled — nothing to switch between.
     expect(
       screen.queryByRole("button", { name: /use (email|phone) instead/i }),
@@ -258,7 +262,7 @@ describe("AuthLoginShell — per-portal phone/email contract", () => {
       />,
     );
 
-    expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: /phone|mobile|whatsapp/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Use email instead" })).toBeInTheDocument();
   });
 });
@@ -298,7 +302,9 @@ describe("AuthLoginShell — next destination survives the phone OTP leg", () =>
     await user.click(screen.getByRole("button", { name: "Continue with phone" }));
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567&next=%2Fen%2Fservices");
+      expect(push).toHaveBeenCalledWith(
+        "/en/otp?phone=%2B260971234567&flow=signin&next=%2Fen%2Fservices",
+      );
     });
   });
 
@@ -319,7 +325,7 @@ describe("AuthLoginShell — next destination survives the phone OTP leg", () =>
 
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith(
-        "/en/otp?phone=%2B260971234567&next=%2Fen%2Faccount%2Forders",
+        "/en/otp?phone=%2B260971234567&flow=signin&next=%2Fen%2Faccount%2Forders",
       );
     });
   });
@@ -340,7 +346,7 @@ describe("AuthLoginShell — next destination survives the phone OTP leg", () =>
     await user.click(screen.getByRole("button", { name: "Continue with phone" }));
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567");
+      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567&flow=signin");
     });
   });
 });
@@ -360,8 +366,10 @@ describe("AuthLoginShell — email is the default tab while phone OTP is off (CO
       );
 
       expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
-      expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
-      expect(screen.queryByText("Phone sign-in (coming soon)")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("textbox", { name: /phone|mobile|whatsapp/i }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText("Continue with WhatsApp")).not.toBeInTheDocument();
     },
   );
 });
@@ -387,7 +395,9 @@ describe("AuthLoginShell and AuthSignupShell — deep links cannot open phone wh
     );
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: /phone|mobile|whatsapp/i }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByTestId("phone-signin-toggle")).not.toBeInTheDocument();
   });
 
@@ -409,7 +419,9 @@ describe("AuthLoginShell and AuthSignupShell — deep links cannot open phone wh
     );
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: /phone|mobile|whatsapp/i }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByTestId("phone-signin-toggle")).not.toBeInTheDocument();
   });
 

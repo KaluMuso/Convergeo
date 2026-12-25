@@ -1,7 +1,7 @@
 # WAHA verified-vendor product-intake lane — architecture decision & operator runbook
 
 **Status:** DESIGN / NOT BUILT · flag-gated, default-off · **Decision:** `D35` (amends `D15`) in `docs/plan/00-decisions.md`
-**Scope owner (single approver):** Founder (`convergeozambia@gmail.com`)
+**Scope owner (single approver):** Founder (the owner's account address)
 **Last updated:** 2026-07-26
 
 > This document narrowly re-opens WAHA (the unofficial WhatsApp HTTP gateway) for **one** purpose — letting an already-KYC-verified vendor send product photos/details over a 1:1 WhatsApp chat so the platform can create a private intake/staging record. It does **not** authorise WAHA for anything else. `M18-P05` alone may hand a vendor-confirmed record into the normal reviewed listing flow. `D15` ("official Cloud API only; WAHA banned") remains in force for **every** customer-facing and transactional channel.
@@ -90,7 +90,7 @@ The intake identity is the vendor's **already-verified** WhatsApp MSISDN capture
 
 | Asset                         | Owner / authority                                                          | Separation requirement                                                                                                                                                                                                                                |
 | ----------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Intake `+260` number**      | Vergeo5 legal entity (PACRA), controlled under `convergeozambia@gmail.com` | **Distinct** number from the Cloud API sender **and** from any `waha.vergeo.company` / ZedApply / agency WAHA sender. It is paired only through a founder-controlled intake-device/session procedure; it is never shared or reused by those accounts. |
+| **Intake `+260` number**      | Vergeo5 legal entity (PACRA), controlled under the owner's account address | **Distinct** number from the Cloud API sender **and** from any `waha.vergeo.company` / ZedApply / agency WAHA sender. It is paired only through a founder-controlled intake-device/session procedure; it is never shared or reused by those accounts. |
 | **Cloud API sender number**   | Vergeo5 (Meta WABA)                                                        | Never shared with WAHA. NB-7 number-separation must be **proven and recorded** before the pilot (§10).                                                                                                                                                |
 | **WAHA instance**             | Vergeo5, on an **isolated** host/compartment                               | Not co-tenant with the Cloud API path, the customer/vendor/admin apps, or ZedApply `zedcv-backend` (NB-8). Own network egress.                                                                                                                        |
 | **Intake secrets**            | Vergeo5 backend secret store                                               | Names in §8; never in repo; rotated independently of Lenco/Cloud API.                                                                                                                                                                                 |

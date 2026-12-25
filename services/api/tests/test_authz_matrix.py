@@ -250,17 +250,29 @@ class RouteEntry:
         return "{" in self.path
 
 
+def _walk_route_node(node: object) -> Generator[APIRoute, None, None]:
+    """Yield every endpoint under ``node`` with its full path and merged dependencies.
+
+    Routers included inside other routers (for example the nested ``/admin/*`` routers)
+    are wrapped in ``_IncludedRouter`` nodes, which hold the prefix and the extra
+    dependencies of each ``include_router()`` call. ``effective_candidates()`` applies
+    those, so the yielded objects carry the path and guards a request really meets.
+    """
+    if isinstance(node, APIRoute):
+        yield node
+        return
+    candidates = getattr(node, "effective_candidates", None)
+    if callable(candidates):  # an _IncludedRouter: recurse into its effective routes
+        for child in candidates():
+            yield from _walk_route_node(child)
+        return
+    if hasattr(node, "dependant") and hasattr(node, "methods") and hasattr(node, "path"):
+        yield node  # type: ignore[misc]  # an effective route context (duck-typed APIRoute)
+
+
 def _iter_api_routes(app: FastAPI) -> Generator[APIRoute, None, None]:
     for route in app.routes:
-        if isinstance(route, APIRoute):
-            yield route
-        # FastAPI >=0.130 wraps include_router() results in _IncludedRouter, which
-        # exposes the underlying APIRouter via `original_router`.
-        original = getattr(route, "original_router", None)
-        if original is not None:
-            for sub in getattr(original, "routes", []):
-                if isinstance(sub, APIRoute):
-                    yield sub
+        yield from _walk_route_node(route)
 
 
 def _detect_dependency_guard(route: APIRoute) -> tuple[bool, frozenset[str]]:
@@ -361,15 +373,18 @@ def expected_outcome(entry: RouteEntry, persona: Persona) -> Outcome:
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture
+# One app for the whole module: building it takes a fraction of a second and the matrix has
+# thousands of cells. Tests that override a dependency clear the overrides when they finish.
+@pytest.fixture(scope="module")
 def app_instance() -> FastAPI:
     return create_app()
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def client(app_instance: FastAPI) -> Generator[TestClient, None, None]:
-    with TestClient(app_instance, raise_server_exceptions=False) as test_client:
-        yield test_client
+    # No `with`: startup hooks are not needed to reach the auth guard, and running them
+    # for every parametrised case made the matrix take far too long.
+    yield TestClient(app_instance, raise_server_exceptions=False)
 
 
 def _concrete(path: str) -> str:
@@ -469,8 +484,9 @@ def test_wrong_role_denied(app_instance: FastAPI, entry: RouteEntry, persona: Pe
     """An authenticated user lacking the required role gets 403 (never reaches handler)."""
     _override_user(app_instance, persona)
     try:
-        with TestClient(app_instance, raise_server_exceptions=False) as c:
-            status = _request(c, entry)
+        # No `with`: the app's startup hooks are not needed to reach the guard, and running
+        # them for every one of the ~1,900 cells made this test far too slow.
+        status = _request(TestClient(app_instance, raise_server_exceptions=False), entry)
     finally:
         app_instance.dependency_overrides.clear()
     assert status == 403, (
@@ -552,6 +568,93 @@ def test_idor_id_routes_deny_anonymous(client: TestClient, entry: RouteEntry) ->
     assert status in (401, 403), (
         f"{entry.method} {entry.path}: expected auth denial (401/403), got {status}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Admin surface — an independent rule, not derived from how each route is built
+# ---------------------------------------------------------------------------
+# The cells above are built from the guard each route happens to carry, so a guard that is
+# deleted from a router would just reclassify its routes. This rule states what must be
+# true of every /admin route, whatever its code says.
+
+ADMIN_ROLES = frozenset({"admin", "moderator", "superadmin"})
+
+# Admin routes that are not gated by a role dependency because they check permissions
+# themselves. Each one is tested live below; do not add to this set without a live test.
+ADMIN_SELF_CHECKING_ROUTES: frozenset[tuple[str, str]] = frozenset(
+    {
+        # require_route_permission: the route map decides, `admin` gets no blanket pass.
+        ("GET", "/admin/audit-log"),
+        # Checks the caller's permission set in the handler and answers 403 to anyone
+        # without an admin role.
+        ("GET", "/admin/me/permissions"),
+    }
+)
+
+_ADMIN_ROUTES = [e for e in ROUTES if e.path.startswith("/admin/") or e.path == "/admin"]
+
+
+def test_admin_surface_is_enumerated_in_full() -> None:
+    """The nested /admin/* routers must be in the matrix (they were once skipped)."""
+    keys = {e.key for e in ROUTES}
+    for key in (
+        ("DELETE", "/admin/home-feed/sections/{section_id}"),
+        ("GET", "/admin/ads/placements"),
+        ("PATCH", "/admin/vendor-plans/{plan_key}"),
+    ):
+        assert key in keys, f"{key} is not in the authz matrix: nested routers are being skipped"
+    assert len(_ADMIN_ROUTES) > 250
+
+
+@pytest.mark.parametrize("entry", _ADMIN_ROUTES, ids=lambda e: f"{e.method} {e.path}")
+def test_every_admin_route_requires_an_admin_role(entry: RouteEntry) -> None:
+    """No /admin route may be public, open to any signed-in user, or open to a non-admin role."""
+    if entry.key in ADMIN_SELF_CHECKING_ROUTES:
+        assert entry.auth_class is AuthClass.AUTH_ANY, (
+            f"{entry.key} is listed as self-checking but now carries {entry.auth_class.value}; "
+            "update ADMIN_SELF_CHECKING_ROUTES and its live test"
+        )
+        return
+    assert entry.auth_class is AuthClass.ROLE, (
+        f"{entry.method} {entry.path} is {entry.auth_class.value}: an /admin route must be "
+        "gated by an admin role"
+    )
+    assert entry.required_roles <= ADMIN_ROLES, (
+        f"{entry.method} {entry.path} is open to non-admin role(s): "
+        f"{sorted(entry.required_roles - ADMIN_ROLES)}"
+    )
+
+
+def test_self_checking_admin_routes_are_still_listed_routes() -> None:
+    """A removed route must leave the list, so the list cannot hide a new open route."""
+    keys = {e.key for e in ROUTES}
+    assert ADMIN_SELF_CHECKING_ROUTES <= keys
+
+
+@pytest.mark.parametrize("persona", [Persona.CUSTOMER, Persona.VENDOR, Persona.OTHER_CUSTOMER])
+@pytest.mark.parametrize("path", ["/admin/audit-log", "/admin/me/permissions"], ids=lambda p: p)
+def test_self_checking_admin_routes_deny_non_admin_users(
+    app_instance: FastAPI,
+    monkeypatch: pytest.MonkeyPatch,
+    persona: Persona,
+    path: str,
+) -> None:
+    """A signed-in customer or vendor is refused (403), even when their permission set is empty."""
+    # No database: the permission lookup is replaced by "this user holds no admin permission".
+    monkeypatch.setattr("app.core.auth.load_admin_permissions", lambda *_a, **_k: set())
+    monkeypatch.setattr("app.routers.admin_roles.load_admin_permissions", lambda *_a, **_k: set())
+    monkeypatch.setattr("app.core.auth.record_denied_admin_attempt", lambda *_a, **_k: None)
+    _override_user(app_instance, persona)
+    try:
+        response = TestClient(app_instance, raise_server_exceptions=False).get(path)
+    finally:
+        app_instance.dependency_overrides.clear()
+    assert response.status_code == 403, f"{path}: {persona.value} got {response.status_code}"
+
+
+@pytest.mark.parametrize("path", ["/admin/audit-log", "/admin/me/permissions"], ids=lambda p: p)
+def test_self_checking_admin_routes_deny_anonymous(client: TestClient, path: str) -> None:
+    assert client.get(path).status_code == 401
 
 
 # ---------------------------------------------------------------------------

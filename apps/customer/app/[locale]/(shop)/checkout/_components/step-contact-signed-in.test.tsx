@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -152,6 +152,39 @@ describe("StepContact signed-in buyer", () => {
     const [contactPath, init] = contactRequest.mock.calls[2] as [string, { body: string }];
     expect(contactPath).toBe("/checkout/steps/contact");
     expect(JSON.parse(init.body)).toEqual({});
+  });
+
+  it("shows a message when resending the code fails, and clears it on the next resend", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    contactRequest
+      .mockRejectedValueOnce(new FakeApiError("checkout.phone_required"))
+      .mockResolvedValueOnce({ sent: true, phone: "+260971234567" })
+      .mockRejectedValueOnce(new FakeApiError("rate_limited", {}))
+      .mockResolvedValueOnce({ sent: true, phone: "+260971234567" });
+    const user = userEvent.setup();
+    render(
+      <StepContact
+        labels={{ ...labels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    await screen.findByTestId("checkout-contact-verify-phone");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(61_000);
+    });
+    await user.click(screen.getByRole("button", { name: labels.resend }));
+    expect(await screen.findByText("Too many codes. Wait 10 minutes.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: labels.resend }));
+    await waitFor(() => {
+      expect(screen.queryByText("Too many codes. Wait 10 minutes.")).not.toBeInTheDocument();
+    });
+    vi.useRealTimers();
   });
 
   it("does not continue when the code is wrong", async () => {

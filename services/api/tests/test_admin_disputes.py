@@ -697,3 +697,78 @@ def test_decide_blocked_by_release_state_is_audited_and_returns_409(
     blocked_rows = [r for r in audit_inserts if r["action"] == "admin.disputes.decide_blocked"]
     assert len(blocked_rows) == 1
     assert blocked_rows[0]["after"]["dispute"]["blocked"] == code
+
+
+@pytest.mark.parametrize(
+    ("permissions", "expected"),
+    [
+        (frozenset({"finance.operate"}), CUSTOMER_MOMO),
+        (frozenset({"logistics.manage"}), CUSTOMER_MOMO),
+        (frozenset({"finance.read", "support.manage"}), "••••4567"),
+    ],
+)
+def test_dispute_queue_and_detail_phone_follows_contact_permission(
+    admin_disputes_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    permissions: frozenset[str],
+    expected: str,
+) -> None:
+    _seed_queue(fake_client)
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    monkeypatch.setattr("app.core.admin_pii.load_admin_permissions", lambda _u, _c: permissions)
+
+    queue = admin_disputes_client.get("/admin/disputes", headers=_auth_headers())
+    assert {row["customer_phone"] for row in queue.json()} == {expected}
+    detail = admin_disputes_client.get(f"/admin/disputes/{DISPUTE_ID}", headers=_auth_headers())
+    assert detail.json()["order"]["customer_phone"] == expected
+    if expected != CUSTOMER_MOMO:
+        assert CUSTOMER_MOMO not in queue.text + detail.text
+
+
+def test_dispute_queue_search_by_phone_is_server_side_and_rule_bound(
+    admin_disputes_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _seed_queue(fake_client)
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    monkeypatch.setattr(
+        "app.core.admin_pii.load_admin_permissions", lambda _u, _c: frozenset({"finance.read"})
+    )
+
+    def found(q: str, *, masked: bool = True) -> int:
+        response = admin_disputes_client.get(f"/admin/disputes?q={q}", headers=_auth_headers())
+        assert response.status_code == 200
+        assert (CUSTOMER_MOMO not in response.text) is masked
+        return len(response.json())
+
+    assert found("%2B260971234567") == 2
+    assert found("0971234567") == 2
+    assert found("4567") == 2
+    assert found("04567") == 0
+    assert found("971234") == 0
+    assert found("acme") == 2  # vendor name search is unchanged
+    monkeypatch.setattr(
+        "app.core.admin_pii.load_admin_permissions", lambda _u, _c: frozenset({"finance.operate"})
+    )
+    assert found("971234", masked=False) == 2
+
+
+def test_dispute_queue_text_search_never_matches_phone_digits(
+    admin_disputes_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _seed_queue(fake_client)
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    monkeypatch.setattr(
+        "app.core.admin_pii.load_admin_permissions", lambda _u, _c: frozenset({"finance.operate"})
+    )
+    for text in ("Acme 7", "a1b2c3d4", "x9"):
+        response = admin_disputes_client.get(f"/admin/disputes?q={text}", headers=_auth_headers())
+        assert response.status_code == 200
+        assert response.json() == [], text

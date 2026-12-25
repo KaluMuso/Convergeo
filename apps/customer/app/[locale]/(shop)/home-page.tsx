@@ -18,6 +18,7 @@ import { getStorefrontAvailability } from "../../../lib/storefront-availability"
 
 import { BannerRow } from "./_components/banner-row";
 import { CategoryGrid } from "./_components/category-grid";
+import { productCountTemplates } from "./_components/directory/product-count";
 import { buildVendorLadderLabels } from "./_components/directory/vendor-ladder-labels";
 import { EventsRow } from "./_components/events-row";
 import { FeaturedCollections } from "./_components/featured-collections";
@@ -53,7 +54,7 @@ import { HomeWholesaleRail } from "./_components/home-wholesale-rail";
 import { loadHomeMerchData, pickSlot, type HomeSectionKey } from "./_components/merch-data";
 import { MerchPreviewBanner } from "./_components/merch-preview-banner";
 import { buildOfferBadgeLabels } from "./_components/offers/offer-badge";
-import { catalogDeliveryLabels, catalogMadeToOrderLabels } from "./_components/plp/delivery-labels";
+import { catalogMadeToOrderLabels } from "./_components/plp/delivery-labels";
 
 import type { Metadata } from "next";
 
@@ -216,7 +217,10 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
     locale,
     messages: { directory: directoryMessages } as AbstractIntlMessages,
     namespace: "directory",
-  }) as unknown as (key: string) => string;
+  }) as unknown as (key: string, values?: Record<string, string | number>) => string;
+  const productCountLabels = productCountTemplates((count) =>
+    tDirectory("profile.statListingsCount", { count }),
+  );
   const vendorLadderLabels = buildVendorLadderLabels(tDirectory);
   const tCommon = createTranslator({
     locale,
@@ -257,7 +261,6 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
     conditionNew: t("plp.card.conditionNew"),
     conditionRefurbished: t("plp.card.conditionRefurbished"),
     conditionUsed: t("plp.card.conditionUsed"),
-    delivery: catalogDeliveryLabels((key) => String(tRaw.raw(key))),
     madeToOrder: catalogMadeToOrderLabels((key) => String(tRaw.raw(key))),
     logistics: {
       nearest: raw("plp.card.pill.nearest"),
@@ -275,6 +278,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
   const feedLabels = buildFeedLabels(
     tRaw as unknown as Parameters<typeof buildFeedLabels>[0],
     railLabels,
+    productCountLabels,
   );
 
   const streamLabels = {
@@ -409,6 +413,8 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
               vendors={defaultData.topVendors}
               locale={locale}
               labels={{
+                productCountOne: productCountLabels.one,
+                productCountOther: productCountLabels.other,
                 listings: t("home.rails.vendors.listings"),
                 reviews: t("home.rails.vendors.reviews"),
                 rating: raw("home.rails.vendors.rating"),
