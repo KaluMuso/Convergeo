@@ -42,6 +42,13 @@ describe("AddBranchForm (P7 / V084)", () => {
     await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
   });
 
+  it("says that buyers can see the shop's numbers", async () => {
+    list.mockResolvedValueOnce({ businesses: [] });
+    render(<AddBranchForm locale="en" businessId="biz-1" />);
+    expect(await screen.findByText(/form\.phoneHelp$/)).toBeTruthy();
+    expect(screen.getByText(/form\.whatsappHelp$/)).toBeTruthy();
+  });
+
   it("buildBranchPayload marks Sunday closed when requested", () => {
     const payload = buildBranchPayload({
       name: " Downtown ",
