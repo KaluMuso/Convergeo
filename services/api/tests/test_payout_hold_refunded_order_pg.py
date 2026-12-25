@@ -65,13 +65,18 @@ def _paid_order(db: PgConn, *, status: str = "placed") -> str:
     return order_id
 
 
-def _refund(db: PgConn, order_id: str, amount: int) -> str:
+def _refund_row(db: PgConn, order_id: str, *, lane: int, amount: int) -> str:
     refund_id = str(uuid.uuid4())
     row = db.run(
         "INSERT INTO public.refunds (id, order_id, lane, amount_ngwee, source_key) "
-        f"VALUES ('{refund_id}', '{order_id}', 1, {amount}, 'hold-{refund_id}');"
+        f"VALUES ('{refund_id}', '{order_id}', {lane}, {amount}, 'hold-{refund_id}');"
     )
     assert row.ok, row.error
+    return refund_id
+
+
+def _refund(db: PgConn, order_id: str, amount: int) -> str:
+    refund_id = _refund_row(db, order_id, lane=1, amount=amount)
     post_transaction(
         idempotency_key=f"refund-{refund_id}-ledger",
         template=LedgerTemplate.REFUND_LANE1,
@@ -119,10 +124,12 @@ def test_refunded_order_does_not_hide_another_fresh_order(db: PgConn) -> None:
 def test_refund_that_left_the_shop_a_share_still_holds(db: PgConn) -> None:
     """Escrow is empty, but the kept share is new shop money: 48 hours still apply."""
     order_id = _paid_order(db)
+    refund_id = _refund_row(db, order_id, lane=2, amount=GROSS_NGEWEE - 10_000)
     post_transaction(
-        idempotency_key=f"refund-{uuid.uuid4()}",
+        idempotency_key=f"refund-{refund_id}-ledger",
         template=LedgerTemplate.REFUND_LANE2,
         order_id=order_id,
+        refund_id=refund_id,
         escrow_release_ngwee=GROSS_NGEWEE,
         refund_to_customer_ngwee=GROSS_NGEWEE - 10_000,
         vendor_retained_ngwee=10_000,

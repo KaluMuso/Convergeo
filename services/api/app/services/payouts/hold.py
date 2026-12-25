@@ -47,8 +47,9 @@ def assert_escrow_minimum_hold_elapsed(vendor_id: str) -> None:
     release, so it would hold the shop's other money for 48 hours for nothing. This
     is read from the ledger, not from a status: the order's escrow adds up to zero,
     every amount that left it belongs to a refund, and nothing was posted to the
-    shop. It means the refund is booked, not that the customer has it yet; either
-    way that money can no longer reach the shop. A refund that is reversed puts the
+    shop. A return that charges the shop for transport therefore keeps the hold.
+    It means the refund is booked, not that the customer has it yet; either way
+    that money can no longer reach the shop. A refund that is reversed puts the
     escrow back and the order counts again.
     """
     vendor_sql = _sql_uuid(vendor_id, "vendor_id")
