@@ -16,7 +16,7 @@ type Loaded =
   | { state: "error" }
   | { state: "ok"; count: number; overdue: number };
 
-type ReturnsResponse = { items: Array<{ status: string; sla_badge: string }> };
+type ReturnsResponse = { items: Array<{ sla_badge: string | null }> };
 
 type ReadyOrdersResponse = { flag_enabled: boolean; ready_orders: unknown[] };
 
@@ -138,7 +138,8 @@ export function TodayBoard({ locale, placedCount, placedLoading }: TodayBoardPro
     void dashboardApi
       .request<ReturnsResponse>("/admin/boards/returns")
       .then((board): Loaded => {
-        const waiting = board.items.filter((item) => item.status === "requested");
+        // Only a return that waits for the shop carries a badge.
+        const waiting = board.items.filter((item) => item.sla_badge !== null);
         return { state: "ok", count: waiting.length, overdue: countOverdue(waiting) };
       })
       .catch((error: unknown): Loaded =>

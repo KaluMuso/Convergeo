@@ -27,7 +27,7 @@ type Row = {
   customer_display_name: string | null;
   customer_phone: string | null;
   vendor_display_name: string | null;
-  sla_badge: string;
+  sla_badge: string | null;
   created_at: string;
 };
 
@@ -89,12 +89,12 @@ export function ReturnsBoard({ locale }: { locale: string }) {
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-medium capitalize">{row.status}</p>
-              {/* The 48 hours are for the shop's answer, so an approved return has no clock. */}
-              {row.status === "requested" ? <DisputeSlaBadge badge={row.sla_badge} /> : null}
+              {/* The 48 hours are for the shop's answer: no badge once nobody is waiting for it. */}
+              {row.sla_badge ? <DisputeSlaBadge badge={row.sla_badge} /> : null}
             </div>
             <p className="text-sm">
               {row.item_title ?? row.id.slice(0, 8)} ·{" "}
-              {t("itemPrice", { amount: formatK(row.item_total_ngwee) })}
+              {t("itemTotal", { amount: formatK(row.item_total_ngwee) })}
             </p>
             <p className="text-xs text-muted">{row.lane === 1 ? t("faulty") : t("changedMind")}</p>
             <p className="text-xs text-muted">

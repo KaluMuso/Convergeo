@@ -178,7 +178,7 @@
       },
       "returnsInProgress": {
         "title": "Returns in progress",
-        "subtitle": "Return requests still open, unanswered ones first. A request is overdue when the shop has not answered within 48 hours. Read-only.",
+        "subtitle": "Returns still open. The ones waiting for the shop come first; they are overdue after 48 hours without an answer. Read-only.",
         "empty": "No returns in progress.",
         "loading": "Loading returns…",
         "retry": "Try again",
@@ -189,7 +189,7 @@
         "changedMind": "Changed their mind",
         "buyer": "Buyer: {name} · {phone}",
         "shop": "Shop: {name}",
-        "itemPrice": "item price {amount}",
+        "itemTotal": "item total {amount}",
         "noName": "no name",
         "noPhone": "no phone",
         "photos": {

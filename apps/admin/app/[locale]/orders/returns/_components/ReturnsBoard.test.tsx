@@ -49,13 +49,16 @@ afterEach(async () => {
 });
 
 describe("ReturnsBoard", () => {
-  it("shows who, what and the clock, and drops the clock once the shop approved", async () => {
+  it("shows who, what and the clock, and has no clock when nobody waits for the shop", async () => {
     request.mockResolvedValue({
-      items: [ROW, { ...ROW, id: "c0000000-0000-4000-8000-000000000001", status: "approved" }],
+      items: [
+        ROW,
+        { ...ROW, id: "c0000000-0000-4000-8000-000000000001", status: "approved", sla_badge: null },
+      ],
     });
     await act(async () => root.render(<ReturnsBoard locale="en" />));
     const [waiting, approved] = [...container.querySelectorAll("li")].map((li) => li.textContent);
-    expect(waiting).toContain("Kettle · itemPrice(K300.00)");
+    expect(waiting).toContain("Kettle · itemTotal(K300.00)");
     expect(waiting).toContain("buyer(Mwila · hidden 567)");
     expect(waiting).toContain("shop(Chitenge House)");
     expect(waiting).toContain("overdue");

@@ -1,7 +1,7 @@
 """Read-only admin board: returns still in progress (not completed or rejected).
 
-Unanswered ones first, then oldest first, with the time left. The photos
-are loaded for one return at a time, because each one needs a short-lived private link.
+The ones waiting for the shop come first, oldest first, with the time left. The photos are
+loaded for one return at a time, because each one needs a short-lived private link.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ from pydantic import BaseModel
 boards_router = APIRouter(prefix="/boards", tags=["admin-boards"])
 
 _IN_PROGRESS = ("requested", "approved")
+_LANE_SHOP_ANSWERS = 1
 
 
 class ServiceRoleClient(Protocol):
@@ -45,7 +46,8 @@ class ReturnBoardRow(BaseModel):
     customer_phone: str | None = None
     vendor_display_name: str | None = None
     created_at: datetime
-    sla_badge: SlaBadge
+    # Only while the shop still has to answer.
+    sla_badge: SlaBadge | None = None
     age_hours: float
 
 
@@ -104,7 +106,9 @@ def returns_in_progress_board(
             "order_items(order_id, title_snapshot, qty, unit_price_ngwee)"
         )
         .in_("status", list(_IN_PROGRESS))
-        # "requested" before "approved": the ones nobody has answered must fit first.
+        # Only a faulty or wrong item (lane 1) waits for the shop's answer: those must fit
+        # first, "requested" before "approved". A change of mind is refunded at once.
+        .order("lane", desc=False)
         .order("status", desc=True)
         .order("created_at", desc=False)
         .limit(100)
@@ -135,11 +139,13 @@ def returns_in_progress_board(
         title = item.get("title_snapshot")
         created_at = _parse_timestamp(row.get("created_at"))
         badge, age_hours = compute_sla_badge(created_at)
+        lane = int(row.get("lane") or 1)
+        waiting = lane == _LANE_SHOP_ANSWERS and row.get("status") == "requested"
         items.append(
             ReturnBoardRow(
                 id=row["id"],
                 status=str(row.get("status") or ""),
-                lane=int(row.get("lane") or 1),
+                lane=lane,
                 order_id=item.get("order_id") or None,
                 item_title=title.strip() if isinstance(title, str) and title.strip() else None,
                 item_total_ngwee=int(item.get("qty") or 0) * int(item.get("unit_price_ngwee") or 0),
@@ -148,7 +154,7 @@ def returns_in_progress_board(
                 customer_phone=phone_for_admin(customer.get("phone"), full=full_phone),
                 vendor_display_name=vendor.get("display_name") or None,
                 created_at=created_at,
-                sla_badge=badge,
+                sla_badge=badge if waiting else None,
                 age_hours=round(age_hours, 2),
             )
         )

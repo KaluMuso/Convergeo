@@ -30,11 +30,13 @@ PHOTO = f"orders/{CUSTOMER_ID}/{ORDER_ID}/evidence-1.jpg"
 FOREIGN_PHOTO = f"orders/{READER_ID}/{ORDER_ID}/evidence-2.jpg"
 
 
-def _return(return_id: str, status: str, hours: int, paths: list[str]) -> dict[str, Any]:
+def _return(
+    return_id: str, status: str, hours: int, paths: list[str], lane: int = 1
+) -> dict[str, Any]:
     return {
         "id": return_id,
         "status": status,
-        "lane": 1,
+        "lane": lane,
         "evidence_paths": paths,
         "created_at": (datetime.now(UTC) - timedelta(hours=hours)).isoformat(),
         "order_items": {
@@ -104,6 +106,23 @@ def test_board_shows_who_what_and_how_long_oldest_first(http: TestClient) -> Non
     assert items[1]["sla_badge"] == "on_track"
     # Photo links are only made when someone asks for them.
     assert "signed_url" not in response.text and PHOTO not in response.text
+
+
+def test_only_a_return_the_shop_must_answer_has_a_clock_and_comes_first(
+    http: TestClient, fake: FakeSupabaseClient
+) -> None:
+    approved, changed_mind = (f"{n}0000000-0000-4000-8000-000000000001" for n in "ef")
+    fake.tables["returns"].rows += [
+        _return(changed_mind, "requested", 200, [], lane=2),
+        _return(approved, "approved", 100, []),
+    ]
+    items = http.get("/admin/boards/returns", headers=HEADERS).json()["items"]
+    assert [(item["id"], item["sla_badge"]) for item in items] == [
+        (OLD, "overdue"),
+        (NEW, "on_track"),
+        (approved, None),
+        (changed_mind, None),
+    ]
 
 
 def test_admin_who_cannot_contact_buyers_sees_only_the_last_four_digits(
