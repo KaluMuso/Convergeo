@@ -30,7 +30,7 @@
         "payment_received": "⚠ We received your payment. It is held safely by Convergeo until delivery.",
         "points_earned": "⚠ You earned {points} points. You now have {balance}.",
         "quote_received": "Mwapokelela quote iipya. Linganyeni no kusuminisha mu app.",
-        "refund_sent": "Refund yenu yatumwa kuli nambala yenu ya Mobile Money.",
+        "refund_sent": "⚠ Your refund was sent to your Mobile Money number.",
         "rfq_expired": "⚠ Your service request expired without a quote. You can post it again.",
         "rfq_reply": "⚠ You have a new reply on your request.",
         "ticket_issued": "Tiketi yenu naipwa. Langisheni QR code pa mwinshi."
@@ -276,7 +276,7 @@
         "payment_received": "⚠ We received your payment. It is held safely by Convergeo until delivery.",
         "points_earned": "⚠ You earned {points} points. You now have {balance}.",
         "quote_received": "Mwalandira quote yatsopano. Yerekezerani ndi kuvomereza mu app.",
-        "refund_sent": "Refund yanu yatumizidwa ku nambala yanu ya Mobile Money.",
+        "refund_sent": "⚠ Your refund was sent to your Mobile Money number.",
         "rfq_expired": "⚠ Your service request expired without a quote. You can post it again.",
         "rfq_reply": "⚠ You have a new reply on your request.",
         "ticket_issued": "Tikiti yanu yakonzeka. Onetsani QR code pa geti."
