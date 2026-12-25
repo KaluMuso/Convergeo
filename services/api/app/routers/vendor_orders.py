@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from typing import Annotated, Any, Literal, Protocol
 
-from app.core.auth import CurrentUser, require_role
+from app.core.auth import MODERATOR_ROLES, CurrentUser, require_role
 from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
@@ -16,6 +16,7 @@ from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.events import emit_order_lifecycle
 from app.services.orders.state import (
     PREPAID_PAYMENT_REQUIRED_EVENTS,
+    SYSTEM_ACTOR_ID,
     ActorRole,
     OrderEvent,
     OrderStatus,
@@ -51,6 +52,8 @@ ACTION_EVENT_MAP: dict[VendorActionName, OrderEvent] = {
 }
 
 STATUS_NOTIFICATION_TEMPLATE = "order_status_changed"
+# Written by the admin dispatch action (admin_orders._build_dispatch_note).
+DISPATCH_NOTE_PREFIX = "[dispatch] "
 REFUND_NOTIFICATION_TEMPLATE = "order_refund_required"
 
 
@@ -384,10 +387,40 @@ def _load_order_items(service_client: _ServiceRoleClient, order_id: str) -> list
     return items
 
 
+def _platform_staff_ids(service_client: _ServiceRoleClient, user_ids: set[str]) -> set[str]:
+    """Which of these users work for the platform. If the lookup fails, all of them."""
+    if not user_ids:
+        return set()
+    try:
+        response = (
+            service_client.client.table("user_roles")
+            .select("user_id, role")
+            .in_("user_id", sorted(user_ids))
+            .execute()
+        )
+        rows = _rows(response)
+    except Exception:
+        logger.warning("order timeline staff lookup failed; hiding notes", exc_info=True)
+        return user_ids
+    return {
+        str(row["user_id"])
+        for row in rows
+        if str(row.get("role")) in MODERATOR_ROLES or str(row.get("role")).startswith("rbac_")
+    }
+
+
 def _load_order_timeline(
     service_client: _ServiceRoleClient,
     order_id: str,
+    *,
+    viewer_id: str,
+    customer_id: str,
 ) -> list[OrderEventSummary]:
+    """The shop's order history.
+
+    Notes written by platform staff are for staff, except the courier and tracking note,
+    which the shop needs. Staff are never identified to the shop.
+    """
     response = (
         service_client.client.table("order_events")
         .select("id, from_status, to_status, note, created_at, actor")
@@ -395,16 +428,27 @@ def _load_order_timeline(
         .order("created_at", desc=False)
         .execute()
     )
+    rows = _rows(response)
+    known = {viewer_id, customer_id, SYSTEM_ACTOR_ID}
+    staff_ids = _platform_staff_ids(
+        service_client, {str(row["actor"]) for row in rows if row.get("actor")} - known
+    )
     timeline: list[OrderEventSummary] = []
-    for row in _rows(response):
+    for row in rows:
+        actor = str(row["actor"]) if row.get("actor") else None
+        note = str(row["note"]) if row.get("note") else None
+        if actor in staff_ids:
+            actor = None
+            if note is not None and not note.startswith(DISPATCH_NOTE_PREFIX):
+                note = None
         timeline.append(
             OrderEventSummary(
                 id=str(row["id"]),
                 from_status=str(row["from_status"]) if row.get("from_status") else None,
                 to_status=str(row["to_status"]),
-                note=str(row["note"]) if row.get("note") else None,
+                note=note,
                 created_at=str(row["created_at"]),
-                actor=str(row["actor"]) if row.get("actor") else None,
+                actor=actor,
             )
         )
     return timeline
@@ -550,6 +594,8 @@ def _load_cod_customer_phone(
 def _build_order_detail(
     service_client: _ServiceRoleClient,
     order_row: dict[str, Any],
+    *,
+    viewer_id: str,
 ) -> OrderDetailResponse:
     order_id = str(order_row["id"])
     status = str(order_row["status"])
@@ -568,7 +614,12 @@ def _build_order_detail(
         customer_phone=_load_cod_customer_phone(service_client, order_row),
         cash_phone_confirm_pending=cod and not order_row.get("cod_phone_confirmed_at"),
         items=_load_order_items(service_client, order_id),
-        timeline=_load_order_timeline(service_client, order_id),
+        timeline=_load_order_timeline(
+            service_client,
+            order_id,
+            viewer_id=viewer_id,
+            customer_id=str(order_row["customer_id"]),
+        ),
         available_actions=_available_vendor_actions(
             status=status,
             fulfilment=fulfilment,
@@ -709,7 +760,7 @@ def get_vendor_order(
         service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
     )
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
-    return _build_order_detail(service_client, order_row)
+    return _build_order_detail(service_client, order_row, viewer_id=current_user.id)
 
 
 @router.post("/{order_id}/confirm", response_model=OrderActionResponse)

@@ -9,6 +9,7 @@ import pytest
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.main import create_app
+from app.routers.admin_orders import DispatchRequest, _build_dispatch_note
 from app.routers.vendor_orders import (
     ACTION_EVENT_MAP,
     _assert_vendor_owns_order,
@@ -16,7 +17,13 @@ from app.routers.vendor_orders import (
     _load_vendor_for_owner,
 )
 from app.services.branches.context import reset_acting_branch_id, set_acting_branch_id
-from app.services.orders.state import ActorRole, OrderEvent, OrderStatus, TransitionOutcome
+from app.services.orders.state import (
+    SYSTEM_ACTOR_ID,
+    ActorRole,
+    OrderEvent,
+    OrderStatus,
+    TransitionOutcome,
+)
 from fastapi.testclient import TestClient
 
 USER_A_ID = "11111111-1111-1111-1111-111111111111"
@@ -49,6 +56,10 @@ class FakeQuery:
 
     def eq(self, column: str, value: Any) -> FakeQuery:
         self._filters.append(("eq", column, value))
+        return self
+
+    def in_(self, column: str, values: list[Any]) -> FakeQuery:
+        self._filters.append(("in", column, list(values)))
         return self
 
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
@@ -95,6 +106,8 @@ class FakeQuery:
         for op, column, value in self._filters:
             if op == "eq":
                 rows = [row for row in rows if row.get(column) == value]
+            elif op == "in":
+                rows = [row for row in rows if row.get(column) in value]
         return rows
 
 
@@ -290,6 +303,85 @@ def test_get_order_returns_available_actions(orders_client: TestClient) -> None:
     assert payload["paid"] is True
     assert "confirm" in payload["available_actions"]
     assert "reject" in payload["available_actions"]
+
+
+STAFF_ID = "99999999-9999-9999-9999-999999999999"
+COLLEAGUE_ID = "88888888-8888-8888-8888-888888888888"
+
+
+def _seed_event(
+    fake: FakeSupabaseClient, *, actor: str | None, to_status: str, note: str, minute: int
+) -> None:
+    fake.tables["order_events"].rows.append(
+        {
+            "id": str(uuid4()),
+            "order_id": ORDER_A_ID,
+            "actor": actor,
+            "from_status": "placed",
+            "to_status": to_status,
+            "note": note,
+            "created_at": f"2026-12-01T10:{minute:02d}:00+00:00",
+        }
+    )
+
+
+def _timeline(client: TestClient) -> list[dict[str, Any]]:
+    response = client.get(f"/vendor/orders/{ORDER_A_ID}", headers=_auth_headers())
+    assert response.status_code == 200, response.text
+    return list(response.json()["timeline"])
+
+
+@pytest.mark.parametrize("role", ["admin", "superadmin", "moderator", "rbac_support"])
+def test_timeline_keeps_staff_notes_and_ids_for_staff(
+    orders_client: TestClient, fake_client: FakeSupabaseClient, role: str
+) -> None:
+    fake_client.tables["user_roles"] = FakeTable()
+    fake_client.tables["user_roles"].rows.append({"user_id": STAFF_ID, "role": role})
+    _seed_event(
+        fake_client, actor=STAFF_ID, to_status="cancelled", note="Staff-only remark", minute=1
+    )
+    event = _timeline(orders_client)[0]
+    assert event["to_status"] == "cancelled"
+    assert event["note"] is None
+    assert event["actor"] is None
+
+
+def test_timeline_keeps_the_courier_note_written_by_staff(
+    orders_client: TestClient, fake_client: FakeSupabaseClient
+) -> None:
+    fake_client.tables["user_roles"] = FakeTable()
+    fake_client.tables["user_roles"].rows.append({"user_id": STAFF_ID, "role": "admin"})
+    note = _build_dispatch_note(
+        DispatchRequest(courier="yango", tracking_note="Bay 4", event=OrderEvent.SHIP)
+    )
+    _seed_event(fake_client, actor=STAFF_ID, to_status="shipped", note=note, minute=1)
+    event = _timeline(orders_client)[0]
+    assert event["note"] == note
+    assert event["actor"] is None
+
+
+def test_timeline_shows_participant_and_system_notes(
+    orders_client: TestClient, fake_client: FakeSupabaseClient
+) -> None:
+    fake_client.tables["user_roles"] = FakeTable()
+    fake_client.tables["user_roles"].rows.append({"user_id": COLLEAGUE_ID, "role": "vendor"})
+    actors = [USER_A_ID, CUSTOMER_ID, SYSTEM_ACTOR_ID, COLLEAGUE_ID, None]
+    for minute, actor in enumerate(actors):
+        _seed_event(
+            fake_client, actor=actor, to_status="confirmed", note=f"n{minute}", minute=minute
+        )
+    timeline = _timeline(orders_client)
+    assert [event["note"] for event in timeline] == ["n0", "n1", "n2", "n3", "n4"]
+    assert [event["actor"] for event in timeline] == actors
+
+
+def test_timeline_hides_unknown_actors_notes_when_the_role_lookup_fails(
+    orders_client: TestClient, fake_client: FakeSupabaseClient
+) -> None:
+    # No user_roles table in this fake, so the lookup raises.
+    _seed_event(fake_client, actor=STAFF_ID, to_status="cancelled", note="remark", minute=1)
+    _seed_event(fake_client, actor=USER_A_ID, to_status="confirmed", note="mine", minute=2)
+    assert [event["note"] for event in _timeline(orders_client)] == [None, "mine"]
 
 
 def test_unpaid_prepaid_order_hides_fulfilment_actions(

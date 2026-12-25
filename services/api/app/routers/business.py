@@ -72,7 +72,12 @@ def _status_response(access: BusinessAccess, row: dict[str, Any] | None) -> Busi
         legal_name=str(row["legal_name"]) if row.get("legal_name") else None,
         registration_no=str(row["registration_no"]) if row.get("registration_no") else None,
         tpin=str(row["tpin"]) if row.get("tpin") else None,
-        reviewer_notes=str(row["reviewer_notes"]) if row.get("reviewer_notes") else None,
+        # The rejection explanation only; notes in other states are for staff.
+        reviewer_notes=(
+            str(row["reviewer_notes"])
+            if row.get("reviewer_notes") and row.get("status") == "rejected"
+            else None
+        ),
     )
 
 

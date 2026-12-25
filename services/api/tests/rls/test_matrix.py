@@ -346,37 +346,14 @@ EXPECTATIONS: TableExpectations = {
         Persona.ADMIN: select_only(),
     },
     "business_buyers": {
-        # 0038 buyer-side B2B identity: owner select/insert/update + admin-all, no
-        # owner DELETE policy, no anon grant. Same owner-scoped shape as `addresses`:
-        # non-owners SELECT own zero rows (permit), DEFAULT VALUES insert trips the
-        # owner WITH CHECK / NOT NULL (deny), update/delete are RLS-filtered no-ops
-        # (permit); admin passes admin-all then hits NOT NULL on insert (permit).
+        # Buyer-side B2B identity: owner and admin read, no anon grant. Every write goes
+        # through the API (20261225100000).
         Persona.ANON: deny_all(),
-        Persona.CUSTOMER: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "permit",
-            "delete": "deny",
-        },
-        Persona.OTHER_CUSTOMER: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "permit",
-            "delete": "deny",
-        },
-        Persona.VENDOR: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "permit",
-            "delete": "deny",
-        },
-        Persona.OTHER_VENDOR: {
-            "select": "permit",
-            "insert": "deny",
-            "update": "permit",
-            "delete": "deny",
-        },
-        Persona.ADMIN: all_permit(),
+        Persona.CUSTOMER: select_only(),
+        Persona.OTHER_CUSTOMER: select_only(),
+        Persona.VENDOR: select_only(),
+        Persona.OTHER_VENDOR: select_only(),
+        Persona.ADMIN: select_only(),
     },
     "cart_add_requests": client_invisible(),
     "cart_items": {
@@ -559,8 +536,9 @@ EXPECTATIONS: TableExpectations = {
     # No UPDATE grant to any client role at all: a like is created or deleted,
     # never edited. Double-like is impossible by primary key, not by policy.
     "clip_likes": {
+        # 20261225100000: likes are private to their owner; totals are on video_clips.
         Persona.ANON: {
-            "select": "permit",
+            "select": "deny",
             "insert": "deny",
             "update": "deny",
             "delete": "deny",
@@ -3105,10 +3083,9 @@ EXPECTATIONS: TableExpectations = {
     },
     # R02-P12. A licence row carries the licence NUMBER and reviewer notes,
     # neither of which is public, so there is no anon grant at all (→ deny).
-    # authenticated has select/insert/update grants gated by owner-or-admin
-    # policies (non-owners match zero rows → permit for select/update); insert
-    # is denied because the policy pins status to 'pending' AND requires
-    # ownership; delete is granted to nobody — a licence is evidence, and
+    # authenticated reads through the owner-or-admin policy (non-owners match zero rows
+    # → permit). Every write goes through the API (20261225100000). Delete is granted to
+    # nobody — a licence is evidence, and
     # evidence is revoked, not erased.
     #
     # The customer-facing surface is the DERIVED badge via
@@ -3123,31 +3100,31 @@ EXPECTATIONS: TableExpectations = {
         Persona.CUSTOMER: {
             "select": "permit",
             "insert": "deny",
-            "update": "permit",
+            "update": "deny",
             "delete": "deny",
         },
         Persona.OTHER_CUSTOMER: {
             "select": "permit",
             "insert": "deny",
-            "update": "permit",
+            "update": "deny",
             "delete": "deny",
         },
         Persona.VENDOR: {
             "select": "permit",
             "insert": "deny",
-            "update": "permit",
+            "update": "deny",
             "delete": "deny",
         },
         Persona.OTHER_VENDOR: {
             "select": "permit",
             "insert": "deny",
-            "update": "permit",
+            "update": "deny",
             "delete": "deny",
         },
         Persona.ADMIN: {
             "select": "permit",
             "insert": "deny",
-            "update": "permit",
+            "update": "deny",
             "delete": "deny",
         },
     },
@@ -3593,8 +3570,6 @@ EXPECTATIONS: TableExpectations = {
 # below come from shared builders, so they are tightened here, one by one. Every
 # change moves a cell from permit to deny.
 _D1_DENIED_CELLS: tuple[tuple[str, Persona, Verb], ...] = (
-    ("business_buyers", Persona.ADMIN, "delete"),
-    ("business_buyers", Persona.ADMIN, "insert"),
     ("reviews", Persona.ADMIN, "delete"),
     ("reviews", Persona.CUSTOMER, "delete"),
     ("reviews", Persona.OTHER_CUSTOMER, "delete"),
