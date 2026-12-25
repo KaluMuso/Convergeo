@@ -6,7 +6,8 @@
 --   2. cod_strikes: a refusal or no-show marked by an admin. Two active strikes switch cash
 --      off for that account AND that phone. Prepaid is never affected.
 --   3. record_cod_strike() / reset_cod_strike(): the ONLY way a strike is created or cleared.
---      Both write an audit_log row in the same transaction. A reset needs a written reason
+--      Both write an audit_log row in the same transaction. A strike needs a cancelled order or
+--      a failed delivery. A reset needs a written reason
 --      and works once per strike.
 --   4. assert_cod_cash_allowed(): called inside the order transaction. Takes advisory locks
 --      (account, then each phone key in sorted order), refuses a banned account/phone, and
@@ -160,7 +161,7 @@ begin
   if p_actor is null then
     raise exception 'FIXA_COD_STRIKE_ACTOR: actor required';
   end if;
-  select id, customer_id, checkout_group_id, cod into v_order
+  select id, customer_id, checkout_group_id, cod, status into v_order
     from public.orders where id = p_order_id for update;
   if not found then
     raise exception 'FIXA_COD_STRIKE_ORDER: order not found';
@@ -171,6 +172,13 @@ begin
   select id into v_id from public.cod_strikes where order_id = p_order_id;
   if found then
     return v_id; -- replay: one strike per order
+  end if;
+  -- Only an outcome counts: the order was cancelled, or a delivery attempt failed.
+  if v_order.status <> 'cancelled' and not exists (
+    select 1 from public.dispatch_requests d
+     where d.order_id = p_order_id and d.status = 'failed'
+  ) then
+    raise exception 'FIXA_COD_STRIKE_NOT_FAILED: the order is neither cancelled nor a failed delivery';
   end if;
   select coalesce(
            (select g.cod_phone_hashes from public.checkout_groups g

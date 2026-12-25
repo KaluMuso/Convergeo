@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from app.errors import AppError
 from app.services.orders.audit import run_sql_script, sql_literal
@@ -25,6 +25,12 @@ _MARKER_ERRORS: tuple[tuple[str, str, int, str], ...] = (
         "A reason is required to reset a strike",
     ),
     ("FIXA_COD_STRIKE_ORDER", "cod_strike_order_invalid", 409, "Strikes apply to cash orders only"),
+    (
+        "FIXA_COD_STRIKE_NOT_FAILED",
+        "cod_strike_order_not_failed",
+        409,
+        "Cancel the order or record the failed delivery before counting a strike",
+    ),
     ("FIXA_COD_STRIKE_MISSING", "not_found", 404, "Strike not found"),
     (
         "FIXA_COD_STRIKE_ALREADY_RESET",
@@ -66,3 +72,29 @@ def reset_cod_strike(*, strike_id: str, reason: str, actor_id: str) -> None:
     )
     if not result.ok:
         raise _map_error(result.error or "")
+
+
+_LIST_COLUMNS = (
+    "id, order_id, customer_id, kind, note, created_by, created_at, "
+    "reset_at, reset_by, reset_reason"
+)
+
+
+def list_cod_strikes(
+    client: Any, *, active_only: bool, order_id: str | None, limit: int, offset: int
+) -> list[dict[str, Any]]:
+    """Newest first. The phone codes are never returned."""
+    query = client.table("cod_strikes").select(_LIST_COLUMNS)
+    if active_only:
+        query = query.is_("reset_at", "null")
+    if order_id is not None:
+        query = query.eq("order_id", order_id)
+    response = (
+        query.order("created_at", desc=True).order("id").range(offset, offset + limit - 1).execute()
+    )
+    data = getattr(response, "data", None)
+    if not isinstance(data, list):
+        raise AppError(
+            code="cod_strike_failed", message="Could not read the cash strikes", http_status=503
+        )
+    return [row for row in data if isinstance(row, dict)]

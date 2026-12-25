@@ -374,6 +374,7 @@ SUPERADMIN_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/accounts",
         "GET /admin/accounts/lookup",
         "POST /admin/accounts/{user_id}/deactivate",
+        "GET /admin/cod-strikes",
         "POST /admin/cod-strikes/{strike_id}/reset",
         "DELETE /admin/roles/{key}",
         "DELETE /admin/roles/{key}/users/{user_id}",

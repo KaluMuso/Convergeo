@@ -66,6 +66,12 @@ export type PaymentStepLabels = {
   codRejected: string;
   /** Pilot: one open cash on delivery order per account. */
   codOpenOrderLimit?: string;
+  /** Open cash orders of this account and its phones already reach the limit. */
+  codOpenCap?: string;
+  /** Cash is off after two refused or missed cash orders. */
+  codStrikesBlocked?: string;
+  /** Cash needs a phone number on the account or the checkout. */
+  codPhoneRequired?: string;
   railRejected: string;
   error: string;
   /** Shown when the API payment kill-switch blocks momo/card initiation. */

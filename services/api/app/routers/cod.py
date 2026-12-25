@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Annotated, Any, Protocol
+from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.core.auth import CurrentUser, require_role
@@ -12,14 +13,19 @@ from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.orders.cod_phone_confirm import confirm_cod_phone
-from app.services.orders.cod_strikes import StrikeKind, record_cod_strike, reset_cod_strike
+from app.services.orders.cod_strikes import (
+    StrikeKind,
+    list_cod_strikes,
+    record_cod_strike,
+    reset_cod_strike,
+)
 from app.services.orders.state import ActorRole, OrderTransitionError
 from app.services.payments.cod import (
     CodError,
     confirm_cod_collection,
     refuse_cod_collection,
 )
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import Field
 
 router = APIRouter(tags=["cod"], dependencies=[Depends(enforce_registered_policy)])
@@ -375,6 +381,43 @@ def admin_record_cod_strike(
 
 
 strike_admin_router = APIRouter(prefix="/admin/cod-strikes", tags=["admin-cod"])
+
+
+class CodStrikeOut(StrictModel):
+    id: str
+    order_id: str
+    customer_id: str
+    kind: StrikeKind
+    note: str
+    created_by: str
+    created_at: str
+    reset_at: str | None
+    reset_by: str | None
+    reset_reason: str | None
+
+
+class CodStrikeListResponse(StrictModel):
+    strikes: list[CodStrikeOut]
+
+
+@strike_admin_router.get("", response_model=CodStrikeListResponse)
+def admin_list_cod_strikes(
+    _user: Annotated[CurrentUser, Depends(require_role("superadmin"))],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+    active_only: bool = True,
+    order_id: UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0, le=10_000)] = 0,
+) -> CodStrikeListResponse:
+    """The strikes a superadmin can clear. Superadmin only, like the reset itself."""
+    rows = list_cod_strikes(
+        service_client.client,
+        active_only=active_only,
+        order_id=str(order_id) if order_id else None,
+        limit=limit,
+        offset=offset,
+    )
+    return CodStrikeListResponse(strikes=[CodStrikeOut(**row) for row in rows])
 
 
 @strike_admin_router.post("/{strike_id}/reset", response_model=CodStrikeResetResponse)

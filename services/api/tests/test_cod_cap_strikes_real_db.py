@@ -7,13 +7,20 @@ manifest). Needs migration 20261224110000.
 # ruff: noqa: F811
 from __future__ import annotations
 
+import json
 import threading
 import uuid
-from typing import Any
+from types import SimpleNamespace
+from typing import Any, Literal
 
 import pytest
 from app.errors import AppError
-from app.services.orders.cod_strikes import record_cod_strike, reset_cod_strike
+from app.services.orders.cod_strikes import (
+    StrikeKind,
+    list_cod_strikes,
+    record_cod_strike,
+    reset_cod_strike,
+)
 from app.services.orders.create import (
     CartLineInput,
     VendorFulfilmentInput,
@@ -61,7 +68,7 @@ def _place(
     account: str,
     total: int,
     contact_phone: str | None = None,
-    method: str = "cod",
+    method: Literal["momo", "card", "cod"] = "cod",
 ) -> Any:
     session_id = str(uuid.uuid4())
     listing_id = LISTING_ID  # one reused listing: vendors have a listing cap
@@ -109,10 +116,12 @@ def _place(
     )
 
 
-def _refuse(db: PgConn, order_id: str, kind: str = "refusal") -> str:
+def _refuse(db: PgConn, order_id: str, kind: StrikeKind = "refusal") -> str:
+    """The buyer refused: the order is closed, then an admin confirms the strike."""
+    assert db.run(f"UPDATE public.orders SET status = 'cancelled' WHERE id = '{order_id}';").ok
     return record_cod_strike(
         order_id=order_id, kind=kind, note="buyer refused at door", actor_id=ADMIN
-    )  # type: ignore[arg-type]
+    )
 
 
 def test_two_parallel_k300_checkouts_same_phone_only_one_passes(
@@ -443,3 +452,95 @@ def test_missing_salt_raises_instead_of_unsalted_codes(db: PgConn) -> None:
             "INSERT INTO public.cod_private_config (key, value) "
             "VALUES ('phone_hash_salt', gen_random_uuid()::text) ON CONFLICT (key) DO NOTHING;"
         ).ok
+
+
+def test_an_open_or_delivered_order_never_counts_as_a_strike(
+    db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
+) -> None:
+    order_id = str(_place(db, pg_service, account=ACCOUNT_A, total=10_000).orders[0].order_id)
+    for status in ("placed", "shipped", "delivered"):
+        assert db.run(
+            "BEGIN; SET LOCAL session_replication_role = replica; "
+            f"UPDATE public.orders SET status = '{status}' WHERE id = '{order_id}'; COMMIT;"
+        ).ok
+        with pytest.raises(AppError) as excinfo:
+            record_cod_strike(order_id=order_id, kind="refusal", note="refused", actor_id=ADMIN)
+        assert excinfo.value.code == "cod_strike_order_not_failed"
+        assert excinfo.value.http_status == 409
+    assert db.run("SELECT count(*) FROM public.cod_strikes;").rows == ["0"]
+
+
+def test_a_failed_delivery_counts_even_before_the_order_is_cancelled(
+    db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
+) -> None:
+    order_id = str(_place(db, pg_service, account=ACCOUNT_A, total=10_000).orders[0].order_id)
+    failed = db.run(
+        "BEGIN; SET LOCAL session_replication_role = replica; "
+        "INSERT INTO public.dispatch_requests (order_id, courier_partner_id, status) "
+        f"VALUES ('{order_id}', gen_random_uuid(), 'failed'); COMMIT;"
+    )
+    assert failed.ok, failed.error
+    strike = record_cod_strike(
+        order_id=order_id, kind="no_show", note="nobody answered", actor_id=ADMIN
+    )
+    assert strike
+
+
+class _StrikeQuery:
+    """Runs the exact columns and filters the list asks for against real Postgres."""
+
+    def __init__(self, conn: PgConn, table: str) -> None:
+        self.conn, self.table = conn, table
+        self.columns, self.where, self.sort, self.page = "*", ["true"], list[str](), (0, 0)
+
+    def select(self, columns: str) -> _StrikeQuery:
+        self.columns = columns
+        return self
+
+    def is_(self, column: str, value: str) -> _StrikeQuery:
+        self.where.append(f"{column} is {value}")
+        return self
+
+    def eq(self, column: str, value: str) -> _StrikeQuery:
+        self.where.append(f"{column} = '{value}'")
+        return self
+
+    def order(self, column: str, *, desc: bool = False) -> _StrikeQuery:
+        self.sort.append(f"{column} {'desc' if desc else 'asc'}")
+        return self
+
+    def range(self, first: int, last: int) -> _StrikeQuery:
+        self.page = (first, last - first + 1)
+        return self
+
+    def execute(self) -> SimpleNamespace:
+        result = self.conn.run(
+            f"SELECT row_to_json(t)::text FROM (SELECT {self.columns} FROM public.{self.table} "
+            f"WHERE {' AND '.join(self.where)} ORDER BY {', '.join(self.sort)} "
+            f"LIMIT {self.page[1]} OFFSET {self.page[0]}) t;"
+        )
+        assert result.ok, result.error
+        return SimpleNamespace(data=[json.loads(row) for row in result.rows])
+
+
+def test_the_strike_list_shows_what_can_be_cleared_and_no_phone_codes(
+    db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
+) -> None:
+    ids = []
+    for _ in range(2):
+        order = _place(db, pg_service, account=ACCOUNT_A, total=10_000)
+        ids.append(_refuse(db, str(order.orders[0].order_id)))
+    reset_cod_strike(strike_id=ids[0], reason="mistaken no-show", actor_id=ADMIN)
+
+    client = SimpleNamespace(table=lambda name: _StrikeQuery(db, name))
+
+    def listed(active_only: bool, order_id: str | None = None) -> list[dict[str, Any]]:
+        return list_cod_strikes(
+            client, active_only=active_only, order_id=order_id, limit=50, offset=0
+        )
+
+    active = listed(True)
+    assert [row["id"] for row in active] == [ids[1]]
+    assert "phone_hashes" not in active[0]
+    assert {row["id"] for row in listed(False)} == set(ids)
+    assert [r["id"] for r in listed(False, str(active[0]["order_id"]))] == [ids[1]]

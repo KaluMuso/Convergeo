@@ -99,6 +99,9 @@ export type PlaceOrderFailure =
   | { kind: "return_to_cart"; notice: CartNotice }
   | { kind: "cod_ineligible" }
   | { kind: "cod_open_order" }
+  | { kind: "cod_open_cap" }
+  | { kind: "cod_strikes" }
+  | { kind: "cod_phone_required" }
   | { kind: "redo_fulfilment" }
   | { kind: "unavailable" };
 
@@ -122,6 +125,10 @@ export function classifyPlaceOrderError(error: unknown): PlaceOrderFailure {
   if (error.code === "checkout.cod_ineligible") return { kind: "cod_ineligible" };
   // Pilot: one open cash order per account.
   if (error.code === "checkout.cod_open_order_limit") return { kind: "cod_open_order" };
+  // The account and its phones: open cash total, refused orders, no phone to call.
+  if (error.code === "checkout.cod_open_cap") return { kind: "cod_open_cap" };
+  if (error.code === "checkout.cod_disabled_strikes") return { kind: "cod_strikes" };
+  if (error.code === "checkout.cod_phone_required") return { kind: "cod_phone_required" };
   // The server re-prices from the delivery/pickup choices it recorded; when
   // those are missing or no longer match, only redoing that step can succeed.
   if (
