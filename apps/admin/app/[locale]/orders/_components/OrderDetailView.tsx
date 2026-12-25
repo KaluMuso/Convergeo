@@ -83,6 +83,7 @@ export function OrderDetailView({ locale, orderId }: OrderDetailViewProps) {
   }
 
   const guard = {
+    service: order.items.some((item) => item.item_kind.startsWith("service_")),
     status: order.status,
     fulfilment: order.fulfilment,
     cod: order.cod,

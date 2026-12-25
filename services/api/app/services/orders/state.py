@@ -11,6 +11,7 @@ from uuid import UUID
 
 from app.errors import AppError
 from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.orders.service_orders import IS_SERVICE_ORDER_SQL
 
 _UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
@@ -183,6 +184,19 @@ class RefundPathRequiredError(AppError):
             message=("Collected money requires an authorized financial-resolution path"),
             http_status=409,
             details={"refund_path_required": True},
+        )
+
+
+class ServiceOrderStepError(OrderTransitionError):
+    """Raised when a parcel step is tried on a booked service."""
+
+    def __init__(self, *, from_status: str, event: str, actor_role: str) -> None:
+        super().__init__(
+            "A booked service moves on from its job page, not with parcel steps",
+            from_status=from_status,
+            event=event,
+            actor_role=actor_role,
+            code="order_is_service",
         )
 
 
@@ -655,6 +669,36 @@ def transition_order(
         ActorRole.SYSTEM,
     }
     refund_authority = _has_refund_authority(refund_path, actor_role, event)
+    # A booked service has no parcel: its own completion function finishes it, and only
+    # from ``placed``. Cancelling, and the provider saying no, are the shared steps.
+    service_gate_sql = (
+        ""
+        if event == OrderEvent.CANCEL
+        or (event == OrderEvent.REJECT and actor_role == ActorRole.VENDOR)
+        else f"""  IF {IS_SERVICE_ORDER_SQL} THEN
+    RAISE EXCEPTION 'ORDER_IS_SERVICE';
+  END IF;
+"""
+    )
+    # The job ends with its order, otherwise it stays "accepted" with nothing to pay.
+    close_job_sql = (
+        f"""WITH closed AS (
+  UPDATE public.jobs j SET status = 'cancelled'
+  WHERE j.status = 'accepted' AND EXISTS (
+    SELECT 1 FROM public.orders o
+    JOIN public.order_items oi ON oi.order_id = o.id AND oi.item_kind = 'service_deposit'
+    JOIN public.order_item_services ois ON ois.order_item_id = oi.id
+    WHERE o.id = {order_sql} AND o.status = 'cancelled' AND ois.job_id = j.id)
+  RETURNING j.id
+)
+INSERT INTO public.audit_log(actor,action,entity_type,entity_id,before,after)
+SELECT {actor_sql},'job.cancelled','job',closed.id,'{{"status":"accepted"}}'::jsonb,
+  jsonb_build_object('status','cancelled','order_id',{order_sql},'reason',{sql_literal(note)})
+FROM closed;
+"""
+        if cancellation
+        else ""
+    )
     # A cash order may not be marked sent until its phone confirmation is on record,
     # whoever sends it (shop, admin or courier). Checked on the locked row.
     cod_phone_gate_sql = (
@@ -685,7 +729,7 @@ BEGIN
   IF o.status <> '{from_status}' THEN
     RAISE EXCEPTION 'ORDER_TRANSITION_CONFLICT';
   END IF;
-{cod_phone_gate_sql}  has_money := public.order_has_collected_money(o.id);
+{service_gate_sql}{cod_phone_gate_sql}  has_money := public.order_has_collected_money(o.id);
   has_uncertain_attempt := EXISTS (
     SELECT 1 FROM public.order_payment_checkouts(o.id) scope
     JOIN public.payments p ON p.checkout_group_id=scope.checkout_group_id
@@ -766,7 +810,7 @@ WHERE o.id = {order_sql} AND o.status = '{from_status}'
                WHERE p.checkout_group_id=o.checkout_group_id AND p.status='success')
   )
 RETURNING o.status;
-COMMIT;
+{close_job_sql}COMMIT;
 """
     update_result = run_sql_script(update_script)
     if not update_result.ok:
@@ -777,6 +821,12 @@ COMMIT;
             )
         if "ORDER_REFUND_AUTHORITY_REQUIRED" in error:
             raise RefundPathRequiredError()
+        if "ORDER_IS_SERVICE" in error:
+            raise ServiceOrderStepError(
+                from_status=from_status,
+                event=event.value,
+                actor_role=actor_role.value,
+            )
         if "ORDER_COD_PHONE_UNCONFIRMED" in error:
             raise CodPhoneUnconfirmedError(
                 from_status=from_status,

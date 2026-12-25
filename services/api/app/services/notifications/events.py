@@ -62,6 +62,7 @@ EVENT_REGISTRY: dict[str, NotificationMapping | None] = {
     # --- Services / RFQ -------------------------------------------------
     # Reuses the already-approved RFQ templates (no new Meta submission needed).
     "quote_received": NotificationMapping("rfq_quoted", Audience.CUSTOMER),
+    # Sent when the accepted price has been paid, never at accept.
     "quote_accepted": NotificationMapping("service_quote_accepted", Audience.VENDOR),
 }
 

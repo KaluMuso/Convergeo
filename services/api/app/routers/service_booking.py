@@ -16,6 +16,7 @@ from app.deps import get_supabase_client
 from app.schemas.base import StrictModel
 from app.services.pilot_gate import require_services_live
 from app.services.rfq.booking import create_booking
+from app.services.rfq.engagement import require_online_payment
 from app.services.rfq.free_booking import (
     FreeBooking,
     FreeBookingStatus,
@@ -99,6 +100,7 @@ async def book_service(
 ) -> BookingResponse:
     """Book a bookable service at its fixed price → deposit money spine + checkout."""
     require_services_live(service_client)
+    require_online_payment()
     _rate_limit_book(request, current_user.id, service_client)
     result = create_booking(
         service_client,

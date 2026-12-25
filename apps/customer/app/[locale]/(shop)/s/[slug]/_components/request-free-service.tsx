@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useRef, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
+import { bookingBlockedKey } from "../../../../../../lib/booking-blocked";
 import { useSession } from "../../../../../../lib/customer-session";
 
 type RequestFreeServiceProps = {
@@ -22,6 +23,7 @@ export function RequestFreeService({ serviceId }: RequestFreeServiceProps) {
   const { session } = useSession();
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const booking = useTranslations("services.booking");
   const [error, setError] = useState<string | null>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
   const getToken = useCallback(
@@ -46,19 +48,22 @@ export function RequestFreeService({ serviceId }: RequestFreeServiceProps) {
       setSent(true);
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
+      const blocked = bookingBlockedKey(err);
       setError(
-        status === 401
-          ? t("errors.authRequired")
-          : status === 409
-            ? t("errors.alreadyRequested")
-            : status === 429
-              ? t("errors.rateLimited")
-              : t("errors.generic"),
+        blocked
+          ? booking(blocked)
+          : status === 401
+            ? t("errors.authRequired")
+            : status === 409
+              ? t("errors.alreadyRequested")
+              : status === 429
+                ? t("errors.rateLimited")
+                : t("errors.generic"),
       );
     } finally {
       setSubmitting(false);
     }
-  }, [session, t, getToken, serviceId]);
+  }, [session, t, booking, getToken, serviceId]);
 
   return (
     <section className="space-y-3 rounded-lg border border-border bg-surface p-4 shadow-1">

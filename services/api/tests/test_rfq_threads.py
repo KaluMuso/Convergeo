@@ -152,7 +152,7 @@ class FakeClient:
 def fake_client() -> FakeClient:
     client = FakeClient()
     client.tables["vendors"].rows.append(
-        {"id": VENDOR_ID, "owner_user_id": VENDOR_OWNER},
+        {"id": VENDOR_ID, "owner_user_id": VENDOR_OWNER, "status": "active"},
     )
     client.tables["vendor_listings"].rows.append(
         {
@@ -227,6 +227,17 @@ def test_create_service_rfq(customer_app: TestClient) -> None:
     )
     assert response.status_code == 200
     assert response.json()["thread"]["service_id"] == SERVICE_ID
+
+
+def test_suspended_provider_gets_no_service_rfq(
+    customer_app: TestClient, fake_client: FakeClient
+) -> None:
+    fake_client.tables["vendors"].rows[0]["status"] = "suspended"
+    response = customer_app.post(
+        "/rfq",
+        json={"service_id": SERVICE_ID, "requested_details": "Logo design for bakery"},
+    )
+    assert response.status_code == 404
 
 
 def test_vendor_issues_quote(vendor_app: TestClient, customer_app: TestClient) -> None:

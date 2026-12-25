@@ -368,7 +368,8 @@
         "notProvider": "Provider woyikidwa yekha angamarke ntchito iyi yatha.",
         "notFound": "Ntchito iyi sinapezeke.",
         "generic": "Situnathe kumarka ntchito yatha. Yesaninso.",
-        "rateLimited": "Ma request ambiri. Dikirani pang'ono."
+        "rateLimited": "Ma request ambiri. Dikirani pang'ono.",
+        "notPaid": "⚠ The customer has not paid for this job yet. You can mark it done after the payment arrives."
       }
     },
     "customer": {
@@ -433,7 +434,9 @@
       "notBookable": "Service iyi silipo pa direct booking panopa.",
       "ownService": "Simungabooke service yanu.",
       "rateLimited": "Ma request ambiri. Dikirani pang'ono.",
-      "generic": "Situnathe kuyamba booking yanu. Yesaninso."
+      "generic": "Situnathe kuyamba booking yanu. Yesaninso.",
+      "providerUnavailable": "⚠ This provider is not taking bookings right now. Please choose another provider.",
+      "paymentsOff": "⚠ Online payment is not available right now, so services can't be booked yet. Please try again later."
     }
   },
   "funding": {

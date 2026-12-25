@@ -32,6 +32,7 @@ describe("allowedAdminActions", () => {
   });
 
   it("blocks fulfilment on an unpaid prepaid order but keeps cancellation", () => {
+    expect(events({ ...base, service: true, status: "placed" })).toEqual(["cancel"]);
     expect(events({ ...base, paid: false, status: "placed" })).toEqual(["reject", "cancel"]);
     expect(events({ ...base, paid: false, cod: true, status: "placed" })).toEqual([
       "confirm",

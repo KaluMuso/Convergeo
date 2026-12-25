@@ -347,6 +347,15 @@ def _resolve_service_vendor(
     owner_vendor = row.get("vendor_id")
     if not owner_vendor:
         raise _subject_not_found()
+    vendor = _single_row(
+        service_client.client.table("vendors")
+        .select("status")
+        .eq("id", str(owner_vendor))
+        .maybe_single()
+        .execute()
+    )
+    if vendor is None or str(vendor.get("status") or "") != "active":
+        raise _subject_not_found()
     return str(owner_vendor)
 
 

@@ -10,7 +10,7 @@ from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limi
 from app.deps import get_supabase_client
 from app.schemas.base import StrictModel
 from app.services.pilot_gate import require_services_live
-from app.services.rfq.engagement import accept_quote
+from app.services.rfq.engagement import accept_quote, require_online_payment
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 
@@ -83,6 +83,7 @@ async def accept_job_quote(
 ) -> AcceptQuoteResponse:
     """Owner-scoped accept: create the deposit money spine, hand off to deposit checkout."""
     require_services_live(service_client)
+    require_online_payment()
     _rate_limit_accept(request, current_user.id, service_client)
     result = accept_quote(
         service_client,

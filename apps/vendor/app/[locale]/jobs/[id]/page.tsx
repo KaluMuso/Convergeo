@@ -75,6 +75,8 @@ export default function VendorJobCompletePage({ params }: PageProps) {
         setError(t("errors.notProvider"));
       } else if (err instanceof ApiError && err.status === 404) {
         setError(t("errors.notFound"));
+      } else if (err instanceof ApiError && err.code === "service.not_paid") {
+        setError(t("errors.notPaid"));
       } else if (err instanceof ApiError && err.status === 429) {
         setError(t("errors.rateLimited"));
       } else {

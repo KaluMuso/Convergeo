@@ -18,6 +18,7 @@ from app.routers.vendor_orders import (
 )
 from app.schemas.base import StrictModel
 from app.services.order_item_titles import display_title, resolve_missing_titles
+from app.services.orders.service_orders import has_service_item
 from fastapi import APIRouter, Depends, Query
 
 router = APIRouter(prefix="/vendor/orders", tags=["vendor-orders"])
@@ -262,7 +263,7 @@ def _load_items_by_order(
     def fetch(chunk: list[str]) -> list[dict[str, Any]]:
         response = (
             service_client.client.table("order_items")
-            .select("id, order_id, qty, unit_price_ngwee, title_snapshot, created_at")
+            .select("id, order_id, item_kind, qty, unit_price_ngwee, title_snapshot, created_at")
             .in_("order_id", chunk)
             .execute()
         )
@@ -343,6 +344,7 @@ def _build_queue_item(
             paid=paid,
             cod=cod,
             courier_dispatch=courier_dispatch and fulfilment == "delivery",
+            service=has_service_item(items),
         ),
         urgency=compute_urgency(
             status=status,

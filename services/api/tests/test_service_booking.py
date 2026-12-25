@@ -104,13 +104,14 @@ def fake() -> FakeClient:
         }
     )
     client.table("vendors").rows.append(
-        {"id": VENDOR_ID, "owner_user_id": VENDOR_OWNER_ID}
+        {"id": VENDOR_ID, "owner_user_id": VENDOR_OWNER_ID, "status": "active"}
     )
     return client
 
 
 @pytest.fixture(autouse=True)
 def _allow_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("app.services.rfq.engagement.payments_enabled", lambda: True)
     monkeypatch.setattr(
         "app.routers.service_booking.bump_rate_counter",
         lambda **kwargs: (True, 0),

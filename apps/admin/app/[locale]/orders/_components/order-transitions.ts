@@ -47,6 +47,8 @@ export type OrderGuardInput = {
   cod: boolean;
   /** At least one successful payment on the checkout group. */
   paid: boolean;
+  /** A booked service: it has no parcel steps, so staff can only cancel it. */
+  service?: boolean;
 };
 
 export type AllowedAction = { event: OrderEvent; to: string };
@@ -58,6 +60,7 @@ export type AllowedAction = { event: OrderEvent; to: string };
 export function allowedAdminActions(order: OrderGuardInput): AllowedAction[] {
   const specs = ADMIN_TRANSITIONS[order.status] ?? [];
   return specs
+    .filter((spec) => !order.service || spec.event === "cancel")
     .filter((spec) => !spec.fulfilment || spec.fulfilment === order.fulfilment)
     .filter((spec) => order.cod || order.paid || CANCELLATION_EVENTS.includes(spec.event))
     .map(({ event, to }) => ({ event, to }));

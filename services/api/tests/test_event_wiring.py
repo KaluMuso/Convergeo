@@ -137,6 +137,7 @@ class _FakeClient:
             "notification_outbox": _FakeTable(unique_key="dedupe_key"),
             "vendors": _FakeTable(),
             "checkout_groups": _FakeTable(),
+            "order_items": _FakeTable(),
         }
 
     def table(self, name: str) -> _FakeTable:

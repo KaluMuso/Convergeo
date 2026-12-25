@@ -20,12 +20,9 @@ from app.services.commissions.engine import compute_order_commission
 from app.services.db import SqlResult
 from app.services.ledger.engine import account_balance_ngwee, post_transaction
 from app.services.ledger.templates import LedgerTemplate
-from app.services.notifications.dedupe import build_dedupe_key
 from app.services.rfq.engagement import (
-    ACCEPT_OUTBOX_EVENT,
     DEFAULT_SERVICE_COMMISSION_BPS,
     DEFAULT_SERVICE_DEPOSIT_PCT,
-    OUTBOX_CHANNEL,
     accept_idempotency_key,
     accept_quote,
     build_service_commission_snapshot,
@@ -76,6 +73,12 @@ def _seed_ledger_accounts(conn: PgConn) -> None:
         ON CONFLICT (id) DO NOTHING;
         """
     )
+
+
+@pytest.fixture(autouse=True)
+def _job_already_paid(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests settle the money after "done"; test_service_order_steps covers the order."""
+    monkeypatch.setattr("app.routers.job_completion._deposit_paid", lambda _order_id: True)
 
 
 @pytest.fixture(scope="module")
@@ -372,13 +375,6 @@ class TestAcceptDeposit:
         key = accept_idempotency_key(quote_id)
         assert db.run(
             f"SELECT count(*)::text FROM public.checkout_groups WHERE idempotency_key = '{key}';"
-        ).rows == ["0"]
-        dedupe_key = build_dedupe_key(
-            ACCEPT_OUTBOX_EVENT, f"{job_id}:{quote_id}", OUTBOX_CHANNEL
-        )
-        assert db.run(
-            f"SELECT count(*)::text FROM public.notification_outbox "
-            f"WHERE dedupe_key = '{dedupe_key}';"
         ).rows == ["0"]
 
     def test_quote_expiring_during_lock_wait_is_not_accepted(
