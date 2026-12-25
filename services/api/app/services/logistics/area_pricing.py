@@ -191,6 +191,25 @@ def match_area_from_text(text: str | None, areas: Iterable[Area]) -> Area | None
     return best[2] if best else None
 
 
+def areas_named_in_text(text: str | None, areas: Iterable[Area]) -> list[Area]:
+    """Every area named in free text, whole words only.
+
+    A name inside a longer one that also matched ("Kamwala" in "Kamwala South") is not
+    counted.
+    """
+    haystack = f" {_normalise(text or '')} "
+    terms = sorted(
+        ((term, area.slug, area) for area in areas for term in area_terms(area)),
+        key=lambda item: (-len(item[0]), item[0], item[1]),
+    )
+    named: dict[str, Area] = {}
+    for term, slug, area in terms:
+        if f" {term} " in haystack:
+            haystack = haystack.replace(f" {term} ", " | ")
+            named[slug] = area
+    return list(named.values())
+
+
 def nearest_area(
     lat: float | None, lng: float | None, areas: Iterable[Area], *, max_km: float = 6.0
 ) -> Area | None:
@@ -704,14 +723,11 @@ def parse_area_row(row: Mapping[str, Any]) -> Area | None:
     )
 
 
-def load_areas(client: Any) -> dict[str, Area]:
-    response = (
-        client.table("areas")
-        .select("slug, name, zone_key, lat, lng, aliases")
-        .eq("active", True)
-        .execute()
-    )
-    areas = (parse_area_row(row) for row in _rows(response))
+def load_areas(client: Any, *, include_inactive: bool = False) -> dict[str, Area]:
+    query = client.table("areas").select("slug, name, zone_key, lat, lng, aliases")
+    if not include_inactive:
+        query = query.eq("active", True)
+    areas = (parse_area_row(row) for row in _rows(query.execute()))
     return {area.slug: area for area in areas if area is not None}
 
 

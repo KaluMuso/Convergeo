@@ -47,6 +47,7 @@ from app.services.logistics.area_pricing import (
     AreaQuote,
     DeliveryPromise,
     PricingSwitches,
+    areas_named_in_text,
     common_open_days,
     load_areas,
     load_switches,
@@ -60,6 +61,7 @@ from app.services.logistics.delivery_pricing import (
     RawLine,
     base_group_fee,
     price_checkout_delivery,
+    required_zone_fee,
 )
 from app.services.offers.apply import OfferPricing, price_unified
 from app.services.orders.create import checkout_has_orders
@@ -544,7 +546,7 @@ def compute_group_delivery_fee_ngwee(
     del subtotal_ngwee, free_delivery_threshold_ngwee
     if zone_key is None:
         return 0
-    return zone_fees.get(zone_key, 0)
+    return required_zone_fee(zone_key, zone_fees)
 
 
 def _fetch_active_cart_by_user(client: Client, user_id: str) -> dict[str, Any] | None:
@@ -639,6 +641,25 @@ def _load_fallback_delivery_zone(
     return None
 
 
+def _named_inactive_zones(
+    service: ServiceRoleClient, zones: dict[str, dict[str, Any]], landmark: str | None
+) -> list[str]:
+    """Zones that are not active but hold an area the landmark names.
+
+    The keyword matcher knows fewer names than the ``areas`` table, so the
+    landmark is checked against that table too. A few names are ordinary
+    words too ("garden gate", "ask for Linda"): they count, because picking the area in the
+    list settles it, while a guess could be wrong.
+    """
+    try:
+        areas = load_areas(service.client, include_inactive=True)
+    except Exception:  # noqa: BLE001 - can't rule a closed band out: treat it as named
+        logger.warning("checkout.areas_unavailable", extra={"event": "areas_unavailable"})
+        return [band for band in _BAND_RANK if band not in zones]
+    named = areas_named_in_text(landmark, areas.values())
+    return [area.zone_key for area in named if area.zone_key not in zones]
+
+
 def resolve_address_zone(
     service: ServiceRoleClient,
     zones: dict[str, dict[str, Any]],
@@ -649,11 +670,19 @@ def resolve_address_zone(
 ) -> str | None:
     """Delivery zone for an address, with the operator fallback for bare landmarks.
 
+    An address in a zone that is not active has no delivery (``None`` = pickup only).
     The fulfilment step and ``POST /orders`` both price delivery through this one
     rule, so the zone an order is created with is the zone the buyer was quoted.
     """
     zone = resolve_delivery_zone(lat=lat, lng=lng, landmark=landmark)
-    if zone is None and lat is None and lng is None and not landmark_names_other_town(landmark):
+    by_landmark = lat is None and lng is None and not landmark_names_other_town(landmark)
+    # The matcher reads the landmark whenever either coordinate is missing.
+    if lat is None or lng is None:
+        closed = _named_inactive_zones(service, zones, landmark)
+        # As in the matcher, the farthest band named wins.
+        if closed and (zone is None or _farthest_band([zone, *closed]) != zone):
+            return None
+    if zone is None and by_landmark:
         zone = _load_fallback_delivery_zone(service, zones)
         if zone is not None:
             # Ops review these daily to grow the area keywords / town list.
@@ -666,26 +695,38 @@ def resolve_address_zone(
                     "landmark_excerpt": _normalise_landmark(landmark or "")[:60],
                 },
             )
-    return zone
+    return zone if zone in zones else None
+
+
+class AreaZoneInactiveError(Exception):
+    """The picked area's delivery zone is not active: no delivery there."""
 
 
 def area_zone(
     service: ServiceRoleClient, zones: dict[str, dict[str, Any]], area_slug: str | None
 ) -> str | None:
-    """Zone of a picked area, when the area is active and its zone is active."""
+    """Zone of a picked area; ``None`` when no active area is picked.
+
+    Raises ``AreaZoneInactiveError`` when the area's own zone is not active (also when the
+    area was switched off with it), so the caller never prices the address with another
+    zone guessed from its landmark or GPS.
+    """
     if not area_slug:
         return None
     response = (
         service.client.table("areas")
-        .select("zone_key")
+        .select("zone_key, active")
         .eq("slug", area_slug)
-        .eq("active", True)
         .maybe_single()
         .execute()
     )
     data = _extract_data(response)
     zone = data.get("zone_key") if isinstance(data, dict) else None
-    return zone if isinstance(zone, str) and zone in zones else None
+    if not isinstance(zone, str):
+        return None
+    if zone not in zones:
+        raise AreaZoneInactiveError(zone)
+    return zone if data.get("active") is True else None
 
 
 def _load_areas_safely(service: ServiceRoleClient) -> dict[str, Area]:
@@ -742,10 +783,11 @@ def area_quote_for_checkout(
 
 
 def load_zone_fees(zones: dict[str, dict[str, Any]]) -> dict[str, int]:
+    """Fee per active zone. A zone without a readable fee is left out."""
     return {
-        key: int(zone.get("fee_ngwee", 0))
+        key: zone["fee_ngwee"]
         for key, zone in zones.items()
-        if isinstance(zone.get("fee_ngwee"), int)
+        if isinstance(zone.get("fee_ngwee"), int) and not isinstance(zone["fee_ngwee"], bool)
     }
 
 
@@ -1816,15 +1858,23 @@ async def validate_fulfilment_step(
         if picked_area is not None and picked_area.zone_key in zones:
             # A picked area is priced by its own band; the landmark is directions only.
             resolved_zone = picked_area.zone_key
+        elif picked_area is not None:
+            # The picked area's zone is not active: collection only, never another band.
+            resolved_zone = None
         else:
-            picked_area = None
-            resolved_zone = resolve_address_zone(
-                service,
-                zones,
-                lat=body.address.lat,
-                lng=body.address.lng,
-                landmark=body.address.landmark,
-            )
+            try:
+                resolved_zone = area_zone(service, zones, body.address.area_slug)
+                zone_open = True
+            except AreaZoneInactiveError:
+                zone_open = False
+            if resolved_zone is None and zone_open:
+                resolved_zone = resolve_address_zone(
+                    service,
+                    zones,
+                    lat=body.address.lat,
+                    lng=body.address.lng,
+                    landmark=body.address.landmark,
+                )
         if resolved_zone is None:
             pickup_only = True
             for choice in body.groups:
