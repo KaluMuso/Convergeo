@@ -1,0 +1,145 @@
+"""Postgres-backed: which orders keep the 48 hour payout hold on a shop (#1226).
+
+Skipped when no Postgres is reachable (same harness as test_manual_escrow_release_pg.py).
+"""
+
+from __future__ import annotations
+
+import os
+import uuid
+from collections.abc import Generator
+
+import pytest
+from app.services.ledger import LedgerTemplate, post_transaction
+from app.services.payouts.hold import (
+    EscrowHoldNotElapsedError,
+    assert_escrow_minimum_hold_elapsed,
+)
+from tests.rls.conftest import (
+    PgConn,
+    apply_migrations,
+    reset_public_schema_for_migrations,
+    resolve_db_url,
+    schema_ready,
+    seed_matrix_fixtures,
+)
+from tests.test_release import (
+    GROSS_NGEWEE,
+    VENDOR_A,
+    _insert_order,
+    seed_escrow_for_order,
+    seed_ledger_accounts,
+)
+
+
+@pytest.fixture(scope="module")
+def db() -> Generator[PgConn, None, None]:
+    url = resolve_db_url()
+    conn = PgConn(url)
+    if not conn.run("SELECT 1").ok:
+        pytest.skip(f"Postgres not reachable at {url}")
+    if not schema_ready(conn):
+        reset_public_schema_for_migrations(conn)
+        apply_migrations(conn)
+    seed_matrix_fixtures(conn)
+    seed_ledger_accounts(conn)
+    yield conn
+
+
+@pytest.fixture(autouse=True)
+def _clean_shop(db: PgConn, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(os.environ, "SUPABASE_DB_URL", db.dsn)
+    # The hold looks at the whole shop, so orders left by an earlier test are aged.
+    aged = db.run(
+        "UPDATE public.ledger_transactions SET created_at = now() - interval '30 days' "
+        f"WHERE order_id IN (SELECT id FROM public.orders WHERE vendor_id = '{VENDOR_A}');"
+    )
+    assert aged.ok, aged.error
+
+
+def _paid_order(db: PgConn, *, status: str = "placed") -> str:
+    order_id = str(uuid.uuid4())
+    _insert_order(db, order_id=order_id, group_id=str(uuid.uuid4()), status=status)
+    seed_escrow_for_order(db, suffix=order_id)
+    return order_id
+
+
+def _refund(order_id: str, amount: int) -> None:
+    post_transaction(
+        idempotency_key=f"refund-{uuid.uuid4()}",
+        template=LedgerTemplate.REFUND_LANE1,
+        order_id=order_id,
+        refund_ngwee=amount,
+    )
+
+
+def _held() -> bool:
+    try:
+        assert_escrow_minimum_hold_elapsed(VENDOR_A)
+    except EscrowHoldNotElapsedError:
+        return True
+    return False
+
+
+def test_fresh_paid_order_holds_the_shop(db: PgConn) -> None:
+    _paid_order(db)
+    assert _held()
+
+
+def test_fully_refunded_order_does_not_hold_the_shop(db: PgConn) -> None:
+    _refund(_paid_order(db, status="cancelled"), GROSS_NGEWEE)
+    assert not _held()
+
+
+def test_status_alone_does_not_lift_the_hold(db: PgConn) -> None:
+    _paid_order(db, status="cancelled")
+    assert _held()
+
+
+def test_partly_refunded_order_still_holds_the_shop(db: PgConn) -> None:
+    _refund(_paid_order(db), GROSS_NGEWEE - 1)
+    assert _held()
+
+
+def test_refunded_order_does_not_hide_another_fresh_order(db: PgConn) -> None:
+    _paid_order(db)
+    _refund(_paid_order(db), GROSS_NGEWEE)
+    assert _held()
+
+
+def test_refund_that_left_the_shop_a_share_still_holds(db: PgConn) -> None:
+    """Escrow is empty, but the kept share is new shop money: 48 hours still apply."""
+    order_id = _paid_order(db)
+    post_transaction(
+        idempotency_key=f"refund-{uuid.uuid4()}",
+        template=LedgerTemplate.REFUND_LANE2,
+        order_id=order_id,
+        escrow_release_ngwee=GROSS_NGEWEE,
+        refund_to_customer_ngwee=GROSS_NGEWEE - 10_000,
+        vendor_retained_ngwee=10_000,
+        restocking_fee_ngwee=0,
+        vendor_id=VENDOR_A,
+    )
+    assert _held()
+
+
+def test_failed_refund_payout_brings_the_hold_back(db: PgConn) -> None:
+    order_id = _paid_order(db)
+    _refund(order_id, GROSS_NGEWEE)
+    assert not _held()
+    # What refunds/state.py posts when the money could not be sent: the refund undone.
+    undone = db.run(
+        f"""
+        WITH undo AS (
+          INSERT INTO public.ledger_transactions (idempotency_key, kind, order_id)
+          VALUES ('undo-{uuid.uuid4()}', 'refund_reversal', '{order_id}') RETURNING id
+        )
+        INSERT INTO public.ledger_postings (transaction_id, account_id, amount_ngwee)
+        SELECT undo.id, lp.account_id, -lp.amount_ngwee
+        FROM undo, public.ledger_transactions lt
+        JOIN public.ledger_postings lp ON lp.transaction_id = lt.id
+        WHERE lt.order_id = '{order_id}' AND lt.kind = 'refund_lane1';
+        """
+    )
+    assert undone.ok, undone.error
+    assert _held()
