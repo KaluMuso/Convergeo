@@ -248,3 +248,213 @@ def test_parallel_pin_tries_cannot_beat_the_lockout(db: PgConn) -> None:
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(lambda _: attempt(), range(8)))
     assert results.count("invalid") == 4 and results.count("locked") == 4
+
+
+# ---- King 25 Dec: lifetime wrong-try limit, admin queue, buyer-only, never logged, deleted ----
+
+
+def _row(db: PgConn, order_id: str) -> list[str]:
+    return db.run(
+        "SELECT total_failed_attempts, admin_review_at IS NOT NULL "
+        f"FROM public.order_delivery_pins WHERE order_id='{order_id}';"
+    ).rows
+
+
+def _burn_tries(order_id: str, pin: str, db: PgConn, n: int) -> None:
+    """Make ``n`` wrong tries, clearing the 15-minute lock between rounds of five."""
+    for _ in range(n):
+        db.run(
+            f"UPDATE public.order_delivery_pins SET locked_until=NULL WHERE order_id='{order_id}'"
+        )
+        try:
+            delivery_pin.verify_delivery_pin(order_id, _wrong(pin))
+        except (delivery_pin.DeliveryPinInvalidError, delivery_pin.DeliveryPinLockedError):
+            pass
+
+
+def test_fifteen_lifetime_wrong_tries_send_the_order_to_an_admin(db: PgConn) -> None:
+    order_id = _shipped_order(db)
+    pin = _pin(db, order_id)
+    _burn_tries(order_id, pin, db, 14)
+    assert db.run(
+        f"SELECT total_failed_attempts FROM public.order_delivery_pins WHERE order_id='{order_id}'"
+    ).rows == ["14"]
+    db.run(f"UPDATE public.order_delivery_pins SET locked_until=NULL WHERE order_id='{order_id}'")
+    with pytest.raises(delivery_pin.DeliveryPinReviewError):
+        delivery_pin.verify_delivery_pin(order_id, _wrong(pin))
+    # From now on even the right PIN is refused: only an admin can settle it.
+    with pytest.raises(delivery_pin.DeliveryPinReviewError):
+        delivery_pin.verify_delivery_pin(order_id, pin)
+    with pytest.raises(delivery_pin.DeliveryPinReviewError):
+        delivery_pin.deliver_with_pin(
+            order_id=order_id, pin=pin, actor_role=ActorRole.VENDOR, actor_id=VENDOR_ID, note="x"
+        )
+    assert _order_status(db, order_id) == "shipped"
+    assert db.run(
+        f"SELECT 1 FROM public.audit_log WHERE entity_id='{order_id}' "
+        "AND action='order.delivery_pin_admin_review';"
+    ).rows == ["1"]
+    queue = db.run(
+        f"SELECT reason FROM public.delivery_pin_admin_queue WHERE order_id='{order_id}';"
+    ).rows
+    assert queue == ["wrong_tries_limit"]
+    # The admin override with a written reason still works, and clears the PIN row.
+    _mark(
+        order_id,
+        ActorRole.ADMIN,
+        ADMIN_ID,
+        delivery_pin_override_reason="Buyer confirmed by phone the parcel arrived",
+    )
+    assert _order_status(db, order_id) == "delivered"
+
+
+def test_shipped_for_seven_days_without_pin_lands_in_the_admin_queue(db: PgConn) -> None:
+    fresh, old = _shipped_order(db), _shipped_order(db)
+    for oid, age in ((fresh, "6 days"), (old, "8 days")):
+        db.run(
+            "INSERT INTO public.order_events (id, order_id, from_status, to_status, created_at) "
+            f"VALUES ('{uuid.uuid4()}', '{oid}', 'confirmed', 'shipped', now() - interval '{age}');"
+        )
+    rows = db.run(
+        "SELECT order_id || ':' || reason FROM public.delivery_pin_admin_queue "
+        f"WHERE order_id IN ('{fresh}','{old}');"
+    ).rows
+    assert rows == [f"{old}:shipped_7_days"]
+
+
+def test_seven_days_without_pin_is_held_not_auto_paid(db: PgConn) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.services.escrow.release import evaluate_release_rules
+
+    now = datetime.now(UTC)
+    kwargs = dict(
+        status="shipped",
+        cod=False,
+        has_open_dispute=False,
+        already_released=False,
+        buyer_confirmed=False,
+        delivered_at=None,
+        shipped_at=now - timedelta(days=8),
+        release_after_delivered_hours=48,
+        release_after_shipped_days=7,
+        now=now,
+    )
+    assert evaluate_release_rules(**kwargs, delivery_pin_unverified=True)[0] == "held"  # type: ignore[arg-type]
+    # Legacy orders (no PIN) keep the old fallback.
+    assert evaluate_release_rules(**kwargs)[0] == "released"  # type: ignore[arg-type]
+
+
+def test_auto_release_candidates_skip_orders_with_an_unverified_pin(db: PgConn) -> None:
+    from app.routers.internal_order_jobs import _list_auto_release_candidates
+
+    pinned, legacy = _shipped_order(db), _shipped_order(db, legacy=True)
+    for oid in (pinned, legacy):
+        db.run(
+            "INSERT INTO public.order_events (id, order_id, from_status, to_status, created_at) "
+            f"VALUES ('{uuid.uuid4()}', '{oid}', 'confirmed', 'shipped', "
+            "now() - interval '9 days');"
+        )
+    from datetime import UTC, datetime
+
+    ids = _list_auto_release_candidates(limit=500, cursor=None, now=datetime.now(UTC))
+    assert pinned not in ids
+
+
+@pytest.mark.parametrize("target", ["delivered", "completed", "cancelled"])
+def test_pin_row_is_deleted_when_the_order_leaves_delivery(db: PgConn, target: str) -> None:
+    order_id = _shipped_order(db)
+    assert len(_pin(db, order_id)) == 4
+    db.run(f"UPDATE public.orders SET status='{target}' WHERE id='{order_id}';")
+    assert (
+        db.run(f"SELECT 1 FROM public.order_delivery_pins WHERE order_id='{order_id}'").rows == []
+    )
+    assert delivery_pin.get_buyer_pin(order_id, CUSTOMER_ID) is None
+
+
+def test_pin_is_gone_after_a_real_delivery(db: PgConn) -> None:
+    order_id = _shipped_order(db)
+    delivery_pin.deliver_with_pin(
+        order_id=order_id,
+        pin=_pin(db, order_id),
+        actor_role=ActorRole.VENDOR,
+        actor_id=VENDOR_ID,
+        note="shop delivered",
+    )
+    assert (
+        db.run(f"SELECT 1 FROM public.order_delivery_pins WHERE order_id='{order_id}'").rows == []
+    )
+    assert delivery_pin.get_buyer_pin(order_id, CUSTOMER_ID) is None
+
+
+def test_nobody_but_the_buyer_reads_the_pin(db: PgConn) -> None:
+    order_id = _shipped_order(db)
+    pin = _pin(db, order_id)
+    stranger = "99999999-9999-9999-9999-999999999999"
+    for who in (
+        VENDOR_ID,
+        ADMIN_ID,
+        SYSTEM_ACTOR_ID,
+        stranger,
+    ):  # shop, admin, rider/system, other customer
+        assert delivery_pin.get_buyer_pin(order_id, who) is None
+    assert delivery_pin.get_buyer_pin(order_id, CUSTOMER_ID) == pin
+    # Database roles used by the browser clients cannot read the table at all.
+    for role in ("anon", "authenticated"):
+        res = db.run(f"SET LOCAL ROLE {role}; SELECT pin FROM public.order_delivery_pins;")
+        assert not res.ok or res.rows == []
+        res = db.run(f"SET LOCAL ROLE {role}; SELECT * FROM public.delivery_pin_admin_queue;")
+        assert not res.ok
+
+
+def test_no_other_response_model_carries_a_pin() -> None:
+    from app.main import create_app
+
+    schemas = create_app().openapi()["components"]["schemas"]
+    with_pin = {
+        name
+        for name, schema in schemas.items()
+        if any(prop.lower() in {"pin", "delivery_pin"} for prop in schema.get("properties", {}))
+    }
+    # DeliveryPinOut is the buyer-only read; the shop's entry form takes a PIN, never returns one.
+    # Other PINs (pickup, tickets) are separate features; only order/dispatch models matter here.
+    order_side = {n for n in with_pin if any(k in n for k in ("Order", "Delivery", "Dispatch"))}
+    assert order_side == {"DeliveryPinOut", "DeliveryPinIn"}
+
+
+def test_the_pin_never_reaches_logs_or_error_text(
+    db: PgConn, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+) -> None:
+    order_id = _shipped_order(db)
+    pin = _pin(db, order_id)
+    typed = _wrong(pin)
+    caplog.set_level(0)
+    errors: list[str] = []
+    for _ in range(5):
+        try:
+            delivery_pin.deliver_with_pin(
+                order_id=order_id,
+                pin=typed,
+                actor_role=ActorRole.VENDOR,
+                actor_id=VENDOR_ID,
+                note="x",
+            )
+        except AppError as exc:
+            errors.append(f"{exc} {getattr(exc, 'details', '')}")
+    assert delivery_pin.get_buyer_pin(order_id, CUSTOMER_ID) == pin
+    db.run(f"UPDATE public.order_delivery_pins SET locked_until=NULL WHERE order_id='{order_id}'")
+    delivery_pin.deliver_with_pin(
+        order_id=order_id, pin=pin, actor_role=ActorRole.VENDOR, actor_id=VENDOR_ID, note="ok"
+    )
+    out = capfd.readouterr()
+    haystack = "\n".join([caplog.text, out.out, out.err, *errors])
+    assert (
+        f"'{pin}'" not in haystack and f'"{pin}"' not in haystack and f"pin={pin}" not in haystack
+    )
+    assert not any(pin == tok for tok in haystack.replace(",", " ").split())
+    # The audit trail never stores the PIN either.
+    audit = db.run(
+        "SELECT coalesce(string_agg(after::text || before::text, ' '),'') "
+        f"FROM public.audit_log WHERE entity_id='{order_id}';"
+    ).rows
+    assert all(pin not in row.replace(order_id, "") for row in audit)

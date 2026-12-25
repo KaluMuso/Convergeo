@@ -6348,15 +6348,18 @@ export type Database = {
       }
       order_delivery_pins: {
         Row: {
+          admin_review_at: string | null
           created_at: string
           failed_attempts: number
           locked_until: string | null
           order_id: string
           pin: string
+          total_failed_attempts: number
           verified_at: string | null
           verified_via: string | null
         }
         Insert: {
+          admin_review_at?: string | null
           created_at?: string
           failed_attempts?: number
           locked_until?: string | null
@@ -6366,11 +6369,13 @@ export type Database = {
           verified_via?: string | null
         }
         Update: {
+          admin_review_at?: string | null
           created_at?: string
           failed_attempts?: number
           locked_until?: string | null
           order_id?: string
           pin?: string
+          total_failed_attempts?: number
           verified_at?: string | null
           verified_via?: string | null
         }
@@ -11360,6 +11365,17 @@ export type Database = {
           month_key: string | null
           total_tokens: number | null
           total_usd_micros: number | null
+        }
+        Relationships: []
+      }
+      delivery_pin_admin_queue: {
+        Row: {
+          admin_review_at: string | null
+          order_id: string | null
+          reason: string | null
+          status: string | null
+          total_failed_attempts: number | null
+          vendor_id: string | null
         }
         Relationships: []
       }

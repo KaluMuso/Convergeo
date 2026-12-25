@@ -43,6 +43,15 @@ class DeliveryPinInvalidError(AppError):
         )
 
 
+class DeliveryPinReviewError(AppError):
+    def __init__(self) -> None:
+        super().__init__(
+            code="delivery_pin_admin_review",
+            message="Too many wrong PINs on this order; an admin must confirm the delivery",
+            http_status=409,
+        )
+
+
 def get_buyer_pin(order_id: str, customer_id: str) -> str | None:
     """The PIN for the order's own customer; ``None`` for a legacy order or anyone else."""
     result = run_sql_script(
@@ -63,6 +72,8 @@ def verify_delivery_pin(order_id: str, pin: str, *, via: str = "pin") -> str:
     if not result.ok or not result.rows:
         raise RuntimeError(f"delivery pin verification failed: {result.error}")
     outcome = result.rows[-1]
+    if outcome == "review":
+        raise DeliveryPinReviewError()
     if outcome.startswith("locked:"):
         raise DeliveryPinLockedError(retry_after=int(outcome.split(":", 1)[1]))
     if outcome.startswith("invalid:"):

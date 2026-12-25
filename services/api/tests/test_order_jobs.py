@@ -414,6 +414,8 @@ class TestAutoReleaseJob:
         shipped_at = now - timedelta(days=DEFAULT_RELEASE_AFTER_SHIPPED_DAYS, hours=1)
 
         _insert_order(db, order_id=order_id, group_id=group_id, status="shipped")
+        # Legacy order (no delivery PIN): keeps the 7-day shipped fallback.
+        db.run(f"DELETE FROM public.order_delivery_pins WHERE order_id = '{order_id}';")
         _insert_order_event(
             db,
             order_id=order_id,
@@ -490,6 +492,7 @@ class TestAutoReleaseJob:
         ):
             group_id = str(uuid.uuid4())
             _insert_order(db, order_id=order_id, group_id=group_id, status="shipped")
+            db.run(f"DELETE FROM public.order_delivery_pins WHERE order_id = '{order_id}';")
             _insert_order_event(
                 db,
                 order_id=order_id,

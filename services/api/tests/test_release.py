@@ -342,6 +342,8 @@ class TestReleaseRuleMatrix:
         shipped_at = now - timedelta(days=DEFAULT_RELEASE_AFTER_SHIPPED_DAYS)
 
         _insert_order(db, order_id=order_id, group_id=group_id, status="shipped")
+        # A legacy order (created before the delivery PIN) keeps the 7-day fallback.
+        db.run(f"DELETE FROM public.order_delivery_pins WHERE order_id = '{order_id}';")
         _insert_order_event(
             db,
             order_id=order_id,
@@ -357,6 +359,32 @@ class TestReleaseRuleMatrix:
         assert result.outcome == "released"
         assert result.rule == "shipped_fallback"
         assert _release_txn_count(db, order_id) == 1
+
+    def test_shipped_seven_days_without_pin_is_held_for_an_admin(
+        self, db: PgConn, db_url_env: None
+    ) -> None:
+        """King 25 Dec: a PIN order never pays automatically after 7 days; it waits for an admin."""
+        order_id = str(uuid.uuid4())
+        group_id = str(uuid.uuid4())
+        now = datetime(2026, 7, 20, 0, 0, tzinfo=UTC)
+        shipped_at = now - timedelta(days=DEFAULT_RELEASE_AFTER_SHIPPED_DAYS + 1)
+
+        _insert_order(db, order_id=order_id, group_id=group_id, status="shipped")
+        _insert_order_event(
+            db,
+            order_id=order_id,
+            from_status="processing",
+            to_status="shipped",
+            actor=VENDOR_A,
+            created_at=shipped_at,
+        )
+        seed_escrow_for_order(db, suffix=order_id)
+
+        result = evaluate_and_release(_SERVICE, order_id, now=now)
+
+        assert result.outcome == "held"
+        assert result.reason == "delivery_pin_unverified"
+        assert _release_txn_count(db, order_id) == 0
 
 
 class TestDisputeHold:
@@ -651,10 +679,13 @@ class TestPureRuleEvaluation:
 
 class TestNetNgweeMath:
     def test_net_is_gross_minus_commission(self) -> None:
-        assert compute_net_ngwee(
-            gross_ngwee=GROSS_NGEWEE,
-            commission_snapshot=COMMISSION_SNAPSHOT,
-        ) == NET_NGEWEE
+        assert (
+            compute_net_ngwee(
+                gross_ngwee=GROSS_NGEWEE,
+                commission_snapshot=COMMISSION_SNAPSHOT,
+            )
+            == NET_NGEWEE
+        )
 
 
 class TestInternalReleaseRouter:

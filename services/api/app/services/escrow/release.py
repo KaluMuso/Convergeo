@@ -88,6 +88,8 @@ class _OrderContext:
     shipped_at: datetime | None
     has_escrow_evidence: bool
     delivery_fee_ngwee: int = 0
+    # A delivery order whose buyer PIN was never verified: never paid by the shipped timer.
+    delivery_pin_unverified: bool = False
 
 
 def release_idempotency_key(order_id: str) -> str:
@@ -309,6 +311,7 @@ def evaluate_release_rules(
     release_after_delivered_hours: int,
     release_after_shipped_days: int,
     now: datetime,
+    delivery_pin_unverified: bool = False,
 ) -> tuple[ReleaseOutcome, str, str | None]:
     """Pure rule evaluation in priority order; returns (outcome, reason, rule)."""
     if already_released:
@@ -335,6 +338,10 @@ def evaluate_release_rules(
     if shipped_at is not None and not has_delivered:
         fallback_deadline = shipped_at + timedelta(days=release_after_shipped_days)
         if now >= fallback_deadline:
+            if delivery_pin_unverified:
+                # King 25 Dec: no automatic payment after 7 days without the buyer PIN;
+                # the order goes to the admin queue (delivery_pin_admin_queue).
+                return "held", "delivery_pin_unverified", None
             return "released", "shipped_fallback", "shipped_fallback"
 
     return "not_eligible", "timers_not_met", None
@@ -400,7 +407,16 @@ LIMIT 1;
         has_escrow_evidence=(
             True if is_cod else _has_escrow_ledger_evidence(order_id, checkout_group_id)
         ),
+        delivery_pin_unverified=_delivery_pin_unverified(order_id),
     )
+
+
+def _delivery_pin_unverified(order_id: str) -> bool:
+    result = run_sql_script(
+        "SELECT EXISTS (SELECT 1 FROM public.order_delivery_pins "
+        f"WHERE order_id = {_sql_uuid(order_id, 'order_id')} AND verified_at IS NULL)::text;"
+    )
+    return bool(result.ok and result.rows and result.rows[0] in {"t", "true"})
 
 
 def _post_release(*, order_id: str, vendor_id: str, net_ngwee: int) -> str:
@@ -493,6 +509,7 @@ def evaluate_and_release(
         release_after_delivered_hours=delivered_hours,
         release_after_shipped_days=shipped_days,
         now=effective_now,
+        delivery_pin_unverified=context.delivery_pin_unverified,
     )
 
     if outcome != "released":
