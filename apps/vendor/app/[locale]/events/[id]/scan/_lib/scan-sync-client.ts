@@ -2,7 +2,12 @@ import { createApiClient } from "@vergeo/config";
 
 import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
 
-import type { BatchScanResult, BatchSubmitScan, ScanSyncResponse } from "./offline-store";
+import type {
+  BatchScanResult,
+  BatchSubmitScan,
+  ScanContext,
+  ScanSyncResponse,
+} from "./offline-store";
 
 type BatchVerifyResponse = {
   results: BatchScanResult[];
@@ -26,6 +31,24 @@ export function createScanSyncClient(getToken: () => string | null | Promise<str
   const client = createApiClient({ baseUrl: getApiBaseUrl(), getToken });
 
   return {
+    /** GET /events/{eventId}/scan-context -- open to the organiser, managers and door staff. */
+    getScanContext(eventId: string): Promise<ScanContext> {
+      return client.request<ScanContext>(`/events/${eventId}/scan-context`);
+    },
+
+    /** POST /tickets/verify -- one scanned QR, decided by the server while online. */
+    verifyCode(body: {
+      ticket_id: string;
+      event_id: string;
+      instance_id: string;
+      code: string;
+    }): Promise<VerifyTicketResponse> {
+      return client.request<VerifyTicketResponse>("/tickets/verify", {
+        method: "POST",
+        body: JSON.stringify(body),
+      });
+    },
+
     /** GET /events/{eventId}/instances/{instanceId}/scan-sync -- window sigs only, never the secret. */
     getScanSync(eventId: string, instanceId: string): Promise<ScanSyncResponse> {
       return client.request<ScanSyncResponse>(
@@ -45,7 +68,11 @@ export function createScanSyncClient(getToken: () => string | null | Promise<str
     ): Promise<BatchScanResult[]> {
       const response = await client.request<BatchVerifyResponse>("/tickets/verify/batch", {
         method: "POST",
-        body: JSON.stringify({ event_id: eventId, instance_id: instanceId, scans }),
+        body: JSON.stringify({
+          event_id: eventId,
+          instance_id: instanceId,
+          scans,
+        }),
       });
       return response.results;
     },

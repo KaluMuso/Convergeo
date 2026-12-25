@@ -1999,7 +1999,8 @@
         "success": "{count} billets synchronisés",
         "error": "Échec de la synchronisation — vérifiez votre connexion",
         "lastSynced": "Dernière synchronisation {time}",
-        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes"
+        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes",
+        "tooEarly": "La liste des billets pour scanner sans connexion s'ouvre 12 heures avant le début. Vous pouvez déjà scanner avec une connexion."
       },
       "offline": {
         "title": "Vous êtes hors ligne",
@@ -2082,7 +2083,11 @@
         "holder": "Titulaire : {name}",
         "tier": "Billet : {name}",
         "idCheck": "Contrôle d'identité requis pour ce billet",
-        "scanAnother": "Scanner un autre"
+        "scanAnother": "Scanner un autre",
+        "wrongSession": {
+          "title": "Autre date ou autre événement",
+          "body": "Le billet {ticketId} n'est pas pour la séance que vous contrôlez. Vérifiez la séance en haut de la page."
+        }
       },
       "override": {
         "cta": "Admettre avec une dérogation organisateur",

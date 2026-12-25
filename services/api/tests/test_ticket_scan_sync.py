@@ -12,6 +12,7 @@ from app.deps import get_supabase_client
 from app.main import create_app
 from app.routers.ticket_scan_sync import compute_horizon_windows
 from app.routers.ticket_verify import current_window, window_sig
+from app.services.db_chunk import fetch_all_rows
 from fastapi.testclient import TestClient
 
 USER_A_ID = "11111111-1111-1111-1111-111111111111"
@@ -20,12 +21,12 @@ VENDOR_A_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 VENDOR_B_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 EVENT_A_ID = "e1000000-0000-0000-0000-000000000001"
 EVENT_B_ID = "e1000000-0000-0000-0000-000000000002"
-INSTANCE_A_ID = "i1000000-0000-0000-0000-000000000001"
-TICKET_TYPE_ID = "t1000000-0000-0000-0000-000000000001"
-TICKET_1_ID = "tk100000-0000-0000-0000-000000000001"
-TICKET_2_ID = "tk100000-0000-0000-0000-000000000002"
-ORDER_ITEM_1_ID = "oi100000-0000-0000-0000-000000000001"
-ORDER_ITEM_2_ID = "oi100000-0000-0000-0000-000000000002"
+INSTANCE_A_ID = "f1000000-0000-0000-0000-000000000001"
+TICKET_TYPE_ID = "a2000000-0000-0000-0000-000000000001"
+TICKET_1_ID = "c1000000-0000-0000-0000-000000000001"
+TICKET_2_ID = "c1000000-0000-0000-0000-000000000002"
+ORDER_ITEM_1_ID = "d1000000-0000-0000-0000-000000000001"
+ORDER_ITEM_2_ID = "d1000000-0000-0000-0000-000000000002"
 HOLDER_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc"
 TOKEN_A = "vendor-a-token"
 TOKEN_B = "vendor-b-token"
@@ -36,6 +37,8 @@ class FakeQuery:
         self._parent = parent
         self._filters = filters
         self._maybe_single = False
+        self._order: str | None = None
+        self._limit = 1000
 
     def select(self, columns: str) -> FakeQuery:
         return self
@@ -48,6 +51,23 @@ class FakeQuery:
         self._filters.append(("in", column, values))
         return self
 
+    def is_(self, column: str, value: str) -> FakeQuery:
+        assert value == "null"
+        self._filters.append(("eq", column, None))
+        return self
+
+    def gt(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("gt", column, value))
+        return self
+
+    def order(self, column: str) -> FakeQuery:
+        self._order = column
+        return self
+
+    def limit(self, count: int) -> FakeQuery:
+        self._limit = count
+        return self
+
     def maybe_single(self) -> FakeQuery:
         self._maybe_single = True
         return self
@@ -56,11 +76,16 @@ class FakeQuery:
         rows = self._apply_filters(self._parent.rows)
         if self._maybe_single:
             return MagicMock(data=rows[0] if rows else None, count=len(rows))
-        return MagicMock(data=rows, count=len(rows))
+        if self._order:
+            rows = sorted(rows, key=lambda row: row[self._order])
+        # PostgREST never returns more than 1,000 rows, whatever was asked for.
+        return MagicMock(data=rows[: min(self._limit, 1000)], count=len(rows))
 
     def _matches(self, row: dict[str, Any]) -> bool:
         for op, column, value in self._filters:
             if op == "eq" and row.get(column) != value:
+                return False
+            if op == "gt" and not row[column] > value:
                 return False
             if op == "in" and row.get(column) not in set(value):
                 return False
@@ -85,6 +110,7 @@ class FakeSupabaseClient:
             "events": FakeTable(),
             "event_instances": FakeTable(),
             "tickets": FakeTable(),
+            "event_team_members": FakeTable(),
         }
 
     def table(self, name: str) -> FakeTable:
@@ -146,7 +172,7 @@ def _seed_tickets(
             {
                 "id": TICKET_2_ID,
                 "instance_id": instance_id,
-                "status": "transferred",
+                "status": "issued",
                 "order_item_id": ORDER_ITEM_2_ID,
                 "qr_secret": "secret-two",
                 "pin_hash": None,
@@ -155,16 +181,25 @@ def _seed_tickets(
             },
             # not issued/paid -- must never appear in the sync payload
             {
-                "id": "tk100000-0000-0000-0000-000000000003",
+                "id": "c1000000-0000-0000-0000-000000000003",
                 "instance_id": instance_id,
                 "status": "void",
-                "order_item_id": "oi100000-0000-0000-0000-000000000003",
+                "order_item_id": "d1000000-0000-0000-0000-000000000003",
                 "qr_secret": "secret-three",
+                "pin_hash": None,
+            },
+            # verify refuses this status, so it must not show green offline
+            {
+                "id": "c1000000-0000-0000-0000-000000000005",
+                "instance_id": instance_id,
+                "status": "transferred",
+                "order_item_id": "d1000000-0000-0000-0000-000000000005",
+                "qr_secret": "secret-five",
                 "pin_hash": None,
             },
             # unpaid hold -- order_item_id is NULL, must be excluded
             {
-                "id": "tk100000-0000-0000-0000-000000000004",
+                "id": "c1000000-0000-0000-0000-000000000004",
                 "instance_id": instance_id,
                 "status": "issued",
                 "order_item_id": None,
@@ -248,7 +283,7 @@ class TestScanSyncPayload:
         assert "qr_secret" not in raw_text
 
         tickets = {item["ticket_id"]: item for item in payload["tickets"]}
-        # Only issued/transferred tickets with a paid order_item are synced.
+        # Only issued tickets with a paid order_item are synced.
         assert set(tickets.keys()) == {TICKET_1_ID, TICKET_2_ID}
         assert tickets[TICKET_1_ID]["pin_hash_present"] is True
         assert tickets[TICKET_2_ID]["pin_hash_present"] is False
@@ -259,7 +294,7 @@ class TestScanSyncPayload:
     def test_sync_sig_parity_with_verify_window_sig(
         self, organiser_client: TestClient, fake_client: FakeSupabaseClient
     ) -> None:
-        starts_at = datetime(2026, 8, 1, 18, 0, 0, tzinfo=UTC)
+        starts_at = datetime.now(UTC).replace(microsecond=0) + timedelta(days=30)
         _seed_event(fake_client, starts_at=starts_at.isoformat())
         _seed_tickets(fake_client)
 
@@ -285,10 +320,10 @@ class TestScanSyncPayload:
         _seed_event(fake_client)
         fake_client.tables["tickets"].rows.append(
             {
-                "id": "tk100000-0000-0000-0000-000000000009",
+                "id": "c1000000-0000-0000-0000-000000000009",
                 "instance_id": INSTANCE_A_ID,
                 "status": "issued",
-                "order_item_id": "oi100000-0000-0000-0000-000000000009",
+                "order_item_id": "d1000000-0000-0000-0000-000000000009",
                 "qr_secret": None,
                 "pin_hash": None,
             }
@@ -296,7 +331,7 @@ class TestScanSyncPayload:
         response = organiser_client.get(_sync_url(), headers=_auth_headers(TOKEN_A))
         assert response.status_code == 200
         ticket_ids = {t["ticket_id"] for t in response.json()["tickets"]}
-        assert "tk100000-0000-0000-0000-000000000009" not in ticket_ids
+        assert "c1000000-0000-0000-0000-000000000009" not in ticket_ids
 
 
 class TestScanSyncOrganiserScope:
@@ -352,10 +387,10 @@ class TestScanSyncOrganiserScope:
             fake_client,
             event_id=EVENT_B_ID,
             vendor_id=VENDOR_B_ID,
-            instance_id="i1000000-0000-0000-0000-000000000002",
+            instance_id="f1000000-0000-0000-0000-000000000002",
         )
         response = organiser_client.get(
-            _sync_url(event_id=EVENT_A_ID, instance_id="i1000000-0000-0000-0000-000000000002"),
+            _sync_url(event_id=EVENT_A_ID, instance_id="f1000000-0000-0000-0000-000000000002"),
             headers=_auth_headers(TOKEN_A),
         )
         assert response.status_code == 404
@@ -371,7 +406,154 @@ class TestWindowSigHelpers:
 
     def test_compute_horizon_windows_is_bounded_and_ordered(self) -> None:
         starts_at = datetime(2026, 7, 10, 18, 0, 0, tzinfo=UTC)
-        start_window, end_window = compute_horizon_windows(starts_at)
+        start_window, end_window = compute_horizon_windows(
+            starts_at, now=starts_at - timedelta(days=1)
+        )
         assert start_window < end_window
         # Horizon before doors + after start should stay within a single day.
         assert (end_window - start_window) * 60 <= 24 * 3600
+
+    def test_horizon_covers_a_long_date_when_synced_during_it(self) -> None:
+        """A two-day festival still scans offline on day two after a fresh sync."""
+        starts_at = datetime(2026, 7, 10, 8, 0, 0, tzinfo=UTC)
+        ends_at = starts_at + timedelta(hours=40)
+        now = starts_at + timedelta(hours=30)
+
+        start_window, end_window = compute_horizon_windows(starts_at, ends_at, now=now)
+
+        assert start_window == current_window(now - timedelta(minutes=5))
+        assert end_window == current_window(ends_at + timedelta(hours=1))
+
+    def test_horizon_never_exceeds_twelve_hours(self) -> None:
+        starts_at = datetime(2026, 7, 10, 8, 0, 0, tzinfo=UTC)
+        start_window, end_window = compute_horizon_windows(
+            starts_at, starts_at + timedelta(days=5), now=starts_at - timedelta(days=1)
+        )
+        assert end_window - start_window == 12 * 60
+
+    def test_horizon_after_the_event_is_still_ordered(self) -> None:
+        starts_at = datetime(2026, 7, 10, 8, 0, 0, tzinfo=UTC)
+        start_window, end_window = compute_horizon_windows(
+            starts_at, now=starts_at + timedelta(days=3)
+        )
+        assert start_window < end_window
+
+
+class TestScanSyncScale:
+    def test_every_ticket_is_synced_past_the_row_cap(
+        self, organiser_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_event(fake_client)
+        fake_client.tables["tickets"].rows.extend(
+            {
+                "id": f"c2000000-0000-0000-0000-{n:012d}",
+                "instance_id": INSTANCE_A_ID,
+                "status": "issued",
+                "order_item_id": ORDER_ITEM_1_ID,
+                "qr_secret": None,
+                "pin_hash": None,
+            }
+            for n in range(1000)
+        )
+        _seed_tickets(fake_client)  # these land on the second page
+
+        response = organiser_client.get(_sync_url(), headers=_auth_headers(TOKEN_A))
+
+        assert response.status_code == 200
+        synced = {ticket["ticket_id"] for ticket in response.json()["tickets"]}
+        assert synced == {TICKET_1_ID, TICKET_2_ID}
+
+    def test_a_check_in_while_reading_never_drops_another_ticket(self) -> None:
+        table = FakeTable()
+        table.rows = [{"id": f"{n:05d}", "status": "issued"} for n in range(1500)]
+        pages = 0
+
+        def query() -> FakeQuery:
+            nonlocal pages
+            pages += 1
+            if pages == 2:
+                table.rows[0]["status"] = "checked_in"
+            return table.select("id").eq("status", "issued")
+
+        rows = fetch_all_rows(query)
+        assert [row["id"] for row in rows] == [f"{n:05d}" for n in range(1500)]
+
+
+class TestScannerTeamAccess:
+    def _add_member(
+        self, fake: FakeSupabaseClient, *, role: str, revoked_at: str | None = None
+    ) -> None:
+        fake.tables["event_team_members"].rows.append(
+            {
+                "event_id": EVENT_A_ID,
+                "user_id": USER_B_ID,
+                "role": role,
+                "revoked_at": revoked_at,
+            }
+        )
+
+    @pytest.mark.parametrize("role", ["door", "manager"])
+    def test_team_member_can_sync_and_open_the_scanner(
+        self, organiser_client: TestClient, fake_client: FakeSupabaseClient, role: str
+    ) -> None:
+        _seed_event(fake_client)
+        fake_client.tables["event_instances"].rows[0]["starts_at"] = datetime.now(UTC).isoformat()
+        _seed_tickets(fake_client)
+        self._add_member(fake_client, role=role)
+
+        sync = organiser_client.get(_sync_url(), headers=_auth_headers(TOKEN_B))
+        context = organiser_client.get(
+            f"/events/{EVENT_A_ID}/scan-context", headers=_auth_headers(TOKEN_B)
+        )
+
+        assert sync.status_code == 200
+        assert len(sync.json()["tickets"]) == 2
+        assert context.status_code == 200
+        assert [row["id"] for row in context.json()["instances"]] == [INSTANCE_A_ID]
+
+    @pytest.mark.parametrize(
+        ("role", "hours_before", "status"),
+        [("door", 13, 409), ("door", 11, 200), ("manager", 13, 200)],
+    )
+    def test_door_staff_get_the_ticket_list_only_near_the_date(
+        self,
+        organiser_client: TestClient,
+        fake_client: FakeSupabaseClient,
+        role: str,
+        hours_before: int,
+        status: int,
+    ) -> None:
+        _seed_event(fake_client)
+        fake_client.tables["event_instances"].rows[0].update(
+            starts_at=(datetime.now(UTC) + timedelta(hours=hours_before)).isoformat(),
+            ends_at=None,
+        )
+        self._add_member(fake_client, role=role)
+        response = organiser_client.get(_sync_url(), headers=_auth_headers(TOKEN_B))
+        assert response.status_code == status
+        context = organiser_client.get(
+            f"/events/{EVENT_A_ID}/scan-context", headers=_auth_headers(TOKEN_B)
+        )
+        assert context.status_code == 200
+
+    def test_revoked_member_is_refused(
+        self, organiser_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_event(fake_client)
+        self._add_member(fake_client, role="door", revoked_at="2026-01-01T00:00:00Z")
+        for url in (_sync_url(), f"/events/{EVENT_A_ID}/scan-context"):
+            response = organiser_client.get(url, headers=_auth_headers(TOKEN_B))
+            assert response.status_code == 403
+
+    def test_stranger_cannot_read_the_scan_context(
+        self, organiser_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_event(fake_client)
+        url = f"/events/{EVENT_A_ID}/scan-context"
+        assert organiser_client.get(url, headers=_auth_headers(TOKEN_B)).status_code == 403
+        assert organiser_client.get(url).status_code == 401
+
+    def test_malformed_ids_are_not_found(self, organiser_client: TestClient) -> None:
+        for url in (_sync_url(event_id="not-an-id"), "/events/not-an-id/scan-context"):
+            response = organiser_client.get(url, headers=_auth_headers(TOKEN_A))
+            assert response.status_code == 404

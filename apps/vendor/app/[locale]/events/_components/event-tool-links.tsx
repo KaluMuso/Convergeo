@@ -18,15 +18,20 @@ type EventToolLinksProps = {
 export function EventToolLinks({ locale, eventId, t }: EventToolLinksProps) {
   return (
     <nav className="mt-2 flex flex-wrap gap-2" data-testid="event-tool-links">
-      {TOOLS.map((tool) => (
-        <Link
-          key={tool.path}
-          href={`/${locale}/events/${eventId}/${tool.path}`}
-          className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md border border-border px-3 text-sm font-medium"
-        >
-          {t(`events.list.${tool.key}`)}
-        </Link>
-      ))}
+      {TOOLS.map((tool) => {
+        // A browser keeps the camera rule of the page it first loaded, and only the
+        // scanner page allows the camera, so that link must load a new page.
+        const Anchor = tool.path === "scan" ? "a" : Link;
+        return (
+          <Anchor
+            key={tool.path}
+            href={`/${locale}/events/${eventId}/${tool.path}`}
+            className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md border border-border px-3 text-sm font-medium"
+          >
+            {t(`events.list.${tool.key}`)}
+          </Anchor>
+        );
+      })}
     </nav>
   );
 }

@@ -1856,7 +1856,8 @@
         "success": "已同步 {count} 张门票",
         "error": "同步失败——请检查您的网络连接",
         "lastSynced": "上次同步 {time}",
-        "neverSynced": "尚未同步——请在开场前连接并同步"
+        "neverSynced": "尚未同步——请在开场前连接并同步",
+        "tooEarly": "离线验票的票单在开始前 12 小时开放。有网络时您现在即可扫描。"
       },
       "offline": {
         "title": "您已离线",
@@ -1939,7 +1940,11 @@
         "holder": "持票人：{name}",
         "tier": "门票：{name}",
         "idCheck": "此票需要核验身份",
-        "scanAnother": "扫描下一个"
+        "scanAnother": "扫描下一个",
+        "wrongSession": {
+          "title": "日期或活动不符",
+          "body": "门票 {ticketId} 不属于您正在检票的场次。请查看页面顶部的场次。"
+        }
       },
       "override": {
         "cta": "主办方覆盖放行",

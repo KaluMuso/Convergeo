@@ -2,20 +2,22 @@
 
 import { useSession } from "@vergeo/auth/use-session";
 import { ApiError } from "@vergeo/config";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Select, Spinner } from "../../../../listings/new/_lib/ui";
 // Reused, unmodified, from the order-pickup scanner feature.
 import { useOnline } from "../../../../scan/_lib/use-online";
-import { createEventsClient, type EventInstance } from "../../../_lib/events-client";
-import { manualVerifyErrorKind } from "../_lib/manual-verify-errors";
+import { isServerVerdict, verifyErrorKind } from "../_lib/manual-verify-errors";
 import {
   createIndexedDbBackend,
   OfflineScanStore,
+  parseScanCode,
   type OfflineValidationOutcome,
+  type ScanContextInstance,
 } from "../_lib/offline-store";
 import { createScanSyncClient } from "../_lib/scan-sync-client";
+import { useOwnPageLoad } from "../_lib/use-own-page-load";
 
 import { CameraScanner } from "./camera-scanner";
 import { ManualCheckIn } from "./manual-check-in";
@@ -36,13 +38,40 @@ type ScannerViewProps = {
 /** Camera QR scanning, or the manual ticket-id + PIN fallback. */
 export type ScanMode = "camera" | "manual";
 
-function pickDefaultInstance(instances: EventInstance[]): EventInstance | null {
+/** On a weak signal, stop waiting and fall back to the offline check. */
+const VERIFY_TIMEOUT_MS = 6_000;
+const RETRY_PENDING_MS = 30_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("verify timed out")), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+function formatSessionDate(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: "Africa/Lusaka",
+  }).format(new Date(iso));
+}
+
+function pickDefaultInstance(instances: ScanContextInstance[]): ScanContextInstance | null {
   if (instances.length === 0) {
     return null;
   }
   const now = Date.now();
   const upcoming = instances
-    .filter((instance) => new Date(instance.starts_at).getTime() >= now - 12 * 60 * 60 * 1000)
+    .filter((instance) => {
+      const start = new Date(instance.starts_at).getTime();
+      const end = instance.ends_at ? new Date(instance.ends_at).getTime() : start;
+      return Math.max(end, start + 12 * 60 * 60 * 1000) >= now;
+    })
     .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
   return upcoming[0] ?? instances[0] ?? null;
 }
@@ -57,6 +86,8 @@ function outcomeToResultKind(outcome: OfflineValidationOutcome): ScanResultKind 
       return "not_synced";
     case "invalid_sig":
       return "invalid_sig";
+    case "already_scanned":
+      return "conflict";
     default:
       return "invalid_format";
   }
@@ -64,15 +95,16 @@ function outcomeToResultKind(outcome: OfflineValidationOutcome): ScanResultKind 
 
 export function ScannerView({ eventId }: ScannerViewProps) {
   const t = useTranslations("vendor");
+  const locale = useLocale();
   const { session, loading: sessionLoading } = useSession();
   const online = useOnline();
+  useOwnPageLoad();
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
 
-  const eventsClient = useMemo(() => createEventsClient(getToken), [getToken]);
   const scanSyncClient = useMemo(() => createScanSyncClient(getToken), [getToken]);
   const store = useMemo(() => new OfflineScanStore(createIndexedDbBackend()), []);
 
-  const [instances, setInstances] = useState<EventInstance[]>([]);
+  const [instances, setInstances] = useState<ScanContextInstance[]>([]);
   // The organiser-scoped event UUID as the API knows it. `eventId` is only a
   // route parameter; every verify call must carry the canonical id the event
   // detail response returned, never the raw URL segment.
@@ -90,7 +122,9 @@ export function ScannerView({ eventId }: ScannerViewProps) {
   const [cameraDenied, setCameraDenied] = useState(false);
   const [scanMode, setScanMode] = useState<ScanMode>("camera");
   const [manualBusy, setManualBusy] = useState(false);
-  const [resultState, setResultState] = useState<ScanResultState>({ kind: "idle" });
+  const [resultState, setResultState] = useState<ScanResultState>({
+    kind: "idle",
+  });
   const [overrideBusy, setOverrideBusy] = useState(false);
   const [checkedInCount, setCheckedInCount] = useState(0);
   const [pendingCount, setPendingCount] = useState(0);
@@ -102,18 +136,29 @@ export function ScannerView({ eventId }: ScannerViewProps) {
   // read `false` and both POST /tickets/verify.
   const manualBusyRef = useRef(false);
 
+  // Each event date has its own synced list and count; queued scans keep the
+  // date they were made for, so switching here never sends them elsewhere.
   useEffect(() => {
+    if (!canonicalEventId || !instanceId) {
+      return;
+    }
     let cancelled = false;
-    void store.hydrate().then(() => {
-      if (cancelled) return;
-      setStoreReady(true);
-      setPendingCount(store.pendingCount);
-      setCheckedInCount(store.syncedCount);
-    });
+    setStoreReady(false);
+    void store
+      .hydrate()
+      .then(() => store.selectSession({ eventId: canonicalEventId, instanceId }))
+      .then(() => {
+        if (cancelled) return;
+        setStoreReady(true);
+        setPendingCount(store.pendingCount);
+        setCheckedInCount(store.syncedCount);
+        setSyncedTicketCount(store.lastSync?.tickets.length ?? null);
+        setLastSyncedAt(store.lastSyncedAt);
+      });
     return () => {
       cancelled = true;
     };
-  }, [store]);
+  }, [canonicalEventId, instanceId, store]);
 
   useEffect(() => {
     if (sessionLoading || !session) {
@@ -122,46 +167,52 @@ export function ScannerView({ eventId }: ScannerViewProps) {
     let cancelled = false;
     setLoadingEvent(true);
     setLoadError(null);
-    eventsClient
-      .getEvent(eventId)
-      .then(({ event }) => {
-        if (cancelled) return;
-        setCanonicalEventId(event.id);
-        setInstances(event.instances);
-        setInstanceId((current) => current ?? pickDefaultInstance(event.instances)?.id ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLoadError(t("scan.eventCheckIn.errors.loadEventFailed"));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadingEvent(false);
-        }
-      });
+    void (async () => {
+      let context;
+      try {
+        context = await withTimeout(scanSyncClient.getScanContext(eventId), VERIFY_TIMEOUT_MS);
+        void store.saveContext(eventId, context).catch(() => undefined);
+      } catch (error) {
+        // No signal at the gate: open with what was saved on the last visit. A
+        // refusal from the server is not "no signal" and is never bypassed.
+        context = isServerVerdict(error)
+          ? null
+          : await store.loadContext(eventId).catch(() => null);
+      }
+      if (cancelled) return;
+      if (context) {
+        const { event_id, instances: loaded } = context;
+        setCanonicalEventId(event_id);
+        setInstances(loaded);
+        setInstanceId((current) => current ?? pickDefaultInstance(loaded)?.id ?? null);
+      } else {
+        setLoadError(t("scan.eventCheckIn.errors.loadEventFailed"));
+      }
+      setLoadingEvent(false);
+    })();
     return () => {
       cancelled = true;
     };
-  }, [eventId, eventsClient, session, sessionLoading, t]);
+  }, [eventId, scanSyncClient, session, sessionLoading, store, t]);
 
   const runSync = useCallback(async () => {
-    if (!instanceId || !online) {
+    if (!canonicalEventId || !instanceId || !online) {
       return;
     }
     setSyncing(true);
     setSyncError(null);
     try {
-      const payload = await scanSyncClient.getScanSync(eventId, instanceId);
+      const payload = await scanSyncClient.getScanSync(canonicalEventId, instanceId);
       await store.syncFromServer(payload);
       setSyncedTicketCount(payload.tickets.length);
       setLastSyncedAt(new Date().toISOString());
-    } catch {
-      setSyncError(t("scan.eventCheckIn.sync.error"));
+    } catch (error) {
+      const tooEarly = error instanceof ApiError && error.code === "scan_sync_too_early";
+      setSyncError(t(`scan.eventCheckIn.sync.${tooEarly ? "tooEarly" : "error"}`));
     } finally {
       setSyncing(false);
     }
-  }, [eventId, instanceId, online, scanSyncClient, store, t]);
+  }, [canonicalEventId, instanceId, online, scanSyncClient, store, t]);
 
   // Only auto-sync once per instance selection -- subsequent syncs are
   // manual (button) to avoid burning mobile data mid check-in. `runSync`
@@ -173,12 +224,12 @@ export function ScannerView({ eventId }: ScannerViewProps) {
   }, [storeReady, instanceId]);
 
   const attemptReconcile = useCallback(async () => {
-    if (!online || !instanceId) {
+    if (!online || !storeReady || store.pendingCount === 0) {
       return;
     }
     try {
-      const summary = await store.reconcile((scans) =>
-        scanSyncClient.verifyBatch(eventId, instanceId, scans),
+      const summary = await store.reconcile((target, scans) =>
+        scanSyncClient.verifyBatch(target.eventId, target.instanceId, scans),
       );
       if (summary.synced > 0 || summary.conflict > 0 || summary.rejected > 0) {
         setCheckedInCount(store.syncedCount);
@@ -205,79 +256,126 @@ export function ScannerView({ eventId }: ScannerViewProps) {
       // Reconcile failures just leave items pending; they retry next time
       // the device is online (e.g. next successful scan or manual sync).
     }
-  }, [eventId, instanceId, online, scanSyncClient, store]);
+  }, [online, scanSyncClient, store, storeReady]);
 
-  // Fires once when connectivity is (re)gained -- `attemptReconcile` is
-  // intentionally omitted from the deps array since it is deliberately not
-  // meant to re-run on every render (only on online/storeReady transitions).
+  // Sends queued scans when the signal returns, and keeps trying while any are
+  // left: a phone can report "online" long before requests get through.
   useEffect(() => {
-    if (online && storeReady && store.pendingCount > 0) {
-      void attemptReconcile();
+    if (!online || !storeReady || pendingCount === 0) {
+      return;
     }
-  }, [online, storeReady]);
+    void attemptReconcile();
+    const timer = setInterval(() => void attemptReconcile(), RETRY_PENDING_MS);
+    return () => clearInterval(timer);
+  }, [attemptReconcile, online, pendingCount, storeReady]);
 
-  const handleCodeDetected = useCallback(
-    (raw: string) => {
-      if (busyRef.current || !storeReady) {
+  const addRecent = useCallback((item: RecentScanItem) => {
+    setRecent((current) => [item, ...current].slice(0, 12));
+  }, []);
+
+  /**
+   * While online the server decides, and nothing green shows before it answers:
+   * a ticket already used at another gate looks perfectly valid on this phone.
+   * Only when no answer arrives does the phone fall back to its synced list.
+   */
+  const verifyScan = useCallback(
+    async (raw: string) => {
+      const parsed = parseScanCode(raw);
+      if (!parsed) {
+        setResultState({ kind: "invalid_format", ticketId: null });
         return;
       }
-      busyRef.current = true;
-      void (async () => {
+      if (!canonicalEventId || !instanceId) {
+        return;
+      }
+      const { ticketId } = parsed;
+      const localContext: ScanTicketContext | undefined =
+        store.ticketContext(ticketId) ?? undefined;
+
+      if (online) {
         try {
-          const { parsed, validation } = store.validate(raw);
-          const context: ScanTicketContext | undefined = parsed
-            ? (store.ticketContext(parsed.ticketId) ?? undefined)
-            : undefined;
-          if (!parsed) {
-            setResultState({ kind: "invalid_format", ticketId: null });
-            return;
-          }
-          if (validation.outcome !== "valid") {
-            setResultState({
-              kind: outcomeToResultKind(validation.outcome),
-              ticketId: parsed.ticketId,
-              context,
-            });
-            return;
-          }
-
-          const enqueued = await store.enqueueScan(raw);
-          if (!enqueued.accepted) {
-            setResultState({
-              kind: outcomeToResultKind(enqueued.outcome),
-              ticketId: parsed.ticketId,
-              context,
-            });
-            return;
-          }
-
-          setPendingCount(store.pendingCount);
-          setRecent((current) =>
-            [
-              {
-                ticketId: parsed.ticketId,
-                scannedAt: enqueued.scan.scannedAt,
-                status: "pending" as RecentScanStatus,
-              },
-              ...current,
-            ].slice(0, 12),
+          const response = await withTimeout(
+            scanSyncClient.verifyCode({
+              ticket_id: ticketId,
+              event_id: canonicalEventId,
+              instance_id: instanceId,
+              code: raw.trim(),
+            }),
+            VERIFY_TIMEOUT_MS,
           );
-          setResultState({
-            kind: online ? "valid" : "queued",
-            ticketId: parsed.ticketId,
-            context,
+          await store.recordServerVerdict(ticketId, "synced").catch(() => undefined);
+          setCheckedInCount(store.syncedCount);
+          addRecent({
+            ticketId,
+            scannedAt: response.checked_in_at,
+            status: "checked_in",
           });
-
-          if (online) {
-            await attemptReconcile();
+          setResultState({
+            kind: "valid",
+            ticketId,
+            context: {
+              holderName: response.holder_name ?? null,
+              ticketTypeName: response.ticket_type_name || null,
+              eventTitle: response.event_title || null,
+              idCheckRequired: Boolean(response.id_check_required),
+            },
+          });
+          return;
+        } catch (error) {
+          if (isServerVerdict(error)) {
+            const kind = verifyErrorKind(error.code);
+            if (kind === "conflict") {
+              await store.recordServerVerdict(ticketId, "conflict").catch(() => undefined);
+            }
+            addRecent({
+              ticketId,
+              scannedAt: new Date().toISOString(),
+              status: kind === "conflict" ? "conflict" : "rejected",
+            });
+            setResultState({ kind, ticketId, context: localContext });
+            return;
           }
-        } finally {
-          busyRef.current = false;
         }
-      })();
+      }
+
+      const enqueued = await store.enqueueScan(raw, Date.now(), {
+        uncertain: online,
+      });
+      if (!enqueued.accepted) {
+        setResultState({
+          kind: outcomeToResultKind(enqueued.outcome),
+          ticketId,
+          context: localContext,
+        });
+        return;
+      }
+      setPendingCount(store.pendingCount);
+      addRecent({
+        ticketId,
+        scannedAt: enqueued.scan.scannedAt,
+        status: "pending",
+      });
+      setResultState({ kind: "queued", ticketId, context: localContext });
     },
-    [attemptReconcile, online, storeReady, store],
+    [addRecent, canonicalEventId, instanceId, online, scanSyncClient, store],
   );
+
+  // The camera restarts whenever its callback changes, so hand it one that
+  // never does and read the latest logic through a ref.
+  const verifyScanRef = useRef(verifyScan);
+  verifyScanRef.current = verifyScan;
+  const [verifying, setVerifying] = useState(false);
+  const handleCodeDetected = useCallback((raw: string) => {
+    if (busyRef.current) {
+      return;
+    }
+    busyRef.current = true;
+    setVerifying(true);
+    void verifyScanRef.current(raw).finally(() => {
+      busyRef.current = false;
+      setVerifying(false);
+    });
+  }, []);
 
   // Camera unavailable or refused: the organiser is not left with a dead
   // screen -- the manual PIN fallback opens automatically.
@@ -335,20 +433,16 @@ export function ScannerView({ eventId }: ScannerViewProps) {
               idCheckRequired: Boolean(response.id_check_required),
             },
           });
-          setCheckedInCount((count) => count + 1);
-          setRecent((current) =>
-            [
-              {
-                ticketId: response.ticket_id,
-                scannedAt: response.checked_in_at,
-                status: "checked_in" as RecentScanStatus,
-              },
-              ...current,
-            ].slice(0, 12),
-          );
+          await store.recordServerVerdict(response.ticket_id, "synced").catch(() => undefined);
+          setCheckedInCount(store.syncedCount);
+          addRecent({
+            ticketId: response.ticket_id,
+            scannedAt: response.checked_in_at,
+            status: "checked_in",
+          });
         } catch (error) {
           setResultState({
-            kind: manualVerifyErrorKind(error instanceof ApiError ? error.code : undefined),
+            kind: isServerVerdict(error) ? verifyErrorKind(error.code) : "manual_offline",
             ticketId,
           });
         } finally {
@@ -359,19 +453,24 @@ export function ScannerView({ eventId }: ScannerViewProps) {
         }
       })();
     },
-    [canonicalEventId, instanceId, manualBusy, online, scanSyncClient],
+    [addRecent, canonicalEventId, instanceId, manualBusy, online, scanSyncClient, store],
   );
 
   const handleOverride = useCallback(
     async (reason: string) => {
-      if (resultState.kind === "idle" || !resultState.ticketId || !instanceId) {
+      if (
+        resultState.kind === "idle" ||
+        !resultState.ticketId ||
+        !canonicalEventId ||
+        !instanceId
+      ) {
         return;
       }
       setOverrideBusy(true);
       try {
         await scanSyncClient.overrideCheckIn({
           ticket_id: resultState.ticketId,
-          event_id: eventId,
+          event_id: canonicalEventId,
           instance_id: instanceId,
           reason,
         });
@@ -380,19 +479,26 @@ export function ScannerView({ eventId }: ScannerViewProps) {
           ticketId: resultState.ticketId,
           context: resultState.context,
         });
-        setCheckedInCount((count) => count + 1);
+        await store.recordServerVerdict(resultState.ticketId, "synced").catch(() => undefined);
+        setCheckedInCount(store.syncedCount);
       } catch {
         setSyncError(t("scan.eventCheckIn.override.failed"));
       } finally {
         setOverrideBusy(false);
       }
     },
-    [eventId, instanceId, resultState, scanSyncClient, t],
+    [canonicalEventId, instanceId, resultState, scanSyncClient, store, t],
   );
 
   if (sessionLoading) {
     return (
-      <div style={{ display: "flex", justifyContent: "center", padding: "var(--sp-8)" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          padding: "var(--sp-8)",
+        }}
+      >
         <Spinner label={t("scan.eventCheckIn.title")} />
       </div>
     );
@@ -408,7 +514,13 @@ export function ScannerView({ eventId }: ScannerViewProps) {
 
   if (loadingEvent) {
     return (
-      <div style={{ display: "flex", justifyContent: "center", padding: "var(--sp-8)" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          padding: "var(--sp-8)",
+        }}
+      >
         <Spinner label={t("scan.eventCheckIn.title")} />
       </div>
     );
@@ -462,24 +574,37 @@ export function ScannerView({ eventId }: ScannerViewProps) {
         <h1 style={{ margin: "var(--sp-1) 0", fontFamily: "var(--font-display)" }}>
           {t("scan.eventCheckIn.title")}
         </h1>
-        <p style={{ margin: 0, color: "var(--text-2)", fontSize: "var(--fs-small)" }}>
+        <p
+          style={{
+            margin: 0,
+            color: "var(--text-2)",
+            fontSize: "var(--fs-small)",
+          }}
+        >
           {t("scan.eventCheckIn.intro")}
         </p>
       </header>
 
       {instances.length > 1 ? (
-        <label style={{ display: "flex", flexDirection: "column", gap: "var(--sp-1)" }}>
+        <label
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "var(--sp-1)",
+          }}
+        >
           <span style={{ fontSize: "var(--fs-small)", color: "var(--text-2)" }}>
             {t("scan.eventCheckIn.instanceLabel")}
           </span>
           <Select
             data-testid="event-scan-instance-select"
             value={instanceId ?? ""}
+            disabled={verifying || manualBusy}
             onChange={(event) => setInstanceId(event.target.value)}
           >
             {instances.map((instance) => (
               <option key={instance.id} value={instance.id}>
-                {new Date(instance.starts_at).toLocaleString()}
+                {formatSessionDate(instance.starts_at, locale)}
               </option>
             ))}
           </Select>
@@ -509,12 +634,21 @@ export function ScannerView({ eventId }: ScannerViewProps) {
           {syncing
             ? t("scan.eventCheckIn.sync.syncing")
             : syncedTicketCount !== null
-              ? t("scan.eventCheckIn.sync.success", { count: syncedTicketCount })
+              ? t("scan.eventCheckIn.sync.success", {
+                  count: syncedTicketCount,
+                })
               : t("scan.eventCheckIn.sync.button")}
         </button>
       ) : null}
       {syncError ? (
-        <p role="alert" style={{ margin: 0, color: "var(--danger)", fontSize: "var(--fs-small)" }}>
+        <p
+          role="alert"
+          style={{
+            margin: 0,
+            color: "var(--danger)",
+            fontSize: "var(--fs-small)",
+          }}
+        >
           {syncError}
         </p>
       ) : null}
@@ -537,6 +671,15 @@ export function ScannerView({ eventId }: ScannerViewProps) {
             onCodeDetected={handleCodeDetected}
             onCameraDenied={handleCameraDenied}
           />
+          {verifying ? (
+            <p
+              role="status"
+              data-testid="event-scan-verifying"
+              style={{ margin: 0, textAlign: "center", fontWeight: 600 }}
+            >
+              {t("scan.eventCheckIn.manual.submitting")}
+            </p>
+          ) : null}
           <button
             type="button"
             data-testid="event-scan-switch-manual"
