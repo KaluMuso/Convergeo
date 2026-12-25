@@ -269,3 +269,59 @@ describe("deliveryPromise on public holidays (mirrors the API)", () => {
     expect(deliveryPromise(lusaka("2026-12-24T07:00:00"), "home").day).toBe("today");
   });
 });
+
+describe("shop closed days in the checkout promise and made-to-order dates", () => {
+  const lusaka = (iso: string) => new Date(`${iso}Z`);
+  const monToFri = ["mon", "tue", "wed", "thu", "fri"];
+  const noWednesday = ["mon", "tue", "thu", "fri", "sat"];
+
+  it("a shop closed on Wednesday is not promised delivery on Wednesday", () => {
+    // Wed 11 Nov 2026, 09:00 Lusaka: without hours the promise is today.
+    expect(deliveryPromise(lusaka("2026-11-11T07:00:00"), "home").day).toBe("today");
+    const promise = deliveryPromise(lusaka("2026-11-11T07:00:00"), "home", false, noWednesday);
+    expect(promise.date).toBe("2026-11-12");
+    expect(promise.day).toBe("tomorrow");
+    expect([promise.windowStart, promise.windowEnd]).toEqual(["12:00", "14:30"]);
+  });
+
+  it("skips a closed Saturday and Sunday and lands on Monday", () => {
+    // Fri 13 Nov 2026, 15:00 Lusaka: normally the Saturday window for a home.
+    expect(deliveryPromise(lusaka("2026-11-13T13:00:00"), "home").date).toBe("2026-11-14");
+    const promise = deliveryPromise(lusaka("2026-11-13T13:00:00"), "home", false, monToFri);
+    expect(promise.date).toBe("2026-11-16");
+    expect(promise.day).toBe("later");
+    expect([promise.windowStart, promise.windowEnd]).toEqual(["12:00", "14:30"]);
+  });
+
+  it("skips a closed next day", () => {
+    // Wed 11 Nov 2026, 15:00 Lusaka, shop shut on Thursday: Friday is the first open day.
+    const noThursday = ["mon", "tue", "wed", "fri", "sat"];
+    const promise = deliveryPromise(lusaka("2026-11-11T13:00:00"), "home", false, noThursday);
+    expect(promise.date).toBe("2026-11-13");
+  });
+
+  it("falls back to the normal promise when the hours leave no day to deliver", () => {
+    const plain = deliveryPromise(lusaka("2026-11-11T07:00:00"), "home");
+    expect(deliveryPromise(lusaka("2026-11-11T07:00:00"), "home", false, ["sun"])).toEqual(plain);
+  });
+
+  it("a made-to-order pickup is never ready on a day the shop is closed", () => {
+    // Mon 2 Nov 2026, 09:00, 5 day lead: Saturday 7 Nov, but the shop is open Monday to Friday.
+    const now = lusaka("2026-11-02T07:00:00");
+    const input = {
+      ...base,
+      deliveryAvailable: false,
+      fulfilmentMode: "made_to_order",
+      leadTimeDays: 5,
+    };
+    expect(estimateDelivery(input, now)).toEqual({ kind: "pickup", when: "days", min: 5, max: 7 });
+    expect(estimateDelivery({ ...input, openDays: monToFri }, now)).toEqual({
+      kind: "pickup",
+      when: "days",
+      min: 7,
+      max: 8,
+    });
+    const ready = estimateReadyDate({ kind: "pickup", leadTimeDays: 5, openDays: monToFri }, now);
+    expect(ready.toISOString().slice(0, 10)).toBe("2026-11-09");
+  });
+});

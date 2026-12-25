@@ -96,6 +96,8 @@ export type VendorGroupSession = {
   delivery_offered?: boolean;
   pickup_offered?: boolean;
   pickup_location: PickupLocation | null;
+  /** Weekdays ("mon".."sun") the shop is open; missing or null when its hours are unknown. */
+  open_days?: string[] | null;
 };
 
 /** Unified checkout: an event-ticket line (own order, prepaid only). */

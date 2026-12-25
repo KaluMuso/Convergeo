@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from datetime import date, datetime, time
+from types import SimpleNamespace
 
 import pytest
+from app.routers.checkout import PickupLocationOut, _delivering_open_days, _open_days_of
 from app.services.logistics import area_pricing as ap
 from app.services.logistics.zambia_holidays import is_public_holiday, public_holidays
 
@@ -104,3 +106,94 @@ def test_vendor_open_days_come_from_published_hours() -> None:
     assert _vendor_open_days({"hours": {}}) is None  # unknown, not closed
     assert _vendor_open_days({"hours": None}) is None
     assert _vendor_open_days(None) is None
+
+
+MON_TO_FRI = ["mon", "tue", "wed", "thu", "fri"]
+
+
+def test_a_shop_closed_on_wednesday_is_not_promised_delivery_that_day() -> None:
+    wed = lusaka(2026, 11, 11, 9, 0)
+    assert ap.delivery_promise(wed, "home").day == "today"
+    promise = ap.delivery_promise(wed, "home", open_days=["mon", "tue", "thu", "fri", "sat"])
+    assert promise.delivery_date == date(2026, 11, 12)
+    assert promise.day == "tomorrow"
+    assert (promise.window_start, promise.window_end) == (time(12, 0), time(14, 30))
+
+
+def test_a_closed_saturday_and_sunday_roll_the_promise_to_monday() -> None:
+    fri_afternoon = lusaka(2026, 11, 13, 15, 0)
+    assert ap.delivery_promise(fri_afternoon, "home").delivery_date == date(2026, 11, 14)
+    promise = ap.delivery_promise(fri_afternoon, "home", open_days=MON_TO_FRI)
+    assert promise.delivery_date == date(2026, 11, 16)
+    assert promise.day == "later"
+
+
+def test_a_closed_next_day_is_skipped() -> None:
+    wed_afternoon = lusaka(2026, 11, 11, 15, 0)
+    promise = ap.delivery_promise(wed_afternoon, "home", open_days=["mon", "tue", "wed", "fri"])
+    assert promise.delivery_date == date(2026, 11, 13)
+
+
+def test_hours_with_no_usable_day_fall_back_to_the_normal_promise() -> None:
+    wed = lusaka(2026, 11, 11, 9, 0)
+    assert ap.delivery_promise(wed, "home", open_days=["sun"]) == ap.delivery_promise(wed, "home")
+
+
+def test_common_open_days_is_what_every_shop_shares() -> None:
+    assert ap.common_open_days([MON_TO_FRI, ["wed", "thu", "fri", "sat"]]) == ["wed", "thu", "fri"]
+    assert ap.common_open_days([None, ["mon", "tue"]]) == ["mon", "tue"]  # unknown hours: no limit
+    assert ap.common_open_days([]) is None
+    assert ap.common_open_days([None]) is None
+    assert ap.common_open_days([["mon"], ["tue"]]) is None  # nothing shared: no limit
+
+
+def _location(hours: dict[str, str]) -> PickupLocationOut:
+    return PickupLocationOut(landmark="Cairo Road", lat=-15.4, lng=28.3, hours=hours)
+
+
+def test_open_days_come_from_the_shops_published_hours() -> None:
+    weekdays = {day: "09:00-17:00" for day in MON_TO_FRI}
+    assert _open_days_of(_location(weekdays)) == MON_TO_FRI
+    assert _open_days_of(_location({})) is None  # unknown hours: no limit
+    assert _open_days_of(None) is None
+
+
+class _FakeClient:
+    def __init__(self, rows: list[dict[str, object]]) -> None:
+        self.rows = rows
+
+    def table(self, _name: str) -> _FakeClient:
+        return self
+
+    def select(self, *_args: object) -> _FakeClient:
+        return self
+
+    def in_(self, *_args: object) -> _FakeClient:
+        return self
+
+    def execute(self) -> SimpleNamespace:
+        return SimpleNamespace(data=self.rows)
+
+
+def test_delivering_shops_share_only_the_days_they_are_all_open() -> None:
+    def row(vendor: str, days: list[str]) -> dict[str, object]:
+        return {
+            "vendor_id": vendor,
+            "lat": -15.4,
+            "lng": 28.3,
+            "landmark": "Cairo Road",
+            "hours": {day: "09:00-17:00" for day in days},
+        }
+
+    service = SimpleNamespace(
+        client=_FakeClient([row("v1", MON_TO_FRI), row("v2", ["wed", "thu", "fri", "sat"])])
+    )
+    assert _delivering_open_days(service, ["v1", "v2"]) == ["wed", "thu", "fri"]
+
+
+def test_a_shop_hours_lookup_failure_never_blocks_the_promise() -> None:
+    class Broken:
+        def table(self, _name: str) -> Broken:
+            raise RuntimeError("db down")
+
+    assert _delivering_open_days(SimpleNamespace(client=Broken()), ["v1"]) is None

@@ -226,6 +226,7 @@ export function StepReview({
     const date = estimateReadyDate({
       kind,
       leadTimeDays: item.lead_time_days as number,
+      openDays: session.vendor_groups.find((entry) => entry.vendor_id === vendorId)?.open_days,
     });
     return template.replace("{date}", formatEstimateDate(date, locale));
   };

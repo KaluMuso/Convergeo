@@ -30,7 +30,7 @@ import itertools
 import logging
 import math
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -38,6 +38,7 @@ from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 from app.services.logistics.zambia_holidays import is_public_holiday
+from app.services.vendors.hours import DAY_KEYS
 
 logger = logging.getLogger(__name__)
 
@@ -372,24 +373,51 @@ def _plus_minutes(value: time, minutes: int) -> time:
     return time(total // 60, total % 60)
 
 
-def _next_working_window(day: date, address_type: AddressType) -> tuple[date, time, time]:
+def _shop_open(day: date, open_days: Collection[str] | None) -> bool:
+    """Is the shop open on this day? Missing or empty hours mean no limit."""
+    return not open_days or DAY_KEYS[day.weekday()] in open_days
+
+
+def common_open_days(day_lists: Iterable[Collection[str] | None]) -> list[str] | None:
+    """Weekdays every shop with published hours is open (Monday to Sunday order).
+
+    A shop with unknown hours sets no limit. None when no shop publishes hours or when
+    the shops share no day, so the promise falls back to the normal working days.
+    """
+    known = [set(days) for days in day_lists if days]
+    if not known:
+        return None
+    shared = set.intersection(*known)
+    return [day for day in DAY_KEYS if day in shared] or None
+
+
+def _next_working_window(
+    day: date, address_type: AddressType, open_days: Collection[str] | None = None
+) -> tuple[date, time, time]:
     candidate = day + timedelta(days=1)
-    while True:
+    for _ in range(21):
         weekday = candidate.weekday()
         if (
             is_public_holiday(candidate)
             or weekday == 6
             or (weekday == 5 and address_type == "work")
+            or not _shop_open(candidate, open_days)
         ):
             candidate += timedelta(days=1)
             continue
         if weekday == 5:
             return candidate, *SATURDAY_WINDOW
         return candidate, *ROUND1_WINDOW
+    # The shop's hours leave no day to deliver: promise the normal working day instead.
+    return _next_working_window(day, address_type)
 
 
 def delivery_promise(
-    now: datetime, address_type: AddressType = "home", *, rain: bool = False
+    now: datetime,
+    address_type: AddressType = "home",
+    *,
+    rain: bool = False,
+    open_days: Collection[str] | None = None,
 ) -> DeliveryPromise:
     """The promised delivery day and window on the Lusaka clock.
 
@@ -398,15 +426,20 @@ def delivery_promise(
     Saturday: one round, order by 10:00 -> 11:00-14:00 (homes only). Sunday:
     collection only. Work addresses are never scheduled after 16:45, nor on a
     weekend. Rain widens the window by 30 minutes (still capped at 16:45 for work).
+    ``open_days`` ("mon".."sun", the shop's published opening days) removes the days
+    the shop is closed; missing or empty hours set no limit.
     """
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
+    if open_days and not any(day in open_days for day in DAY_KEYS[:6]):
+        open_days = None  # Sunday only: nobody delivers then, so the hours cannot be honoured
     local = now.astimezone(LUSAKA_TZ)
     today, clock, weekday = local.date(), local.time(), local.weekday()
+    shop_open_today = _shop_open(today, open_days)
 
     window: tuple[date, time, time]
-    if is_public_holiday(today):
-        window = _next_working_window(today, address_type)
+    if is_public_holiday(today) or not shop_open_today:
+        window = _next_working_window(today, address_type, open_days)
     elif weekday < 5 and clock < ROUND1_CUTOFF:
         window = (today, *ROUND1_WINDOW)
     elif weekday < 5 and clock < ROUND2_CUTOFF:
@@ -415,7 +448,7 @@ def delivery_promise(
     elif weekday == 5 and clock < SATURDAY_CUTOFF and address_type == "home":
         window = (today, *SATURDAY_WINDOW)
     else:
-        window = _next_working_window(today, address_type)
+        window = _next_working_window(today, address_type, open_days)
 
     delivery_date, start, end = window
     if rain:

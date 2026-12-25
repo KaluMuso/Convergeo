@@ -47,6 +47,7 @@ from app.services.logistics.area_pricing import (
     AreaQuote,
     DeliveryPromise,
     PricingSwitches,
+    common_open_days,
     delivery_promise,
     load_areas,
     load_switches,
@@ -77,6 +78,7 @@ from app.services.stock.claim import (
     sql_uuid,
 )
 from app.services.stock.release import release_reservation
+from app.services.vendors.hours import weekly_schedule
 from app.services.wholesale.access import wholesale_pricing_eligible
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request
@@ -203,6 +205,8 @@ class VendorGroupOut(BaseModel):
     delivery_offered: bool = True
     pickup_offered: bool = True
     pickup_location: PickupLocationOut | None = None
+    #: Weekdays ("mon".."sun") the shop is open, from its published hours; None when unknown.
+    open_days: list[str] | None = None
     gifts: list[OfferGiftOut] = Field(default_factory=list)
     savings_ngwee: int = 0
 
@@ -700,14 +704,20 @@ def area_quote_for_checkout(
     zone_fees: dict[str, int],
     address_type: Literal["home", "work"],
     now: datetime,
+    open_days: list[str] | None = None,
 ) -> tuple[AreaQuote | None, bool, DeliveryPromise]:
-    """(quote or None, live?, promise). A failure here never blocks a checkout."""
+    """(quote or None, live?, promise). A failure here never blocks a checkout.
+
+    ``open_days`` (the days every delivering shop is open) only moves the promised day
+    shown to the buyer. The fee is quoted from the shop-blind promise, so shop hours never
+    change what is charged.
+    """
     try:
         switches = load_switches(service.client)
     except Exception:  # noqa: BLE001 - defaults: shadow on, live off, no rain
         logger.warning("checkout.area_switches_failed", extra={"event": "area_switches_failed"})
         switches = PricingSwitches()
-    promise = delivery_promise(now, address_type, rain=switches.rain)
+    promise = delivery_promise(now, address_type, rain=switches.rain, open_days=open_days)
     if not (switches.shadow or switches.live) or not delivered_vendor_ids:
         return None, False, promise
     try:
@@ -839,6 +849,24 @@ def _enforce_listing_fulfilment_options(
                         ],
                     },
                 )
+
+
+def _open_days_of(location: PickupLocationOut | None) -> list[str] | None:
+    """Open weekdays from a shop's published hours; None when no usable hours exist."""
+    if location is None:
+        return None
+    days = [day for day, _opens, _closes in weekly_schedule(location.hours)]
+    return days or None
+
+
+def _delivering_open_days(service: ServiceRoleClient, vendor_ids: list[str]) -> list[str] | None:
+    """Days every delivering shop is open. A lookup failure never blocks a checkout."""
+    try:
+        locations = _fetch_vendor_locations(service, vendor_ids)
+    except Exception:  # noqa: BLE001 - the promise just ignores shop hours
+        logger.warning("checkout.shop_hours_failed", extra={"event": "shop_hours_failed"})
+        return None
+    return common_open_days(_open_days_of(locations.get(vendor_id)) for vendor_id in vendor_ids)
 
 
 def _fetch_vendor_locations(
@@ -1489,6 +1517,7 @@ async def create_checkout_session(
                 delivery_offered=offered_by_vendor[group.vendor_id][0],
                 pickup_offered=offered_by_vendor[group.vendor_id][1],
                 pickup_location=pickup_locations.get(group.vendor_id),
+                open_days=_open_days_of(pickup_locations.get(group.vendor_id)),
                 gifts=_gift_outs(offer_pricing, group.vendor_id),
                 savings_ngwee=sum(
                     (item.list_line_total_ngwee or item.line_total_ngwee) - item.line_total_ngwee
@@ -1852,6 +1881,7 @@ async def validate_fulfilment_step(
             zone_fees=zone_fees,
             address_type=body.address.address_type,
             now=quoted_at,
+            open_days=_delivering_open_days(service, delivered),
         )
         promise_out = DeliveryPromiseOut.of(promise)
         if quote is not None:

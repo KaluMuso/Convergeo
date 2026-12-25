@@ -61,6 +61,10 @@ export function lusakaHour(now: Date): number {
 
 const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
+function isOpenDay(weekday: number, openDays?: readonly string[] | null): boolean {
+  return !openDays || openDays.length === 0 || openDays.includes(DAY_KEYS[weekday] ?? "");
+}
+
 /** Can the shop dispatch on this Lusaka calendar day? Never on a Sunday or a public holiday. */
 export function isDispatchDay(
   isoDate: string,
@@ -68,8 +72,7 @@ export function isDispatchDay(
   openDays?: readonly string[] | null,
 ): boolean {
   if (weekday === 0 || isPublicHoliday(isoDate)) return false;
-  if (openDays && openDays.length > 0) return openDays.includes(DAY_KEYS[weekday] ?? "");
-  return true;
+  return isOpenDay(weekday, openDays);
 }
 
 /** Days from today to the first dispatch day: today before the cut-off, else the next one. */
@@ -83,13 +86,17 @@ export function daysToFirstDispatch(now: Date, openDays?: readonly string[] | nu
   return null; // the shop publishes no day it can dispatch: promise nothing
 }
 
-/** Push `offset` days out to the next day that is not a Sunday or a public holiday. */
-export function workingDayOffset(now: Date, offset: number): number {
+/** Push `offset` days out to the next day the shop works: no Sunday, holiday or closed day. */
+export function workingDayOffset(
+  now: Date,
+  offset: number,
+  openDays?: readonly string[] | null,
+): number {
   const { date: today, weekday } = lusakaParts(now);
   let result = offset;
   for (let guard = 0; guard < 14; guard += 1) {
     const day = addDays(today, result);
-    if (isDispatchDay(day, (weekday + result) % 7)) return result;
+    if (isDispatchDay(day, (weekday + result) % 7, openDays)) return result;
     result += 1;
   }
   return result;
@@ -108,13 +115,18 @@ export function estimateDelivery(
   if (firstDispatch === null) return null;
   const dispatchOffset = firstDispatch + lead;
   const kind = input.deliveryAvailable ? "delivery" : "pickup";
-  const first = workingDayOffset(now, dispatchOffset);
+  const first = workingDayOffset(now, dispatchOffset, input.openDays);
   if (madeToOrder) {
-    return { kind, when: "days", min: first, max: workingDayOffset(now, first + 1) };
+    return {
+      kind,
+      when: "days",
+      min: first,
+      max: workingDayOffset(now, first + 1, input.openDays),
+    };
   }
   if (first === 0) return { kind, when: "today" };
   if (first === 1) return { kind, when: "tomorrow" };
-  return { kind, when: "days", min: first, max: workingDayOffset(now, first + 1) };
+  return { kind, when: "days", min: first, max: workingDayOffset(now, first + 1, input.openDays) };
 }
 
 export function formatDeliveryEstimate(
@@ -154,6 +166,7 @@ export function estimateReadyDate(input: ReadyDateInput, now: Date = new Date())
   const offsetDays = workingDayOffset(
     now,
     firstDispatch + lead + (input.kind === "delivery" ? 1 : 0),
+    input.openDays,
   );
   return new Date(now.getTime() + offsetDays * MS_PER_DAY);
 }
@@ -224,21 +237,28 @@ const WORK_LATEST = 16 * 60 + 45;
  * before-submit preview. Weekdays: by 11:00 -> 12:00–14:30; by 14:00 ->
  * 15:00–16:45 (work) / 17:00–19:30 (home); later -> next working day.
  * Saturday: homes only, order by 10:00 -> 11:00–14:00. Sunday and public holidays: none.
+ * `openDays` (the shop's published opening weekdays) also removes the days the shop is closed.
  */
 export function deliveryPromise(
   now: Date,
   addressType: AddressType = "home",
   rain = false,
+  openDays?: readonly string[] | null,
 ): DeliveryPromise {
   const { date: today, weekday, minutes } = lusakaParts(now);
+  // Hours that leave no day to deliver on (Sunday only) cannot be honoured: ignore them.
+  const shopDays = openDays?.some((day) => day !== "sun" && DAY_KEYS.includes(day as never))
+    ? openDays
+    : null;
+  const closed = (iso: string, dow: number) => isPublicHoliday(iso) || !isOpenDay(dow, shopDays);
   let date = today;
   let window: [number, number];
-  const holiday = isPublicHoliday(today);
-  if (!holiday && weekday >= 1 && weekday <= 5 && minutes < 11 * 60) {
+  const off = closed(today, weekday);
+  if (!off && weekday >= 1 && weekday <= 5 && minutes < 11 * 60) {
     window = ROUND1;
-  } else if (!holiday && weekday >= 1 && weekday <= 5 && minutes < LUSAKA_CUTOFF_HOUR * 60) {
+  } else if (!off && weekday >= 1 && weekday <= 5 && minutes < LUSAKA_CUTOFF_HOUR * 60) {
     window = addressType === "work" ? WORK_ROUND2 : HOME_ROUND2;
-  } else if (!holiday && weekday === 6 && minutes < 10 * 60 && addressType === "home") {
+  } else if (!off && weekday === 6 && minutes < 10 * 60 && addressType === "home") {
     window = SATURDAY;
   } else {
     let offset = 1;
@@ -246,7 +266,7 @@ export function deliveryPromise(
     while (
       day === 0 ||
       (day === 6 && addressType === "work") ||
-      isPublicHoliday(addDays(today, offset))
+      closed(addDays(today, offset), day)
     ) {
       offset += 1;
       day = (day + 1) % 7;

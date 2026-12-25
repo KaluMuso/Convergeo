@@ -19,6 +19,7 @@ import {
   lusakaHour,
 } from "../../../../../lib/delivery-estimate";
 import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
+import { commonOpenDays } from "../../../../../lib/shop-open-days";
 import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
 import { AreaPicker, type DeliveryArea } from "./area-picker";
@@ -283,7 +284,14 @@ export function StepFulfilment({
   // Lusaka clock, read once per render; the copy is advisory (vendor confirms dispatch).
   // First dispatch day skips Sundays and public holidays, so a day-before-a-holiday order
   // is never told "tomorrow" when tomorrow nobody dispatches.
-  const dispatchDelay = daysToFirstDispatch(new Date());
+  const openDays = commonOpenDays(
+    choices
+      .filter((choice) => choice.fulfilment === "delivery")
+      .map(
+        (choice) => session.vendor_groups.find((g) => g.vendor_id === choice.vendor_id)?.open_days,
+      ),
+  );
+  const dispatchDelay = daysToFirstDispatch(new Date(), openDays);
   const cutoffCopy: "before" | "after" | "closed" =
     dispatchDelay === 0
       ? "before"
@@ -297,7 +305,7 @@ export function StepFulfilment({
     errorMessage === labels.outsideZone ||
     (totals?.groups ?? []).some((group) => group.fulfilment === "delivery" && !group.delivery_zone);
   const showDispatchCutoff = Boolean(guide) && deliverySelected && !outsideZone;
-  const promise = serverPromise ?? deliveryPromise(new Date(), addressType);
+  const promise = serverPromise ?? deliveryPromise(new Date(), addressType, false, openDays);
   const promiseLine = deliverySelected
     ? promiseCopy(promise, guide, (iso) =>
         new Intl.DateTimeFormat(`${locale}-ZM`, {

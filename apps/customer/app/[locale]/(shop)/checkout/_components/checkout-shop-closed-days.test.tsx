@@ -1,0 +1,176 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+
+import { cleanup, render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import checkoutMessages from "../../../../../../../packages/i18n/messages/en/checkout.json";
+
+import { StepFulfilment } from "./step-fulfilment-step";
+import { StepReview } from "./step-review";
+
+import type { CheckoutSession, FulfilmentStepLabels } from "./step-fulfilment";
+import type { PaymentOptions } from "./step-payment";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}));
+
+const catalogue = checkoutMessages.checkout.fulfilment;
+const guide = {
+  ...catalogue.guide,
+  promiseTodayTemplate: catalogue.guide.promiseToday,
+  promiseTomorrowTemplate: catalogue.guide.promiseTomorrow,
+  promiseLaterTemplate: catalogue.guide.promiseLater,
+};
+const labels = {
+  ...catalogue,
+  guide,
+  area: undefined,
+  loading: checkoutMessages.checkout.loading,
+  error: checkoutMessages.checkout.error,
+  zoneFee: (amount: string) => catalogue.zoneFee.replace("{amount}", amount),
+  zoneLabel: (zone: string) => catalogue.zoneLabel.replace("{zone}", zone),
+  pickupAt: (landmark: string) => catalogue.pickupAt.replace("{landmark}", landmark),
+  pickupHours: (hours: string) => catalogue.pickupHours.replace("{hours}", hours),
+  pilotOrderLimitTemplate: checkoutMessages.checkout.payment.pilotOrderLimit,
+} as unknown as FulfilmentStepLabels;
+
+const countdownLabels = {
+  ...checkoutMessages.checkout.countdown,
+  ariaLive: (time: string) => checkoutMessages.checkout.countdown.ariaLive.replace("{time}", time),
+};
+
+function buildSession(
+  openDays: string[] | null | undefined,
+  item: Record<string, unknown> = {},
+): CheckoutSession {
+  return {
+    session_id: "sess-1",
+    expires_at: "2030-01-01T00:00:00Z",
+    reservation_ttl_min: 15,
+    subtotal_ngwee: 98_000,
+    contact_skipped: false,
+    vendor_groups: [
+      {
+        vendor_id: "v1",
+        vendor_name: "Shop",
+        items: [
+          {
+            id: "line-1",
+            listing_id: "listing-1",
+            vendor_id: "v1",
+            qty: 1,
+            unit_price_ngwee: 98_000,
+            line_total_ngwee: 98_000,
+            title_override: "Item",
+            ...item,
+          },
+        ],
+        subtotal_ngwee: 98_000,
+        delivery_eligible: true,
+        pickup_location: null,
+        open_days: openDays,
+      },
+    ],
+  } as CheckoutSession;
+}
+
+function renderFulfilment(session: CheckoutSession) {
+  return render(
+    <StepFulfilment
+      locale="en"
+      session={session}
+      accessToken="token"
+      labels={labels}
+      countdownLabels={countdownLabels}
+      reservationExpiredMessage={checkoutMessages.checkout.reservationExpired}
+      cartPath="/en/cart"
+      pilotMaxOrderNgwee={null}
+    />,
+  );
+}
+
+// Wednesday 11 Nov 2026, 09:00 in Lusaka.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-11T07:00:00Z"));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("checkout respects the days a shop is closed", () => {
+  it("promises delivery today when the shop is open (or its hours are unknown)", () => {
+    renderFulfilment(buildSession(["mon", "tue", "wed", "thu", "fri", "sat"]));
+    expect(screen.getByTestId("checkout-dispatch-cutoff")).toHaveTextContent(guide.cutoffBefore);
+    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery today");
+    cleanup();
+    renderFulfilment(buildSession(null));
+    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery today");
+  });
+
+  it("does not say it leaves the shop today when the shop is closed on Wednesdays", () => {
+    renderFulfilment(buildSession(["mon", "tue", "thu", "fri", "sat"]));
+    expect(screen.getByTestId("checkout-dispatch-cutoff")).toHaveTextContent(guide.cutoffClosed);
+    expect(screen.getByTestId("checkout-dispatch-cutoff")).not.toHaveTextContent(
+      guide.cutoffBefore,
+    );
+    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery tomorrow");
+  });
+
+  it("review never shows a made-to-order ready date on a day the shop is closed", () => {
+    const session = buildSession(["mon", "tue", "wed", "thu"], {
+      fulfilment_mode: "made_to_order",
+      lead_time_days: 2,
+    });
+    const totals: PaymentOptions = {
+      session_id: "sess-1",
+      subtotal_ngwee: 98_000,
+      delivery_fee_ngwee: 0,
+      total_ngwee: 98_000,
+      cod_cap_ngwee: 50_000,
+      cod_eligible: false,
+    };
+    const reviewLabels = {
+      ...checkoutMessages.checkout.review,
+      qtyTemplate: checkoutMessages.checkout.review.qty,
+      estimatedReady: "Ready {date}",
+      estimatedDelivery: "Arrives {date}",
+      saleUnits: checkoutMessages.cart.saleUnits,
+      madeToOrderLeadTime: checkoutMessages.cart.madeToOrderLeadTime,
+    } as unknown as React.ComponentProps<typeof StepReview>["labels"];
+    render(
+      <NextIntlClientProvider
+        locale="en"
+        messages={{
+          checkout: { cart: checkoutMessages.cart, ...checkoutMessages.checkout },
+        }}
+      >
+        <StepReview
+          locale="en"
+          session={session}
+          totals={totals}
+          payment={{ method: "momo", rail: "mtn", payer_number: "+260971000001" }}
+          labels={reviewLabels}
+          fulfilment={{
+            groups: [
+              {
+                vendor_id: "v1",
+                fulfilment: "pickup",
+              } as never,
+            ],
+            landmark: null,
+          }}
+          pilotMaxOrderNgwee={null}
+          onPlaceOrder={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+    // Wed + 2 days is Friday 13 Nov, but the shop is shut Friday to Sunday: Monday 16 Nov.
+    expect(screen.getByText(/Ready Mon/)).toBeInTheDocument();
+  });
+});
