@@ -108,6 +108,7 @@ def test_cash_is_not_listed_while_the_switch_is_off(
     assert "cod" not in body["available_methods"]
     # Not a phone problem, so the buyer is not asked to confirm one.
     assert body["cod_requires_verified_phone"] is False
+    assert body["cod_unavailable_reason"] == "switched_off"
     assert flags.asked == ["cash_on_delivery"]
 
 
@@ -129,7 +130,47 @@ def test_with_the_switch_on_cash_is_listed_and_accepted(monkeypatch: pytest.Monk
     body = _options(str(uuid.uuid4()))
     assert body["cod_eligible"] is True
     assert "cod" in body["available_methods"]
+    assert body["cod_unavailable_reason"] is None
     assert _choose(str(uuid.uuid4()), "cod").status_code == 200
+
+
+def _blocked_by(code: str) -> Any:
+    def check(*_a: Any, **_k: Any) -> None:
+        raise AppError(code=code, message="", http_status=422)
+
+    return check
+
+
+@pytest.mark.parametrize(
+    ("reason", "patches"),
+    [
+        ("tickets", {"_session_has_tickets": lambda *_a: True}),
+        ("not_for_this_order", {"_is_gift_checkout": lambda *_a: True}),
+        ("over_limit", {"_load_cod_cap_ngwee": lambda *_a: 9_999}),
+        ("phone_not_confirmed", {"cod_phone_ok": lambda *_a, **_k: False}),
+        (
+            "open_cash_order",
+            {"enforce_one_open_cod_order": _blocked_by("checkout.cod_open_order_limit")},
+        ),
+        # A check that can't be read hides cash; paying online is not affected.
+        (
+            "not_for_this_order",
+            {"enforce_one_open_cod_order": _blocked_by("checkout.cod_check_unavailable")},
+        ),
+    ],
+)
+def test_the_reason_cash_is_not_offered(
+    reason: str, patches: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _switch(monkeypatch, True)
+    for name, value in patches.items():
+        monkeypatch.setattr(checkout_payment, name, value)
+    monkeypatch.setattr(checkout_payment, "payments_enabled", lambda: True)
+    body = _options(str(uuid.uuid4()))
+    assert body["cod_unavailable_reason"] == reason
+    assert body["cod_eligible"] is False
+    assert body["available_methods"] == ["momo", "card"]
+    assert body["cod_requires_verified_phone"] is (reason == "phone_not_confirmed")
 
 
 @pytest.mark.parametrize("state", OFF_STATES)
