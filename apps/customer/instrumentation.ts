@@ -30,7 +30,8 @@ export async function register(): Promise<void> {
       },
     },
     beforeSend: (event) => scrubOrDrop(bareEvent(event)),
-    beforeSendTransaction: (event) => scrubOrDrop(bareEvent(event)),
+    // Traces are off (sample rate 0); drop any the SDK still starts.
+    beforeSendTransaction: () => null,
     beforeBreadcrumb: (crumb) => scrubOrDrop(bareBreadcrumb(crumb)),
   });
 }
