@@ -110,7 +110,7 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
     const fair = (raw.about as Record<string, unknown>).values as Record<string, unknown>;
     const fairBody = (fair.fair as Record<string, unknown>).body as string;
     expect(fairBody).toContain("K300");
-    expect(fairBody).toContain("24");
+    expect(fairBody).toContain("下一个工作日");
   });
 
   it("fr carries the K300 threshold and K8.50 fee on every payout surface", () => {
