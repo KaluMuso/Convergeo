@@ -13,6 +13,11 @@ from app.staging.synthetic_contract import (
     VENDOR_LOCATIONS,
     persona_by_key,
 )
+from app.staging.synthetic_variants import (
+    VARIANT_LISTING_ID,
+    VARIANTS,
+    build_variants_sql,
+)
 
 IMAGE_IDS: dict[str, str] = {
     "f1000000-0000-4000-8000-000000000001": "11000000-0000-4000-8000-000000000001",
@@ -20,6 +25,7 @@ IMAGE_IDS: dict[str, str] = {
     "f1000000-0000-4000-8000-000000000003": "11000000-0000-4000-8000-000000000003",
     "f1000000-0000-4000-8000-000000000004": "11000000-0000-4000-8000-000000000004",
     "f1000000-0000-4000-8000-000000000005": "11000000-0000-4000-8000-000000000005",
+    VARIANT_LISTING_ID: "11000000-0000-4000-8000-000000000006",
 }
 
 
@@ -172,6 +178,8 @@ INSERT INTO public.listing_images (
   cloudinary_public_id = EXCLUDED.cloudinary_public_id;
 """
             )
+
+    sql_parts.append(build_variants_sql())
 
     for location in VENDOR_LOCATIONS:
         vendor_id = persona_by_key(location.vendor_key).vendor_id
@@ -583,6 +591,10 @@ def verification_queries() -> dict[str, str]:
             "SELECT wholesale::text FROM public.vendor_listings "
             "WHERE sku LIKE '%-list-prd-d-wholesale'"
         ),
+        "variant_rows": (
+            "SELECT count(*)::int FROM public.vendor_listing_variants "
+            f"WHERE listing_id = '{VARIANT_LISTING_ID}' AND status = 'active'"
+        ),
         "event_published": (
             "SELECT count(*)::int FROM public.events "
             f"WHERE slug LIKE '{SEED_PREFIX}%' AND status = 'published'"
@@ -626,6 +638,8 @@ def parse_verification(results: dict[str, list[str]]) -> None:
         raise RuntimeError("wholesale-only product D verification failed")
     if results["zero_price_guard"] != ["0"]:
         raise RuntimeError("zero-price guard failed for synthetic listings")
+    if results["variant_rows"] != [str(len(VARIANTS))]:
+        raise RuntimeError("size and colour product E verification failed")
     if int(results["event_published"][0]) < len(EVENTS):
         raise RuntimeError("synthetic event verification failed")
     if int(results["event_instances_scheduled"][0]) < len(EVENTS):
