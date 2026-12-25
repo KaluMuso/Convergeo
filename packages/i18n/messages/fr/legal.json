@@ -41,7 +41,7 @@
       },
       "orders": {
         "heading": "Commandes et livraison",
-        "body": "Lorsque vous passez une commande, vous concluez un contrat avec le vendeur. Les options de livraison (expédition à Lusaka, retrait auprès des vendeurs participants, ou fret par transporteur) dépendent de l'annonce. Suivez le statut de votre commande dans votre compte.",
+        "body": "Lorsque vous passez une commande, vous concluez un contrat avec le vendeur. Les options de livraison (expédition à Lusaka, retrait auprès des vendeurs participants, ou fret par transporteur) dépendent de l'annonce. Suivez le statut de votre commande dans votre compte. Si une boutique annule une commande que vous avez payée, ou si votre commande n'arrive jamais et que nous l'avons vérifié et confirmé, nous vous remboursons sous 24 heures.",
         "codNote": "Paiement à la livraison pour les commandes jusqu'à K500, livraison comprise."
       },
       "tax": {
@@ -146,7 +146,7 @@
       },
       "lane2Refund": {
         "heading": "Volet 2 — Ce que vous récupérez",
-        "body": "Si vous changez d'avis, le prix de l'article vous est remboursé en totalité. Rien n'est déduit : pas de frais de remise en stock. Les frais de livraison payés ne sont pas remboursés. Convergeo prend en charge le trajet retour. Exemple : vous achetez un article à K1 000 avec K50 de livraison et le retournez par changement d'avis. Vous récupérez K1 000. Si la boutique avait été en tort, vous récupéreriez K1 050 (article et livraison). Pendant le pilote, les remboursements des commandes payées en espèces ou par Mobile Money sont versés sur votre numéro Mobile Money sous 24 heures."
+        "body": "Si vous changez d'avis, le prix de l'article vous est remboursé en totalité. Rien n'est déduit : pas de frais de remise en stock. Les frais de livraison payés ne sont pas remboursés. Convergeo prend en charge le trajet retour. Exemple : vous achetez un article à K1 000 avec K50 de livraison et le retournez par changement d'avis. Vous récupérez K1 000. Si la boutique avait été en tort, vous récupéreriez K1 050 (article et livraison). Pendant le pilote, les remboursements des commandes payées en espèces ou par Mobile Money sont versés sur votre numéro Mobile Money sous 24 heures après le retour de l'article à la boutique."
       },
       "lane2Steps": {
         "heading": "Volet 2 — Comment retourner",
@@ -154,7 +154,7 @@
       },
       "escrow": {
         "heading": "Séquestre et remboursements après versement",
-        "body": "Les remboursements avant le versement au vendeur proviennent directement des fonds détenus. Après le versement au vendeur, les remboursements sont déduits de ses prochains paiements. La logistique retour est manuelle en v1 — notre équipe coordonne en cas de besoin."
+        "body": "Si une boutique annule une commande que vous avez payée, ou si votre commande n'arrive jamais et que nous l'avons vérifié et confirmé, nous vous remboursons sous 24 heures. Les remboursements avant le versement au vendeur proviennent directement des fonds détenus. Après le versement au vendeur, les remboursements sont déduits de ses prochains paiements. La logistique retour est manuelle en v1 — notre équipe coordonne en cas de besoin."
       },
       "exclusions": {
         "heading": "Exclusions",
@@ -180,7 +180,7 @@
       },
       "payouts": {
         "heading": "Versements et règlement",
-        "body": "Les fonds sont libérés du séquestre lorsque le client confirme la livraison, ou après confirmation automatique 48 heures après le statut livré (avec un repli à 7 jours après l'expédition). Dès que votre solde libéré atteint K300, nous envoyons la totalité du solde vers votre numéro de versement vérifié dans un délai de 24 heures. Les soldes inférieurs sont reportés jusqu'à K300. Les frais de transfert que notre prestataire de paiement, Lenco, facture pour chaque versement (actuellement K8,50) sont déduits du versement et affichés sur votre tableau de bord, dans votre message de versement et dans votre historique de versements, par exemple : Versement K300,00 − Frais de transfert K8,50 = K291,50 envoyés. Si vous quittez Convergeo, nous versons tout solde supérieur aux frais de transfert. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi. Convergeo prend en charge les frais des remboursements clients. Les remboursements dus après la libération sont déduits de votre prochain versement."
+        "body": "Les fonds sont libérés du séquestre lorsque le client confirme la livraison, ou après confirmation automatique 48 heures après le statut livré (avec un repli à 7 jours après l'expédition). Dès que votre solde libéré atteint K300, nous envoyons la totalité du solde vers votre numéro de versement vérifié au plus tard le prochain jour ouvrable, du lundi au samedi. Les soldes inférieurs sont reportés jusqu'à K300. Les frais de transfert que notre prestataire de paiement, Lenco, facture pour chaque versement (actuellement K8,50) sont déduits du versement et affichés sur votre tableau de bord, dans votre message de versement et dans votre historique de versements, par exemple : Versement K300,00 − Frais de transfert K8,50 = K291,50 envoyés. Si vous quittez Convergeo, nous versons tout solde supérieur aux frais de transfert. Pendant la phase pilote, notre équipe approuve chaque versement avant son envoi. Convergeo prend en charge les frais des remboursements clients. Les remboursements dus après la libération sont déduits de votre prochain versement."
       },
       "listing": {
         "heading": "Normes d'annonces",
@@ -192,7 +192,7 @@
       },
       "prohibited": {
         "heading": "Articles interdits",
-        "body": "Vous ne pouvez pas publier : vêtements d'occasion (salaula), téléphones d'occasion, produits frais, alcool, produits pharmaceutiques, animaux vivants, ou matériaux de construction lourds (ciment, sable, granulats lourds). Les catégories au lancement sont limitées aux départements approuvés — voir l'arborescence des catégories de la plateforme."
+        "body": "Vous ne pouvez pas publier : vêtements d'occasion (salaula), téléphones d'occasion, produits frais, alcool, produits pharmaceutiques, animaux vivants, ou matériaux de construction lourds (ciment, sable, granulats lourds). Vous pouvez vendre des produits de marque uniquement si vous nous présentez une preuve d'achat auprès de votre fournisseur. Les copies et contrefaçons ne sont jamais autorisées. Les catégories au lancement sont limitées aux départements approuvés — voir l'arborescence des catégories de la plateforme."
       },
       "kyc": {
         "heading": "Vérifications d'identité et conformité",

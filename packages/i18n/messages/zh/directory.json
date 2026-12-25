@@ -9,8 +9,8 @@
     "recruit": {
       "title": "在 Convergeo 上销售",
       "body": "无月费。通过 Mobile Money 结账，触达赞比亚各地的买家。",
-      "payout": "余额达到 {threshold} 后，24 小时内付款。",
-      "payoutNoThreshold": "符合打款条件后，24 小时内付款。"
+      "payout": "余额达到 {threshold} 后，最迟在下一个工作日（周一至周六）付款。",
+      "payoutNoThreshold": "符合打款条件后，最迟在下一个工作日（周一至周六）付款。"
     },
     "searchPlaceholder": "搜索商家",
     "searchLabel": "搜索目录",
