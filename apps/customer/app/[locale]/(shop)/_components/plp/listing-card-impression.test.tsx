@@ -112,10 +112,12 @@ describe("ListingCard impression eligibility", () => {
     act(() => vi.advanceTimersByTime(600));
     emitVisibility(0.49);
     act(() => vi.advanceTimersByTime(600));
+    await vi.dynamicImportSettled();
     expect(telemetry.queueListingImpression).not.toHaveBeenCalled();
 
     emitVisibility(0.5);
     act(() => vi.advanceTimersByTime(999));
+    await vi.dynamicImportSettled();
     expect(telemetry.queueListingImpression).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
 
