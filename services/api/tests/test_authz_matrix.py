@@ -250,6 +250,9 @@ class RouteEntry:
         return "{" in self.path
 
 
+_DOC_PATHS = frozenset({"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"})
+
+
 def _walk_route_node(node: object) -> Generator[APIRoute, None, None]:
     """Yield every endpoint under ``node`` with its full path and merged dependencies.
 
@@ -268,6 +271,13 @@ def _walk_route_node(node: object) -> Generator[APIRoute, None, None]:
         return
     if hasattr(node, "dependant") and hasattr(node, "methods") and hasattr(node, "path"):
         yield node  # type: ignore[misc]  # an effective route context (duck-typed APIRoute)
+        return
+    if getattr(node, "path", None) in _DOC_PATHS:
+        return  # the interactive docs and the schema itself
+    raise AssertionError(
+        f"authz matrix: unknown route node {type(node).__name__}; FastAPI's routing "
+        "internals changed, so routes could be skipped silently"
+    )
 
 
 def _iter_api_routes(app: FastAPI) -> Generator[APIRoute, None, None]:
@@ -412,6 +422,27 @@ def _request(client: TestClient, entry: RouteEntry) -> int:
 # ---------------------------------------------------------------------------
 # Coverage / completeness
 # ---------------------------------------------------------------------------
+
+
+def test_matrix_matches_the_served_api() -> None:
+    """Every operation the API publishes is in the matrix, and nothing else is.
+
+    Compares with ``app.openapi()``, which FastAPI builds on its own, so a walk that
+    silently skips a router shows up here whatever the router is.
+    """
+    served = {
+        (method.upper(), path)
+        for path, item in create_app().openapi()["paths"].items()
+        for method in item
+        if method.upper() not in {"HEAD", "OPTIONS"}
+    }
+    in_matrix = {e.key for e in ROUTES}
+    assert served - in_matrix == set(), (
+        f"served but not in the matrix: {sorted(served - in_matrix)}"
+    )
+    assert in_matrix - served == set(), (
+        f"in the matrix but not served: {sorted(in_matrix - served)}"
+    )
 
 
 def test_every_route_is_classified() -> None:
