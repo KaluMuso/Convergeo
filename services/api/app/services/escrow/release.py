@@ -407,11 +407,11 @@ LIMIT 1;
         has_escrow_evidence=(
             True if is_cod else _has_escrow_ledger_evidence(order_id, checkout_group_id)
         ),
-        delivery_pin_unverified=_delivery_pin_unverified(order_id),
+        delivery_pin_unverified=delivery_pin_unverified(order_id),
     )
 
 
-def _delivery_pin_unverified(order_id: str) -> bool:
+def delivery_pin_unverified(order_id: str) -> bool:
     result = run_sql_script(
         "SELECT EXISTS (SELECT 1 FROM public.order_delivery_pins "
         f"WHERE order_id = {_sql_uuid(order_id, 'order_id')} AND verified_at IS NULL)::text;"

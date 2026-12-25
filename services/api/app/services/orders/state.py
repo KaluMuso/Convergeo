@@ -561,7 +561,7 @@ def check_order_transition(
         event in _DELIVERY_PIN_EVENTS
         and check_delivery_pin
         and not (delivery_pin_override_reason or "").strip()
-        and _delivery_pin_unverified(order_id)
+        and delivery_pin_unverified(order_id)
     ):
         raise DeliveryPinRequiredError(
             from_status=snapshot.status.value,
@@ -578,7 +578,7 @@ def _reason_is_safe(reason: str) -> bool:
     )
 
 
-def _delivery_pin_unverified(order_id: str) -> bool:
+def delivery_pin_unverified(order_id: str) -> bool:
     result = run_sql_script(
         "SELECT EXISTS (SELECT 1 FROM public.order_delivery_pins "
         f"WHERE order_id = {sql_uuid(order_id, 'order_id')} AND verified_at IS NULL)::text;"

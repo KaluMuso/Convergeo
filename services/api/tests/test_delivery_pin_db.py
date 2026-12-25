@@ -322,6 +322,27 @@ def test_only_a_full_admin_may_deliver_without_the_pin(roles: set[str]) -> None:
         )
 
 
+@pytest.mark.parametrize("role", ["rbac_finance", "admin", "superadmin"])
+@pytest.mark.parametrize("decision", ["release", "partial_refund", "full_refund"])
+def test_a_dispute_pays_the_shop_without_a_pin_only_by_a_full_admin(
+    db: PgConn, role: str, decision: str
+) -> None:
+    from app.core.auth import CurrentUser
+    from app.routers.admin_disputes import _require_full_admin_to_pay_without_pin
+
+    order_id = _shipped_order(db)
+    user = CurrentUser(id=ADMIN_ID, roles=frozenset({role}), token="t")
+    if role == "rbac_finance" and decision != "full_refund":
+        with pytest.raises(AppError) as excinfo:
+            _require_full_admin_to_pay_without_pin(user, order_id=order_id, decision=decision)  # type: ignore[arg-type]
+        assert excinfo.value.http_status == 403
+        db.run(
+            "UPDATE public.order_delivery_pins SET verified_at = now() "
+            f"WHERE order_id = '{order_id}';"
+        )
+    _require_full_admin_to_pay_without_pin(user, order_id=order_id, decision=decision)  # type: ignore[arg-type]
+
+
 def test_only_the_buyer_can_read_the_pin(db: PgConn) -> None:
     order_id = _shipped_order(db)
     assert delivery_pin.get_buyer_pin(order_id, CUSTOMER_ID) == _pin(db, order_id)
@@ -567,8 +588,8 @@ def test_a_failed_pin_lookup_holds_and_never_pays(monkeypatch: pytest.MonkeyPatc
     boom = SqlResult(ok=False, rows=[], error="connection lost")
     monkeypatch.setattr(release, "run_sql_script", lambda _s: boom)
     monkeypatch.setattr(state, "run_sql_script", lambda _s: boom)
-    assert release._delivery_pin_unverified(str(uuid.uuid4())) is True
-    assert state._delivery_pin_unverified(str(uuid.uuid4())) is True
+    assert release.delivery_pin_unverified(str(uuid.uuid4())) is True
+    assert state.delivery_pin_unverified(str(uuid.uuid4())) is True
 
 
 def test_sentry_never_attaches_local_variables(monkeypatch: pytest.MonkeyPatch) -> None:
