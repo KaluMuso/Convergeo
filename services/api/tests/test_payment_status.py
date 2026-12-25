@@ -575,12 +575,16 @@ class TestCancelUnansweredAttempt:
         assert response.json()["order_kept"] is True
 
     @pytest.mark.parametrize(
-        ("payment", "order", "flag", "kept"),
+        ("payment", "rail", "flag", "kept"),
         [
-            ("cancelled", "placed", True, True),
-            ("cancelled", "placed", False, False),
-            ("cancelled", "cancelled", True, False),
-            ("failed", "placed", True, False),
+            ("cancelled", "mtn", True, True),
+            ("cancelled", "mtn", False, False),
+            ("failed", "mtn", True, False),
+            # A card page that cannot open asks here where the buyer goes next.
+            ("failed", "card", True, True),
+            ("ussd_pushed", "card", True, True),
+            ("failed", "card", False, False),
+            ("success", "card", True, False),
         ],
     )
     def test_status_says_whether_the_order_is_kept(
@@ -588,16 +592,14 @@ class TestCancelUnansweredAttempt:
         monkeypatch: pytest.MonkeyPatch,
         fake_client: FakeSupabaseClient,
         payment: str,
-        order: str,
+        rail: str,
         flag: bool,
         kept: bool,
     ) -> None:
         _mock_auth(monkeypatch, CUSTOMER_A_ID)
         _seed_group(fake_client, customer_id=CUSTOMER_A_ID)
         _seed_order(fake_client, customer_id=CUSTOMER_A_ID, cod=False)
-        for row in fake_client.tables["orders"].rows:
-            row["status"] = order
-        _seed_payment(fake_client, status=payment)
+        _seed_payment(fake_client, status=payment, rail=rail)
         monkeypatch.setattr(
             "app.routers.payment_status.pay_later_for_checkout", lambda _c, _g: flag
         )

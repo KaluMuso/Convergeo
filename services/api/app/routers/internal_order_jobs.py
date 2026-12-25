@@ -610,7 +610,8 @@ def _list_unpaid_reminder_candidates(
 ) -> list[str]:
     """One placed PREPAID order per checkout still unpaid, inside the last-30-minutes band.
 
-    Skips orders with money collected or a live attempt (the customer is already paying).
+    Skips orders with money collected or a live attempt (the customer is already paying), and
+    any checkout the "To pay" list does not offer: it is paid whole, and products only.
     The in-app notice is deduped per order, so re-running a tick never repeats it.
     """
     lead = min(REMINDER_LEAD_MINUTES, minutes - 1)
@@ -632,8 +633,11 @@ WHERE o.status = 'placed'
     WHERE p.status IN ('initiated', 'ussd_pushed', 'pay_offline', 'success')
   )
   AND NOT EXISTS (
-    SELECT 1 FROM public.order_items oi
-    WHERE oi.order_id = o.id AND oi.item_kind <> 'product'
+    SELECT 1
+    FROM public.orders whole
+    LEFT JOIN public.order_items oi ON oi.order_id = whole.id
+    WHERE whole.checkout_group_id = o.checkout_group_id
+      AND (whole.status <> 'placed' OR oi.item_kind IS DISTINCT FROM 'product')
   )
   {cursor_filter}
 ORDER BY o.id ASC

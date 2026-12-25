@@ -6,7 +6,9 @@ import json
 import threading
 import uuid
 from collections.abc import Generator
+from datetime import UTC, datetime, timedelta
 
+import app.routers.internal_order_jobs as jobs
 import pytest
 from tests.rls.conftest import PgConn
 from tests.test_order_jobs import (  # noqa: F401  (fixtures)
@@ -121,3 +123,34 @@ def test_with_the_flag_on_simultaneous_retries_start_one_payment(db: PgConn) -> 
     for thread in threads:
         thread.join()
     assert sorted(results) == ["claimed", *["unresolved_attempt"] * 4]
+
+
+@pytest.mark.parametrize(
+    ("second_kind", "second_status", "reminded"),
+    [("product", "placed", True), ("ticket", "placed", False), ("product", "cancelled", False)],
+)
+def test_only_a_checkout_the_buyer_can_still_pay_gets_a_reminder(
+    db: PgConn,  # noqa: F811
+    second_kind: str,
+    second_status: str,
+    reminded: bool,
+) -> None:
+    first, second = str(uuid.uuid4()), str(uuid.uuid4())
+    group_id = str(uuid.uuid4())
+    _insert_order(db, order_id=first, group_id=group_id, status="placed")
+    _insert_order(db, order_id=second, group_id=str(uuid.uuid4()), status=second_status)
+    # A shop has at most one order per lane in a checkout, so the second one takes the other lane.
+    _rows(
+        db,
+        f"update public.orders set checkout_group_id = '{group_id}', order_lane = 'ticket' "
+        f"where id = '{second}'",
+    )
+    _rows(
+        db,
+        f"update public.order_items set item_kind = '{second_kind}' where order_id = '{second}'",
+    )
+    listed = jobs._list_unpaid_reminder_candidates(
+        limit=500, cursor=None, now=datetime.now(UTC) + timedelta(minutes=100), minutes=120
+    )
+    assert (first in listed) is reminded
+    assert (second in listed) is reminded

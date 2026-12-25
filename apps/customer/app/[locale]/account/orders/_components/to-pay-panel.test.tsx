@@ -231,7 +231,7 @@ describe("ToPayPanel", () => {
     );
     expect(await screen.findByTestId("to-pay-card")).toHaveAttribute(
       "href",
-      `/en/checkout/card/pay-1?group=${group.checkout_group_id}`,
+      "/en/checkout/card/pay-1?kept=1",
     );
     expect(screen.queryByTestId("to-pay-pay")).not.toBeInTheDocument();
     expect(screen.queryByTestId("to-pay-in-progress")).not.toBeInTheDocument();

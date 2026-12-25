@@ -346,7 +346,7 @@ export function ToPayPanel({
 
             {cardPaymentId && !isPayByExpired(payBy) ? (
               <LinkButton
-                href={`/${locale}/checkout/card/${encodeURIComponent(cardPaymentId)}?group=${encodeURIComponent(group.checkout_group_id)}`}
+                href={`/${locale}/checkout/card/${encodeURIComponent(cardPaymentId)}?kept=1`}
                 variant="primary"
                 size="lg"
                 className="w-full"

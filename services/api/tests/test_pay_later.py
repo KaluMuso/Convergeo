@@ -164,7 +164,6 @@ class TestReminderJob:
         assert (now - timedelta(minutes=90)).isoformat() in sql  # 30 min before expiry
         assert (now - timedelta(minutes=120)).isoformat() in sql  # not already expired
         assert "'initiated', 'ussd_pushed', 'pay_offline', 'success'" in sql
-        assert "oi.item_kind <> 'product'" in sql  # no reminder for tickets and services
 
     def test_job_notifies_each_order_once_per_tick(self, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setattr(jobs, "_pay_later_on", lambda: True)
@@ -364,7 +363,7 @@ def _line(order_id: str, kind: str = "product") -> dict[str, Any]:
 
 
 class TestOnlyProductCheckoutsArePaidLater:
-    ORDERS = [{"id": "a"}, {"id": "b"}]
+    ORDERS = [{"id": "a", "status": "placed"}, {"id": "b", "status": "placed"}]
 
     @pytest.mark.parametrize(
         ("on", "lines", "expected"),
@@ -382,16 +381,28 @@ class TestOnlyProductCheckoutsArePaidLater:
         client = _Tables(feature_flags=[{"enabled": on}], orders=self.ORDERS, order_items=lines)
         assert pay_later_for_checkout(client, GROUP) is expected
 
+    def test_a_checkout_with_a_cancelled_order_is_not_paid_later(self) -> None:
+        client = _Tables(
+            feature_flags=[{"enabled": True}],
+            orders=[self.ORDERS[0], {"id": "b", "status": "cancelled"}],
+            order_items=[_line("a"), _line("b")],
+        )
+        assert pay_later_for_checkout(client, GROUP) is False
+
     @pytest.mark.parametrize(
-        ("lines", "second_awaits", "expected"),
+        ("lines", "second_awaits", "charged", "expected"),
         [
-            ([_line("a"), _line("b")], True, 2),
-            ([_line("a"), _line("b", "ticket")], True, 0),
-            ([_line("a"), _line("b")], False, 0),  # one shop's order was cancelled
+            # The amount is what the checkout charges, not the sum of the orders (200).
+            ([_line("a"), _line("b")], True, [{"total_ngwee": 210}], 2),
+            ([_line("a"), _line("b", "ticket")], True, [{"total_ngwee": 200}], 0),
+            # One shop's order was cancelled.
+            ([_line("a"), _line("b")], False, [{"total_ngwee": 200}], 0),
+            ([_line("a"), _line("b")], True, [], 0),
+            ([_line("a"), _line("b")], True, RuntimeError("down"), 0),
         ],
     )
     def test_the_list_shows_a_checkout_only_when_it_can_be_paid(
-        self, lines: Any, second_awaits: bool, expected: int
+        self, lines: Any, second_awaits: bool, charged: Any, expected: int
     ) -> None:
         def order(order_id: str, awaiting: bool) -> co.OrderSummaryOut:
             return co.OrderSummaryOut(
@@ -410,12 +421,14 @@ class TestOnlyProductCheckoutsArePaidLater:
                 pay_by="2026-12-07T12:00:00Z" if awaiting else None,
             )
 
-        shown = co._whole_checkout_awaiting(
-            SimpleNamespace(client=_Tables(order_items=lines)),
+        shown, to_pay = co._whole_checkout_awaiting(
+            SimpleNamespace(client=_Tables(order_items=lines, checkout_groups=charged)),
+            GROUP,
             [order("a", True), order("b", second_awaits)],
         )
         assert sum(o.awaiting_payment for o in shown) == expected
         assert sum(o.pay_by is not None for o in shown) == expected
+        assert to_pay == (210 if expected else 0)
 
 
 class TestSwitchedOnCallers:

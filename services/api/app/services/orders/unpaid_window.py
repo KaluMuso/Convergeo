@@ -79,15 +79,23 @@ def only_products(client: Any, order_ids: list[str]) -> bool:
 
 
 def pay_later_for_checkout(client: Any, checkout_group_id: str) -> bool:
-    """True when this checkout's unpaid orders stay open for a later payment."""
+    """True when this checkout's unpaid orders stay open for a later payment.
+
+    A checkout is paid as a whole, so every order in it must still be ``placed``.
+    """
     if not pay_later_on(client):
         return False
     try:
         response = (
-            client.table("orders").select("id").eq("checkout_group_id", checkout_group_id).execute()
+            client.table("orders")
+            .select("id, status")
+            .eq("checkout_group_id", checkout_group_id)
+            .execute()
         )
         rows = getattr(response, "data", None)
-        order_ids = [str(row["id"]) for row in rows] if isinstance(rows, list) else []
+        if not isinstance(rows, list) or any(row["status"] != "placed" for row in rows):
+            return False
+        order_ids = [str(row["id"]) for row in rows]
     except Exception:
         return False
     return only_products(client, order_ids)

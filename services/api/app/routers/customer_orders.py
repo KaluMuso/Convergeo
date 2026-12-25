@@ -526,23 +526,43 @@ def _pay_later_window(service_client: _ServiceRoleClient) -> int | None:
     return load_window_minutes(client) if pay_later_on(client) else None
 
 
+def _charged_total_ngwee(service_client: _ServiceRoleClient, group_id: str) -> int | None:
+    """The amount ``claim_payable_payment`` charges for this checkout; ``None`` if unknown."""
+    try:
+        rows = _rows(
+            service_client.client.table("checkout_groups")
+            .select("total_ngwee")
+            .eq("id", group_id)
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        return None
+    total = rows[0].get("total_ngwee") if rows else None
+    return total if isinstance(total, int) and total > 0 else None
+
+
 def _whole_checkout_awaiting(
-    service_client: _ServiceRoleClient, summaries: list[OrderSummaryOut]
-) -> list[OrderSummaryOut]:
+    service_client: _ServiceRoleClient, group_id: str, summaries: list[OrderSummaryOut]
+) -> tuple[list[OrderSummaryOut], int]:
     """A checkout is paid as a whole, so its orders wait for payment together or not at all.
 
     ``claim_payable_payment`` refuses a checkout with an order that is no longer ``placed``,
-    and tickets and services are never paid later.
+    and tickets and services are never paid later. The amount to pay is the checkout's own
+    total, because that is what is charged.
     """
     if not any(order.awaiting_payment for order in summaries):
-        return summaries
+        return summaries, 0
     if all(order.awaiting_payment for order in summaries) and only_products(
         service_client.client, [order.id for order in summaries]
     ):
-        return summaries
-    return [
+        total = _charged_total_ngwee(service_client, group_id)
+        if total is not None:
+            return summaries, total
+    hidden = [
         order.model_copy(update={"awaiting_payment": False, "pay_by": None}) for order in summaries
     ]
+    return hidden, 0
 
 
 def _build_order_summary(
@@ -762,7 +782,7 @@ def list_customer_orders(
             if str(row["created_at"]) > str(group_created_at):
                 group_created_at = row["created_at"]
 
-        summaries = _whole_checkout_awaiting(service_client, summaries)
+        summaries, to_pay_ngwee = _whole_checkout_awaiting(service_client, group_id, summaries)
         awaiting = [o for o in summaries if o.awaiting_payment]
         groups.append(
             CheckoutGroupOut(
@@ -771,7 +791,7 @@ def list_customer_orders(
                 total_ngwee=group_total,
                 orders=summaries,
                 awaiting_payment_count=len(awaiting),
-                awaiting_payment_total_ngwee=sum(o.total_ngwee for o in awaiting),
+                awaiting_payment_total_ngwee=to_pay_ngwee,
                 pay_by=min((o.pay_by for o in awaiting if o.pay_by), default=None),
             )
         )
@@ -819,11 +839,14 @@ def get_customer_order(
             )
         )
 
+    related_orders, _ = _whole_checkout_awaiting(
+        service_client, str(order_row["checkout_group_id"]), related_summaries
+    )
     return _build_order_detail(
         service_client,
         order_row,
         vendor_name=vendor_names.get(str(order_row["vendor_id"]), "Vendor"),
-        related_orders=_whole_checkout_awaiting(service_client, related_summaries),
+        related_orders=related_orders,
     )
 
 

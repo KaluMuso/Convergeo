@@ -78,7 +78,8 @@ class PaymentStatusResponse(StrictModel):
     cod: bool
     order_id: str
     payer_phone: str | None = None
-    #: The attempt was cancelled but the order still waits for payment (pay-later only).
+    #: This attempt is over or cannot be opened, but the order still waits for payment
+    #: (pay-later only). Set for a cancelled attempt and for an unpaid card attempt.
     order_kept: bool = False
 
 
@@ -355,8 +356,9 @@ async def get_payment_status(
             )
 
     status = _build_status_response(group=group_row, orders=orders, payment=latest_payment)
-    if status.status == PaymentStatus.CANCELLED.value and all(
-        order.get("status") == "placed" for order in orders
+    # The card page asks when it cannot open; the phone page only after a cancelled attempt.
+    if status.status == PaymentStatus.CANCELLED.value or (
+        status.rail == "card" and status.status != PaymentStatus.SUCCESS.value
     ):
         status.order_kept = pay_later_for_checkout(service.client, checkout_group_id)
     return status
