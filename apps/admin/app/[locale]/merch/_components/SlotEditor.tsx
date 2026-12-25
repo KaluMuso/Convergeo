@@ -140,8 +140,9 @@ export function SlotEditor({ slot, variants, onSaved, onClose }: SlotEditorProps
     return {
       variant_key: draft?.variant_key ?? slot.variant_key,
       payload: { ...slot.payload, ...(draft?.payload ?? {}) },
-      schedule_from: draft?.schedule_from ?? slot.schedule_from,
-      schedule_to: draft?.schedule_to ?? slot.schedule_to,
+      // A draft that cleared a date keeps it cleared, so test for the key, not for a value.
+      schedule_from: draft && "schedule_from" in draft ? draft.schedule_from : slot.schedule_from,
+      schedule_to: draft && "schedule_to" in draft ? draft.schedule_to : slot.schedule_to,
       position: draft?.position ?? slot.position,
       active: draft?.active ?? slot.active,
     };

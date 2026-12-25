@@ -238,6 +238,8 @@ def _merge_preview_overlay(row: dict[str, Any]) -> dict[str, Any]:
     for field in ("variant_key", "schedule_from", "schedule_to", "position", "active"):
         if draft.get(field) is not None:
             merged[field] = draft[field]
+        elif field in ("schedule_from", "schedule_to") and field in draft:
+            merged[field] = None
 
     published_payload = _strip_internal_payload_keys(payload)
     draft_payload = draft.get("payload")
@@ -401,7 +403,9 @@ def list_hero_variants() -> list[HeroVariantOut]:
     ]
 
 
-@merch_admin_router.get("/slots", response_model=list[MerchSlotOut])
+@merch_admin_router.get(
+    "/slots", response_model=list[MerchSlotOut], response_model_exclude_unset=True
+)
 def list_merch_slots(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> list[MerchSlotOut]:
@@ -409,7 +413,9 @@ def list_merch_slots(
     return [_slot_row_to_out(row) for row in rows]
 
 
-@merch_admin_router.post("/slots", response_model=MerchSlotOut, status_code=201)
+@merch_admin_router.post(
+    "/slots", response_model=MerchSlotOut, status_code=201, response_model_exclude_unset=True
+)
 def create_merch_slot(
     body: MerchSlotCreate,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
@@ -448,7 +454,9 @@ def create_merch_slot(
     return out
 
 
-@merch_admin_router.patch("/slots/{slot_id}", response_model=MerchSlotOut)
+@merch_admin_router.patch(
+    "/slots/{slot_id}", response_model=MerchSlotOut, response_model_exclude_unset=True
+)
 def update_merch_slot(
     slot_id: UUID,
     body: MerchSlotUpdate,
@@ -464,10 +472,11 @@ def update_merch_slot(
     update_fields: dict[str, Any] = {}
     if body.variant_key is not None:
         update_fields["variant_key"] = body.variant_key
-    if body.schedule_from is not None:
-        update_fields["schedule_from"] = body.schedule_from.isoformat()
-    if body.schedule_to is not None:
-        update_fields["schedule_to"] = body.schedule_to.isoformat()
+    # An explicit null clears the date; leaving the field out keeps it.
+    for date_field in ("schedule_from", "schedule_to"):
+        if date_field in body.model_fields_set:
+            date_value = getattr(body, date_field)
+            update_fields[date_field] = date_value.isoformat() if date_value else None
     if body.position is not None:
         update_fields["position"] = body.position
     if body.active is not None:
@@ -508,7 +517,9 @@ def update_merch_slot(
     return after_out
 
 
-@merch_admin_router.post("/slots/{slot_id}/draft", response_model=MerchSlotOut)
+@merch_admin_router.post(
+    "/slots/{slot_id}/draft", response_model=MerchSlotOut, response_model_exclude_unset=True
+)
 def save_merch_draft(
     slot_id: UUID,
     body: MerchDraftSave,
@@ -532,6 +543,8 @@ def save_merch_draft(
                 draft_state[field] = value.isoformat()
             else:
                 draft_state[field] = value
+        elif field in ("schedule_from", "schedule_to") and field in body.model_fields_set:
+            draft_state[field] = None  # cleared on purpose, not left out
 
     if body.payload is not None:
         draft_state["payload"] = body.payload
@@ -562,7 +575,9 @@ def save_merch_draft(
     return after_out
 
 
-@merch_admin_router.post("/slots/{slot_id}/publish", response_model=MerchSlotOut)
+@merch_admin_router.post(
+    "/slots/{slot_id}/publish", response_model=MerchSlotOut, response_model_exclude_unset=True
+)
 def publish_merch_draft(
     slot_id: UUID,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
@@ -585,6 +600,8 @@ def publish_merch_draft(
     for field in ("variant_key", "schedule_from", "schedule_to", "position", "active"):
         if draft_raw.get(field) is not None:
             update_fields[field] = draft_raw[field]
+        elif field in ("schedule_from", "schedule_to") and field in draft_raw:
+            update_fields[field] = None
 
     published_payload = _strip_internal_payload_keys(payload)
     draft_payload = draft_raw.get("payload")
