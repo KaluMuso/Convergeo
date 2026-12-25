@@ -1146,6 +1146,25 @@ def test_a_new_stop_applies_and_an_old_one_does_not_undo_a_later_choice(
     assert channels() == [still_on] * 3
 
 
+def test_a_stop_sent_again_after_a_crash_still_applies(
+    webhook_client: TestClient, store: InMemoryStore
+) -> None:
+    """The STOP was recorded, the API died before saving it, and Meta delivers it again."""
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": True, "email": True})
+    sent = int(time.time()) - 60
+    store.inbound["wamid.stop-7"] = {
+        "wa_message_id": "wamid.stop-7",
+        "profile_id": PROFILE_ID,
+        "message_type": "consent_stop",
+        "received_at": datetime.fromtimestamp(sent, tz=UTC).isoformat(),
+    }
+
+    assert _post_opt(webhook_client, body="STOP", message_id="wamid.stop-7", timestamp=sent) == 200
+
+    prefs = store.profiles[PROFILE_ID]["notif_prefs"]
+    assert [prefs["whatsapp"], prefs["sms"], prefs["email"]] == [False] * 3
+
+
 def test_duplicate_status_events_are_idempotent(
     webhook_client: TestClient,
     store: InMemoryStore,
