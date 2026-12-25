@@ -42,7 +42,7 @@
       },
       "orders": {
         "heading": "Orders & delivery",
-        "body": "When you place an order, you enter a contract with the vendor. Delivery options (Lusaka delivery or collect from the shop) depend on the listing. Track your order status in your account.",
+        "body": "When you place an order, you enter a contract with the vendor. Delivery options (Lusaka delivery or collect from the shop) depend on the listing. Track your order status in your account. If a shop cancels an order you have paid for, or your order never arrives and we have checked and agree it did not come, we send your money back within 24 hours.",
         "codNote": "Cash on delivery for orders up to K500, including delivery."
       },
       "tax": {
@@ -147,7 +147,7 @@
       },
       "lane2Refund": {
         "heading": "Change of mind — what you get back",
-        "body": "If you change your mind, you get the item price back in full. Nothing is deducted: no restocking fee. The delivery fee you paid is not refunded. Convergeo pays the return trip. Example: you bought a K1,000 item with K50 delivery and return it for change of mind. You get K1,000 back. If the shop had been at fault, you would get K1,050 back (item and delivery). During the pilot, refunds for cash and Mobile Money orders are paid to your Mobile Money number within 24 hours."
+        "body": "If you change your mind, you get the item price back in full. Nothing is deducted: no restocking fee. The delivery fee you paid is not refunded. Convergeo pays the return trip. Example: you bought a K1,000 item with K50 delivery and return it for change of mind. You get K1,000 back. If the shop had been at fault, you would get K1,050 back (item and delivery). During the pilot, refunds for cash and Mobile Money orders are paid to your Mobile Money number within 24 hours of the item being back at the shop."
       },
       "lane2Steps": {
         "heading": "Change of mind — how to return",
@@ -155,7 +155,7 @@
       },
       "escrow": {
         "heading": "Escrow & post-release refunds",
-        "body": "Refunds before escrow release come directly from held funds. After the money has been released to the vendor, we take the refund back from the vendor's next payouts. Our team coordinates returns and collection where needed."
+        "body": "If a shop cancels an order you have paid for, or your order never arrives and we have checked and agree it did not come, we send your money back within 24 hours. Refunds before escrow release come directly from held funds. After the money has been released to the vendor, we take the refund back from the vendor's next payouts. Our team coordinates returns and collection where needed."
       },
       "exclusions": {
         "heading": "Exclusions",
@@ -193,7 +193,7 @@
       },
       "prohibited": {
         "heading": "Prohibited items",
-        "body": "You may not list: second-hand clothing (salaula), used phones, fresh produce, alcohol, pharmaceuticals, live animals, or heavy building materials (cement, sand, heavy aggregates). Launch categories are limited to approved departments."
+        "body": "You may not list: second-hand clothing (salaula), used phones, fresh produce, alcohol, pharmaceuticals, live animals, or heavy building materials (cement, sand, heavy aggregates). You may sell branded goods only if you show us proof of purchase from your supplier. Copies and counterfeits are never allowed. Launch categories are limited to approved departments."
       },
       "kyc": {
         "heading": "KYC & compliance",

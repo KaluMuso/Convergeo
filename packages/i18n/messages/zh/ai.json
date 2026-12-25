@@ -26,7 +26,7 @@
   "ai.answer.unavailable": "Ask Convergeo 暂时不可用。请稍后再试。",
   "ai.faq.cod.a": "试点期间所有订单均为货到付款：不会在线扣款，送达时付款。部分订单可能不符合条件，下单前结算页会告知。",
   "ai.faq.escrow.a": "当您使用 MTN 或 Airtel Mobile Money 移动支付或银行卡付款时，Convergeo 会将款项安全托管，直到您确认收货后才会放款给商家。",
-  "ai.faq.returns.a": "在订单页面反馈问题，我们的团队会审核。获批的退款将与您直接安排。",
+  "ai.faq.returns.a": "在订单页面反馈问题，我们的团队会审核。如获批准，我们会在商品回到商家后 24 小时内退款至您的 Mobile Money 号码。",
   "ai.ask.voiceDenied": "麦克风已被禁用。请在浏览器设置中允许，或直接输入问题。",
   "ai.ask.speak": "朗读回答",
   "ai.ask.speakStop": "停止朗读",
