@@ -39,7 +39,7 @@
     "errors": {
       "loadFailed": "Tatwakwanisha ukulodisha your analytics. Esheni limbi.",
       "invalidWindow": "Choose a 7 or 30 day window.",
-      "authRequired": "Ingilani ukulolesha analytics.",
+      "authRequired": "Ingileni ukulolesha analytics.",
       "permissionDenied": "Tamuli na access to these analytics.",
       "retryHint": "Loleni connection yenu, then try again."
     },
@@ -125,7 +125,7 @@
         },
         "sell": {
           "title": "⚠ Sell to your customers",
-          "description": "⚠ New orders show in your app. Buyers pay online with Mobile Money. When the buyer gets the order, the money goes to your Convergeo balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
+          "description": "⚠ New orders appear in your app. We add online payments to your balance when the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts by hand via Mobile Money."
         }
       }
     },
@@ -146,7 +146,7 @@
         "t3": {
           "badge": "T3 · Premium",
           "title": "Invited partners",
-          "description": "API access and banner placement eligibility for high-volume sellers."
+          "description": "⚠ Extra tools and banner placement eligibility for high-volume sellers."
         },
         "preferred": {
           "badge": "⚠ Convergeo Preferred",
@@ -157,8 +157,9 @@
     },
     "payout": {
       "heading": "⚠ Payouts to Mobile Money",
-      "promise": "⚠ During the pilot, customers pay cash on delivery.",
-      "body": "⚠ We hold the buyer's money until they get the order. Then it goes to your balance. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+      "promise": "⚠ Customers can pay by Mobile Money or card. Cash on delivery is available for eligible orders up to K500.",
+      "promiseNoCash": "⚠ Customers can pay by Mobile Money or card, held safely in escrow until they confirm delivery.",
+      "body": "⚠ We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
       "heading": "Frequently asked questions",
@@ -169,7 +170,7 @@
         },
         "payout": {
           "question": "When do I get paid?",
-          "answer": "⚠ Buyers pay online with Mobile Money. We hold the money until the buyer gets the order. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+          "answer": "⚠ Online payments count towards your balance once the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
         },
         "whatCanISell": {
           "question": "What can I sell?",
@@ -232,7 +233,9 @@
         "service_professional": "Uwapela imilimo ya bucindami",
         "manufacturer": "Uwapanga ifintu",
         "importer_wholesaler": "Uwingisha nangu uwashitisha ifintu ifingi",
-        "event_organiser": "Uwapanga imipikilo"
+        "event_organiser": "Uwapanga imipikilo",
+        "transporter": "⚠ I deliver goods",
+        "institution": "⚠ I run a school or organisation"
       },
       "continue": "Continue",
       "saving": "Saving…"
@@ -430,6 +433,21 @@
       "drop_label": "Drag photos here",
       "browse_label": "Browse",
       "compress_hint": "We make photos smaller to save your data.",
+      "illustration": {
+        "button": "⚠ Add an illustration",
+        "disclosure": "⚠ An AI service draws a picture only when you tap this button. It is an extra image, never your main photo. Shoppers see it labelled \"Illustration, not the actual product\". You check it before it is added.",
+        "nameLabel": "⚠ What should it show?",
+        "working": "⚠ Drawing…",
+        "failed": "⚠ We couldn't do that just now. Please try again later.",
+        "label": "⚠ Illustration, not the actual product",
+        "accept": "⚠ Add to my photos",
+        "reject": "⚠ Not now",
+        "badName": "⚠ Describe the item with words only: no prices, links or phone numbers.",
+        "needsRealPhoto": "⚠ Add a real photo first. An illustration can never be the main photo.",
+        "notAPhoto": "⚠ An illustration can't be your main photo. Keep a real photo first.",
+        "galleryFull": "⚠ You already have 8 photos. Remove one first.",
+        "dailyCap": "⚠ You've used today's illustrations. Try again tomorrow."
+      },
       "limit_reached": "You've reached the photo limit.",
       "upload": "Add photos",
       "uploading": "Uploading…",
@@ -492,6 +510,23 @@
       "specHeading": "Product details",
       "publish": "Start selling",
       "publishing": "Publishing…"
+    },
+    "electronicsSpec": {
+      "heading": "⚠ Electronics and solar details",
+      "help": "⚠ These fields help buyers compare panels, batteries and gadgets. Use the maker's units. Leave blank if you are not sure.",
+      "warranty": "⚠ Warranty",
+      "warrantyPlaceholder": "⚠ e.g. 12 months",
+      "wattage": "⚠ Wattage",
+      "wattagePlaceholder": "⚠ e.g. 100 W",
+      "capacity": "⚠ Capacity",
+      "capacityPlaceholder": "⚠ e.g. 200 Ah",
+      "model": "⚠ Model",
+      "modelPlaceholder": "⚠ e.g. XYZ-100",
+      "installationAvailable": "⚠ Installation offered",
+      "installationUnset": "⚠ Not specified",
+      "installationYes": "⚠ Yes — we can install",
+      "installationNo": "⚠ No — supply only",
+      "extraDetailsHeading": "⚠ Other details (optional)"
     },
     "newCanonical": {
       "heading": "Tumizeni new product",
@@ -613,7 +648,7 @@
       "fulfilmentOptionsHelp": "⚠ Choose every option you offer. Checkout only shows options that every item in the order supports.",
       "fulfilmentOptionsInvalid": "⚠ Choose at least one way for buyers to get this item.",
       "optionLusakaDelivery": "⚠ Delivery in Lusaka",
-      "fulfilmentLusakaOnly": "\u26a0 We deliver in Lusaka for you.",
+      "fulfilmentLusakaOnly": "⚠ We deliver in Lusaka for you.",
       "optionPickupShop": "⚠ Pickup at my shop or branch",
       "optionPickupNationwide": "⚠ Collect from my shop or branch (buyer travels to me)",
       "stockLockedHint": "⚠ Made-to-order items are not stock-counted, so they are always available."
@@ -820,13 +855,13 @@
       },
       "stock": {
         "heading": "Adjust available stock",
-        "help": "Enter a change in units (quantity per tap), not a physical counted total. Reserved units are already excluded. Units and stock mode cannot be changed here. Branch provisioning requires the stock owner.",
+        "help": "Type how many to add or take away. A positive number adds stock you just received. A negative number removes stock. This is a change, not a new total. Stock already promised to buyers is not included. You cannot change how this item is sold here. Only the shop that owns this stock can add another branch.",
         "refresh": "Refresh availability",
-        "units": "Sold per {unit}; each tap is {step}/1000 of that unit.",
+        "units": "Sold by the {unit}. If the step is 1000, one tap is one whole {unit}. This step is {step}.",
         "branch": "Branch",
         "choose": "Select a branch",
         "inactive": "Inactive",
-        "pooled": "Available pooled stock: {qty}",
+        "pooled": "In stock now: {qty}",
         "noLocation": "You have no shop location yet. Add one in your profile so buyers can see where you are.",
         "delta": "Change (+ received / − removed)",
         "reason": "Reason",
@@ -990,6 +1025,32 @@
       "spec_invalid": "⚠ Check the product details you entered.",
       "product_required": "⚠ Choose a catalogue product.",
       "fulfilment_not_offered": "⚠ The seller does not offer this option for an item in your order."
+    },
+    "emptyByType": {
+      "shop": {
+        "title": "⚠ No products yet",
+        "body": "⚠ Add your first listing so buyers can order. Start with your best sellers in stock today."
+      },
+      "wholesaler": {
+        "title": "⚠ No wholesale lines yet",
+        "body": "⚠ Publish tier prices and MOQ on your first bulk listing."
+      },
+      "service_provider": {
+        "title": "⚠ No catalogue items",
+        "body": "⚠ Listings are optional for services — add a service package instead, or a simple catalogue line."
+      },
+      "event_organiser": {
+        "title": "⚠ No ticket products",
+        "body": "⚠ Create an event with ticket types when you are ready to sell."
+      },
+      "transporter": {
+        "title": "⚠ No delivery listings",
+        "body": "⚠ You do not need product listings to take jobs — check the jobs board."
+      },
+      "institution": {
+        "title": "⚠ Nothing published yet",
+        "body": "⚠ Add approved catalogue lines your members or students can order."
+      }
     }
   },
   "profile": {
@@ -1102,6 +1163,22 @@
       "safeZone": "⚠ Safe zone",
       "safeZoneHelp": "⚠ Keep text and faces inside the dashed centre box (the middle 60%). The edges are cropped on small screens."
     },
+    "crop": {
+      "coverTitle": "⚠ Adjust your cover",
+      "logoTitle": "⚠ Adjust your logo",
+      "help": "⚠ Drag the picture to move it and use the slider to zoom. What you see in the frame is what gets saved.",
+      "frameLabel": "⚠ Crop area. Use the arrow keys to move the picture, plus and minus to zoom.",
+      "zoom": "⚠ Zoom",
+      "preview": "⚠ How it will look",
+      "previewPhone": "⚠ On a phone",
+      "previewDesktop": "⚠ On a computer",
+      "previewLogo": "⚠ Your logo",
+      "reset": "⚠ Reset",
+      "cancel": "⚠ Cancel",
+      "confirm": "⚠ Use this crop",
+      "saving": "⚠ Saving…",
+      "loadFailed": "⚠ We could not open that picture. Try another one."
+    },
     "badge": {
       "preferred": "⚠ Convergeo Preferred badge earned",
       "hint": "Earn the Preferred badge with great service — ≥20 orders, ≥4.5★, low disputes."
@@ -1161,6 +1238,39 @@
       "extractFailed": "Couldn't read colours from your logo. Pick them manually.",
       "previewButton": "Add to cart",
       "previewAccent": "New arrivals"
+    }
+  },
+  "taxIds": {
+    "tpin": {
+      "sectionTitle": "⚠ ZRA tax ID",
+      "intro": "⚠ Your 10-digit ZRA TPIN is printed on the buyer's payment receipt when you provide it.",
+      "label": "⚠ ZRA TPIN",
+      "placeholder": "⚠ e.g. 1002 003 004",
+      "help": "⚠ Optional. Enter all 10 digits; spaces are fine. Leave blank to remove it.",
+      "save": "⚠ Save TPIN",
+      "saving": "⚠ Saving…",
+      "saved": "⚠ TPIN saved. It will appear on new receipts."
+    },
+    "smartInvoice": {
+      "heading": "⚠ ZRA Smart Invoice",
+      "intro": "⚠ Optional. If you issued a ZRA Smart Invoice for this order, add its number here so it appears on the buyer's receipt.",
+      "label": "⚠ ZRA Smart Invoice no.",
+      "help": "⚠ Up to 64 characters: letters, digits, spaces, and . / _ -",
+      "whenPaid": "⚠ You can add a Smart Invoice number after the order is paid or marked pay-on-delivery.",
+      "save": "⚠ Save Smart Invoice no.",
+      "saving": "⚠ Saving…",
+      "saved": "⚠ Smart Invoice number saved for this order."
+    },
+    "errors": {
+      "unavailable": "⚠ Tax ID fields are not available yet. Try again later — your details are not hidden.",
+      "noBusiness": "⚠ Link your shop to a registered business before adding a TPIN.",
+      "notOwner": "⚠ Only the business owner can change the TPIN.",
+      "orderNotPaid": "⚠ You can only add a Smart Invoice number on a paid or pay-on-delivery order that is not cancelled.",
+      "tpinInvalid": "⚠ Enter exactly 10 digits, or leave the field blank to clear it.",
+      "tpinTaken": "⚠ This TPIN is already registered to another business. Check the number or contact support.",
+      "smartInvoiceInvalid": "⚠ Use letters, digits, spaces, and . / _ - only (up to 64 characters), or leave blank to clear.",
+      "loadFailed": "⚠ Could not load tax details. Try again.",
+      "saveFailed": "⚠ Could not save. Try again."
     }
   },
   "orders": {
@@ -1263,6 +1373,7 @@
       "invalidTransition": "You can't do that now. Pull down to see the latest order status.",
       "reasonRequired": "Write a reason first.",
       "trackingRequired": "Write who is bringing it first.",
+      "cashPhoneUnconfirmed": "⚠ Don't send this order yet. It's cash on delivery and Convergeo hasn't confirmed the customer's phone number. We'll call the customer; once that's done, mark it sent here.",
       "retryHint": "Check your connection, then try again."
     },
     "courier": {
@@ -1289,7 +1400,9 @@
       "cod": {
         "body": "The customer pays the rider in cash when the order arrives. You don't collect any money yourself.",
         "settlement": "⚠ Convergeo settles the order money with you — you don't need to chase the rider or the customer.",
-        "callFirst": "⚠ Before you send this order out, the shop or rider must call the customer's number to confirm they are ready to pay cash on delivery."
+        "callFirst": "⚠ Before you send this order out, the shop or rider must call the customer's number to confirm they are ready to pay cash on delivery.",
+        "waitForConfirm": "⚠ Don't send this order yet. Convergeo must call the customer to confirm their phone number first. After that, you can send it and mark it sent here.",
+        "phoneConfirmed": "⚠ The customer's phone is confirmed, so this order can be sent."
       },
       "steps": {
         "confirm": {
@@ -1336,6 +1449,10 @@
           "title": "Check this order",
           "body": "Refresh to see the latest status."
         },
+        "waitingForRider": {
+          "title": "Waiting for the rider to collect it",
+          "body": "The parcel is packed. The rider has not collected it yet, so it is not on the way."
+        },
         "awaitRider": {
           "title": "Hand the parcel to the rider",
           "body": "It is packed and waiting. When the rider collects it, tap Mark as sent (shipped) and add the rider's name or phone."
@@ -1369,11 +1486,72 @@
       "heading": "Do this now",
       "empty": "Nothing to do — no orders are waiting for you.",
       "emptyTitle": "All done",
-      "count": "{count, plural, one {# order needs you} other {# orders need you}}"
+      "count": "{count, plural, one {# order needs you} other {# orders need you}}",
+      "emptyByType": {
+        "orders": {
+          "title": "⚠ All done",
+          "body": "⚠ Nothing to do — no orders are waiting for you."
+        },
+        "requests": {
+          "title": "⚠ No orders waiting",
+          "body": "⚠ No orders are waiting for you. Price requests and bookings are on their own pages."
+        },
+        "tickets": {
+          "title": "⚠ No orders waiting",
+          "body": "⚠ No orders are waiting for you. Ticket sales and check-in are on the Events page."
+        },
+        "jobs": {
+          "title": "⚠ No orders waiting",
+          "body": "⚠ No orders are waiting for you. Delivery jobs are on the Jobs page."
+        },
+        "enquiries": {
+          "title": "⚠ No orders waiting",
+          "body": "⚠ No orders are waiting for you. Questions from the public are on the Questions page."
+        }
+      }
     },
     "actions": {
       "openQueue": "Funguleni order queue",
       "confirmOrders": "Tukishisheni new orders"
+    },
+    "modules": {
+      "ariaLabel": "⚠ Your selling modules",
+      "products": {
+        "title": "⚠ Products",
+        "body": "⚠ Keep prices and stock up to date for buyers comparing your shop.",
+        "cta": "See my products",
+        "emptyTitle": "⚠ Your first product",
+        "emptyBody": "⚠ Add a product so buyers can find and order from your shop.",
+        "emptyCta": "⚠ Add your first product",
+        "count": "{count, plural, one {# live product} other {# live products}}"
+      },
+      "services": {
+        "title": "⚠ Services",
+        "body": "⚠ Update your price list and reply to booking requests.",
+        "cta": "See my services",
+        "emptyTitle": "⚠ Your first service",
+        "emptyBody": "⚠ List what you offer so buyers can request a quote or book a time.",
+        "emptyCta": "⚠ Add your first service",
+        "count": "{count, plural, one {# service} other {# services}}"
+      },
+      "events": {
+        "title": "⚠ Events",
+        "body": "⚠ Check ticket sales and get your door team ready to scan.",
+        "cta": "See my events",
+        "emptyTitle": "⚠ Your first event",
+        "emptyBody": "⚠ Create an event and set ticket types when you are ready to sell.",
+        "emptyCta": "⚠ Create your first event",
+        "count": "{count, plural, one {# event} other {# events}}"
+      },
+      "wholesale": {
+        "title": "⚠ Wholesale and bulk",
+        "body": "⚠ Set tier prices and minimum order quantities for verified business buyers.",
+        "cta": "See wholesale listings",
+        "emptyTitle": "⚠ Wholesale pricing",
+        "emptyBody": "⚠ Turn on wholesale on a listing to sell bulk to verified businesses.",
+        "emptyCta": "⚠ Add a wholesale listing",
+        "count": "{count, plural, one {# wholesale listing} other {# wholesale listings}}"
+      }
     },
     "quickStart": {
       "eyebrow": "For your {businessType} business",
@@ -1391,6 +1569,46 @@
         "heading": "Longeni imipikilo yenu",
         "body": "Pangeni imipikilo, langululeni imisango ya matikiti, no kupekanya abakafwailisha matikiti.",
         "cta": "Longeni imipikilo yenu"
+      },
+      "typeLabels": {
+        "shop": "⚠ shop",
+        "wholesaler": "⚠ wholesale",
+        "service_provider": "⚠ services",
+        "event_organiser": "⚠ events",
+        "transporter": "⚠ transport and delivery",
+        "institution": "⚠ organisation"
+      },
+      "byType": {
+        "shop": {
+          "heading": "⚠ Your shop",
+          "body": "⚠ Keep your stock and prices up to date so buyers can order.",
+          "cta": "⚠ See my products"
+        },
+        "wholesaler": {
+          "heading": "⚠ Your wholesale stock",
+          "body": "⚠ List bulk items with their prices, then check new orders every day.",
+          "cta": "⚠ See my products"
+        },
+        "service_provider": {
+          "heading": "⚠ Your services",
+          "body": "⚠ Show your services and answer price requests.",
+          "cta": "⚠ See my services"
+        },
+        "event_organiser": {
+          "heading": "⚠ Your events",
+          "body": "⚠ Make events, set ticket prices and get your door team ready.",
+          "cta": "⚠ See my events"
+        },
+        "transporter": {
+          "heading": "⚠ Your delivery jobs",
+          "body": "⚠ See delivery jobs, collect parcels and confirm each handover.",
+          "cta": "⚠ See my jobs"
+        },
+        "institution": {
+          "heading": "⚠ Your page",
+          "body": "⚠ Keep your details up to date and answer questions from the public.",
+          "cta": "⚠ Open my profile"
+        }
       }
     },
     "businessArchetypes": {
@@ -1399,7 +1617,9 @@
       "service_professional": "ukupela imilimo ya bucindami",
       "manufacturer": "ukupanga ifintu",
       "importer_wholesaler": "ukwingisha nangu ukushitisha ifintu ifingi",
-      "event_organiser": "imipikilo"
+      "event_organiser": "imipikilo",
+      "transporter": "⚠ delivery and transport",
+      "institution": "⚠ school or organisation"
     },
     "businessTypes": {
       "electronics": "electronics",
@@ -1411,7 +1631,7 @@
     },
     "errors": {
       "loadFailed": "We couldn't open your home page. Check your internet and try again.",
-      "authRequired": "Ingilani ukulolesha your vendor home.",
+      "authRequired": "Ingileni ukulolesha your vendor home.",
       "permissionDenied": "Tamuli na access to this vendor dashboard.",
       "retryHint": "Loleni connection yenu, then try again."
     },
@@ -1505,6 +1725,44 @@
       "quiet": "Quiet day",
       "actionNeeded": "Needs you",
       "caughtUp": "Caught up"
+    },
+    "firstWeek": {
+      "heading": "⚠ Your first week",
+      "shop": {
+        "intro": "⚠ Get your shop ready for the first sale.",
+        "one": "⚠ Add three listings with clear photos",
+        "two": "⚠ Add your Mobile Money payout number",
+        "three": "⚠ Check your shop profile"
+      },
+      "wholesaler": {
+        "intro": "⚠ Set up wholesale basics before buyers visit.",
+        "one": "⚠ Set tier prices on a listing",
+        "two": "⚠ Turn on MOQ or bundle offers",
+        "three": "⚠ Look for suppliers"
+      },
+      "service_provider": {
+        "intro": "⚠ Make it easy to book you.",
+        "one": "⚠ Publish one service with packages",
+        "two": "⚠ Complete your shop profile",
+        "three": "⚠ Watch quote requests"
+      },
+      "event_organiser": {
+        "intro": "⚠ Launch your first ticketed event.",
+        "one": "⚠ Create an event and ticket types",
+        "two": "⚠ Try the ticket scanner before your event",
+        "three": "⚠ Check your event page"
+      },
+      "transporter": {
+        "intro": "⚠ Start earning from deliveries.",
+        "one": "⚠ Check open jobs on the board",
+        "two": "⚠ Confirm your payout details"
+      },
+      "institution": {
+        "intro": "⚠ Set up a trustworthy catalogue.",
+        "one": "⚠ Complete your public profile",
+        "two": "⚠ Publish approved catalogue lines",
+        "three": "⚠ Invite staff to help (if needed)"
+      }
     }
   },
   "queue": {
@@ -1568,6 +1826,7 @@
       "awaitConfirmation": "Fyafika — ukulolela kasitoma",
       "done": "Fyapwa",
       "cancelled": "Fyafumishiwapo",
+      "waitingForRider": "Waiting for the rider to collect it",
       "awaitRider": "Next: hand to the rider"
     },
     "cutoff": {
@@ -2383,6 +2642,8 @@
       "submitting": "Tumizeniting…",
       "success": "Your response was submitted.",
       "error": "Could not submit response. Esheni limbi.",
+      "loadFailed": "⚠ Could not load this dispute. Try again.",
+      "authRequired": "⚠ Sign in to view this dispute.",
       "back": "Bweleleni to disputes",
       "alreadyResponded": "You have already responded to this dispute.",
       "status": {
@@ -2468,10 +2729,36 @@
       "messageLabel": "Ubutumwa (optional)",
       "submit": "Tumeni quote",
       "submitting": "Tuletela…",
-      "invalidAmount": "Lemeni price iilembeka.",
-      "invalidValidity": "Lemeni masiku a valid (1–30).",
+      "invalidAmount": "Lembeni price iilembeka.",
+      "invalidValidity": "Lembeni masiku a valid (1–30).",
       "invalidStatus": "Iyi request tekuti quote nshani.",
       "submitFailed": "Tatwaishibe ukutuma quote. Esheni limbi."
+    },
+    "emptyByType": {
+      "shop": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Quote requests apply to custom or made-to-order items."
+      },
+      "wholesaler": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Buyers asking for bulk pricing on your listings appear here."
+      },
+      "service_provider": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Offer quote-based services to receive requests."
+      },
+      "event_organiser": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Ticket sales are on your Events page."
+      },
+      "transporter": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Delivery quotes are agreed on jobs."
+      },
+      "institution": {
+        "title": "⚠ No quote requests",
+        "body": "⚠ Requests appear here when buyers ask for a price."
+      }
     }
   },
   "jobs": {
@@ -2479,7 +2766,7 @@
     "title": "Matched jobs",
     "intro": "Jobs broadcast to you — submit a quote before others expire.",
     "loading": "Ilelodisha jobs…",
-    "authRequired": "Ingilani ukulolesha matched jobs.",
+    "authRequired": "Ingileni ukulolesha matched jobs.",
     "empty": "No open jobs match your services right now.",
     "viewJob": "View job",
     "posted": "Posted {date}",
@@ -2675,6 +2962,7 @@
     }
   },
   "shell": {
+    "skipToContent": "⚠ Skip to content",
     "groups": {
       "operate": "Ukucita",
       "sell": "Kutanda na kukula",
@@ -2925,7 +3213,10 @@
       "whatsappOptIn": "⚠ Send new-order alerts on WhatsApp",
       "whatsappStopHint": "⚠ Reply STOP to opt out.",
       "whatsappSaving": "⚠ Saving…",
-      "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts."
+      "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts.",
+      "email": "⚠ Email",
+      "emailHelp": "⚠ Receipts and account alerts, and a backup when WhatsApp cannot reach you.",
+      "channelSaveFailed": "⚠ Could not update that preference. Try again."
     },
     "payout": {
       "heading": "⚠ Payout method",
@@ -2945,7 +3236,8 @@
         "bem": "Bemba",
         "nya": "Nyanja",
         "fr": "Français",
-        "zh": "中文"
+        "zh": "中文",
+        "sw": "Kiswahili"
       }
     },
     "collab": {
@@ -2992,6 +3284,35 @@
         "band": "⚠ {label}: {fee}",
         "methodTitle": "⚠ Switch to a Convergeo courier?"
       }
+    }
+  },
+  "collections": {
+    "loading": "⚠ Loading school bundles…",
+    "title": "⚠ School-list bundles",
+    "intro": "⚠ Group your own listings into a named bundle parents can shop in one go.",
+    "createHeading": "⚠ Create a bundle",
+    "nameLabel": "⚠ Bundle name",
+    "slugLabel": "⚠ Store link slug",
+    "slugHint": "⚠ Lowercase letters, numbers and hyphens only.",
+    "create": "⚠ Save bundle",
+    "creating": "⚠ Saving…",
+    "listHeading": "⚠ Your bundles",
+    "empty": "⚠ No bundles yet. Name a bundle and add listings from your shop.",
+    "itemsCount": "⚠ {count, plural, one {# listing} other {# listings}}",
+    "addListings": "⚠ Add listings",
+    "addListingsHeading": "⚠ Add listings to {title}",
+    "listingPickerLabel": "⚠ Choose listings",
+    "saveItems": "⚠ Update bundle listings",
+    "savingItems": "⚠ Saving…",
+    "cancel": "⚠ Cancel",
+    "errors": {
+      "loadFailed": "⚠ We could not load your bundles. Please try again.",
+      "saveFailed": "⚠ Could not save this bundle. Check the name and slug, then try again.",
+      "authRequired": "⚠ Sign in to manage bundles.",
+      "nameRequired": "⚠ Enter a bundle name.",
+      "slugRequired": "⚠ Enter a link slug.",
+      "slugInvalid": "⚠ Slug must use lowercase letters, numbers and hyphens only.",
+      "pickListings": "⚠ Choose at least one listing."
     }
   },
   "offers": {
@@ -3236,7 +3557,12 @@
     "title": "My businesses & shops",
     "intro": "Run every branch of your business from one account. Each shop has its own storefront, stock, payout number and plan.",
     "loading": "Loading your businesses…",
+    "errorTitle": "Could not load your businesses",
+    "retry": "Try again",
     "disabled": "Multiple shops are not available yet.",
+    "disabledTitle": "Multiple shops not available",
+    "emptyTitle": "No businesses yet",
+    "emptyBody": "Once your business profile is set up, you can manage shops and branches here.",
     "primary": "Main shop",
     "acting": "You are working here",
     "payoutHold": "Payouts for this shop are on hold until our team checks the shared Mobile Money number.",
@@ -3305,6 +3631,8 @@
     },
     "form": {
       "title": "Add a shop/branch",
+      "loading": "⚠ Loading shop details…",
+      "loadFailed": "⚠ Could not load this business. Try again.",
       "intro": "Each branch gets its own storefront, stock, payout number and plan. Our team verifies it before it goes live.",
       "shop": "Shop",
       "name": "Shop name",
@@ -3386,6 +3714,7 @@
     "requested": "⚠ Done. We'll be in touch.",
     "indicativePrice": "⚠ Starting price; our team confirms the final price.",
     "teamNote": "⚠ Note from our team: {note}",
+    "unavailable": "⚠ Not available yet. You can cancel your request.",
     "unit": {
       "one_off": "⚠ one-off",
       "per_month": "⚠ per month",
@@ -3447,6 +3776,8 @@
       "validUntil": "Quote valid until {date}",
       "unknownListing": "Product (loading name…)",
       "unknownService": "Service (loading name…)",
+      "packageLabel": "⚠ Package: {name}",
+      "packageDuration": "⚠ Duration: {minutes} min",
       "declineConfirm": "Decline this quote request? The customer will not hear from you on this thread.",
       "declining": "Declining…",
       "status": {

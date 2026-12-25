@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { redirectMock } = vi.hoisted(() => ({
   redirectMock: vi.fn((path: string) => {
@@ -38,6 +38,7 @@ vi.mock("../../../../../customer/app/[locale]/(auth)/_components/otp-form", () =
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
   vi.clearAllMocks();
   otpFormPropsCalls.length = 0;
 });
@@ -45,6 +46,21 @@ afterEach(() => {
 import VendorOtpPage from "./page";
 
 describe("vendor otp page", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+  });
+
+  it("redirects to Vendor /login when WhatsApp sign-in is off, even with a phone", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "false");
+    await expect(
+      VendorOtpPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({ phone: "+260970000004" }),
+      }),
+    ).rejects.toThrow("NEXT_REDIRECT:/en/login");
+    expect(otpFormPropsCalls).toHaveLength(0);
+  });
+
   it("redirects to Vendor /login when the phone query param is missing", async () => {
     await expect(
       VendorOtpPage({
@@ -95,5 +111,54 @@ describe("vendor otp page", () => {
 
     const props = otpFormPropsCalls[0] as Record<string, unknown>;
     expect(props.nextParam).toBe("/en/services");
+  });
+
+  it("sign-in flow: neutral line, create-account link and neutral resend", async () => {
+    render(
+      await VendorOtpPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({
+          phone: "+260970000004",
+          flow: "signin",
+          next: "//evil.test",
+        }),
+      }),
+    );
+    expect(screen.getByText(/If this number has an account/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      "/en/signup",
+    );
+    const labels = (otpFormPropsCalls[0] as { labels: Record<string, string> }).labels;
+    expect(labels.otherSignIn).toBeTruthy();
+    expect(labels.sayHiHint).toBeTruthy();
+  });
+
+  it("without the flow param: no neutral line and no create-account link", async () => {
+    render(
+      await VendorOtpPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({ phone: "+260970000004" }),
+      }),
+    );
+    expect(screen.queryByText(/If this number has an account/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Create an account" })).not.toBeInTheDocument();
+  });
+
+  it("sign-in flow keeps a safe next on the create-account link", async () => {
+    render(
+      await VendorOtpPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({
+          phone: "+260970000004",
+          flow: "signin",
+          next: "/en/services",
+        }),
+      }),
+    );
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      "/en/signup?next=%2Fen%2Fservices",
+    );
   });
 });

@@ -330,5 +330,18 @@
       "extras_requested": "A seller requested an extra: {name}.",
       "kyc_submitted": "New KYC submission waiting for review."
     }
+  },
+  "inbound": {
+    "orderStatus": {
+      "placed": "Order {ref} is placed and waiting for the shop to accept it.",
+      "confirmed": "Order {ref} was accepted by the shop and is being prepared.",
+      "processing": "Order {ref} is being prepared.",
+      "ready": "Order {ref} is ready for pickup or for the courier.",
+      "shipped": "Order {ref} is out for delivery.",
+      "delivered": "Order {ref} was delivered. Thank you for shopping on Convergeo.",
+      "completed": "Order {ref} is complete. Thank you for shopping on Convergeo.",
+      "cancelled": "Order {ref} was cancelled. If you paid, your refund follows the usual process."
+    },
+    "noOrders": "We could not find a recent order for this number. Our team will reply here soon."
   }
 }

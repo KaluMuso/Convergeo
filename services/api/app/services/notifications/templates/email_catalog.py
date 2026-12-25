@@ -11,9 +11,75 @@ i18n-keyed registry shape. Placeholders are the ones ``render_email_html`` suppl
 
 from __future__ import annotations
 
+from typing import TypedDict
+
 ORDERS = "orders"
 PAYMENTS = "payments"
 VENDORS = "vendors"
+
+
+class RichOrderItem(TypedDict, total=False):
+    """Item payload shape read by the rich order layout (ORDER_EMAILS_V2)."""
+
+    title: str
+    qty: int
+    unit_price_ngwee: int
+    price_ngwee: int
+    image_url: str
+    item_url: str
+    discount_percent: int
+    compare_at_ngwee: int
+
+
+# Status headline + lead for the shared rich layout (Convergeo body; subjects unchanged).
+RICH_ORDER_COPY: dict[str, dict[str, str]] = {
+    "payment_received": {
+        "status": "Payment received",
+        "lead": (
+            "We received your payment for order {order_id}. "
+            "Funds are held safely by Convergeo until delivery."
+        ),
+    },
+    "order_confirmed": {
+        "status": "Order confirmed",
+        # Also sent to cash-on-delivery orders, so no claim about money held (#1956).
+        "lead": "Your order {order_id} is confirmed.",
+    },
+    "order_packed": {
+        "status": "Being packed",
+        "lead": "The seller is packing your order {order_id}.",
+    },
+    "order_ready_pickup": {
+        "status": "Ready for pickup",
+        "lead": (
+            "Order {order_id} is ready to collect. For your safety we never put your pickup PIN "
+            "in email — open Convergeo, go to My orders, and show your PIN or QR to the seller."
+        ),
+    },
+    "order_shipped": {
+        "status": "On its way",
+        "lead": "Your order {order_id} is on its way.",
+    },
+    "order_delivered": {
+        "status": "Delivered",
+        "lead": "Order {order_id} was delivered. Thank you for shopping with Convergeo.",
+    },
+    "order_receipt": {
+        "status": "Order receipt",
+        "lead": "Here is your receipt for order {order_id}.",
+    },
+}
+
+RICH_ORDER_LABELS: dict[str, str] = {
+    "delivery": "Delivery address",
+    "track": "Track order",
+    "view_order": "View order",
+    "view_item": "View item",
+    "and_more": "and {count} more",
+    "qty": "Qty {qty}",
+    "order_total": "Order total",
+    "footer": "Convergeo · shop at vergeo5.com",
+}
 
 CATALOG: dict[str, tuple[str, str, str]] = {
     # --- Customer: order / support / events --------------------------------------
@@ -22,6 +88,14 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "Update on your Convergeo order {order_id}",
         "<p>Your order <strong>{order_id}</strong> is now: <strong>{status_label}</strong>.</p>"
         "<p>Open Convergeo and go to My orders for the details.</p>",
+    ),
+    # Rendered for ``order_status_changed`` when the vendor moves the order to processing.
+    "order_packed": (
+        ORDERS,
+        "Your Convergeo order {order_id} is being packed",
+        "<p>Good news: your order <strong>{order_id}</strong> is being packed by the seller.</p>"
+        "<p>We will email you again when it is ready for pickup or on its way. "
+        "Track it any time in My orders at vergeo5.com.</p>",
     ),
     "order_refund_required": (
         ORDERS,
@@ -217,6 +291,16 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p><strong>Reason:</strong> {reason}</p>",
     ),
     # --- Pilot nudges (email only while WhatsApp/SMS are off; marketing consent applies) --
+    # Ops: sent to the admins who may confirm a cash order's phone (never the phone itself).
+    "admin_cod_confirm_call": (
+        ORDERS,
+        "Cash order {order_id} needs a confirmation call",
+        "<p>A new cash-on-delivery order <strong>{order_id}</strong> "
+        "(<strong>K{amount}</strong>) needs a confirmation call before the shop can send it.</p>"
+        "<p>Open the admin app, go to Orders, and look under "
+        "\u201cCash orders waiting for a call\u201d. Call the customer, then press "
+        "\u201cConfirmed by phone\u201d on the order.</p>",
+    ),
     "review_request": (
         ORDERS,
         "How was your order from {shop_name}?",

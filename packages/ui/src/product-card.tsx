@@ -1,4 +1,6 @@
-import { IconHeart } from "./icons";
+import { formatK } from "@vergeo/i18n";
+
+import { IconHeart, IconPlus } from "./icons";
 import { PriceBlock } from "./price-block";
 import { StarRating } from "./star-rating";
 
@@ -50,6 +52,9 @@ export type ProductCardProps = {
   /** Up to two signal badges under the title (parent enforces the cap). */
   signals?: ReactNode;
 };
+
+/** Longest formatted price (e.g. "K1,234.56") that still fits beside the plus at 360px. */
+const STACK_PRICE_CHARS = 10;
 
 function cx(...parts: Array<string | false | undefined>): string {
   return parts.filter(Boolean).join(" ");
@@ -115,6 +120,9 @@ export function ProductCard({
   }
 
   const compact = density === "compact";
+  // A price too wide to sit beside the 44px plus (about 98px at 360px) takes the full row and
+  // the plus drops underneath it, so the price is never squeezed or clipped.
+  const stackPrice = ngwee != null && formatK(ngwee).length > STACK_PRICE_CHARS;
 
   return (
     <Component
@@ -187,26 +195,8 @@ export function ProductCard({
             {wishlistStatusAnnouncement}
           </span>
         ) : null}
-        {onQuickAdd ? (
-          <button
-            type="button"
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              onQuickAdd();
-            }}
-            aria-label={quickAddLabel}
-            data-testid="product-card-quick-add"
-            className={cx(
-              "v-card__action v-card__action--primary v-card__reveal",
-              "absolute bottom-2 right-2 z-[1] inline-flex min-h-11 items-center rounded-pill px-3 text-sm font-semibold shadow-1",
-            )}
-          >
-            {quickAddLabel}
-          </button>
-        ) : null}
       </div>
-      <div className="flex min-w-0 flex-col gap-0.5 p-[var(--card-pad,var(--sp-2))]">
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 p-[var(--card-pad,var(--sp-2))]">
         <h3 className={cx("v-card__title m-0 line-clamp-2", compact && "v-card__title--compact")}>
           {title}
         </h3>
@@ -219,11 +209,48 @@ export function ProductCard({
             reviewCountLabel={reviewCountLabel}
           />
         ) : null}
-        {ngwee != null ? (
-          <PriceBlock ngwee={ngwee} oldNgwee={oldNgwee} savingsLabel={savingsLabel} />
-        ) : null}
-        <div className="v-card__vendor m-0 min-w-0 truncate">{vendorLabel}</div>
-        {meta ? <div className="text-xs text-text-2">{meta}</div> : null}
+        {/* Price and seller share one block; the 44px plus is pinned to the bottom right of the card,
+            so it lines up across a row and adds no row of its own. A price too wide to sit beside the plus takes the full width and
+            the plus moves down onto the seller's line. */}
+        <div
+          className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_1fr] gap-x-1"
+          data-testid="product-card-price-row"
+          data-stacked={stackPrice ? "true" : undefined}
+        >
+          {ngwee != null ? (
+            <PriceBlock
+              ngwee={ngwee}
+              oldNgwee={oldNgwee}
+              savingsLabel={savingsLabel}
+              className={cx("col-start-1 row-start-1 min-w-0", stackPrice && "col-span-2")}
+            />
+          ) : null}
+          <div className="col-start-1 row-start-2 flex min-w-0 flex-col gap-0.5 self-end">
+            <div className="v-card__vendor m-0 line-clamp-2 min-h-6 min-w-0 break-words">
+              {vendorLabel}
+            </div>
+            {meta ? <div className="text-xs text-text-2">{meta}</div> : null}
+          </div>
+          {onQuickAdd ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                onQuickAdd();
+              }}
+              aria-label={`${quickAddLabel}: ${title}`}
+              data-testid="product-card-quick-add"
+              className={cx(
+                "v-card__action v-card__action--primary",
+                "col-start-2 -mb-1 inline-flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center self-end rounded-full p-0 shadow-1",
+                stackPrice ? "row-start-2" : "row-span-2 row-start-1",
+              )}
+            >
+              <IconPlus className="h-6 w-6" />
+            </button>
+          ) : null}
+        </div>
       </div>
     </Component>
   );

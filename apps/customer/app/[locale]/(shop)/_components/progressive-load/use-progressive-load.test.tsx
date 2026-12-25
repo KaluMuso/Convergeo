@@ -7,13 +7,12 @@ import React, { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProgressiveLoadControls } from "./progressive-load-controls";
-import {
-  useProgressiveLoad,
-  type ProgressivePage,
-} from "./use-progressive-load";
+import { useProgressiveLoad, type ProgressivePage } from "./use-progressive-load";
 
 afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "");
   vi.restoreAllMocks();
 });
 
@@ -38,10 +37,7 @@ function Harness({
   initialItems: Item[];
   initialCursor: string | null;
   resetKey: string;
-  fetchPage: (
-    cursor: string,
-    signal: AbortSignal,
-  ) => Promise<ProgressivePage<Item>>;
+  fetchPage: (cursor: string, signal: AbortSignal) => Promise<ProgressivePage<Item>>;
   preferButtonOnly?: boolean;
 }) {
   const state = useProgressiveLoad<Item>({
@@ -76,10 +72,7 @@ describe("useProgressiveLoad", () => {
   beforeEach(() => {
     vi.stubGlobal(
       "IntersectionObserver",
-      vi.fn(function MockIO(this: {
-        observe: () => void;
-        disconnect: () => void;
-      }) {
+      vi.fn(function MockIO(this: { observe: () => void; disconnect: () => void }) {
         this.observe = vi.fn();
         this.disconnect = vi.fn();
       }),
@@ -137,13 +130,9 @@ describe("useProgressiveLoad", () => {
       expect(screen.getByText("Gamma")).toBeInTheDocument();
     });
 
-    const items = screen
-      .getAllByRole("listitem")
-      .map((node) => node.textContent);
+    const items = screen.getAllByRole("listitem").map((node) => node.textContent);
     expect(items).toEqual(["Alpha", "Beta", "Gamma"]);
-    expect(screen.getByTestId("test-aria-live")).toHaveTextContent(
-      "1 more results loaded.",
-    );
+    expect(screen.getByTestId("test-aria-live")).toHaveTextContent("1 more results loaded.");
     expect(screen.getByTestId("test-end-of-results")).toBeInTheDocument();
   });
 
@@ -155,9 +144,7 @@ describe("useProgressiveLoad", () => {
 
     function Wrapper() {
       const [resetKey, setResetKey] = useState("phones");
-      const [initial, setInitial] = useState<Item[]>([
-        { id: "a", title: "Alpha" },
-      ]);
+      const [initial, setInitial] = useState<Item[]>([{ id: "a", title: "Alpha" }]);
       return (
         <div>
           <button
@@ -252,9 +239,7 @@ describe("useProgressiveLoad", () => {
 
     await user.keyboard("{Enter}");
     await waitFor(() => {
-      expect(screen.getByTestId("test-aria-live")).toHaveTextContent(
-        "2 more results loaded.",
-      );
+      expect(screen.getByTestId("test-aria-live")).toHaveTextContent("2 more results loaded.");
     });
   });
 
@@ -311,13 +296,11 @@ describe("homepage isolation", () => {
   it("does not import progressive loading into the homepage route", async () => {
     const fs = await import("node:fs/promises");
     const path = await import("node:path");
-    const homeDir = path.resolve(__dirname, "../../page.tsx");
-    // shop home is app/[locale]/(shop)/page.tsx — two levels up from progressive-load/
-    const shopHome = path.resolve(__dirname, "../../page.tsx");
+    const homeDir = path.resolve(__dirname, "../../home-page.tsx");
+    // shop home is app/[locale]/(shop)/home-page.tsx (served by (home)/page.tsx) — two levels up from progressive-load/
+    const shopHome = path.resolve(__dirname, "../../home-page.tsx");
     void homeDir;
     const source = await fs.readFile(shopHome, "utf8");
-    expect(source).not.toMatch(
-      /useProgressiveLoad|ProgressiveLoadControls|PlpBrowseClient/,
-    );
+    expect(source).not.toMatch(/useProgressiveLoad|ProgressiveLoadControls|PlpBrowseClient/);
   });
 });

@@ -11,7 +11,9 @@ from app.services.notifications.adapters.base import (
     FailureKind,
     OutboxMessage,
     SendResult,
+    transport_failure_kind,
 )
+from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.templates.sms import render_sms_body
 
 logger = logging.getLogger(__name__)
@@ -202,22 +204,22 @@ class AfricasTalkingSmsAdapter:
                 "Africa's Talking SMS sent",
                 extra={
                     "channel": "sms",
-                    "dedupe_key": message.dedupe_key,
+                    **dedupe_log_fields(message.dedupe_key),
                     "truncated": was_truncated,
                     "septets": gsm7_septet_length(truncated_body),
                 },
             )
             return SendResult(success=True, message="truncated" if was_truncated else None)
-        except httpx.TimeoutException:
+        except httpx.TimeoutException as exc:
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message="AT timeout",
             )
         except httpx.HTTPError as exc:
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message=str(exc),
             )
         finally:

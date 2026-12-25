@@ -57,6 +57,12 @@ afterEach(async () => {
 });
 
 describe("PlatformTpinEditor", () => {
+  it("shows skeleton loading until the current TPIN loads", async () => {
+    request.mockImplementation(() => new Promise(() => {}));
+    await mount();
+    expect(document.body.querySelector("[data-testid='admin-loading']")).toBeTruthy();
+  });
+
   it("saves a valid 10-digit TPIN with a reason", async () => {
     await mount();
     const [tpin, reason] = inputs();

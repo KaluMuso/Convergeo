@@ -86,6 +86,20 @@ describe("order guidance", () => {
     );
   });
 
+  it("tells the shop not to send until the phone is confirmed", () => {
+    wrap(<OrderPaymentExplainer cod paid={false} awaitingSend phoneConfirmPending />);
+    expect(screen.getByTestId("vendor-order-cod-call-first")).toHaveTextContent(
+      /Don't send this order yet/,
+    );
+  });
+
+  it("says the order can be sent once the phone is confirmed", () => {
+    wrap(<OrderPaymentExplainer cod paid={false} awaitingSend />);
+    expect(screen.getByTestId("vendor-order-cod-call-first")).toHaveTextContent(
+      /phone is confirmed/,
+    );
+  });
+
   it("shows the customer's number on cash orders only when one is given", () => {
     wrap(<OrderPaymentExplainer cod paid={false} customerPhone="+260971234567" />);
     expect(screen.getByTestId("vendor-order-cod-customer-phone")).toHaveAttribute(

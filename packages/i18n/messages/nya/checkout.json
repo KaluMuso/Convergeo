@@ -2,6 +2,12 @@
   "checkout.title": "Kugula",
   "checkout.itemCount": "{count, plural, one {# chinthu} other {# zinthu}}",
   "checkout.total": "Zonse: {amount}",
+  "guestGate": {
+    "title": "Lowani kuti mulipire",
+    "body": "Zinthu zanu zasungidwabe.",
+    "signIn": "Lowani",
+    "createAccount": "Pangani account"
+  },
   "cart": {
     "addError": "Sitinathe kuonjezera ku cart. Yesaninso.",
     "addToCart": "Onjezani ku cart",
@@ -17,8 +23,8 @@
     "emptyBody": "Yang'anani zinthu ndi onjezani items kuti muyambe.",
     "emptyTitle": "Cart yanu ndi yopanda kanthu",
     "emptyTrustDelivery": "Ma-zone a delivery a Lusaka amatsimikizidwa pa checkout musanalipire.",
-    "emptyTrustEscrow": "Lipirani mu cash order ikafika pa ma-order oyenera — palibe kulipira pa intaneti.",
-    "emptyTrustPickup": "Pickup ya dziko lonse imakhalabe ilipo pamene delivery palibe.",
+    "emptyTrustEscrow": "⚠ Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery.",
+    "emptyTrustPickup": "⚠ Mulibe mu Lusaka? Pickup kwa ogulitsa pomwe shop imapereka.",
     "freeDeliveryProgress": "{amount} ya {threshold} ku free Lusaka delivery",
     "freeDeliveryUnlocked": "Subtotal ya vendor iyi ikuyenera free Lusaka delivery",
     "itemCount": "{count, plural, one {# item} other {# ma-items}}",
@@ -39,7 +45,7 @@
     "loadErrorBody": "Onani connection ndi yesaninso. Zinthu zanu sizinatayike.",
     "loadErrorRetry": "Yesaninso",
     "multiSellerNote": "Zinthu kuchokera kwa ogulitsa osiyanasiyana zingakhale ndi delivery kapena pickup yosiyana. Wogulitsa aliyense amasankha fulfilment yake pa checkout.",
-    "escrowTeaser": "Cash on delivery: lipirani rider order ikafika. Mudzaona ngati order yanu ili yoyenera pa checkout.",
+    "escrowTeaser": "⚠ Pay with MTN or Airtel Mobile Money or card and we hold the money until you confirm delivery; the seller is paid after that.",
     "stockUnavailableNotice": "Chinthu sichipezeka. Onani cart yanu musanapitirire ku checkout.",
     "unavailableRecoveryTitle": "⚠ Items need attention before checkout",
     "unavailableRecoveryBody": "⚠ Remove sold-out or unavailable items, or update quantities. Your other items stay in the cart.",
@@ -105,7 +111,7 @@
       "removeLabel": "⚠ Remove tickets for {title}",
       "unavailable": "⚠ These tickets can no longer be bought. Remove them to check out.",
       "platformFee": "⚠ Ticket service fee",
-      "prepaidOnly": "⚠ Event tickets are paid online (mobile money or card) and are not available for cash on delivery.",
+      "prepaidOnly": "⚠ Event tickets are paid online (Mobile Money or card) and are not available for cash on delivery.",
       "oneEvent": "⚠ Your cart already has tickets for another event or date. Check those out first, or remove them.",
       "added": "⚠ Tickets added to your cart",
       "addToCart": "⚠ Add to cart",
@@ -119,7 +125,7 @@
     "codStep3": "⚠ You pay on arrival",
     "escrowStep1": "Mwalipira",
     "escrowStep2": "⚠ Ikusungidwa ndi Convergeo",
-    "escrowStep3": "Yatsimikizidwa pa kutumiza",
+    "escrowStep3": "⚠ Released after you confirm delivery",
     "leadTimeWhen": {
       "oneDay": "⚠ within a day",
       "days": "⚠ in about {count} days",
@@ -149,13 +155,13 @@
       "verifying": "Ikuona payment yanu…",
       "viewOrders": "Onani ma-order anu",
       "widgetLabel": "⚠ Order ya Convergeo",
-      "widgetUnavailable": "Card payments sizilipo pano. Yesani mobile money kapena yesaninso pambuyo."
+      "widgetUnavailable": "Card payments sizilipo pano. Yesani Mobile Money kapena yesaninso pambuyo."
     },
     "doneIndicator": "✓",
     "emptyCart": "Cart yanu ndi yopanda kanthu.",
     "error": "China chake chalakwika. Yesaninso.",
     "loading": "Ikuyamba checkout…",
-    "overCodCap": "Order yanu yaposa {cap}, ndalama zomwe cash on delivery ingalipire. Payment ya online silipo pano. Chotsani zinthu zina mu cart kuti mumalize kugula.",
+    "overCodCap": "⚠ Cash on delivery is only for orders up to {cap}. Pay with MTN or Airtel Mobile Money or card for this total, or remove some items to go on.",
     "pageTitle": "Kugula",
     "contact": {
       "title": "Zambiri zanu",
@@ -165,7 +171,7 @@
       "phonePlaceholder": "97X XXX XXX",
       "countryCode": "Code ya dziko",
       "nationalNumber": "Nambala ya mobile",
-      "sendOtp": "Tumizani code",
+      "sendOtp": "Nditumizireni code",
       "verifyOtp": "Tsimikizani ndi kupitiriza",
       "otpAria": "Lembani code ya manambala 6",
       "otpDigit": "Nambala {position} pa {total}",
@@ -176,6 +182,9 @@
       "required": "Lembani nambala yanu ya mobile",
       "invalidPhone": "Lembani nambala ya Zambia yovomerezeka",
       "sendFailed": "Sitinathe kutumiza code. Yesaninso.",
+      "codeLimit": "\u26a0 You asked for too many codes. Wait 10 minutes, then try again, or sign in with email or Google.",
+      "codesOff": "\u26a0 We can't check phone numbers right now. Please contact Convergeo support to place your order.",
+      "codeIfAccount": "\u26a0 If this number has an account, we sent a code on WhatsApp. No code? Create an account below.",
       "wrongCode": "Code iyi si yolondola",
       "expired": "Code yatha — pemphani code yatsopano",
       "throttled": "Mwayesera kwambiri — dikirani {seconds}s",
@@ -190,7 +199,10 @@
       "contactOnlyNote": "We only use this number to call you about this order. Refunds go to the Mobile Money number you pay with.",
       "saveContactPhone": "Save number and continue",
       "whatsappOptIn": "⚠ Send me order updates on WhatsApp",
-      "whatsappStopHint": "⚠ Reply STOP to opt out."
+      "whatsappStopHint": "⚠ Reply STOP to opt out.",
+      "sayHiHint": "⚠ Code not arriving? Open WhatsApp on your phone, check you are online, then tap {resend}.",
+      "sayHiLink": "⚠ Send us Hi",
+      "otherSignIn": "⚠ Use email or Google"
     },
     "fulfilment": {
       "title": "Mungafune kutumizira bwanji?",
@@ -231,6 +243,7 @@
         "promiseLater": "Delivery pa {date}, {start}–{end}"
       },
       "notOffered": "⚠ This seller does not offer that hand-over option for an item in your cart.",
+      "pickupUnavailable": "Kutenga sikuli pa chinthu ichi. Sankhani delivery, kapena wogulitsa wina amene amapereka pickup.",
       "area": {
         "label": "Dera lanu",
         "help": "Sankhani dera lanu kuti tiwerengere mtengo wochokera ku shop kufika kwa inu. Sikofunikira.",
@@ -254,7 +267,7 @@
     "payment": {
       "card": "Debit kapena credit card",
       "cardExplainer": "⚠ Mukatha kuyika order, mukamaliza card payment pa Lenco secure hosted page. Convergeo siimaona zinthu za card yanu.",
-      "providerFeeNote": "Ndalama zochepa za kampani ya mobile money kapena ya card zimawonjezeredwa mukavomereza kulipira.",
+      "providerFeeNote": "Ndalama zochepa za kampani ya Mobile Money kapena ya card zimawonjezeredwa mukavomereza kulipira.",
       "cod": "Cash ikafika",
       "codIneligible": "Cash on delivery ili yokha pa ma-order mpaka {cap}.",
       "codRejected": "Cash on delivery silipo pa total iyi ya order",
@@ -281,7 +294,7 @@
       "railRejected": "Mobile money network iyi sivomerezedwa",
       "railMismatch": "⚠ This number is on a different network. Pick the network that matches it.",
       "railZamtel": "⚠ We can't take Zamtel numbers for checkout yet. Use an MTN or Airtel number.",
-      "railRequired": "Sankhani mobile money network",
+      "railRequired": "Sankhani Mobile Money network",
       "required": "Lembani nambala ya payer",
       "subtitle": "Sankhani momwe mulipirire. Mudzaona zonse pa step yotsatira musanatumize order.",
       "title": "Mungafune kulipira bwanji?",
@@ -302,19 +315,19 @@
       "codOpenOrderLimit": "⚠ You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
     },
     "pending": {
-      "cancelledBody": "Mwadana mobile money prompt. Mutha kuyesanso kapena sankhani payment method ina pa checkout.",
+      "cancelledBody": "Mwakana Mobile Money prompt. Mutha kuyesanso kapena sankhani payment method ina pa checkout.",
       "cancelledCta": "Bwererani ku checkout",
-      "cancelledTitle": "Payment yacotsedwa",
+      "cancelledTitle": "Payment yachotsedwa",
       "codBody": "Khalani ndi {amount} mu cash pamene order yanu ifika. Courier wathu adzatenga payment pa delivery.",
       "codCta": "Onani zinthu za order",
       "youSaved": "⚠ You saved {amount}",
       "codTitle": "Order yaiyikidwa — lipirani pa delivery",
-      "confirmingBody": "Talandira signal ya payment ndipo tikutsimikiza order yanu. Izi si final paid confirmation — onani order status pa escrow updates.",
+      "confirmingBody": "⚠ We are checking your payment. Don't pay again. Your order page will show when it is done.",
       "confirmingTitle": "Tikutsimikiza payment yanu",
       "error": "Sitinathe kutenga payment status. Yesaninso.",
       "loading": "Ikuona payment status…",
       "pageTitle": "Tsimikizani payment",
-      "pollAria": "Tikudikira approval ya mobile money",
+      "pollAria": "Tikudikira approval ya Mobile Money",
       "retry": "Yesaninso payment",
       "retryError": "Sitinathe kuyesanso payment. Onani connection ndi yesaninso.",
       "retrying": "Ikutumiza prompt yatsopano…",
@@ -347,7 +360,7 @@
       "deliveryFees": "Ma-fees a delivery",
       "escrowStep1": "Mwalipira",
       "escrowStep2": "⚠ Ikusungidwa ndi Convergeo",
-      "escrowStep3": "Yatsimikizidwa pa kutumiza",
+      "escrowStep3": "⚠ Released after you confirm delivery",
       "escrowTitle": "⚠ How it works",
       "lineItems": "Zinthu",
       "loading": "Dikirani…",
@@ -432,7 +445,7 @@
       "applied": "{code} applied: {amount} off",
       "paidByPlatform": "⚠ Convergeo pays this discount. The shop still gets its full price.",
       "paidByShop": "This discount is a gift from the shop.",
-      "prepaidOnly": "Coupons work with mobile money or card, not cash on delivery.",
+      "prepaidOnly": "Coupons work with Mobile Money or card, not cash on delivery.",
       "errors": {
         "generic": "That code didn't work. Check it and try again.",
         "not_found": "We couldn't find that code.",
@@ -445,7 +458,7 @@
         "already_used": "You've already used this code.",
         "budget_exhausted": "This offer has ended for this month.",
         "changed": "Your cart changed. Apply the code again.",
-        "cod_not_allowed": "Coupons need mobile money or card payment.",
+        "cod_not_allowed": "Coupons need Mobile Money or card payment.",
         "tooManyAttempts": "Too many tries. Wait a few minutes and try again.",
         "featureUnavailable": "Coupons aren't available yet."
       }
@@ -466,14 +479,14 @@
       "saving": "Saving…",
       "remove": "Si mphatso",
       "saved": "Gift for {name} ({phone})",
-      "prepaidOnly": "Gifts need mobile money or card payment.",
+      "prepaidOnly": "Gifts need Mobile Money or card payment.",
       "errors": {
         "generic": "We couldn't save the gift details. Try again.",
         "consent": "Tick the box to confirm they agreed.",
         "name": "Enter their name.",
         "phone": "Enter a Zambian mobile number, like 097 123 4567.",
         "message": "Gift messages can't include links.",
-        "codNotAllowed": "Gifts need mobile money or card payment.",
+        "codNotAllowed": "Gifts need Mobile Money or card payment.",
         "tooMany": "Too many changes. Wait a few minutes.",
         "featureUnavailable": "Gifts aren't available yet."
       }

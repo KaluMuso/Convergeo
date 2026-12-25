@@ -37,7 +37,10 @@ vi.mock("@vergeo/auth/middleware", async (importOriginal) => {
   };
 });
 vi.mock("next/navigation", () => ({ usePathname: () => fixture.pathname }));
-vi.mock("next-intl", () => ({ useTranslations: () => fixture.translate }));
+vi.mock("next-intl", () => ({
+  useFormatter: () => ({ dateTime: (value: Date) => value.toISOString() }),
+  useTranslations: () => fixture.translate,
+}));
 vi.mock("next/link", () => ({ default: "a" }));
 vi.mock("@vergeo/ui/src/theme-toggle", () => ({ ThemeToggle: () => null }));
 // The notification bell polls its own API; these suites assert permission-shell fetches only.
@@ -47,7 +50,9 @@ vi.mock("../app/[locale]/_components/admin-notification-bell", () => ({
 vi.mock("../app/[locale]/_components/sign-out-button", () => ({
   SignOutButton: () => null,
 }));
-vi.mock("./access-token", () => ({ getBrowserAccessToken: () => fixture.token }));
+vi.mock("./access-token", () => ({
+  getBrowserAccessToken: () => fixture.token,
+}));
 vi.mock("@vergeo/auth/browser-client-lazy", () => ({
   getBrowserClient: async () => ({
     auth: {
@@ -79,7 +84,7 @@ describe("admin navigation from current API permissions", () => {
 
   it.each([
     // Analytics: revenue dashboards need finance (D3), the rest analytics.read.
-    ["finance.read", ["analytics", "orders"]],
+    ["finance.read", ["analytics", "orders", "codHandover"]],
     ["events.manage", ["catalog", "events"]],
     ["products.manage", ["moderation", "catalog"]],
     [
@@ -101,11 +106,11 @@ describe("admin navigation from current API permissions", () => {
     ["services.read", ["services"]],
     ["inventory.read", ["inventory"]],
     // 2026-11 governance permissions.
-    ["finance.operate", ["analytics", "disputes", "orders"]],
+    ["finance.operate", ["analytics", "disputes", "orders", "codHandover"]],
     ["support.manage", ["disputes", "support"]],
     ["services.manage", ["services"]],
     ["audit.read", ["auditLog"]],
-    ["logistics.manage", ["dispatch"]],
+    ["logistics.manage", ["dispatch", "codHandover"]],
   ])("bounds %s to its current destinations", (permission, expected) => {
     expect(visible([permission as string])).toEqual(expected);
   });
@@ -119,6 +124,7 @@ describe("admin navigation from current API permissions", () => {
       "catalog",
       "intake",
       "orders",
+      "codHandover",
       "business",
       "extras",
       "importRequests",
@@ -142,7 +148,7 @@ describe("admin navigation from current API permissions", () => {
     expect(keys).toContain("askAudit");
     expect(keys).toContain("importRequests");
     expect(keys).toContain("vendorListingPack");
-    expect(keys).toHaveLength(30);
+    expect(keys).toHaveLength(31);
     expect(keys).not.toContain("roles");
     expect(visible([], true, true)).toContain("roles");
   });
@@ -157,7 +163,7 @@ describe("admin navigation from current API permissions", () => {
   });
 
   it("removes previously visible items on role update and revocation", () => {
-    expect(visible(["finance.read"])).toEqual(["analytics", "orders"]);
+    expect(visible(["finance.read"])).toEqual(["analytics", "orders", "codHandover"]);
     expect(visible(["products.manage"])).toEqual(["moderation", "catalog"]);
     expect(visible([])).toEqual([]);
   });
@@ -321,7 +327,7 @@ describe("mounted current-permission shell", () => {
       request.resolve(reply(grants()));
     });
     expect(container.querySelector('[data-protected-route="/en/orders"]')).not.toBeNull();
-    expect(navHrefs()).toEqual(["/en/analytics", "/en/orders"]);
+    expect(navHrefs()).toEqual(["/en/analytics", "/en/orders", "/en/orders/cod-handover"]);
     expect(calls[0]?.init.cache).toBe("no-store");
   });
 
@@ -365,7 +371,13 @@ describe("mounted current-permission shell", () => {
     await renderRoute("/en/orders");
     current = grants(["finance.read", "products.manage"]);
     await refocus();
-    expect(navHrefs()).toEqual(["/en/analytics", "/en/moderation", "/en/catalog", "/en/orders"]);
+    expect(navHrefs()).toEqual([
+      "/en/analytics",
+      "/en/moderation",
+      "/en/catalog",
+      "/en/orders",
+      "/en/orders/cod-handover",
+    ]);
     current = grants(["products.manage"]);
     await refocus();
     expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
@@ -640,7 +652,16 @@ describe("route changes reuse confirmed grants while rechecking", () => {
     current = grants(["finance.read", "products.manage"]);
     await renderRoute("/en/orders");
     nextReply = Promise.resolve(
-      reply({ error: { code: "forbidden", message: "Denied", request_id: "local-only" } }, 403),
+      reply(
+        {
+          error: {
+            code: "forbidden",
+            message: "Denied",
+            request_id: "local-only",
+          },
+        },
+        403,
+      ),
     );
     await renderRoute("/en/moderation");
     expect(container.querySelector("[data-protected-route]")).toBeNull();
@@ -706,7 +727,10 @@ describe("refocus rechecks grants quietly", () => {
           children: React.createElement(
             "div",
             { "data-protected-route": path },
-            React.createElement("input", { "data-draft": "", defaultValue: "" }),
+            React.createElement("input", {
+              "data-draft": "",
+              defaultValue: "",
+            }),
           ),
         }),
       );
@@ -739,7 +763,16 @@ describe("refocus rechecks grants quietly", () => {
     current = grants(["finance.read", "products.manage"]);
     await renderWithForm("/en/moderation");
     nextReply = Promise.resolve(
-      reply({ error: { code: "forbidden", message: "Denied", request_id: "local-only" } }, status),
+      reply(
+        {
+          error: {
+            code: "forbidden",
+            message: "Denied",
+            request_id: "local-only",
+          },
+        },
+        status,
+      ),
     );
     await refocus();
     expect(typed()).toBeNull();
@@ -758,12 +791,32 @@ describe("refocus rechecks grants quietly", () => {
   });
 });
 
+describe("support.manage reaches the returns board without finance order tools", () => {
+  it("opens /orders/returns but denies order search and detail", async () => {
+    current = grants(["support.manage"]);
+    await renderRoute("/en/orders/returns");
+    expect(container.querySelector('[data-protected-route="/en/orders/returns"]')).not.toBeNull();
+    await renderRoute("/en/orders");
+    expect(container.querySelector("[data-protected-route]")).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+    await renderRoute("/en/orders/some-order");
+    expect(container.querySelector("[data-protected-route]")).toBeNull();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("shell.permissionDenied");
+  });
+
+  it("does not add an Orders nav link for support-only operators", async () => {
+    current = grants(["support.manage"]);
+    await renderRoute("/en/orders/returns");
+    expect(navHrefs()).toEqual(["/en/disputes", "/en/support"]);
+  });
+});
+
 describe("logistics.manage reaches the dispatch board and order detail only", () => {
   it("shows a Dispatch nav item and opens /orders/dispatch", async () => {
     current = grants(["logistics.manage"]);
     await renderRoute("/en/orders/dispatch");
     expect(container.querySelector('[data-protected-route="/en/orders/dispatch"]')).not.toBeNull();
-    expect(navHrefs()).toEqual(["/en/orders/dispatch"]);
+    expect(navHrefs()).toEqual(["/en/orders/dispatch", "/en/orders/cod-handover"]);
   });
 
   it("opens an order detail page, but not order search", async () => {

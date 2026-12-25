@@ -1,0 +1,16 @@
+{
+  "batch": "P4",
+  "profile": "Fast-3G/360×740 mobile (Lighthouse mobile emulation)",
+  "localLighthouse": "Not collected on this VM — `pnpm start` returns HTTP 500 without Supabase env. Re-run Lighthouse on staging after merge.",
+  "completeness": [
+    { "id": "C056", "path": "/account/people/add", "before": 76, "afterEstimate": 90 },
+    { "id": "C057", "path": "/account/people/chats/[threadId]", "before": 70, "afterEstimate": 88 },
+    { "id": "C058", "path": "/account/people/contacts", "before": 76, "afterEstimate": 91 },
+    { "id": "C060", "path": "/account/people/requests", "before": 75, "afterEstimate": 89 },
+    { "id": "C061", "path": "/account/preferences", "before": 78, "afterEstimate": 88 },
+    { "id": "C063", "path": "/account/profile", "before": 82, "afterEstimate": 88 },
+    { "id": "C064", "path": "/account/quotes/[id]", "before": 74, "afterEstimate": 86 },
+    { "id": "C066", "path": "/account/recent", "before": 82, "afterEstimate": 92 },
+    { "id": "C070", "path": "/account/tickets/[id]/transfer", "before": 69, "afterEstimate": 87 }
+  ]
+}

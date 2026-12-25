@@ -9,6 +9,7 @@ import {
 } from "@vergeo/config/security-headers";
 import createNextIntlPlugin from "next-intl/plugin";
 
+import { apexHostRedirects } from "./lib/apex-host-redirects";
 import { resolveApiBaseUrl } from "./lib/api-base-url";
 import { assertCiPerfBuild } from "./lib/ci-perf-harness";
 
@@ -119,6 +120,13 @@ const nextConfig: NextConfig = {
   eslint: {
     dirs: ["app"],
   },
+  // Help articles are read from disk at request time (readdirSync/readFileSync on a
+  // computed path), which Next's file tracing cannot see, so the serverless functions
+  // shipped without content/help ("ENOENT scandir .../content/help"). Ship them explicitly.
+  outputFileTracingIncludes: {
+    "/[locale]/help": ["./content/help/**/*"],
+    "/[locale]/help/[slug]": ["./content/help/**/*"],
+  },
   images: {
     remotePatterns: [
       {
@@ -130,6 +138,7 @@ const nextConfig: NextConfig = {
   // "Directory" was renamed to "Vendors" (owner, Nov 2026); keep old links working.
   async redirects() {
     return [
+      ...apexHostRedirects(),
       { source: "/:locale/directory", destination: "/:locale/vendors", permanent: true },
       { source: "/:locale/shops", destination: "/:locale/vendors", permanent: true },
     ];

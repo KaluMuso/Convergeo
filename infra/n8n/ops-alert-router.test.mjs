@@ -176,6 +176,26 @@ test('background ticks still wait for the second transient failure', () => {
   assert.equal(second.hold, false);
 });
 
+test('a held P0 background tick that fails again 20 minutes later emails at once, not only within 6 minutes', () => {
+  const ev = (ms) => base({ workflow_id: TICKET_ISSUE, node_name: 'Issue Paid Ticket Orders', error_class: 'HTTP_502', category: 'money_job_failure', severity: 'P0', occurred_ms: ms });
+  const first = dedupe(ev(T0));
+  assert.equal(first.hold, true, 'first blip is still held');
+  const heldRow = { id: 3, fingerprint: 'f', held: 'true', last_seen_ms: T0, incident_id: 'inc-x', occurrences: 1 };
+  for (const gapMin of [1, 7, 20, 29]) {
+    const again = dedupe(ev(T0 + gapMin * 60000), [heldRow]);
+    assert.equal(again.hold, false, `${gapMin} min`);
+    assert.equal(again.is_new, true, `${gapMin} min`);
+  }
+});
+
+test('a planned-restart mute still holds the repeat failure (no email)', () => {
+  const ev = base({ workflow_id: TICKET_ISSUE, node_name: 'Issue Paid Ticket Orders', error_class: 'HTTP_502', category: 'money_job_failure', severity: 'P0', occurred_ms: T0 + 20 * 60000 });
+  const mute = { id: 1, until_ms: T0 + 25 * 60000 };
+  const out = runCode('Apply Dedupe Window', { 'Normalise and Redact': [ev], 'Find Active Mute': [mute] },
+    [{ id: 3, fingerprint: 'f', held: 'true', last_seen_ms: T0, incident_id: 'inc-x', occurrences: 1 }]);
+  assert.equal(out[0].json.hold, true);
+});
+
 test('escalation email and ack-link flow are still present', () => {
   assert.match(node('Escalate Email to Backup').parameters.jsonBody, /ESCALATED, no ack in 10 min/);
   assert.equal(node('Wait 10 min for Ack').parameters.amount, 10);

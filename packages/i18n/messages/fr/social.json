@@ -1,62 +1,62 @@
 {
-  "title": "People",
+  "title": "Personnes",
   "nav": {
     "contacts": "Contacts",
-    "requests": "Requests",
-    "add": "Add people"
+    "requests": "Demandes",
+    "add": "Ajouter des personnes"
   },
   "contacts": {
     "title": "Contacts",
-    "empty": "No contacts yet. Add people to start chatting.",
+    "empty": "Aucun contact pour le moment. Ajoutez des personnes pour commencer à discuter.",
     "message": "Message",
-    "gift": "Send a gift",
-    "remove": "Remove",
-    "block": "Block",
-    "report": "Report"
+    "gift": "Envoyer un cadeau",
+    "remove": "Supprimer",
+    "block": "Bloquer",
+    "report": "Signaler"
   },
   "requests": {
-    "title": "Requests",
-    "incoming": "Incoming",
-    "outgoing": "Outgoing",
-    "pending": "Pending",
+    "title": "Demandes",
+    "incoming": "Reçues",
+    "outgoing": "Envoyées",
+    "pending": "En attente",
     "status": {
-      "pending": "Pending",
-      "accepted": "Accepted",
-      "ignored": "Ignored",
-      "cancelled": "Cancelled"
+      "pending": "En attente",
+      "accepted": "Acceptée",
+      "ignored": "Ignorée",
+      "cancelled": "Annulée"
     },
-    "accept": "Accept",
-    "ignore": "Ignore",
-    "block": "Block",
-    "empty": "No requests right now."
+    "accept": "Accepter",
+    "ignore": "Ignorer",
+    "block": "Bloquer",
+    "empty": "Aucune demande pour le moment."
   },
   "add": {
-    "title": "Add people",
-    "handleLabel": "Vergeo ID (@handle)",
-    "handlePlaceholder": "e.g. kalu_shop",
-    "sendRequest": "Send request",
-    "scanTitle": "Scan or show my code",
-    "myQrTitle": "My code",
-    "contactsTitle": "Find friends from my contacts",
-    "contactsExplainer": "We only check which of your contacts are on Convergeo. Numbers are scrambled on your phone and never stored.",
-    "pickContacts": "Choose from contacts",
-    "shareLink": "Share my Convergeo link",
-    "inviteWhatsApp": "Invite on WhatsApp",
-    "inviteContact": "Invite",
-    "addMatch": "Add",
-    "notOnApp": "Not on Convergeo yet",
-    "phoneDiscoveryLabel": "Let people find me by my phone number",
-    "phoneDiscoveryHelp": "Off by default. Only users who opt in can be matched."
+    "title": "Ajouter des personnes",
+    "handleLabel": "Identifiant Vergeo (@handle)",
+    "handlePlaceholder": "ex. kalu_shop",
+    "sendRequest": "Envoyer la demande",
+    "scanTitle": "Scanner ou afficher mon code",
+    "myQrTitle": "Mon code",
+    "contactsTitle": "Trouver des amis dans mes contacts",
+    "contactsExplainer": "Nous vérifions uniquement lesquels de vos contacts utilisent Convergeo. Les numéros sont chiffrés sur votre téléphone et ne sont jamais conservés.",
+    "pickContacts": "Choisir dans les contacts",
+    "shareLink": "Partager mon lien Convergeo",
+    "inviteWhatsApp": "Inviter sur WhatsApp",
+    "inviteContact": "Inviter",
+    "addMatch": "Ajouter",
+    "notOnApp": "Pas encore sur Convergeo",
+    "phoneDiscoveryLabel": "Autoriser les autres à me trouver via mon numéro de téléphone",
+    "phoneDiscoveryHelp": "Désactivé par défaut. Seuls les utilisateurs qui l'activent peuvent être trouvés."
   },
   "chat": {
-    "title": "Chat",
-    "placeholder": "Type a message",
-    "send": "Send",
-    "polling": "Checking for new messages…"
+    "title": "Discussion",
+    "placeholder": "Écrivez un message",
+    "send": "Envoyer",
+    "polling": "Recherche de nouveaux messages…"
   },
   "errors": {
-    "disabled": "People is not available.",
-    "loadFailed": "Could not load. Try again.",
-    "generic": "Something went wrong."
+    "disabled": "La section Personnes n'est pas disponible.",
+    "loadFailed": "Échec du chargement. Veuillez réessayer.",
+    "generic": "Une erreur s'est produite."
   }
 }

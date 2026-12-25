@@ -28,6 +28,7 @@ from app.services.cart.grouping import (
     line_variant_options,
     listing_display_title,
 )
+from app.services.cart.line_images import lookup_cart_line_images
 from app.services.cart.merge import (
     MergeConflict,
     MergeResolution,
@@ -40,6 +41,7 @@ from app.services.cart.store import (
     fetch_active_cart_by_guest,
     fetch_listing,
     fetch_listings_for_items,
+    get_service_client,
     service_db_client,
 )
 from app.services.cart.tickets import (
@@ -69,6 +71,7 @@ from app.services.offers.apply import OfferPricing, price_line_views, price_unif
 from app.services.payments.gate import payments_enabled
 from app.services.pilot_hide import WISHLIST_FLAG, require_pilot_hide
 from app.services.stock.revalidate import CartLineSnapshot, revalidate_lines
+from app.services.wholesale.access import wholesale_pricing_eligible
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request, Response
 from jwt.exceptions import InvalidTokenError
@@ -158,6 +161,8 @@ class CartLineResponse(BaseModel):
     #: W8 offers — list total before the offer (None when no offer priced the line).
     list_line_total_ngwee: int | None = None
     offer_id: str | None = None
+    #: Cloudinary public id of the line's thumbnail; None shows the placeholder.
+    image_public_id: str | None = None
 
 
 class OfferGiftResponse(BaseModel):
@@ -311,11 +316,17 @@ async def _optional_current_user(request: Request) -> CurrentUser | None:
 
 
 def _business_eligible_for_user(user_id: str | None) -> bool:
-    """Wholesale/tier pricing is vendor-app only (founder decision): no customer
-    cart is ever priced as a business buyer, whatever the account's business
-    status. Wholesale listings are therefore rejected and every line stays at
-    retail. Kept as one seam so no cart path can drift back to a status lookup."""
-    return False
+    """Wholesale/tier pricing applies only with the ``wholesale_buyer`` flag ON and
+    a verified business buyer (``app.services.wholesale.access``). Flag OFF keeps
+    the founder rule: every cart line is retail and wholesale listings are
+    rejected. Kept as one seam so no cart path can drift back to a status lookup."""
+    if not user_id:
+        return False
+    try:
+        service = get_service_client()
+    except Exception:
+        return False
+    return wholesale_pricing_eligible(service, user_id)
 
 
 def _resolve_guest_token(request: Request, settings: Settings) -> str | None:
@@ -599,6 +610,7 @@ def _build_cart_response(
     )
     vendor_groups = group_by_vendor(line_views)
     vendor_names = _vendor_display_names([group.vendor_id for group in vendor_groups])
+    line_images = lookup_cart_line_images([line.listing_id for line in line_views])
     subtotal = (
         sum(line.line_total_ngwee for line in line_views)
         if offer_pricing is not None
@@ -633,6 +645,7 @@ def _build_cart_response(
                 variant_options=_variant_option_responses(line),
                 list_line_total_ngwee=line.list_line_total_ngwee,
                 offer_id=line.offer_id,
+                image_public_id=line_images.get(line.listing_id),
             )
             for line in line_views
         ],
@@ -664,6 +677,7 @@ def _build_cart_response(
                         variant_options=_variant_option_responses(item),
                         list_line_total_ngwee=item.list_line_total_ngwee,
                         offer_id=item.offer_id,
+                        image_public_id=line_images.get(item.listing_id),
                     )
                     for item in group.items
                 ],

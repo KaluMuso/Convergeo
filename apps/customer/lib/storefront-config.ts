@@ -1,4 +1,5 @@
 import { absoluteApiUrl, getApiBaseUrl } from "./api-base-url";
+import { fetchRead } from "./fetch-read";
 
 /**
  * Read-only storefront display thresholds from `GET /public/config/storefront`
@@ -18,6 +19,8 @@ export type StorefrontConfig = {
   eventsLive: boolean;
   /** Per-checkout pilot cap (ngwee); null when unset or off. */
   pilotMaxOrderNgwee: number | null;
+  /** Public product Q&A (`product_questions` flag on the API). */
+  productQuestionsEnabled: boolean;
 };
 
 export const EMPTY_STOREFRONT_CONFIG: StorefrontConfig = {
@@ -29,6 +32,7 @@ export const EMPTY_STOREFRONT_CONFIG: StorefrontConfig = {
   servicesLive: false,
   eventsLive: false,
   pilotMaxOrderNgwee: null,
+  productQuestionsEnabled: false,
 };
 
 function nonNegativeInt(value: unknown): number | null {
@@ -54,6 +58,7 @@ export function parseStorefrontConfig(payload: unknown): StorefrontConfig {
       const cap = nonNegativeInt(record.pilot_max_order_ngwee);
       return cap !== null && cap > 0 ? cap : null;
     })(),
+    productQuestionsEnabled: record.product_questions_enabled === true,
   };
 }
 
@@ -64,7 +69,10 @@ export async function fetchStorefrontConfig(): Promise<StorefrontConfig> {
     return EMPTY_STOREFRONT_CONFIG;
   }
   try {
-    const response = await fetch(url, { next: { revalidate: 60 } });
+    const response = await fetchRead(url, {
+      next: { revalidate: 60 },
+      signal: AbortSignal.timeout(2_000),
+    });
     if (!response.ok) {
       return EMPTY_STOREFRONT_CONFIG;
     }

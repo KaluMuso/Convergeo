@@ -298,13 +298,22 @@ class TestClientKey:
         req = _request({"X-Forwarded-For": "6.6.6.6, 41.77.1.9"})
         assert trusted_client_key(req) == "41.77.1.9"
 
-    def test_cf_connecting_ip_used_only_behind_cloudflare(self) -> None:
+    def test_cf_connecting_ip_ignored_by_default(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.delenv("TRUST_CF_CONNECTING_IP", raising=False)
+        req = _request({"X-Forwarded-For": CF_EDGE, "CF-Connecting-IP": "41.77.1.9"})
+        assert trusted_client_key(req) == CF_EDGE
+
+    def test_cf_connecting_ip_used_only_behind_cloudflare(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("TRUST_CF_CONNECTING_IP", "true")
         via_cf = _request({"X-Forwarded-For": CF_EDGE, "CF-Connecting-IP": "41.77.1.9"})
         assert trusted_client_key(via_cf) == "41.77.1.9"
         spoofed = _request({"X-Forwarded-For": "41.77.1.9", "CF-Connecting-IP": "1.2.3.4"})
         assert trusted_client_key(spoofed) == "41.77.1.9"
 
-    def test_falls_back_to_peer_and_handles_garbage(self) -> None:
+    def test_falls_back_to_peer_and_handles_garbage(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("TRUST_CF_CONNECTING_IP", "true")
         assert trusted_client_key(_request({})) == "10.0.0.5"
         assert trusted_client_key(_request({"X-Forwarded-For": "not-an-ip"})) == "unknown"
         cf_bad = _request({"X-Forwarded-For": CF_EDGE, "CF-Connecting-IP": "zzz"})

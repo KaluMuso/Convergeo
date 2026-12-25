@@ -310,5 +310,18 @@
       "extras_requested": "⚠ A seller requested an extra: {name}.",
       "kyc_submitted": "KYC yatsopano ikudikira kuunikidwa."
     }
+  },
+  "inbound": {
+    "orderStatus": {
+      "placed": "Oda {ref} yalandiridwa, ikudikira sitolo kuvomereza.",
+      "confirmed": "Sitolo lavomereza oda {ref}, ikukonzedwa.",
+      "processing": "Oda {ref} ikukonzedwa.",
+      "ready": "Oda {ref} yakonzeka kutengedwa.",
+      "shipped": "Oda {ref} ili mu njira, ikubwera.",
+      "delivered": "Oda {ref} yafika. Zikomo pogula pa Convergeo.",
+      "completed": "Oda {ref} yatha. Zikomo pogula pa Convergeo.",
+      "cancelled": "Oda {ref} yathetsedwa. Ngati munalipira, ndalama zanu zibwezedwa motsatira ndondomeko."
+    },
+    "noOrders": "Sitinapeze oda yaposachedwa ya nambala iyi. Gulu lathu likuyankhani posachedwa."
   }
 }

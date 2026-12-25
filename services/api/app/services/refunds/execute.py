@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import logging
 import uuid
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Literal, Protocol, cast
 
 from app.errors import AppError
+from app.services.commissions.engine import commission_for_refunded_item
 from app.services.coupons.rules import refund_discount_share_ngwee
 from app.services.escrow.order_money_gate import (
     OrderMoneyGateError,
@@ -126,7 +128,8 @@ def _fetch_order(service_client: ServiceRoleClient, order_id: str) -> dict[str, 
     response = (
         service_client.client.table("orders")
         .select(
-            "id, vendor_id, delivery_fee_ngwee, status, cod, coupon_discount_ngwee, coupon_funder"
+            "id, vendor_id, delivery_fee_ngwee, status, cod, coupon_discount_ngwee, coupon_funder, "
+            "commission_snapshot"
         )
         .eq("id", order_id)
         .maybe_single()
@@ -374,6 +377,7 @@ def _post_post_release_clawback(
     clawback_ngwee: int,
     refunded_delivery_fee_ngwee: int = 0,
     promo_return_ngwee: int = 0,
+    commission_return_ngwee: int = 0,
 ) -> str:
     # The delivery fee went to delivery_revenue at release (never to the vendor):
     # refund it from there, and claw only the rest back from the vendor. Orders
@@ -400,8 +404,41 @@ def _post_post_release_clawback(
         vendor_id=vendor_id,
         delivery_fee_ngwee=platform_fee_ngwee,
         promo_return_ngwee=promo_return_ngwee,
+        commission_return_ngwee=max(0, min(commission_return_ngwee, clawback_ngwee)),
     )
     return posted.id
+
+
+def _commission_still_returnable(service_client: ServiceRoleClient, order_id: str) -> int:
+    """Commission captured at release minus what earlier refunds already gave back."""
+    try:
+        captured = summarize_order_release_ledger(order_id).commission_captured_ngwee
+    except ReleaseAccountingError as exc:
+        raise AppError(
+            "refund_ledger_lookup_failed",
+            "Could not read the order's captured commission; retry the refund",
+            503,
+            {"order_id": order_id},
+        ) from exc
+    response = (
+        service_client.client.table("refunds")
+        .select("status, breakdown")
+        .eq("order_id", order_id)
+        .execute()
+    )
+    returned = 0
+    for row in _rows(response):
+        if row.get("status") not in ACTIVE_REFUND_STATUSES:
+            continue
+        breakdown = row.get("breakdown")
+        if isinstance(breakdown, dict):
+            returned += _stored_commission_return(breakdown)
+    return max(0, captured - returned)
+
+
+def _stored_commission_return(breakdown: Mapping[str, Any]) -> int:
+    raw = breakdown.get("commission_return_ngwee")
+    return raw if isinstance(raw, int) and raw > 0 else 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -640,6 +677,7 @@ def _complete_refund_money_path(
                     lane1.delivery_fee_ngwee if lane == 1 and lane1 is not None else 0
                 ),
                 promo_return_ngwee=promo_return,
+                commission_return_ngwee=_stored_commission_return(breakdown),
             )
         )
 
@@ -854,6 +892,29 @@ def _order_advance_recovered(order_id: str) -> bool:
     return summary.advance_recovered_ngwee > 0
 
 
+def _return_or_resume_same_key(
+    service_client: ServiceRoleClient,
+    *,
+    row: dict[str, Any],
+    return_transport_ngwee: int,
+    customer_rail: CustomerRail,
+    customer_momo: str,
+) -> RefundExecutionResult:
+    """Another call with our source_key got there first: return or resume its refund."""
+    status = str(row.get("status") or "")
+    if status == "completed" or status in AWAITING_PROVIDER_STATUSES:
+        return _result_from_existing(row)
+    if status in {"processing", "pending"}:
+        return _resume_processing_refund(
+            service_client=service_client,
+            existing=row,
+            return_transport_ngwee=return_transport_ngwee,
+            customer_rail=customer_rail,
+            customer_momo=customer_momo,
+        )
+    return _result_from_existing(row)
+
+
 def execute_refund(
     *,
     service_client: ServiceRoleClient,
@@ -871,6 +932,7 @@ def execute_refund(
     override_service_booking_block: bool = False,
     override_actor: str | None = None,
     full_item_refund: bool = False,
+    commission_listing_id: str | None = None,
 ) -> RefundExecutionResult:
     """Execute or return an existing refund for a caller source_key (double-execution guarded).
 
@@ -1102,13 +1164,31 @@ def execute_refund(
     # Cumulative cap, both phases: refunds already committed on this order plus this
     # one must not exceed what the customer paid (double refund on a released order,
     # return + dispute on the same order, ...).
-    _assert_within_paid_cap(
-        service_client,
-        order=order,
-        order_id=order_id,
-        new_refund_ngwee=refund_amount,
-        new_promo_return_ngwee=coupon_share.promo_return_ngwee,
-    )
+    try:
+        _assert_within_paid_cap(
+            service_client,
+            order=order,
+            order_id=order_id,
+            new_refund_ngwee=refund_amount,
+            new_promo_return_ngwee=coupon_share.promo_return_ngwee,
+        )
+    except AppError as exc:
+        # A concurrent call with the SAME key may have inserted its row between our
+        # first lookup and this check; that row then counts against the cap, so it
+        # would make us reject our own refund. Return/resume the winner instead.
+        # Any other (genuine) overrun, or no same-key row, still fails closed.
+        if getattr(exc, "code", None) != "refund_exceeds_paid":
+            raise
+        winner = _find_existing_refund(service_client, source_key=source_key)
+        if winner is None:
+            raise
+        return _return_or_resume_same_key(
+            service_client,
+            row=winner,
+            return_transport_ngwee=return_transport_ngwee,
+            customer_rail=customer_rail,
+            customer_momo=customer_momo,
+        )
 
     refund_id = str(uuid.uuid4())
     breakdown: dict[str, Any]
@@ -1127,6 +1207,34 @@ def execute_refund(
         breakdown["delivery_fee_ngwee_override"] = delivery_fee_ngwee_override
     if full_item_refund:
         breakdown["full_item_refund"] = True
+        if phase == RefundPhase.POST_RELEASE and lane == 2 and item_ngwee_override is not None:
+            # Pilot change-of-mind after the shop was paid: the shop gives back only the net
+            # it received; Convergeo refunds its own commission on the item (decided once
+            # here, so a crash-resume posts the same split).
+            # The commission was captured on the snapshot line total, which a vendor-funded
+            # coupon already reduced; a platform-funded coupon leaves it at full price.
+            commission_basis = item_ngwee_override
+            if coupon_share.discount_ngwee > 0 and coupon_share.funder != "platform":
+                commission_basis = max(0, item_ngwee_override - coupon_share.discount_ngwee)
+            commission_back = commission_for_refunded_item(
+                order.get("commission_snapshot") or {},
+                item_ngwee=commission_basis,
+                listing_id=commission_listing_id,
+            )
+            if coupon_share.promo_return_ngwee > 0:
+                # Platform-funded coupon: the split is not bounded against the promo
+                # share yet, so keep the old full-net clawback (pilot coupons are
+                # vendor-funded only).
+                commission_back = 0
+            if commission_back > 0:
+                # Never return more than the commission actually captured at release
+                # (a pre-release partial refund scaled it) less earlier returns.
+                commission_back = min(
+                    commission_back,
+                    _commission_still_returnable(service_client, order_id),
+                )
+            if commission_back > 0:
+                breakdown["commission_return_ngwee"] = commission_back
     if coupon_share.discount_ngwee > 0:
         # What the customer did not pay is never refunded to them: the share
         # stays with the funder (platform share returns to marketing_expense).
@@ -1155,20 +1263,13 @@ def execute_refund(
         raced = _find_existing_refund(service_client, source_key=source_key)
         if raced is None:
             raise
-        raced_status = str(raced.get("status") or "")
-        if raced_status == "completed":
-            return _result_from_existing(raced)
-        if raced_status in AWAITING_PROVIDER_STATUSES:
-            return _result_from_existing(raced)
-        if raced_status in {"processing", "pending"}:
-            return _resume_processing_refund(
-                service_client=service_client,
-                existing=raced,
-                return_transport_ngwee=return_transport_ngwee,
-                customer_rail=customer_rail,
-                customer_momo=customer_momo,
-            )
-        return _result_from_existing(raced)
+        return _return_or_resume_same_key(
+            service_client,
+            row=raced,
+            return_transport_ngwee=return_transport_ngwee,
+            customer_rail=customer_rail,
+            customer_momo=customer_momo,
+        )
     inserted = _single_row(insert_response)
     if inserted is not None:
         refund_id = str(inserted.get("id", refund_id))

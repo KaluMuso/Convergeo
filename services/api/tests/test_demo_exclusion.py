@@ -617,12 +617,13 @@ def test_search_and_suggest_exclude_demo_listing_hits(
     result = asyncio.run(run_search(store, query="phone", include_wholesale=True))
     ids = {hit.entity_id for hit in result.results}
     assert REAL_LISTING_ID in ids
-    assert REAL_PRODUCT_ID in ids
+    # The real product is folded into its own live listing (#1873): one card.
+    assert REAL_PRODUCT_ID not in ids
     assert REAL_VENDOR_ID in ids
     assert DEMO_LISTING_ID not in ids
     assert DEMO_PRODUCT_ID not in ids
     assert DEMO_VENDOR_ID not in ids
-    assert result.total == 3
+    assert result.total == 2
 
     suggestions = run_suggest(store, query="phone", include_wholesale=True).suggestions
     titles = {item.title for item in suggestions}

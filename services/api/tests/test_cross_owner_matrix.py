@@ -59,10 +59,14 @@ SHARED_ID_ROUTES: dict[tuple[str, str], str] = {
         "An active vendor matched to the job (quotes.py _assert_provider_matched) may quote it;"
         " the quote row carries the caller's own vendor id."
     ),
+    ("GET", "/jobs/{job_id}/quotes"): (
+        "A matched provider may list, but gets only their own quotes. The poisoned fake makes"
+        " any vendor look matched; test_quotes.py TestAuthz proves the refusals."
+    ),
     ("POST", "/qa/{kind}/{item_id}/flag"): (
         "Community flagging: any signed-in user may flag any Q&A item (bumps flag_count). "
-        "NOTE: there is no per-user dedupe (retention.py flag_qa), so one user can reach "
-        "AUTO_HIDE_FLAGS alone; tracked as a follow-up issue, not fixed here."
+        "One flag per user per item (qa_flags, #1526); test_retention_and_recommendations "
+        "proves repeat flags are a no-op."
     ),
     (
         "DELETE",
@@ -102,6 +106,8 @@ UNVERIFIED: dict[tuple[str, str], str] = {
     ("POST", "/organiser/events/{event_id}/end"): _GATE,
     ("POST", "/organiser/events/{event_id}/publish"): _GATE,
     ("GET", "/vendor/ai-assist/catalog/{product_id}/options"): _GATE,
+    ("POST", "/vendor/ai-media/illustration/{suggestion_id}/accept"): _GATE
+    + "; covered by test_ai_media_illustration.py",
     ("POST", "/clips/{clip_id}/comments"): _GATE,
     ("GET", "/vendor/event-collaboration/requests/{request_id}"): _GATE,
     ("PATCH", "/vendor/event-collaboration/requests/{request_id}"): _GATE,
@@ -131,7 +137,6 @@ UNVERIFIED: dict[tuple[str, str], str] = {
     + "; covered by test_wallet_tickets_authz.py",
     ("DELETE", "/cart/tickets/{line_id}"): _NO_DB,
     ("GET", "/disputes/orders/{order_id}"): _NO_DB + "; covered by test_disputes_authz.py",
-    ("GET", "/jobs/{job_id}/quotes"): _NO_DB,
     ("POST", "/me/free-bookings/{booking_id}/cancel"): _NO_DB
     + "; covered by tests/rls/test_free_booking_transition_authz_db.py",
     ("POST", "/products/{slug}/questions"): _NO_DB,
@@ -344,6 +349,13 @@ def harness(_module_harness: _Harness, monkeypatch: pytest.MonkeyPatch) -> _Harn
     wrapper = _Wrapper(_module_harness)
     monkeypatch.setattr("app.deps.get_supabase_service_client", lambda: wrapper)
     monkeypatch.setattr("app.supabase_client.get_supabase_service_client", lambda: wrapper)
+    # The fake client has no Auth admin API. Answer the confirmed-phone lookup with a
+    # confirmed number that is not persona A's, so ticket transfer routes still reach the
+    # ownership refusal (403) instead of an Auth outage (503).
+    monkeypatch.setattr(
+        "app.routers.ticket_transfer.lookup_confirmed_phone_strict",
+        lambda _client, *, user_id: "+260000000000",
+    )
     return _module_harness
 
 

@@ -5,12 +5,33 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Protocol, runtime_checkable
 
+import httpx
+from app.services.notifications.dedupe import dedupe_log_fields
+
 logger = logging.getLogger(__name__)
 
 
 class FailureKind(StrEnum):
     RETRYABLE = "retryable"
     PERMANENT = "permanent"
+    #: The provider may have accepted the message (timeout or dropped connection after the
+    #: request was sent). Never retried and never falls back: the row is parked for review.
+    UNCERTAIN = "uncertain"
+
+
+#: Errors raised before any request bytes reached the provider, so a retry cannot duplicate.
+_NOT_SENT_ERRORS: tuple[type[Exception], ...] = (
+    httpx.ConnectError,
+    httpx.ConnectTimeout,
+    httpx.PoolTimeout,
+)
+
+
+def transport_failure_kind(exc: Exception) -> FailureKind:
+    """RETRYABLE only when the request provably never left; anything else is UNCERTAIN."""
+    if isinstance(exc, _NOT_SENT_ERRORS):
+        return FailureKind.RETRYABLE
+    return FailureKind.UNCERTAIN
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +78,7 @@ class NoopAdapter:
         self._record(message)
         logger.info(
             "NoopAdapter sent notification",
-            extra={"dedupe_key": message.dedupe_key, "channel": message.channel},
+            extra={**dedupe_log_fields(message.dedupe_key), "channel": message.channel},
         )
         return SendResult(success=True)
 

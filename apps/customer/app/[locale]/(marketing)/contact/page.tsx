@@ -2,10 +2,15 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { BOOK_A_VISIT_PHONE_TEL } from "../../../../lib/book-a-visit";
+import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
 
-import { getSupportEmail } from "./_components/config";
+import {
+  buildWhatsappLink,
+  getSupportPhoneDisplay,
+  getSupportPhoneTelHref,
+} from "./_components/config";
 import { ContactForm, type ContactFormLabels } from "./_components/contact-form";
+import { SupportChannelLinks } from "./_components/support-channel-links";
 
 import type { Metadata } from "next";
 
@@ -65,6 +70,8 @@ function buildLabels(t: MarketingTranslator): ContactFormLabels {
       messageTooShort: t("form.validation.messageTooShort"),
       messageTooLong: t("form.validation.messageTooLong"),
       contactTooLong: t("form.validation.contactTooLong"),
+      contactRequired: t("form.validation.contactRequired"),
+      contactInvalid: t("form.validation.contactInvalid"),
     },
   };
 }
@@ -73,9 +80,12 @@ export default async function ContactPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getMarketingTranslator(locale);
+  const phoneHref = getSupportPhoneTelHref();
+  const phoneDisplay = getSupportPhoneDisplay();
+  const whatsappHref = buildWhatsappLink();
 
   return (
-    <main id="marketing-main" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
       <header className="mx-auto mb-6 max-w-3xl space-y-3">
         <p className="text-sm font-semibold uppercase tracking-wide text-primary">
           {t("hero.eyebrow")}
@@ -88,15 +98,14 @@ export default async function ContactPage({ params }: PageProps) {
         <section className="space-y-3 rounded-lg border border-border bg-bg-2 p-4 lg:p-5">
           <h2 className="font-display text-h2 text-display-ink">{t("call.heading")}</h2>
           <p className="text-body text-text">{t("call.body")}</p>
-          <a
-            className="inline-flex min-h-11 items-center justify-center rounded bg-primary px-5 text-body font-medium text-surface"
-            href={BOOK_A_VISIT_PHONE_TEL}
-          >
-            {t("call.cta")}
-          </a>
-          <p className="text-sm text-text-2">
-            <a href={`mailto:${getSupportEmail()}`}>{t("call.hint")}</a>
-          </p>
+          <SupportChannelLinks
+            phoneHref={phoneHref}
+            phoneLabel={phoneDisplay ? t("call.cta", { phone: phoneDisplay }) : null}
+            whatsappHref={whatsappHref}
+            whatsappLabel={t("call.whatsappCta")}
+            testIdPrefix="contact"
+          />
+          <p className="text-sm text-text-2">{t("call.hint")}</p>
         </section>
 
         <section className="space-y-2 rounded-lg border border-border bg-surface p-4 lg:p-5">

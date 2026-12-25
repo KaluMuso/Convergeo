@@ -1,0 +1,14 @@
+{
+  "badge": "⚠ Dev only",
+  "title": "⚠ Convergeo UI Kit Preview",
+  "sectionIndexAria": "⚠ Section index",
+  "sections": {
+    "designV2": "⚠ Design v2",
+    "forms": "⚠ Form controls",
+    "cards": "⚠ Cards & prices",
+    "overlays": "⚠ Overlays",
+    "states": "⚠ Feedback states",
+    "nav": "⚠ Navigation",
+    "media": "⚠ Media"
+  }
+}

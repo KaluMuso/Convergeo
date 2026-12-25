@@ -1,6 +1,7 @@
 import { createApiClient } from "@vergeo/config";
 
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
+import { fetchRead, isConnectionFailure } from "../../../../../lib/fetch-read";
 export type EventDetailPayload = Record<string, unknown> & {
   id: string;
   slug: string;
@@ -30,13 +31,15 @@ export async function fetchEventDetail(
     ? { cache: "no-store" as const, headers: { "X-Event-Access": accessProof } }
     : { next: { revalidate: 300, tags: [`event:${slug}`, "events"] } };
   try {
-    const response = await fetch(url, init);
+    const response = await fetchRead(url, init);
     if (response.status === 404)
       return options.privateGate ? { kind: "private_access" } : { kind: "not_found" };
     if (response.status === 401 || response.status === 403) return { kind: "private_access" };
     if (!response.ok) return { kind: "unavailable" };
     return { kind: "event", data: (await response.json()) as EventDetailPayload };
-  } catch {
+  } catch (firstError) {
+    // fetchRead already tried twice on a connection failure: stop there (King: one retry).
+    if (isConnectionFailure(firstError)) return { kind: "unavailable" };
     try {
       const client = createApiClient({ baseUrl: getApiBaseUrl() });
       const headers = accessProof ? { "X-Event-Access": accessProof } : undefined;

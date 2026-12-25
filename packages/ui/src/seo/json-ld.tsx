@@ -489,12 +489,33 @@ export function buildBreadcrumbListJsonLd(
   };
 }
 
+/**
+ * Serialise structured data for placement inside a `<script>` element.
+ *
+ * `JSON.stringify` alone is not safe there: text containing `</script>` (or `<!--`)
+ * would end the element early and let the rest run as page markup. We escape
+ * `<`, `>` and `&` as JSON unicode escapes, plus U+2028/U+2029 (line separators that
+ * older script parsers treat as newlines). A JSON parser reads the escaped text back
+ * to exactly the same values, so search engines see identical data.
+ */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
+
 export function JsonLdScript({
   data,
 }: {
   data: Record<string, unknown> | Record<string, unknown>[];
 }) {
   return (
-    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }}
+    />
   );
 }
