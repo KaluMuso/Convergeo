@@ -129,6 +129,8 @@ def _debit_shop(db: PgConn, order_id: str, amount: int) -> None:  # noqa: F811
 
 
 def test_a_payout_reserved_before_the_return_waits_for_it(db: PgConn) -> None:  # noqa: F811
+    # Other files in this CI step leave debits on the same shop; start well above them.
+    _seed_release(db, _cash_order(db), 10_000_000)
     order_id = _cash_order(db)
     _seed_release(db, order_id, 90_000)
     released = int(
