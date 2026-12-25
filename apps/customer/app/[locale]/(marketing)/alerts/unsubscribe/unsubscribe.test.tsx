@@ -49,6 +49,16 @@ describe("alert unsubscribe page", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("takes the token out of the address bar and still works", async () => {
+    window.history.replaceState(null, "", `/en/alerts/unsubscribe?token=${TOKEN}`);
+    fetchMock.mockResolvedValue({ ok: true, status: 200 });
+    await renderPage(TOKEN);
+    expect(window.location.search).toBe("");
+    fireEvent.click(screen.getByRole("button"));
+    await screen.findByRole("heading", { name: "This alert is off" });
+    expect(fetchMock.mock.calls[0]?.[0]).toContain(TOKEN);
+  });
+
   it.each([undefined, "", "short", `${TOKEN}x`, "<script>", [TOKEN, TOKEN]])(
     "says the link does not work for %j without calling the API",
     async (token) => {

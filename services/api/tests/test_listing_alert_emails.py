@@ -313,6 +313,32 @@ async def test_sold_out_again_keeps_the_restock_alert_waiting(world: World, on: 
     world.listing("l-stock")["stock_qty"] = 0
     await world.dispatch()
     assert world.sent == [] and sub["active"] is True
+    # Back again the same day: the second restock must still reach the customer.
+    world.listing("l-stock")["stock_qty"] = 3
+    world.tick()
+    await world.dispatch()
+    assert len(world.sent) == 1 and sub["active"] is False
+
+
+@pytest.mark.asyncio
+async def test_drop_missed_while_sold_out_is_sent_when_it_returns(world: World, on: None) -> None:
+    sub = world.only(DROP)
+    world.tick()
+    world.listing("l-drop")["stock_qty"] = 0
+    await world.dispatch()
+    assert world.sent == [] and sub["baseline_price_ngwee"] == 50_000
+    world.listing("l-drop")["stock_qty"] = 5
+    world.tick()
+    await world.dispatch()
+    (mail,) = world.sent
+    assert "K400.00" in mail["html"] and "<s>K500.00</s>" in mail["html"]
+
+
+def test_hidden_shop_queues_nothing_and_keeps_both_alerts(world: World, on: None) -> None:
+    world.db.table("vendors").rows[0]["status"] = "suspended"
+    world.tick()
+    assert world.outbox == {}
+    assert all(row["active"] for row in world.db.table(SUBS).rows)
 
 
 @pytest.mark.parametrize("gone", ["vendor", "product", "unsubscribed", "other_user", "no_id"])

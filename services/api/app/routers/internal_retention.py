@@ -12,6 +12,7 @@ from app.core.internal_token import InternalTokenMisconfigured, resolve_internal
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.listings.availability import is_listing_available
+from app.services.notifications.alert_email import item_facts
 from app.services.notifications.alert_unsubscribe import alert_emails_enabled
 from app.services.notifications.dedupe import enqueue_outbox_row
 from fastapi import APIRouter, Depends, Request
@@ -29,7 +30,7 @@ FREQUENCY_INTERVAL = {
 }
 LISTING_COLUMNS = (
     "id, price_ngwee, status, stock_mode, stock_qty, min_steps, moq, product_class, "
-    "fulfilment_mode, vendor_capacity_per_week, title_override"
+    "fulfilment_mode, vendor_capacity_per_week, title_override, vendor_id, product_id"
 )
 
 
@@ -71,7 +72,10 @@ def _in_stock(row: dict[str, Any]) -> bool:
 def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> None:
     subs = _rows(
         client.table("listing_alert_subscriptions")
-        .select("id, user_id, listing_id, kind, baseline_price_ngwee, target_price_ngwee")
+        .select(
+            "id, user_id, listing_id, kind, baseline_price_ngwee, target_price_ngwee, "
+            "last_notified_at"
+        )
         .eq("active", True)
         .limit(BATCH_LIMIT)
         .execute()
@@ -98,18 +102,24 @@ def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> Non
             "listing_id": str(sub["listing_id"]),
             "price_ngwee": price,
         }
+        # An alert can fire again (sold out before sending, or set again), so an email
+        # key also names the last time it fired; otherwise the repeat is silently dropped.
+        repeat = ""
         if by_email:
             payload["alert_id"] = str(sub["id"])
+            repeat = f":{sub.get('last_notified_at') or 'first'}"
         if sub["kind"] == "price_drop":
             baseline = int(sub.get("baseline_price_ngwee") or price)
             target = sub.get("target_price_ngwee")
             dropped = price < baseline and (target is None or price <= int(target))
             if not dropped or not _in_stock(listing):
                 continue
+            if by_email and item_facts(client, listing) is None:
+                continue  # hidden shop or product: it could not be sent, so wait
             enqueue_outbox_row(
                 client,
                 event_type="price_drop",
-                entity_id=f"{sub['id']}:{price}",
+                entity_id=f"{sub['id']}:{price}{repeat}",
                 channel=channel,
                 template="price_drop_alert",
                 payload={**payload, "previous_price_ngwee": baseline},
@@ -119,10 +129,12 @@ def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> Non
             ).eq("id", sub["id"]).execute()
             result.price_drop_enqueued += 1
         elif sub["kind"] == "back_in_stock" and _in_stock(listing):
+            if by_email and item_facts(client, listing) is None:
+                continue
             enqueue_outbox_row(
                 client,
                 event_type="back_in_stock",
-                entity_id=f"{sub['id']}:{now.date().isoformat()}",
+                entity_id=f"{sub['id']}:{now.date().isoformat()}{repeat}",
                 channel=channel,
                 template="back_in_stock_alert",
                 payload=payload,

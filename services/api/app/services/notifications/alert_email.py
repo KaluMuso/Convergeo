@@ -113,7 +113,7 @@ def _live_facts(
         .eq("id", str(subscription["listing_id"]))
         .execute()
     )
-    facts = _item_facts(client, listing) if listing else None
+    facts = item_facts(client, listing) if listing else None
     if kind == "back_in_stock":
         if facts is None:
             # Sold out again before we could tell them: keep waiting for the next restock.
@@ -122,6 +122,12 @@ def _live_facts(
             ).execute()
         return facts
     previous = _ngwee(payload.get("previous_price_ngwee"))
+    if facts is None and previous is not None:
+        # Unavailable when the email was due: put the old price back so the drop is
+        # announced once the item can be bought again. Only if no newer drop moved it.
+        client.table("listing_alert_subscriptions").update(
+            {"baseline_price_ngwee": previous}
+        ).eq("id", alert_id).eq("baseline_price_ngwee", payload.get("price_ngwee")).execute()
     target = subscription.get("target_price_ngwee")
     if facts is None or previous is None or subscription.get("active") is not True:
         return None
@@ -135,7 +141,7 @@ def _live_facts(
     return {**facts, "previous_price_ngwee": previous}
 
 
-def _item_facts(client: Any, listing: dict[str, Any]) -> dict[str, Any] | None:
+def item_facts(client: Any, listing: dict[str, Any]) -> dict[str, Any] | None:
     """Title, live price and link of an item a customer can buy now, else ``None``."""
     price = _ngwee(listing.get("price_ngwee"))
     vendor_id = str(listing.get("vendor_id") or "")

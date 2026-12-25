@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@vergeo/ui/src/button";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
 
@@ -21,13 +21,22 @@ type Status = "ready" | "working" | "failed" | "done" | "invalid";
 
 /** `token` is null when the link has no usable token. Nothing changes until the button is pressed. */
 export function UnsubscribeAlert({
-  token,
+  token: linkToken,
   labels,
 }: {
   token: string | null;
   labels: UnsubscribeAlertLabels;
 }) {
+  const [token] = useState(linkToken);
   const [status, setStatus] = useState<Status>(token ? "ready" : "invalid");
+
+  // Take the personal token out of the address bar, so analytics and error reports
+  // (which record the page address) never receive it.
+  useEffect(() => {
+    if (window.location.search) {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+    }
+  }, []);
 
   async function turnOff() {
     setStatus("working");
