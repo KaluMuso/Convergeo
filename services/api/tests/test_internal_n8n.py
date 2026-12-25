@@ -71,6 +71,10 @@ class FakeQuery:
         self._limit = count
         return self
 
+    def range(self, start: int, end: int) -> FakeQuery:
+        self._range = (start, end)
+        return self
+
     def maybe_single(self) -> FakeQuery:
         self._maybe_single = True
         return self
@@ -100,6 +104,9 @@ class FakeQuery:
             rows = sorted(rows, key=lambda row: row.get(column, ""), reverse=desc)
         if self._limit is not None:
             rows = rows[: self._limit]
+        window = getattr(self, "_range", None)
+        if window is not None:
+            rows = rows[window[0] : window[1] + 1]
         if self._maybe_single:
             return MagicMock(data=rows[0]) if rows else None
         return MagicMock(data=rows)
