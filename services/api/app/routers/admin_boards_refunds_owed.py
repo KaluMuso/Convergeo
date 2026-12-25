@@ -22,7 +22,9 @@ boards_router = APIRouter(prefix="/boards", tags=["admin-boards"])
 
 REFUND_PROMISE_HOURS = 24
 
-# Cancelled, not cash on delivery, money collected, and no refund or release recorded yet.
+# Cancelled, not cash on delivery, money collected, no completed refund and no release to the
+# shop. Refund ledger rows are written when a refund is decided, not when the buyer is paid, so
+# only a completed refund takes an order off the list.
 # The cancellation time is the latest move to "cancelled" in the order history.
 _OWED_SQL = f"""
 SELECT coalesce(json_agg(r ORDER BY r.due_at), '[]'::json)::text FROM (
@@ -52,7 +54,7 @@ SELECT coalesce(json_agg(r ORDER BY r.due_at), '[]'::json)::text FROM (
     AND NOT EXISTS (
       SELECT 1 FROM public.ledger_transactions lt
       WHERE lt.order_id = o.id
-        AND lt.kind IN ('refund_lane1', 'refund_lane2', 'release_to_vendor'))
+        AND lt.kind = 'release_to_vendor')
   ORDER BY due_at
   LIMIT 200
 ) r;
@@ -100,7 +102,7 @@ def _rows_from_script(now: datetime) -> list[RefundOwedRow]:
                 cancelled_at=_timestamp(row["cancelled_at"]),
                 due_at=due,
                 hours_left=hours_left,
-                overdue=hours_left < 0,
+                overdue=due < now,
                 refund_started=bool(row.get("refund_started")),
             )
         )

@@ -180,6 +180,7 @@
         "title": "Refunds owed",
         "subtitle": "Paid orders that were cancelled and have not been refunded yet. Read-only: this list moves no money.",
         "promise": "Buyers are promised a refund within {hours} hours. Refunds are sent by hand.",
+        "byHandNote": "A refund sent by hand does not take an order off this list yet. Check the Hand payments sheet before you pay, so nobody is paid twice. Orders that never arrived but were not cancelled are not shown here.",
         "empty": "No refunds are owed.",
         "retry": "Try again",
         "permissionDenied": "You do not have permission to view refunds owed.",

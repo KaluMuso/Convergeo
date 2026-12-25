@@ -73,6 +73,7 @@ export function RefundsOwedBoard({ locale }: { locale: string }) {
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted">{t("promise", { hours: board?.promise_hours ?? 24 })}</p>
+      <p className="text-sm text-muted">{t("byHandNote")}</p>
       <ul
         className="divide-y divide-border rounded-lg border border-border bg-surface"
         data-testid="refunds-owed-board"

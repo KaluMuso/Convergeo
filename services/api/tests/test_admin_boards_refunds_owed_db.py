@@ -10,7 +10,9 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Generator
+from datetime import datetime, timedelta
 from urllib.parse import urlparse
+from uuid import uuid4
 
 import pytest
 from app.routers.admin_boards_refunds_owed import _OWED_SQL
@@ -46,6 +48,7 @@ def _clean(db: PgConn) -> Generator[None, None, None]:
             BYPASS
             + f"UPDATE public.orders SET status = 'confirmed', cod = false WHERE id = '{PAID_ORDER}'; "
             + f"DELETE FROM public.order_events WHERE order_id = '{PAID_ORDER}' AND note = 'refunds-owed-test'; "
+            + "DELETE FROM public.ledger_transactions WHERE idempotency_key LIKE 'refunds-owed-%'; "
             + f"DELETE FROM public.refunds WHERE order_id = '{PAID_ORDER}'; "
             + f"UPDATE public.orders SET status = 'placed' WHERE id = '{UNPAID_ORDER}'; "
         )
@@ -118,3 +121,55 @@ def test_a_started_refund_keeps_the_order_listed_and_says_so(db: PgConn) -> None
     rows = _owed(db)
     assert len(rows) == 1
     assert rows[0]["refund_started"] is True
+
+
+def _ledger(db: PgConn, kind: str, key: str) -> None:
+    key = f"{key}-{uuid4()}"
+    result = db.run(
+        BYPASS
+        + "INSERT INTO public.ledger_transactions (kind, order_id, idempotency_key) "
+        + f"VALUES ('{kind}', '{PAID_ORDER}', '{key}')"
+    )
+    assert result.ok, result.error
+
+
+def test_a_decided_but_unpaid_refund_stays_listed(db: PgConn) -> None:
+    # The refund ledger row is written when the refund is decided, before the buyer is paid.
+    _cancel(db, PAID_ORDER, hours_ago=2)
+    assert db.run(
+        BYPASS
+        + "INSERT INTO public.refunds (order_id, lane, amount_ngwee, status, source_key) "
+        + f"VALUES ('{PAID_ORDER}', 1, 1000, 'awaiting_payout', 'refunds-owed-test')"
+    ).ok
+    _ledger(db, "refund_lane1", "refunds-owed-decided")
+    rows = _owed(db)
+    assert len(rows) == 1
+    assert rows[0]["refund_started"] is True
+
+
+def test_a_failed_refund_with_a_reversal_stays_listed(db: PgConn) -> None:
+    _cancel(db, PAID_ORDER, hours_ago=2)
+    assert db.run(
+        BYPASS
+        + "INSERT INTO public.refunds (order_id, lane, amount_ngwee, status, source_key) "
+        + f"VALUES ('{PAID_ORDER}', 1, 1000, 'failed', 'refunds-owed-test')"
+    ).ok
+    _ledger(db, "refund_lane1", "refunds-owed-decided")
+    _ledger(db, "refund_reversal", "refunds-owed-reversed")
+    rows = _owed(db)
+    assert len(rows) == 1
+    assert rows[0]["refund_started"] is False
+
+
+def test_an_order_released_to_the_shop_is_not_listed(db: PgConn) -> None:
+    _cancel(db, PAID_ORDER, hours_ago=2)
+    _ledger(db, "release_to_vendor", "refunds-owed-released")
+    assert _owed(db) == []
+
+
+def test_the_deadline_is_24_hours_after_cancelling(db: PgConn) -> None:
+    _cancel(db, PAID_ORDER, hours_ago=2)
+    row = _owed(db)[0]
+    cancelled = datetime.fromisoformat(str(row["cancelled_at"]))
+    due = datetime.fromisoformat(str(row["due_at"]))
+    assert due - cancelled == timedelta(hours=24)
