@@ -7,6 +7,7 @@ rolled-back transaction.
 
 from __future__ import annotations
 
+import pytest
 from tests.rls.conftest import PgConn
 from tests.test_in_app_notifications_db import (
     CUSTOMER_A,
@@ -21,7 +22,9 @@ from tests.test_in_app_notifications_db import db as in_app_db
 db = in_app_db  # re-export the module-scoped disposable-DB fixture
 
 
-def _setup(*, age: str = "1 minute", cod: str = "true", seen: str = "1 day") -> str:
+def _setup(
+    *, age: str = "1 minute", cod: str = "true", seen: str = "1 day", kind: str = "product"
+) -> str:
     """One waiting order for vendor A, one phone registered by its owner."""
     return f"""
     UPDATE public.orders SET status = 'cancelled' WHERE status = 'placed'
@@ -30,6 +33,9 @@ def _setup(*, age: str = "1 minute", cod: str = "true", seen: str = "1 day") -> 
     SET status = 'placed', vendor_id = '{VENDOR_A}', cod = {cod},
         created_at = now() - interval '{age}'
     WHERE id = '{ORDER_PENDING}';
+    DELETE FROM public.order_items WHERE order_id = '{ORDER_PENDING}';
+    INSERT INTO public.order_items (order_id, item_kind, qty, unit_price_ngwee, title_snapshot)
+    VALUES ('{ORDER_PENDING}', '{kind}', 1, 1000, 'Test item');
     INSERT INTO public.device_tokens (user_id, vendor_id, token, platform, last_seen_at)
     VALUES ('{VENDOR_A_OWNER}', '{VENDOR_A}', 'ExponentPushToken[db-test-device]', 'android',
             now() - interval '{seen}');
@@ -70,6 +76,31 @@ def test_unpaid_prepaid_order_does_not_alert(db: PgConn) -> None:
     """
     )
     assert _kinds(db, unpaid) == []
+
+
+def _paid(*, ago: str) -> str:
+    """A successful Mobile Money payment for the order, ``ago`` in the past."""
+    return f"""
+    ALTER TABLE public.payments DISABLE TRIGGER USER;
+    DELETE FROM public.payments;
+    INSERT INTO public.payments
+      (checkout_group_id, provider, rail, amount_ngwee, status, lenco_reference, updated_at)
+    SELECT checkout_group_id, 'lenco', 'mtn', 1000, 'success', 'push-test-paid',
+      now() - interval '{ago}'
+    FROM public.orders WHERE id = '{ORDER_PENDING}';
+    """
+
+
+def test_prepaid_clock_starts_when_the_money_arrives(db: PgConn) -> None:
+    old_order = _setup(cod="false", age="20 hours")
+    assert _kinds(db, old_order + _paid(ago="1 minute")) == ["new_order"]
+    assert _kinds(db, old_order + _paid(ago="13 hours")) == ["accept_reminder"]
+
+
+@pytest.mark.parametrize("kind", ["ticket", "service_deposit"])
+def test_tickets_and_service_jobs_do_not_alert(db: PgConn, kind: str) -> None:
+    assert _kinds(db, _setup(kind=kind)) == []
+    assert _kinds(db, _setup(kind=kind, age="13 hours")) == []
 
 
 def test_accepted_order_and_abandoned_phone_do_not_alert(db: PgConn) -> None:

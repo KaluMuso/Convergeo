@@ -110,8 +110,9 @@ class ExpoTransport:
         status = response.status_code
         if status != 200:
             if status in (401, 403):
+                # A wrong or missing access token is ours to fix: keep the alerts.
                 logger.warning("vendor_push: Expo rejected the access token (HTTP %s)", status)
-            raise PushError(f"http_{status}", retryable=status == 429 or status >= 500)
+            raise PushError(f"http_{status}", retryable=status in (401, 403, 429) or status >= 500)
         try:
             return response.json()["data"]
         except (ValueError, KeyError, TypeError) as exc:
@@ -276,6 +277,11 @@ class VendorPushDispatcher:
                 stats.skipped += 1
                 continue
             assert device is not None
+            if int(row.get("attempts") or 0) >= MAX_ATTEMPTS:
+                # A tick died after sending but before recording it, too many times.
+                self._update(str(row["id"]), {"status": "failed", "last_error": "gave_up"})
+                stats.failed += 1
+                continue
             attempts = self._claim(row, now)
             if attempts is None:
                 continue  # another tick owns it
@@ -334,26 +340,40 @@ class VendorPushDispatcher:
                 self._fail(items[0], exc.code, stats)
             return
         for item, ticket in zip(items, tickets, strict=True):
-            if ticket.get("status") == "ok":
-                self._update(
-                    item["id"],
-                    {
-                        "status": "sent",
-                        "ticket_id": ticket.get("id"),
-                        "sent_at": now.isoformat(),
-                        "last_error": None,
-                    },
-                )
-                stats.sent += 1
-            elif _error_code(ticket) == "DeviceNotRegistered":
-                self._revoke(item["device"], seen_before=now)
-                self._fail(item, "device_not_registered", stats)
-                stats.revoked += 1
-            elif _error_code(ticket) == "MessageRateExceeded":
-                self._retry_or_fail(item, "rate_exceeded", now, stats)
-            else:
-                logger.warning("vendor_push: Expo refused a message (%s)", _error_code(ticket))
-                self._fail(item, "rejected", stats)
+            try:
+                self._record(item, ticket, now, stats)
+            except Exception:
+                # The row stays claimed and is picked up after the lease; the
+                # other results are still written.
+                logger.exception("vendor_push: could not record a result")
+
+    def _record(
+        self,
+        item: dict[str, Any],
+        ticket: dict[str, Any],
+        now: datetime,
+        stats: VendorPushStats,
+    ) -> None:
+        if ticket.get("status") == "ok":
+            self._update(
+                item["id"],
+                {
+                    "status": "sent",
+                    "ticket_id": ticket.get("id"),
+                    "sent_at": now.isoformat(),
+                    "last_error": None,
+                },
+            )
+            stats.sent += 1
+        elif _error_code(ticket) == "DeviceNotRegistered":
+            self._revoke(item["device"], seen_before=now)
+            self._fail(item, "device_not_registered", stats)
+            stats.revoked += 1
+        elif _error_code(ticket) == "MessageRateExceeded":
+            self._retry_or_fail(item, "rate_exceeded", now, stats)
+        else:
+            logger.warning("vendor_push: Expo refused a message (%s)", _error_code(ticket))
+            self._fail(item, "rejected", stats)
 
     async def _check_receipts(self, now: datetime, stats: VendorPushStats) -> None:
         rows = _rows(

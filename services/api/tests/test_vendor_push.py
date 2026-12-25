@@ -189,6 +189,40 @@ async def test_one_bad_token_does_not_block_the_other_phones() -> None:
     assert _row(st, 2)["status"] == "sent"
 
 
+async def test_gives_up_on_a_row_that_was_never_recorded() -> None:
+    st, transport = _store(), FakeTransport()
+    _row(st).update(status="sending", attempts=vp.MAX_ATTEMPTS)
+    stats = await _run(st, transport)
+    assert transport.sent == [] and stats.failed == 1
+    assert (_row(st)["status"], _row(st)["last_error"]) == ("failed", "gave_up")
+
+
+async def test_a_second_tick_does_not_resend_a_claimed_row() -> None:
+    st, transport = _store(), FakeTransport()
+    lease = (NOW + timedelta(seconds=vp.CLAIM_LEASE_SECONDS)).isoformat()
+    _row(st).update(status="sending", attempts=1, next_attempt_at=lease)
+    await _run(st, transport)
+    assert transport.sent == []
+    await _run(st, transport, now=NOW + timedelta(seconds=vp.CLAIM_LEASE_SECONDS + 1))
+    assert len(transport.sent) == 1
+
+
+async def test_one_failed_write_does_not_lose_the_other_results(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    st = _store(devices=2)
+    update = vp.VendorPushDispatcher._update
+
+    def flaky(self: vp.VendorPushDispatcher, row_id: str, values: dict[str, Any]) -> None:
+        if row_id == "push-1" and values.get("status") == "sent":
+            raise RuntimeError("database blip")
+        update(self, row_id, values)
+
+    monkeypatch.setattr(vp.VendorPushDispatcher, "_update", flaky)
+    await _run(st, FakeTransport())
+    assert (_row(st, 1)["status"], _row(st, 2)["status"]) == ("sending", "sent")
+
+
 async def test_unregistered_phone_is_revoked_from_the_send_ticket() -> None:
     st = _store()
     ticket = {"status": "error", "details": {"error": "DeviceNotRegistered"}}
@@ -226,7 +260,7 @@ async def test_expo_transport_posts_json_and_classifies_failures() -> None:
         assert str(seen[0].url) == vp.SEND_URL
         assert json.loads(seen[0].content) == [{"to": TOKEN}]
         assert "Authorization" not in seen[0].headers
-        for code, retryable in ((429, True), (500, True), (400, False), (401, False)):
+        for code, retryable in ((429, True), (500, True), (400, False), (401, True), (403, True)):
             status = code
             with pytest.raises(vp.PushError) as caught:
                 await transport.send([{"to": TOKEN}])

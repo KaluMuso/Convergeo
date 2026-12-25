@@ -669,7 +669,7 @@
     "20261222180000_vendor_business_tpin_unique.sql": "fc5c66cb50372058a2ec22850f61826f403f81a75403993ab16256955b084824",
     "20261223220000_lock_marketing_email_evidence.sql": "1191903df50ecd88e90113cfac2a5aa0f90995b5416fb90333a1c0b250d3910d",
     "20261223221000_qa_flags_one_per_user.sql": "4ba54ca6f9862f8360889b3b711f2640fecaf7a97a83e4f2ae2dae035c28e772",
-    "20261226180000_vendor_order_push.sql": "3be0c7a1ef1d3b6240d62cc0486bfc992bd72582b659a3c46b48316dc2c94175"
+    "20261226180000_vendor_order_push.sql": "070f806fcfcce2941b8e973edf54c713c9e1a1d24406f620f9943fb6a80f0cf0"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",

@@ -5,6 +5,8 @@
 -- (POST /internal/dispatch/vendor-push-tick) calls only while the flag is on.
 -- No order, payment or checkout write path is touched.
 --
+-- Only orders with a product line; never tickets or service jobs.
+--
 --   new_order        the order is waiting for the shop (cash: placed; prepaid:
 --                    money received) and became so under 6 hours ago.
 --   accept_reminder  still not accepted at half of platform_config
@@ -99,6 +101,12 @@ begin
       -- Cheap bound so old unaccepted orders are not rescanned every minute.
       and o.created_at > now() - make_interval(hours => v_hours + 48)
       and (o.cod or public.order_has_collected_money(o.id))
+      -- Goods only. Service jobs stay 'placed' until done and tickets need no
+      -- accepting: "open the app to accept it" would be wrong for both.
+      and exists (
+        select 1 from public.order_items i
+        where i.order_id = o.id and i.item_kind = 'product'
+      )
   ),
   due as (
     select w.id, w.vendor_id, 'new_order' as kind
