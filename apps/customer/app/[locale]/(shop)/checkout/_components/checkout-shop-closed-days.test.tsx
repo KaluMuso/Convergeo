@@ -104,21 +104,39 @@ afterEach(() => {
 });
 
 describe("checkout respects the days a shop is closed", () => {
-  it("promises delivery today when the shop is open (or its hours are unknown)", () => {
+  it("promises the next working day, never today, when the shop is open or its hours are unknown", () => {
     renderFulfilment(buildSession(["mon", "tue", "wed", "thu", "fri", "sat"]));
     expect(screen.getByTestId("checkout-dispatch-cutoff")).toHaveTextContent(guide.cutoffBefore);
-    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery today");
+    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery tomorrow");
+    expect(screen.getByTestId("checkout-promise")).not.toHaveTextContent("Delivery today");
     cleanup();
     renderFulfilment(buildSession(null));
-    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery today");
+    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery tomorrow");
+    expect(screen.getByTestId("checkout-promise")).not.toHaveTextContent("Delivery today");
   });
 
-  it("does not say it leaves the shop today when the shop is closed on Wednesdays", () => {
+  it("after 14:00 the card names one arrival day and never a later one", () => {
+    vi.setSystemTime(new Date("2026-11-11T13:00:00Z")); // Wed 15:00 in Lusaka
+    renderFulfilment(buildSession(["mon", "tue", "wed", "thu", "fri", "sat"]));
+    const card = screen.getByTestId("checkout-dispatch-cutoff");
+    expect(card).toHaveTextContent(guide.cutoffBefore);
+    expect(card).not.toHaveTextContent("leaves the shop");
+    expect(card).not.toHaveTextContent("after that");
+    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery tomorrow");
+  });
+
+  it("a shop closed tomorrow: the card does not promise a day earlier than the promise line", () => {
+    // Tue 10 Nov 2026, 09:00 Lusaka; the shop is closed on Wednesdays.
+    vi.setSystemTime(new Date("2026-11-10T07:00:00Z"));
     renderFulfilment(buildSession(["mon", "tue", "thu", "fri", "sat"]));
-    expect(screen.getByTestId("checkout-dispatch-cutoff")).toHaveTextContent(guide.cutoffClosed);
-    expect(screen.getByTestId("checkout-dispatch-cutoff")).not.toHaveTextContent(
-      guide.cutoffBefore,
-    );
+    const card = screen.getByTestId("checkout-dispatch-cutoff");
+    expect(card).toHaveTextContent("the shop is open");
+    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Thursday");
+  });
+
+  it("never says today when the shop is closed on Wednesdays", () => {
+    renderFulfilment(buildSession(["mon", "tue", "thu", "fri", "sat"]));
+    expect(screen.getByTestId("checkout-dispatch-cutoff")).not.toHaveTextContent("today");
     expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery tomorrow");
   });
 
@@ -126,7 +144,6 @@ describe("checkout respects the days a shop is closed", () => {
     renderFulfilment(buildSession(["sun"]));
     const card = screen.getByTestId("checkout-dispatch-cutoff");
     expect(card).toHaveTextContent(guide.shopConfirmsDay);
-    expect(card).not.toHaveTextContent(guide.cutoffClosed);
     expect(card).not.toHaveTextContent(guide.cutoffBefore);
     expect(screen.queryByTestId("checkout-promise")).toBeNull();
   });
