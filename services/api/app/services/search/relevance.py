@@ -50,8 +50,6 @@ COVERAGE_MAX_TOKENS = 4
 COVERAGE_MAX_EXTRA_TOKENS = 4
 COVERAGE_MAX_HITS = 100
 MAX_HIT_WORDS = 60
-# Tokens shorter than this must match a whole word ("in" must not match "painting").
-MIN_SUBSTRING_TOKEN_LENGTH = 4
 
 _WORD_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
 # Longest-first so "plumbers" -> "plumb" rather than "plumber".
@@ -120,7 +118,7 @@ def _token_in_hit(token: str, haystack: str, compact: str, words: set[str]) -> b
 def _hit_index(hit: SearchHit) -> tuple[str, str, set[str]]:
     haystack = _hit_text(hit)
     # Compact form so "t-shirt" matches "tshirt" and "T Shirt" ("tshirt" vs "t shirt").
-    return haystack, re.sub(r"[^a-z0-9]", "", haystack), set(tokenize(haystack)[:MAX_HIT_WORDS])
+    return haystack, re.sub(r"[^a-z0-9]", "", haystack), set(tokenize(haystack))
 
 
 def hit_matches_lexically(hit: SearchHit, tokens: list[str]) -> bool:
@@ -131,10 +129,19 @@ def hit_matches_lexically(hit: SearchHit, tokens: list[str]) -> bool:
     return any(_token_in_hit(token, haystack, compact, words) for token in tokens)
 
 
-def _coverage_match(token: str, haystack: str, compact: str, words: set[str]) -> bool:
-    if len(token) < MIN_SUBSTRING_TOKEN_LENGTH:
-        return token in words or stem(token) in words
-    return _token_in_hit(token, haystack, compact, words)
+def _plain(word: str) -> str:
+    """Singular-ish form so "tv"/"tvs" and "shoe"/"shoes" compare equal."""
+    return word[:-1] if len(word) >= 3 and word.endswith("s") and not word.endswith("ss") else word
+
+
+def _coverage_match(token: str, compact: str, words: set[str]) -> bool:
+    """Whole-word match (plural tolerant) or near-typo; never a match inside another word."""
+    if any(ch.isdigit() for ch in token):
+        return token in compact  # "5kg" == "5 kg"
+    plain = _plain(token)
+    if plain in words:
+        return True
+    return len(token) >= MIN_FUZZY_TOKEN_LENGTH + 1 and any(_is_near_word(token, w) for w in words)
 
 
 def rank_by_token_coverage(
@@ -158,12 +165,11 @@ def rank_by_token_coverage(
     window, rest = hits[:COVERAGE_MAX_HITS], hits[COVERAGE_MAX_HITS:]
     scored: list[tuple[int, int, SearchHit]] = []
     for position, hit in enumerate(window):
-        haystack, compact, words = _hit_index(hit)
-        matched = sum(1 for t in tokens if _coverage_match(t, haystack, compact, words))
+        haystack, compact, _all_words = _hit_index(hit)
+        words = {_plain(w) for w in tokenize(haystack)[:MAX_HIT_WORDS]}
+        matched = sum(1 for t in tokens if _coverage_match(t, compact, words))
         # A synonym/alias expansion counts once, so "foni" == "phone" is not a bonus word.
-        if matched < len(tokens) and any(
-            _coverage_match(t, haystack, compact, words) for t in extra
-        ):
+        if matched < len(tokens) and any(_coverage_match(t, compact, words) for t in extra):
             matched += 1
         scored.append((-matched, position, hit))
     scored.sort(key=lambda item: (item[0], item[1]))

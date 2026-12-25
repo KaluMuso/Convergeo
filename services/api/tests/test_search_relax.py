@@ -233,3 +233,28 @@ def test_coverage_rerank_ignores_words_beyond_the_synonym_cap() -> None:
         expanded_query="red blue " + " ".join(f"syn{i}" for i in range(60)),
     )
     assert time.perf_counter() - started < 1.0
+
+
+@pytest.mark.parametrize(
+    ("query", "better", "worse"),
+    [
+        ("samsung tv", "Samsung TVs 43in", "Samsung Remote for Table"),
+        ("nike shoes", "Nike Air Max Shoes", "Nike Shorts"),
+        ("samsung phone", "Samsung Phone Charger", "Samsung Headphones"),
+        ("dining table", "Dining Table 6 Seater", "Portable dining chair"),
+        ("rice 5kg", "White Rice 5 kg", "Dog Food with Rice"),
+    ],
+)
+def test_coverage_matches_whole_words_not_pieces_of_words(
+    query: str, better: str, worse: str
+) -> None:
+    ranked = rank_by_token_coverage([_hit(worse), _hit(better)], query=query)
+    assert [h.title for h in ranked] == [better, worse]
+
+
+def test_guard_still_sees_a_typo_match_late_in_a_long_description() -> None:
+    from app.services.search.relevance import apply_relevance_guard
+
+    long_body = " ".join(f"word{i}" for i in range(80)) + " chitenge"
+    service = _hit("Fabric tailoring", kind="service", body=long_body)
+    assert apply_relevance_guard([service], query="chitange") == [service]
