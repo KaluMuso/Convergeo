@@ -39,6 +39,7 @@ from app.errors import AppError
 from app.services.intake import config as intake_config
 from app.services.intake import normalise as waha_normalise
 from app.services.intake import sessions, state_machine
+from app.services.webhook_claims import claim_webhook_event, finish_webhook_event
 from fastapi import APIRouter, Depends, Request, Response
 
 logger = logging.getLogger(__name__)
@@ -58,7 +59,6 @@ REQUIRED_HMAC_ALGORITHM: Final = "sha512"
 # Freshness window for X-Webhook-Timestamp (Unix milliseconds).
 MAX_CLOCK_SKEW_SECONDS: Final = 300
 
-WEBHOOK_EVENTS_TABLE: Final = "webhook_events"
 PROVIDER: Final = "waha"
 
 # Cap the body we will even hash, so a huge POST cannot be used to burn CPU.
@@ -126,19 +126,6 @@ def _timestamp_fresh(headers: Any) -> bool:
         return False
     delta = abs(time.time() - (stamp_ms / 1000.0))
     return delta <= MAX_CLOCK_SKEW_SECONDS
-
-
-def _claim_event(service_client: Any, event_id: str) -> bool:
-    """Insert the dedupe row. False ⇒ already seen (replay), so do nothing."""
-    try:
-        service_client.client.table(WEBHOOK_EVENTS_TABLE).insert(
-            {"provider": PROVIDER, "event_id": event_id}
-        ).execute()
-    except Exception:
-        # A unique violation is the expected replay path. Any other failure
-        # also resolves to "do not process twice", which is the safe direction.
-        return False
-    return True
 
 
 @router.post("/waha-intake")
@@ -248,7 +235,9 @@ async def receive_waha_intake(
         return Response(status_code=200)
 
     # --- Gate 10: replay dedupe, after auth + schema (§7 ordering) ----------
-    if not _claim_event(service_client, event.event_id):
+    # A claimed event that never finished runs again: record_inbound is
+    # idempotent on the provider message id.
+    if not claim_webhook_event(service_client.client, provider=PROVIDER, event_id=event.event_id):
         return Response(status_code=200)
 
     sessions.record_inbound(
@@ -258,6 +247,7 @@ async def receive_waha_intake(
         kind=event.kind,
         raw_excerpt=event.text,
     )
+    finish_webhook_event(service_client.client, provider=PROVIDER, event_id=event.event_id)
 
     logger.info(
         "intake event accepted",

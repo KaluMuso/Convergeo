@@ -1413,3 +1413,89 @@ def test_webhook_drain_isolates_anomaly_and_continues_batch(
     # Healthy row processed; anomalous row left for the poller / admin visibility.
     assert webhooks[healthy_webhook]["processed_at"] is not None
     assert webhooks[poison_webhook]["processed_at"] is None
+
+
+def test_webhook_drain_reaches_new_events_behind_a_full_batch_of_stuck_ones(
+    fake_service: FakeServiceClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Old rows that can never be applied must not hide a new confirmation."""
+    stuck_payment = str(uuid.uuid4())
+    _seed_payment(
+        fake_service,
+        payment_id=stuck_payment,
+        reference="ord-stuck",
+        status=PaymentStatus.USSD_PUSHED,
+    )
+    stuck = [
+        _seed_webhook(
+            fake_service,
+            event_id=f"evt-stuck-{index}",
+            event="collection.successful",
+            reference="ord-stuck",
+            status="successful",
+            created_at=f"2026-07-15T09:00:0{index}Z",
+        )
+        for index in range(3)
+    ]
+    for row in fake_service.client.tables["webhook_events"].rows:
+        # Signed, but for another amount: held for review, never applied.
+        row["raw"]["data"]["amount"] = "1.00"
+        row["payload_sha256"] = canonical_payload_sha256(row["raw"])
+
+    new_payment = str(uuid.uuid4())
+    _seed_payment(
+        fake_service,
+        payment_id=new_payment,
+        reference="ord-new",
+        status=PaymentStatus.USSD_PUSHED,
+    )
+    new_event = _seed_webhook(
+        fake_service,
+        event_id="evt-new",
+        event="collection.successful",
+        reference="ord-new",
+        status="successful",
+        created_at="2026-07-15T10:00:00Z",
+    )
+
+    result = drain_pending_webhook_events(fake_service, limit=3)
+
+    assert result == DrainResult(scanned=4, applied=1, skipped=0, errors=3)
+    payments = {row["id"]: row for row in fake_service.client.tables["payments"].rows}
+    assert payments[new_payment]["status"] == PaymentStatus.SUCCESS.value
+    assert payments[stuck_payment]["status"] == PaymentStatus.USSD_PUSHED.value
+    webhooks = {row["id"]: row for row in fake_service.client.tables["webhook_events"].rows}
+    assert webhooks[new_event]["processed_at"] is not None
+    assert all(webhooks[row_id]["processed_at"] is None for row_id in stuck)
+    assert "webhook drain backlog" in caplog.text
+
+
+def test_webhook_drain_finishes_an_event_whose_mark_was_lost(
+    fake_service: FakeServiceClient,
+) -> None:
+    """The payment was settled but the row was never marked: settle once, mark now."""
+    payment_id = str(uuid.uuid4())
+    _seed_payment(
+        fake_service,
+        payment_id=payment_id,
+        reference="ord-lost-mark",
+        status=PaymentStatus.USSD_PUSHED,
+    )
+    webhook_id = _seed_webhook(
+        fake_service,
+        event_id="evt-lost-mark",
+        event="collection.successful",
+        reference="ord-lost-mark",
+        status="successful",
+        created_at="2026-07-15T10:00:00Z",
+    )
+    drain_pending_webhook_events(fake_service)
+    events = {row["id"]: row for row in fake_service.client.tables["webhook_events"].rows}
+    events[webhook_id]["processed_at"] = None
+
+    result = drain_pending_webhook_events(fake_service)
+
+    assert result == DrainResult(scanned=1, applied=0, skipped=1, errors=0)
+    assert events[webhook_id]["processed_at"] is not None
+    assert len(fake_service.client.tables["audit_log"].rows) == 1

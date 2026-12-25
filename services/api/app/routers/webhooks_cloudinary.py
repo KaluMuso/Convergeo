@@ -7,8 +7,9 @@ posture matches the repo's other webhooks (`webhooks_lenco`, `webhooks_whatsapp`
   parsing anything;
 * **fail closed** when the secret is unset — an unconfigured verifier must refuse,
   not wave callbacks through;
-* dedupe on ``webhook_events (provider='cloudinary', event_id)`` so a replay is a
-  no-op rather than a second transition.
+* dedupe on ``webhook_events (provider='cloudinary', event_id)`` so a replay of a
+  finished callback is a no-op, while a callback that broke half-way runs again
+  when Cloudinary retries it.
 
 The rule that shapes the rest of the module: **do not trust the callback's claims
 where our own schema constrains them.** Cloudinary reports duration, formats and
@@ -29,8 +30,10 @@ import logging
 from typing import Annotated, Any, Final, Protocol
 
 from app.deps import get_supabase_client
+from app.errors import AppError
 from app.media.cloudinary_signing import MAX_CLIP_DURATION_S
 from app.services.clips import screen, spend, state_machine
+from app.services.webhook_claims import claim_webhook_event, finish_webhook_event
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -39,7 +42,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 PROVIDER: Final = "cloudinary"
-WEBHOOK_EVENTS_TABLE: Final = "webhook_events"
 CLIPS_TABLE: Final = "video_clips"
 
 HEADER_SIGNATURE: Final = "X-Cld-Signature"
@@ -78,19 +80,6 @@ def _verify_signature(raw_body: bytes, headers: Any, secret: str) -> bool:
         raw_body + timestamp.encode("utf-8") + secret.encode("utf-8")
     ).hexdigest()
     return hmac.compare_digest(expected, provided)
-
-
-def _claim_event(service_client: ServiceRoleClient, event_id: str) -> bool:
-    """Insert the dedupe row. False ⇒ already seen, so do nothing."""
-    try:
-        service_client.client.table(WEBHOOK_EVENTS_TABLE).insert(
-            {"provider": PROVIDER, "event_id": event_id}
-        ).execute()
-    except Exception:
-        # A unique violation is the expected replay path. Any other failure also
-        # resolves to "do not process twice", which is the safe direction.
-        return False
-    return True
 
 
 def _extract_renditions(payload: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -142,9 +131,10 @@ def _reject(service_client: ServiceRoleClient, *, clip_id: str, reason: str) -> 
     logger.info("clip transcode rejected", extra={"clip_id": clip_id, "reason": reason})
     try:
         state_machine.reject(service_client, clip_id=clip_id, reason=reason)
-    except Exception:
+    except AppError:
         # Already terminal, or another writer moved it. The desired end state
-        # (not advancing) holds either way.
+        # (not advancing) holds either way. A database error is not caught: it
+        # must reach Cloudinary as a 5xx so the callback comes back.
         logger.info("clip reject skipped", extra={"clip_id": clip_id})
     return Response(status_code=200)
 
@@ -201,8 +191,29 @@ async def receive_cloudinary_callback(
 
     # --- Gate 3: replay dedupe, after auth + identification -----------------
     event_id = str(payload.get("notification_id") or payload.get("asset_id") or clip_id)
-    if not _claim_event(service_client, event_id):
+    if not claim_webhook_event(service_client.client, provider=PROVIDER, event_id=event_id):
         return Response(status_code=200)
+
+    response = _apply_callback(
+        service_client, clip=clip, clip_id=clip_id, public_id=public_id, payload=payload
+    )
+    finish_webhook_event(service_client.client, provider=PROVIDER, event_id=event_id)
+    return response
+
+
+def _apply_callback(
+    service_client: ServiceRoleClient,
+    *,
+    clip: dict[str, Any],
+    clip_id: str,
+    public_id: str,
+    payload: dict[str, Any],
+) -> Response:
+    """Do the work of one claimed callback. Safe to repeat after a failure.
+
+    The status change is the last write, so a try that broke leaves the clip in
+    ``screening`` and the next try starts over.
+    """
 
     status = str(clip.get("status") or "")
     if status != state_machine.SCREENING:

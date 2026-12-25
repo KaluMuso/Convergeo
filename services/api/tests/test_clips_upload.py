@@ -571,6 +571,45 @@ def test_a_replayed_callback_is_a_no_op(api: TestClient, store: Store) -> None:
     assert len(store.rows("audit_log")) == audit_before, "replay caused a second effect"
 
 
+def test_a_callback_that_broke_half_way_runs_again_on_retry(
+    api: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cloudinary sends a 5xx again. The first claim must not swallow that retry."""
+    clip_id = _seed_screening_clip(store)
+    raw = _callback_body(clip_id=clip_id)
+    real_screen = screen.apply_screen
+
+    def broken(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("database connection lost")
+
+    monkeypatch.setattr(screen, "apply_screen", broken)
+    first = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+    assert first.status_code == 500
+    assert store.rows("video_clips")[0]["status"] == state_machine.SCREENING
+    assert store.rows("webhook_events")[0].get("processed_at") is None
+
+    monkeypatch.setattr(screen, "apply_screen", real_screen)
+    second = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+    assert second.status_code == 200
+    assert store.rows("video_clips")[0]["status"] == state_machine.PENDING_REVIEW
+    assert store.rows("webhook_events")[0]["processed_at"] is not None
+
+
+def test_a_claim_that_cannot_be_stored_is_not_acknowledged(
+    api: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clip_id = _seed_screening_clip(store)
+    raw = _callback_body(clip_id=clip_id)
+
+    def refuse(_row: dict[str, Any]) -> None:
+        raise RuntimeError("database connection lost")
+
+    monkeypatch.setattr(store.client.table("webhook_events"), "enforce_unique", refuse)
+    response = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+    assert response.status_code == 500
+    assert store.rows("video_clips")[0]["status"] == state_machine.SCREENING
+
+
 def test_a_callback_for_an_unknown_clip_creates_nothing(api: TestClient, store: Store) -> None:
     raw = _callback_body(clip_id="00000000-0000-0000-0000-000000000000")
     response = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
