@@ -1604,7 +1604,6 @@ export type Database = {
       checkout_groups: {
         Row: {
           cod_phone_hashes: string[] | null
-          cod_phone_keys: string[] | null
           contact_phone: string | null
           coupon_code: string | null
           coupon_id: string | null
@@ -1623,7 +1622,6 @@ export type Database = {
         }
         Insert: {
           cod_phone_hashes?: string[] | null
-          cod_phone_keys?: string[] | null
           contact_phone?: string | null
           coupon_code?: string | null
           coupon_id?: string | null
@@ -1642,7 +1640,6 @@ export type Database = {
         }
         Update: {
           cod_phone_hashes?: string[] | null
-          cod_phone_keys?: string[] | null
           contact_phone?: string | null
           coupon_code?: string | null
           coupon_id?: string | null
@@ -2030,6 +2027,21 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      cod_private_config: {
+        Row: {
+          key: string
+          value: string
+        }
+        Insert: {
+          key: string
+          value: string
+        }
+        Update: {
+          key?: string
+          value?: string
+        }
+        Relationships: []
       }
       cod_strikes: {
         Row: {

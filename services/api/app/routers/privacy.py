@@ -499,8 +499,9 @@ def anonymize_and_delete_account(
         )
         checkout_ids = [row["id"] for row in checkout_group_ids if isinstance(row.get("id"), str)]
         if checkout_ids:
-            # Cash cap phone numbers go with the account; salted one-way codes stay (#1810).
-            db.table("checkout_groups").update({"cod_phone_keys": None}).in_(
+            # Typed contact numbers go with the account; the cash cap and strikes keep only
+            # salted one-way codes (#1810, option A).
+            db.table("checkout_groups").update({"contact_phone": None}).in_(
                 "id", checkout_ids
             ).execute()
             payments = _table_rows(

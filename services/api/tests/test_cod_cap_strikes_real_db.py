@@ -385,29 +385,49 @@ def test_cash_without_any_phone_is_refused_but_prepaid_is_not(
     assert len(_place(db, pg_service, account=ACCOUNT_A, total=10_000, method="momo").orders) == 1
 
 
-def test_closing_a_cash_order_clears_raw_phones_but_a_later_strike_still_blocks(
+def test_erased_phone_still_counts_for_the_cap_and_no_raw_phone_is_kept(
     db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
 ) -> None:
     _set_phone(db, ACCOUNT_A, SHARED_PHONE)
     _set_phone(db, ACCOUNT_B, SHARED_PHONE)
-    order_ids = []
+    order = _place(db, pg_service, account=ACCOUNT_A, total=50_000, contact_phone=SHARED_PHONE)
+    group = db.run(
+        f"SELECT checkout_group_id FROM public.orders WHERE id = '{order.orders[0].order_id}';"
+    ).rows[0]
+    # Account erasure: profile phone and typed contact phone are removed.
+    assert db.run(f"UPDATE public.profiles SET phone = NULL WHERE id = '{ACCOUNT_A}';").ok
+    assert db.run(
+        f"UPDATE public.checkout_groups SET contact_phone = NULL WHERE id = '{group}';"
+    ).ok
+    stored = db.run(
+        f"SELECT cod_phone_hashes::text FROM public.checkout_groups WHERE id = '{group}';"
+    )
+    assert "+260" not in stored.rows[0]
+    with pytest.raises(AppError) as excinfo:
+        _place(db, pg_service, account=ACCOUNT_B, total=10_000)
+    assert excinfo.value.code == "checkout.cod_open_cap"
+
+
+def test_refusal_closes_the_order_then_a_later_strike_still_blocks_the_phone(
+    db: PgConn, db_url_env: None, pg_service: SupabaseServiceClient
+) -> None:
+    _set_phone(db, ACCOUNT_A, SHARED_PHONE)
+    _set_phone(db, ACCOUNT_B, SHARED_PHONE)
     for _ in range(2):
         order = _place(db, pg_service, account=ACCOUNT_A, total=10_000)
-        order_ids.append(str(order.orders[0].order_id))
-        group = db.run(
-            f"SELECT checkout_group_id FROM public.orders WHERE id = '{order_ids[-1]}';"
-        ).rows[0]
-        # The door refusal closes the order (cancelled); raw phones leave the checkout.
-        assert db.run(
-            f"UPDATE public.orders SET status = 'cancelled' WHERE id = '{order_ids[-1]}';"
-        ).ok
-        left = db.run(
-            f"SELECT cod_phone_keys IS NULL, cod_phone_hashes IS NOT NULL "
-            f"FROM public.checkout_groups WHERE id = '{group}';"
-        ).rows
-        assert left == ["t|t"]
-        _refuse(db, order_ids[-1])  # admin confirms the refusal afterwards
+        order_id = str(order.orders[0].order_id)
+        assert db.run(f"UPDATE public.orders SET status = 'cancelled' WHERE id = '{order_id}';").ok
+        assert db.run(f"UPDATE public.profiles SET phone = NULL WHERE id = '{ACCOUNT_A}';").ok
+        _refuse(db, order_id)  # admin confirms the refusal after the order closed
+        _set_phone(db, ACCOUNT_A, SHARED_PHONE)
     for account in (ACCOUNT_A, ACCOUNT_B):
         with pytest.raises(AppError) as excinfo:
             _place(db, pg_service, account=account, total=10_000)
         assert excinfo.value.code == "checkout.cod_disabled_strikes"
+
+
+def test_the_phone_code_salt_is_not_readable_by_customers(db: PgConn) -> None:
+    result = db.as_rls_tester().run_as(
+        "authenticated", "SELECT count(*) FROM public.cod_private_config;", user_id=ACCOUNT_A
+    )
+    assert not result.ok or result.rows == ["0"]
