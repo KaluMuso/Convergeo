@@ -396,7 +396,8 @@
       "mismatch": "That quote does not belong to this job.",
       "invalidStatus": "This job or quote can no longer be accepted.",
       "generic": "Could not start the deposit. Please try again.",
-      "rateLimited": "Too many requests. Please wait a moment."
+      "rateLimited": "Too many requests. Please wait a moment.",
+      "priceChanged": "The provider changed this price. Check the new price before you accept."
     }
   },
   "completion": {

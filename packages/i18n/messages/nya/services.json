@@ -351,7 +351,8 @@
       "mismatch": "Quote iyoyo si ya ntchito iyi.",
       "invalidStatus": "Ntchito kapena quote iyi singavomerezedwenso.",
       "generic": "Situnathe kuyamba deposit. Yesaninso.",
-      "rateLimited": "Ma request ambiri. Dikirani pang'ono."
+      "rateLimited": "Ma request ambiri. Dikirani pang'ono.",
+      "priceChanged": "⚠ The provider changed this price. Check the new price before you accept."
     }
   },
   "completion": {

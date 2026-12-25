@@ -12,26 +12,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import { useSession } from "../../../../../lib/customer-session";
 
-const SERVICE_CATEGORIES = [
-  "beauty",
-  "food_catering",
-  "auto",
-  "printing_creative",
-  "home_services",
-  "tech_services",
-  "cleaning",
-  "tailoring",
-  "logistics",
-  "packaging",
-] as const;
+import { FALLBACK_JOB_CATEGORIES, matchCategory, type JobCategory } from "./job-categories";
 
 const BUDGET_BANDS = ["under_500", "500_2000", "2000_5000", "over_5000", "flexible"] as const;
 
-type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
 type BudgetBand = (typeof BUDGET_BANDS)[number];
 
 type DraftJob = {
-  category: ServiceCategory;
+  category: string;
   description: string;
   service_area: string;
   preferred_date: string;
@@ -58,6 +46,8 @@ type PostJobFormProps = {
   locale: string;
   /** Category to preselect, e.g. forwarded from a service page's "Request quote" link. */
   initialCategory?: string;
+  /** Published categories; the original eight when they could not be read. */
+  categories?: readonly JobCategory[];
 };
 
 const DRAFT_STORAGE_KEY = "vergeo5:post-job-draft";
@@ -78,8 +68,7 @@ function readDraft(): Partial<DraftJob> | null {
     const fields = value as Record<string, unknown>;
     // Validate each field independently so one corrupt field cannot discard valid input.
     return {
-      category:
-        typeof fields.category === "string" ? normalizeServiceCategory(fields.category) : undefined,
+      category: typeof fields.category === "string" ? fields.category : undefined,
       description: typeof fields.description === "string" ? fields.description : undefined,
       service_area: typeof fields.service_area === "string" ? fields.service_area : undefined,
       preferred_date:
@@ -128,30 +117,26 @@ function clearDraft(snapshot: string | null): void {
   }
 }
 
-/**
- * Map a service-listing vertical (hyphenated, e.g. "food-catering") to a job
- * category (underscored, e.g. "food_catering"), returning undefined when it is
- * not a recognised category. Reconciles the two taxonomies so a "Request quote"
- * link from a service page preselects the right category instead of silently
- * defaulting (or being rejected by the API if it were forwarded verbatim).
- */
-function normalizeServiceCategory(value: string | undefined): ServiceCategory | undefined {
-  if (!value) {
-    return undefined;
-  }
-  const underscored = value.replace(/-/g, "_");
-  return (SERVICE_CATEGORIES as readonly string[]).includes(underscored)
-    ? (underscored as ServiceCategory)
-    : undefined;
-}
-
-export function PostJobForm({ locale, initialCategory }: PostJobFormProps) {
+export function PostJobForm({
+  locale,
+  initialCategory,
+  categories = FALLBACK_JOB_CATEGORIES,
+}: PostJobFormProps) {
   const t = useTranslations("services");
   const { session, loading: sessionLoading } = useSession();
   const draft = useMemo(() => readDraft(), []);
+  const categoryLabel = (item: JobCategory): string => {
+    const key = `categories.${item.slug}`;
+    return t.has(key as never) ? t(key as never) : item.name;
+  };
 
-  const [category, setCategory] = useState<ServiceCategory>(
-    normalizeServiceCategory(initialCategory) ?? draft?.category ?? "home_services",
+  const [category, setCategory] = useState(
+    () =>
+      matchCategory(initialCategory, categories) ??
+      matchCategory(draft?.category, categories) ??
+      matchCategory("home-services", categories) ??
+      categories[0]?.slug ??
+      "",
   );
   const [description, setDescription] = useState(draft?.description ?? "");
   const [serviceArea, setServiceArea] = useState(draft?.service_area ?? "");
@@ -294,14 +279,31 @@ export function PostJobForm({ locale, initialCategory }: PostJobFormProps) {
           id="post-job-category"
           className="min-h-11 w-full rounded-md border border-border bg-surface px-3 font-body text-sm text-text focus-visible:outline-none focus-visible:shadow-focusRing"
           value={category}
-          onChange={(event) => setCategory(event.target.value as ServiceCategory)}
+          onChange={(event) => setCategory(event.target.value)}
           required
         >
-          {SERVICE_CATEGORIES.map((value) => (
-            <option key={value} value={value}>
-              {t(`postJob.category.${value}`)}
-            </option>
-          ))}
+          {categories
+            .filter((item) => !item.parent_slug)
+            .map((item) => {
+              const children = categories.filter((child) => child.parent_slug === item.slug);
+              const option = (
+                <option key={item.slug} value={item.slug}>
+                  {categoryLabel(item)}
+                </option>
+              );
+              return children.length === 0 ? (
+                option
+              ) : (
+                <optgroup key={item.slug} label={categoryLabel(item)}>
+                  {option}
+                  {children.map((child) => (
+                    <option key={child.slug} value={child.slug}>
+                      {categoryLabel(child)}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
         </select>
       </FormField>
 

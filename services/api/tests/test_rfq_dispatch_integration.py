@@ -338,7 +338,7 @@ async def test_matched_provider_renders_and_sends_via_whatsapp_adapter(
     # Localisable template: locale flows through to the Meta language code.
     assert body["template"]["language"] == {"code": expected_language_code}
     params = [p["text"] for p in body["template"]["components"][0]["parameters"]]
-    assert params == ["home_services", "Lusaka", description]
+    assert params == ["Home services", "Lusaka", description]
 
     # The outbox row is terminal-sent (dispatchable contract satisfied).
     assert fake.table("notification_outbox").rows[0]["status"] == "sent"
