@@ -39,7 +39,10 @@ from app.services.refunds.math import (
     compute_lane2_refund,
 )
 from app.services.refunds.payout_port import CustomerRail, initiate_customer_refund_payout
-from app.services.refunds.state import mark_refund_awaiting_payout
+from app.services.refunds.state import (
+    mark_processing_refund_failed,
+    mark_refund_awaiting_payout,
+)
 from postgrest.exceptions import APIError
 
 Lane = Literal[1, 2]
@@ -721,18 +724,24 @@ def _mark_refund_failed_for_cap(
 ) -> None:
     """Best-effort ``failed`` marking for a refund the cap rejected.
 
-    If this write errors the row stays ``processing``; that is safe because a
-    same-key retry resumes through ``_resume_processing_refund``, which re-checks the
-    cap before doing anything. The caller still raises the original cap error.
+    Only a row still ``processing`` is marked: another call with the same key may already
+    have queued the customer's payout, and hiding that row as ``failed`` would drop a live
+    payout from the paid-amount cap. If this write errors the row stays ``processing``;
+    that is safe because a same-key retry resumes through ``_resume_processing_refund``,
+    which re-checks the cap before doing anything. The caller still raises the original
+    cap error.
     """
     failed_breakdown = dict(breakdown)
     failed_breakdown["rejected_reason"] = "refund_exceeds_paid"
     try:
-        service_client.client.table("refunds").update(
-            {"status": "failed", "breakdown": failed_breakdown}
-        ).eq("id", refund_id).execute()
+        marked = mark_processing_refund_failed(
+            service_client, refund_id=refund_id, breakdown=failed_breakdown
+        )
     except Exception:
         logger.exception("could not mark capped refund %s failed", refund_id)
+        return
+    if not marked:
+        logger.warning("capped refund %s had already moved on; left unchanged", refund_id)
 
 
 def _resume_processing_refund(
