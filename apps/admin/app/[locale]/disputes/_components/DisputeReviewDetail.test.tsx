@@ -112,6 +112,19 @@ describe("DisputeReviewDetail", () => {
     expect(back?.className).toContain("min-h-11");
   });
 
+  it("shows what the buyer wrote, or says that nothing was written", async () => {
+    request.mockResolvedValue({ ...detailFixture, customer_statement: "The box was empty" });
+    await mount();
+    const section = () =>
+      document.body.querySelector("[data-testid='dispute-customer-statement']")?.textContent;
+    expect(section()).toContain("The box was empty");
+    await act(async () => root?.unmount());
+    container?.remove();
+    request.mockResolvedValue(detailFixture);
+    await mount();
+    expect(section()).toContain("customerStatementEmpty");
+  });
+
   it("renders retry on load failure", async () => {
     request.mockRejectedValue(new Error("network"));
     await mount();

@@ -316,6 +316,9 @@ def test_not_delivered_creates_dispute_row() -> None:
     assert disputes[0]["opener_user_id"] == CUSTOMER_A_ID
     assert disputes[0]["evidence_paths"] == [evidence_path]
     assert body["dispute_id"] == disputes[0]["id"]
+    # The buyer's words are kept with the dispute, so staff can read what happened.
+    opening = [row for row in fake.tables["audit_log"].rows if row["entity_type"] == "dispute"]
+    assert [row["after"]["note"] for row in opening] == ["Never arrived"]
 
 
 def test_other_routes_support() -> None:

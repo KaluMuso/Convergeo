@@ -273,16 +273,17 @@ def _create_dispute(
     *,
     order_id: str,
     customer_id: str,
+    description: str,
     evidence_paths: list[str],
 ) -> str:
-    from app.services.disputes.service import open_dispute
+    from app.services.disputes.service import DEFAULT_NOT_DELIVERED_NOTE, open_dispute
 
     result = open_dispute(
         service_client,
         order_id=order_id,
         opener_user_id=customer_id,
         evidence_paths=evidence_paths,
-        note="Customer reported order not delivered",
+        note=description.strip() or DEFAULT_NOT_DELIVERED_NOTE,
     )
     return result.dispute_id
 
@@ -376,6 +377,7 @@ async def report_problem(
             service_client,
             order_id=order_id,
             customer_id=current_user.id,
+            description=body.description,
             evidence_paths=body.evidence_paths,
         )
         return ReportProblemResponse(
