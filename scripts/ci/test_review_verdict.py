@@ -166,12 +166,10 @@ class MainFlowTests(unittest.TestCase):
                           files="scripts/ci/review_verdict.py")
         self.assertEqual(rc, 1)
 
-    def test_migration_rule_now_lives_in_staging_migrations_check(self) -> None:
-        # Review verdict no longer fails for a missing/ignored staging-pushed label; the required
-        # "Staging migrations" check (test_staging_migrations.py) enforces it from master.
+    def test_staging_pushed_from_non_king_is_ignored(self) -> None:
         rc, _ = self._run("review-approved\nstaging-pushed", "2026-12-10T10:00:03Z\tsomeone-else",
                           files="supabase/migrations/1.sql", action="labeled")
-        self.assertEqual(rc, 0)
+        self.assertEqual(rc, 1)
 
     def test_migration_pr_passes_with_king_staging_pushed(self) -> None:
         rc, deleted = self._run("review-approved\nstaging-pushed", "2026-12-10T10:00:03Z",
@@ -192,7 +190,7 @@ class MainFlowTests(unittest.TestCase):
         rc, _ = self._run("review-approved\nstaging-pushed",
                           "2026-12-10T10:00:03Z\t166307644\tclaude",
                           files="supabase/migrations/1.sql", action="labeled")
-        self.assertEqual(rc, 0)  # still needs review-approved; the migration rule moved
+        self.assertEqual(rc, 1)
 
     def test_stale_label_is_dropped_on_any_action_by_head_commit_date(self) -> None:
         # a cancelled synchronize run must not leave an approval for an older head

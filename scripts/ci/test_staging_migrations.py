@@ -13,7 +13,9 @@ import staging_migrations as sm
 
 OK = "supabase/migrations/20261210120000_vendor_tpin.sql"
 SQL = "alter table t add column a int;\n\ncreate index i on t (a);\n"
-REC = {"20261210120000": (sm.content_fingerprint(SQL), "x")}
+# As the Supabase CLI stores them: no closing semicolon, no outer whitespace.
+APPLIED = ["alter table t add column a int", "create index i on t (a)"]
+REC = {"20261210120000": APPLIED}
 
 
 def same(_path: str) -> str:
@@ -30,7 +32,7 @@ class RecordedTests(unittest.TestCase):
         self.assertTrue(sm.migrations_recorded_on_staging([("added", OK, "")], REC, same)[0])
 
     def test_not_recorded_fails(self) -> None:
-        self.assertFalse(sm.migrations_recorded_on_staging([("added", OK, "")], {"1": ("x", "y")}, same)[0])
+        self.assertFalse(sm.migrations_recorded_on_staging([("added", OK, "")], {"1": ["x"]}, same)[0])
 
     def test_one_unrecorded_among_many_fails(self) -> None:
         other = "supabase/migrations/20261211000000_b.sql"
@@ -49,7 +51,7 @@ class RecordedTests(unittest.TestCase):
                 [("added", OK, ""), ("modified", path, "")], REC, same)[0])
 
     def test_no_database_files_is_not_covered_here(self) -> None:
-        self.assertFalse(sm.migrations_recorded_on_staging([("added", "docs/a.md", "")], {"1": ("x", "y")}, same)[0])
+        self.assertFalse(sm.migrations_recorded_on_staging([("added", "docs/a.md", "")], {"1": ["x"]}, same)[0])
 
     def test_non_database_files_alongside_are_ignored(self) -> None:
         self.assertTrue(sm.migrations_recorded_on_staging(
@@ -65,18 +67,32 @@ class RecordedTests(unittest.TestCase):
         crlf = lambda _p: "\r\n" + SQL.replace("\n", "\r\n") + "  \r\n"  # noqa: E731
         self.assertTrue(sm.migrations_recorded_on_staging([("added", OK, "")], REC, crlf)[0])
 
-    def test_second_join_form_also_matches(self) -> None:
-        rec = {"20261210120000": ("x", sm.content_fingerprint(SQL))}
-        self.assertTrue(sm.migrations_recorded_on_staging([("added", OK, "")], rec, same)[0])
+    def test_comments_stay_with_their_statement(self) -> None:
+        text = "-- why\ncreate table x ();\ndo $$\nbegin\n  null;\nend\n$$;\n-- Reversible: drop\n"
+        applied = ["-- why\ncreate table x ()", "do $$\nbegin\n  null;\nend\n$$"]
+        self.assertTrue(sm.matches_applied(text, applied))
+
+    def test_removed_semicolon_or_extra_sql_fails(self) -> None:
+        self.assertFalse(sm.matches_applied(SQL.replace("int;", "int"), APPLIED))
+        self.assertFalse(sm.matches_applied(SQL + "drop table t;", APPLIED))
+        self.assertFalse(sm.matches_applied(SQL + "-- x\ndrop table t", APPLIED))
+        self.assertFalse(sm.matches_applied("drop table t;\n" + SQL, APPLIED))
+        self.assertFalse(sm.matches_applied(SQL, APPLIED[:1]))
+        self.assertFalse(sm.matches_applied(SQL, []))
+
+    def test_parse_recorded_reads_json_rows(self) -> None:
+        out = '20261210120000|["select \'a|b\'","-- c\\nselect 2"]\n'
+        self.assertEqual(
+            sm.parse_recorded(out), {"20261210120000": ["select 'a|b'", "-- c\nselect 2"]})
 
     def test_string_literal_edit_is_detected(self) -> None:
         a = "alter table t alter column s set default 'not shipped';"
-        rec = {"20261210120000": (sm.content_fingerprint(a), "x")}
+        rec = {"20261210120000": [a.rstrip(";")]}
         b = a.replace("not shipped", "notshipped")
         self.assertFalse(sm.migrations_recorded_on_staging([("added", OK, "")], rec, lambda _p: b)[0])
 
     def test_inner_whitespace_change_fails_closed(self) -> None:
-        reflowed = lambda _p: SQL.replace("\n\n", "\n")  # noqa: E731
+        reflowed = lambda _p: SQL.replace("add column", "add  column")  # noqa: E731
         self.assertFalse(sm.migrations_recorded_on_staging([("added", OK, "")], REC, reflowed)[0])
 
     def test_unreadable_file_fails_closed(self) -> None:
@@ -127,7 +143,7 @@ class EvaluatePrTests(unittest.TestCase):
         self.assertTrue(self._eval(files="db")[0])
 
     def test_unrecorded_migration_fails(self) -> None:
-        self.assertFalse(self._eval(files="db", versions={"2026": ("x", "y")})[0])
+        self.assertFalse(self._eval(files="db", versions={"2026": ["x"]})[0])
 
     def test_db_unreachable_fails_closed(self) -> None:
         self.assertFalse(self._eval(files="db", versions=None)[0])
@@ -170,7 +186,10 @@ class MainTests(unittest.TestCase):
     def _main(self, numbers="7", current="abc", ok=True):
         posted = []
         env = {"REPO": "o/r", "HEAD_SHA": "abc", "PR_NUMBERS": numbers}
-        with mock.patch.object(rv, "_gh", lambda *a: current), \
+        def fake_gh(*a: str) -> str:
+            return "" if "/commits/" in " ".join(a) else current
+
+        with mock.patch.object(rv, "_gh", fake_gh), \
                 mock.patch.object(sm, "evaluate_pr", lambda *a: (ok, "msg")), \
                 mock.patch.object(sm, "post_check", lambda *a: posted.append(a)), \
                 mock.patch.dict(os.environ, env), redirect_stdout(io.StringIO()):
@@ -202,6 +221,20 @@ class MainTests(unittest.TestCase):
                 mock.patch.dict(os.environ, env), redirect_stdout(io.StringIO()):
             sm.main()
         self.assertEqual(len(posted), 1)
+
+    def test_every_open_pr_on_the_head_must_pass(self) -> None:
+        posted = []
+        env = {"REPO": "o/r", "HEAD_SHA": "abc", "PR_NUMBERS": "8"}
+
+        def fake_gh(*a: str) -> str:
+            return "7\n8" if "/commits/abc/pulls" in " ".join(a) else "abc"
+
+        with mock.patch.object(rv, "_gh", fake_gh), \
+                mock.patch.object(sm, "evaluate_pr", lambda _r, n, _s: (n == "8", n)), \
+                mock.patch.object(sm, "post_check", lambda *a: posted.append(a)), \
+                mock.patch.dict(os.environ, env), redirect_stdout(io.StringIO()):
+            sm.main()
+        self.assertEqual([p[2] for p in posted], [False])
 
     def test_moved_head_posts_nothing(self) -> None:
         self.assertEqual(self._main(current="def")[1], [])

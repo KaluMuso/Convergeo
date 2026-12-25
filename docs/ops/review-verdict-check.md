@@ -19,12 +19,11 @@ Files: `.github/workflows/review-verdict.yml`, `scripts/ci/review_verdict.py`,
 
 ## Migration gate: `staging-pushed`
 
-> **Moved (see "Staging migrations check" below).** Review verdict no longer fails a PR for lacking
-> `staging-pushed`; the required check **Staging migrations** enforces it. Review verdict still drops
-> a stale `staging-pushed` on a new head and only trusts King's own label.
+The separate **Staging migrations** check (below) overlaps this rule. Keep both until that check
+is required and seen working, then remove this one.
 
-Original rule: a PR that changes anything under `supabase/migrations/` (renames included), or
-`supabase/config.toml` / `supabase/seed.sql`, needs the label
+A PR that changes anything under `supabase/migrations/` (renames included), or
+`supabase/config.toml` / `supabase/seed.sql`, **fails** until it carries the label
 `staging-pushed`, which only King adds after pushing it to staging (`supabase db push`).
 It is checked after `changes-requested` and the gate-change rule, and in addition to
 `review-approved` (the label alone never passes). Adding or removing the label re-runs the
@@ -55,9 +54,9 @@ uses the **default branch's** copy of the workflow, never the PR's. It checks ou
 
 Passes when: the PR has no database files; or every database file is a newly *added*
 `supabase/migrations/<14 digits>_name.sql` whose version is already in staging's
-`supabase_migrations.schema_migrations` **and** whose statements match what staging applied (exact SQL text,
-ignoring only CRLF and outer whitespace, compared with the `statements` column rebuilt two ways; any other
-difference falls back to your label, so it can be stricter than needed until verified on a real PR), so a migration edited after
+`supabase_migrations.schema_migrations` **and** whose statements match what staging applied (the file is the
+stored statements in order, separated by semicolons; only CRLF, whitespace and trailing line comments are
+ignored), so a migration edited after
 its staging push fails; or the PR has `staging-pushed` applied by King himself (no App,
 not stale). Edited/renamed/removed migrations, `config.toml`, `seed.sql`, an unreachable DB, a missing secret
 or a URL that is not staging-only fail closed. Prod is never contacted. Workflow and script edits need
@@ -77,7 +76,7 @@ or a URL that is not staging-only fail closed. Prod is never contacted. Workflow
      from information_schema.role_table_grants where grantee = 'gate_ro';
    select count(*) from pg_auth_members where member = 'gate_ro'::regrole;
    ```
-2. Staging > Connect > **Session pooler** URI (runners are IPv4-only), user `gate_ro.iyasmrmbcrvlfxpzescb`.
+2. Staging > Connect > **Session pooler** URI (runners are IPv4-only), user `gate_ro.iyasmrmbcrvlfxpzescb`; add `?sslmode=require`.
 3. GitHub secret `STAGING_MIGRATIONS_RO_DB_URL` = that URI (repository secret, Actions).
 4. Add `gate-change-king` to the PR, merge it, then in the master ruleset add **Staging migrations**
    (source: GitHub Actions) as a required check. Until a PR has run the workflow once the check shows
