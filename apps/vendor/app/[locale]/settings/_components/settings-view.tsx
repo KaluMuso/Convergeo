@@ -18,11 +18,12 @@ import { Button, FormField, Select, Switch } from "../../listings/new/_lib/ui";
 import { createPayoutsClient } from "../../payouts/_lib/payouts-client";
 
 import { DeliveryTermsCard } from "./delivery-terms-card";
+import { SupplierInvoiceCard } from "./supplier-invoice-card";
 import { VendorNotificationPreferences } from "./vendor-notification-preferences";
 
 import type { PayoutBalances } from "../../payouts/_lib/payouts-client";
 
-type Props = { locale: string };
+type Props = { locale: string; supplierInvoiceEnabled?: boolean };
 
 function Section({
   id,
@@ -54,7 +55,7 @@ function Section({
  * Vendor settings hub: account, notifications, payout method (view only) and
  * language. Each section links out to the page that owns the editing flow.
  */
-export function SettingsView({ locale }: Props) {
+export function SettingsView({ locale, supplierInvoiceEnabled = false }: Props) {
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
   const pathname = usePathname();
@@ -243,6 +244,12 @@ export function SettingsView({ locale }: Props) {
       <Section id="delivery" title={t("settings.delivery.heading")}>
         <DeliveryTermsCard />
       </Section>
+
+      {supplierInvoiceEnabled ? (
+        <Section id="supplier-invoice" title={t("settings.supplierInvoice.heading")}>
+          <SupplierInvoiceCard />
+        </Section>
+      ) : null}
 
       {collab?.enabled ? (
         <Section id="collab" title={t("settings.collab.heading")}>

@@ -91,6 +91,11 @@ def configure_logging() -> None:
     root.addHandler(handler)
     root.setLevel(settings.log_level.upper())
 
+    # httpx logs every request URL at INFO. Storage and database calls put file
+    # paths and filter values in those URLs, so keep them out of the logs.
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+
     for logger_name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
         logging.getLogger(logger_name).handlers.clear()
         logging.getLogger(logger_name).propagate = True
