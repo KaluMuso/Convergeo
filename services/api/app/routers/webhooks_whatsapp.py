@@ -34,6 +34,7 @@ from app.services.notifications.fallback import (
     enqueue_fallback_row,
     evaluate_lifecycle_fallback,
 )
+from app.services.whatsapp.keywords import read_opt_keyword
 from app.services.whatsapp.messages import load_whatsapp_messages
 from app.services.whatsapp_inbound import handle_inbound_message
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -55,12 +56,22 @@ EVENT_OPT_START = "whatsapp_opt_start"
 TEMPLATE_COMPLIANCE_CONFIRMATION = "compliance_confirmation"
 
 
-_STOP_KEYWORDS = frozenset({"stop", "unsubscribe", "cancel", "end", "quit"})
-_START_KEYWORDS = frozenset({"start", "subscribe", "unstop"})
-
 _DELIVERY_RANK = {"sent": 1, "delivered": 2, "read": 3, "failed": 0}
 
 _ALL_CHANNELS_OFF = {"whatsapp": False, "sms": False, "email": False}
+
+
+def _saved_prefs(stored: Any) -> dict[str, Any]:
+    return dict(stored) if isinstance(stored, dict) else {}
+
+
+def _stopped_prefs(stored: Any) -> dict[str, Any]:
+    """Everything the person had switched on goes off. Other saved details stay as they are.
+
+    Order updates are not a choice: with every channel off they go out by email.
+    """
+    off = {key: False if value is True else value for key, value in _saved_prefs(stored).items()}
+    return {**off, **_ALL_CHANNELS_OFF}
 
 
 class _ServiceRoleClient(Protocol):
@@ -414,7 +425,7 @@ def _enqueue_opt_confirmation(
 def _write_notif_prefs(
     client: Any,
     profile_id: str,
-    prefs: dict[str, bool],
+    prefs: dict[str, Any],
     *,
     opted_in: bool,
     stop_at_iso: str | None = None,
@@ -491,7 +502,7 @@ _START_WRITE_ATTEMPTS = 4
 def _write_start_prefs(
     client: Any,
     profile_id: str,
-    prefs: dict[str, bool] | None = None,
+    prefs: dict[str, Any] | None = None,
     *,
     start_at_iso: str,
     phone: str | None = None,
@@ -520,12 +531,7 @@ def _write_start_prefs(
         if not isinstance(row, dict):
             raise RuntimeError("profile unreadable while applying START")
         current = row.get("notif_prefs")
-        base = (
-            {k: v for k, v in current.items() if isinstance(v, bool)}
-            if isinstance(current, dict)
-            else {}
-        )
-        merged = {**base, "whatsapp": True}
+        merged = {**_saved_prefs(current), "whatsapp": True}
         query = (
             client.table(PROFILES_TABLE)
             .update({"notif_prefs": merged, "whatsapp_opt_in_at": opt_in_at})
@@ -599,8 +605,7 @@ def _revert_start(client: Any, profile_id: str, *, opt_in_at_iso: str) -> None:
         current = row.get("notif_prefs")
         if not isinstance(current, dict):
             break
-        reverted = {k: v for k, v in current.items() if isinstance(v, bool)}
-        reverted["whatsapp"] = False
+        reverted = {**current, "whatsapp": False}
         update = (
             client.table(PROFILES_TABLE)
             .update({"notif_prefs": reverted, "whatsapp_opt_in_at": None})
@@ -630,12 +635,8 @@ def _handle_opt_keyword(
     inbound_message_id: str | None = None,
     message_timestamp: str | None = None,
 ) -> bool:
-    normalized = keyword.strip().lower()
-    if normalized in _STOP_KEYWORDS:
-        kind: Literal["stop", "start"] = "stop"
-    elif normalized in _START_KEYWORDS:
-        kind = "start"
-    else:
+    kind = read_opt_keyword(keyword)
+    if kind is None:
         return False
 
     profile = _resolve_profile_by_phone(client, phone)
@@ -645,7 +646,7 @@ def _handle_opt_keyword(
             extra={
                 "event": "unknown_sender",
                 "from_phone_masked": _mask_phone(phone),
-                "keyword": normalized,
+                "keyword": kind,
             },
         )
         return True
@@ -665,10 +666,10 @@ def _handle_opt_keyword(
                 from_phone=phone,
                 profile_id=profile_id,
                 kind="stop",
-                keyword=normalized,
+                keyword=keyword.strip(),
                 occurred_at_iso=event_iso or datetime.now(UTC).isoformat(),
             )
-        prefs: dict[str, bool] = dict(_ALL_CHANNELS_OFF)
+        prefs = _stopped_prefs(profile.get("notif_prefs"))
         # Apply the opt-out immediately, whatever happened to the ledger write. The STOP's
         # time is stored on the profile in the same write, so an older START can never
         # re-enable it even while the ledger row is still missing.
@@ -702,7 +703,7 @@ def _handle_opt_keyword(
             from_phone=phone,
             profile_id=profile_id,
             kind="start",
-            keyword=normalized,
+            keyword=keyword.strip(),
             occurred_at_iso=event_iso,
         )
         if recorded != "recorded":
@@ -713,14 +714,8 @@ def _handle_opt_keyword(
             client, profile_id=profile_id, occurred_at_iso=event_iso
         ):
             return _ignore_start(profile_id, reason="stop_wins")
-        existing = profile.get("notif_prefs")
-        prefs = (
-            {k: v for k, v in existing.items() if isinstance(v, bool)}
-            if isinstance(existing, dict)
-            else {}
-        )
         # Never switch SMS or email on: those are separate consents the person controls.
-        prefs["whatsapp"] = True
+        prefs = {**_saved_prefs(profile.get("notif_prefs")), "whatsapp": True}
         opt_in_at = datetime.now(UTC).isoformat()
         try:
             applied = _write_start_prefs(
@@ -755,7 +750,7 @@ def _handle_opt_keyword(
         extra={
             "event": "opt_keyword",
             "profile_id": str(profile["id"]),
-            "keyword": normalized,
+            "keyword": kind,
             "notif_prefs": prefs,
         },
     )
@@ -931,6 +926,10 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
 
         text = item.get("text")
         body = text.get("body") if isinstance(text, dict) else None
+        button = item.get("button")
+        if body is None and isinstance(button, dict):
+            # A tap on a template's "Stop" button arrives with the button's own text.
+            body = button.get("text")
         inbound_message_id = item.get("id")
         message_id = inbound_message_id if isinstance(inbound_message_id, str) else None
         if isinstance(body, str) and _handle_opt_keyword(

@@ -339,7 +339,11 @@ def resolve_channel(
     requested_channel: str,
     notif_prefs: dict[str, Any] | None,
 ) -> str:
-    """Honor recipient prefs; fall back through whatsapp → email when absent."""
+    """Honor recipient prefs; fall back through whatsapp → email when absent.
+
+    With every channel off (a STOP does that) the answer is email, never the channel the
+    person switched off. Marketing is then suppressed, because email is off as well.
+    """
     prefs = notif_prefs or {}
     order = DEFAULT_CHANNEL_ORDER
 
@@ -353,7 +357,7 @@ def resolve_channel(
         if channel_enabled(channel, prefs):
             return channel
 
-    return requested_channel
+    return "email"
 
 
 class NotificationDispatcher:
@@ -744,7 +748,12 @@ class NotificationDispatcher:
             )
 
         requested_channel = str(fresh.get("channel", "whatsapp"))
-        channel = resolve_channel(requested_channel, notif_prefs)
+        channel = (
+            # A sign-in code or the answer to STOP goes where the person is waiting for it.
+            requested_channel
+            if requested_channel == "whatsapp" and template_name in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
+            else resolve_channel(requested_channel, notif_prefs)
+        )
         if (
             channel == "whatsapp"
             and recipient_id is not None

@@ -519,6 +519,7 @@ def test_resolve_channel_honors_prefs_and_defaults() -> None:
     # A row queued as SMS before SMS was parked goes out by email, never back to WhatsApp.
     assert resolve_channel("sms", None) == "email"
     assert resolve_channel("email", {"whatsapp": False, "sms": False, "email": False}) == "email"
+    assert resolve_channel("whatsapp", {"whatsapp": False, "sms": False, "email": False}) == "email"
 
 
 @pytest.mark.asyncio
@@ -585,6 +586,38 @@ async def test_transactional_row_still_sends_when_all_channels_disabled(
 
     assert stats.sent == 1
     assert len(noop.sent) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("template", "channel"),
+    [("order_shipped", "email"), ("compliance_confirmation", "whatsapp")],
+)
+async def test_after_stop_order_updates_go_by_email_and_the_answer_to_stop_does_not(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    template: str,
+    channel: str,
+) -> None:
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {"whatsapp": False, "sms": False, "email": False},
+    }
+    enqueue_outbox_row(
+        store,
+        event_type=template,
+        entity_id="ord-9",
+        channel="whatsapp",
+        template=template,
+        payload={"recipient_id": "user-1"},
+    )
+
+    await dispatcher.run_batch()
+
+    assert [message.channel for message in noop.sent] == [channel]
 
 
 @pytest.mark.asyncio
