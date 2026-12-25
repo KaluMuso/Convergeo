@@ -92,7 +92,7 @@
       },
       "sharing": {
         "heading": "Partage",
-        "body": "Nous partageons des données avec les vendeurs (traitement des commandes), les partenaires de paiement (Lenco), les fournisseurs de messagerie (Resend, pour les e-mails), les prestataires d'infrastructure qui hébergent et sécurisent la plateforme (Hetzner pour nos serveurs, Supabase pour notre base de données, Vercel pour les applications web, Cloudflare pour le DNS et la sécurité), les fournisseurs d'analyse et de suivi des erreurs (Google Analytics, uniquement avec votre consentement, et Sentry), et un fournisseur d'IA (OpenRouter) qui reçoit les mots que vous recherchez et vos questions Ask Vergeo afin de fournir résultats et réponses, et les autorités lorsque la loi l'exige. Tous les sous-traitants sont liés par contrat."
+        "body": "Nous partageons des données avec les vendeurs (traitement des commandes), les partenaires de paiement (Lenco), les fournisseurs de messagerie (Resend, pour les e-mails), les prestataires d'infrastructure qui hébergent et sécurisent la plateforme (Hetzner pour nos serveurs, Supabase pour notre base de données, Vercel pour les applications web, Cloudflare pour le DNS et la sécurité), les fournisseurs d'analyse et de suivi des erreurs (Google Analytics, uniquement avec votre consentement, et Sentry), et un fournisseur d'IA (OpenRouter) qui reçoit les mots que vous recherchez et vos questions Ask Vergeo afin de fournir résultats et réponses, et les autorités lorsque la loi l'exige."
       },
       "retention": {
         "heading": "Conservation",

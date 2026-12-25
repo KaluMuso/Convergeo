@@ -92,7 +92,7 @@
       },
       "sharing": {
         "heading": "数据共享",
-        "body": "我们会与商家（履约）、支付合作伙伴（Lenco）、消息服务提供商（Resend，用于电子邮件）、负责托管和保护平台的基础设施提供商（Hetzner 提供服务器、Supabase 提供数据库、Vercel 提供网页应用、Cloudflare 提供 DNS 与安全服务）、分析与错误监控服务提供商（Google Analytics，仅在您同意时使用，以及 Sentry），以及接收您的搜索词和 Ask Vergeo 问题以提供结果和回答的 AI 提供商（OpenRouter），以及在法律要求时与相关部门共享数据。所有处理方均受合同约束。"
+        "body": "我们会与商家（履约）、支付合作伙伴（Lenco）、消息服务提供商（Resend，用于电子邮件）、负责托管和保护平台的基础设施提供商（Hetzner 提供服务器、Supabase 提供数据库、Vercel 提供网页应用、Cloudflare 提供 DNS 与安全服务）、分析与错误监控服务提供商（Google Analytics，仅在您同意时使用，以及 Sentry），以及接收您的搜索词和 Ask Vergeo 问题以提供结果和回答的 AI 提供商（OpenRouter），以及在法律要求时与相关部门共享数据。"
       },
       "retention": {
         "heading": "数据保留",
