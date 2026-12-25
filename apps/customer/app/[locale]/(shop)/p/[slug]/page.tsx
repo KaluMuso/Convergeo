@@ -427,6 +427,7 @@ function toProductListings(
       landmark: listing.vendor.location?.landmark ?? null,
       verified: listing.vendor.verified ?? false,
       memberSince: formatMemberSince(listing.vendor.member_since, locale),
+      openDays: listing.vendor.open_days ?? null,
     },
     images: listing.images
       .filter((image) => hasUsablePublicId(image.public_id))
