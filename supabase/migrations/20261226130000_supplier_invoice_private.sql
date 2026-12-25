@@ -30,6 +30,7 @@ create index if not exists vendor_supplier_invoices_vendor_idx
   on public.vendor_supplier_invoices (vendor_id, created_at desc);
 
 alter table public.vendor_supplier_invoices enable row level security;
+alter table public.vendor_supplier_invoices force row level security;
 
 revoke all on public.vendor_supplier_invoices from anon, authenticated;
 grant select, insert on public.vendor_supplier_invoices to service_role;
