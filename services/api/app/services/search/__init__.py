@@ -34,7 +34,6 @@ from app.services.search.relax import relaxed_queries, retry_relaxed
 from app.services.search.relevance import (
     apply_relevance_guard,
     has_active_offer,
-    rank_by_token_coverage,
 )
 from app.services.search.search_facets import (
     SearchFacets,
@@ -524,7 +523,6 @@ async def run_search(
     # "t-shirt") and catalogue products with no active offer are not results.
     candidates_before_guard = len(hits)
     hits = apply_relevance_guard(hits, query=trimmed, expanded_query=guard_expansion)
-    hits = rank_by_token_coverage(hits, query=trimmed, expanded_query=guard_expansion)
     # A catalogue product and its live listing both match the same query (the
     # A4 ream showed twice). Totals and facets count the pair once.
     listing_products = listing_product_ids(client, hits)

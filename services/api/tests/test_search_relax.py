@@ -6,7 +6,6 @@ from typing import Any
 import pytest
 from app.services.search import run_search
 from app.services.search.relax import relaxed_queries, retry_relaxed
-from app.services.search.relevance import rank_by_token_coverage
 from tests.test_search import FakeSupabaseClient, _EmptyTableQuery
 from tests.test_search_relevance import _hit
 
@@ -57,35 +56,6 @@ def test_retry_relaxed_skips_a_failing_variant() -> None:
 
     assert retry_relaxed("gaming laptop", search) == ["c"]
     assert retry_relaxed("gaming laptop", always_fails) == []
-
-
-def test_filler_words_do_not_reorder_results() -> None:
-    fridge = _hit("Hisense Fridge 200L")
-    painting = _hit("Painting services in Lusaka", kind="service")
-    ranked = rank_by_token_coverage([fridge, painting], query="fridge for sale in lusaka")
-    assert ranked == [fridge, painting]
-
-
-def test_short_words_match_whole_words_only() -> None:
-    tin = _hit("Tomato Paste Tin")
-    blanket = _hit("Baby Fleece Blanket", body="warm for night")
-    ranked = rank_by_token_coverage([tin, blanket], query="baby blanket in tin")
-    assert ranked[0] is blanket
-
-
-def test_coverage_rerank_puts_hits_with_more_query_words_first() -> None:
-    charger = _hit("Samsung Phone Charger 25W")
-    galaxy = _hit("Samsung Galaxy A15", category_path="electronics/phones")
-    case = _hit("Phone Case Tecno Spark")
-    ranked = rank_by_token_coverage([case, charger, galaxy], query="samsung phone")
-    assert [h.title for h in ranked[:2]] == [charger.title, galaxy.title]
-    assert ranked[2] is case
-
-
-def test_coverage_rerank_keeps_order_for_one_word_queries_and_ties() -> None:
-    first, second = _hit("Hisense 43 inch TV"), _hit("Hisense 32 inch TV")
-    assert rank_by_token_coverage([first, second], query="tv") == [first, second]
-    assert rank_by_token_coverage([first, second], query="hisense tv") == [first, second]
 
 
 def test_charga_style_typo_still_matches_charger() -> None:
@@ -216,72 +186,9 @@ def test_error_in_every_fallback_still_returns_an_empty_answer() -> None:
     assert result.total == 0
 
 
-def test_coverage_rerank_is_bounded_and_skips_long_questions() -> None:
-    long_query = "something to keep my food cold in the hot weather season"
-    first, second = _hit("Dog Food 5kg"), _hit("Fridge 2 Door 300L")
-    assert rank_by_token_coverage([first, second], query=long_query) == [first, second]
-
-
-def test_coverage_rerank_ignores_words_beyond_the_synonym_cap() -> None:
-    import time
-
-    hits = [_hit(f"item {i}", body=" ".join(f"word{j}" for j in range(400))) for i in range(100)]
-    started = time.perf_counter()
-    rank_by_token_coverage(
-        hits,
-        query="red blue",
-        expanded_query="red blue " + " ".join(f"syn{i}" for i in range(60)),
-    )
-    assert time.perf_counter() - started < 1.0
-
-
-@pytest.mark.parametrize(
-    ("query", "better", "worse"),
-    [
-        ("samsung tv", "Samsung TVs 43in", "Samsung Remote for Table"),
-        ("nike shoes", "Nike Air Max Shoes", "Nike Shorts"),
-        ("samsung phone", "Samsung Phone Charger", "Samsung Headphones"),
-        ("dining table", "Dining Table 6 Seater", "Portable dining chair"),
-        ("rice 5kg", "White Rice 5 kg", "Dog Food with Rice"),
-    ],
-)
-def test_coverage_matches_whole_words_not_pieces_of_words(
-    query: str, better: str, worse: str
-) -> None:
-    ranked = rank_by_token_coverage([_hit(worse), _hit(better)], query=query)
-    assert [h.title for h in ranked] == [better, worse]
-
-
 def test_guard_still_sees_a_typo_match_late_in_a_long_description() -> None:
     from app.services.search.relevance import apply_relevance_guard
 
     long_body = " ".join(f"word{i}" for i in range(80)) + " chitenge"
     service = _hit("Fabric tailoring", kind="service", body=long_body)
     assert apply_relevance_guard([service], query="chitange") == [service]
-
-
-@pytest.mark.parametrize(
-    ("query", "joined", "other"),
-    [
-        ("power bank", "Powerbank 10000mAh", "Power Strip 4 Way"),
-        ("smart watch", "Smartwatch Series 5", "Smart TV 43 inch"),
-        ("air fryer", "Airfryer 5L", "Deep Fryer"),
-        ("mealie meal", "Mealiemeal 25kg", "Meal prep containers"),
-        ("ear buds", "Oraimo Earbuds", "Ear Thermometer"),
-    ],
-)
-def test_joined_spelling_in_a_title_counts_for_both_query_words(
-    query: str, joined: str, other: str
-) -> None:
-    ranked = rank_by_token_coverage([_hit(other), _hit(joined)], query=query)
-    assert ranked[0].title == joined
-
-
-def test_long_description_does_not_hide_category_words() -> None:
-    galaxy = _hit(
-        "Samsung Galaxy A15",
-        body=" ".join(f"spec{i}" for i in range(70)),
-        category_path="electronics/phones",
-    )
-    charger = _hit("Samsung Charger Fast")
-    assert rank_by_token_coverage([charger, galaxy], query="samsung phone")[0] is galaxy

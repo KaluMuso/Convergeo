@@ -21,7 +21,7 @@ import logging
 import re
 from collections.abc import Callable
 
-from app.services.search.relevance import FILLER_WORDS, tokenize
+from app.services.search.relevance import tokenize
 
 # Words that describe the shopper's intent, not the item. Place names are here because
 # product titles do not carry them ("cement in lusaka").
@@ -33,6 +33,19 @@ _PRICE_PHRASE_RE = re.compile(
 logger = logging.getLogger(__name__)
 
 MAX_VARIANTS = 4
+
+# Words that describe the shopper's intent, not the item. Place names are here because
+# product titles do not carry them ("cement in lusaka").
+FILLER_WORDS = frozenset(
+    {
+        "a", "an", "the", "of", "for", "in", "at", "on", "to", "from", "with", "and", "or",
+        "i", "me", "my", "we", "you", "is", "are", "can", "do", "does", "where", "what",
+        "which", "how", "buy", "get", "find", "need", "want", "looking", "sell", "selling",
+        "near", "nearby", "around", "best", "good", "cheap", "cheapest", "affordable",
+        "price", "prices", "sale", "new", "please", "pls", "any", "some",
+        "lusaka", "kitwe", "ndola", "livingstone", "kabwe", "chipata", "zambia",
+    }
+)  # fmt: skip
 
 # Everyday English spellings and slang that product titles rarely use, mapped to the word
 # they do use. Used only on an empty result. (Bemba/Nyanja words live in the ``synonyms``
