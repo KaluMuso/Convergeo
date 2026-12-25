@@ -109,7 +109,12 @@ def _finish(client: Any, event_id: str, outcome: str) -> None:
         logger.warning("whatsapp.engine_event_not_finished error_type=%s", type(exc).__name__)
 
 
-def _repeat(client: Any, hashed: str) -> Verdict:
+def _for_earlier_lanes(message: dict[str, Any]) -> Verdict:
+    """Not ours. An old message still triggers nothing, whichever lane it goes to."""
+    return Verdict.STORE if is_stale(message) else Verdict.PASS
+
+
+def _repeat(client: Any, hashed: str, message: dict[str, Any]) -> Verdict:
     """Meta delivered a message again: never act on it twice, and never lose it.
 
     A repeat does not count towards the limits, so a retry is never dropped for being late.
@@ -130,7 +135,7 @@ def _repeat(client: Any, hashed: str) -> Verdict:
         return Verdict.HANDLED
     if outcome == Verdict.PASS.value:
         # The earlier lanes have their own replay checks, and may not have run the first time.
-        return Verdict.PASS
+        return _for_earlier_lanes(message)
     # Unfinished, failed or stored: it may be half done, so a person sees it.
     return Verdict.STORE
 
@@ -165,14 +170,15 @@ def handle_engine_message(
         # This may be a repeat of something already done, so nobody acts on it again.
         return Verdict.STORE
     if event_id is None:
-        return _repeat(client, hashed)
+        return _repeat(client, hashed, message)
 
     try:
         dropped = _over_limit(client, number)
     except Exception as exc:
         logger.warning("whatsapp.engine_limit_unknown error_type=%s", type(exc).__name__)
-        _finish(client, event_id, Verdict.PASS.value)
-        return Verdict.PASS
+        verdict = _for_earlier_lanes(message)
+        _finish(client, event_id, verdict.value)
+        return verdict
     if dropped:
         logger.warning("whatsapp.engine_message_dropped over_limit to=%s", mask_recipient(number))
         _finish(client, event_id, Verdict.HANDLED.value)
@@ -210,6 +216,7 @@ def purge_engine_rows(client: Any) -> int:
     except APIError as exc:
         if exc.code != _FUNCTION_NOT_FOUND:
             raise
+        logger.warning("whatsapp.engine_purge_skipped the database has no engine yet")
         return 0
     if not isinstance(counts, dict):
         return 0

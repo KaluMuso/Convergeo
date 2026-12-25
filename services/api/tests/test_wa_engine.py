@@ -242,6 +242,19 @@ def test_a_retry_is_not_dropped_when_the_sender_is_over_the_limit() -> None:
     assert db.hits[f"whatsapp_engine_day:{PHONE}"] == 200
 
 
+def test_a_late_retry_of_a_passed_message_gets_no_automatic_reply() -> None:
+    db = FakeDb("whatsapp_engine")
+    assert _run(db, _message(), Route(handled=False)) is Verdict.PASS
+    assert _run(db, _message(age=3600), Route()) is Verdict.STORE
+
+
+def test_an_old_message_gets_no_automatic_reply_when_the_limits_cannot_be_checked() -> None:
+    db = FakeDb("whatsapp_engine")
+    db.broken.add("bump_rate_counter")
+    assert _run(db, _message(age=3600), Route()) is Verdict.STORE
+    assert db.events[0]["outcome"] == "store"
+
+
 @pytest.mark.parametrize(
     ("broken", "verdict"),
     [("bump_rate_counter", Verdict.PASS), ("wa_open_event", Verdict.STORE)],
