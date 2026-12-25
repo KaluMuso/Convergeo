@@ -302,7 +302,9 @@ describe("AuthLoginShell — next destination survives the phone OTP leg", () =>
     await user.click(screen.getByRole("button", { name: "Continue with phone" }));
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567&next=%2Fen%2Fservices");
+      expect(push).toHaveBeenCalledWith(
+        "/en/otp?phone=%2B260971234567&flow=signin&next=%2Fen%2Fservices",
+      );
     });
   });
 
@@ -323,7 +325,7 @@ describe("AuthLoginShell — next destination survives the phone OTP leg", () =>
 
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith(
-        "/en/otp?phone=%2B260971234567&next=%2Fen%2Faccount%2Forders",
+        "/en/otp?phone=%2B260971234567&flow=signin&next=%2Fen%2Faccount%2Forders",
       );
     });
   });
@@ -344,7 +346,7 @@ describe("AuthLoginShell — next destination survives the phone OTP leg", () =>
     await user.click(screen.getByRole("button", { name: "Continue with phone" }));
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567");
+      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567&flow=signin");
     });
   });
 });
