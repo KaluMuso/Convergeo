@@ -5,7 +5,7 @@ import { Checkbox } from "@vergeo/ui/src/checkbox";
 import { chromeClass } from "@vergeo/ui/src/chrome";
 import { Input } from "@vergeo/ui/src/input";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useId, useMemo, useState, useTransition } from "react";
+import { useCallback, useMemo, useState, useTransition } from "react";
 
 import { encodePlpFilters, type PlpFilterState } from "./plp-filters";
 
@@ -16,6 +16,8 @@ export type FacetCounts = {
   condition: { value: string; count: number }[];
   availability: { value: string; count: number }[];
   rating: { value: string; count: number }[];
+  installation_available?: { value: string; count: number }[];
+  brand?: { value: string; count: number }[];
 };
 
 export type FacetPanelLabels = {
@@ -38,15 +40,22 @@ export type FacetPanelLabels = {
   apply: string;
   clear: string;
   priceRangeInvalid?: string;
+  installationAvailable?: string;
+  installationYes?: string;
+  installationNo?: string;
+  brand?: string;
 };
 
 type FacetPanelProps = {
   labels: FacetPanelLabels;
   facets: FacetCounts;
   initialState: PlpFilterState;
+  showElectronicsFacets?: boolean;
   className?: string;
   /** Called after a successful Apply / Clear navigation (e.g. close mobile drawer). */
   onApplied?: () => void;
+  /** Prefix for the price field ids; the mobile drawer passes its own so ids stay unique. */
+  idPrefix?: string;
 };
 
 function facetCount(buckets: { value: string; count: number }[], value: string): number {
@@ -57,8 +66,10 @@ export function FacetPanel({
   labels,
   facets,
   initialState,
+  showElectronicsFacets = false,
   className,
   onApplied,
+  idPrefix = "plp-facets",
 }: FacetPanelProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -66,7 +77,9 @@ export function FacetPanel({
   const [isPending, startTransition] = useTransition();
   const [state, setState] = useState<PlpFilterState>(initialState);
   const [priceError, setPriceError] = useState<string | null>(null);
-  const priceGroupId = useId();
+  // Fixed, not useId(): this panel loads in a lazy boundary and a generated id
+  // differs between the server HTML and the client, which logs a hydration warning in development.
+  const priceGroupId = `${idPrefix}-price`;
   const minPriceId = `${priceGroupId}-min`;
   const maxPriceId = `${priceGroupId}-max`;
   const priceErrorId = `${priceGroupId}-error`;
@@ -103,17 +116,20 @@ export function FacetPanel({
     [labels.price, labels.priceRangeInvalid, pushFilters],
   );
 
-  const toggleValue = useCallback((key: "condition" | "availability", value: string) => {
-    setState((current) => {
-      const selected = new Set(current[key]);
-      if (selected.has(value)) {
-        selected.delete(value);
-      } else {
-        selected.add(value);
-      }
-      return { ...current, [key]: [...selected] };
-    });
-  }, []);
+  const toggleListValue = useCallback(
+    (key: "condition" | "availability" | "installationAvailable" | "brand", value: string) => {
+      setState((current) => {
+        const selected = new Set(current[key] ?? []);
+        if (selected.has(value)) {
+          selected.delete(value);
+        } else {
+          selected.add(value);
+        }
+        return { ...current, [key]: [...selected] };
+      });
+    },
+    [],
+  );
 
   const radiusLabel = useMemo(() => {
     const km = state.radiusKm ?? "10";
@@ -198,17 +214,17 @@ export function FacetPanel({
         <legend className="mb-1 text-sm font-medium text-[var(--text)]">{labels.condition}</legend>
         <Checkbox
           checked={state.condition.includes("new")}
-          onChange={() => toggleValue("condition", "new")}
+          onChange={() => toggleListValue("condition", "new")}
           label={`${labels.conditionNew} (${facetCount(facets.condition, "new")})`}
         />
         <Checkbox
           checked={state.condition.includes("refurbished")}
-          onChange={() => toggleValue("condition", "refurbished")}
+          onChange={() => toggleListValue("condition", "refurbished")}
           label={`${labels.conditionRefurbished} (${facetCount(facets.condition, "refurbished")})`}
         />
         <Checkbox
           checked={state.condition.includes("used")}
-          onChange={() => toggleValue("condition", "used")}
+          onChange={() => toggleListValue("condition", "used")}
           label={`${labels.conditionUsed} (${facetCount(facets.condition, "used")})`}
         />
       </fieldset>
@@ -219,12 +235,12 @@ export function FacetPanel({
         </legend>
         <Checkbox
           checked={state.availability.includes("in_stock")}
-          onChange={() => toggleValue("availability", "in_stock")}
+          onChange={() => toggleListValue("availability", "in_stock")}
           label={`${labels.inStock} (${facetCount(facets.availability, "in_stock")})`}
         />
         <Checkbox
           checked={state.availability.includes("out_of_stock")}
-          onChange={() => toggleValue("availability", "out_of_stock")}
+          onChange={() => toggleListValue("availability", "out_of_stock")}
           label={`${labels.outOfStock} (${facetCount(facets.availability, "out_of_stock")})`}
         />
       </fieldset>
@@ -252,6 +268,38 @@ export function FacetPanel({
           label={`${labels.rating3Plus} (${facetCount(facets.rating, "3_plus")})`}
         />
       </fieldset>
+
+      {showElectronicsFacets && labels.installationAvailable ? (
+        <fieldset className="flex flex-col gap-2 border-0 p-0">
+          <legend className="mb-1 text-sm font-medium text-[var(--text)]">
+            {labels.installationAvailable}
+          </legend>
+          <Checkbox
+            checked={(state.installationAvailable ?? []).includes("yes")}
+            onChange={() => toggleListValue("installationAvailable", "yes")}
+            label={`${labels.installationYes ?? labels.installationAvailable} (${facetCount(facets.installation_available ?? [], "yes")})`}
+          />
+          <Checkbox
+            checked={(state.installationAvailable ?? []).includes("no")}
+            onChange={() => toggleListValue("installationAvailable", "no")}
+            label={`${labels.installationNo ?? labels.installationAvailable} (${facetCount(facets.installation_available ?? [], "no")})`}
+          />
+        </fieldset>
+      ) : null}
+
+      {showElectronicsFacets && labels.brand && (facets.brand?.length ?? 0) > 0 ? (
+        <fieldset className="flex flex-col gap-2 border-0 p-0">
+          <legend className="mb-1 text-sm font-medium text-[var(--text)]">{labels.brand}</legend>
+          {facets.brand?.map((bucket) => (
+            <Checkbox
+              key={bucket.value}
+              checked={(state.brand ?? []).includes(bucket.value)}
+              onChange={() => toggleListValue("brand", bucket.value)}
+              label={`${bucket.value} (${bucket.count})`}
+            />
+          ))}
+        </fieldset>
+      ) : null}
 
       <fieldset className="flex flex-col gap-2 border-0 p-0">
         <legend className="mb-1 text-sm font-medium text-[var(--text)]">{labels.location}</legend>
@@ -309,6 +357,8 @@ export function FacetPanel({
             const cleared: PlpFilterState = {
               condition: [],
               availability: [],
+              installationAvailable: [],
+              brand: [],
             };
             setState(cleared);
             // Never re-apply URL cursor after clear — progressive load must reset.

@@ -124,6 +124,7 @@ SELECT json_build_object(
   'status', o.status,
   'fulfilment', o.fulfilment,
   'cod', o.cod,
+  'cod_phone_confirmed_at', o.cod_phone_confirmed_at,
   'customer_id', o.customer_id,
   'vendor_id', o.vendor_id,
   'delivery_zone', o.delivery_zone,
@@ -428,6 +429,12 @@ def create_dispatch(
             message="Prepaid order requires successful payment before dispatch",
             http_status=409,
         )
+
+    from app.services.orders.cod_phone_confirm import require_cod_phone_confirmed_for_dispatch
+
+    # A return only brings goods back to the shop, so no call to the customer is needed.
+    if direction == "delivery":
+        require_cod_phone_confirmed_for_dispatch(order)
 
     require_delivery_partner_consent(order)
 
@@ -1147,11 +1154,10 @@ def party_dispatch_view(order_id: str, *, include_handover_code: bool) -> dict[s
         "timeline": _timeline_from_row(dispatch),
         "handover_code": None,
     }
-    if (
-        include_handover_code
-        and dispatch.status in ACTIVE_STATUSES
-        and door_payments.handover_released(dispatch)
-    ):
+    # The order owner always sees their own code, whatever ``pay_at_door`` says
+    # (cash orders must show cash + code). The door gate still stops ops from
+    # *verifying* the code until the order is paid (``verify_handover_code``).
+    if include_handover_code and dispatch.status in ACTIVE_STATUSES:
         dispatch_sql = sql_uuid(dispatch.id, "dispatch_id")
         result = run_sql_script(
             "SELECT code FROM public.dispatch_handover_codes "
@@ -1189,6 +1195,7 @@ SELECT json_build_object(
   'order_id', o.id,
   'status', o.status,
   'cod', o.cod,
+  'cod_phone_confirmed_at', o.cod_phone_confirmed_at,
   'delivery_zone', o.delivery_zone,
   'delivery_fee_ngwee', o.delivery_fee_ngwee,
   'subtotal_ngwee', coalesce((

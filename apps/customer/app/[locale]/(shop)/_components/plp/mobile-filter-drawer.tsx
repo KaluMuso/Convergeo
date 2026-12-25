@@ -4,11 +4,7 @@ import { Button } from "@vergeo/ui/src/button";
 import { Modal } from "@vergeo/ui/src/modal";
 import { useState } from "react";
 
-import {
-  FacetPanel,
-  type FacetCounts,
-  type FacetPanelLabels,
-} from "./facet-panel";
+import { FacetPanel, type FacetCounts, type FacetPanelLabels } from "./facet-panel";
 import { hasActivePlpFilters, type PlpFilterState } from "./plp-filters";
 
 type MobileFilterDrawerProps = {
@@ -18,6 +14,7 @@ type MobileFilterDrawerProps = {
   };
   facets: FacetCounts;
   initialState: PlpFilterState;
+  showElectronicsFacets?: boolean;
 };
 
 /**
@@ -27,6 +24,7 @@ export function MobileFilterDrawer({
   labels,
   facets,
   initialState,
+  showElectronicsFacets = false,
 }: MobileFilterDrawerProps) {
   const [open, setOpen] = useState(false);
   const active = hasActivePlpFilters(initialState);
@@ -58,8 +56,10 @@ export function MobileFilterDrawer({
           labels={labels}
           facets={facets}
           initialState={initialState}
+          showElectronicsFacets={showElectronicsFacets}
           className="border-0 p-0 shadow-none"
           onApplied={() => setOpen(false)}
+          idPrefix="plp-facets-drawer"
         />
       </Modal>
     </div>

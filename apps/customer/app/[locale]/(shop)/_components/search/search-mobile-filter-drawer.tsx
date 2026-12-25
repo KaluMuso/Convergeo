@@ -63,6 +63,7 @@ export function SearchMobileFilterDrawer({
           className="border-0 p-0 shadow-none"
           onApplied={() => setOpen(false)}
           showPriceFilters={showPriceFilters}
+          idPrefix="search-filters-drawer"
         />
       </Modal>
     </div>

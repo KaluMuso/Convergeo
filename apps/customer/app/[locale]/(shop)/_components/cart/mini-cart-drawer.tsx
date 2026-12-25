@@ -48,6 +48,8 @@ export type CartLine = {
   wholesale: boolean;
   line_total_ngwee: number;
   title_override: string | null;
+  /** Thumbnail (Cloudinary public id); absent or null shows the placeholder. */
+  image_public_id?: string | null;
   sale_unit?: SaleUnit;
   unit_step_milli?: number;
   min_steps?: number;
@@ -680,12 +682,21 @@ async function refreshCartUncached(): Promise<CartResponse | null> {
   return readCart(context);
 }
 
+/** A hung GET /cart must surface as a load error, not an endless skeleton. */
+export const CART_READ_TIMEOUT_MS = 20_000;
+
+function cartReadSignal(): AbortSignal | undefined {
+  return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.timeout(CART_READ_TIMEOUT_MS)
+    : undefined;
+}
+
 async function readCart(context: CartRequestContext): Promise<CartResponse | null> {
   const version = cartMutationVersion;
   const readVersion = ++cartReadVersion;
   setStoreState({ loading: true, loadError: false });
   try {
-    const cart = await cartRequest<CartResponse>("/cart", {}, context);
+    const cart = await cartRequest<CartResponse>("/cart", { signal: cartReadSignal() }, context);
     let notices: ChangeNotice[] =
       cart.notices && cart.notices.length > 0 && cart.notices.every(isChangeNotice)
         ? cart.notices

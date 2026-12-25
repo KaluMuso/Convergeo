@@ -92,7 +92,7 @@ because executions are listed per workflow and a sibling trigger's success would
 Ticket Issue Tick (1 min, window 2), Ticket Release Tick (2 min, window 3), reservation sweeper (2 min, window 3).
 NOT eligible, escalate as before: multi-trigger `C1MpTNjrfLACMG3f` (drain 1m, reconciliation 30m,
 sweeper 10m, daily report) and `zkIe2zW72qp5fcli`; hourly and weekly jobs (their next run is outside any
-window under 10 minutes). Background ticks keep the 2nd-failure rule. Nothing else changed.
+window under 10 minutes). Background ticks keep the 2nd-failure rule, but the 2nd failure now emails whenever it lands inside the 30 min dedupe window (was 6 min), so a repeating P0 tick never waits for the 07:05 digest. Nothing else changed.
 
 Apply on STAGING first: create a read-only n8n API credential "n8n API (ops recovery, read-only)" and set
 `N8N_PUBLIC_API_URL` if n8n is not on localhost:5678, add boolean `recovered` and string `recovered_at`

@@ -12,7 +12,9 @@ from app.services.notifications.adapters.base import (
     FailureKind,
     OutboxMessage,
     SendResult,
+    transport_failure_kind,
 )
+from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.templates.whatsapp import (
     DEFAULT_API_VERSION,
     WHATSAPP_ACCESS_TOKEN_ENV,
@@ -28,6 +30,8 @@ from app.services.notifications.whatsapp_guard import (
     whatsapp_recipient_allowed,
     whatsapp_send_enabled,
 )
+from app.services.whatsapp.identity import phone_digits
+from app.services.whatsapp.reply import SESSION_TEMPLATE
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +53,10 @@ _PERMANENT_ERROR_CODES: frozenset[int] = frozenset(
     }
 )
 
-_RETRYABLE_HTTP_STATUS: frozenset[int] = frozenset({408, 425, 429, 500, 502, 503, 504})
+_RETRYABLE_HTTP_STATUS: frozenset[int] = frozenset({425, 429, 503})
+#: Gateway/server errors can arrive after Meta already accepted the message, so a resend could
+#: reach the customer twice: park for reconciliation instead of retrying.
+_UNCERTAIN_HTTP_STATUS: frozenset[int] = frozenset({408, 500, 502, 504})
 
 
 def _resolve_access_token(token_env: str) -> str:
@@ -97,7 +104,9 @@ def classify_whatsapp_error(
     error_subcode: int | None,
     error_message: str | None,
 ) -> FailureKind:
-    """Map Cloud API errors to retryable vs permanent failure taxonomy."""
+    """Map Cloud API errors to retryable vs permanent vs uncertain failure taxonomy."""
+    if http_status is not None and http_status in _UNCERTAIN_HTTP_STATUS:
+        return FailureKind.UNCERTAIN
     if http_status is not None and http_status in _RETRYABLE_HTTP_STATUS:
         return FailureKind.RETRYABLE
 
@@ -180,6 +189,80 @@ class WhatsAppAdapter:
     access_token: str | None = None
     api_version: str | None = None
 
+    async def _send_session_text(self, message: OutboxMessage) -> SendResult:
+        """Free-text reply inside the customer's open window. Not a template."""
+        payload = message.payload if isinstance(message.payload, dict) else {}
+        to_raw = payload.get("to")
+        body = payload.get("body")
+        if not isinstance(to_raw, str) or not isinstance(body, str) or not body.strip():
+            return SendResult(
+                success=False,
+                failure_kind=FailureKind.PERMANENT,
+                message="session reply is missing a recipient or body",
+            )
+        if not whatsapp_recipient_allowed(to_raw):
+            logger.info(
+                "WhatsApp session reply blocked by production guard",
+                extra={**dedupe_log_fields(message.dedupe_key), "to": mask_recipient(to_raw)},
+            )
+            return SendResult(
+                success=False,
+                failure_kind=FailureKind.PERMANENT,
+                message="whatsapp_blocked_by_guard",
+            )
+        digits = phone_digits(to_raw)
+        api_body = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": digits,
+            "type": "text",
+            "text": {"preview_url": False, "body": body.strip()[:4096]},
+        }
+        try:
+            phone_number_id = self.phone_number_id or _resolve_phone_number_id(
+                WHATSAPP_PHONE_NUMBER_ID_ENV
+            )
+            access_token = self.access_token or _resolve_access_token(WHATSAPP_TOKEN_ENV)
+            api_version = self.api_version or _resolve_api_version()
+        except TemplateRenderError as exc:
+            return SendResult(
+                success=False,
+                failure_kind=FailureKind.PERMANENT,
+                message=str(exc),
+            )
+        url = f"{GRAPH_API_BASE}/{api_version}/{phone_number_id}/messages"
+        headers = {
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+        }
+        owns_client = self.client is None
+        http = self.client or httpx.AsyncClient(timeout=15.0)
+        try:
+            response = await http.post(url, json=api_body, headers=headers)
+            if response.is_success:
+                return SendResult(success=True, provider_message_id=_extract_message_id(response))
+            error_code, error_subcode, error_message = _extract_error_fields(response.json())
+            failure_kind = classify_whatsapp_error(
+                http_status=response.status_code,
+                error_code=error_code,
+                error_subcode=error_subcode,
+                error_message=error_message,
+            )
+            return SendResult(
+                success=False,
+                failure_kind=failure_kind,
+                message=error_message or response.text,
+            )
+        except httpx.HTTPError as exc:
+            return SendResult(
+                success=False,
+                failure_kind=transport_failure_kind(exc),
+                message=str(exc),
+            )
+        finally:
+            if owns_client:
+                await http.aclose()
+
     async def send(self, message: OutboxMessage) -> SendResult:
         if message.channel != "whatsapp":
             return SendResult(
@@ -187,6 +270,8 @@ class WhatsAppAdapter:
                 failure_kind=FailureKind.PERMANENT,
                 message="WhatsAppAdapter only handles whatsapp channel",
             )
+        if message.template == SESSION_TEMPLATE:
+            return await self._send_session_text(message)
         if not message.template:
             return SendResult(
                 success=False,
@@ -203,7 +288,7 @@ class WhatsAppAdapter:
                     "WhatsApp send blocked by production guard",
                     extra={
                         "template": message.template,
-                        "dedupe_key": message.dedupe_key,
+                        **dedupe_log_fields(message.dedupe_key),
                         "to": mask_recipient(rendered.to_e164),
                         "enabled": whatsapp_send_enabled(),
                     },
@@ -241,7 +326,7 @@ class WhatsAppAdapter:
                     "WhatsApp template sent",
                     extra={
                         "template": message.template,
-                        "dedupe_key": message.dedupe_key,
+                        **dedupe_log_fields(message.dedupe_key),
                     },
                 )
                 return SendResult(
@@ -261,7 +346,7 @@ class WhatsAppAdapter:
                 "WhatsApp send failed",
                 extra={
                     "template": message.template,
-                    "dedupe_key": message.dedupe_key,
+                    **dedupe_log_fields(message.dedupe_key),
                     "http_status": response.status_code,
                     "error_code": error_code,
                     "error_subcode": error_subcode,
@@ -272,11 +357,11 @@ class WhatsAppAdapter:
         except httpx.HTTPError as exc:
             logger.warning(
                 "WhatsApp transport error",
-                extra={"template": message.template, "dedupe_key": message.dedupe_key},
+                extra={"template": message.template, **dedupe_log_fields(message.dedupe_key)},
             )
             return SendResult(
                 success=False,
-                failure_kind=FailureKind.RETRYABLE,
+                failure_kind=transport_failure_kind(exc),
                 message=str(exc),
             )
         finally:

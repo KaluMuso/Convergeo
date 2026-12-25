@@ -2,12 +2,12 @@
   "about": {
     "meta": {
       "title": "关于 Convergeo",
-      "description": "Convergeo 是赞比亚面向手机的商品、服务和活动市集——试点期间货到付款。"
+      "description": "Convergeo 是赞比亚面向手机的商品、服务和活动市集——可用 Mobile Money 或银行卡付款。"
     },
     "hero": {
       "eyebrow": "关于我们",
       "headline": "赞比亚的交易平台，为信任而建",
-      "subhead": "Convergeo 把商品、服务和活动汇聚一处——试点期间，订单送达时再付款。"
+      "subhead": "Convergeo 把商品、服务和活动汇聚一处——线上付款由平台托管。"
     },
     "mission": {
       "heading": "我们的使命",
@@ -17,24 +17,25 @@
       "heading": "我们的坚持",
       "trust": {
         "title": "信任优先",
-        "body": "您下单，我们配送，送达时付款。无需预付，也不必寄希望于陌生人发货。"
+        "body": "线上付款由 Convergeo 托管，直到您确认收货。"
       },
       "local": {
         "title": "为赞比亚打造",
-        "body": "货到付款、地标式地址、卢萨卡配送和参与卖家自提，以克瓦查计价。"
+        "body": "地标式地址、卢萨卡配送，以克瓦查计价。"
       },
       "fast": {
         "title": "任何网络都快",
         "body": "专为 360px 屏幕和 3G 网络设计。页面轻巧、图片精简、不浪费流量。"
       },
       "fair": {
-        "title": "对商家公平"
+        "title": "对商家公平",
+        "body": "出售前即可清楚看到我们的费用。当您的余额达到 K300 时，我们会在 24 小时内打款至您的 Mobile Money 移动支付账户。"
       }
     },
     "howItWorks": {
       "heading": "Convergeo 如何运作",
-      "step1": "发现来自赞比亚各地卖家的商品。",
-      "step2": "下单后在送达时现金支付。线上支付即将推出。",
+      "step1": "发现来自卢萨卡可信卖家的商品。",
+      "step2": "使用 MTN 或 Airtel Mobile Money 或银行卡付款。",
       "step3": "您的订单将送达或备好待自提。",
       "step4": "若出现问题，我们会介入处理。"
     },
@@ -57,13 +58,13 @@
     },
     "call": {
       "heading": "致电或发邮件",
-      "body": "请致电支持团队 +260761359005，或发邮件至 support@vergeo5.com——周一至周六，08:00–18:00。",
-      "cta": "致电 +260761359005",
+      "body": "请致电支持团队，或发邮件至 support@vergeo5.com——周一至周六，08:00–18:00。",
+      "cta": "致电 {phone}",
       "hint": "更想发邮件？请写信至 support@vergeo5.com。"
     },
     "hours": {
       "heading": "我们的服务时间",
-      "body": "周一至周六，08:00–18:00（CAT）。在此时间之外发送的消息将于下一个工作日回复。"
+      "body": "周一至周六，08:00–18:00（CAT）。周日及公共假日休息。在此时间之外发送的消息将于下一个工作日回复。"
     },
     "form": {
       "heading": "发送消息",
@@ -99,14 +100,16 @@
     },
     "hero": {
       "eyebrow": "帮助中心",
-      "headline": "我们能帮您什么？"
+      "headline": "我们能帮您什么？",
+      "subhead": "搜索答案，或按主题浏览。仍需帮助？请发送邮件至 support@vergeo5.com 或致电支持团队。"
     },
     "search": {
       "label": "搜索帮助文章",
       "placeholder": "搜索——例如：付款、配送、退款",
       "clear": "清除搜索",
       "resultsCount": "{count, plural, =0 {未找到文章} one {# 篇文章} other {# 篇文章}}",
-      "noResults": "没有文章与您的搜索匹配。"
+      "noResults": "没有文章与您的搜索匹配。",
+      "noResultsHint": "请尝试其他关键词，或发送邮件至 support@vergeo5.com。"
     },
     "categories": {
       "buying": "购买与支付",
@@ -123,12 +126,13 @@
       "relatedHeading": "相关文章",
       "notHelpful": "仍需帮助？",
       "contactCta": "联系客服",
-      "comingSoon": "即将推出：试点期间暂不支持线上支付。目前请在订单送达时现金支付。"
+      "comingSoon": "使用 MTN 或 Airtel Mobile Money 或银行卡付款——我们会代为保管资金，直到您确认收货。"
     },
     "cta": {
       "heading": "没有找到答案？",
       "contact": "给我们留言",
-      "phone": "致电 +260761359005"
+      "phone": "致电 {phone}",
+      "body": "请发送邮件至 support@vergeo5.com 或致电支持团队。我们的服务时间为周一至周六 08:00 至 18:00。"
     }
   },
   "notFound": {
@@ -207,5 +211,24 @@
         "messageRequired": "发送前请补充一些细节。"
       }
     }
+  },
+  "bookAVisit": {
+    "meta": {
+      "title": "预约上门拜访 —— Convergeo",
+      "description": "预约 Convergeo 团队上门拜访您在卢萨卡的店铺 —— 致电或发邮件联系我们。"
+    },
+    "hero": {
+      "eyebrow": "卢萨卡店主专享",
+      "headline": "预约上门拜访",
+      "subhead": "我们协助您在 Convergeo 开启销售。直接致电或发邮件联系我们 —— 本页无需填写表单。"
+    },
+    "cta": "预约上门拜访",
+    "methods": {
+      "email": {
+        "label": "给我们发邮件",
+        "hint": "support@vergeo5.com"
+      }
+    },
+    "scheduleLine": "我们周一至周六拜访卢萨卡店铺。致电或发邮件时间为周一至周六 08:00 至 18:00。"
   }
 }

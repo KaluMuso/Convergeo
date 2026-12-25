@@ -115,6 +115,7 @@ class FakeSupabaseClient:
     def __init__(self) -> None:
         self.tables: dict[str, FakeTable] = {
             "vendors": FakeTable(),
+            "vendor_businesses": FakeTable(),
             "kyc_records": FakeTable(),
             "audit_log": FakeTable(),
             "notification_outbox": FakeTable(),
@@ -480,3 +481,78 @@ def test_patch_vendor_checklist_rejects_unknown_or_non_bool_items(
             json={"action": "approve", "checklist": bad},
         )
         assert response.status_code == 422
+
+
+BIZ_1 = "b1b1b1b1-b1b1-b1b1-b1b1-b1b1b1b1b1b1"
+BIZ_2 = "b2b2b2b2-b2b2-b2b2-b2b2-b2b2b2b2b2b2"
+
+
+def test_admin_clears_and_reassigns_business_tpin(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"admin"}))
+    _mock_audit_insert(monkeypatch)
+    rows = fake_client.tables["vendor_businesses"].rows
+    rows.append({"id": BIZ_1, "tpin": "1002003004", "tpin_verified_at": "x"})
+    rows.append({"id": BIZ_2, "tpin": None})
+
+    # Reassigning a TPIN another business holds is refused (admin sees the holder id).
+    blocked = api_client.put(
+        f"/admin/vendors/businesses/{BIZ_2}/tpin",
+        headers=_auth_headers(),
+        json={"tpin": "1002003004", "reason": "wrong shop typed it"},
+    )
+    assert blocked.status_code == 409
+    assert blocked.json()["error"]["details"]["holder_business_id"] == BIZ_1
+    assert rows[1]["tpin"] is None
+
+    # Clear it on the holder, then set it on the right business.
+    cleared = api_client.put(
+        f"/admin/vendors/businesses/{BIZ_1}/tpin",
+        headers=_auth_headers(),
+        json={"tpin": None, "reason": "wrong shop typed it"},
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert rows[0]["tpin"] is None and rows[0]["tpin_verified_at"] is None
+    ok = api_client.put(
+        f"/admin/vendors/businesses/{BIZ_2}/tpin",
+        headers=_auth_headers(),
+        json={"tpin": "1002003004", "reason": "wrong shop typed it"},
+    )
+    assert ok.status_code == 200, ok.text
+    assert rows[1]["tpin"] == "1002003004"
+
+
+def test_admin_tpin_needs_reason_and_valid_digits(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"admin"}))
+    _mock_audit_insert(monkeypatch)
+    fake_client.tables["vendor_businesses"].rows.append({"id": BIZ_1, "tpin": None})
+    for body in ({"tpin": "1002003004"}, {"tpin": "12", "reason": "typo fix ok"}):
+        response = api_client.put(
+            f"/admin/vendors/businesses/{BIZ_1}/tpin", headers=_auth_headers(), json=body
+        )
+        assert response.status_code in (400, 422)
+    assert fake_client.tables["vendor_businesses"].rows[0]["tpin"] is None
+
+
+def test_moderator_cannot_change_business_tpin(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _mock_audit_insert(monkeypatch)
+    fake_client.tables["vendor_businesses"].rows.append({"id": BIZ_1, "tpin": None})
+    response = api_client.put(
+        f"/admin/vendors/businesses/{BIZ_1}/tpin",
+        headers=_auth_headers(),
+        json={"tpin": "1002003004", "reason": "should be refused"},
+    )
+    assert response.status_code == 403
+    assert fake_client.tables["vendor_businesses"].rows[0]["tpin"] is None

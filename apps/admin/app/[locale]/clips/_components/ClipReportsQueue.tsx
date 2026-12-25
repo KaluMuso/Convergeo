@@ -17,6 +17,8 @@ import { adminClipsApi, type ReportItem } from "./api";
  * in the queue unresolved is the failure mode the 24-hour target exists to
  * prevent, so the queue shows its age and flags anything past it.
  */
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
+
 export function ClipReportsQueue() {
   const t = useTranslations("admin.clips.reports");
   const tRoot = useTranslations("admin.clips");
@@ -98,7 +100,7 @@ export function ClipReportsQueue() {
   }
 
   return (
-    <ul className="flex flex-col gap-3" data-testid="admin-reports-queue">
+    <ul className="flex min-w-0 max-w-full flex-col gap-3" data-testid="admin-reports-queue">
       {items.map((item) => (
         <li
           key={item.report_id}
@@ -130,7 +132,7 @@ export function ClipReportsQueue() {
               onChange={(event) =>
                 setNotes((current) => ({ ...current, [item.report_id]: event.target.value }))
               }
-              className="min-h-11 rounded-2 border border-border bg-surface p-2"
+              className={`min-h-11 w-full max-w-full rounded-2 border border-border bg-surface p-2 ${FOCUS_RING}`}
             />
           </label>
 
@@ -140,7 +142,7 @@ export function ClipReportsQueue() {
               disabled={busyId === item.report_id}
               onClick={() => void triage(item.report_id, "dismiss")}
               data-testid="admin-report-dismiss"
-              className="tap min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text disabled:opacity-50"
+              className={`tap min-h-11 rounded-full border border-border bg-surface px-4 py-2 text-sm text-text disabled:opacity-50 ${FOCUS_RING}`}
             >
               {t("dismiss")}
             </button>
@@ -149,7 +151,7 @@ export function ClipReportsQueue() {
               disabled={busyId === item.report_id}
               onClick={() => void triage(item.report_id, "uphold")}
               data-testid="admin-report-uphold"
-              className="tap min-h-11 rounded-full border border-danger bg-surface px-4 py-2 text-sm text-danger disabled:opacity-50"
+              className={`tap min-h-11 rounded-full border border-danger bg-surface px-4 py-2 text-sm text-danger disabled:opacity-50 ${FOCUS_RING}`}
             >
               {t("uphold")}
             </button>

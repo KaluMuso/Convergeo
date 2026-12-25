@@ -5,12 +5,12 @@
     "desktopAriaLabel": "Navigation ikalamba",
     "bottomAriaLabel": "Navigation ikalamba ya shop",
     "home": "Kwenu",
-    "browse": "Twaleni",
+    "browse": "Loleni",
     "ask": "Ipusheni",
     "orders": "Ama-order",
     "account": "Akaunti",
-    "cart": "Ing'anda ya ifintu",
-    "cartWithCount": "Ing'anda ya ifintu, ifintu {count}",
+    "cart": "Cart",
+    "cartWithCount": "Cart, ifintu {count}",
     "searchPlaceholder": "⚠ Search products and shops",
     "searchSubmit": "Fweni",
     "allCategories": "Categories shyonse",
@@ -19,7 +19,7 @@
     "categoriesEmpty": "Categories tashifikapo nomba. Wesheni limbi.",
     "viewAllCategories": "Loleni categories shyonse",
     "featuredTitle": "⚠ Ifintu ifipya pa Convergeo",
-    "featuredPromo": "Fikulanisheni abacushi no kulipila cash on delivery ku ma-order ayasuminishwa.",
+    "featuredPromo": "⚠ Compare sellers and prices across Zambia.",
     "featuredPromoCta": "Sakileni msika",
     "fallbackCategoryRoots": {
       "groceries-staples": "Groceries no staples",
@@ -34,15 +34,15 @@
     "services": "Imilimo",
     "events": "Ificitike",
     "askVergeo": "⚠ Ipusheni Convergeo",
-    "browseChipsAria": "Twaleni ukulingana na ifyo mulefwaya"
+    "browseChipsAria": "Loleni ukulingana na ifyo mulefwaya"
   },
   "marketing": {
     "ariaLabel": "Navigation ya marketing",
     "about": "⚠ Paliba pa Convergeo",
     "contact": "Twalicilileni",
-    "help": "Ulubuto",
-    "sell": "⚠ Gulitseni pa Convergeo",
-    "signIn": "Ingilani",
+    "help": "Ubwafwilisho",
+    "sell": "⚠ Shitisheni pa Convergeo",
+    "signIn": "Ingileni",
     "account": "Akaunti"
   },
   "account": {
@@ -51,6 +51,6 @@
   },
   "auth": {
     "backToShop": "Bwelela ku shopping",
-    "help": "Ulubuto"
+    "help": "Ubwafwilisho"
   }
 }

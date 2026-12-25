@@ -9,6 +9,10 @@
  */
 
 import { SEED } from "../../e2e/fixtures/seed.generated.ts";
+import {
+  PHONE_SIGNIN_RESTORE_ISSUE,
+  onlyOwnerApprovalMissing,
+} from "../../e2e/fixtures/gating-policy.ts";
 import { missingOutboundApproval } from "../../e2e/fixtures/outbound-approval.ts";
 
 const STAGING_AUTH_URL = "https://iyasmrmbcrvlfxpzescb.supabase.co";
@@ -128,16 +132,14 @@ export function evaluatePreflightConfig(personas, { strict }) {
 }
 
 export function evaluatePhoneOtpSafety(env = process.env) {
-  if (
-    str("SMS_OTP_TRANSPORT", env).toLowerCase() !== "waha" ||
-    str("WAHA_OTP_ENABLED", env).toLowerCase() !== "true"
-  ) {
+  // Only the hosted test sign-in code map may answer: a real transport could send.
+  if (str("SMS_OTP_TRANSPORT", env).toLowerCase() !== "disabled") {
     return {
       verdict: "FAIL",
-      detail: "phone OTP requires an explicit enabled WAHA transport declaration",
+      detail: 'phone sign-in tests need SMS_OTP_TRANSPORT="disabled" so no real message can be sent',
     };
   }
-  const missing = ["STAGING_SMS_SANDBOX_ATTESTED", "STAGING_TEST_OTP_MAP_ATTESTED"].filter(
+  const missing = ["STAGING_TEST_OTP_MAP_ATTESTED"].filter(
     (name) => str(name, env).toLowerCase() !== "true",
   );
   return missing.length === 0
@@ -308,6 +310,14 @@ export async function runPreflight(env = process.env, options = {}) {
       ),
     ),
   ];
+  if (missingApproval.length && onlyOwnerApprovalMissing(missingApproval)) {
+    // Config is right; only the owner's run approval is absent. Explicit skip,
+    // never a pass, and no request is sent.
+    return {
+      verdict: "SKIPPED",
+      detail: `waiting on the owner's run approval for test sign-in codes; no OTP request was sent (restore: ${PHONE_SIGNIN_RESTORE_ISSUE})`,
+    };
+  }
   if (missingApproval.length) {
     return {
       verdict: "FAIL",

@@ -41,8 +41,6 @@ export default async function VendorSignupPage({ params, searchParams }: PagePro
   const t = createTranslator({ locale, messages, namespace: "auth" });
   const throttled = String(t.raw("errors.throttled"));
 
-  const phoneOtpEnabled = process.env.NEXT_PUBLIC_PHONE_OTP_ENABLED === "true";
-
   const labels = {
     title: t("signup.vendorTitle"),
     subtitle: t("signup.vendorSubtitle"),
@@ -57,6 +55,7 @@ export default async function VendorSignupPage({ params, searchParams }: PagePro
       required: t("errors.required"),
       invalidPhone: t("errors.invalidPhone"),
       sendFailed: t("errors.sendFailed"),
+      codeLimit: t("errors.codeLimit"),
       throttled,
     },
     email: {
@@ -92,7 +91,8 @@ export default async function VendorSignupPage({ params, searchParams }: PagePro
         labels={labels}
         defaultNextPath={`/${locale}/onboarding`}
         nextParam={next}
-        phoneOtpEnabled={phoneOtpEnabled}
+        // Seller sign-up is by email only: WhatsApp is for signing in to an existing account.
+        phoneOtpEnabled={false}
       />
     </VendorAuthChrome>
   );

@@ -1043,13 +1043,24 @@ jobs:
                   candidate_sha=os.environ["CANDIDATE_SHA"],
                   staging_supabase_project_id=os.environ["STAGING_SUPABASE_PROJECT_ID"],
                   expected_image_tag=os.environ.get("EXPECTED_IMAGE_TAG") or None,
+                  require_outbound_posture=True,
               )
           except ProofValidationError as exc:
               print(f"::error::{exc}")
               sys.exit(1)
           print(
               "OK fingerprint",
-              {k: fp.get(k) for k in ("env", "git_sha", "image_tag", "supabase_project_ref")},
+              {
+                  k: fp.get(k)
+                  for k in (
+                      "env",
+                      "git_sha",
+                      "image_tag",
+                      "supabase_project_ref",
+                      "outbound_mode",
+                      "outbound_allowlist_size",
+                  )
+              },
           )
           PY
 

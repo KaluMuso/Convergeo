@@ -20,6 +20,7 @@ import {
   type VendorDeliveryResponse,
 } from "./courier-status";
 import { OrderNextStepCard, OrderPaymentExplainer, OrderStatusTimeline } from "./order-guidance";
+import { SmartInvoiceField } from "./smart-invoice-field";
 
 export type VendorActionName =
   "confirm" | "reject" | "pack" | "ship" | "ready_for_pickup" | "ready_for_collection";
@@ -54,6 +55,8 @@ export type OrderDetail = {
   customer_id: string;
   /** Cash orders only: the number to call before dispatch (own shop only). */
   customer_phone?: string | null;
+  /** Cash orders only: phone confirmation not recorded yet, so it cannot be marked sent. */
+  cash_phone_confirm_pending?: boolean;
   items: OrderItemSummary[];
   timeline: OrderEventSummary[];
   available_actions: VendorActionName[];
@@ -212,6 +215,8 @@ export function OrderActionBar({
       if (error instanceof ApiError) {
         if (error.code === "order_invalid_transition") {
           message = t("orders.errors.invalidTransition");
+        } else if (error.code === "cod_phone_confirm_required") {
+          message = t("orders.errors.cashPhoneUnconfirmed");
         } else if (error.status === 403) {
           message = t("orders.errors.forbidden");
         }
@@ -543,6 +548,11 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
           cod={order.cod}
           paid={order.paid}
           customerPhone={order.customer_phone}
+          awaitingSend={
+            order.fulfilment === "delivery" &&
+            ["placed", "confirmed", "processing", "ready"].includes(order.status)
+          }
+          phoneConfirmPending={order.cash_phone_confirm_pending !== false}
         />
         {order.cod ? (
           // The rider (or the shop at its counter) collects items + delivery fee, so lead with
@@ -564,6 +574,10 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
           </p>
         ) : null}
       </section>
+
+      {process.env.NEXT_PUBLIC_VENDOR_TAX_IDS_ENABLED === "true" ? (
+        <SmartInvoiceField order={order} />
+      ) : null}
 
       {courier ? <CourierStatusCard dispatch={courier} /> : null}
 

@@ -128,6 +128,8 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
       if (error instanceof ApiError) {
         if (error.code === "order_invalid_transition") {
           message = t("orders.errors.invalidTransition");
+        } else if (error.code === "cod_phone_confirm_required") {
+          message = t("orders.errors.cashPhoneUnconfirmed");
         } else if (error.status === 403) {
           message = t("orders.errors.forbidden");
         }

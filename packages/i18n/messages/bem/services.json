@@ -29,7 +29,13 @@
     "cleaning": "Cleaning",
     "tailoring": "Tailoring",
     "logistics": "Logistics",
-    "packaging": "Packaging"
+    "packaging": "Packaging",
+    "lodging": "Lodging",
+    "property": "Property",
+    "fitness": "Fitness",
+    "rentals": "Rentals",
+    "family-fun": "Family fun",
+    "staffing": "Staffing"
   },
   "badges": {
     "fast": "Asuka bwangu",
@@ -135,7 +141,7 @@
       "saveFailed": "Tatwakwanisha ukusave service.",
       "titleInvalid": "Lekeni title ya service iyakwata amalembo yabili nangu ukufulapo.",
       "bookablePrice": "Lekeni fixed booking price iyakila zero ukuleka direct booking.",
-      "authRequired": "Ingilani ukumanage services shenu.",
+      "authRequired": "Ingileni ukumanage services shenu.",
       "freeHasPrice": "⚠ A free service cannot have a price."
     },
     "packages": {
@@ -197,7 +203,33 @@
           "emptyBody": "⚠ Add a service listing so customers can browse and request quotes.",
           "emptyCta": "⚠ Add service",
           "errorTitle": "⚠ Could not load your services",
-          "errorBody": "⚠ Check your connection, then try again."
+          "errorBody": "⚠ Check your connection, then try again.",
+          "emptyByType": {
+            "shop": {
+              "title": "⚠ No services",
+              "body": "⚠ Add a repair or install service if you offer one."
+            },
+            "wholesaler": {
+              "title": "⚠ No services",
+              "body": "⚠ Optional — add trade services if you offer them."
+            },
+            "service_provider": {
+              "title": "⚠ No services live",
+              "body": "⚠ Publish a service with packages and your calendar availability."
+            },
+            "event_organiser": {
+              "title": "⚠ No services",
+              "body": "⚠ Optional add-on services for your events."
+            },
+            "transporter": {
+              "title": "⚠ No services",
+              "body": "⚠ Delivery is managed from jobs."
+            },
+            "institution": {
+              "title": "⚠ No services",
+              "body": "⚠ Add membership or programme services if needed."
+            }
+          }
         }
       }
     }
@@ -244,7 +276,7 @@
     },
     "submit": "Posta umulimo",
     "submitting": "Ileposta…",
-    "authRequired": "Ingilani ukuposta umulimo wenu",
+    "authRequired": "Ingileni ukuposta umulimo wenu",
     "authCta": "Pita na foni",
     "draftSaved": "Draft yenu yalisungwa pa device iyi ukufika mwangila.",
     "ack": {
@@ -273,7 +305,7 @@
     "compareTitle": "Compare quotes",
     "compareIntro": "Sorted by price, then provider rating. Quotes sha withdrawn na expired shilifiswa.",
     "loading": "Ilelodisha quotes…",
-    "authRequired": "Ingilani ukucompare quotes.",
+    "authRequired": "Ingileni ukucompare quotes.",
     "back": "← Bwelako ku imilimo",
     "empty": "Takuli quotes sha active pano — providers basangwa ukusuka mu nsiku imo.",
     "unknownProvider": "Provider",
@@ -396,7 +428,7 @@
     "bookCta": "Booka no kulipila deposit ya {amount}",
     "submitting": "Ilebooka…",
     "errors": {
-      "authRequired": "Ingilani ukubooka iyi service.",
+      "authRequired": "Ingileni ukubooka iyi service.",
       "notBookable": "Iyi service taikaliko pa direct booking pano.",
       "ownService": "Tamungabooka service yenu.",
       "rateLimited": "Requests shingi. Loleni akanya.",

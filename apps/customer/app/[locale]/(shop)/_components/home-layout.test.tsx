@@ -57,7 +57,7 @@ const t = createTranslator({
 const OPERATIONAL_PLACEHOLDER_TITLE = "Welcome to Convergeo";
 const OPERATIONAL_PLACEHOLDER_SUBTITLE =
   "Your config-driven storefront will appear here as merchandising slots go live.";
-const BUYER_FALLBACK_TITLE = "Shop products from sellers across Zambia";
+const BUYER_FALLBACK_TITLE = "Shop products from trusted Lusaka sellers";
 
 function makeSeedPlaceholderHero(overrides: Partial<MerchSlotRow> = {}): MerchSlotRow {
   return {

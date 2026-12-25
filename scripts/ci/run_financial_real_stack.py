@@ -212,6 +212,17 @@ FORWARD = [
     # Product Q&A questions start pending (additive, documented down).
     "20261214180000_product_questions_pending_status.sql",
     "20261214200000_pilot_hide_feature_flags.sql",
+    "20261219200000_vendor_business_archetypes_transporter_institution.sql",
+    "20261220120000_wholesale_buyer_flag.sql",
+    "20261221220000_whatsapp_otp_send_limit.sql",
+    "20261222161000_whatsapp_vendor_safeguards.sql",
+    "20261222170000_whatsapp_inbound_messages.sql",
+    "20261222172000_private_artifacts_bucket.sql",
+    "20261222173000_cod_phone_confirm_before_dispatch.sql",
+    "20261222175000_backup_reader_role.sql",
+    "20261222180000_vendor_business_tpin_unique.sql",
+    "20261223220000_lock_marketing_email_evidence.sql",
+    "20261223221000_qa_flags_one_per_user.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [
@@ -593,7 +604,7 @@ class Runner:
         current = ROOT / "supabase/migrations"
         old = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in baseline.glob("*.sql")}
         new = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in current.glob("*.sql")}
-        if len(old) != 127 or len(new) != 235 or set(new) - set(old) != set(FORWARD):
+        if len(old) != 127 or len(new) != 246 or set(new) - set(old) != set(FORWARD):
             raise RuntimeError("Unexpected source-bound migration inventory")
         if any(new.get(k) != v for k, v in old.items()):
             raise RuntimeError("An accepted baseline migration was modified or removed")

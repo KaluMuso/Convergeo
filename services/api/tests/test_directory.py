@@ -553,6 +553,19 @@ class TestVendorProfile:
         assert response.status_code == 200
         assert response.json()["items"][0]["commercial_tier"] == "silver"
 
+    def test_directory_list_includes_saved_cover_and_null_without_one(
+        self, client: TestClient, store: FakeSupabaseStore
+    ) -> None:
+        seed_active_vendor(store)
+        store.vendors[0]["cover_url"] = "vendors/tech-hub/cover"
+
+        body = client.get("/directory").json()
+        assert body["items"][0]["cover_url"] == "vendors/tech-hub/cover"
+
+        store.vendors[0].pop("cover_url")
+        body = client.get("/directory").json()
+        assert body["items"][0]["cover_url"] is None
+
     def test_profile_exposes_whatsapp_contact(
         self, client: TestClient, store: FakeSupabaseStore
     ) -> None:
@@ -1248,3 +1261,87 @@ class TestBusinessHomeSections:
         assert payload["offers_enabled"] is True
         assert payload["offers"] == []
         assert payload["sections"]["offers"] is False
+
+    def test_business_home_events_off_hides_upcoming_events(
+        self, client: TestClient, store: FakeSupabaseStore
+    ) -> None:
+        seed_active_vendor(store)
+        store.events = [
+            {
+                "id": "evt-1",
+                "organiser_vendor_id": ACTIVE_VENDOR_ID,
+                "slug": "summer-fest",
+                "title": "Summer Fest",
+                "images": ["events/fest-1"],
+                "status": "published",
+            },
+        ]
+        store.event_instances = [  # type: ignore[attr-defined]
+            {"event_id": "evt-1", "starts_at": "2099-01-10T16:00:00+00:00"},
+        ]
+        store.feature_flags = [{"flag": "business_home_events", "enabled": False}]  # type: ignore[attr-defined]
+        payload = client.get("/directory/tech-hub-lusaka").json()
+        assert payload["events"] == []
+        assert payload["sections"]["events"] is False
+
+    def test_business_home_events_on_shows_upcoming_events(
+        self, client: TestClient, store: FakeSupabaseStore
+    ) -> None:
+        seed_active_vendor(store)
+        store.events = [
+            {
+                "id": "evt-1",
+                "organiser_vendor_id": ACTIVE_VENDOR_ID,
+                "slug": "summer-fest",
+                "title": "Summer Fest",
+                "images": ["events/fest-1"],
+                "status": "published",
+            },
+        ]
+        store.event_instances = [  # type: ignore[attr-defined]
+            {"event_id": "evt-1", "starts_at": "2099-01-10T16:00:00+00:00"},
+        ]
+        store.feature_flags = [{"flag": "business_home_events", "enabled": True}]  # type: ignore[attr-defined]
+        payload = client.get("/directory/tech-hub-lusaka").json()
+        assert [e["slug"] for e in payload["events"]] == ["summer-fest"]
+        assert payload["sections"]["events"] is True
+
+    def test_business_home_services_off_hides_live_services(
+        self, client: TestClient, store: FakeSupabaseStore
+    ) -> None:
+        seed_active_vendor(store)
+        store.services = [
+            {
+                "id": "svc-1",
+                "vendor_id": ACTIVE_VENDOR_ID,
+                "title": "Deep clean",
+                "category": "cleaning",
+                "from_price_ngwee": 50_000,
+                "portfolio_images": ["services/clean-1"],
+                "status": "active",
+            },
+        ]
+        store.feature_flags = [{"flag": "business_home_services", "enabled": False}]  # type: ignore[attr-defined]
+        payload = client.get("/directory/tech-hub-lusaka").json()
+        assert payload["services"] == []
+        assert payload["sections"]["services"] is False
+
+    def test_business_home_services_on_shows_live_services(
+        self, client: TestClient, store: FakeSupabaseStore
+    ) -> None:
+        seed_active_vendor(store)
+        store.services = [
+            {
+                "id": "svc-1",
+                "vendor_id": ACTIVE_VENDOR_ID,
+                "title": "Deep clean",
+                "category": "cleaning",
+                "from_price_ngwee": 50_000,
+                "portfolio_images": ["services/clean-1"],
+                "status": "active",
+            },
+        ]
+        store.feature_flags = [{"flag": "business_home_services", "enabled": True}]  # type: ignore[attr-defined]
+        payload = client.get("/directory/tech-hub-lusaka").json()
+        assert [s["title"] for s in payload["services"]] == ["Deep clean"]
+        assert payload["sections"]["services"] is True

@@ -7,10 +7,29 @@ user-facing string is hardcoded server-side. Matching is keyword based — no mo
 
 from __future__ import annotations
 
+import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from app.schemas.base import StrictModel
+
+logger = logging.getLogger(__name__)
+
+# FAQ ids whose answer advertises cash on delivery. They are only offered while the
+# ``pay_at_door`` flag is ON; any failure reading the flag hides them (fail closed).
+PAY_AT_DOOR_FAQ_IDS: frozenset[str] = frozenset({"cod"})
+
+
+def pay_at_door_enabled() -> bool:
+    """Current ``pay_at_door`` reading; ``False`` on any error (fail closed)."""
+    try:
+        from app.services.payments.door import is_pay_at_door_enabled
+
+        return bool(is_pay_at_door_enabled())
+    except Exception:  # noqa: BLE001 — the claim stays hidden when the flag cannot be read
+        logger.warning("pay_at_door read failed; hiding cash-on-delivery FAQ", exc_info=True)
+        return False
 
 
 class FaqRef(StrictModel):
@@ -103,18 +122,37 @@ def faq_ref(faq_id: str) -> FaqRef:
     )
 
 
-def match_faq(query: str, *, limit: int = 2) -> list[FaqRef]:
-    """Return up to ``limit`` FAQ entries whose patterns match ``query``."""
+def match_faq(
+    query: str,
+    *,
+    limit: int = 2,
+    pay_at_door: Callable[[], bool] | None = None,
+) -> list[FaqRef]:
+    """Return up to ``limit`` FAQ entries whose patterns match ``query``.
+
+    The cash-on-delivery entry is skipped unless the ``pay_at_door`` flag is ON; the
+    flag is only read when that entry actually matches.
+    """
     text = " ".join(query.split())
     if not text:
         return []
+    read_flag = pay_at_door or pay_at_door_enabled
     matches: list[FaqRef] = []
     for entry in _FAQ_ENTRIES:
         if any(pattern.search(text) for pattern in entry.patterns):
+            if entry.id in PAY_AT_DOOR_FAQ_IDS and not read_flag():
+                continue
             matches.append(faq_ref(entry.id))
             if len(matches) >= limit:
                 break
     return matches
 
 
-__all__ = ["FAQ_IDS", "FaqRef", "faq_ref", "match_faq"]
+__all__ = [
+    "FAQ_IDS",
+    "PAY_AT_DOOR_FAQ_IDS",
+    "FaqRef",
+    "faq_ref",
+    "match_faq",
+    "pay_at_door_enabled",
+]

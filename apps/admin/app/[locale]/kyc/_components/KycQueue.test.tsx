@@ -52,10 +52,12 @@ describe("KycQueue", () => {
       root?.render(<KycQueue locale="en" />);
     });
     const cards = container.querySelector("[data-testid='kyc-queue-cards']");
-    expect(cards?.className).toContain("sm:hidden");
+    expect(cards?.closest(".md\\:hidden")).toBeTruthy();
     expect(cards?.querySelectorAll("li")).toHaveLength(1);
     expect(cards?.textContent).toContain("Kabulonga Tech Hub");
     expect(cards?.querySelector("button")?.textContent).toBe("review");
-    expect(container.querySelector("table")?.parentElement?.className).toContain("sm:block");
+    expect(container.querySelector("[data-testid='kyc-queue-table']")?.className).toContain(
+      "md:block",
+    );
   });
 });

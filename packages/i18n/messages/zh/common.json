@@ -1,17 +1,20 @@
 {
   "app": {
     "name": "Convergeo",
-    "tagline": "赞比亚的市场 — 货到付款"
+    "tagline": "赞比亚市集 — Mobile Money 与托管"
   },
   "meta": {
-    "defaultDescription": "在 Convergeo 上选购赞比亚各地卖家的商品——多商家市场平台。",
-    "defaultTitle": "Convergeo — 赞比亚商品购物"
+    "defaultDescription": "在 Convergeo 上选购商品、预订服务并发现赞比亚各地活动——多商家市场平台。",
+    "defaultTitle": "Convergeo — 赞比亚购物、服务与活动",
+    "defaultDescriptionProducts": "在 Convergeo 上选购卢萨卡可信卖家的商品——多商家市场平台。",
+    "defaultTitleProducts": "Convergeo — 赞比亚商品购物"
   },
   "common": {
     "loading": "加载中…",
     "retry": "重试",
     "servicesComingSoon": "服务即将上线，准备就绪后即可预订。",
-    "eventsComingSoon": "活动即将上线，准备就绪后即可购票。"
+    "eventsComingSoon": "活动即将上线，准备就绪后即可购票。",
+    "featureUnavailable": "此功能当前暂不可用。"
   },
   "theme": {
     "label": "主题",
@@ -31,7 +34,9 @@
       "en": "英语",
       "bem": "本巴语",
       "nya": "尼扬贾语",
-      "fr": "法语"
+      "fr": "法语",
+      "zh": "中文",
+      "sw": "斯瓦希里语"
     }
   },
   "greeting": "您好，{name}！",
@@ -112,8 +117,8 @@
     "voiceDenied": "麦克风已被禁用。请在浏览器设置中允许，或直接输入问题。"
   },
   "paymentTrust": {
-    "footerSeal": "订单送达时以现金付款",
-    "footerPaymentNote": "货到付款 · 在线支付即将推出"
+    "footerSeal": "您付款 → Convergeo 托管 → 放款给商家",
+    "footerPaymentNote": "Mobile Money 与银行卡支付，由平台托管"
   },
   "codTrust": {
     "line": "货到付款 → 我们送货 → 您确认收货"
@@ -124,26 +129,27 @@
   },
   "value": {
     "share": {
-      "label": "Share on WhatsApp"
+      "label": "分享到 WhatsApp"
     },
     "save": {
-      "add": "Save",
-      "remove": "Remove from saved",
-      "savedAnnounce": "Saved to your list"
+      "add": "收藏",
+      "remove": "取消收藏",
+      "savedAnnounce": "已加入您的收藏列表"
     },
     "trust": {
-      "ariaLabel": "Why it's safe to buy on Convergeo",
-      "escrow": "Held by Convergeo until you're happy",
-      "verified": "Verified sellers",
-      "returns": "Returns policy",
-      "momoCod": "Pay with Mobile Money or cash on delivery"
+      "ariaLabel": "为什么在 Convergeo 购物很安全",
+      "escrow": "款项由 Convergeo 托管，直到您确认满意",
+      "verified": "认证商家",
+      "returns": "退货政策",
+      "momoCod": "支持 Mobile Money 移动支付或银行卡"
     },
     "recentlyViewed": {
-      "title": "Recently viewed",
-      "viewProduct": "View {name}"
+      "title": "最近浏览",
+      "viewProduct": "查看 {name}"
     },
     "listing": {
-      "sellersFrom": "{count} sellers from {price}"
+      "sellersFrom": "{count} 家商家在售，{price} 起",
+      "deliversToday": "卢萨卡配送"
     }
   },
   "apiErrors": {
@@ -186,5 +192,11 @@
     "fileTooLarge": "照片太大，请换一张较小的或重新拍摄。",
     "unsupportedImageKind": "此处不接受该类型的文件，请选择照片。",
     "compareAtTooHigh": "原价最多为现价的两倍，请调低原价或调高现价。"
+  },
+  "errorPage": {
+    "code": "500",
+    "heading": "出了点问题",
+    "body": "我们遇到了意外问题，请重试——如果问题持续出现，请联系我们。",
+    "retry": "重试"
   }
 }

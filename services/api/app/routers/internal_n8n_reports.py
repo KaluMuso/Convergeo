@@ -145,6 +145,14 @@ def build_ops_digest(client: Any) -> dict[str, Any]:
             "active_vendors": _count(client, "vendors", status="active"),
             "active_listings": _count(client, "vendor_listings", status="active"),
             "pending_notifications": _count(client, "notification_outbox", status="pending"),
+            # Sends that may have been accepted by the provider before a worker crashed. Never
+            # resent automatically; a person checks the provider log and resolves them.
+            "delivery_unknown_notifications": _count(
+                client,
+                "notification_outbox",
+                status="failed",
+                **{"payload->>delivery_unknown": "true"},
+            ),
         },
     }
 

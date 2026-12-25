@@ -42,6 +42,21 @@ can be back-dated, so the run record and force-push event back it up. If the com
 run record is unknown (empty `PR_HEAD_SHA`, failed lookup, no run), labels are treated as
 stale. The workflow no longer cancels in-progress runs.
 
+## Staging push script
+
+**Script (King, PowerShell 7):** `pwsh scripts/ops/push-staging.ps1 <PR#>` from inside your clone.
+It fetches the PR into a temp worktree, links it to STAGING only (`iyasmrmbcrvlfxpzescb`; the prod ref
+is hard-refused), copies in migrations staging has but the branch lacks (searched across all commits in
+the repo), shows `supabase migration list` and `db push --dry-run`, asks **Y/N**, pushes (the CLI's own prompt
+is answered with `--yes` only after your Y), checks the PR head is still the commit it fetched, then runs
+`gh pr edit <PR#> --add-label staging-pushed`, re-runs the latest completed Review verdict run, and
+deletes the worktree (also on N or on failure). It uses your own `gh` login, which is what makes the
+label count as King's (an App token is ignored by the gate). Needs `supabase login` and `gh auth login`
+once. If nothing is pending it never labels by itself: it lists the PR's migration files, says only
+version numbers were compared (not file content), and asks first. It stops if it cannot read the
+`supabase migration list` table, and before labelling it checks that every migration file the PR adds
+or changes is listed on staging. It needs PowerShell 7 (`pwsh`); Windows' built-in PowerShell 5.1 stops at once with the install command (`winget install --id Microsoft.PowerShell`) and does nothing else. The staging DB password comes from `$env:SUPABASE_DB_PASSWORD` or a hidden prompt (never stored).
+
 ## How reviewer threads set the verdict
 
 Run these as the reviewer (a Claude GitHub App or King's token; labels added by the

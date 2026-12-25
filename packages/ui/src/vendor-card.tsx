@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
-
 import { CornerRibbon } from "./corner-ribbon";
+
 import type { TrustLevel, VendorTier } from "./corner-ribbon";
+import type { ReactNode } from "react";
 
 export type VendorStat = {
   label: string;
@@ -26,6 +26,15 @@ export type VendorCardProps = {
   onCtaClick?: () => void;
   skeleton?: boolean;
   className?: string;
+  /**
+   * Compact shop card: logo centred on the cover, name with its verified badge, then area and
+   * product count on one line and a single button. No stats block or divider.
+   */
+  compact?: boolean;
+  /** Compact only: already pluralised, e.g. "1 product". */
+  productCountLabel?: string;
+  /** Compact only: small extra pill after the name (for example a founding shop). */
+  extraBadge?: string;
 };
 
 const cardBaseStyle: React.CSSProperties = {
@@ -91,9 +100,195 @@ export function VendorCard({
   onCtaClick,
   skeleton = false,
   className,
+  compact = false,
+  productCountLabel,
+  extraBadge,
 }: VendorCardProps) {
   if (skeleton) {
     return <VendorCardSkeleton className={className} />;
+  }
+
+  if (compact) {
+    const showTrust = Boolean(trust && trustLabel && trust !== "self_listed");
+    return (
+      <Component
+        className={mergeClasses("v-card", className)}
+        data-testid="vendor-card"
+        data-compact="true"
+        style={cardBaseStyle}
+      >
+        <div
+          className="v-card__media"
+          style={{ position: "relative", height: 88, overflow: "visible" }}
+        >
+          <div
+            className="v-cover-fallback"
+            style={{ position: "absolute", inset: 0, overflow: "hidden" }}
+          >
+            {cover}
+          </div>
+          {avatar ? (
+            <div
+              data-testid="vendor-card-logo"
+              style={{
+                position: "absolute",
+                bottom: -28,
+                left: "50%",
+                transform: "translateX(-50%)",
+                zIndex: 1,
+              }}
+            >
+              {avatar}
+            </div>
+          ) : null}
+        </div>
+        <div
+          style={{
+            padding: "var(--sp-3)",
+            paddingTop: avatar ? "calc(var(--sp-3) + 28px)" : "var(--sp-3)",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            textAlign: "center",
+            gap: "var(--sp-1)",
+            minWidth: 0,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "center",
+              columnGap: "var(--sp-2)",
+              rowGap: "var(--sp-1)",
+              maxWidth: "100%",
+              minWidth: 0,
+            }}
+          >
+            <h3
+              style={{
+                margin: 0,
+                fontSize: "var(--fs-h3)",
+                fontWeight: 600,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                whiteSpace: "nowrap",
+                minWidth: 0,
+                maxWidth: "100%",
+              }}
+            >
+              {name}
+            </h3>
+            {showTrust ? (
+              <span
+                data-testid="vendor-card-trust"
+                data-trust={trust}
+                style={{
+                  flexShrink: 0,
+                  padding: "2px 8px",
+                  borderRadius: "var(--r-pill)",
+                  fontSize: "var(--fs-micro)",
+                  fontWeight: 600,
+                  color: "var(--text)",
+                  background: "var(--primary-tint)",
+                  border: "1px solid var(--border)",
+                }}
+              >
+                {trustLabel}
+              </span>
+            ) : null}
+            {extraBadge ? (
+              <span
+                style={{
+                  flexShrink: 0,
+                  padding: "2px 8px",
+                  borderRadius: "var(--r-pill)",
+                  fontSize: "var(--fs-micro)",
+                  fontWeight: 600,
+                  color: "var(--accent-deep)",
+                  background: "var(--accent-tint)",
+                }}
+              >
+                {extraBadge}
+              </span>
+            ) : null}
+          </div>
+          <p
+            data-testid="vendor-card-meta"
+            style={{
+              margin: 0,
+              maxWidth: "100%",
+              display: "flex",
+              alignItems: "baseline",
+              justifyContent: "center",
+              gap: "var(--sp-1)",
+              fontSize: "var(--fs-sm)",
+              color: "var(--text-2)",
+              minWidth: 0,
+            }}
+          >
+            {locationLabel ? (
+              <span
+                style={{
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                  minWidth: 0,
+                }}
+              >
+                {locationLabel}
+              </span>
+            ) : null}
+            {locationLabel && productCountLabel ? <span aria-hidden="true">·</span> : null}
+            {productCountLabel ? (
+              <span data-testid="vendor-card-count" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+                {productCountLabel}
+              </span>
+            ) : null}
+          </p>
+          {onCtaClick ? (
+            <button
+              type="button"
+              className="v-card__action v-card__action--primary"
+              onClick={onCtaClick}
+              data-testid="vendor-card-cta"
+              style={{
+                minHeight: 44,
+                width: "100%",
+                marginTop: "var(--sp-2)",
+                borderRadius: "var(--r)",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              {ctaLabel}
+            </button>
+          ) : (
+            <span
+              data-testid="vendor-card-cta-label"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                boxSizing: "border-box",
+                minHeight: 44,
+                width: "100%",
+                marginTop: "var(--sp-2)",
+                borderRadius: "var(--r-pill)",
+                border: "1px solid var(--primary)",
+                background: "var(--primary-tint)",
+                fontSize: "var(--fs-sm)",
+                fontWeight: 600,
+                color: "var(--primary-deep)",
+              }}
+            >
+              {ctaLabel}
+            </span>
+          )}
+        </div>
+      </Component>
+    );
   }
 
   return (
@@ -112,12 +307,11 @@ export function VendorCard({
         }}
       >
         <div
+          className="v-cover-fallback"
           style={{
             position: "absolute",
             inset: 0,
             overflow: "hidden",
-            background:
-              "linear-gradient(120deg, color-mix(in srgb, var(--primary) 88%, var(--panel)), color-mix(in srgb, var(--accent) 46%, var(--primary)))",
           }}
         >
           {cover}

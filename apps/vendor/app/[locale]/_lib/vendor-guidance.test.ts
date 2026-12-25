@@ -148,6 +148,11 @@ function kycApp(overrides: Partial<KycApplication>): KycApplication {
     rejection_reason: null,
     rejected_docs: null,
     updated_at: "2026-11-12T00:00:00Z",
+    capabilities: {
+      wholesale: false,
+      organise_events: false,
+      directory_verified: false,
+    },
     ...overrides,
   };
 }
@@ -394,10 +399,11 @@ describe("KYC review copy only promises what the system does", () => {
 });
 
 describe("ready delivery order under courier dispatch", () => {
-  it("shows no shop action when ship is not available, and the shop step when it is", () => {
+  it("waits for a rider when ship is hidden, and shows the hand-over step when it is not", () => {
     const base = { status: "ready", fulfilment: "delivery" };
-    expect(orderNextStep({ ...base, available_actions: [] })).toBe("awaitDelivery");
+    expect(orderNextStep({ ...base, available_actions: [] })).toBe("waitingForRider");
     expect(needsVendorAction({ ...base, available_actions: [] })).toBe(false);
+    expect(isBoundByDispatchCutoff({ ...base, available_actions: [] })).toBe(false);
     expect(orderNextStep({ ...base, available_actions: ["ship"] })).toBe("awaitRider");
     expect(isBoundByDispatchCutoff({ ...base, available_actions: ["ship"] })).toBe(true);
   });

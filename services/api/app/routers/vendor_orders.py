@@ -103,6 +103,8 @@ class OrderDetailResponse(StrictModel):
     customer_id: str
     #: Cash orders only: the number the shop or rider calls before dispatch (own shop only).
     customer_phone: str | None = None
+    #: Cash order whose phone confirmation is not recorded yet: it cannot be marked sent.
+    cash_phone_confirm_pending: bool = False
     items: list[OrderItemSummary]
     timeline: list[OrderEventSummary]
     available_actions: list[VendorActionName]
@@ -135,25 +137,43 @@ def _rows(response: Any) -> list[dict[str, Any]]:
 def _load_vendor_for_owner(
     service_client: _ServiceRoleClient,
     owner_user_id: str,
+    order_vendor_id: str | None = None,
 ) -> dict[str, Any]:
-    response = (
-        scope_owner_vendor_query(
-            service_client.client.table("vendors")
-            .select("id, owner_user_id, status, archetype, business_archetype")
-            .eq("owner_user_id", owner_user_id)
-        )
-        .maybe_single()
-        .execute()
-    )
-    row = _single_row(response)
-    if row is None:
+    """Return the owner's shop that is acting on a vendor order.
+
+    An owner of several shops that sends no ``X-Vendor-Branch`` header matches more than
+    one ``vendors`` row, so ``maybe_single()`` raised a postgrest 406 and the request
+    ended as a 500. Read the rows instead and, when the order's shop is one of them, act
+    as that shop. Without a header and without a matching shop the caller gets a clear
+    400 asking for the shop to be picked; the ownership check on the order is unchanged.
+    """
+    response = scope_owner_vendor_query(
+        service_client.client.table("vendors")
+        .select("id, owner_user_id, status, archetype, business_archetype")
+        .eq("owner_user_id", owner_user_id)
+    ).execute()
+    rows = _rows(response)
+    if not rows:
         raise AppError(
             code="forbidden",
             message="Authenticated user does not own a vendor profile",
             http_status=403,
             details={"message_key": "vendor.errors.not_found"},
         )
-    return row
+    if len(rows) == 1:
+        return rows[0]
+    if order_vendor_id is not None:
+        for row in rows:
+            if str(row.get("id")) == order_vendor_id:
+                return row
+        # None of the owner's shops matches: _assert_vendor_owns_order answers 403.
+        return rows[0]
+    raise AppError(
+        code="validation_error",
+        message="Choose which shop you are acting for",
+        http_status=400,
+        details={"message_key": "vendor.errors.branch_required"},
+    )
 
 
 def _gift_recipient_for_order(
@@ -223,7 +243,7 @@ def _load_order_row(service_client: _ServiceRoleClient, order_id: str) -> dict[s
         service_client.client.table("orders")
         .select(
             "id, checkout_group_id, vendor_id, customer_id, status, fulfilment, "
-            "cod, delivery_fee_ngwee, created_at"
+            "cod, cod_phone_confirmed_at, delivery_fee_ngwee, created_at"
         )
         .eq("id", order_id)
         .maybe_single()
@@ -398,6 +418,7 @@ def _enqueue_status_notification(
     from_status: str,
     to_status: str,
     note: str,
+    fulfilment: str,
 ) -> None:
     enqueue_outbox_row(
         service_client.client,
@@ -414,6 +435,7 @@ def _enqueue_status_notification(
             "customer_id": customer_id,
             "from_status": from_status,
             "to_status": to_status,
+            "fulfilment": fulfilment,
             "note": note,
         },
     )
@@ -486,7 +508,9 @@ def _start_vendor_reject_refund(
 def _load_cod_customer_phone(
     service_client: _ServiceRoleClient, order_row: dict[str, Any]
 ) -> str | None:
-    """Cash orders only: the buyer's call number (profile phone, else the checkout phone).
+    """Cash orders only: the buyer's call number.
+
+    The phone typed at checkout for this order wins; the profile phone is the fallback.
 
     Callers have already checked that the order belongs to the requesting shop; a prepaid
     order never exposes a phone here.
@@ -496,18 +520,6 @@ def _load_cod_customer_phone(
     # Data minimisation: once the order is over, the shop no longer needs the number.
     if str(order_row.get("status")) in {"completed", "cancelled"}:
         return None
-    customer_id = order_row.get("customer_id")
-    if isinstance(customer_id, str):
-        profile = _single_row(
-            service_client.client.table("profiles")
-            .select("phone")
-            .eq("id", customer_id)
-            .maybe_single()
-            .execute()
-        )
-        phone = (profile or {}).get("phone")
-        if isinstance(phone, str) and phone.strip():
-            return phone.strip()
     group_id = order_row.get("checkout_group_id")
     if isinstance(group_id, str):
         group = _single_row(
@@ -518,6 +530,18 @@ def _load_cod_customer_phone(
             .execute()
         )
         phone = (group or {}).get("contact_phone")
+        if isinstance(phone, str) and phone.strip():
+            return phone.strip()
+    customer_id = order_row.get("customer_id")
+    if isinstance(customer_id, str):
+        profile = _single_row(
+            service_client.client.table("profiles")
+            .select("phone")
+            .eq("id", customer_id)
+            .maybe_single()
+            .execute()
+        )
+        phone = (profile or {}).get("phone")
         if isinstance(phone, str) and phone.strip():
             return phone.strip()
     return None
@@ -542,6 +566,7 @@ def _build_order_detail(
         created_at=str(order_row["created_at"]),
         customer_id=str(order_row["customer_id"]),
         customer_phone=_load_cod_customer_phone(service_client, order_row),
+        cash_phone_confirm_pending=cod and not order_row.get("cod_phone_confirmed_at"),
         items=_load_order_items(service_client, order_id),
         timeline=_load_order_timeline(service_client, order_id),
         available_actions=_available_vendor_actions(
@@ -596,6 +621,7 @@ def _execute_vendor_action(
         from_status=from_status,
         to_status=outcome.to_status.value,
         note=note,
+        fulfilment=fulfilment,
     )
     if refund_path:
         _enqueue_refund_notification(
@@ -621,143 +647,11 @@ def _execute_vendor_action(
     )
 
 
-@router.get("/{order_id}", response_model=OrderDetailResponse)
-def get_vendor_order(
-    order_id: str,
-    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
-    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
-) -> OrderDetailResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
-    order_row = _load_order_row(service_client, order_id)
-    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
-    return _build_order_detail(service_client, order_row)
-
-
-@router.post("/{order_id}/confirm", response_model=OrderActionResponse)
-def confirm_vendor_order(
-    order_id: str,
-    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
-    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
-) -> OrderActionResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
-    order_row = _load_order_row(service_client, order_id)
-    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
-    return _execute_vendor_action(
-        service_client=service_client,
-        vendor_id=str(vendor["id"]),
-        actor_user_id=current_user.id,
-        order_row=order_row,
-        event=OrderEvent.CONFIRM,
-        note="Order confirmed by vendor",
-    )
-
-
-@router.post("/{order_id}/reject", response_model=OrderActionResponse)
-def reject_vendor_order(
-    order_id: str,
-    body: RejectRequest,
-    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
-    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
-) -> OrderActionResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
-    order_row = _load_order_row(service_client, order_id)
-    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
-    return _execute_vendor_action(
-        service_client=service_client,
-        vendor_id=str(vendor["id"]),
-        actor_user_id=current_user.id,
-        order_row=order_row,
-        event=OrderEvent.REJECT,
-        note=body.reason.strip(),
-    )
-
-
-@router.post("/{order_id}/pack", response_model=OrderActionResponse)
-def pack_vendor_order(
-    order_id: str,
-    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
-    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
-) -> OrderActionResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
-    order_row = _load_order_row(service_client, order_id)
-    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
-    return _execute_vendor_action(
-        service_client=service_client,
-        vendor_id=str(vendor["id"]),
-        actor_user_id=current_user.id,
-        order_row=order_row,
-        event=OrderEvent.START_PROCESSING,
-        note="Order processing started",
-    )
-
-
-@router.post("/{order_id}/ship", response_model=OrderActionResponse)
-def ship_vendor_order(
-    order_id: str,
-    body: ShipRequest,
-    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
-    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
-) -> OrderActionResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
-    order_row = _load_order_row(service_client, order_id)
-    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
-    if str(order_row.get("fulfilment")) == "delivery" and courier_dispatch_owns_shipping(
-        str(order_row["id"])
-    ):
-        raise AppError(
-            code="orders.courier_dispatch_ships",
-            message="Convergeo courier dispatch ships this order; hand the parcel to the rider",
-            http_status=409,
-            details={"message_key": "vendor.orders.courierDispatchShips"},
-        )
-    return _execute_vendor_action(
-        service_client=service_client,
-        vendor_id=str(vendor["id"]),
-        actor_user_id=current_user.id,
-        order_row=order_row,
-        event=OrderEvent.SHIP,
-        note=body.tracking_note.strip(),
-    )
-
-
-@router.post("/{order_id}/ready-for-collection", response_model=OrderActionResponse)
-def ready_for_collection_vendor_order(
-    order_id: str,
-    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
-    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
-) -> OrderActionResponse:
-    """Delivery order: parcel sealed and waiting at the branch for the rider."""
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
-    order_row = _load_order_row(service_client, order_id)
-    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
-    return _execute_vendor_action(
-        service_client=service_client,
-        vendor_id=str(vendor["id"]),
-        actor_user_id=current_user.id,
-        order_row=order_row,
-        event=OrderEvent.READY_FOR_COLLECTION,
-        note="Order ready for courier collection",
-    )
-
-
-@router.post("/{order_id}/ready-for-pickup", response_model=OrderActionResponse)
-def ready_for_pickup_vendor_order(
-    order_id: str,
-    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
-    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
-) -> OrderActionResponse:
-    vendor = _load_vendor_for_owner(service_client, current_user.id)
-    order_row = _load_order_row(service_client, order_id)
-    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
-    action = _execute_vendor_action(
-        service_client=service_client,
-        vendor_id=str(vendor["id"]),
-        actor_user_id=current_user.id,
-        order_row=order_row,
-        event=OrderEvent.READY_FOR_PICKUP,
-        note="Order ready for pickup",
-    )
-
+def _announce_ready_for_pickup(
+    service_client: _ServiceRoleClient, *, order_row: dict[str, Any]
+) -> None:
+    """Mint the pickup QR + PIN and tell the buyer (or gift recipient)."""
+    order_id = str(order_row["id"])
     # Order is now `ready`. For pickup fulfilment, mint the QR + PIN and notify
     # the customer. Never fail the (already-committed) transition on issuance or
     # notification problems — log and move on.
@@ -796,11 +690,205 @@ def ready_for_pickup_vendor_order(
                         ),
                     },
                 )
-        except Exception:
+        except Exception as exc:
+            # Type only: a failed gift-PIN insert can quote the recipient's phone.
             logger.warning(
                 "Pickup token issuance / notification failed after ready transition",
-                extra={"order_id": order_id},
-                exc_info=True,
+                extra={"order_id": order_id, "error_type": type(exc).__name__},
             )
 
+
+@router.get("/{order_id}", response_model=OrderDetailResponse)
+def get_vendor_order(
+    order_id: str,
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> OrderDetailResponse:
+    order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
+    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
+    return _build_order_detail(service_client, order_row)
+
+
+@router.post("/{order_id}/confirm", response_model=OrderActionResponse)
+def confirm_vendor_order(
+    order_id: str,
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> OrderActionResponse:
+    order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
+    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
+    return _execute_vendor_action(
+        service_client=service_client,
+        vendor_id=str(vendor["id"]),
+        actor_user_id=current_user.id,
+        order_row=order_row,
+        event=OrderEvent.CONFIRM,
+        note="Order confirmed by vendor",
+    )
+
+
+@router.post("/{order_id}/reject", response_model=OrderActionResponse)
+def reject_vendor_order(
+    order_id: str,
+    body: RejectRequest,
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> OrderActionResponse:
+    order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
+    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
+    return _execute_vendor_action(
+        service_client=service_client,
+        vendor_id=str(vendor["id"]),
+        actor_user_id=current_user.id,
+        order_row=order_row,
+        event=OrderEvent.REJECT,
+        note=body.reason.strip(),
+    )
+
+
+@router.post("/{order_id}/pack", response_model=OrderActionResponse)
+def pack_vendor_order(
+    order_id: str,
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> OrderActionResponse:
+    order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
+    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
+    return _execute_vendor_action(
+        service_client=service_client,
+        vendor_id=str(vendor["id"]),
+        actor_user_id=current_user.id,
+        order_row=order_row,
+        event=OrderEvent.START_PROCESSING,
+        note="Order processing started",
+    )
+
+
+@router.post("/{order_id}/ship", response_model=OrderActionResponse)
+def ship_vendor_order(
+    order_id: str,
+    body: ShipRequest,
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> OrderActionResponse:
+    order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
+    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
+    if str(order_row.get("fulfilment")) == "delivery" and courier_dispatch_owns_shipping(
+        str(order_row["id"])
+    ):
+        raise AppError(
+            code="orders.courier_dispatch_ships",
+            message="Convergeo courier dispatch ships this order; hand the parcel to the rider",
+            http_status=409,
+            details={"message_key": "vendor.orders.courierDispatchShips"},
+        )
+    return _execute_vendor_action(
+        service_client=service_client,
+        vendor_id=str(vendor["id"]),
+        actor_user_id=current_user.id,
+        order_row=order_row,
+        event=OrderEvent.SHIP,
+        note=body.tracking_note.strip(),
+    )
+
+
+@router.post("/{order_id}/ready-for-collection", response_model=OrderActionResponse)
+def ready_for_collection_vendor_order(
+    order_id: str,
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> OrderActionResponse:
+    """Delivery order: parcel sealed and waiting at the branch for the rider."""
+    order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
+    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
+    return _execute_vendor_action(
+        service_client=service_client,
+        vendor_id=str(vendor["id"]),
+        actor_user_id=current_user.id,
+        order_row=order_row,
+        event=OrderEvent.READY_FOR_COLLECTION,
+        note="Order ready for courier collection",
+    )
+
+
+@router.post("/{order_id}/ready-for-pickup", response_model=OrderActionResponse)
+def ready_for_pickup_vendor_order(
+    order_id: str,
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> OrderActionResponse:
+    order_row = _load_order_row(service_client, order_id)
+    vendor = _load_vendor_for_owner(
+        service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
+    )
+    _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
+    action = _execute_vendor_action(
+        service_client=service_client,
+        vendor_id=str(vendor["id"]),
+        actor_user_id=current_user.id,
+        order_row=order_row,
+        event=OrderEvent.READY_FOR_PICKUP,
+        note="Order ready for pickup",
+    )
+
+    _announce_ready_for_pickup(service_client, order_row=order_row)
+
     return action
+
+
+_CHAT_ACTION_NOTES: dict[VendorActionName, str] = {
+    "confirm": "Order confirmed by vendor",
+    "pack": "Order processing started",
+    "ready_for_pickup": "Order ready for pickup",
+    "ready_for_collection": "Order ready for courier collection",
+}
+
+
+def run_vendor_order_action(
+    service_client: _ServiceRoleClient,
+    *,
+    vendor_id: str,
+    actor_user_id: str,
+    order_id: str,
+    action: VendorActionName,
+) -> OrderActionResponse:
+    """A route-equivalent vendor step for callers without an HTTP request (WhatsApp).
+
+    Same ownership check, payment rules, customer notices and pickup PIN as the
+    app routes. Reject and ship are not offered: they need typed input, and
+    rejecting can start a refund.
+    """
+    note = _CHAT_ACTION_NOTES.get(action)
+    if note is None:
+        raise AppError(code="validation_error", message="Unsupported action", http_status=422)
+    order_row = _load_order_row(service_client, order_id)
+    _assert_vendor_owns_order(vendor_id=vendor_id, order_row=order_row)
+    response = _execute_vendor_action(
+        service_client=service_client,
+        vendor_id=vendor_id,
+        actor_user_id=actor_user_id,
+        order_row=order_row,
+        event=ACTION_EVENT_MAP[action],
+        note=note,
+    )
+    if action == "ready_for_pickup" and str(order_row.get("fulfilment")) == "pickup":
+        _announce_ready_for_pickup(service_client, order_row=order_row)
+    return response

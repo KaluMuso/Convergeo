@@ -252,6 +252,8 @@ class _QaFakeClient(FakeClient):
         self.fail_audit = False
 
     def rpc(self, name: str, params: dict[str, Any]) -> Any:
+        if name == "flag_qa_item":
+            return self._flag_qa_item(params)
         if name != "review_pending_product_question":
             return super().rpc(name, params)
         client = self
@@ -285,6 +287,38 @@ class _QaFakeClient(FakeClient):
                         "after": {"status": params["p_to_status"]},
                     }
                 )
+                return MagicMock(data=True)
+
+        return _Call()
+
+    def _flag_qa_item(self, params: dict[str, Any]) -> Any:
+        """Models ``public.flag_qa_item``: save the person's row and count it in one step."""
+        client = self
+
+        class _Call:
+            def execute(self) -> MagicMock:
+                client.rpc_calls.append(("flag_qa_item", params))
+                flags = client.table("qa_flags").rows
+                key = (params["p_kind"], params["p_item_id"], params["p_user_id"])
+                if any((f["kind"], f["item_id"], f["user_id"]) == key for f in flags):
+                    return MagicMock(data=False)
+                table = (
+                    "product_questions" if params["p_kind"] == "questions" else "product_answers"
+                )
+                item = next(
+                    (
+                        r
+                        for r in client.table(table).rows
+                        if r["id"] == params["p_item_id"] and r.get("status") != "pending"
+                    ),
+                    None,
+                )
+                if item is None:
+                    raise RuntimeError("qa item not found")  # the database rolls the row back
+                flags.append({"kind": key[0], "item_id": key[1], "user_id": key[2]})
+                item["flag_count"] = int(item.get("flag_count") or 0) + 1
+                if item["flag_count"] >= params["p_hide_at"]:
+                    item["status"] = "hidden"
                 return MagicMock(data=True)
 
         return _Call()
@@ -534,8 +568,17 @@ def test_qa_flow_vendor_answer_and_auto_hide(
     public = http.get("/products/phone-x/questions").json()
     assert public[0]["answers"][0]["vendor_name"] == "Shop"
 
-    for _ in range(3):
+    # One person flagging again and again counts once (#1526): the item stays visible.
+    for _ in range(5):
         assert http.post(f"/qa/questions/{qid}/flag", headers=headers).status_code == 204
+    assert fake.table("product_questions").rows[0]["flag_count"] == 1
+    assert fake.table("product_questions").rows[0]["status"] == "published"
+    assert len(fake.table("qa_flags").rows) == 1
+
+    # Three different people reach the auto-hide threshold.
+    for other in ("00000000-0000-0000-0000-0000000f0001", "00000000-0000-0000-0000-0000000f0002"):
+        other_headers = _login(monkeypatch, other, frozenset({"customer"}))
+        assert http.post(f"/qa/questions/{qid}/flag", headers=other_headers).status_code == 204
     assert fake.table("product_questions").rows[0]["status"] == "hidden"
     assert http.get("/products/phone-x/questions").json() == []
 

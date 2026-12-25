@@ -7,7 +7,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { parseAuthError, parseRetryAfterFromResponse, RESEND_COOLDOWN_SECONDS } from "./auth-utils";
+import { CodeNotArriving } from "../../_components/code-not-arriving";
+
+import {
+  isCodeLimitError,
+  isLostConnection,
+  parseAuthError,
+  parseRetryAfterFromResponse,
+  RESEND_COOLDOWN_SECONDS,
+} from "./auth-utils";
 import { navigateAfterPortalAuth } from "./post-auth-navigation";
 import { ResendCountdown } from "./resend-countdown";
 
@@ -26,6 +34,10 @@ type OtpFormLabels = {
   throttled: string;
   generic: string;
   sendFailed: string;
+  codeLimit?: string;
+  sayHiHint?: string;
+  sayHiLink?: string;
+  otherSignIn?: string;
 };
 
 type OtpFormProps = {
@@ -36,6 +48,8 @@ type OtpFormProps = {
   portal?: AuthPortal;
   defaultNextPath: string;
   nextParam?: string | null;
+  /** Sign-in codes never create accounts, so a refused resend must look like an accepted one. */
+  signIn: boolean;
 };
 
 export function OtpForm({
@@ -46,6 +60,7 @@ export function OtpForm({
   portal = "customer",
   defaultNextPath,
   nextParam,
+  signIn,
 }: OtpFormProps) {
   const router = useRouter();
   const [code, setCode] = useState("");
@@ -68,7 +83,7 @@ export function OtpForm({
    * call in the same tick, so acquiring it before the first `await` closes the
    * window. This is the same guarantee OtpField already gives its own
    * `onComplete` via `completedRef` — the form just never applied it here.
-  */
+   */
   const verifyingRef = useRef(false);
   // Supabase OTPs are single-use. Once accepted, a later cart reconciliation
   // failure may be retried, but the spent code must never be submitted again.
@@ -147,16 +162,31 @@ export function OtpForm({
 
   const handleResend = async () => {
     setErrorMessage(null);
-    const supabase = await getBrowserClient();
-    const { error } = await supabase.auth.signInWithOtp({ phone });
+    let supabase: Awaited<ReturnType<typeof getBrowserClient>>;
+    try {
+      supabase = await getBrowserClient();
+    } catch (loadError) {
+      setErrorMessage(labels.sendFailed);
+      throw loadError;
+    }
+    const { error } = await supabase.auth.signInWithOtp({
+      phone,
+      // A resend never creates an account: the first send already did for sign-up, and a
+      // sign-in code (customer or vendor) must not open a new account by a side door.
+      options: { shouldCreateUser: false },
+    });
+
+    if (signIn && error && !isCodeLimitError(error) && !isLostConnection(error)) {
+      // A refused sign-in resend (no account) must look like an accepted one, so it returns without
+      // an error. Sign-up keeps its real error: that account exists, nothing to hide.
+      return;
+    }
 
     if (error) {
-      const parsed = parseAuthError(error);
-      if (parsed.code === "throttled" && parsed.retryAfterSeconds) {
-        setErrorMessage(labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds)));
-      } else {
-        setErrorMessage(labels.sendFailed);
-      }
+      // A resend 429 is the code limit (3 per 10 minutes) with no retry-after; do not invent a wait.
+      setErrorMessage(
+        isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
+      );
       throw error;
     }
   };
@@ -203,6 +233,15 @@ export function OtpForm({
         resendLabel={labels.resend}
         resendInLabel={labels.resendIn}
         loadingLabel={labels.loading}
+      />
+
+      <CodeNotArriving
+        hint={labels.sayHiHint}
+        linkLabel={labels.sayHiLink}
+        other={{
+          href: `/${locale}${loginPath}${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""}`,
+          label: labels.otherSignIn,
+        }}
       />
 
       <Link

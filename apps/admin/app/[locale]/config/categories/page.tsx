@@ -31,7 +31,9 @@ export default async function CategoriesConfigPage({ params }: PageProps) {
       titleKey="categories.title"
       subtitleKey="categories.subtitle"
     >
-      <CategoryConfigTabs />
+      <div className="min-w-0 max-w-full overflow-x-hidden">
+        <CategoryConfigTabs />
+      </div>
     </ConfigPageShell>
   );
 }
