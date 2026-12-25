@@ -8,14 +8,32 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../infra/n8n/");
 
 const BATCH_Q8 = [
-  ["event-release.json", "/internal/event-release/tick", ["scanned", "released", "held", "already_released", "not_eligible", "blocked_cancelled"]],
+  [
+    "event-release.json",
+    "/internal/event-release/tick",
+    ["scanned", "released", "held", "already_released", "not_eligible", "blocked_cancelled"],
+  ],
   [
     "event-refund-jobs.json",
     "/internal/event-refund-jobs/tick",
-    ["scanned", "executed", "awaiting_payout", "needs_destination", "manual_review", "completed", "retried", "dead", "skipped"],
+    [
+      "scanned",
+      "executed",
+      "awaiting_payout",
+      "needs_destination",
+      "manual_review",
+      "completed",
+      "retried",
+      "dead",
+      "skipped",
+    ],
   ],
   ["rfq-job-expiry.json", "/internal/jobs/expire-tick", ["scanned", "expired", "skipped"]],
-  ["service-auto-confirm.json", "/internal/job-completion/auto-confirm", ["scanned", "confirmed", "skipped"]],
+  [
+    "service-auto-confirm.json",
+    "/internal/job-completion/auto-confirm",
+    ["scanned", "confirmed", "skipped"],
+  ],
 ];
 
 function load(name) {
@@ -28,7 +46,11 @@ function nodeByName(workflow, name) {
 
 function runCode(node, response) {
   const $input = { first: () => ({ json: response }), all: () => [{ json: response }] };
-  return vm.runInNewContext(`(() => { ${node.parameters.jsCode} })()`, { $input }, { timeout: 1000 });
+  return vm.runInNewContext(
+    `(() => { ${node.parameters.jsCode} })()`,
+    { $input },
+    { timeout: 1000 },
+  );
 }
 
 for (const [file, endpoint, counters] of BATCH_Q8) {
@@ -38,9 +60,13 @@ for (const [file, endpoint, counters] of BATCH_Q8) {
     assert.equal(workflow.active, false);
     assert.equal(workflow.settings.errorWorkflow, "REPLACE_WITH_MONEY_ERROR_WORKFLOW_ID");
     assert.ok(workflow.settings.executionTimeout >= 180);
-    assert.equal(http.retryOnFail, true);
-    assert.equal(http.maxTries, 3);
-    assert.equal(http.waitBetweenTries, 5000);
+    if (file === "event-refund-jobs.json") {
+      assert.equal(http.retryOnFail, false);
+    } else {
+      assert.equal(http.retryOnFail, true);
+      assert.equal(http.maxTries, 3);
+      assert.equal(http.waitBetweenTries, 5000);
+    }
     assert.ok(http.parameters.options.response?.response?.fullResponse);
     assert.ok(http.parameters.url.endsWith(endpoint));
     assert.equal(nodeByName(workflow, "Dry Run Enabled?")?.type, "n8n-nodes-base.if");
@@ -85,4 +111,37 @@ test("event-refund-jobs: surfaces dead-letter and manual review", () => {
     skipped: 0,
   };
   assert.throws(() => runCode(check, { statusCode: 200, body }), /manual review/);
+});
+test("only an exact 'false' leaves dry-run", () => {
+  for (const [file] of BATCH_Q8) {
+    const expression = nodeByName(load(file), "Dry Run Enabled?").parameters.conditions
+      .conditions[0].leftValue;
+    const code = expression.replace(/^=\{\{|\}\}$/g, "");
+    const run = (value) => vm.runInNewContext(code, { $env: { N8N_PILOT_TICKS_DRY_RUN: value } });
+    assert.equal(run("false"), "false");
+    for (const value of [undefined, "", "TRUE", "true", "1", "False"]) {
+      assert.equal(run(value), "true");
+    }
+  }
+});
+
+test("event-refund-jobs: a parked refund fails the run", () => {
+  const check = nodeByName(load("event-refund-jobs.json"), "Assert HTTP 200 And Body");
+  const body = Object.fromEntries(BATCH_Q8[1][2].map((key) => [key, 0]));
+  assert.throws(
+    () => runCode(check, { statusCode: 200, body: { ...body, needs_destination: 1 } }),
+    /payout destination/,
+  );
+});
+
+test("event-release: unread orders fail the run", () => {
+  const workflow = load("event-release.json");
+  const http = workflow.nodes.find((n) => n.type === "n8n-nodes-base.httpRequest");
+  assert.deepEqual(JSON.parse(http.parameters.jsonBody), { limit: 200 });
+  const check = nodeByName(workflow, "Assert HTTP 200 And Body");
+  const body = Object.fromEntries(BATCH_Q8[0][2].map((key) => [key, 0]));
+  assert.throws(
+    () => runCode(check, { statusCode: 200, body: { ...body, next_cursor: "x" } }),
+    /unread/,
+  );
 });

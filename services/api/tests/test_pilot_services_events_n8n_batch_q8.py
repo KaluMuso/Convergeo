@@ -15,9 +15,17 @@ _ACTIVATION_DOC = _REPO_ROOT / "docs" / "ops" / "n8n-pilot-services-events-activ
 
 _BATCH_Q8_FILES: tuple[tuple[str, str, str], ...] = (
     ("event-release.json", "/internal/event-release/tick", "INTERNAL_EVENT_RELEASE_TOKEN"),
-    ("event-refund-jobs.json", "/internal/event-refund-jobs/tick", "INTERNAL_EVENT_REFUND_JOBS_TOKEN"),
+    (
+        "event-refund-jobs.json",
+        "/internal/event-refund-jobs/tick",
+        "INTERNAL_EVENT_REFUND_JOBS_TOKEN",
+    ),
     ("rfq-job-expiry.json", "/internal/jobs/expire-tick", "INTERNAL_JOB_JOBS_TOKEN"),
-    ("service-auto-confirm.json", "/internal/job-completion/auto-confirm", "INTERNAL_JOB_COMPLETION_TOKEN"),
+    (
+        "service-auto-confirm.json",
+        "/internal/job-completion/auto-confirm",
+        "INTERNAL_JOB_COMPLETION_TOKEN",
+    ),
 )
 
 _SECRET_PATTERNS = (
@@ -53,15 +61,16 @@ def test_batch_q8_workflow_ships_inactive_with_money_alert_binding(
     assert workflow["active"] is False
     assert workflow["settings"]["errorWorkflow"] == "REPLACE_WITH_MONEY_ERROR_WORKFLOW_ID"
     assert workflow["settings"].get("executionTimeout", 0) >= 180
-    assert http["retryOnFail"] is True
-    assert http["maxTries"] == 3
-    assert http["waitBetweenTries"] == 5000
+    if filename == "event-refund-jobs.json":
+        assert http["retryOnFail"] is False
+    else:
+        assert http["retryOnFail"] is True
+        assert http["maxTries"] == 3
+        assert http["waitBetweenTries"] == 5000
     assert params["method"] == "POST"
     assert params["url"] == "={{$env.API_URL}}" + endpoint
     headers = params["headerParameters"]["parameters"]
-    assert headers == [
-        {"name": "X-Internal-Token", "value": "={{$env." + token_env + "}}"}
-    ]
+    assert headers == [{"name": "X-Internal-Token", "value": "={{$env." + token_env + "}}"}]
     response_opts = params["options"]["response"]["response"]
     assert response_opts["fullResponse"] is True
     assert "Dry Run Enabled?" in {n["name"] for n in workflow["nodes"]}

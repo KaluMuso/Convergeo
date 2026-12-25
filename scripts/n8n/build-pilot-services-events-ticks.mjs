@@ -82,7 +82,7 @@ function buildWorkflow(spec) {
           conditions: [
             {
               id: "dry-run-on",
-              leftValue: `={{ $env.${DRY_RUN_ENV} }}`,
+              leftValue: `={{ $env.${DRY_RUN_ENV} === 'false' ? 'false' : 'true' }}`,
               rightValue: "true",
               operator: {
                 type: "string",
@@ -127,6 +127,9 @@ function buildWorkflow(spec) {
             },
           ],
         },
+        ...(spec.requestBody
+          ? { sendBody: true, specifyBody: "json", jsonBody: JSON.stringify(spec.requestBody) }
+          : {}),
         options: httpOptions(spec.timeoutMs),
       },
       id: "http-tick",
@@ -134,9 +137,9 @@ function buildWorkflow(spec) {
       type: "n8n-nodes-base.httpRequest",
       typeVersion: 4.2,
       position: [780, 420],
-      retryOnFail: true,
-      maxTries: 3,
-      waitBetweenTries: 5000,
+      ...(spec.singleAttempt
+        ? { retryOnFail: false }
+        : { retryOnFail: true, maxTries: 3, waitBetweenTries: 5000 }),
       credentials: {
         httpHeaderAuth: {
           id: "REPLACE_WITH_CREDENTIAL_ID",
@@ -228,15 +231,23 @@ const SPECS = [
     tokenEnv: "INTERNAL_EVENT_RELEASE_TOKEN",
     credentialName: "Vergeo5 Internal Event Release",
     httpNodeName: "Release Due Event Escrow Phases",
+    requestBody: { limit: 200 },
     timeoutMs: 120000,
-    executionTimeoutSec: 300,
+    executionTimeoutSec: 420,
     dryRunJs: dryRunCode(RELEASE_COUNTERS),
-    assertJs: assertCode(RELEASE_COUNTERS),
+    assertJs: assertCode(
+      RELEASE_COUNTERS,
+      `if (body.next_cursor) throw new Error('Event release left orders unread after ' + body.scanned + ' item(s)');`,
+    ),
     metaDescription:
       "Pilot events tick (inactive). POST /internal/event-release/tick with transport retry, HTTP 200/body assertion, execution timeout, settings.errorWorkflow -> money-workflow-error-alert (bind REPLACE_WITH_MONEY_ERROR_WORKFLOW_ID on import). Set N8N_PILOT_TICKS_DRY_RUN=true to skip the API call. Activate only per docs/ops/n8n-pilot-services-events-activation.md.",
     tags: [
       { name: "M10", createdAt: "2026-12-19T00:00:00.000Z", updatedAt: "2026-12-19T00:00:00.000Z" },
-      { name: "Batch-Q8", createdAt: "2026-12-19T00:00:00.000Z", updatedAt: "2026-12-19T00:00:00.000Z" },
+      {
+        name: "Batch-Q8",
+        createdAt: "2026-12-19T00:00:00.000Z",
+        updatedAt: "2026-12-19T00:00:00.000Z",
+      },
     ],
   },
   {
@@ -249,19 +260,26 @@ const SPECS = [
     tokenEnv: "INTERNAL_EVENT_REFUND_JOBS_TOKEN",
     credentialName: "Vergeo5 Internal Event Refund Jobs",
     httpNodeName: "Sweep Cancellation Refund Jobs",
+    // A retry only sweeps what is still queued, so it would report zero dead jobs.
+    singleAttempt: true,
     timeoutMs: 120000,
     executionTimeoutSec: 300,
     dryRunJs: dryRunCode(REFUND_COUNTERS),
     assertJs: assertCode(
       REFUND_COUNTERS,
       `if (body.dead > 0) throw new Error('Event refund jobs dead-lettered ' + body.dead + ' item(s)');
-if (body.manual_review > 0) throw new Error('Event refund jobs need manual review for ' + body.manual_review + ' item(s)');`,
+if (body.manual_review > 0) throw new Error('Event refund jobs need manual review for ' + body.manual_review + ' item(s)');
+if (body.needs_destination > 0) throw new Error('Event refund jobs need a payout destination for ' + body.needs_destination + ' item(s)');`,
     ),
     metaDescription:
-      "Pilot events cancellation refunds (inactive). Fails the run when dead or manual_review counters are non-zero so the money error handler pages ops. Transport retry 3x/5s; bind settings.errorWorkflow to money-workflow-error-alert on import. N8N_PILOT_TICKS_DRY_RUN skips the HTTP call.",
+      "Pilot events cancellation refunds (inactive). Fails the run when dead or manual_review counters are non-zero so the money error handler pages ops. One attempt per run (the schedule is the retry); bind settings.errorWorkflow to money-workflow-error-alert on import. N8N_PILOT_TICKS_DRY_RUN skips the HTTP call.",
     tags: [
       { name: "M10", createdAt: "2026-12-19T00:00:00.000Z", updatedAt: "2026-12-19T00:00:00.000Z" },
-      { name: "Batch-Q8", createdAt: "2026-12-19T00:00:00.000Z", updatedAt: "2026-12-19T00:00:00.000Z" },
+      {
+        name: "Batch-Q8",
+        createdAt: "2026-12-19T00:00:00.000Z",
+        updatedAt: "2026-12-19T00:00:00.000Z",
+      },
     ],
   },
   {
@@ -275,14 +293,18 @@ if (body.manual_review > 0) throw new Error('Event refund jobs need manual revie
     credentialName: "Vergeo5 Internal Job Jobs",
     httpNodeName: "Expire Stale Open RFQ Jobs",
     timeoutMs: 60000,
-    executionTimeoutSec: 180,
+    executionTimeoutSec: 240,
     dryRunJs: dryRunCode(RFQ_COUNTERS),
     assertJs: assertCode(RFQ_COUNTERS),
     metaDescription:
       "Pilot services RFQ expiry (inactive). Auto-closes open jobs with no accepted quote after the API window. Transport retry, HTTP assertion, errorWorkflow -> money-workflow-error-alert, N8N_PILOT_TICKS_DRY_RUN for wiring tests without writes.",
     tags: [
       { name: "M11", createdAt: "2026-12-19T00:00:00.000Z", updatedAt: "2026-12-19T00:00:00.000Z" },
-      { name: "Batch-Q8", createdAt: "2026-12-19T00:00:00.000Z", updatedAt: "2026-12-19T00:00:00.000Z" },
+      {
+        name: "Batch-Q8",
+        createdAt: "2026-12-19T00:00:00.000Z",
+        updatedAt: "2026-12-19T00:00:00.000Z",
+      },
     ],
   },
   {
@@ -303,7 +325,11 @@ if (body.manual_review > 0) throw new Error('Event refund jobs need manual revie
       "Pilot services auto-confirm after provider-complete window (inactive). May trigger escrow release — bind settings.errorWorkflow to money-workflow-error-alert before activation. N8N_PILOT_TICKS_DRY_RUN=true skips the POST for schedule wiring checks.",
     tags: [
       { name: "M11", createdAt: "2026-12-19T00:00:00.000Z", updatedAt: "2026-12-19T00:00:00.000Z" },
-      { name: "Batch-Q8", createdAt: "2026-12-19T00:00:00.000Z", updatedAt: "2026-12-19T00:00:00.000Z" },
+      {
+        name: "Batch-Q8",
+        createdAt: "2026-12-19T00:00:00.000Z",
+        updatedAt: "2026-12-19T00:00:00.000Z",
+      },
     ],
   },
 ];

@@ -16,10 +16,7 @@
       "name": "Every Hour",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [
-        260,
-        300
-      ]
+      "position": [260, 300]
     },
     {
       "parameters": {
@@ -32,7 +29,7 @@
           "conditions": [
             {
               "id": "dry-run-on",
-              "leftValue": "={{ $env.N8N_PILOT_TICKS_DRY_RUN }}",
+              "leftValue": "={{ $env.N8N_PILOT_TICKS_DRY_RUN === 'false' ? 'false' : 'true' }}",
               "rightValue": "true",
               "operator": {
                 "type": "string",
@@ -48,10 +45,7 @@
       "name": "Dry Run Enabled?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        520,
-        300
-      ]
+      "position": [520, 300]
     },
     {
       "parameters": {
@@ -63,10 +57,7 @@
       "name": "Emit Dry Run Outcome",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        780,
-        180
-      ]
+      "position": [780, 180]
     },
     {
       "parameters": {
@@ -97,10 +88,7 @@
       "name": "Auto-Confirm Due Service Jobs",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        780,
-        420
-      ],
+      "position": [780, 420],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
@@ -121,10 +109,7 @@
       "name": "Assert HTTP 200 And Body",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1040,
-        420
-      ]
+      "position": [1040, 420]
     }
   ],
   "connections": {

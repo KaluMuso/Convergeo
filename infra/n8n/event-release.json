@@ -16,10 +16,7 @@
       "name": "Every Hour",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [
-        260,
-        300
-      ]
+      "position": [260, 300]
     },
     {
       "parameters": {
@@ -32,7 +29,7 @@
           "conditions": [
             {
               "id": "dry-run-on",
-              "leftValue": "={{ $env.N8N_PILOT_TICKS_DRY_RUN }}",
+              "leftValue": "={{ $env.N8N_PILOT_TICKS_DRY_RUN === 'false' ? 'false' : 'true' }}",
               "rightValue": "true",
               "operator": {
                 "type": "string",
@@ -48,10 +45,7 @@
       "name": "Dry Run Enabled?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [
-        520,
-        300
-      ]
+      "position": [520, 300]
     },
     {
       "parameters": {
@@ -63,10 +57,7 @@
       "name": "Emit Dry Run Outcome",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        780,
-        180
-      ]
+      "position": [780, 180]
     },
     {
       "parameters": {
@@ -83,6 +74,9 @@
             }
           ]
         },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"limit\":200}",
         "options": {
           "timeout": 120000,
           "response": {
@@ -97,10 +91,7 @@
       "name": "Release Due Event Escrow Phases",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        780,
-        420
-      ],
+      "position": [780, 420],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000,
@@ -115,16 +106,13 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const item = $input.first();\nif (!item || !item.json) throw new Error('tick returned no HTTP item');\nconst res = item.json;\nconst status = res.statusCode;\nif (status !== 200) throw new Error('tick HTTP status ' + status);\nlet body = res.body;\nif (body === null || body === undefined) throw new Error('tick missing body');\nif (typeof body === 'string') {\n  try { body = JSON.parse(body); } catch (e) { throw new Error('tick body is not JSON'); }\n}\nif (!body || typeof body !== 'object' || Array.isArray(body)) {\n  throw new Error('tick body must be a JSON object');\n}\nfunction validInt(v, key) {\n  if (!Number.isSafeInteger(v) || v < 0) throw new Error('tick invalid counter: ' + key);\n}\nvalidInt(body.scanned, 'scanned');\nvalidInt(body.released, 'released');\nvalidInt(body.held, 'held');\nvalidInt(body.already_released, 'already_released');\nvalidInt(body.not_eligible, 'not_eligible');\nvalidInt(body.blocked_cancelled, 'blocked_cancelled');\n\nreturn [{ json: { dry_run: false, scanned: body.scanned, released: body.released, held: body.held, already_released: body.already_released, not_eligible: body.not_eligible, blocked_cancelled: body.blocked_cancelled } }];"
+        "jsCode": "const item = $input.first();\nif (!item || !item.json) throw new Error('tick returned no HTTP item');\nconst res = item.json;\nconst status = res.statusCode;\nif (status !== 200) throw new Error('tick HTTP status ' + status);\nlet body = res.body;\nif (body === null || body === undefined) throw new Error('tick missing body');\nif (typeof body === 'string') {\n  try { body = JSON.parse(body); } catch (e) { throw new Error('tick body is not JSON'); }\n}\nif (!body || typeof body !== 'object' || Array.isArray(body)) {\n  throw new Error('tick body must be a JSON object');\n}\nfunction validInt(v, key) {\n  if (!Number.isSafeInteger(v) || v < 0) throw new Error('tick invalid counter: ' + key);\n}\nvalidInt(body.scanned, 'scanned');\nvalidInt(body.released, 'released');\nvalidInt(body.held, 'held');\nvalidInt(body.already_released, 'already_released');\nvalidInt(body.not_eligible, 'not_eligible');\nvalidInt(body.blocked_cancelled, 'blocked_cancelled');\nif (body.next_cursor) throw new Error('Event release left orders unread after ' + body.scanned + ' item(s)');\nreturn [{ json: { dry_run: false, scanned: body.scanned, released: body.released, held: body.held, already_released: body.already_released, not_eligible: body.not_eligible, blocked_cancelled: body.blocked_cancelled } }];"
       },
       "id": "assert-tick-outcome",
       "name": "Assert HTTP 200 And Body",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [
-        1040,
-        420
-      ]
+      "position": [1040, 420]
     }
   ],
   "connections": {
@@ -172,7 +160,7 @@
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "executionTimeout": 300,
+    "executionTimeout": 420,
     "errorWorkflow": "REPLACE_WITH_MONEY_ERROR_WORKFLOW_ID"
   },
   "versionId": "batch-q8-event-release",

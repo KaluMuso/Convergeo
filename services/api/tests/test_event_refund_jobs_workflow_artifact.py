@@ -47,9 +47,7 @@ def test_event_refund_jobs_http_node_is_single_attempt_and_token_bound() -> None
     assert params["authentication"] == "genericCredentialType"
     assert params["genericAuthType"] == "httpHeaderAuth"
     assert params["options"]["timeout"] == 120000
-    assert node["retryOnFail"] is True
-    assert node["maxTries"] == 3
-    assert node["waitBetweenTries"] == 5000
+    assert node["retryOnFail"] is False
     assert params["options"]["response"]["response"]["fullResponse"] is True
     assert node["credentials"]["httpHeaderAuth"] == {
         "id": "REPLACE_WITH_CREDENTIAL_ID",
