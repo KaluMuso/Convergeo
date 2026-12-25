@@ -478,6 +478,36 @@ class TestVendorVariantsEndpoint:
         assert params["p_variants"][1]["price_ngwee"] == 25_000
         assert params["p_groups"][0]["values"][0] == {"label": "Red", "swatch_hex": "#C0392B"}
 
+    def test_put_keeps_live_stock_for_a_row_the_shop_did_not_change(
+        self, vendor_api: tuple[TestClient, _Store]
+    ) -> None:
+        """The shop loaded 10, 8 sold meanwhile (live stock is 2), and it only changed a price.
+
+        Saving must not put the stale 10 back; a row whose stock the shop did change is applied.
+        """
+        client, store = vendor_api
+        body = _put_body()
+        body["variants"][0]["stock_qty"] = 10
+        body["variants"][0]["stock_qty_seen"] = 10
+        body["variants"][1]["stock_qty"] = 7
+        body["variants"][1]["stock_qty_seen"] = 1
+        response = client.put(f"/vendor/listings/{LISTING}/variants", json=body)
+        assert response.status_code == 200, response.text
+        _name, params = store.rpc_calls[0]
+        assert params["p_variants"][0]["stock_qty"] == 2
+        assert params["p_variants"][1]["stock_qty"] == 7
+        assert "stock_qty_seen" not in params["p_variants"][0]
+
+    def test_put_without_stock_seen_applies_the_stock_as_sent(
+        self, vendor_api: tuple[TestClient, _Store]
+    ) -> None:
+        client, store = vendor_api
+        body = _put_body()
+        body["variants"][0]["stock_qty"] = 10
+        response = client.put(f"/vendor/listings/{LISTING}/variants", json=body)
+        assert response.status_code == 200, response.text
+        assert store.rpc_calls[0][1]["p_variants"][0]["stock_qty"] == 10
+
     def test_empty_put_on_listing_without_options_is_a_noop(
         self, vendor_api: tuple[TestClient, _Store]
     ) -> None:

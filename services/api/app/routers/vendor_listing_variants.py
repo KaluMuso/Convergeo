@@ -64,6 +64,10 @@ class VariantIn(StrictModel):
     options: list[str] = Field(min_length=1, max_length=MAX_OPTION_GROUPS)
     sku: str | None = Field(default=None, max_length=120)
     stock_qty: int | None = Field(default=None, ge=0, le=1_000_000)
+    #: The stock this row showed when the shop opened the editor. When ``stock_qty`` equals it,
+    #: the shop did not change the stock, so the live number is kept (orders may have sold
+    #: some since the page loaded). Optional: older clients omit it and send absolute stock.
+    stock_qty_seen: int | None = Field(default=None, ge=0, le=1_000_000)
     #: Override in ngwee; None inherits the listing price.
     price_ngwee: NgweeInt | None = None
     compare_at_ngwee: NgweeInt | None = None
@@ -178,6 +182,21 @@ async def get_listing_variants(
     return _to_response(listing, _variant_set(service_client, listing_id))
 
 
+def _stock_to_save(variant: VariantIn, live_stock: dict[tuple[str, ...], int | None]) -> int | None:
+    """Keep the live stock for a row whose stock the shop left alone.
+
+    The editor sends the stock it loaded. Saving that back would undo any sale made since.
+    """
+    key = tuple(option.strip() for option in variant.options)
+    if (
+        variant.stock_qty_seen is not None
+        and variant.stock_qty == variant.stock_qty_seen
+        and key in live_stock
+    ):
+        return live_stock[key]
+    return variant.stock_qty
+
+
 @router.put("/{listing_id}/variants", response_model=VariantsResponse)
 def replace_listing_variants(
     listing_id: str,
@@ -201,11 +220,16 @@ def replace_listing_variants(
         )
         for group in body.groups
     ]
+    live_stock = {
+        tuple(variant_out.options): variant_out.stock_qty
+        for variant_out in _to_response(listing, _variant_set(service_client, listing_id)).variants
+        if variant_out.status == "active"
+    }
     variants = [
         VariantSpec(
             options=tuple(option.strip() for option in variant.options),
             sku=variant.sku.strip() if variant.sku and variant.sku.strip() else None,
-            stock_qty=variant.stock_qty,
+            stock_qty=_stock_to_save(variant, live_stock),
             price_ngwee=variant.price_ngwee,
             compare_at_ngwee=variant.compare_at_ngwee,
             image_public_id=variant.image_public_id or None,
