@@ -217,7 +217,6 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/intake/{session_id}/attach-canonical",
             "POST /admin/intake/{session_id}/reject",
             "POST /admin/intake/{session_id}/request-changes",
-            "POST /admin/kyc/{kyc_record_id}/approve",
             "POST /admin/kyc/{kyc_record_id}/reject",
             "POST /admin/kyc/{kyc_record_id}/request-resubmit",
             "POST /admin/kyc/{kyc_record_id}/revoke",
@@ -403,6 +402,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "PATCH /admin/catalog/services/{entity_id}",
         # Legal tax identity printed on receipts: admin/superadmin only, not moderators.
         "PUT /admin/vendors/businesses/{business_id}/tpin",
+        # Approving a shop's ID check makes it live: full admins only (founder, 2026-12-25).
+        "POST /admin/kyc/{kyc_record_id}/approve",
         "POST /admin/catalog/services/{entity_id}/moderate",
         "POST /admin/catalog/services/{entity_id}/restore",
         # Binding a vendor's WhatsApp number lets that number act for the shop.

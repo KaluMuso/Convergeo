@@ -234,7 +234,6 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/admin/kyc/{kyc_record_id}"): "vendors.manage",
     ("GET", "/admin/kyc/orphaned-tiers"): "vendors.manage",
     ("POST", "/admin/kyc/{kyc_record_id}/start-review"): "vendors.manage",
-    ("POST", "/admin/kyc/{kyc_record_id}/approve"): "vendors.manage",
     ("POST", "/admin/kyc/{kyc_record_id}/reject"): "vendors.manage",
     ("POST", "/admin/kyc/{kyc_record_id}/request-resubmit"): "vendors.manage",
     ("POST", "/admin/kyc/{kyc_record_id}/suspend"): "vendors.manage",
