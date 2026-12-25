@@ -56,6 +56,11 @@ export type ApiClientOptions = {
   getToken?: () => string | null | Promise<string | null>;
 };
 
+export type ApiRequestInit = RequestInit & {
+  /** For a read that is a large download and may rightly run longer than the limit. */
+  noTimeout?: boolean;
+};
+
 function isRead(method: string | undefined): boolean {
   const verb = (method ?? "GET").toUpperCase();
   return verb === "GET" || verb === "HEAD";
@@ -103,7 +108,8 @@ export function createApiClient(options: ApiClientOptions) {
   const { baseUrl, getToken } = options;
   const normalizedBaseUrl = baseUrl.replace(/\/$/, "");
 
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  async function request<T>(path: string, options: ApiRequestInit = {}): Promise<T> {
+    const { noTimeout = false, ...init } = options;
     const headers = new Headers(init.headers);
 
     const defaults = defaultHeadersProvider?.();
@@ -126,7 +132,7 @@ export function createApiClient(options: ApiClientOptions) {
       }
     }
 
-    const deadline = isRead(init.method) ? readDeadline(init.signal) : null;
+    const deadline = !noTimeout && isRead(init.method) ? readDeadline(init.signal) : null;
     const signal = deadline?.signal ?? init.signal;
 
     let response: Response;

@@ -72,6 +72,47 @@ describe("createApiClient read timeout", () => {
     await failure;
   });
 
+  it("leaves a large download running when the caller says so", async () => {
+    const fetchMock = hangingFetch();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const outcome = await settled(client.request("/scan-sync", { noTimeout: true }));
+    await vi.advanceTimersByTimeAsync(API_READ_TIMEOUT_MS * 10);
+
+    expect(outcome.done).toBe(false);
+    expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("noTimeout");
+  });
+
+  it("limits a HEAD like any other read", async () => {
+    vi.stubGlobal("fetch", hangingFetch());
+
+    const failure = expect(client.request("/listings", { method: "HEAD" })).rejects.toMatchObject({
+      code: "network_error",
+    });
+    await vi.advanceTimersByTimeAsync(API_READ_TIMEOUT_MS);
+    await failure;
+  });
+
+  it("fails straight away when the caller's signal is already aborted", async () => {
+    vi.stubGlobal("fetch", hangingFetch());
+    const caller = new AbortController();
+    caller.abort();
+
+    await expect(client.request("/listings", { signal: caller.signal })).rejects.toMatchObject({
+      code: "network_error",
+    });
+  });
+
+  it("passes a write the caller's own signal unchanged", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const caller = new AbortController();
+
+    await client.request("/orders", { method: "POST", signal: caller.signal });
+
+    expect(fetchMock.mock.calls[0]?.[1].signal).toBe(caller.signal);
+  });
+
   it.each(["POST", "PUT", "PATCH", "DELETE"])("leaves a slow %s running", async (method) => {
     const fetchMock = hangingFetch();
     vi.stubGlobal("fetch", fetchMock);
