@@ -839,6 +839,8 @@ def test_only_a_full_admin_takes_back_a_confirmed_duplicate(
     assert response.status_code == expected, response.text
     status = h.db.rows("vendor_branch_flags")[0]["status"]
     assert status == ("cleared" if expected == 200 else "confirmed")
+    if expected == 200:
+        assert h.db.rows("audit_log")[0]["before"]["status"] == "confirmed"
 
 
 # ---------------------------------------------------------------------------

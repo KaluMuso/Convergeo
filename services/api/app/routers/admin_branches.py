@@ -689,7 +689,7 @@ def resolve_duplicate_flag(
         entity_type="vendor_branch_flag",
         entity_id=str(flag_id),
         before={
-            "status": "open",
+            "status": before["status"],
             "kind": before.get("kind"),
             "vendor_id": str(before["vendor_id"]),
         },
