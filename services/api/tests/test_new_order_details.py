@@ -74,6 +74,11 @@ def test_several_products_and_a_title_from_the_listing() -> None:
     assert (payload["product_title"], payload["quantity"]) == ("Blue jeans +1", 3)
 
 
+def test_the_free_gift_is_not_the_product_that_is_named() -> None:
+    gift = {"id": "item-0", "qty": 1, "title_snapshot": "Free cap", "is_offer_gift": True}
+    assert _filled(_Db([gift, ITEM]), PAID)["product_title"] == "Red shirt +1"
+
+
 def test_a_message_that_has_everything_reads_nothing() -> None:
     cash = {**PAID, "order_reference": "4F7A2C19", "product_title": "Red shirt", "quantity": 2}
     db = _Db([])

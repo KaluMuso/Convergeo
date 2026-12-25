@@ -31,14 +31,15 @@ def fill_new_order(client: Any, template: str | None, payload: dict[str, Any]) -
     try:
         response = (
             client.table("order_items")
-            .select("id, qty, title_snapshot")
+            .select("id, qty, title_snapshot, is_offer_gift")
             .eq("order_id", order_id)
-            .order("created_at")
             .execute()
         )
         items = [row for row in response.data or [] if isinstance(row, dict)]
         if not items:
             return
+        # Name what was bought, not the free gift that came with it.
+        items.sort(key=lambda row: (bool(row.get("is_offer_gift")), str(row["id"])))
         titles = resolve_missing_titles(client, items)
         title = display_title(items[0], titles) or payload["order_reference"]
         more = len(items) - 1
