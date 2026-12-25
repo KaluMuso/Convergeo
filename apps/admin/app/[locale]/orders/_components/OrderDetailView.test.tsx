@@ -42,7 +42,7 @@ vi.mock("../../../../lib/payout-posture", () => ({
   payoutsEnabled: () => false,
 }));
 vi.mock("../../../../lib/roles-api", () => ({
-  useAdminPermissions: () => ({ unrestricted: false, permissions: [] }),
+  useAdminPermissions: () => ({ unrestricted: false, permissions: ["logistics.manage"] }),
 }));
 vi.mock("./api", () => ({
   ordersApi: { request: (...args: unknown[]) => request(...args) },
@@ -51,7 +51,11 @@ vi.mock("./DeliveryCard", () => ({
   DeliveryCard: () => null,
   pickDispatch: () => null,
 }));
-vi.mock("./DispatchPanel", () => ({ DispatchPanel: () => null }));
+vi.mock("./DispatchPanel", () => ({
+  DispatchPanel: ({ events }: { events: string[] }) => (
+    <div data-testid="manual-events">{events.join(",")}</div>
+  ),
+}));
 vi.mock("./EscrowPanel", () => ({ EscrowPanel: () => null }));
 vi.mock("./InterventionPanel", () => ({ InterventionPanel: () => null }));
 vi.mock("./OrderStatusStepper", () => ({ OrderStatusStepper: () => null }));
@@ -149,5 +153,25 @@ describe("OrderDetailView", () => {
     });
     const link = document.body.querySelector("[data-testid='courier-steps'] a");
     expect(link?.getAttribute("href")).toBe("/en/orders/dispatch");
+  });
+
+  it.each([
+    ["the board cannot be loaded", null, null],
+    ["a courier request is open", { dispatches: [{ status: "requested" }] }, null],
+    ["no courier request is open", { dispatches: [] }, "ship"],
+  ])("on a ready delivery order, when %s", async (_case, board, offered) => {
+    request.mockImplementation(async (path: string) => {
+      if (path.includes("dispatch")) {
+        if (!board) throw new Error("no board");
+        return board;
+      }
+      return { ...order, status: "ready", cod: true };
+    });
+    await mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const events = document.body.querySelector("[data-testid='manual-events']");
+    expect(events?.textContent ?? null).toBe(offered);
   });
 });

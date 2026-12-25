@@ -83,7 +83,9 @@ export function OrderDetailView({ locale, orderId }: OrderDetailViewProps) {
   }
 
   const dispatch = pickDispatch(order, board);
-  const courierOpen = Boolean(dispatch && !["failed", "cancelled"].includes(dispatch.status));
+  // An unloaded or failed board counts as open: never offer a hand-over that could skip the code.
+  const courierOpen =
+    board === null || Boolean(dispatch && !["failed", "cancelled"].includes(dispatch.status));
   const guard = {
     status: order.status,
     fulfilment: order.fulfilment,
