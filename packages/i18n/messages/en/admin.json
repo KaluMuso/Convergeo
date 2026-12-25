@@ -379,7 +379,7 @@
       "feeRequired": "Enter a fee for {zone}. Type 0 if delivery there is free.",
       "feeInvalid": "The fee for {zone} is not an amount. Use kwacha, for example 25 or 25.50.",
       "confirmTitle": "Change {zone}?",
-      "confirmOff": "Switching {zone} off means buyers can no longer pick it. Only do this if you have checked with the tech team first.",
+      "confirmOff": "Switching {zone} off changes what buyers in that area are offered. Place a test order there afterwards to check the delivery fee.",
       "confirmFree": "This makes delivery in {zone} free for buyers. Confirm only if that is what you want.",
       "active": "Active",
       "empty": "No delivery zones configured yet."

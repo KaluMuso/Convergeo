@@ -133,4 +133,44 @@ describe("DeliveryZoneEditor", () => {
     expect(patches()).toHaveLength(0);
     expect(document.body.querySelector("[data-testid='zone-confirm']")).not.toBeNull();
   });
+
+  it("refuses a decimal comma instead of reading it as thousands", async () => {
+    request.mockResolvedValue([zone]);
+    await mount();
+    await typeFee("25,50");
+    await clickSave();
+    expect(patches()).toHaveLength(0);
+    expect(document.body.querySelector("[data-testid='delivery-zone-form-error']")).not.toBeNull();
+  });
+
+  it("accepts thousands grouping", async () => {
+    request.mockResolvedValue([zone]);
+    await mount();
+    await typeFee("1,250");
+    await clickSave();
+    expect(JSON.parse(patches()[0]![1].body).fee_ngwee).toBe(125000);
+  });
+
+  it("sends a zero fee only after the free-delivery question is confirmed", async () => {
+    request.mockResolvedValue([zone]);
+    await mount();
+    await typeFee("0");
+    await clickSave();
+    await act(async () => {
+      document.body.querySelector<HTMLElement>("[data-testid='zone-confirm']")!.click();
+    });
+    expect(JSON.parse(patches()[0]![1].body).fee_ngwee).toBe(0);
+  });
+
+  it("keeps the typed values when the save fails", async () => {
+    request.mockImplementation(async (_path: string, init?: { method?: string }) => {
+      if (init?.method === "PATCH") throw new Error("boom");
+      return [zone];
+    });
+    await mount();
+    await typeFee("30");
+    await clickSave();
+    expect(patches()).toHaveLength(1);
+    expect(feeInput().value).toBe("30");
+  });
 });

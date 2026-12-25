@@ -12,7 +12,17 @@ import { configApi, type DeliveryZone } from "./api";
 /** A zone row as typed: the fee is kept as text so a blank box is never read as free. */
 type ZoneDraft = DeliveryZone & { feeText: string };
 
-type PendingSave = { zone: ZoneDraft; fee: number; reason: "off" | "free" };
+type PendingSave = { zone: ZoneDraft; fee: number; off: boolean; free: boolean };
+
+/**
+ * Kwacha text to ngwee. A comma is accepted only as thousands grouping ("1,250"), so a
+ * decimal comma ("25,50") is refused instead of being read as K2,550.
+ */
+function parseFee(text: string): number | null {
+  const trimmed = text.trim();
+  if (trimmed.includes(",") && !/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(trimmed)) return null;
+  return parseKwachaToNgwee(trimmed);
+}
 
 function toDraft(zone: DeliveryZone): ZoneDraft {
   return { ...zone, feeText: ngweeToKwachaInput(zone.fee_ngwee) };
@@ -53,18 +63,18 @@ export function DeliveryZoneEditor() {
       setFormError(t("deliveryZones.feeRequired", { zone: zone.zone_key }));
       return;
     }
-    const fee = parseKwachaToNgwee(zone.feeText);
+    const fee = parseFee(zone.feeText);
     if (fee === null) {
       setFormError(t("deliveryZones.feeInvalid", { zone: zone.zone_key }));
       return;
     }
     const before = saved[zone.zone_key];
-    if (before?.active && !zone.active) {
-      setPending({ zone, fee, reason: "off" });
-    } else if (fee === 0 && (before?.fee_ngwee ?? 0) > 0) {
-      setPending({ zone, fee, reason: "free" });
+    const off = Boolean(before?.active) && !zone.active;
+    const free = fee === 0 && (before?.fee_ngwee ?? 0) > 0;
+    if (off || free) {
+      setPending({ zone, fee, off, free });
     } else {
-      void saveRow(zone, fee);
+      void saveRow(zone, fee).catch(() => undefined);
     }
   };
 
@@ -186,11 +196,14 @@ export function DeliveryZoneEditor() {
         open={pending !== null}
         title={t("deliveryZones.confirmTitle", { zone: pending?.zone.zone_key ?? "" })}
         summary={
-          <p>
-            {pending?.reason === "off"
-              ? t("deliveryZones.confirmOff", { zone: pending.zone.zone_key })
-              : t("deliveryZones.confirmFree", { zone: pending?.zone.zone_key ?? "" })}
-          </p>
+          <div className="space-y-2">
+            {pending?.off ? (
+              <p>{t("deliveryZones.confirmOff", { zone: pending.zone.zone_key })}</p>
+            ) : null}
+            {pending?.free ? (
+              <p>{t("deliveryZones.confirmFree", { zone: pending.zone.zone_key })}</p>
+            ) : null}
+          </div>
         }
         confirmLabel={t("common.confirm")}
         destructive

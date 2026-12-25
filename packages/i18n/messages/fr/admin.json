@@ -245,7 +245,7 @@
     },
     "deliveryZones": {
       "title": "Zones de livraison",
-      "subtitle": "Tranches et frais de livraison à Lusaka (ngwee).",
+      "subtitle": "Tranches et frais de livraison à Lusaka (kwacha).",
       "zoneKey": "Zone",
       "feeNgwee": "Frais (ngwee)",
       "active": "Actif"
