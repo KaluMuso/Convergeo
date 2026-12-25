@@ -9,6 +9,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
@@ -89,7 +90,7 @@ async function fetchServices(params: {
     if (!url) {
       return { kind: "unavailable" };
     }
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: { revalidate, tags: ["services"] },
     });
     if (!response.ok) {
