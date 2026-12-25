@@ -73,6 +73,7 @@ def _order(
     status: str = "delivered",
     title: str = "Phone case",
     qty: int = 1,
+    cash_recorded: bool = True,
 ) -> str:
     group, order = str(uuid.uuid4()), str(uuid.uuid4())
     _ok(
@@ -92,7 +93,18 @@ def _order(
           timestamptz '{NOW}' - interval '{delivered_hours_ago} hours');
         """,
     )
+    if cod and cash_recorded:
+        _record_cash(conn, order)
     return order
+
+
+def _record_cash(conn: PgConn, order: str) -> None:
+    """The ledger transaction that every way of booking a cash order posts."""
+    _ok(
+        conn,
+        "INSERT INTO public.ledger_transactions (idempotency_key, kind, order_id) "
+        f"VALUES ('cod-collect-{order}', 'cod_collected', '{order}');",
+    )
 
 
 def _award(conn: PgConn, order: str, now: str = NOW) -> str:
@@ -132,6 +144,30 @@ def test_earn_only_after_return_window(db: PgConn) -> None:
 
 def test_prepaid_waits_for_escrow_release(db: PgConn) -> None:
     order = _order(db, cod=False)
+    assert _award(db, order) == "not_yet"
+
+
+@pytest.mark.parametrize("status", ["delivered", "completed"])
+def test_cash_order_waits_until_the_cash_is_recorded(db: PgConn, status: str) -> None:
+    order = _order(db, status=status, cash_recorded=False)
+    assert _award(db, order) == "not_yet"
+    # Another order's cash must not count for this one.
+    _order(db)
+    assert _award(db, order) == "not_yet"
+    _ok(db, f"SELECT private.points_sweep('{NOW}');")
+    assert _points(db, order) == 0
+    _record_cash(db, order)
+    assert _award(db, order) == "awarded"
+    assert _points(db, order) == 123
+
+
+def test_receivable_alone_is_not_cash(db: PgConn) -> None:
+    order = _order(db, cash_recorded=False)
+    _ok(
+        db,
+        "INSERT INTO public.ledger_transactions (idempotency_key, kind, order_id) "
+        f"VALUES ('cod-receivable-{order}', 'cod_receivable_opened', '{order}');",
+    )
     assert _award(db, order) == "not_yet"
 
 
