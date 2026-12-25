@@ -33,6 +33,7 @@ from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.business.access import fetch_business_buyer
+from app.services.enquiries.titles import subject_titles
 from app.services.moderation.contact_strip import strip_contacts
 from app.services.moderation.prohibited import screen_listing
 from app.services.notifications.dedupe import enqueue_outbox_row
@@ -119,6 +120,8 @@ class EnquiryThreadResponse(StrictModel):
     status: str
     last_message_at: str | None
     created_at: str
+    #: What the thread is about. Filled by the list only; ``None`` elsewhere.
+    subject_title: str | None = None
 
 
 class CreateEnquiryResponse(StrictModel):
@@ -548,6 +551,7 @@ def _thread_response(row: dict[str, Any]) -> EnquiryThreadResponse:
         status=str(row["status"]),
         last_message_at=str(last_message_at) if last_message_at else None,
         created_at=str(row["created_at"]),
+        subject_title=row.get("subject_title"),
     )
 
 
@@ -675,19 +679,28 @@ async def list_enquiries(
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
     limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    role: Annotated[Party | None, Query()] = None,
 ) -> EnquiryThreadListResponse:
-    """My threads: as customer always; as vendor when I own a vendor."""
+    """My threads: as customer always; as vendor when I own a vendor.
+
+    ``role`` narrows to one side, so the shop inbox never mixes in the owner's
+    own questions to other shops.
+    """
     fetch_cap = offset + limit
-    customer_rows = _rows(
-        service_client.client.table("enquiry_threads")
-        .select(THREAD_SELECT)
-        .eq("customer_id", current_user.id)
-        .order("last_message_at", desc=True)
-        .limit(fetch_cap)
-        .execute()
-    )
+    customer_rows: list[dict[str, Any]] = []
+    if role != "vendor":
+        customer_rows = _rows(
+            service_client.client.table("enquiry_threads")
+            .select(THREAD_SELECT)
+            .eq("customer_id", current_user.id)
+            .order("last_message_at", desc=True)
+            .limit(fetch_cap)
+            .execute()
+        )
     vendor_rows: list[dict[str, Any]] = []
-    owned_vendor_id = _vendor_id_owned_by(service_client, current_user.id)
+    owned_vendor_id = (
+        None if role == "customer" else _vendor_id_owned_by(service_client, current_user.id)
+    )
     if owned_vendor_id is not None:
         vendor_rows = _rows(
             service_client.client.table("enquiry_threads")
@@ -703,8 +716,12 @@ async def list_enquiries(
         merged[str(row["id"])] = row
     ordered = sorted(merged.values(), key=_thread_sort_key, reverse=True)
     page = ordered[offset : offset + limit]
+    titles = subject_titles(service_client.client, page)
     return EnquiryThreadListResponse(
-        items=[_thread_response(row) for row in page],
+        items=[
+            _thread_response({**row, "subject_title": titles.get(str(row["subject_id"]))})
+            for row in page
+        ],
         limit=limit,
         offset=offset,
     )

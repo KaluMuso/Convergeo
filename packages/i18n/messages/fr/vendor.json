@@ -2942,7 +2942,8 @@
       "offers": "Offres",
       "coupons": "Coupons",
       "extras": "Options",
-      "source": "S'approvisionner"
+      "source": "S'approvisionner",
+      "enquiries": "Messages des acheteurs"
     }
   },
   "intake": {
@@ -3903,5 +3904,29 @@
         "errorBody": "Vérifiez votre connexion, puis réessayez."
       }
     }
+  },
+  "enquiries": {
+    "title": "Messages des acheteurs",
+    "intro": "Les questions des acheteurs sur vos produits, services et événements.",
+    "loading": "Chargement des messages…",
+    "loadFailed": "Impossible de charger vos messages. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer",
+    "empty": "Aucun message pour le moment.",
+    "unknownSubject": "Une annonce",
+    "you": "Vous",
+    "them": "Acheteur",
+    "statusOpen": "Réponse attendue",
+    "statusAnswered": "Répondu",
+    "statusClosed": "Fermée",
+    "replyLabel": "Votre réponse",
+    "send": "Envoyer la réponse",
+    "sending": "Envoi…",
+    "sendFailed": "Votre réponse n'a pas été envoyée. Réessayez.",
+    "close": "Fermer la conversation",
+    "closeConfirm": "Oui, fermer",
+    "closeCancel": "Garder ouverte",
+    "closing": "Fermeture…",
+    "closeFailed": "Impossible de fermer cette conversation. Réessayez.",
+    "closedNote": "Cette conversation est fermée. Aucun nouveau message ne peut être envoyé."
   }
 }

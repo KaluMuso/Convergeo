@@ -2752,7 +2752,8 @@
       "offers": "优惠",
       "coupons": "优惠券",
       "extras": "增值服务",
-      "source": "采购"
+      "source": "采购",
+      "enquiries": "买家消息"
     }
   },
   "intake": {
@@ -3621,5 +3622,29 @@
       "title": "Your shop is not live yet",
       "body": "You can print your sticker once your shop is approved and has a shop link."
     }
+  },
+  "enquiries": {
+    "title": "买家消息",
+    "intro": "买家就您的商品、服务和活动发来的问题。",
+    "loading": "正在加载消息…",
+    "loadFailed": "无法加载您的消息。请检查网络后重试。",
+    "retry": "重试",
+    "empty": "暂无消息。",
+    "unknownSubject": "某个商品",
+    "you": "您",
+    "them": "买家",
+    "statusOpen": "待您回复",
+    "statusAnswered": "已回复",
+    "statusClosed": "已关闭",
+    "replyLabel": "您的回复",
+    "send": "发送回复",
+    "sending": "发送中…",
+    "sendFailed": "回复未发送，请重试。",
+    "close": "关闭对话",
+    "closeConfirm": "确认关闭",
+    "closeCancel": "保持打开",
+    "closing": "正在关闭…",
+    "closeFailed": "无法关闭此对话，请重试。",
+    "closedNote": "此对话已关闭，无法再发送消息。"
   }
 }
