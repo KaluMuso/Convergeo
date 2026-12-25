@@ -134,9 +134,13 @@ def test_a_closed_next_day_is_skipped() -> None:
     assert promise.delivery_date == date(2026, 11, 13)
 
 
-def test_hours_with_no_usable_day_fall_back_to_the_normal_promise() -> None:
+def test_sunday_only_hours_promise_no_day_at_all() -> None:
+    # Nobody delivers on a Sunday, so the shop confirms the day (never an ordinary day).
     wed = lusaka(2026, 11, 11, 9, 0)
-    assert ap.delivery_promise(wed, "home", open_days=["sun"]) == ap.delivery_promise(wed, "home")
+    with pytest.raises(ap.NoDeliveryDay):
+        ap.delivery_promise(wed, "home", open_days=["sun"])
+    assert ap.shop_delivery_promise(wed, "home", open_days=["sun"]) is None
+    assert ap.shop_delivery_promise(wed, "home", open_days=[]) is None
 
 
 def test_common_open_days_is_what_every_shop_shares() -> None:
@@ -144,7 +148,16 @@ def test_common_open_days_is_what_every_shop_shares() -> None:
     assert ap.common_open_days([None, ["mon", "tue"]]) == ["mon", "tue"]  # unknown hours: no limit
     assert ap.common_open_days([]) is None
     assert ap.common_open_days([None]) is None
-    assert ap.common_open_days([["mon"], ["tue"]]) is None  # nothing shared: no limit
+    # Nothing shared is not "unknown": an empty list means no day can be promised.
+    assert ap.common_open_days([["mon"], ["tue"]]) == []
+
+
+def test_shops_that_share_no_open_day_promise_no_day() -> None:
+    # One shop Mon and Tue, one shop Fri, ordered Wed 30 Dec 2026 15:00: no ordinary day.
+    open_days = ap.common_open_days([["mon", "tue"], ["fri"]])
+    assert (
+        ap.shop_delivery_promise(lusaka(2026, 12, 30, 15, 0), "home", open_days=open_days) is None
+    )
 
 
 def _location(hours: dict[str, str]) -> PickupLocationOut:
@@ -196,12 +209,19 @@ def test_a_shop_hours_lookup_failure_never_blocks_the_promise() -> None:
         def table(self, _name: str) -> Broken:
             raise RuntimeError("db down")
 
-    assert _delivering_open_days(SimpleNamespace(client=Broken()), ["v1"]) is None
+    # Not "unknown hours": no day is promised and the shop confirms it.
+    days = _delivering_open_days(SimpleNamespace(client=Broken()), ["v1"])
+    assert days == []
+    assert ap.shop_delivery_promise(lusaka(2026, 11, 11, 9, 0), "home", open_days=days) is None
 
 
-def test_saturday_only_hours_and_a_work_address_fall_back_to_the_normal_promise() -> None:
-    # Nobody delivers to a work address on Saturday, so the hours cannot be honoured.
-    wed = lusaka(2026, 11, 11, 9, 0)
-    plain = ap.delivery_promise(wed, "work")
-    assert ap.delivery_promise(wed, "work", open_days=["sat"]) == plain
-    assert ap.delivery_promise(wed, "work", open_days=["sat", "sun"]) == plain
+def test_saturday_only_hours_and_a_work_address_promise_no_day() -> None:
+    # Nobody delivers to a work address on Saturday: Mon 4 Jan 2027 09:00 must not say today.
+    mon = lusaka(2027, 1, 4, 9, 0)
+    assert ap.shop_delivery_promise(mon, "work", open_days=["sat"]) is None
+    assert ap.shop_delivery_promise(mon, "work", open_days=["sat", "sun"]) is None
+    with pytest.raises(ap.NoDeliveryDay):
+        ap.delivery_promise(mon, "work", open_days=["sat"])
+    # A home address still gets the Saturday.
+    home = ap.shop_delivery_promise(mon, "home", open_days=["sat"])
+    assert home is not None and home.delivery_date == date(2027, 1, 9)

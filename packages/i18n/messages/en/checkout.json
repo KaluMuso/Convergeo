@@ -220,6 +220,7 @@
         "cutoffBefore": "Lusaka delivery. If the shop confirms your order before 14:00, it leaves the shop today. Most orders arrive the next working day.",
         "cutoffAfter": "The shop confirmed after 14:00, so your order leaves the shop tomorrow. Most orders arrive the next working day after that.",
         "cutoffClosed": "Your order leaves the shop on the next working day, not today.",
+        "shopConfirmsDay": "The shop will confirm your delivery day after you order.",
         "cutoffMadeToOrder": "Items made for you go out when they are ready. Each item shows how many days.",
         "promiseToday": "Delivery today, {start}–{end}",
         "promiseTomorrow": "Delivery tomorrow, {start}–{end}",
@@ -355,7 +356,8 @@
       "platformFee": "Ticket service fee",
       "discount": "Coupon {code}",
       "estimatedReady": "Estimated ready by {date}",
-      "estimatedDelivery": "Estimated delivery by {date}"
+      "estimatedDelivery": "Estimated delivery by {date}",
+      "shopConfirmsDay": "The shop will confirm the day."
     },
     "pending": {
       "pageTitle": "Pay on your phone",

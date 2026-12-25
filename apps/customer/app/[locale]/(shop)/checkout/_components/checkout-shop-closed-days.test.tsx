@@ -122,55 +122,90 @@ describe("checkout respects the days a shop is closed", () => {
     expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery tomorrow");
   });
 
-  it("review never shows a made-to-order ready date on a day the shop is closed", () => {
-    const session = buildSession(["mon", "tue", "wed", "thu"], {
-      fulfilment_mode: "made_to_order",
-      lead_time_days: 2,
+  it("a Sunday only shop promises no day: the shop confirms it", () => {
+    renderFulfilment(buildSession(["sun"]));
+    const card = screen.getByTestId("checkout-dispatch-cutoff");
+    expect(card).toHaveTextContent(guide.shopConfirmsDay);
+    expect(card).not.toHaveTextContent(guide.cutoffClosed);
+    expect(card).not.toHaveTextContent(guide.cutoffBefore);
+    expect(screen.queryByTestId("checkout-promise")).toBeNull();
+  });
+
+  it("shops in one cart that share no open day promise no day", () => {
+    const session = buildSession(["mon", "tue"]);
+    const first = session.vendor_groups[0]!;
+    session.vendor_groups.push({
+      ...first,
+      vendor_id: "v2",
+      vendor_name: "Other shop",
+      open_days: ["fri"],
+      items: first.items.map((item) => ({ ...item, id: "line-2", vendor_id: "v2" })),
     });
-    const totals: PaymentOptions = {
-      session_id: "sess-1",
-      subtotal_ngwee: 98_000,
-      delivery_fee_ngwee: 0,
-      total_ngwee: 98_000,
-      cod_cap_ngwee: 50_000,
-      cod_eligible: false,
-    };
-    const reviewLabels = {
-      ...checkoutMessages.checkout.review,
-      qtyTemplate: checkoutMessages.checkout.review.qty,
-      estimatedReady: "Ready {date}",
-      estimatedDelivery: "Arrives {date}",
-      saleUnits: checkoutMessages.cart.saleUnits,
-      madeToOrderLeadTime: checkoutMessages.cart.madeToOrderLeadTime,
-    } as unknown as React.ComponentProps<typeof StepReview>["labels"];
-    render(
-      <NextIntlClientProvider
-        locale="en"
-        messages={{
-          checkout: { cart: checkoutMessages.cart, ...checkoutMessages.checkout },
-        }}
-      >
-        <StepReview
-          locale="en"
-          session={session}
-          totals={totals}
-          payment={{ method: "momo", rail: "mtn", payer_number: "+260971000001" }}
-          labels={reviewLabels}
-          fulfilment={{
-            groups: [
-              {
-                vendor_id: "v1",
-                fulfilment: "pickup",
-              } as never,
-            ],
-            landmark: null,
-          }}
-          pilotMaxOrderNgwee={null}
-          onPlaceOrder={vi.fn()}
-        />
-      </NextIntlClientProvider>,
+    renderFulfilment(session);
+    expect(screen.getByTestId("checkout-dispatch-cutoff")).toHaveTextContent(guide.shopConfirmsDay);
+    expect(screen.queryByTestId("checkout-promise")).toBeNull();
+  });
+
+  it("review shows no ready date for a Sunday only shop", () => {
+    renderReview(buildSession(["sun"], { fulfilment_mode: "made_to_order", lead_time_days: 2 }));
+    expect(screen.getByText("The shop will confirm the day.")).toBeInTheDocument();
+    expect(screen.queryByText(/Ready /)).toBeNull();
+  });
+
+  it("review never shows a made-to-order ready date on a day the shop is closed", () => {
+    renderReview(
+      buildSession(["mon", "tue", "wed", "thu"], {
+        fulfilment_mode: "made_to_order",
+        lead_time_days: 2,
+      }),
     );
     // Wed + 2 days is Friday 13 Nov, but the shop is shut Friday to Sunday: Monday 16 Nov.
     expect(screen.getByText(/Ready Mon/)).toBeInTheDocument();
   });
 });
+
+function renderReview(session: CheckoutSession) {
+  const totals: PaymentOptions = {
+    session_id: "sess-1",
+    subtotal_ngwee: 98_000,
+    delivery_fee_ngwee: 0,
+    total_ngwee: 98_000,
+    cod_cap_ngwee: 50_000,
+    cod_eligible: false,
+  };
+  const reviewLabels = {
+    ...checkoutMessages.checkout.review,
+    qtyTemplate: checkoutMessages.checkout.review.qty,
+    estimatedReady: "Ready {date}",
+    estimatedDelivery: "Arrives {date}",
+    saleUnits: checkoutMessages.cart.saleUnits,
+    madeToOrderLeadTime: checkoutMessages.cart.madeToOrderLeadTime,
+  } as unknown as React.ComponentProps<typeof StepReview>["labels"];
+  return render(
+    <NextIntlClientProvider
+      locale="en"
+      messages={{
+        checkout: { cart: checkoutMessages.cart, ...checkoutMessages.checkout },
+      }}
+    >
+      <StepReview
+        locale="en"
+        session={session}
+        totals={totals}
+        payment={{ method: "momo", rail: "mtn", payer_number: "+260971000001" }}
+        labels={reviewLabels}
+        fulfilment={{
+          groups: [
+            {
+              vendor_id: "v1",
+              fulfilment: "pickup",
+            } as never,
+          ],
+          landmark: null,
+        }}
+        pilotMaxOrderNgwee={null}
+        onPlaceOrder={vi.fn()}
+      />
+    </NextIntlClientProvider>,
+  );
+}

@@ -381,14 +381,18 @@ def _shop_open(day: date, open_days: Collection[str] | None) -> bool:
 def common_open_days(day_lists: Iterable[Collection[str] | None]) -> list[str] | None:
     """Weekdays every shop with published hours is open (Monday to Sunday order).
 
-    A shop with unknown hours sets no limit. None when no shop publishes hours or when
-    the shops share no day, so the promise falls back to the normal working days.
+    A shop with unknown hours sets no limit: None when no shop publishes hours. An empty
+    list when the shops publish hours but share no day, so no delivery day can be promised.
     """
     known = [set(days) for days in day_lists if days]
     if not known:
         return None
     shared = set.intersection(*known)
-    return [day for day in DAY_KEYS if day in shared] or None
+    return [day for day in DAY_KEYS if day in shared]
+
+
+class NoDeliveryDay(ValueError):
+    """The shop hours leave no day a delivery can be promised on (the shop must confirm)."""
 
 
 def _next_working_window(
@@ -427,12 +431,14 @@ def delivery_promise(
     collection only. Work addresses are never scheduled after 16:45, nor on a
     weekend. Rain widens the window by 30 minutes (still capped at 16:45 for work).
     ``open_days`` ("mon".."sun", the shop's published opening days) removes the days
-    the shop is closed; missing or empty hours set no limit.
+    the shop is closed; None sets no limit. Raises ``NoDeliveryDay`` when the hours leave
+    no day to deliver (an empty list, Sunday only, or Saturday only for a work address).
+    Use ``shop_delivery_promise`` to get None instead.
     """
     if now.tzinfo is None:
         raise ValueError("now must be timezone-aware")
-    if open_days and not any(day in open_days for day in DAY_KEYS[:6]):
-        open_days = None  # Sunday only: nobody delivers then, so the hours cannot be honoured
+    if open_days is not None and not any(day in open_days for day in DAY_KEYS[:6]):
+        raise NoDeliveryDay("the shop hours leave no delivery day")
     local = now.astimezone(LUSAKA_TZ)
     today, clock, weekday = local.date(), local.time(), local.weekday()
     shop_open_today = _shop_open(today, open_days)
@@ -440,9 +446,7 @@ def delivery_promise(
     window: tuple[date, time, time]
     next_window = _next_working_window(today, address_type, open_days)
     if next_window is None:
-        # The hours leave no day to deliver (for example Saturday only and a work address):
-        # promise the normal working days instead.
-        return delivery_promise(now, address_type, rain=rain)
+        raise NoDeliveryDay("the shop hours leave no delivery day")
     if is_public_holiday(today) or not shop_open_today:
         window = next_window
     elif weekday < 5 and clock < ROUND1_CUTOFF:
@@ -463,6 +467,20 @@ def delivery_promise(
     gap = (delivery_date - today).days
     day: PromiseDay = "today" if gap == 0 else "tomorrow" if gap == 1 else "later"
     return DeliveryPromise(day, delivery_date, start, end)
+
+
+def shop_delivery_promise(
+    now: datetime,
+    address_type: AddressType = "home",
+    *,
+    rain: bool = False,
+    open_days: Collection[str] | None = None,
+) -> DeliveryPromise | None:
+    """The promise the buyer sees: None when the shop must confirm the day."""
+    try:
+        return delivery_promise(now, address_type, rain=rain, open_days=open_days)
+    except NoDeliveryDay:
+        return None
 
 
 # ---------------------------------------------------------------------------

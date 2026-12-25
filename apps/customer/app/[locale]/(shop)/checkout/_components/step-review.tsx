@@ -43,6 +43,8 @@ export type ReviewStepLabels = {
   estimatedReady?: string;
   /** "Estimated delivery by {date}" (delivery) */
   estimatedDelivery?: string;
+  /** "The shop will confirm the day." when no date can be promised. */
+  shopConfirmsDay?: string;
   subtotal: string;
   deliveryFees: string;
   total: string;
@@ -228,7 +230,9 @@ export function StepReview({
       leadTimeDays: item.lead_time_days as number,
       openDays: session.vendor_groups.find((entry) => entry.vendor_id === vendorId)?.open_days,
     });
-    return template.replace("{date}", formatEstimateDate(date, locale));
+    return date
+      ? template.replace("{date}", formatEstimateDate(date, locale))
+      : (labels.shopConfirmsDay ?? null);
   };
 
   const nextCopy =

@@ -16,9 +16,12 @@ describe("commonOpenDays", () => {
     expect(commonOpenDays([null, ["mon", "tue"], undefined, []])).toEqual(["mon", "tue"]);
   });
 
-  it("returns null when nobody publishes hours or no day is shared", () => {
+  it("returns null when nobody publishes hours", () => {
     expect(commonOpenDays([])).toBeNull();
     expect(commonOpenDays([null, []])).toBeNull();
-    expect(commonOpenDays([["mon"], ["tue"]])).toBeNull();
+  });
+
+  it("returns an empty list, not null, when the shops share no day", () => {
+    expect(commonOpenDays([["mon"], ["tue"]])).toEqual([]);
   });
 });

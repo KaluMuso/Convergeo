@@ -1,14 +1,24 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  deliveryPromise,
+  deliveryPromise as promiseOrNull,
+  daysToFirstDispatch,
   estimateDelivery,
-  estimateReadyDate,
+  estimateReadyDate as readyDateOrNull,
   formatDeliveryEstimate,
   formatEstimateDate,
   lusakaHour,
 } from "./delivery-estimate";
+import { commonOpenDays, shopConfirmsDay } from "./shop-open-days";
 import { isPublicHoliday } from "./zambia-holidays";
+
+function must<T>(value: T | null): T {
+  if (value === null) throw new Error("expected a value, got null (the shop confirms the day)");
+  return value;
+}
+const deliveryPromise = (...args: Parameters<typeof promiseOrNull>) => must(promiseOrNull(...args));
+const estimateReadyDate = (...args: Parameters<typeof readyDateOrNull>) =>
+  must(readyDateOrNull(...args));
 
 const labels = {
   deliveryToday: "Delivery in Lusaka today",
@@ -213,10 +223,11 @@ describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
     expect(estimateDelivery(stocked, wed)).toEqual({ kind: "delivery", when: "today" });
   });
 
-  it("unknown hours (empty or missing) count as open Monday to Saturday", () => {
+  it("unknown hours (missing) count as open Monday to Saturday; an empty list promises nothing", () => {
     const wed = at("2026-12-23");
-    expect(estimateDelivery({ ...stocked, openDays: [] }, wed)?.when).toBe("today");
+    expect(estimateDelivery({ ...stocked, openDays: undefined }, wed)?.when).toBe("today");
     expect(estimateDelivery({ ...stocked, openDays: null }, wed)?.when).toBe("today");
+    expect(estimateDelivery({ ...stocked, openDays: [] }, wed)).toBeNull();
   });
 
   it("the made-to-order ready date also starts on a working day", () => {
@@ -300,9 +311,11 @@ describe("shop closed days in the checkout promise and made-to-order dates", () 
     expect(promise.date).toBe("2026-11-13");
   });
 
-  it("falls back to the normal promise when the hours leave no day to deliver", () => {
-    const plain = deliveryPromise(lusaka("2026-11-11T07:00:00"), "home");
-    expect(deliveryPromise(lusaka("2026-11-11T07:00:00"), "home", false, ["sun"])).toEqual(plain);
+  it("promises no day when the hours leave none (Sunday only): the shop confirms", () => {
+    const wed = lusaka("2026-11-11T07:00:00");
+    expect(promiseOrNull(wed, "home", false, ["sun"])).toBeNull();
+    expect(promiseOrNull(wed, "home", false, [])).toBeNull();
+    expect(promiseOrNull(wed, "home")).not.toBeNull();
   });
 
   it("a made-to-order pickup is never ready on a day the shop is closed", () => {
@@ -325,12 +338,39 @@ describe("shop closed days in the checkout promise and made-to-order dates", () 
     expect(ready.toISOString().slice(0, 10)).toBe("2026-11-09");
   });
 
-  it("hours that allow no delivery day never freeze the promise", () => {
-    // Saturday only with a work address: nobody delivers to work on a Saturday.
-    const now = lusaka("2026-11-11T07:00:00");
-    const plain = deliveryPromise(now, "work");
-    expect(deliveryPromise(now, "work", false, ["sat"])).toEqual(plain);
-    expect(deliveryPromise(now, "work", false, ["sat", "sun"])).toEqual(plain);
+  it("hours that allow no delivery day never freeze the promise and promise no day", () => {
+    // Saturday only with a work address: nobody delivers to work on a Saturday. Mon 4 Jan 2027
+    // 09:00 must not say "today" either.
+    for (const now of [lusaka("2026-11-11T07:00:00"), lusaka("2027-01-04T07:00:00")]) {
+      expect(promiseOrNull(now, "work", false, ["sat"])).toBeNull();
+      expect(promiseOrNull(now, "work", false, ["sat", "sun"])).toBeNull();
+    }
+    // A home address still gets the Saturday.
+    expect(promiseOrNull(lusaka("2027-01-04T07:00:00"), "home", false, ["sat"])?.date).toBe(
+      "2027-01-09",
+    );
+  });
+
+  it("shops that share no open day promise no day and no ready date", () => {
+    // One shop Mon and Tue, one shop Fri, ordered Wed 30 Dec 2026 15:00.
+    const days = commonOpenDays([["mon", "tue"], ["fri"]]);
+    expect(days).toEqual([]);
+    const now = lusaka("2026-12-30T15:00:00");
+    expect(promiseOrNull(now, "home", false, days)).toBeNull();
+    expect(readyDateOrNull({ kind: "delivery", leadTimeDays: 2, openDays: days }, now)).toBeNull();
+    expect(daysToFirstDispatch(now, days)).toBeNull();
+  });
+
+  it("a Sunday only shop gets no ready date at checkout review", () => {
+    // Tue 1 Dec 2026: pickup used to read 4 Dec and delivery 5 Dec.
+    const now = lusaka("2026-12-01T07:00:00");
+    for (const kind of ["pickup", "delivery"] as const) {
+      expect(readyDateOrNull({ kind, leadTimeDays: 2, openDays: ["sun"] }, now)).toBeNull();
+    }
+    expect(shopConfirmsDay(["sun"])).toBe(true);
+    expect(shopConfirmsDay([])).toBe(true);
+    expect(shopConfirmsDay(null)).toBe(false);
+    expect(shopConfirmsDay(["mon"])).toBe(false);
   });
 
   it("a made-to-order date is never a Sunday, a holiday or a closed day, even for one-day shops", () => {
@@ -340,7 +380,12 @@ describe("shop closed days in the checkout promise and made-to-order dates", () 
       const usable = openDays.some((day) => day !== "sun");
       for (const start of starts) {
         for (const kind of ["pickup", "delivery"] as const) {
-          const ready = estimateReadyDate({ kind, leadTimeDays: 1, openDays }, new Date(start));
+          const ready = readyDateOrNull({ kind, leadTimeDays: 1, openDays }, new Date(start));
+          if (!usable) {
+            expect(ready, `${openDays} ${start}`).toBeNull();
+            continue;
+          }
+          if (ready === null) throw new Error(`no date for ${openDays} ${start}`);
           const iso = ready.toISOString().slice(0, 10);
           expect(ready.getUTCDay(), `${openDays} ${start}`).not.toBe(0);
           expect(isPublicHoliday(iso), `${openDays} ${start}`).toBe(false);

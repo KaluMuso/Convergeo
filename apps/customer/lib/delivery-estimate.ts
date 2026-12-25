@@ -11,6 +11,7 @@
  *  - nothing is dispatched on a Sunday, a Zambian public holiday or a day the shop is
  *    closed (`openDays`), so the first dispatch day skips those (24 Dec 2026).
  */
+import { shopConfirmsDay } from "./shop-open-days";
 import { isPublicHoliday } from "./zambia-holidays";
 
 export type DeliveryEstimateInput = {
@@ -61,15 +62,9 @@ export function lusakaHour(now: Date): number {
 
 const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
+/** Null or undefined hours are unknown and set no limit; a list limits the open days. */
 function isOpenDay(weekday: number, openDays?: readonly string[] | null): boolean {
-  return !openDays || openDays.length === 0 || openDays.includes(DAY_KEYS[weekday] ?? "");
-}
-
-/** Hours that leave no day to deliver on (empty, unknown or Sunday only) cannot be honoured. */
-function usableOpenDays(openDays?: readonly string[] | null): readonly string[] | null {
-  return openDays?.some((day) => day !== "sun" && DAY_KEYS.includes(day as never))
-    ? openDays
-    : null;
+  return !openDays || openDays.includes(DAY_KEYS[weekday] ?? "");
 }
 
 /** Can the shop dispatch on this Lusaka calendar day? Never on a Sunday or a public holiday. */
@@ -84,32 +79,35 @@ export function isDispatchDay(
 
 /** Days from today to the first dispatch day: today before the cut-off, else the next one. */
 export function daysToFirstDispatch(now: Date, openDays?: readonly string[] | null): number | null {
+  if (shopConfirmsDay(openDays)) return null; // no day to promise: the shop confirms it
   const { date: today, weekday, minutes } = lusakaParts(now);
   if (minutes < LUSAKA_CUTOFF_HOUR * 60 && isDispatchDay(today, weekday, openDays)) return 0;
-  for (let offset = 1; offset <= 14; offset += 1) {
+  for (let offset = 1; offset <= 60; offset += 1) {
     const day = addDays(today, offset);
     if (isDispatchDay(day, (weekday + offset) % 7, openDays)) return offset;
   }
   return null; // the shop publishes no day it can dispatch: promise nothing
 }
 
-/** Push `offset` days out to the next day the shop works: no Sunday, holiday or closed day. */
+/**
+ * Push `offset` days out to the next day the shop works: no Sunday, holiday or closed day.
+ * Null when the hours leave no such day (the shop confirms it).
+ */
 export function workingDayOffset(
   now: Date,
   offset: number,
   openDays?: readonly string[] | null,
-): number {
+): number | null {
+  if (shopConfirmsDay(openDays)) return null;
   const { date: today, weekday } = lusakaParts(now);
-  const days = usableOpenDays(openDays);
   let result = offset;
   // A shop open one day a week can lose it to a holiday for weeks in a row.
   for (let guard = 0; guard < 60; guard += 1) {
     const day = addDays(today, result);
-    if (isDispatchDay(day, (weekday + result) % 7, days)) return result;
+    if (isDispatchDay(day, (weekday + result) % 7, openDays)) return result;
     result += 1;
   }
-  // The hours leave no working day: fall back to the normal working days.
-  return days ? workingDayOffset(now, offset, null) : result;
+  return null;
 }
 
 export function estimateDelivery(
@@ -126,17 +124,20 @@ export function estimateDelivery(
   const dispatchOffset = firstDispatch + lead;
   const kind = input.deliveryAvailable ? "delivery" : "pickup";
   const first = workingDayOffset(now, dispatchOffset, input.openDays);
+  if (first === null) return null;
+  const last = workingDayOffset(now, first + 1, input.openDays);
+  if (last === null) return null;
   if (madeToOrder) {
     return {
       kind,
       when: "days",
       min: first,
-      max: workingDayOffset(now, first + 1, input.openDays),
+      max: last,
     };
   }
   if (first === 0) return { kind, when: "today" };
   if (first === 1) return { kind, when: "tomorrow" };
-  return { kind, when: "days", min: first, max: workingDayOffset(now, first + 1, input.openDays) };
+  return { kind, when: "days", min: first, max: last };
 }
 
 export function formatDeliveryEstimate(
@@ -170,15 +171,16 @@ export type ReadyDateInput = {
  * next day, then `leadTimeDays`, then one more day for delivery. Africa/Lusaka has
  * no DST, so adding whole days to the instant keeps the Lusaka calendar correct.
  */
-export function estimateReadyDate(input: ReadyDateInput, now: Date = new Date()): Date {
+export function estimateReadyDate(input: ReadyDateInput, now: Date = new Date()): Date | null {
   const lead = Math.max(1, Math.round(input.leadTimeDays));
-  const firstDispatch = daysToFirstDispatch(now, input.openDays) ?? 1;
+  const firstDispatch = daysToFirstDispatch(now, input.openDays);
+  if (firstDispatch === null) return null; // no day to promise: the shop confirms it
   const offsetDays = workingDayOffset(
     now,
     firstDispatch + lead + (input.kind === "delivery" ? 1 : 0),
     input.openDays,
   );
-  return new Date(now.getTime() + offsetDays * MS_PER_DAY);
+  return offsetDays === null ? null : new Date(now.getTime() + offsetDays * MS_PER_DAY);
 }
 
 /** Intl has no bem/nya data; fall back to the Zambian English formats. */
@@ -248,16 +250,17 @@ const WORK_LATEST = 16 * 60 + 45;
  * 15:00–16:45 (work) / 17:00–19:30 (home); later -> next working day.
  * Saturday: homes only, order by 10:00 -> 11:00–14:00. Sunday and public holidays: none.
  * `openDays` (the shop's published opening weekdays) also removes the days the shop is closed.
+ * Null when the hours leave no day to deliver on: the shop confirms the day.
  */
 export function deliveryPromise(
   now: Date,
   addressType: AddressType = "home",
   rain = false,
   openDays?: readonly string[] | null,
-): DeliveryPromise {
+): DeliveryPromise | null {
+  if (shopConfirmsDay(openDays)) return null; // no day to promise: the shop confirms it
   const { date: today, weekday, minutes } = lusakaParts(now);
-  const shopDays = usableOpenDays(openDays);
-  const closed = (iso: string, dow: number) => isPublicHoliday(iso) || !isOpenDay(dow, shopDays);
+  const closed = (iso: string, dow: number) => isPublicHoliday(iso) || !isOpenDay(dow, openDays);
   let date = today;
   let window: [number, number];
   const off = closed(today, weekday);
@@ -278,8 +281,8 @@ export function deliveryPromise(
       offset += 1;
       day = (day + 1) % 7;
       // The hours leave no day to deliver on (for example Saturday only and a work address):
-      // fall back to the normal working days, as the API does after 21 days.
-      if (offset > 21 && shopDays) return deliveryPromise(now, addressType, rain, null);
+      // promise nothing, as the API does after 21 days.
+      if (offset > 21) return null;
     }
     date = addDays(today, offset);
     window = day === 6 ? SATURDAY : ROUND1;

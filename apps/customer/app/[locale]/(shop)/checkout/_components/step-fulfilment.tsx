@@ -179,6 +179,8 @@ export type FulfilmentGuideLabels = {
   cutoffBefore: string;
   cutoffAfter: string;
   cutoffClosed: string;
+  /** No delivery day can be promised (shop hours): the shop confirms it. */
+  shopConfirmsDay: string;
   cutoffMadeToOrder: string;
   /** `{start}` `{end}` (and `{date}` for later) — "Order before 2 pm, get it today". */
   promiseTodayTemplate?: string;
@@ -263,6 +265,7 @@ export type CheckoutShellLabels = {
     leadTimeWhen?: LeadTimePhrases;
     estimatedReady?: string;
     estimatedDelivery?: string;
+    shopConfirmsDay?: string;
     subtotal: string;
     deliveryFees: string;
     total: string;
@@ -469,6 +472,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       leadTimeWhen: messages.review.leadTimeWhen,
       estimatedReady: messages.review.estimatedReady,
       estimatedDelivery: messages.review.estimatedDelivery,
+      shopConfirmsDay: messages.review.shopConfirmsDay,
       subtotal: messages.review.subtotal,
       deliveryFees: messages.review.deliveryFees,
       total: messages.review.total,

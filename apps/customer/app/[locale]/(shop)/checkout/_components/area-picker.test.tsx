@@ -113,6 +113,7 @@ describe("promiseCopy", () => {
     cutoffBefore: "",
     cutoffAfter: "",
     cutoffClosed: "",
+    shopConfirmsDay: "The shop will confirm your delivery day after you order.",
     cutoffMadeToOrder: "",
     promiseTodayTemplate: "Delivery today, {start}–{end}",
     promiseTomorrowTemplate: "Delivery tomorrow, {start}–{end}",

@@ -670,3 +670,27 @@ def test_shop_closed_days_move_the_shown_promise_but_never_the_fee() -> None:
     assert quote is not None and closed_quote is not None
     assert closed_quote.total_fee_ngwee == quote.total_fee_ngwee == 7_500
     assert closed_quote.time_band == quote.time_band
+
+
+def test_hours_that_leave_no_day_hide_the_promise_but_never_move_the_fee() -> None:
+    store = _store()
+    areas = ap.load_areas(store)
+    kwargs = {
+        "areas": areas,
+        "customer_area": areas["kabulonga"],
+        "delivered_vendor_ids": ["v1", "v2"],
+        "zone_fees": ZONE_FEES,
+        "address_type": "home",
+        "now": lusaka(*WED, 10, 0),
+    }
+    quote, _, promise = area_quote_for_checkout(_Service(store), **kwargs)  # type: ignore[arg-type]
+    for open_days in ([], ["sun"]):
+        shut_quote, _, shut_promise = area_quote_for_checkout(
+            _Service(store),  # type: ignore[arg-type]
+            open_days=open_days,
+            **kwargs,  # type: ignore[arg-type]
+        )
+        assert promise is not None and shut_promise is None
+        assert quote is not None and shut_quote is not None
+        assert shut_quote.total_fee_ngwee == quote.total_fee_ngwee == 7_500
+        assert shut_quote.time_band == quote.time_band

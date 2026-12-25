@@ -48,12 +48,12 @@ from app.services.logistics.area_pricing import (
     DeliveryPromise,
     PricingSwitches,
     common_open_days,
-    delivery_promise,
     load_areas,
     load_switches,
     log_quote,
     quote_checkout_delivery,
     resolve_customer_area,
+    shop_delivery_promise,
 )
 from app.services.logistics.delivery_pricing import (
     GroupDeliveryPrice,
@@ -332,6 +332,8 @@ class FulfilmentStepResponse(BaseModel):
     resolved_zone_key: str | None = None
     pickup_only: bool = False
     delivery_promise: DeliveryPromiseOut | None = None
+    # True when the shop hours leave no day to promise: the shop confirms the day.
+    delivery_promise_needs_shop: bool = False
     #: Display name of the delivery area (picked or recognised), if any.
     delivery_area_name: str | None = None
     #: True when the charged fee is the area-pair fee (``area_pricing_live``).
@@ -705,8 +707,10 @@ def area_quote_for_checkout(
     address_type: Literal["home", "work"],
     now: datetime,
     open_days: list[str] | None = None,
-) -> tuple[AreaQuote | None, bool, DeliveryPromise]:
+) -> tuple[AreaQuote | None, bool, DeliveryPromise | None]:
     """(quote or None, live?, promise). A failure here never blocks a checkout.
+
+    The promise is None when the shop hours leave no day to promise (the shop confirms).
 
     ``open_days`` (the days every delivering shop is open) only moves the promised day
     shown to the buyer. The fee is quoted from the shop-blind promise, so shop hours never
@@ -717,7 +721,7 @@ def area_quote_for_checkout(
     except Exception:  # noqa: BLE001 - defaults: shadow on, live off, no rain
         logger.warning("checkout.area_switches_failed", extra={"event": "area_switches_failed"})
         switches = PricingSwitches()
-    promise = delivery_promise(now, address_type, rain=switches.rain, open_days=open_days)
+    promise = shop_delivery_promise(now, address_type, rain=switches.rain, open_days=open_days)
     if not (switches.shadow or switches.live) or not delivered_vendor_ids:
         return None, False, promise
     try:
@@ -860,12 +864,16 @@ def _open_days_of(location: PickupLocationOut | None) -> list[str] | None:
 
 
 def _delivering_open_days(service: ServiceRoleClient, vendor_ids: list[str]) -> list[str] | None:
-    """Days every delivering shop is open. A lookup failure never blocks a checkout."""
+    """Days every delivering shop is open. A lookup failure never blocks a checkout.
+
+    When the hours cannot be read the answer is an empty list, not "unknown": no day is
+    promised and the shop confirms it.
+    """
     try:
         locations = _fetch_vendor_locations(service, vendor_ids)
-    except Exception:  # noqa: BLE001 - the promise just ignores shop hours
+    except Exception:  # noqa: BLE001 - no day is promised; the shop confirms it
         logger.warning("checkout.shop_hours_failed", extra={"event": "shop_hours_failed"})
-        return None
+        return []
     return common_open_days(_open_days_of(locations.get(vendor_id)) for vendor_id in vendor_ids)
 
 
@@ -1863,6 +1871,7 @@ async def validate_fulfilment_step(
     quoted_at = datetime.now(UTC)
     area_fees: dict[str, int] = {}
     promise_out: DeliveryPromiseOut | None = None
+    promise_needs_shop = False
     customer_area: Area | None = None
     if resolved_zone is not None and body.address is not None:
         delivered = sorted(v for v, zone in delivery_zones.items() if zone is not None)
@@ -1883,7 +1892,8 @@ async def validate_fulfilment_step(
             now=quoted_at,
             open_days=_delivering_open_days(service, delivered),
         )
-        promise_out = DeliveryPromiseOut.of(promise)
+        promise_out = DeliveryPromiseOut.of(promise) if promise is not None else None
+        promise_needs_shop = promise is None
         if quote is not None:
             if live:
                 area_fees = dict(quote.fees_by_vendor)
@@ -1991,6 +2001,7 @@ async def validate_fulfilment_step(
         ticket_subtotal_ngwee=ticket_subtotal,
         platform_fee_ngwee=platform_fee,
         delivery_promise=promise_out,
+        delivery_promise_needs_shop=promise_needs_shop,
         delivery_area_name=customer_area.name if customer_area is not None else None,
         area_priced=bool(area_fees),
     )
