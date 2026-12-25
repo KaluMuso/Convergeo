@@ -599,7 +599,7 @@ export function ScannerView({ eventId }: ScannerViewProps) {
           <Select
             data-testid="event-scan-instance-select"
             value={instanceId ?? ""}
-            disabled={verifying || manualBusy}
+            disabled={verifying || manualBusy || overrideBusy}
             onChange={(event) => setInstanceId(event.target.value)}
           >
             {instances.map((instance) => (

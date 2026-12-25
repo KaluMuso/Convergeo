@@ -76,8 +76,9 @@ class FakeQuery:
         rows = self._apply_filters(self._parent.rows)
         if self._maybe_single:
             return MagicMock(data=rows[0] if rows else None, count=len(rows))
-        if self._order:
-            rows = sorted(rows, key=lambda row: row[self._order])
+        order = self._order
+        if order:
+            rows = sorted(rows, key=lambda row: row[order])
         # PostgREST never returns more than 1,000 rows, whatever was asked for.
         return MagicMock(data=rows[: min(self._limit, 1000)], count=len(rows))
 

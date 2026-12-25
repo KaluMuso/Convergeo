@@ -4,8 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 
-import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
 import { getVendorEventScannerUrl } from "../../../../(marketing)/sell/_components/vendor-app";
+import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
 
 export function EventTeamAcceptForm() {
   const t = useTranslations("events.teamAccept");

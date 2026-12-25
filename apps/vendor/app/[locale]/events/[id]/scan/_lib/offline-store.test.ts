@@ -1,3 +1,4 @@
+import { ApiError } from "@vergeo/config";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -460,11 +461,22 @@ describe("OfflineScanStore across dates, repeats and weak signal", () => {
     expect((await other.reconcile(answerAt(earlier))).conflict).toBe(1);
   });
 
-  it("counts its own check-ins when the answer to a send was lost", async () => {
+  it.each([
+    [
+      "dropped",
+      new ApiError("network_error", "x", { status: 0 }),
+      { synced: 1, conflict: 0, rejected: 0 },
+    ],
+    [
+      "refused for lack of a sign-in",
+      new ApiError("unauthorized", "x", { status: 401 }),
+      { synced: 0, conflict: 1, rejected: 0 },
+    ],
+  ])("knows its own check-in after a send was %s", async (_name, failure, expected) => {
     const store = await openStore();
     await store.syncFromServer(fixtureSync());
     await store.enqueueScan(CODE, nowMs);
-    await store.reconcile(() => Promise.reject(new Error("dropped")));
+    await store.reconcile(() => Promise.reject(failure));
     expect(store.pendingCount).toBe(1);
 
     const checkedInAt = new Date().toISOString();
@@ -476,7 +488,7 @@ describe("OfflineScanStore across dates, repeats and weak signal", () => {
         checked_in_at: checkedInAt,
       })),
     );
-    expect(summary).toEqual({ synced: 1, conflict: 0, rejected: 0 });
+    expect(summary).toEqual(expected);
   });
 
   it("forgets settled scans after two days but never an unsent one", async () => {

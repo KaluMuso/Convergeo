@@ -15,6 +15,8 @@
  * shipped down via `/events/{id}/instances/{id}/scan-sync`.
  */
 
+import { ApiError } from "@vergeo/config";
+
 // ---------------------------------------------------------------------------
 // Wire types (mirror services/api/app/routers/ticket_scan_sync.py + ticket_verify.py)
 // ---------------------------------------------------------------------------
@@ -633,7 +635,10 @@ export class OfflineScanStore {
                 scanned_at: item.scannedAt,
               })),
             );
-          } catch {
+          } catch (error) {
+            if (error instanceof ApiError && (error.status === 401 || error.status === 429)) {
+              break; // Refused before any ticket was looked at.
+            }
             // The server may have checked these in before the answer was lost.
             const lost = new Set(chunk.map((item) => item.id));
             this.queue = this.queue.map((item) =>
