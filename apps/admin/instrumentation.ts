@@ -8,7 +8,7 @@ export async function register(): Promise<void> {
   if (!dsn) return;
 
   const Sentry = await import("@sentry/nextjs");
-  const { resolveEnvironment, resolveReleaseSha, scrubOrDrop } =
+  const { resolveEnvironment, resolveReleaseSha, scrubOrDrop, bareEvent, bareBreadcrumb } =
     await import("@vergeo/observability");
   const release = resolveReleaseSha();
 
@@ -26,13 +26,13 @@ export async function register(): Promise<void> {
         ...(release ? { release_sha: release } : {}),
       },
     },
-    beforeSend: (event) => scrubOrDrop(event),
-    beforeSendTransaction: (event) => scrubOrDrop(event),
+    beforeSend: (event) => scrubOrDrop(bareEvent(event)),
+    beforeSendTransaction: (event) => scrubOrDrop(bareEvent(event)),
     beforeBreadcrumb: (crumb) => {
       if (crumb.category === "console" || crumb.category === "xhr" || crumb.category === "fetch") {
         return null;
       }
-      return scrubOrDrop(crumb);
+      return scrubOrDrop(bareBreadcrumb(crumb));
     },
   });
 }
