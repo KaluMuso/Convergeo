@@ -32,6 +32,24 @@ FUZZY_TOKEN_RATIO = 0.8
 # Fuzzy comparison is only meaningful for tokens long enough to carry a typo.
 MIN_FUZZY_TOKEN_LENGTH = 4
 
+# Words that describe the shopper's intent, not the item. Place names are here because
+# product titles do not carry them ("cement in lusaka"). Never evidence of a match.
+FILLER_WORDS = frozenset(
+    {
+        "a", "an", "the", "of", "for", "in", "at", "on", "to", "from", "with", "and", "or",
+        "i", "me", "my", "we", "you", "is", "are", "can", "do", "does", "where", "what",
+        "which", "how", "buy", "get", "find", "need", "want", "looking", "sell", "selling",
+        "near", "nearby", "around", "best", "good", "cheap", "cheapest", "affordable",
+        "price", "prices", "sale", "new", "please", "pls", "any", "some",
+        "lusaka", "kitwe", "ndola", "livingstone", "kabwe", "chipata", "zambia",
+    }
+)  # fmt: skip
+# Ranking by word coverage looks at the first few words and hits only (bounded CPU).
+COVERAGE_MAX_TOKENS = 6
+COVERAGE_MAX_HITS = 100
+# Tokens shorter than this must match a whole word ("in" must not match "painting").
+MIN_SUBSTRING_TOKEN_LENGTH = 4
+
 _WORD_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
 # Longest-first so "plumbers" -> "plumb" rather than "plumber".
 _SUFFIXES = ("ing", "ers", "er", "es", "s")
@@ -110,6 +128,12 @@ def hit_matches_lexically(hit: SearchHit, tokens: list[str]) -> bool:
     return any(_token_in_hit(token, haystack, compact, words) for token in tokens)
 
 
+def _coverage_match(token: str, haystack: str, compact: str, words: set[str]) -> bool:
+    if len(token) < MIN_SUBSTRING_TOKEN_LENGTH:
+        return token in words or stem(token) in words
+    return _token_in_hit(token, haystack, compact, words)
+
+
 def rank_by_token_coverage(
     hits: list[SearchHit], *, query: str, expanded_query: str = ""
 ) -> list[SearchHit]:
@@ -118,22 +142,28 @@ def rank_by_token_coverage(
     The trigram lane compares the whole query to a title, so a short title such as
     "Samsung Phone Charger" can outrank "Samsung Galaxy A15" for "samsung phone". Counting
     the query words each hit really contains (title, brand/body, category, aliases; typo
-    tolerant) fixes the order of multi-word searches. One-word queries are left alone.
+    tolerant) fixes the order of multi-word searches. Filler words ("for", "in", "lusaka")
+    never count, and fewer than two real words leaves the order alone.
     """
-    tokens = significant_tokens(query)
+    tokens = [t for t in significant_tokens(query) if t not in FILLER_WORDS][:COVERAGE_MAX_TOKENS]
     if len(tokens) < 2 or len(hits) < 2:
         return hits
-    extra = [t for t in significant_tokens(expanded_query) if t not in tokens]
+    extra = [
+        t for t in significant_tokens(expanded_query) if t not in tokens and t not in FILLER_WORDS
+    ]
+    window, rest = hits[:COVERAGE_MAX_HITS], hits[COVERAGE_MAX_HITS:]
     scored: list[tuple[int, int, SearchHit]] = []
-    for position, hit in enumerate(hits):
+    for position, hit in enumerate(window):
         haystack, compact, words = _hit_index(hit)
-        matched = sum(1 for token in tokens if _token_in_hit(token, haystack, compact, words))
+        matched = sum(1 for t in tokens if _coverage_match(t, haystack, compact, words))
         # A synonym/alias expansion counts once, so "foni" == "phone" is not a bonus word.
-        if matched < len(tokens) and any(_token_in_hit(t, haystack, compact, words) for t in extra):
+        if matched < len(tokens) and any(
+            _coverage_match(t, haystack, compact, words) for t in extra
+        ):
             matched += 1
         scored.append((-matched, position, hit))
     scored.sort(key=lambda item: (item[0], item[1]))
-    return [hit for _m, _p, hit in scored]
+    return [hit for _m, _p, hit in scored] + rest
 
 
 def has_active_offer(hit: SearchHit) -> bool:

@@ -495,6 +495,7 @@ async def run_search(
         degraded = True
         embedding = None
     guard_expansion = expanded_query
+    used_fallback = False
     if not hits and trimmed:
         # Strict AND-matching found nothing (natural phrases carry words no listing has):
         # retry with filler removed / modifiers dropped, keyword lanes only.
@@ -503,9 +504,9 @@ async def run_search(
             lambda variant: call_search_rrf(
                 client, query=variant, embedding=None, filters=base_filters
             ),
-            key=lambda hit: hit.id,
         )
         if hits:
+            used_fallback = True
             # The guard must also accept words the fallback searched for ("earbuds").
             guard_expansion = " ".join([expanded_query, *relaxed_queries(trimmed)])
 
@@ -528,7 +529,8 @@ async def run_search(
     # A4 ream showed twice). Totals and facets count the pair once.
     listing_products = listing_product_ids(client, hits)
     folded = fold_listed_products(hits, listing_products)
-    guard_dropped_hits = len(folded) != candidates_before_guard
+    # After a fallback the facet RPC would re-score the strict query that matched nothing.
+    guard_dropped_hits = used_fallback or len(folded) != candidates_before_guard
 
     kind_totals: SearchKindTotals | None = None
     if include_kind_totals and trimmed:

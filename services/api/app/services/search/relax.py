@@ -16,28 +16,21 @@ never replaced: this runs only on an empty result.
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable
 
-from app.services.search.relevance import tokenize
+from app.services.search.relevance import FILLER_WORDS, tokenize
 
 # Words that describe the shopper's intent, not the item. Place names are here because
 # product titles do not carry them ("cement in lusaka").
-FILLER_WORDS = frozenset(
-    {
-        "a", "an", "the", "of", "for", "in", "at", "on", "to", "from", "with", "and", "or",
-        "i", "me", "my", "we", "you", "is", "are", "can", "do", "does", "where", "what",
-        "which", "how", "buy", "get", "find", "need", "want", "looking", "sell", "selling",
-        "near", "nearby", "around", "best", "good", "cheap", "cheapest", "affordable",
-        "price", "prices", "sale", "new", "please", "pls", "any", "some",
-        "lusaka", "kitwe", "ndola", "livingstone", "kabwe", "chipata", "zambia",
-    }
-)  # fmt: skip
 _PRICE_PHRASE_RE = re.compile(
     r"\b(?:under|below|over|above|around|less than|more than|max|min|budget|upto|up to)\s*"
     r"(?:k|zmw|kw)?\s*\d[\d,]*\b|\b(?:k|zmw|kw)\s*\d[\d,]*\b",
     re.IGNORECASE,
 )
+logger = logging.getLogger(__name__)
+
 MAX_VARIANTS = 4
 
 # Everyday English spellings and slang that product titles rarely use, mapped to the word
@@ -104,19 +97,18 @@ def relaxed_queries(query: str) -> list[str]:
     return variants[:MAX_VARIANTS]
 
 
-def retry_relaxed[T](
-    query: str,
-    search: Callable[[str], list[T]],
-    *,
-    key: Callable[[T], object] = id,
-) -> list[T]:
-    """Union of ``search(variant)`` over the fallback queries, de-duplicated, variant order."""
-    merged: list[T] = []
-    seen: set[object] = set()
+def retry_relaxed[T](query: str, search: Callable[[str], list[T]]) -> list[T]:
+    """Results of the first fallback query that finds anything; ``[]`` when none does.
+
+    A failing fallback call is logged and skipped: the strict search already succeeded with
+    no results, so an error here must never turn that empty answer into a failure.
+    """
     for variant in relaxed_queries(query):
-        for item in search(variant):
-            marker = key(item)
-            if marker not in seen:
-                seen.add(marker)
-                merged.append(item)
-    return merged
+        try:
+            found = search(variant)
+        except Exception:
+            logger.warning("relaxed search variant failed", exc_info=True)
+            continue
+        if found:
+            return found
+    return []

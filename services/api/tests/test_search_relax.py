@@ -34,13 +34,39 @@ def test_relaxed_queries_empty_when_nothing_would_change() -> None:
     assert relaxed_queries("the of in") == []
 
 
-def test_retry_relaxed_merges_variants_without_duplicates() -> None:
-    answers = {"laptop": ["a", "b"], "gaming": ["b", "c"]}
-    assert retry_relaxed("gaming laptop", lambda v: answers.get(v, []), key=lambda x: x) == [
-        "a",
-        "b",
-        "c",
-    ]
+def test_retry_relaxed_returns_first_variant_with_results() -> None:
+    asked: list[str] = []
+
+    def search(variant: str) -> list[str]:
+        asked.append(variant)
+        return {"laptop": ["a", "b"], "gaming": ["c"]}.get(variant, [])
+
+    assert retry_relaxed("gaming laptop", search) == ["a", "b"]
+    assert asked == ["laptop"]
+
+
+def test_retry_relaxed_skips_a_failing_variant() -> None:
+    def search(variant: str) -> list[str]:
+        if variant == "laptop":
+            raise RuntimeError("rpc timeout")
+        return ["c"]
+
+    assert retry_relaxed("gaming laptop", search) == ["c"]
+    assert retry_relaxed("gaming laptop", lambda _v: 1 / 0) == []
+
+
+def test_filler_words_do_not_reorder_results() -> None:
+    fridge = _hit("Hisense Fridge 200L")
+    painting = _hit("Painting services in Lusaka", kind="service")
+    ranked = rank_by_token_coverage([fridge, painting], query="fridge for sale in lusaka")
+    assert ranked == [fridge, painting]
+
+
+def test_short_words_match_whole_words_only() -> None:
+    tin = _hit("Tomato Paste Tin")
+    blanket = _hit("Baby Fleece Blanket", body="warm for night")
+    ranked = rank_by_token_coverage([tin, blanket], query="baby blanket in tin")
+    assert ranked[0] is blanket
 
 
 def test_coverage_rerank_puts_hits_with_more_query_words_first() -> None:
@@ -143,3 +169,44 @@ def test_fallback_is_not_used_when_strict_search_has_results() -> None:
 
     asyncio.run(run_search(_Client(handler), query="samsung a15", embedding_fetcher=_no_embedding))
     assert asked == ["samsung a15"]
+
+
+def test_facets_come_from_the_visible_results_after_a_fallback() -> None:
+    facet_calls: list[str] = []
+
+    def handler(name: str, params: dict[str, Any]) -> list[Any]:
+        if name == "expand_search_terms":
+            return [str(params.get("p_query", ""))]
+        if name == "search_query_facets":
+            facet_calls.append(str(params.get("query")))
+            return []
+        if name != "search_rrf":
+            return []
+        return [_row("Cement 50kg Lafarge")] if params["query"] == "cement" else []
+
+    result = asyncio.run(
+        run_search(
+            _Client(handler), query="buy cement", kind="products", embedding_fetcher=_no_embedding
+        )
+    )
+    assert result.total == 1
+    assert facet_calls == []
+    assert result.facets is not None
+
+
+def test_error_in_every_fallback_still_returns_an_empty_answer() -> None:
+    def handler(name: str, params: dict[str, Any]) -> list[Any]:
+        if name == "expand_search_terms":
+            return [str(params.get("p_query", ""))]
+        if name == "search_rrf" and params["query"] != "where can i buy cement in lusaka":
+            raise RuntimeError("timeout")
+        return []
+
+    result = asyncio.run(
+        run_search(
+            _Client(handler),
+            query="where can i buy cement in lusaka",
+            embedding_fetcher=_no_embedding,
+        )
+    )
+    assert result.total == 0
