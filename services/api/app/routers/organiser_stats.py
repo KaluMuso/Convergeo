@@ -114,7 +114,7 @@ _UUID_RE = re.compile(
 
 
 def _is_uuid(value: str) -> bool:
-    return bool(_UUID_RE.match(value))
+    return bool(_UUID_RE.fullmatch(value))
 
 
 def _sql_uuid(value: str) -> str:

@@ -29,6 +29,7 @@ BAD_IDS = [
     "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
     "urn:uuid:eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
 ]
+WITH_NEWLINE = EVENT + "\n"
 # Other spellings of a real UUID. The stats route (typed as UUID) rewrites these to the
 # canonical form before use; the roster route refuses them. Neither passes raw text on.
 SPELLINGS = BAD_IDS[3:]
@@ -47,6 +48,21 @@ def test_sql_uuid_refuses_anything_that_is_not_a_uuid(bad: str) -> None:
     assert not _is_uuid(bad)
     with pytest.raises(ValueError):
         _sql_uuid(bad)
+
+
+def test_a_trailing_newline_is_not_a_uuid() -> None:
+    assert not _is_uuid(WITH_NEWLINE)
+    with pytest.raises(ValueError):
+        _sql_uuid(WITH_NEWLINE)
+
+
+def test_instance_filter_with_trailing_newline_is_refused(client: TestClient) -> None:
+    with patch("app.routers.organiser_stats.run_sql_script") as run_sql:
+        response = client.get(
+            f"/organiser/events/{EVENT}/roster", params={"instance_id": WITH_NEWLINE}, headers=AUTH
+        )
+    assert response.status_code == 422
+    run_sql.assert_not_called()
 
 
 def test_sql_uuid_accepts_a_canonical_uuid() -> None:
@@ -68,6 +84,7 @@ def test_other_spellings_reach_the_database_only_in_canonical_form(
     run = _scripted(OTHER_VENDOR, fail_after_ownership=False)
     with patch("app.routers.organiser_stats.run_sql_script", run):
         client.get(f"/organiser/events/{spelling}/stats", headers=AUTH)
+    assert run.seen, "the route should have reached the database with the canonical id"
     for script in run.seen:
         assert spelling not in script
         assert "{" not in script.split("WHERE")[-1]
