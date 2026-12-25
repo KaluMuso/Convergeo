@@ -61,7 +61,26 @@ EVENT_ADVANCE_BOUNDS: dict[str, tuple[int, int]] = {
     "event_advance_min_successful_events": (0, 50),
     "event_advance_repayment_days": (1, 90),
 }
-EDITABLE_PLATFORM_KEYS = NGWEE_PLATFORM_KEYS | INT_PLATFORM_KEYS | frozenset(EVENT_ADVANCE_BOUNDS)
+# WhatsApp price list and spending caps (docs/ops/whatsapp-cloud-api-setup.md). Whole
+# micro-USD, so no floats. These only feed our own spending estimate and stop, never an order.
+WHATSAPP_SPEND_BOUNDS: dict[str, tuple[int, int]] = {
+    "wa_rate_marketing_usd_micro": (0, 1_000_000),
+    "wa_rate_utility_usd_micro": (0, 1_000_000),
+    "wa_rate_authentication_usd_micro": (0, 1_000_000),
+    "wa_rate_service_usd_micro": (0, 1_000_000),
+    "wa_service_free_monthly": (0, 1_000_000),
+    "wa_cap_total_usd_micro": (0, 500_000_000),
+    "wa_cap_marketing_usd_micro": (0, 500_000_000),
+    "wa_budget_alert_pct": (1, 100),
+    "wa_emergency_cap_pct": (100, 200),
+    "wa_unknown_daily_replies": (0, 100),
+}
+RANGED_PLATFORM_KEYS: dict[str, tuple[int, int]] = {
+    **AI_DAILY_QUOTA_BOUNDS,
+    **EVENT_ADVANCE_BOUNDS,
+    **WHATSAPP_SPEND_BOUNDS,
+}
+EDITABLE_PLATFORM_KEYS = NGWEE_PLATFORM_KEYS | INT_PLATFORM_KEYS | frozenset(RANGED_PLATFORM_KEYS)
 
 config_router = APIRouter(prefix="/config", tags=["admin-config"])
 
@@ -166,8 +185,8 @@ def validate_platform_value(key: str, value: int) -> None:
             )
         return
 
-    if key in AI_DAILY_QUOTA_BOUNDS or key in EVENT_ADVANCE_BOUNDS:
-        low, high = AI_DAILY_QUOTA_BOUNDS.get(key) or EVENT_ADVANCE_BOUNDS[key]
+    if key in RANGED_PLATFORM_KEYS:
+        low, high = RANGED_PLATFORM_KEYS[key]
         if value < low or value > high:
             raise AppError(
                 code="validation_error",

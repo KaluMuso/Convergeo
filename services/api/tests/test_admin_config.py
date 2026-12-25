@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import copy
+import re
 from collections.abc import Generator
+from decimal import Decimal
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 from app.main import create_app
+from app.routers.admin_config import WHATSAPP_SPEND_BOUNDS, validate_platform_value
 from fastapi.testclient import TestClient
 
 USER_ID = "11111111-1111-1111-1111-111111111111"
@@ -60,8 +64,8 @@ def _mock_audit_insert(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
             return FakeQuery(row)
 
     service_client = MagicMock()
-    service_client.client.table.side_effect = (
-        lambda name: FakeTable() if name == "audit_log" else MagicMock()
+    service_client.client.table.side_effect = lambda name: (
+        FakeTable() if name == "audit_log" else MagicMock()
     )
     monkeypatch.setattr(
         "app.core.admin_audit.get_supabase_service_client",
@@ -409,6 +413,70 @@ def test_event_advance_config_is_admin_editable(
 
 
 # ---------------------------------------------------------------------------
+# WhatsApp price list and spending caps
+# ---------------------------------------------------------------------------
+_WHATSAPP_MIGRATION = (
+    Path(__file__).resolve().parents[3]
+    / "supabase/migrations/20261225160000_whatsapp_engine_foundation.sql"
+)
+_WHATSAPP_GUIDE = Path(__file__).resolve().parents[3] / "docs/ops/whatsapp-cloud-api-setup.md"
+
+
+def _seeded_whatsapp_settings() -> dict[str, int]:
+    pairs = re.findall(r"\('(wa_\w+)', '(\d+)'::jsonb", _WHATSAPP_MIGRATION.read_text())
+    return {key: int(value) for key, value in pairs}
+
+
+def test_every_seeded_whatsapp_setting_is_editable_and_in_bounds() -> None:
+    seeded = _seeded_whatsapp_settings()
+
+    assert set(seeded) == set(WHATSAPP_SPEND_BOUNDS)
+    for key, value in seeded.items():
+        validate_platform_value(key, value)
+
+
+def test_the_guide_shows_the_same_whatsapp_prices_as_the_seeds() -> None:
+    guide = _WHATSAPP_GUIDE.read_text()
+    for key, value in _seeded_whatsapp_settings().items():
+        if key.startswith("wa_rate_"):
+            category = key.removeprefix("wa_rate_").removesuffix("_usd_micro")
+            row = re.search(rf"(?mi)^\| {category}\b[^|]*\|\s*\$([\d.]+)\s*\|", guide)
+            assert row is not None, category
+            assert Decimal(row.group(1)) * 1_000_000 == value
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("wa_rate_utility_usd_micro", -1),
+        ("wa_rate_marketing_usd_micro", 1_000_001),
+        ("wa_cap_total_usd_micro", 500_000_001),
+        ("wa_budget_alert_pct", 0),
+        ("wa_emergency_cap_pct", 99),
+        ("wa_unknown_daily_replies", 101),
+    ],
+)
+def test_whatsapp_setting_out_of_bounds_rejected(
+    config_client: TestClient,
+    config_store: FakeConfigStore,
+    monkeypatch: pytest.MonkeyPatch,
+    key: str,
+    value: int,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
+    config_store.platform_config.append({"key": key, "value": 7, "description": "whatsapp"})
+
+    response = config_client.patch(
+        f"/admin/config/platform/{key}", headers=_admin_headers(), json={"value": value}
+    )
+
+    assert response.status_code == 422
+    assert config_store.platform_config[-1]["value"] == 7
+
+
+# ---------------------------------------------------------------------------
 # Category tree integrity
 # ---------------------------------------------------------------------------
 def test_move_parent_without_children_prompt_rejected(
@@ -513,8 +581,8 @@ def test_commission_change_does_not_alter_order_snapshots(
 ) -> None:
     """Commission rates are snapshotted onto orders at checkout (orders.commission_snapshot).
 
-    Admin config edits update commission_rates only — existing order snapshots stay immutable.
-  Integration: M08-P12 commissions/engine.py reads snapshot, not live config.
+      Admin config edits update commission_rates only — existing order snapshots stay immutable.
+    Integration: M08-P12 commissions/engine.py reads snapshot, not live config.
     """
     _mock_verify(monkeypatch)
     _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
