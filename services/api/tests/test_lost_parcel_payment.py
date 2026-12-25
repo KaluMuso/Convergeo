@@ -8,14 +8,16 @@ from __future__ import annotations
 import threading
 import uuid
 from collections.abc import Generator
-from typing import Any
-from unittest.mock import patch
+from typing import Any, cast
+from unittest.mock import MagicMock, patch
 
 import pytest
 from app.errors import AppError
 from app.services.dispatch import lost_parcel as lp
 from app.services.ledger.engine import LedgerError, post_transaction
 from app.services.payouts.eligibility import released_balance_ngwee
+from fastapi import Request
+from fastapi.testclient import TestClient
 from tests.rls.conftest import (
     PgConn,
     apply_migrations,
@@ -274,6 +276,41 @@ def test_refused_when_the_rider_never_signed(db: PgConn) -> None:
     _refused(db, _order(db, dispatched=False), "rider_never_signed")
 
 
+def test_refused_when_a_later_attempt_never_left_the_shop(db: PgConn) -> None:
+    order_id = _order(db)
+    _dispatch(db, order_id, signed=False)
+    _refused(db, order_id, "rider_never_signed")
+
+
+def test_the_reason_the_delivery_failed_is_shown(db: PgConn) -> None:
+    order_id = _order(db)
+    _ok(
+        db,
+        "UPDATE public.dispatch_requests SET failure_code='customer_refused', "
+        f"failure_reason='Did not want it' WHERE order_id='{order_id}';",
+    )
+    check = lp.check_lost_parcel(order_id)
+    assert (check.failure_code, check.failure_reason) == ("customer_refused", "Did not want it")
+
+
+def test_refused_when_the_normal_payment_has_started(db: PgConn) -> None:
+    order_id = _order(db)
+    _ok(
+        db,
+        f"INSERT INTO public.order_money_gates (order_id, gate) VALUES ('{order_id}', 'release');",
+    )
+    _refused(db, order_id, "shop_already_paid")
+
+
+def test_the_buyers_refund_does_not_block_the_shops_payment(db: PgConn) -> None:
+    order_id = _order(db)
+    _ok(
+        db,
+        f"INSERT INTO public.order_money_gates (order_id, gate) VALUES ('{order_id}', 'refund');",
+    )
+    assert _pay(order_id).paid_ngwee == 45_000
+
+
 def test_refused_when_the_parcel_came_back_to_the_shop(db: PgConn) -> None:
     order_id = _order(db)
     _dispatch(db, order_id, status="delivered", direction="return")
@@ -433,3 +470,81 @@ def test_a_note_is_required(note: str) -> None:
     with pytest.raises(AppError) as err:
         _pay(str(uuid.uuid4()), note=note)
     assert err.value.http_status == 422
+
+
+ROUTE = "/admin/orders/11111111-2222-3333-4444-555555555555/lost-parcel-payment"
+BODY = {
+    "reason": "lost",
+    "amount_ngwee": 45_000,
+    "note": NOTE,
+    "shop_did_not_get_goods_back": True,
+}
+
+
+def _client(monkeypatch: pytest.MonkeyPatch, *roles: str) -> TestClient:
+    from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
+    from app.core.auth import CurrentUser, get_current_user
+    from app.main import create_app
+
+    monkeypatch.setattr(
+        "app.core.ratelimit_policies.bump_rate_counter", MagicMock(return_value=(True, 0))
+    )
+    monkeypatch.setattr("app.core.auth.get_supabase_service_client", MagicMock())
+    app = create_app()
+    app.dependency_overrides[get_current_user] = lambda: CurrentUser(
+        id=ADMIN_ID, roles=frozenset(roles), token="t"
+    )
+
+    def recorder(request: Request) -> AdminAuditRecorder:
+        made = AdminAuditRecorder(ADMIN_ID, MagicMock(), request_id="req-http")
+        request.state.admin_audit_recorder = made
+        return made
+
+    app.dependency_overrides[get_admin_audit_recorder] = recorder
+    return TestClient(app, raise_server_exceptions=False)
+
+
+@pytest.mark.parametrize("role", ["customer", "vendor", "moderator"])
+def test_only_admins_reach_the_routes(monkeypatch: pytest.MonkeyPatch, role: str) -> None:
+    client = _client(monkeypatch, role)
+    with patch("app.routers.admin_lost_parcel.pay_lost_parcel") as pay:
+        assert client.post(ROUTE, json=BODY).status_code == 403
+        assert client.get(ROUTE).status_code == 403
+    pay.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"shop_did_not_get_goods_back": False},
+        {"shop_did_not_get_goods_back": None},
+        {"reason": "stolen"},
+        {"amount_ngwee": 0},
+        {"amount_ngwee": 450.5},
+        {"note": "short"},
+        {"extra": 1},
+    ],
+)
+def test_a_bad_request_never_reaches_the_money(
+    monkeypatch: pytest.MonkeyPatch, change: dict[str, Any]
+) -> None:
+    client = _client(monkeypatch, "admin")
+    with patch("app.routers.admin_lost_parcel.pay_lost_parcel") as pay:
+        assert client.post(ROUTE, json={**BODY, **change}).status_code == 422
+    pay.assert_not_called()
+
+
+def test_the_route_pays_and_counts_as_audited(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _client(monkeypatch, "admin")
+    paid = lp.LostParcelPayment("o", "lost", 45_000, 45_000, "2026-12-26", False)
+    with patch("app.routers.admin_lost_parcel.pay_lost_parcel", return_value=paid) as pay:
+        response = client.post(ROUTE, json=BODY)
+    assert response.status_code == 200, response.text
+    assert response.json()["paid_ngwee"] == 45_000
+    from app.core import ratelimit_policies
+
+    limiter = cast(MagicMock, vars(ratelimit_policies)["bump_rate_counter"])
+    assert limiter.call_args.kwargs["scope"] == "write_payment"
+    assert pay.call_args.kwargs["superadmin"] is False
+    assert pay.call_args.kwargs["admin_user_id"] == ADMIN_ID
+    assert pay.call_args.kwargs["request_id"] == "req-http"

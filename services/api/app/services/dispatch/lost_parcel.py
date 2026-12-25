@@ -55,6 +55,9 @@ class LostParcelCheck:
     item_ngwee: int
     cap_ngwee: int
     pay_ngwee: int
+    #: What was recorded when the delivery failed, so the admin sees a refusal at the door.
+    failure_code: str | None = None
+    failure_reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +114,8 @@ def check_lost_parcel(order_id: str) -> LostParcelCheck:
         item_ngwee=int(row.get("item_ngwee") or 0),
         cap_ngwee=int(row.get("cap_ngwee") or 0),
         pay_ngwee=int(row.get("pay_ngwee") or 0),
+        failure_code=row.get("failure_code"),
+        failure_reason=row.get("failure_reason"),
     )
 
 

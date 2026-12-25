@@ -34,6 +34,9 @@ class LostParcelCheckOut(StrictModel):
     item_ngwee: int
     cap_ngwee: int
     pay_ngwee: int
+    #: Why the last delivery failed. "customer_refused" usually means the goods came back.
+    failure_code: str | None
+    failure_reason: str | None
 
 
 class LostParcelPayIn(StrictModel):
@@ -41,6 +44,8 @@ class LostParcelPayIn(StrictModel):
     #: The amount the admin saw; refused if the rule now gives another one.
     amount_ngwee: int = Field(gt=0, le=1_000_000_000)
     note: str = Field(min_length=10, max_length=500)
+    #: A failed delivery isn't always a lost one, so the admin must say so each time.
+    shop_did_not_get_goods_back: Literal[True]
 
 
 class LostParcelPayOut(StrictModel):
@@ -63,6 +68,8 @@ def preview_lost_parcel_payment(
         item_ngwee=check.item_ngwee,
         cap_ngwee=check.cap_ngwee,
         pay_ngwee=check.pay_ngwee,
+        failure_code=check.failure_code,
+        failure_reason=check.failure_reason,
     )
 
 

@@ -92,7 +92,7 @@ set search_path = ''
 as $$
 declare
   v_order public.orders%rowtype;
-  v_dispatch uuid;
+  v_dispatch public.dispatch_requests%rowtype;
   v_item bigint;
   v_cap bigint;
   v_problem text;
@@ -102,12 +102,12 @@ begin
     return jsonb_build_object('problem', 'order_not_found');
   end if;
 
-  -- The latest delivery the rider signed for and never completed.
-  select d.id into v_dispatch
+  -- The newest delivery attempt decides. If a later attempt never left the shop, the
+  -- parcel had come back, whatever an earlier rider signed for.
+  select * into v_dispatch
   from public.dispatch_requests d
   where d.order_id = p_order and d.direction = 'delivery'
-    and d.status = 'failed' and d.picked_up_at is not null
-  order by d.picked_up_at desc, d.id desc
+  order by d.created_at desc, d.id desc
   limit 1;
 
   -- What the shop is paid on for this order: its lines, less a coupon the shop itself
@@ -134,17 +134,23 @@ begin
                  where t.order_id = p_order
                    and t.kind in ('release_to_vendor', 'cod_collected', 'cod_collected_by_vendor'))
       then 'shop_already_paid'
+    -- The normal payment to the shop has started and may still finish.
+    when exists (select 1 from public.order_money_gates g
+                 where g.order_id = p_order and g.gate = 'release')
+      then 'shop_already_paid'
     -- A cancelled order never moves again, so the normal payment can't follow this one.
     when v_order.status <> 'cancelled' then 'order_not_cancelled'
     when exists (select 1 from public.order_items i
                  where i.order_id = p_order and i.item_kind <> 'product')
       then 'not_goods'
-    when v_dispatch is null then 'rider_never_signed'
     -- Still on the road, handed to the buyer, or back at the shop.
     when exists (select 1 from public.dispatch_requests d
                  where d.order_id = p_order
                    and d.status in ('requested', 'accepted', 'picked_up', 'delivered'))
       then 'parcel_not_lost'
+    when v_dispatch.id is null or v_dispatch.status <> 'failed'
+         or v_dispatch.picked_up_at is null
+      then 'rider_never_signed'
     when coalesce(v_cap, 0) <= 0 then 'limit_not_set'
     when v_item <= 0 then 'nothing_to_pay'
   end;
@@ -152,7 +158,9 @@ begin
   return jsonb_build_object(
     'problem', v_problem,
     'vendor_id', v_order.vendor_id,
-    'dispatch_id', v_dispatch,
+    'dispatch_id', v_dispatch.id,
+    'failure_code', v_dispatch.failure_code,
+    'failure_reason', v_dispatch.failure_reason,
     'item_ngwee', greatest(v_item, 0),
     'cap_ngwee', v_cap,
     'pay_ngwee', case when v_problem is null then least(v_item, v_cap) end
