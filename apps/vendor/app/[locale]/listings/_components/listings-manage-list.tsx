@@ -3,6 +3,7 @@
 import { useSession } from "@vergeo/auth/use-session";
 import { CloudinaryImage } from "@vergeo/ui/src/media/cloudinary-image";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -38,6 +39,7 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
   const businessType = useBusinessType();
   const tCommon = useTranslations("common");
   const { session, loading: sessionLoading } = useSession();
+  const wholesaleOnly = useSearchParams().get("wholesale") === "1";
   const [listings, setListings] = useState<ListingSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorKey, setErrorKey] = useState<string | null>(null);
@@ -118,6 +120,8 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
     </Link>
   );
 
+  const shown = wholesaleOnly ? listings.filter((listing) => listing.wholesale) : listings;
+
   return (
     <div className="flex min-w-0 w-full flex-col gap-5 pb-4">
       <VendorRouteHeader
@@ -131,6 +135,25 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
       <div className="min-w-0 sm:hidden">{createListingCta}</div>
 
       <PlanUsageCard locale={locale} refreshKey={listings.length} />
+
+      {wholesaleOnly && listings.length > 0 ? (
+        <div
+          className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-bg-2 px-3"
+          data-testid="listings-wholesale-filter"
+        >
+          <p className="min-w-0 text-sm text-text">
+            {shown.length > 0
+              ? t("listings.manage.wholesaleFilter.active")
+              : t("listings.manage.wholesaleFilter.empty")}
+          </p>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline"
+            href={`/${locale}/listings`}
+          >
+            {t("listings.manage.wholesaleFilter.showAll")}
+          </Link>
+        </div>
+      ) : null}
 
       {listings.length === 0 ? (
         <div className="flex min-w-0 flex-col gap-3">
@@ -155,7 +178,7 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
             <ListingStatusGuide />
           </div>
           <VendorGrid cols="cards">
-            {listings.map((listing) => {
+            {shown.map((listing) => {
               const coverImage = [...(listing.images ?? [])].sort(
                 (left, right) => left.position - right.position,
               )[0];
@@ -166,13 +189,15 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
                 >
                   <div className="flex items-start gap-3">
                     {coverImage ? (
-                      <CloudinaryImage
-                        publicId={coverImage.cloudinary_public_id}
-                        alt={listing.title}
-                        width={64}
-                        ratio={1}
-                        className="size-16 shrink-0 rounded-lg border border-border object-cover"
-                      />
+                      // The image box is always 100% wide, so this wrapper sets its size.
+                      <div className="size-16 shrink-0 overflow-hidden rounded-lg border border-border">
+                        <CloudinaryImage
+                          publicId={coverImage.cloudinary_public_id}
+                          alt={listing.title}
+                          width={64}
+                          ratio={1}
+                        />
+                      </div>
                     ) : (
                       <div className="flex size-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border bg-bg-2 p-1 text-center">
                         <Link

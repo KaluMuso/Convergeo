@@ -1,6 +1,7 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import Link from "next/link";
 import { setRequestLocale } from "next-intl/server";
+import { Suspense } from "react";
 
 import { isVendorCollectionsAccessible } from "../../../lib/vendor-collections-access";
 import { VendorPage } from "../_components/vendor-page";
@@ -51,7 +52,10 @@ export default async function ListingsPage({ params }: PageProps) {
           </Link>
         </p>
       ) : null}
-      <ListingsManageList locale={locale} />
+      {/* The list reads ?wholesale=1 from the URL, which needs a boundary on a static page. */}
+      <Suspense>
+        <ListingsManageList locale={locale} />
+      </Suspense>
     </VendorPage>
   );
 }
