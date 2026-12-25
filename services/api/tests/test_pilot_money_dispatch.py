@@ -519,6 +519,7 @@ class TestRefundDeliveryFee:
         from app.services.refunds.state import reverse_refund_ledger
 
         order_id = _insert_order(db, status="delivered", cod=True)
+        deliver_by_rider(db, order_id, ITEMS_NGWEE + FEE_NGWEE)
         confirm_cod_collection(order_id=order_id, actor_id=ADMIN_ID, note="Cash in")
         payable_id = _account_id(db, "vendor_payable", VENDOR_A)
         payable_before = account_balance_ngwee(payable_id)
