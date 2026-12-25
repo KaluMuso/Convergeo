@@ -8,10 +8,10 @@ failed) the shopper sees "no results" although the shop has the item.
 
 When the strict call returns nothing we try, in order: (1) the query with filler words and
 price phrases removed, (2) common spellings and joined words swapped for the usual one
-("tires" -> "tyres", "tshirt" -> "t shirt"), (3) that query without its first word ("gaming
-laptop" -> "laptop"; English puts the thing being bought last) and (4) without its last
-word ("dell laptop" -> "dell"). The shopper's own words come before any swap, and the first
-variant with results wins. Strict matches are never replaced: this runs only on an empty
+("tires" -> "tyres", "tshirt" -> "t shirt"). The shopper's own words come before any swap,
+and the first variant with results wins. Dropping words is deliberately NOT tried: which word
+is the item depends on the phrase ("gaming laptop", "charger for iphone"), and a wrong guess
+shows unrelated goods. Strict matches are never replaced: this runs only on an empty
 result.
 """
 
@@ -28,7 +28,8 @@ from app.services.search.relevance import tokenize
 # must look like money: a currency mark, or 3+ digits (spaces or commas inside are allowed).
 _AMOUNT = r"\d{1,3}(?:[ ,]\d{3})+|\d{3,}"
 _PRICE_PHRASE_RE = re.compile(
-    rf"\b(?:under|below|above|less than|more than|upto|up to|budget)\s*(?:k|zmw|kw)?\s*\d[\d, ]*\b"
+    rf"\b(?:under|below|above|less than|more than|upto|up to|budget)\s*(?:k|zmw|kw)?"
+    rf"\s*(?:(?:{_AMOUNT})|\d{{1,3}})\b"
     rf"|\b(?:over|around|max|min)\s*(?:(?:k|zmw|kw)\s*\d[\d,]*|(?:{_AMOUNT}))\b"
     rf"|\b(?:k|zmw|kw)\s*\d[\d,]*\b",
     re.IGNORECASE,
@@ -89,10 +90,6 @@ COMPOUND_SPLITS: dict[str, str] = {
 }
 
 
-def _has_real_word(tokens: list[str]) -> bool:
-    return any(len(t) >= 3 and t.isalpha() for t in tokens)
-
-
 def _normalise(query: str) -> str:
     return " ".join(tokenize(query))
 
@@ -112,12 +109,6 @@ def relaxed_queries(query: str) -> list[str]:
     substituted = [COMPOUND_SPLITS.get(t) or EQUIVALENT_WORDS.get(t) or t for t in tokens]
     add(tokens)
     add(substituted)
-    if len(tokens) >= 2:
-        # Never keep only numbers or tiny words ("iphone 15" -> "15" shows cooking oil 15 L).
-        if _has_real_word(tokens[1:]):
-            add(tokens[1:])  # "gaming laptop" -> "laptop"
-        if _has_real_word(tokens[:-1]):
-            add(tokens[:-1])  # "dell laptop" -> "dell"
     return variants[:MAX_VARIANTS]
 
 

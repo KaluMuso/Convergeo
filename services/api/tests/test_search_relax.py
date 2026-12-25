@@ -19,14 +19,16 @@ from tests.test_search_relevance import _hit
         ("tshirt", ["t shirt"]),
         ("refrigerator", ["fridge"]),
         ("where can i buy headphones in lusaka", ["headphones", "earbuds"]),
-        ("gaming laptop", ["laptop", "gaming"]),
-        ("dell laptop", ["laptop", "dell"]),
+        ("gaming laptop", []),
+        ("charger for iphone", ["charger iphone"]),
+        ("shoes for men size 10", ["shoes men size 10"]),
+        ("tv under 5000 55 inch", ["tv 55 inch"]),
         ("phone under K500", ["phone"]),
-        ("iphone 15", ["iphone"]),
-        ("size 10", ["size"]),
-        ("air max 90", ["max 90", "air max"]),
+        ("iphone 15", []),
+        ("size 10", []),
+        ("air max 90", []),
         ("phone under 2 000", ["phone"]),
-        ("samsung tv under 5,000", ["samsung tv", "samsung"]),
+        ("samsung tv under 5,000", ["samsung tv"]),
     ],
 )
 def test_relaxed_queries(query: str, expected: list[str]) -> None:
@@ -44,10 +46,10 @@ def test_retry_relaxed_returns_first_variant_with_results() -> None:
 
     def search(variant: str) -> list[str]:
         asked.append(variant)
-        return {"laptop": ["a", "b"], "gaming": ["c"]}.get(variant, [])
+        return {"headphones": ["a", "b"], "earbuds": ["c"]}.get(variant, [])
 
-    assert retry_relaxed("gaming laptop", search) == ["a", "b"]
-    assert asked == ["laptop"]
+    assert retry_relaxed("where can i buy headphones in lusaka", search) == ["a", "b"]
+    assert asked == ["headphones"]
 
 
 def test_retry_relaxed_stops_at_the_first_failure() -> None:
@@ -57,8 +59,8 @@ def test_retry_relaxed_stops_at_the_first_failure() -> None:
         asked.append(variant)
         raise RuntimeError("rpc timeout")
 
-    assert retry_relaxed("gaming laptop", search) == []
-    assert asked == ["laptop"]
+    assert retry_relaxed("where can i buy headphones", search) == []
+    assert asked == ["headphones"]
 
 
 def test_charga_style_typo_still_matches_charger() -> None:
