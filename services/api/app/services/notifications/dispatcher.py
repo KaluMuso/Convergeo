@@ -35,6 +35,7 @@ from app.services.notifications.fallback import (
     resolve_primary_channel,
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
+from app.services.orders.new_order_details import fill_new_order
 from app.services.pickup.notify import (
     PIN_PLACEHOLDER_DETAILS,
     PinResolveTransientError,
@@ -722,6 +723,7 @@ class NotificationDispatcher:
             payload_dict.setdefault("locale", locale)
 
         template_name = fresh.get("template") if isinstance(fresh.get("template"), str) else None
+        fill_new_order(self.client, template_name, payload_dict)
         template_class = get_template_class(template_name)
         recipient_tz = resolve_recipient_timezone(notif_prefs, payload_dict)
         if not should_send_now(template_class, now, recipient_tz):
