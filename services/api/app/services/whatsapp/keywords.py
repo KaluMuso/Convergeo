@@ -40,9 +40,11 @@ _STOP = re.compile(
     r"(?:"
     r"stop(?: (?:please )?stop)*|stop ?all|stop (?:it|this|that)"
     rf"|stop{_ABOUT}{_MESSAGES}"
-    r"|cancel(?: (?:all|any|the|these|your|my|whatsapp|marketing))* (?:messages|texts|notifications|subscription)"
+    r"|cancel(?: (?:all|any|the|these|your|my|whatsapp|marketing))*"
+    r" (?:messages|texts|notifications|subscription)"
     rf"|{_WISH}stop {_SENDING}(?: me)?(?:{_ABOUT}{_MESSAGES})?"
-    rf"|no (?:messages|msgs|texts|spam)|(?:no more|{_NOT} send(?: me)?){_ABOUT}{_MESSAGES}|{_NOT} send me anything"
+    r"|no (?:messages|msgs|texts|spam)"
+    rf"|(?:no more|{_NOT} send(?: me)?){_ABOUT}{_MESSAGES}|{_NOT} send me anything"
     rf"|i {_NOT} want(?: to (?:receive|get))?{_ABOUT}{_MESSAGES}"
     rf"|{_NOT} (?:message|msg|text|contact|call|whatsapp) me"
     rf"|{_WISH}(?:unsubscribe|opt ?out)(?: me)?(?:{_LIST}|(?: (?:from|of){_ABOUT}{_MESSAGES}?)?)"
@@ -70,7 +72,7 @@ def read_opt_keyword(text: str) -> Literal["stop", "start"] | None:
         return None
     plain = _plain(text)
     # "STOP. Do not message me again": every part has to say it.
-    parts = [part for part in map(_plain, re.split(r"[.,;:!\n]+| [-–—]+ ", text)) if part]
+    parts = [part for part in map(_plain, re.split(r"[.,;:!\n]+| [-\u2013\u2014]+ ", text)) if part]
     # "Stop?" asks something. "Can you stop messaging me?" is a request, however it ends.
     if "?" in text and len(plain.split()) < 3:
         return None
