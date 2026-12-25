@@ -1208,6 +1208,8 @@
       "stepUpcoming": "Upcoming:",
       "copyOrderId": "Copy order ID",
       "advancedEscrow": "Advanced: manual escrow hold / release",
+      "courierSteps": "Courier accepted, picked up and the handover code are recorded on the dispatch board.",
+      "openDispatchBoard": "Open dispatch board",
       "untitledItem": "Unnamed item"
     },
     "dispatch": {
@@ -1346,6 +1348,7 @@
       "copyPhone": "Copy customer phone number",
       "whatsapp": "WhatsApp",
       "noPhone": "No phone number on file.",
+      "phoneFromCheckout": "Typed at checkout, not verified.",
       "dropoff": "Drop-off (landmark and GPS)",
       "copyAddress": "Copy drop-off address",
       "openMap": "Open map",

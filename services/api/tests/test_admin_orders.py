@@ -187,6 +187,7 @@ class FakeSupabaseClient:
             "ledger_accounts": FakeTable(),
             "order_events": FakeTable(),
             "audit_log": FakeTable(),
+            "checkout_groups": FakeTable(),
         }
 
     def table(self, name: str) -> FakeTable:
@@ -911,6 +912,56 @@ def test_search_and_detail_mask_phone_for_other_admins(
     assert detail.status_code == 200
     assert detail.json()["customer_phone"] == "••••4567"
     assert "971234567" not in detail.text
+
+
+@pytest.mark.parametrize(
+    ("permission", "shown"),
+    [("logistics.manage", "+260966000111"), ("finance.read", "••••0111")],
+)
+def test_detail_falls_back_to_the_phone_typed_at_checkout(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    permission: str,
+    shown: str,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _grant(monkeypatch, frozenset({permission}))
+    _seed_search_fixtures(fake_client)
+    fake_client.tables["profiles"].rows[0]["phone"] = None
+    fake_client.tables["orders"].rows[0]["status"] = "ready"
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260966000111"}
+    )
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    body = admin_orders_client.get(f"/admin/orders/{ORDER_ID}", headers=headers).json()
+
+    assert body["customer_phone"] == shown
+    assert body["customer_phone_unverified"] is True
+
+
+def test_detail_keeps_the_checkout_phone_back_outside_the_delivery_window(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _grant(monkeypatch, frozenset({"logistics.manage"}))
+    _seed_search_fixtures(fake_client)
+    fake_client.tables["profiles"].rows[0]["phone"] = None
+    fake_client.tables["orders"].rows[0]["status"] = "completed"
+    fake_client.tables["checkout_groups"].rows.append(
+        {"id": CHECKOUT_GROUP_ID, "contact_phone": "+260966000111"}
+    )
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    response = admin_orders_client.get(f"/admin/orders/{ORDER_ID}", headers=headers)
+
+    assert response.json()["customer_phone"] is None
+    assert "260966000111" not in response.text
 
 
 def test_masked_admin_finds_orders_only_by_complete_number_or_last_four(
