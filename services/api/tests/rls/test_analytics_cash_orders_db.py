@@ -8,6 +8,7 @@ must agree on them, and cash must never look like a payment that does not reconc
 from __future__ import annotations
 
 from collections.abc import Generator
+from datetime import timedelta
 
 import pytest
 from app.services.analytics import dashboards, performance
@@ -126,6 +127,28 @@ def test_collected_cash_is_a_paid_order_in_every_report(live: PgConn, kind: str)
     assert money["commission_ngwee"] == 1_000 + 600
     # Cash has no payment fee to book; a mobile money payment at the door does.
     assert money["fee_unbooked_orders"] == (2 if kind == "door_payment_collected" else 1)
+
+
+def test_two_shops_in_one_cash_checkout_and_a_late_evening_order(live: PgConn) -> None:
+    """Each shop's cash counts when it comes in; the checkout is counted once. 22:30 UTC the
+    evening before is 00:30 in Lusaka on the day itself."""
+    at = ts(DAY - timedelta(days=1), "22:30:00")
+    statements = [
+        *_catalog(),
+        _group(0x62, B, at),
+        *_order(0x02, 0x62, B, V1, L1, qty=1, price=3_000, fee=0, rate_bps=1000, at=at),
+        *_order(0x03, 0x62, B, V2, L2, qty=1, price=4_000, fee=0, rate_bps=1000, at=at),
+        _collect(0x72, 0x02),
+    ]
+    seeded = live.run_script("BEGIN;\n" + SERVICE + ";\n".join(statements) + ";\nCOMMIT;\n")
+    assert seeded.ok, seeded.error
+    (day,) = commercial_daily(DAY, DAY)
+    assert (day.orders_paid, day.cash_checkouts, day.gmv_paid_ngwee) == (1, 1, 3_000)
+    assert live.run(_collect(0x73, 0x03)).ok
+    before, day = commercial_daily(DAY - timedelta(days=1), DAY)
+    assert (before.orders_paid, before.gmv_paid_ngwee) == (0, 0)
+    assert (day.orders_paid, day.cash_checkouts, day.gmv_paid_ngwee) == (2, 1, 7_000)
+    assert not day.payment_mismatch
 
 
 def test_an_order_paid_online_is_not_counted_again_as_cash(live: PgConn) -> None:
