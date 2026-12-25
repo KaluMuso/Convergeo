@@ -293,7 +293,7 @@ def notify_customer_refund_sent(payout_id: str, *, service: Any, payout: dict[st
             },
         )
     except Exception:
-        logger.warning("refund_sent notification failed for %s", payout_id, exc_info=True)
+        logger.warning("refund_sent notification failed for %s", payout_id, extra=error_fields())
 
 
 def notify_vendor_payout(payout_id: str, *, sent: bool, client: Any | None = None) -> None:
