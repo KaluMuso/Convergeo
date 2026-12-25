@@ -231,7 +231,7 @@ export default async function AccountOrdersPage({ params, searchParams }: PagePr
         labels={{
           previous: t("pagination.previous"),
           next: t("pagination.next"),
-          page: t("pagination.page"),
+          page: String(t.raw("pagination.page")),
         }}
       />
     </section>

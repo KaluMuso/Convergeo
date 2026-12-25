@@ -249,7 +249,7 @@ export default async function ServicesPage({ params, searchParams }: PageProps) 
               labels={{
                 previous: t("browse.pagination.previous"),
                 next: t("browse.pagination.next"),
-                page: t("browse.pagination.page"),
+                page: String(t.raw("browse.pagination.page")),
               }}
             />
             <LazyBackToTop label={tCatalog("plp.backToTop")} />
