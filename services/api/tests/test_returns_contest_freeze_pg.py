@@ -10,7 +10,7 @@ from app.services.disputes import service as disputes_service
 from app.services.payouts.return_freeze import reserved_payouts_exceed_unfrozen_balance
 from app.services.returns import park
 from tests.rls.conftest import PgConn
-from tests.test_release import CUSTOMER_ID, VENDOR_A
+from tests.test_release import CUSTOMER_ID, ESCROW_ID, VENDOR_A, VENDOR_PAYABLE_ID
 from tests.test_returns_hand_refund_pg import (  # noqa: F401  (fixtures)
     _cash_order,
     _db_url_env,
@@ -115,6 +115,19 @@ def test_accept_and_contest_racing_give_exactly_one_outcome(
     assert _disputes(db, order_id) == expected
 
 
+def _debit_shop(db: PgConn, order_id: str, amount: int) -> None:  # noqa: F811
+    """Take money back off the shop's balance, as a hand refund or a clawback posts it."""
+    txn = str(uuid.uuid4())
+    result = db.run_script(
+        "BEGIN; SET LOCAL session_replication_role = replica; "
+        "INSERT INTO public.ledger_transactions (id, kind, order_id, idempotency_key) "
+        f"VALUES ('{txn}', 'clawback', '{order_id}', 'debit-{txn}'); "
+        "INSERT INTO public.ledger_postings (transaction_id, account_id, amount_ngwee) VALUES "
+        f"('{txn}', '{VENDOR_PAYABLE_ID}', {amount}), ('{txn}', '{ESCROW_ID}', {-amount}); COMMIT;"
+    )
+    assert result.ok, result.error
+
+
 def test_a_payout_reserved_before_the_return_waits_for_it(db: PgConn) -> None:  # noqa: F811
     order_id = _cash_order(db)
     _seed_release(db, order_id, 90_000)
@@ -144,6 +157,12 @@ def test_a_payout_reserved_before_the_return_waits_for_it(db: PgConn) -> None:  
             f"UPDATE public.disputes SET status='resolved_release' WHERE id='{dispute_id}';"
         ).ok
         assert reserved_payouts_exceed_unfrozen_balance(VENDOR_A) is False
+        # The other outcome: the refund is recorded and the return closes. Nothing is held any
+        # more, but the money has left the shop's balance, so the payout must still not go out.
+        second = _return(db, _item(db, order_id), status="requested")
+        _debit_shop(db, order_id, 90_000)
+        assert db.run(f"UPDATE public.returns SET status='completed' WHERE id='{second}';").ok
+        assert reserved_payouts_exceed_unfrozen_balance(VENDOR_A) is True
     finally:
         assert db.run(f"DELETE FROM public.payouts WHERE id = '{payout}';").ok
 

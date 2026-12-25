@@ -415,9 +415,14 @@ async def retry_payout_row(
                 if exc.code == "payout.zamtel_unavailable":
                     return "skipped"
                 raise
-            # A return or dispute opened after this payout was reserved holds the money:
-            # leave the row never_sent so a later run sends it once the return is resolved.
+            # A return or dispute opened after this payout was reserved holds the money, and
+            # its refund takes the money away: never send more than the shop still has. The
+            # row stays never_sent, so it goes out if the shop wins; otherwise ops cancels it.
             if reserved_payouts_exceed_unfrozen_balance(str(payout_row["vendor_id"])):
+                logger.warning(
+                    "payout waits: no longer covered by the shop's free balance",
+                    extra={"alert": "payout_not_covered", "payout_id": payout_id},
+                )
                 return "skipped"
         claimed = _claim_first_dispatch(
             service_client,

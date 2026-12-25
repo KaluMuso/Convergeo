@@ -86,10 +86,13 @@ def frozen_by_open_returns_ngwee(vendor_id: str) -> int:
 
 
 def reserved_payouts_exceed_unfrozen_balance(vendor_id: str) -> bool:
-    """True when a reserved, never-sent payout must wait because of an open return/dispute.
+    """True when a reserved, never-sent payout is no longer covered and must not be sent.
 
-    A payout reserved before the return was opened still sits in ``payouts``. It may only be
-    sent if every reserved payout is covered by the released balance that is NOT held.
+    A payout reserved before a return was opened still sits in ``payouts``. It may only be
+    sent if every reserved payout is covered by the released balance that is NOT held. This
+    also covers the return after it closes: recording the refund ends the hold but takes the
+    money off the shop's balance, so sending the old payout would pay it out a second time.
+    Reserving already required reserved <= released, so an untouched payout always passes.
     Fail closed: an unreadable lookup raises, so nothing is sent.
     """
     if not _UUID_RE.fullmatch(vendor_id):
@@ -97,7 +100,7 @@ def reserved_payouts_exceed_unfrozen_balance(vendor_id: str) -> bool:
         raise ValueError(msg)
     vendor_sql = f"'{vendor_id}'::uuid"
     sql = f"""
-SELECT (f.frozen > 0 AND b.released - r.reserved - f.frozen < 0)::text
+SELECT (b.released - r.reserved - f.frozen < 0)::text
 FROM (SELECT {frozen_by_open_returns_sql(vendor_sql)} AS frozen) f,
      (SELECT greatest(0, -coalesce(sum(lp.amount_ngwee), 0)) AS released
         FROM public.ledger_accounts la
