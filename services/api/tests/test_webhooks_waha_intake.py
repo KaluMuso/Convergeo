@@ -556,6 +556,28 @@ def test_duplicate_event_is_a_no_op(api: TestClient, store: Wrapper) -> None:
     assert len(store.rows("webhook_events")) == 1
 
 
+def test_an_event_that_broke_half_way_runs_again_on_retry(
+    api: TestClient, store: Wrapper, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    raw = body(msg_id="retry.1")
+    with monkeypatch.context() as broken:
+
+        def lose_connection(*_args: Any, **_kwargs: Any) -> None:
+            raise RuntimeError("database connection lost")
+
+        broken.setattr("app.services.intake.sessions.record_inbound", lose_connection)
+        with pytest.raises(RuntimeError):  # the server answers 5xx, so WAHA retries
+            post(api, raw)
+    assert store.rows("intake_messages") == []
+    assert store.rows("webhook_events")[0].get("processed_at") is None
+
+    assert post(api, raw).status_code == 200
+    assert post(api, raw).status_code == 200
+    assert len(store.rows("intake_messages")) == 1
+    assert len(store.rows("intake_sessions")) == 1
+    assert store.rows("webhook_events")[0]["processed_at"] is not None
+
+
 def test_dedupe_row_uses_the_waha_provider(api: TestClient, store: Wrapper) -> None:
     post(api, body())
     assert store.rows("webhook_events")[0]["provider"] == "waha"

@@ -75,9 +75,11 @@ class DrainResult:
     errors: int
 
 
-# Cap the batch so one tick can't scan an unbounded backlog. Ordered oldest-first
-# so a stuck (error) row can never starve newer webhooks within the same batch.
+# Cap the batch so one tick can't scan an unbounded backlog. The batch is oldest
+# first. Rows that cannot be applied stay unprocessed, so enough of them would fill
+# every batch; when a batch is full, the newest rows are read as well.
 DEFAULT_WEBHOOK_DRAIN_LIMIT = 200
+WEBHOOK_DRAIN_NEWEST_LIMIT = 50
 
 
 @dataclass(frozen=True, slots=True)
@@ -524,22 +526,49 @@ async def poll_non_terminal_payments(
     )
 
 
-def _fetch_pending_webhook_events(
+def _pending_webhook_page(
     service_client: ServiceRoleClient,
     *,
     limit: int,
+    newest_first: bool,
 ) -> list[dict[str, Any]]:
-    """Unprocessed Lenco webhook rows, oldest first (uses provider+processed_at idx)."""
+    """Unprocessed Lenco webhook rows (uses the provider+processed_at index)."""
     response = (
         service_client.client.table("webhook_events")
         .select("id, provider, processed_at")
         .eq("provider", "lenco")
         .is_("processed_at", "null")
-        .order("created_at", desc=False)
+        .order("created_at", desc=newest_first)
         .limit(limit)
         .execute()
     )
     return _rows(response)
+
+
+def _fetch_pending_webhook_events(
+    service_client: ServiceRoleClient,
+    *,
+    limit: int,
+) -> list[dict[str, Any]]:
+    """The oldest unprocessed rows, plus the newest ones when that batch is full.
+
+    Without the second read, ``limit`` rows that can never be applied would hide
+    every later payment confirmation from the drain.
+    """
+    pending = _pending_webhook_page(service_client, limit=limit, newest_first=False)
+    if len(pending) < limit:
+        return pending
+    logger.error(
+        "webhook drain backlog: %s or more Lenco events are unprocessed",
+        limit,
+        extra={"alert": "lenco_webhook_drain_backlog", "limit": limit},
+    )
+    seen = {str(row.get("id", "")) for row in pending}
+    newest = _pending_webhook_page(
+        service_client, limit=WEBHOOK_DRAIN_NEWEST_LIMIT, newest_first=True
+    )
+    # Back to oldest first, so two events for one payment keep their order.
+    return pending + [row for row in reversed(newest) if str(row.get("id", "")) not in seen]
 
 
 def drain_pending_webhook_events(
