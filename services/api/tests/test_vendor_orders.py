@@ -18,6 +18,7 @@ from app.routers.vendor_orders import (
 )
 from app.services.branches.context import reset_acting_branch_id, set_acting_branch_id
 from app.services.orders.state import (
+    AUTO_CONFIRM_NOTE,
     SYSTEM_ACTOR_ID,
     ActorRole,
     OrderEvent,
@@ -306,7 +307,6 @@ def test_get_order_returns_available_actions(orders_client: TestClient) -> None:
 
 
 STAFF_ID = "99999999-9999-9999-9999-999999999999"
-COLLEAGUE_ID = "88888888-8888-8888-8888-888888888888"
 
 
 def _seed_event(
@@ -331,15 +331,11 @@ def _timeline(client: TestClient) -> list[dict[str, Any]]:
     return list(response.json()["timeline"])
 
 
-@pytest.mark.parametrize("role", ["admin", "superadmin", "moderator", "rbac_support"])
-def test_timeline_keeps_staff_notes_and_ids_for_staff(
-    orders_client: TestClient, fake_client: FakeSupabaseClient, role: str
+@pytest.mark.parametrize("actor", [STAFF_ID, None])
+def test_timeline_hides_notes_and_ids_of_anyone_not_on_the_order(
+    orders_client: TestClient, fake_client: FakeSupabaseClient, actor: str | None
 ) -> None:
-    fake_client.tables["user_roles"] = FakeTable()
-    fake_client.tables["user_roles"].rows.append({"user_id": STAFF_ID, "role": role})
-    _seed_event(
-        fake_client, actor=STAFF_ID, to_status="cancelled", note="Staff-only remark", minute=1
-    )
+    _seed_event(fake_client, actor=actor, to_status="cancelled", note="Staff-only remark", minute=1)
     event = _timeline(orders_client)[0]
     assert event["to_status"] == "cancelled"
     assert event["note"] is None
@@ -349,8 +345,6 @@ def test_timeline_keeps_staff_notes_and_ids_for_staff(
 def test_timeline_keeps_the_courier_note_written_by_staff(
     orders_client: TestClient, fake_client: FakeSupabaseClient
 ) -> None:
-    fake_client.tables["user_roles"] = FakeTable()
-    fake_client.tables["user_roles"].rows.append({"user_id": STAFF_ID, "role": "admin"})
     note = _build_dispatch_note(
         DispatchRequest(courier="yango", tracking_note="Bay 4", event=OrderEvent.SHIP)
     )
@@ -360,28 +354,29 @@ def test_timeline_keeps_the_courier_note_written_by_staff(
     assert event["actor"] is None
 
 
-def test_timeline_shows_participant_and_system_notes(
+def test_timeline_shows_participant_and_automatic_notes(
     orders_client: TestClient, fake_client: FakeSupabaseClient
 ) -> None:
-    fake_client.tables["user_roles"] = FakeTable()
-    fake_client.tables["user_roles"].rows.append({"user_id": COLLEAGUE_ID, "role": "vendor"})
-    actors = [USER_A_ID, CUSTOMER_ID, SYSTEM_ACTOR_ID, COLLEAGUE_ID, None]
+    actors = [USER_A_ID, CUSTOMER_ID, SYSTEM_ACTOR_ID]
     for minute, actor in enumerate(actors):
         _seed_event(
             fake_client, actor=actor, to_status="confirmed", note=f"n{minute}", minute=minute
         )
     timeline = _timeline(orders_client)
-    assert [event["note"] for event in timeline] == ["n0", "n1", "n2", "n3", "n4"]
+    assert [event["note"] for event in timeline] == ["n0", "n1", "n2"]
     assert [event["actor"] for event in timeline] == actors
 
 
-def test_timeline_hides_unknown_actors_notes_when_the_role_lookup_fails(
-    orders_client: TestClient, fake_client: FakeSupabaseClient
+@pytest.mark.parametrize(
+    ("note", "shown"), [(AUTO_CONFIRM_NOTE, AUTO_CONFIRM_NOTE), ("Typed by a person", None)]
+)
+def test_timeline_shows_only_the_automatic_completion_note(
+    orders_client: TestClient, fake_client: FakeSupabaseClient, note: str, shown: str | None
 ) -> None:
-    # No user_roles table in this fake, so the lookup raises.
-    _seed_event(fake_client, actor=STAFF_ID, to_status="cancelled", note="remark", minute=1)
-    _seed_event(fake_client, actor=USER_A_ID, to_status="confirmed", note="mine", minute=2)
-    assert [event["note"] for event in _timeline(orders_client)] == [None, "mine"]
+    _seed_event(fake_client, actor=SYSTEM_ACTOR_ID, to_status="completed", note=note, minute=1)
+    event = _timeline(orders_client)[0]
+    assert event["note"] == shown
+    assert event["actor"] == SYSTEM_ACTOR_ID
 
 
 def test_unpaid_prepaid_order_hides_fulfilment_actions(

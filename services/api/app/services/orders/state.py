@@ -19,6 +19,7 @@ _UUID_RE = re.compile(
 
 # Well-known UUID for automated jobs (auto-confirm, auto-release).
 SYSTEM_ACTOR_ID = "00000000-0000-0000-0000-000000000001"
+AUTO_CONFIRM_NOTE = "Auto-confirmed after delivery window"
 
 
 class OrderStatus(StrEnum):

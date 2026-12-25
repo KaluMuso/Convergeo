@@ -23,6 +23,7 @@ from app.services.escrow.release import (
 )
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.state import (
+    AUTO_CONFIRM_NOTE,
     IN_FLIGHT_ATTEMPT_MAX_AGE_MINUTES,
     SYSTEM_ACTOR_ID,
     ActorRole,
@@ -467,7 +468,7 @@ def _process_auto_confirm(
                 event=OrderEvent.AUTO_CONFIRM,
                 actor_role=ActorRole.SYSTEM,
                 actor_id=SYSTEM_ACTOR_ID,
-                note="Auto-confirmed after delivery window",
+                note=AUTO_CONFIRM_NOTE,
             )
         except OrderTransitionError:
             skipped += 1
