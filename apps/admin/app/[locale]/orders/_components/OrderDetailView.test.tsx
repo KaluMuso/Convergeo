@@ -49,7 +49,8 @@ vi.mock("./api", () => ({
 }));
 vi.mock("./DeliveryCard", () => ({
   DeliveryCard: () => null,
-  pickDispatch: () => null,
+  pickDispatch: (_order: unknown, board: { dispatches?: unknown[] } | null) =>
+    board?.dispatches?.[0] ?? null,
 }));
 vi.mock("./DispatchPanel", () => ({
   DispatchPanel: ({ events }: { events: string[] }) => (
