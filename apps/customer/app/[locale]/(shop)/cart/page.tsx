@@ -34,7 +34,7 @@ export default async function CartPage({ params }: CartPageProps) {
   const { title, loading, trust, emptyTrust } = await resolveCartShellCopy(locale);
 
   return (
-    <div className="mx-auto min-h-svh w-full max-w-lg px-4 py-6 lg:max-w-5xl">
+    <div className="mx-auto w-full max-w-lg px-4 pb-2 pt-6 lg:max-w-5xl lg:pb-6">
       <PageHeader title={title} className="border-0 pb-2" data-testid="cart-page-header" />
       <p className="mb-4 font-body text-sm text-text" data-testid="cart-escrow-trust">
         {trust}

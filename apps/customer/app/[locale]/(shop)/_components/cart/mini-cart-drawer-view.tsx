@@ -18,6 +18,7 @@ import { PilotOrderCapNotice } from "../pilot-order-cap-notice";
 import { formatListingQuantity, formatMadeToOrderLeadTime } from "../sale-quantity";
 
 import { CartEmptyTrustList } from "./cart-empty-trust-list";
+import { CartLineThumb } from "./cart-line-thumb";
 import { getCartItemCount, subscribeStore, useCartStore } from "./cart-store";
 import {
   markIdentityBarrier,
@@ -188,9 +189,14 @@ export function MiniCartDrawer({ locale, labels }: MiniCartDrawerProps) {
                 );
 
                 return (
-                  <li key={item.id} className="flex items-start justify-between gap-3 text-sm">
-                    <span className="min-w-0 text-text">
-                      <span className="block truncate">
+                  <li key={item.id} className="flex items-start gap-3 text-sm">
+                    <CartLineThumb
+                      publicId={item.image_public_id}
+                      size={48}
+                      testId={`mini-cart-thumb-${item.listing_id}`}
+                    />
+                    <span className="min-w-0 flex-1 text-text">
+                      <span className="line-clamp-2 break-words">
                         {cartLineTitle(item, tCheckout("cart.untitledItem"))}
                       </span>
                       <VariantLineLabel

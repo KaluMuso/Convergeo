@@ -30,7 +30,7 @@ def _message() -> OutboxMessage:
         dedupe_key=KEY,
         channel="whatsapp",
         template="wa_session_text",
-        payload={"to": "+260971715270"},
+        payload={"to": "+260970000001"},
     )
 
 
@@ -44,7 +44,7 @@ def _held(caplog: pytest.LogCaptureFixture) -> str:
     return "\n".join(str(record.__dict__) for record in caplog.records)
 
 
-PHONE_KEY = "dispatch_stale_alert:job-1:assigned:+260971715270:whatsapp"
+PHONE_KEY = "dispatch_stale_alert:job-1:assigned:+260970000001:whatsapp"
 
 
 @pytest.mark.parametrize("mode", ["blocked", "sent", "refused", "transport"])
@@ -63,7 +63,7 @@ def test_whatsapp_sender_lines_print_a_hash_and_no_phone_digits(
         whatsapp,
         "render_whatsapp_template",
         lambda *_a: SimpleNamespace(
-            to_e164="+260971715270", phone_number_id_env="X", token_env="Y"
+            to_e164="+260970000001", phone_number_id_env="X", token_env="Y"
         ),
     )
     monkeypatch.setattr(whatsapp, "build_cloud_api_template", lambda _r: {})
@@ -80,11 +80,11 @@ def test_whatsapp_sender_lines_print_a_hash_and_no_phone_digits(
     asyncio.run(adapter.send(message))
     records = [r for r in caplog.records if r.name == whatsapp.__name__]
     [record] = records
-    assert record.dedupe_entity_hash == log_hash("job-1:assigned:+260971715270")  # type: ignore[attr-defined]
+    assert record.dedupe_entity_hash == log_hash("job-1:assigned:+260970000001")  # type: ignore[attr-defined]
     assert "dedupe_entity_hash" in JsonFormatter().format(record)
-    assert "715270" not in JsonFormatter().format(record)
+    assert "000001" not in JsonFormatter().format(record)
     held = {k: v for k, v in record.__dict__.items() if k.startswith("dedupe_")}
-    assert "715270" not in str(held)
+    assert "000001" not in str(held)
 
 
 @pytest.mark.parametrize(
@@ -112,23 +112,23 @@ def test_an_ops_alert_key_ending_in_a_phone_prints_none_of_its_digits(
     message = _message()
     message = OutboxMessage(
         id=message.id,
-        dedupe_key="dispatch_stale_alert:job-1:assigned:+260971715270:whatsapp",
+        dedupe_key="dispatch_stale_alert:job-1:assigned:+260970000001:whatsapp",
         channel="whatsapp",
         template=message.template,
         payload={},
     )
     asyncio.run(NoopAdapter().send(message))
-    assert "715270" not in _printed(caplog) + _held(caplog)
+    assert "000001" not in _printed(caplog) + _held(caplog)
 
 
 def test_an_error_quoting_a_row_prints_only_its_type(caplog: pytest.LogCaptureFixture) -> None:
     class _Broken:
         def table(self, _name: str) -> object:
-            raise RuntimeError(f"Failing row contains (+260971715270, {WAMID})")
+            raise RuntimeError(f"Failing row contains (+260970000001, {WAMID})")
 
     _enqueue_opt_confirmation(
         _Broken(),
-        profile={"id": "p1", "locale": "en", "phone": "+260971715270"},
+        profile={"id": "p1", "locale": "en", "phone": "+260970000001"},
         kind="stop",
         inbound_message_id=WAMID,
     )
@@ -136,7 +136,7 @@ def test_an_error_quoting_a_row_prints_only_its_type(caplog: pytest.LogCaptureFi
     printed = JsonFormatter().format(record)
     assert '"error_type": "RuntimeError"' in printed
     for text in (printed, _held(caplog)):
-        assert "715270" not in text
+        assert "000001" not in text
         assert WAMID not in text
 
 

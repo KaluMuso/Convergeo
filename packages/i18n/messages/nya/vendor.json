@@ -1163,6 +1163,22 @@
       "safeZone": "⚠ Safe zone",
       "safeZoneHelp": "⚠ Keep text and faces inside the dashed centre box (the middle 60%). The edges are cropped on small screens."
     },
+    "crop": {
+      "coverTitle": "⚠ Adjust your cover",
+      "logoTitle": "⚠ Adjust your logo",
+      "help": "⚠ Drag the picture to move it and use the slider to zoom. What you see in the frame is what gets saved.",
+      "frameLabel": "⚠ Crop area. Use the arrow keys to move the picture, plus and minus to zoom.",
+      "zoom": "⚠ Zoom",
+      "preview": "⚠ How it will look",
+      "previewPhone": "⚠ On a phone",
+      "previewDesktop": "⚠ On a computer",
+      "previewLogo": "⚠ Your logo",
+      "reset": "⚠ Reset",
+      "cancel": "⚠ Cancel",
+      "confirm": "⚠ Use this crop",
+      "saving": "⚠ Saving…",
+      "loadFailed": "⚠ We could not open that picture. Try another one."
+    },
     "badge": {
       "preferred": "⚠ Convergeo Preferred badge earned",
       "hint": "Earn the Preferred badge with great service — ≥20 orders, ≥4.5★, low disputes."

@@ -24,7 +24,11 @@ vi.mock("../plp/listing-grid", () => ({
 
 import { StorefrontProducts, type StorefrontListing } from "./storefront-products";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "");
+});
 
 const listing = (title: string, slug: string | null, name: string | null): StorefrontListing => ({
   id: title,

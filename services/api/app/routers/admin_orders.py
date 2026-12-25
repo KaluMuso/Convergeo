@@ -7,7 +7,8 @@ from typing import Annotated, Any, Literal, Protocol, cast
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.auth import CurrentUser, require_role
+from app.core.admin_pii import can_view_full_phone, mask_phone_last4, phone_ilike_pattern
+from app.core.auth import CurrentUser, get_current_user, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
@@ -122,6 +123,9 @@ class OrderDetailOut(BaseModel):
     vendor_slug: str
     customer_id: UUID
     customer_phone: str | None
+    # Cash orders only, and only for admins who may confirm the phone: the number typed at
+    # checkout. Not verified; it may differ from the profile number above.
+    checkout_contact_phone: str | None = None
     customer_display_name: str | None
     created_at: datetime
     items: list[OrderItemOut]
@@ -338,6 +342,7 @@ def _search_orders(
     before: datetime | None = None,
     before_id: str | None = None,
     limit: int = RECENT_PAGE,
+    full_phone: bool = True,
 ) -> list[OrderSearchItem]:
     order_rows: list[dict[str, Any]] = []
 
@@ -375,14 +380,20 @@ def _search_orders(
             )
             order_rows = list(response.data or [])
         else:
-            order_rows = _search_by_phone_or_vendor(client, phone=general, vendor=general)
+            order_rows = _search_by_phone_or_vendor(
+                client, phone=general, vendor=general, full_phone=full_phone
+            )
     else:
         if phone:
-            validated_phone = _validate_phone(phone)
-            order_rows = _search_by_phone(client, validated_phone)
+            # Admins who see four digits may search by exactly the last four.
+            last_four = not full_phone and re.fullmatch(r"\d{4}", phone.strip())
+            validated_phone = phone.strip() if last_four else _validate_phone(phone)
+            order_rows = _search_by_phone(client, validated_phone, full_phone=full_phone)
         if vendor and not order_rows:
             validated_vendor = _sanitize_search(vendor, field="vendor")
             order_rows = _search_by_vendor(client, validated_vendor)
+        if not full_phone and (phone or vendor) and not order_rows:
+            return []  # a partial number must not fall back to listing orders by status
         if status:
             validated_status = _validate_status(status)
             query = _table(client, "orders").select("*").eq("status", validated_status)
@@ -439,9 +450,14 @@ def _int_or_zero(value: Any) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
-def _search_by_phone(client: ServiceRoleClient, phone: str) -> list[dict[str, Any]]:
+def _search_by_phone(
+    client: ServiceRoleClient, phone: str, *, full_phone: bool = True
+) -> list[dict[str, Any]]:
+    pattern = phone_ilike_pattern(phone, full=full_phone)
+    if pattern is None:
+        return []  # a partial number never matches for admins who only see four digits
     profile_response = (
-        _table(client, "profiles").select("id").ilike("phone", f"%{phone}%").limit(50).execute()
+        _table(client, "profiles").select("id").ilike("phone", pattern).limit(50).execute()
     )
     profile_rows = profile_response.data or []
     if not profile_rows:
@@ -482,9 +498,9 @@ def _search_by_vendor(client: ServiceRoleClient, vendor_query: str) -> list[dict
 
 
 def _search_by_phone_or_vendor(
-    client: ServiceRoleClient, *, phone: str, vendor: str
+    client: ServiceRoleClient, *, phone: str, vendor: str, full_phone: bool = True
 ) -> list[dict[str, Any]]:
-    by_phone = _search_by_phone(client, phone)
+    by_phone = _search_by_phone(client, phone, full_phone=full_phone)
     by_vendor = _search_by_vendor(client, vendor)
     seen: set[str] = set()
     merged: list[dict[str, Any]] = []
@@ -504,7 +520,32 @@ def _load_order_row(client: ServiceRoleClient, order_id: str) -> dict[str, Any]:
     return cast(dict[str, Any], row)
 
 
-def _build_order_detail(client: ServiceRoleClient, order_row: dict[str, Any]) -> OrderDetailOut:
+def _load_checkout_contact_phone(
+    client: ServiceRoleClient, order_row: dict[str, Any]
+) -> str | None:
+    """The phone typed at checkout for a cash order (None for other orders or when absent)."""
+    if not order_row.get("cod") or order_row.get("cod_phone_confirmed_at"):
+        return None  # not a cash order, or the call is already recorded
+    if not order_row.get("checkout_group_id"):
+        return None
+    response = (
+        _table(client, "checkout_groups")
+        .select("contact_phone")
+        .eq("id", str(order_row["checkout_group_id"]))
+        .maybe_single()
+        .execute()
+    )
+    row = response.data
+    phone = row.get("contact_phone") if isinstance(row, dict) else None
+    return str(phone).strip() or None if phone else None
+
+
+def _build_order_detail(
+    client: ServiceRoleClient,
+    order_row: dict[str, Any],
+    *,
+    include_checkout_phone: bool = False,
+) -> OrderDetailOut:
     order_id = str(order_row["id"])
     vendor_map = _load_vendor_map(client, {str(order_row["vendor_id"])})
     profile_map = _load_profile_map(client, {str(order_row["customer_id"])})
@@ -620,6 +661,9 @@ def _build_order_detail(client: ServiceRoleClient, order_row: dict[str, Any]) ->
         vendor_slug=vendor.get("slug") or "—",
         customer_id=order_row["customer_id"],
         customer_phone=profile.get("phone"),
+        checkout_contact_phone=(
+            _load_checkout_contact_phone(client, order_row) if include_checkout_phone else None
+        ),
         customer_display_name=profile.get("display_name"),
         created_at=_parse_timestamp(order_row["created_at"]),
         items=items,
@@ -771,6 +815,7 @@ def post_manual_escrow_transaction(
 
 @orders_router.get("/search", response_model=list[OrderSearchItem])
 async def search_orders(
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     order_id: Annotated[str | None, Query(max_length=MAX_SEARCH_LEN)] = None,
     phone: Annotated[str | None, Query(max_length=MAX_SEARCH_LEN)] = None,
@@ -781,8 +826,13 @@ async def search_orders(
     before_id: Annotated[UUID | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=RECENT_PAGE)] = RECENT_PAGE,
 ) -> list[OrderSearchItem]:
-    """With no criteria, returns the newest orders; page with ``before`` / ``before_id``."""
-    return _search_orders(
+    """With no criteria, returns the newest orders; page with ``before`` / ``before_id``.
+
+    Searching by a full phone number works for everyone who can search; the answer shows the
+    full number only to admins who may contact the customer, others see the last four digits.
+    """
+    full_phone = can_view_full_phone(current_user, service_client)
+    items = _search_orders(
         service_client,
         order_id=order_id,
         phone=phone,
@@ -792,16 +842,28 @@ async def search_orders(
         before=before,
         before_id=str(before_id) if before_id is not None else None,
         limit=limit,
+        full_phone=full_phone,
     )
+    if full_phone:
+        return items
+    return [
+        item.model_copy(update={"customer_phone": mask_phone_last4(item.customer_phone)})
+        for item in items
+    ]
 
 
 @orders_router.get("/{order_id}", response_model=OrderDetailOut)
 async def get_order_detail(
     order_id: UUID,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> OrderDetailOut:
     row = _load_order_row(service_client, str(order_id))
-    return _build_order_detail(service_client, row)
+    may_confirm = can_view_full_phone(current_user, service_client)
+    detail = _build_order_detail(service_client, row, include_checkout_phone=may_confirm)
+    if may_confirm:
+        return detail
+    return detail.model_copy(update={"customer_phone": mask_phone_last4(detail.customer_phone)})
 
 
 @orders_router.post("/{order_id}/dispatch", response_model=DispatchResponse)

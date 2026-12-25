@@ -1,6 +1,6 @@
 {
   "name": "Ops alert router (production)",
-  "description": "Shared error workflow: redact, P0/P1/P2, 30-min dedupe, email operators, P0 escalation after 10 min. Background ticks alert on 2nd gateway failure in a row; money jobs on 1st. A money job from an allowlisted single-trigger workflow whose next run succeeds within one run interval + 1 min is auto-resolved with a recovered note and not escalated. Mute via ops_alert_mute.",
+  "description": "Shared error workflow: redact, P0/P1/P2, 30-min dedupe, email operators, P0 escalation after 10 min. Background ticks alert on 2nd gateway failure in a row; money jobs on 1st. A money job from an allowlisted single-trigger workflow whose next run succeeds within one run interval + 1 min is auto-resolved with a recovered note and not escalated. Mute via ops_alert_mute. IMPORT: open node 'Settings (alert addresses)' and replace REPLACE_WITH_ALERT_EMAIL, or alerts fail loudly.",
   "active": false,
   "nodes": [
     {
@@ -566,7 +566,7 @@
       "typeVersion": 1,
       "position": [-50, 150],
       "parameters": {
-        "content": "## Ops alert router (production)\nAlerts go by email only, via the Resend web API (credential **Resend Ops Alerts**, api.resend.com). Recipients: convergeozambia@gmail.com and prosper2kaluba@gmail.com.\nWhatsApp DMs (WAHA) were removed 28 Nov 2026; WhatsApp returns later through the official Cloud API.\nDedupe: data table ops_alert_incidents, keyed workflow|node|error_class, 30-minute window. P0 with no ack after 10 min sends an ESCALATED email.\nSMTP was dropped: the Hetzner box cannot reach Resend SMTP ports (timeouts).\nMessages carry only: incident id, env, severity, category, timestamp, short impact summary, Admin link.",
+        "content": "## Ops alert router (production)\nAlerts go by email only, via the Resend web API (credential **Resend Ops Alerts**, api.resend.com). Recipients: set in node **Settings (alert addresses)** (fill it in on import; until then every run fails loudly).\nWhatsApp DMs (WAHA) were removed 28 Nov 2026; WhatsApp returns later through the official Cloud API.\nDedupe: data table ops_alert_incidents, keyed workflow|node|error_class, 30-minute window. P0 with no ack after 10 min sends an ESCALATED email.\nSMTP was dropped: the Hetzner box cannot reach Resend SMTP ports (timeouts).\nMessages carry only: incident id, env, severity, category, timestamp, short impact summary, Admin link.",
         "color": 4,
         "width": 560,
         "height": 420
@@ -620,7 +620,7 @@
         "authentication": "genericCredentialType",
         "contentType": "json",
         "genericAuthType": "httpHeaderAuth",
-        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert ' + $('Apply Dedupe Window').item.json.severity + '] ' + $('Apply Dedupe Window').item.json.category + ' - ' + $('Apply Dedupe Window').item.json.incident_id, text: $('Apply Dedupe Window').item.json.text + (['P0','P1'].includes($('Apply Dedupe Window').item.json.severity) ? '\\n\\nAcknowledge (one tap, link valid 60 minutes, opens a confirm page):\\nhttps://n8n.vergeo5.com/webhook/ops-ack-link?t=' + $('Generate Ack Token').item.json.ack_token : '') }) }}",
+        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: $('Settings (alert addresses)').first().json.alert_to, subject: '[Vergeo5 Alert ' + $('Apply Dedupe Window').item.json.severity + '] ' + $('Apply Dedupe Window').item.json.category + ' - ' + $('Apply Dedupe Window').item.json.incident_id, text: $('Apply Dedupe Window').item.json.text + (['P0','P1'].includes($('Apply Dedupe Window').item.json.severity) ? '\\n\\nAcknowledge (one tap, link valid 60 minutes, opens a confirm page):\\nhttps://n8n.vergeo5.com/webhook/ops-ack-link?t=' + $('Generate Ack Token').item.json.ack_token : '') }) }}",
         "method": "POST",
         "options": {
           "timeout": 20000
@@ -644,7 +644,7 @@
         "authentication": "genericCredentialType",
         "contentType": "json",
         "genericAuthType": "httpHeaderAuth",
-        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert ' + $('Apply Dedupe Window').first().json.severity + '] ESCALATED, no ack in 10 min - ' + $('Apply Dedupe Window').first().json.category + ' - ' + $('Apply Dedupe Window').first().json.incident_id, text: $('Apply Dedupe Window').first().json.text + '\\n\\nAcknowledge (one tap, link valid 60 minutes from the first alert, opens a confirm page):\\nhttps://n8n.vergeo5.com/webhook/ops-ack-link?t=' + $('Generate Ack Token').first().json.ack_token }) }}",
+        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: $('Settings (alert addresses)').first().json.alert_to, subject: '[Vergeo5 Alert ' + $('Apply Dedupe Window').first().json.severity + '] ESCALATED, no ack in 10 min - ' + $('Apply Dedupe Window').first().json.category + ' - ' + $('Apply Dedupe Window').first().json.incident_id, text: $('Apply Dedupe Window').first().json.text + '\\n\\nAcknowledge (one tap, link valid 60 minutes from the first alert, opens a confirm page):\\nhttps://n8n.vergeo5.com/webhook/ops-ack-link?t=' + $('Generate Ack Token').first().json.ack_token }) }}",
         "method": "POST",
         "options": {
           "timeout": 20000
@@ -1232,7 +1232,7 @@
         "authentication": "genericCredentialType",
         "contentType": "json",
         "genericAuthType": "httpHeaderAuth",
-        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: [\"convergeozambia@gmail.com\", \"prosper2kaluba@gmail.com\"], subject: '[Vergeo5 Alert RECOVERED] ' + $('Apply Dedupe Window').first().json.category + ' - ' + $('Apply Dedupe Window').first().json.incident_id, text: 'Recovered, no action needed. ' + $('Apply Dedupe Window').first().json.workflow_name + ' failed once and the next run succeeded shortly after. Incident ' + $('Apply Dedupe Window').first().json.incident_id + ' was auto-resolved and will not escalate.' }) }}",
+        "jsonBody": "={{ JSON.stringify({ from: \"Vergeo5 Alerts <alerts@mail.vergeo5.com>\", reply_to: \"support@vergeo5.com\", to: $('Settings (alert addresses)').first().json.alert_to, subject: '[Vergeo5 Alert RECOVERED] ' + $('Apply Dedupe Window').first().json.category + ' - ' + $('Apply Dedupe Window').first().json.incident_id, text: 'Recovered, no action needed. ' + $('Apply Dedupe Window').first().json.workflow_name + ' failed once and the next run succeeded shortly after. Incident ' + $('Apply Dedupe Window').first().json.incident_id + ' was auto-resolved and will not escalate.' }) }}",
         "method": "POST",
         "options": {
           "timeout": 20000
@@ -1260,6 +1260,18 @@
       },
       "position": [3250, 420],
       "webhookId": "d29cfa62-16a9-584f-b845-a92021981e75"
+    },
+    {
+      "id": "settings-alert-addresses",
+      "name": "Settings (alert addresses)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [0, 310],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// SETTINGS: type the alert address(es) below when importing (comma separated), then save.\n// The repo file keeps a placeholder on purpose. While it is still there this node fails every run, loudly.\nconst ALERT_TO = 'REPLACE_WITH_ALERT_EMAIL';\nconst list = ALERT_TO.split(',').map(function (x) { return x.trim(); }).filter(Boolean);\nif (!list.length || list.some(function (x) { return x.indexOf('REPLACE_WITH') >= 0 || x.indexOf('@') < 1; })) {\n  throw new Error('Alert router: open the node \"Settings (alert addresses)\" and replace REPLACE_WITH_ALERT_EMAIL with the real address.');\n}\nreturn $input.all().map(function (i) { return { json: Object.assign({}, i.json, { alert_to: list }) }; });\n"
+      }
     }
   ],
   "connections": {
@@ -1267,7 +1279,7 @@
       "main": [
         [
           {
-            "node": "Normalise and Redact",
+            "node": "Settings (alert addresses)",
             "type": "main",
             "index": 0
           }
@@ -1373,7 +1385,7 @@
       "main": [
         [
           {
-            "node": "Normalise and Redact",
+            "node": "Settings (alert addresses)",
             "type": "main",
             "index": 0
           }
@@ -1690,6 +1702,17 @@
         [
           {
             "node": "Read Ack State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings (alert addresses)": {
+      "main": [
+        [
+          {
+            "node": "Normalise and Redact",
             "type": "main",
             "index": 0
           }
