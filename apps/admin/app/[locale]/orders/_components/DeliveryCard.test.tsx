@@ -51,12 +51,14 @@ function orderWith(phone: string | null): OrderDetail {
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 
-async function mount(phone: string | null) {
+async function mount(phone: string | null, extra: Partial<OrderDetail> = {}) {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
   await act(async () => {
-    root!.render(<DeliveryCard locale="en" order={orderWith(phone)} board={null} />);
+    root!.render(
+      <DeliveryCard locale="en" order={{ ...orderWith(phone), ...extra }} board={null} />,
+    );
     await Promise.resolve();
   });
 }
@@ -82,5 +84,15 @@ describe("DeliveryCard customer phone", () => {
     expect(document.querySelector('a[href^="tel:"]')).toBeNull();
     expect(document.querySelector('a[href^="https://wa.me/"]')).toBeNull();
     expect(document.body.textContent).not.toContain("copy");
+  });
+
+  it("says when the number is the one typed at checkout", async () => {
+    await mount("+260971234567", { customer_phone_unverified: true });
+    expect(document.querySelector("[data-testid='phone-unverified']")).toBeTruthy();
+  });
+
+  it("adds no note to a profile number", async () => {
+    await mount("+260971234567");
+    expect(document.querySelector("[data-testid='phone-unverified']")).toBeNull();
   });
 });

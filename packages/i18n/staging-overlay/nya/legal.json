@@ -37,7 +37,7 @@
   "privacy.sections.retention.heading": "⚠ Nthawi yosunga",
   "privacy.sections.security.body": "⚠ Timagwiritsa ntchito chitetezo cha encryption panjira, chitetezo chapansi pa database, zinsinsi za pa server ndi kuwongolera kulowa. Zolemba zofunika kwambiri (KYC, malisiti) zimasungidwa m'malo achinsinsi okhala ndi malamulo okhwima.",
   "privacy.sections.security.heading": "⚠ Chitetezo",
-  "privacy.sections.sharing.body": "⚠ Timagawana zambiri ndi ogulitsa (kukwaniritsa ma-order), othandizira kulipira (Lenco), otumiza mauthenga (Resend, za imelo), ndi othandizira zaukadaulo omwe amasunga ndi kuteteza nsanjayi (Hetzner ku ma-server, Supabase ku database, Vercel ku ma-web app, Cloudflare ku DNS ndi chitetezo), komanso akuluakulu aboma lamulo likafuna. Onse ali ndi mgwirizano.",
+  "privacy.sections.sharing.body": "⚠ Timagawana zambiri ndi ogulitsa (kukwaniritsa ma-order), othandizira kulipira (Lenco), otumiza mauthenga (Resend, za imelo), ndi othandizira zaukadaulo omwe amasunga ndi kuteteza nsanjayi (Hetzner ku ma-server, Supabase ku database, Vercel ku ma-web app, Cloudflare ku DNS ndi chitetezo), komanso akuluakulu aboma lamulo likafuna.",
   "privacy.sections.sharing.heading": "⚠ Kugawana zambiri",
   "privacy.sections.use.body": "⚠ Timagwiritsa ntchito zambiri zanu poyendetsa msika, kukonza malipiro ndi kusunga ndalama, kutumiza zidziwitso, kukonza kusaka, kutsatira lamulo ndi kuthetsa mikangano. Sitigulitsa zambiri zanu.",
   "privacy.sections.use.heading": "⚠ Mmene timagwiritsira ntchito zambiri",

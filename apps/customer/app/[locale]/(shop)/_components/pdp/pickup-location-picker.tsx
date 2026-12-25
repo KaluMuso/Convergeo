@@ -21,8 +21,8 @@ export type PickupLocationPickerProps = {
 };
 
 /**
- * Explicit branch selection for a branch-tracked listing — never
- * auto-selects. Rendered only when the listing is known branch-tracked
+ * Branch selection for a branch-tracked listing. A listing with exactly one
+ * branch arrives already selected and still shows its name. Rendered only when the listing is known branch-tracked
  * (see use-pickup-location-selection.ts); a legacy pooled listing never
  * shows this at all.
  */
