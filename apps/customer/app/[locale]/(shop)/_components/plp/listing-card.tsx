@@ -279,6 +279,7 @@ export function ListingCard({
       vendorSlug={listing.vendorSlug}
       vendorName={listing.vendorName}
       stopPropagation
+      variant="flow"
       data-testid="listing-card-vendor-link"
     />
   );

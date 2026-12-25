@@ -76,4 +76,49 @@ describe("customer otp page", () => {
     );
     expect(otpFormPropsCalls).toHaveLength(1);
   });
+
+  it("sign-in flow: neutral line, create-account link, and neutral resend; sign-up flow unchanged", async () => {
+    const signIn = render(
+      await OtpPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({
+          phone: "+260970000004",
+          flow: "signin",
+          next: "/en/checkout",
+        }),
+      }),
+    );
+    expect(signIn.container.textContent).toContain("If this number has an account");
+    expect(signIn.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      "/en/signup?next=%2Fen%2Fcheckout",
+    );
+    signIn.unmount();
+
+    const signUp = render(
+      await OtpPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({ phone: "+260970000004" }),
+      }),
+    );
+    expect(signUp.container.textContent).not.toContain("If this number has an account");
+    expect(signUp.queryByRole("link", { name: "Create an account" })).toBeNull();
+  });
+
+  it("sign-in flow never forwards an unsafe next to the create-account link", async () => {
+    const view = render(
+      await OtpPage({
+        params: Promise.resolve({ locale: "en" }),
+        searchParams: Promise.resolve({
+          phone: "+260970000004",
+          flow: "signin",
+          next: "//evil.test",
+        }),
+      }),
+    );
+    expect(view.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+      "href",
+      "/en/signup",
+    );
+  });
 });

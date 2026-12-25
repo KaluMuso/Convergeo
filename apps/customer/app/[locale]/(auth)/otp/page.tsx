@@ -5,14 +5,14 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { buildPageMetadata } from "../../../../lib/page-title";
-import { maskPhone } from "../_components/auth-utils";
+import { forwardableNextParam, maskPhone } from "../_components/auth-utils";
 import { OtpForm } from "../_components/otp-form";
 
 import type { Metadata } from "next";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ phone?: string; next?: string }>;
+  searchParams: Promise<{ phone?: string; next?: string; flow?: string }>;
 };
 
 export function generateStaticParams() {
@@ -30,7 +30,7 @@ export async function generateMetadata({
 
 export default async function OtpPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
-  const { phone, next } = await searchParams;
+  const { phone, next, flow } = await searchParams;
 
   if (!LOCALES.includes(locale as Locale)) {
     return null;
@@ -56,7 +56,12 @@ export default async function OtpPage({ params, searchParams }: PageProps) {
   const throttled = String(t.raw("errors.throttled"));
   const digitLabel = String(t.raw("otp.digitLabel"));
   const resendIn = String(t.raw("otp.resendIn"));
-  const sentMessage = String(t.raw("otp.sent")).replace("{phone}", maskPhone(phone));
+  const signIn = flow === "signin";
+  const safeNext = typeof next === "string" ? forwardableNextParam(locale, next) : null;
+  const sentMessage = String(t.raw(signIn ? "otp.sentIfAccount" : "otp.sent")).replace(
+    "{phone}",
+    maskPhone(phone),
+  );
 
   const labels = {
     ariaGroup: t("otp.ariaGroup"),
@@ -91,7 +96,17 @@ export default async function OtpPage({ params, searchParams }: PageProps) {
         loginPath="/login"
         defaultNextPath={`/${locale}`}
         nextParam={next}
+        signIn={signIn}
       />
+
+      {signIn ? (
+        <Link
+          href={`/${locale}/signup${safeNext ? `?next=${encodeURIComponent(safeNext)}` : ""}`}
+          className="inline-flex min-h-11 items-center justify-center font-body text-sm font-medium text-primary underline-offset-2 hover:underline"
+        >
+          {t("login.signupLink")}
+        </Link>
+      ) : null}
 
       <details
         className="group rounded-card border border-border bg-surface px-4 py-3"

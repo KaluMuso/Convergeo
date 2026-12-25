@@ -13,6 +13,7 @@ import {
   formatE164,
   forwardableNextParam,
   isCodeLimitError,
+  isLostConnection,
   isValidZambianMobile,
   normalizeNationalNumber,
   parseRetryAfterFromResponse,
@@ -106,7 +107,12 @@ export function PhoneForm({
         },
       });
 
-      if (error) {
+      // Sign-in refuses a number with no account. Show the same code page as for a number that has one,
+      // so this page does not tell the two apart. A code limit and a lost connection keep their messages.
+      const neutralRefusal =
+        mode === "login" && Boolean(error) && !isCodeLimitError(error) && !isLostConnection(error);
+
+      if (error && !neutralRefusal) {
         // The WhatsApp sign-in code limit is 3 codes per 10 minutes and Auth gives no retry-after,
         // so a "wait 60 seconds" count would be wrong. codeLimit says to wait and points to email or Google.
         setFormError(
@@ -116,6 +122,9 @@ export function PhoneForm({
       }
 
       const params = new URLSearchParams({ phone });
+      if (mode === "login") {
+        params.set("flow", "signin");
+      }
       const forwardNext = forwardableNextParam(locale, nextParam);
       if (forwardNext) {
         params.set("next", forwardNext);

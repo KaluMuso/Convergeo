@@ -1,9 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import {
-  isDemoListingPublicId,
-  shouldShowSampleListingBadge,
-} from "./demo-listing";
+import { isDemoListingPublicId, shouldShowSampleListingBadge } from "./demo-listing";
 
 describe("isDemoListingPublicId", () => {
   it("detects demo/ seed public IDs", () => {
@@ -23,15 +20,19 @@ describe("isDemoListingPublicId", () => {
 
 describe("shouldShowSampleListingBadge", () => {
   it("hides sample badges in production by default", () => {
-    expect(shouldShowSampleListingBadge({ NODE_ENV: "production" })).toBe(
-      false,
-    );
+    expect(shouldShowSampleListingBadge({ NODE_ENV: "production" })).toBe(false);
+  });
+
+  it("reads the build environment when called with no argument", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(shouldShowSampleListingBadge()).toBe(false);
+    vi.stubEnv("NODE_ENV", "development");
+    expect(shouldShowSampleListingBadge()).toBe(true);
+    vi.unstubAllEnvs();
   });
 
   it("shows sample badges outside production", () => {
-    expect(shouldShowSampleListingBadge({ NODE_ENV: "development" })).toBe(
-      true,
-    );
+    expect(shouldShowSampleListingBadge({ NODE_ENV: "development" })).toBe(true);
     expect(shouldShowSampleListingBadge({ NODE_ENV: "test" })).toBe(true);
   });
 
