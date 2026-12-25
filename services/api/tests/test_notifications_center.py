@@ -63,6 +63,13 @@ class FakeQuery:
         self.filters.append(lambda r: str(r.get(column)) <= str(value))
         return self
 
+    def gte(self, column: str, value: Any) -> FakeQuery:
+        self.filters.append(lambda r: r.get(column) is not None and str(r[column]) >= str(value))
+        return self
+
+    def maybe_single(self) -> FakeQuery:
+        return self
+
     def in_(self, column: str, values: list[Any]) -> FakeQuery:
         self.filters.append(lambda r: r.get(column) in values)
         return self

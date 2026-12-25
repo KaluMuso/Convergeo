@@ -10637,6 +10637,69 @@ export type Database = {
           },
         ]
       }
+      vendor_push_deliveries: {
+        Row: {
+          attempts: number
+          created_at: string
+          device_token_id: string
+          id: string
+          kind: string
+          last_error: string | null
+          next_attempt_at: string
+          order_id: string
+          receipt_checked_at: string | null
+          sent_at: string | null
+          status: string
+          ticket_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          attempts?: number
+          created_at?: string
+          device_token_id: string
+          id?: string
+          kind: string
+          last_error?: string | null
+          next_attempt_at?: string
+          order_id: string
+          receipt_checked_at?: string | null
+          sent_at?: string | null
+          status?: string
+          ticket_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          created_at?: string
+          device_token_id?: string
+          id?: string
+          kind?: string
+          last_error?: string | null
+          next_attempt_at?: string
+          order_id?: string
+          receipt_checked_at?: string | null
+          sent_at?: string | null
+          status?: string
+          ticket_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vendor_push_deliveries_device_token_id_fkey"
+            columns: ["device_token_id"]
+            isOneToOne: false
+            referencedRelation: "device_tokens"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vendor_push_deliveries_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vendor_quotas: {
         Row: {
           created_at: string
@@ -12231,6 +12294,7 @@ export type Database = {
         Args: { p_class: string; p_vendor_id: string }
         Returns: boolean
       }
+      vendor_order_push_enqueue: { Args: { p_limit?: number }; Returns: number }
       vendor_plan_fee_accrues: {
         Args: { p_at?: string; p_vendor_id: string }
         Returns: boolean
