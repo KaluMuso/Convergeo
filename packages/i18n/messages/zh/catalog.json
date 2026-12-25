@@ -703,7 +703,6 @@
     "pickupToday": "今日可自提",
     "pickupTomorrow": "明日可自提",
     "pickupDays": "{min}–{max} 天后可自提",
-    "deliveryToday": "今日从店铺发出，大多数订单次日送达",
     "deliveryTomorrow": "明日从店铺发出",
     "deliveryDays": "卢萨卡配送，约 {min}–{max} 天送达"
   },

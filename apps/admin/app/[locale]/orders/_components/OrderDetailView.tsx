@@ -16,7 +16,7 @@ const backLinkClass =
 
 import { type OrderDetail, ordersApi } from "./api";
 import { CodPhoneConfirmPanel } from "./CodPhoneConfirmPanel";
-import { DeliveryCard } from "./DeliveryCard";
+import { DeliveryCard, pickDispatch } from "./DeliveryCard";
 import { type Board } from "./dispatch-board-model";
 import { DispatchPanel } from "./DispatchPanel";
 import { EscrowPanel } from "./EscrowPanel";
@@ -82,11 +82,16 @@ export function OrderDetailView({ locale, orderId }: OrderDetailViewProps) {
     );
   }
 
+  const dispatch = pickDispatch(order, board);
+  // An unloaded or failed board counts as open: never offer a hand-over that could skip the code.
+  const courierOpen =
+    board === null || Boolean(dispatch && !["failed", "cancelled"].includes(dispatch.status));
   const guard = {
     status: order.status,
     fulfilment: order.fulfilment,
     cod: order.cod,
     paid: order.payments.some((payment) => payment.status === "success"),
+    courierOpen,
   };
   const dispatchEvents = allowedAdminActions(guard)
     .map((action) => action.event)
@@ -130,6 +135,15 @@ export function OrderDetailView({ locale, orderId }: OrderDetailViewProps) {
       ) : null}
 
       <DeliveryCard locale={locale} order={order} board={board} />
+
+      {order.fulfilment === "delivery" && order.status === "ready" ? (
+        <p className="text-sm text-muted" data-testid="courier-steps">
+          {t("courierSteps")}{" "}
+          <Link className={backLinkClass} href={`/${locale}/orders/dispatch`}>
+            {t("openDispatchBoard")}
+          </Link>
+        </p>
+      ) : null}
 
       <CodPhoneConfirmPanel order={order} onConfirmed={() => void load()} />
 
