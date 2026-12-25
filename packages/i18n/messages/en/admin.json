@@ -189,8 +189,8 @@
         "dueBy": "Refund due by {at}",
         "left": "{h} h {m} min left",
         "late": "{h} h {m} min late",
-        "cutOff": "Only the 200 oldest rows are shown. More orders are waiting, so work through these first and then reload.",
-        "releasedToShop": "Part of this order was already paid to the shop. Check the amount before you refund.",
+        "cutOff": "Only the 200 oldest rows are shown and more orders are waiting. Ask for the list to be extended before you rely on it.",
+        "releasedToShop": "Some or all of this order's money was already released to the shop. Check the amount before you refund.",
         "refundStarted": "A refund has been started.",
         "openOrder": "Open order"
       },
