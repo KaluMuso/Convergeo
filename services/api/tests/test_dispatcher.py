@@ -1695,7 +1695,7 @@ async def test_points_earned_email_blocked_when_offers_true_has_no_opt_in_time(
 
 
 @pytest.mark.asyncio
-async def test_failed_row_records_why_without_contact_details(
+async def test_failed_row_records_a_code_never_provider_text(
     store: InMemoryOutboxStore,
     dispatcher: NotificationDispatcher,
 ) -> None:
@@ -1705,7 +1705,8 @@ async def test_failed_row_records_why_without_contact_details(
             dedupe: SendResult(
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
-                message="rejected buyer@example.com +260 970 000 000 see https://x.test/a?t=1",
+                message="Malformed access token EAAGfake; Hi Mary, your code is 123456",
+                reason="resend_http_422",
             )
         }
     )
@@ -1716,18 +1717,13 @@ async def test_failed_row_records_why_without_contact_details(
     assert stats.failed == 1
     updated = store.outbox[row["id"]]
     assert updated["status"] == "failed"
-    assert updated["payload"]["failure_reason"] == "rejected [email] [number] see [link]"
+    assert updated["payload"]["failure_reason"] == "resend_http_422"
+    assert "EAAGfake" not in str(updated["payload"])
+    others = [r for key, r in store.outbox.items() if key != row["id"]]
+    assert all("failure_reason" not in r["payload"] for r in others)
 
 
-@pytest.mark.parametrize(
-    ("message", "expected"),
-    [
-        ("Resend HTTP 422", "Resend HTTP 422"),
-        (None, "unknown"),
-        ("   ", "unknown"),
-        ("to=0970000000 refused", "to=[number] refused"),
-        ("x" * 500, "x" * 200),
-    ],
-)
-def test_failure_reason_is_short_and_safe(message: str | None, expected: str) -> None:
-    assert failure_reason(message) == expected
+@pytest.mark.parametrize("reason", [None, "", "has spaces", "a@b.example", "x" * 81])
+def test_failure_reason_refuses_anything_but_a_code(reason: str | None) -> None:
+    result = SendResult(success=False, message="secret text", reason=reason)
+    assert failure_reason(result) == "unspecified"

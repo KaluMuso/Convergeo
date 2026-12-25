@@ -15,6 +15,7 @@ from app.services.notifications.adapters.base import (
     ChannelAdapter,
     FailureKind,
     OutboxMessage,
+    SendResult,
 )
 from app.services.notifications.adapters.sms import sms_configured
 from app.services.notifications.adapters.whatsapp import whatsapp_configured
@@ -72,18 +73,15 @@ def _clean_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 #: Why a row ended ``failed``, kept in its payload so support can read it.
 FAILURE_REASON_KEY = "failure_reason"
-_FAILURE_REASON_MAX = 200
-_EMAIL_IN_TEXT = re.compile(r"[^\s@<>\"']+@[^\s@<>\"']+")
-_URL_IN_TEXT = re.compile(r"https?://\S+")
-_NUMBER_IN_TEXT = re.compile(r"\+?\d(?:[\s().-]?\d){6,}")
+_SAFE_REASON = re.compile(r"[A-Za-z0-9_]{1,80}")
 
 
-def failure_reason(message: str | None) -> str:
-    """A provider error made safe to store: no address, phone number or link."""
-    text = _URL_IN_TEXT.sub("[link]", message or "")
-    text = _EMAIL_IN_TEXT.sub("[email]", text)
-    text = _NUMBER_IN_TEXT.sub("[number]", text)
-    return " ".join(text.split())[:_FAILURE_REASON_MAX] or "unknown"
+def failure_reason(result: SendResult) -> str:
+    """The adapter's fixed code, never ``result.message``: provider text can echo a
+    token, a phone number or the message itself."""
+    if result.reason and _SAFE_REASON.fullmatch(result.reason):
+        return result.reason
+    return "unspecified"
 
 
 DEFAULT_BACKOFF_BASE_SECONDS = 60
@@ -889,7 +887,7 @@ class NotificationDispatcher:
             self.mark_failed(
                 row_id,
                 attempts=int(fresh.get("attempts", 0)) + 1,
-                payload={**original_payload, FAILURE_REASON_KEY: f"no adapter for {channel}"},
+                payload={**original_payload, FAILURE_REASON_KEY: "no_channel_adapter"},
             )
             return "failed"
 
@@ -1008,7 +1006,7 @@ class NotificationDispatcher:
             # belongs to this channel's row only.
             failed_payload = {
                 **original_payload,
-                FAILURE_REASON_KEY: failure_reason(result.message),
+                FAILURE_REASON_KEY: failure_reason(result),
             }
             if not self.mark_failed(row_id, attempts=attempts, payload=failed_payload):
                 return "skipped"
