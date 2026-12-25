@@ -728,7 +728,6 @@
     "pickupToday": "Retrait aujourd'hui",
     "pickupTomorrow": "Retrait demain",
     "pickupDays": "Retrait sous {min} à {max} jours",
-    "deliveryToday": "Quitte la boutique aujourd'hui. La plupart arrivent demain",
     "deliveryTomorrow": "Quitte la boutique demain",
     "deliveryDays": "Livraison à Lusaka sous {min}–{max} jours"
   },
