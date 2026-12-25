@@ -24,6 +24,10 @@ def test_incomplete_number_does_not_normalise(raw: str) -> None:
 def test_contacting_admin_keeps_partial_search() -> None:
     assert phone_ilike_pattern("97123", full=True) == "%97123%"
     assert phone_ilike_pattern("+260 971", full=True) == "%260971%"
+    # A number typed the local way matches the stored +260 number.
+    assert phone_ilike_pattern("0971234567", full=True) == "%260971234567%"
+    assert phone_ilike_pattern("097", full=True) == "%26097%"
+    assert phone_ilike_pattern("0123", full=True) == "%0123%"
 
 
 def test_masked_admin_can_search_only_complete_or_last_four() -> None:
@@ -59,5 +63,5 @@ def test_text_that_is_not_a_phone_never_searches_the_phone_field(text: str, full
 
 
 def test_phone_looking_text_with_separators_still_searches() -> None:
-    assert phone_ilike_pattern("(097) 123-4567", full=True) == "%0971234567%"
+    assert phone_ilike_pattern("(097) 123-4567", full=True) == "%260971234567%"
     assert phone_ilike_pattern("+260 97 123 4567", full=False) == "%260971234567"
