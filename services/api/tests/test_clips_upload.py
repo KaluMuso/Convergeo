@@ -523,6 +523,16 @@ def test_a_valid_callback_advances_to_pending_review(api: TestClient, store: Sto
     assert row["poster_url"] == "https://cdn/poster.webp"
 
 
+def test_a_clip_shorter_than_a_second_is_stored_as_one(api: TestClient, store: Store) -> None:
+    """The database refuses a duration of 0, on this try and on every retry."""
+    raw = _callback_body(clip_id=_seed_screening_clip(store), duration=0.6)
+    assert (
+        api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw)).status_code
+        == 200
+    )
+    assert store.rows("video_clips")[0]["duration_s"] == 1
+
+
 def test_a_bad_signature_is_403(api: TestClient, store: Store) -> None:
     clip_id = _seed_screening_clip(store)
     raw = _callback_body(clip_id=clip_id)

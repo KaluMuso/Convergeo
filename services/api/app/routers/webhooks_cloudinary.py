@@ -211,8 +211,9 @@ def _apply_callback(
 ) -> Response:
     """Do the work of one claimed callback. Safe to repeat after a failure.
 
-    The status change is the last write, so a try that broke leaves the clip in
-    ``screening`` and the next try starts over.
+    The status changes after the media is saved, so a try that broke before it leaves
+    the clip in ``screening`` and the next try starts over. The cost counter may then
+    count one clip twice, which is the careful side for a spending limit.
     """
 
     status = str(clip.get("status") or "")
@@ -247,7 +248,8 @@ def _apply_callback(
         "cloudinary_public_id": public_id,
     }
     if reported_duration is not None:
-        patch["duration_s"] = int(reported_duration)
+        # The column refuses 0, and a refused write would fail on every retry.
+        patch["duration_s"] = max(1, int(reported_duration))
 
     service_client.client.table(CLIPS_TABLE).update(patch).eq("id", clip_id).execute()
 
