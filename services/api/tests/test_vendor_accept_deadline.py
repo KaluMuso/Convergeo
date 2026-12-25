@@ -155,6 +155,9 @@ def test_candidate_sql_waits_for_payment_time_not_order_creation() -> None:
     assert "2026-12-06T00:00:00" in script
     # Floor: orders paid before the configured start are never touched.
     assert "BETWEEN" in script
+    # Goods only: tickets and services stay placed after payment and are never touched.
+    assert "oi.item_kind = 'product'" in script
+    assert "oi.item_kind <> 'product'" in script
 
 
 def test_system_may_reject_placed_order() -> None:

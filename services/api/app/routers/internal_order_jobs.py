@@ -385,6 +385,9 @@ def _list_unaccepted_paid_candidates(
 
     The clock starts when the (latest) successful payment was recorded, not when the
     order was created, so a slow buyer never shortens the vendor's window.
+
+    Goods only. Ticket and service orders stay ``placed`` after payment because no shop
+    has to accept them, so an order with any other kind of line is never a candidate.
     """
     deadline_sql = sql_literal((now - timedelta(hours=hours)).isoformat())
     since_sql = sql_literal(since.isoformat())
@@ -395,6 +398,10 @@ FROM public.orders o
 WHERE o.status = 'placed'
   AND o.cod = false
   AND public.order_has_collected_money(o.id)
+  AND EXISTS (SELECT 1 FROM public.order_items oi
+              WHERE oi.order_id = o.id AND oi.item_kind = 'product')
+  AND NOT EXISTS (SELECT 1 FROM public.order_items oi
+                  WHERE oi.order_id = o.id AND oi.item_kind <> 'product')
   AND (
     SELECT max(p.updated_at)
     FROM public.order_payment_checkouts(o.id) scope
