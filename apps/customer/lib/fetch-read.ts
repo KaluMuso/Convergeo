@@ -8,10 +8,11 @@
  * Hard limits (King, 25 Dec):
  *  - Only GET / HEAD requests without a body are ever retried. Anything else
  *    (payments, orders, anything that saves data) is sent exactly once.
- *  - Only a connection-level failure is retried. An HTTP response of any status
- *    (including 5xx) is returned as is; the API may already have seen the call.
+ *  - Only a connection-level failure (a thrown network error with a known code)
+ *    is retried. An HTTP response of any status (including 5xx) is returned as is.
+ *    Reads are safe to repeat, so a reset after the request left is also retried.
  *  - A caller abort or timeout is never retried.
- *  - At most 2 attempts in total.
+ *  - At most 2 attempts in total from this helper.
  */
 
 export const FETCH_READ_RETRY_DELAY_MS = 250;
@@ -24,7 +25,6 @@ const RETRYABLE_CODES = new Set([
   "ENOTFOUND",
   "EPIPE",
   "UND_ERR_CONNECT_TIMEOUT",
-  "UND_ERR_SOCKET",
 ]);
 
 function methodOf(input: RequestInfo | URL, init?: RequestInit): string {
@@ -51,8 +51,9 @@ export function isConnectionFailure(error: unknown): boolean {
     if (typeof code === "string" && RETRYABLE_CODES.has(code)) return true;
     cursor = (cursor as Error & { cause?: unknown }).cause;
   }
-  // Node's undici reports a bare `TypeError: fetch failed` when it cannot connect.
-  return error.message === "fetch failed";
+  // A bare `TypeError: fetch failed` with no known code is NOT retried: it also
+  // covers malformed responses and other failures that are not "could not connect".
+  return false;
 }
 
 export function isRetryableRead(input: RequestInfo | URL, init?: RequestInit): boolean {
@@ -68,8 +69,13 @@ export async function fetchRead(
   if (!isRetryableRead(input, init)) {
     return fetch(input, init);
   }
+  // Next.js deletes `init.next` from the object it is given, and for a repeat of
+  // an identical GET without a signal it hands back the first (failed) promise.
+  // So: copy init for the first attempt, and give the retry its own copy of the
+  // original options plus `keepalive`, which Next's per-render dedupe never reuses.
+  const retryInit: RequestInit = { ...init, keepalive: true };
   try {
-    return await fetch(input, init);
+    return await fetch(input, init ? { ...init } : init);
   } catch (error) {
     if (init?.signal?.aborted || !isConnectionFailure(error)) {
       throw error;
@@ -78,6 +84,6 @@ export async function fetchRead(
     if (init?.signal?.aborted) {
       throw error;
     }
-    return fetch(input, init);
+    return fetch(input, retryInit);
   }
 }

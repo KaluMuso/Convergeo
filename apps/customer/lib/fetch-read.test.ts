@@ -86,6 +86,54 @@ describe("fetchRead retries a loading page once", () => {
   it("recognises connection failures only", () => {
     expect(isConnectionFailure(connectError("ECONNRESET"))).toBe(true);
     expect(isConnectionFailure(new Error("fetch failed"))).toBe(false);
+    // bare undici "fetch failed" without a known code, and a server-closed socket
+    expect(isConnectionFailure(new TypeError("fetch failed"))).toBe(false);
+    expect(isConnectionFailure(connectError("UND_ERR_SOCKET"))).toBe(false);
+  });
+
+  it("does not retry a bare fetch failed error", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchRead("https://api.example/x", undefined, 0)).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("works under a Next-style per-render dedupe and keeps cache options", async () => {
+    // Mirrors next/dist/server/lib/dedupe-fetch.js: an identical GET with no signal
+    // and no keepalive returns the stored promise (even a rejected one), and Next
+    // deletes `init.next` from the object it was given.
+    const stored = new Map<string, Promise<Response>>();
+    let network = 0;
+    const origin = async (): Promise<Response> => {
+      network += 1;
+      if (network === 1) throw connectError("ECONNRESET");
+      return ok();
+    };
+    const seenNext: unknown[] = [];
+    const dedupe = (resource: string, options?: RequestInit & { next?: unknown }) => {
+      seenNext.push(options?.next);
+      const copy = options?.next;
+      if (options) delete options.next;
+      if (options?.signal || options?.keepalive) return origin();
+      const key = `${resource}|${JSON.stringify(copy ?? null)}`;
+      const hit = stored.get(key);
+      if (hit) return hit;
+      const pending = origin();
+      stored.set(key, pending);
+      return pending;
+    };
+    vi.stubGlobal("fetch", dedupe);
+    const response = await fetchRead(
+      "https://api.example/p",
+      { next: { revalidate: 60, tags: ["p"] } } as RequestInit,
+      0,
+    );
+    expect(response.status).toBe(200);
+    expect(network).toBe(2);
+    expect(seenNext).toEqual([
+      { revalidate: 60, tags: ["p"] },
+      { revalidate: 60, tags: ["p"] },
+    ]);
   });
 });
 
