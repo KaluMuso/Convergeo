@@ -10,6 +10,8 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Protocol
 from uuid import UUID
@@ -20,7 +22,9 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.orders.audit import run_sql_script, sql_literal
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Path, Response
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/organiser", tags=["organiser-stats"])
 
@@ -104,16 +108,26 @@ class OrganiserEventRosterResponse(StrictModel):
     attendees: list[RosterAttendee]
 
 
-def _sql_uuid(value: str) -> str:
-    return f"'{value}'::uuid"
+_UUID_RE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
 
 
 def _is_uuid(value: str) -> bool:
-    try:
-        UUID(value)
-    except ValueError:
-        return False
-    return True
+    return bool(_UUID_RE.match(value))
+
+
+def _sql_uuid(value: str) -> str:
+    """Quote a UUID for raw SQL. Anything that is not a canonical UUID is refused."""
+    if not _is_uuid(value):
+        raise ValueError("not a valid UUID")
+    return f"'{value}'::uuid"
+
+
+def _query_failed(code: str, message: str, error: str | None) -> AppError:
+    """A 500 whose body carries no database text; the detail goes to the server log only."""
+    logger.error("%s: %s", code, error)
+    return AppError(code=code, message=message, http_status=500)
 
 
 def _load_vendor_id_for_owner(owner_user_id: str) -> str | None:
@@ -175,12 +189,7 @@ ORDER BY tt.created_at ASC;
 """
     result = run_sql_script(script)
     if not result.ok:
-        raise AppError(
-            code="stats_query_failed",
-            message="Failed to load ticket type sales",
-            http_status=500,
-            details={"error": result.error},
-        )
+        raise _query_failed("stats_query_failed", "Failed to load ticket type sales", result.error)
 
     rows: list[TicketTypeSales] = []
     for raw in result.rows:
@@ -241,12 +250,7 @@ FROM per_order;
 """
     result = run_sql_script(script)
     if not result.ok or not result.rows:
-        raise AppError(
-            code="stats_query_failed",
-            message="Failed to derive escrow split",
-            http_status=500,
-            details={"error": result.error},
-        )
+        raise _query_failed("stats_query_failed", "Failed to derive escrow split", result.error)
     parts = result.rows[0].split("|", 1)
     if len(parts) != 2:
         return EscrowSplit(pending_ngwee=0, released_ngwee=0)
@@ -371,11 +375,12 @@ ORDER BY 3 DESC;
 
 @router.get("/events/{event_id}/stats", response_model=OrganiserEventStatsResponse)
 async def get_organiser_event_stats(
-    event_id: str,
+    event_id_param: Annotated[UUID, Path(alias="event_id")],
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> OrganiserEventStatsResponse:
     del service_client  # data access is raw-SQL (run_sql_script), like escrow/event_release.py
+    event_id = str(event_id_param)
 
     vendor_id = _load_vendor_id_for_owner(current_user.id)
     if vendor_id is None:
@@ -447,12 +452,7 @@ WHERE ei.event_id = {event_sql}
 """
     result = run_sql_script(script)
     if not result.ok or not result.rows:
-        raise AppError(
-            code="roster_query_failed",
-            message="Failed to load roster counts",
-            http_status=500,
-            details={"error": result.error},
-        )
+        raise _query_failed("roster_query_failed", "Failed to load roster counts", result.error)
     parts = result.rows[0].split("|", 1)
     if len(parts) != 2:
         return 0, 0
@@ -491,12 +491,7 @@ LIMIT {ROSTER_CAP};
 """
     result = run_sql_script(script)
     if not result.ok:
-        raise AppError(
-            code="roster_query_failed",
-            message="Failed to load roster",
-            http_status=500,
-            details={"error": result.error},
-        )
+        raise _query_failed("roster_query_failed", "Failed to load roster", result.error)
     attendees: list[RosterAttendee] = []
     for raw in result.rows:
         try:
