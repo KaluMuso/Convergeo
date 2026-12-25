@@ -71,3 +71,58 @@ export function cldSrcSet(publicId: string, options?: CldSrcSetOptions): string 
     )
     .join(", ");
 }
+
+const CLOUDINARY_UPLOAD_URL = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.+)$/;
+
+/**
+ * Logo delivery: never crop. `pad` returns a `c_pad,b_auto` rendition at the
+ * frame's aspect `ar` (default 1:1), so the whole mark sits inside with
+ * auto-picked padding. Without `pad` it is `c_limit` (original aspect, whole mark
+ * inside `width`), used to probe a logo's aspect cheaply.
+ */
+export function cldLogoUrl(
+  value: string,
+  options: { width: number; pad?: boolean; ar?: string; cloudName?: string },
+): string {
+  const transform = options.pad
+    ? `f_auto,q_auto,c_pad,b_auto,ar_${options.ar ?? "1:1"},w_${options.width}`
+    : `f_auto,q_auto,c_limit,w_${options.width}`;
+  if (value.startsWith("https://")) {
+    const match = CLOUDINARY_UPLOAD_URL.exec(value);
+    if (!match) {
+      // Only Cloudinary-hosted logos are delivered; other hosts fall back to initials.
+      return "";
+    }
+    return `${match[1]}${transform}/${match[2]}`;
+  }
+  if (value.startsWith("http://")) {
+    return "";
+  }
+  const cloud = resolveCloudName(options.cloudName);
+  if (!cloud) {
+    return "";
+  }
+  return `https://${CLOUDINARY_HOST}/${cloud}/image/upload/${transform}/${sanitizePublicId(value)}`;
+}
+
+/**
+ * Cover delivery: smart-crop to the banner ratio around the subject
+ * (`c_fill,g_auto`). Vendors keep text inside the centre 60% (safe zone).
+ */
+export function cldCoverUrl(value: string, options: { width: number; cloudName?: string }): string {
+  const height = Math.round((options.width * 9) / 21);
+  const transform = `f_auto,q_auto,c_fill,g_auto,w_${options.width},h_${height}`;
+  if (value.startsWith("https://")) {
+    // The vendor app stores the full upload link; only Cloudinary-hosted covers are resized.
+    const match = CLOUDINARY_UPLOAD_URL.exec(value);
+    return match ? `${match[1]}${transform}/${match[2]}` : "";
+  }
+  if (value.startsWith("http://")) {
+    return "";
+  }
+  const cloud = resolveCloudName(options.cloudName);
+  if (!cloud) {
+    return "";
+  }
+  return `https://${CLOUDINARY_HOST}/${cloud}/image/upload/${transform}/${sanitizePublicId(value)}`;
+}

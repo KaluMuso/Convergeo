@@ -11,7 +11,9 @@ import pytest
 from app.errors import AppError
 from app.routers import customer_orders as co
 from app.routers import internal_order_jobs as jobs
+from app.services import pilot_limits
 from app.services.notifications import unpaid
+from app.services.orders.state import ActorRole
 from app.services.orders.unpaid_window import (
     DEFAULT_WINDOW_MINUTES,
     MAX_WINDOW_MINUTES,
@@ -19,6 +21,18 @@ from app.services.orders.unpaid_window import (
     load_window_minutes,
     parse_window_minutes,
     pay_by,
+    pay_later_on,
+)
+from app.services.payments import unanswered
+from app.services.payments.base import ProviderOutcome
+from tests.test_pilot_limits import FakeClient, check
+from tests.test_unanswered_attempt_cancel import (
+    GROUP,
+    NOW,
+    _lenco,
+    _order,
+    _payment,
+    _Service,
 )
 
 CUSTOMER = "7ca8e9f4-4fc7-487d-bb43-069f3b0dcddf"
@@ -100,7 +114,7 @@ class TestSweeperNotices:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         seen = self._patch(monkeypatch, refuse=set())
-        assert jobs._process_unpaid_cancel(["o1", "o2"], 120) == (2, 0)
+        assert jobs._process_unpaid_cancel(["o1", "o2"], 120, pay_later=True) == (2, 0)
         assert [c["order_id"] for c in seen["cancel"]] == ["o1", "o2"]
         assert all(c["event"].value == "cancel" for c in seen["cancel"])
         assert all(c["notify"] is False for c in seen["cancel"])  # no generic "refunded" notice
@@ -112,7 +126,7 @@ class TestSweeperNotices:
     ) -> None:
         """Money landed or an attempt went live: the guard refuses, nobody is told."""
         seen = self._patch(monkeypatch, refuse={"paid"})
-        assert jobs._process_unpaid_cancel(["paid", "o2"], 120) == (1, 1)
+        assert jobs._process_unpaid_cancel(["paid", "o2"], 120, pay_later=True) == (1, 1)
         assert seen["notice"] == ["o2"]
 
     def test_window_minutes_uses_the_new_key_only(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -123,10 +137,10 @@ class TestSweeperNotices:
             return default
 
         monkeypatch.setattr(jobs, "_read_config_int", fake_read)
-        assert jobs._unpaid_window_minutes() == 120
+        assert jobs._unpaid_window_minutes(pay_later=True) == 120
         assert asked == ["unpaid_order_window_minutes"]
         monkeypatch.setattr(jobs, "_read_config_int", lambda *_a: 3)  # below the minimum
-        assert jobs._unpaid_window_minutes() == 120
+        assert jobs._unpaid_window_minutes(pay_later=True) == 120
 
 
 class TestReminderJob:
@@ -151,7 +165,8 @@ class TestReminderJob:
         assert "'initiated', 'ussd_pushed', 'pay_offline', 'success'" in sql
 
     def test_job_notifies_each_order_once_per_tick(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setattr(jobs, "_unpaid_window_minutes", lambda: 120)
+        monkeypatch.setattr(jobs, "_pay_later_on", lambda: True)
+        monkeypatch.setattr(jobs, "_unpaid_window_minutes", lambda **_k: 120)
         monkeypatch.setattr(jobs, "_list_unpaid_reminder_candidates", lambda **_k: ["o1", "o2"])
         written = {"o1"}  # o1 already has its bell row (dedupe)
 
@@ -269,8 +284,117 @@ class TestCustomerFlags:
             vendor_name="V",
             items=[],
             paid=kwargs.get("paid", False),
+            window_minutes=120,
         )
         assert summary.awaiting_payment is False and summary.pay_by is None
+
+    def test_nothing_is_awaiting_while_the_flag_is_off(self) -> None:
+        summary = co._build_order_summary(
+            order_row=self._row(), vendor_name="V", items=[], paid=False
+        )
+        assert summary.awaiting_payment is False and summary.pay_by is None
+
+
+class TestSwitchedOff:
+    """Off (the default) keeps the behaviour master has today."""
+
+    def test_flag_fails_closed(self) -> None:
+        assert pay_later_on(_ConfigClient([{"enabled": True}])) is True
+        assert pay_later_on(_ConfigClient([{"enabled": False}])) is False
+        assert pay_later_on(_ConfigClient([])) is False
+        assert pay_later_on(_ConfigClient(None, boom=True)) is False
+
+    def test_job_flag_read_fails_closed(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        for ok, rows, expected in ((True, ["true"], True), (True, [], False), (False, [], False)):
+            reply = SimpleNamespace(ok=ok, rows=rows, error=None)
+            monkeypatch.setattr(jobs, "run_sql_script", lambda _s, reply=reply: reply)
+            assert jobs._pay_later_on() is expected
+
+    def test_sweeper_keeps_the_hours_timer_and_the_usual_notice(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(jobs, "_read_config_int", lambda _key, default: default)
+        assert jobs._unpaid_window_minutes(pay_later=False) == 12 * 60
+        seen: list[dict[str, Any]] = []
+        monkeypatch.setattr(jobs, "transition_order", lambda **kw: seen.append(kw))
+        monkeypatch.setattr(
+            jobs, "notify_unpaid_expired", lambda _o: pytest.fail("pay-later notice while off")
+        )
+        assert jobs._process_unpaid_cancel(["o1"], 720) == (1, 0)
+        assert seen[0]["notify"] is True and "unpaid after 12h" in seen[0]["note"]
+
+    def test_reminder_job_does_nothing(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(jobs, "_pay_later_on", lambda: False)
+        monkeypatch.setattr(
+            jobs, "notify_unpaid_reminder", lambda _o: pytest.fail("reminder while off")
+        )
+        assert asyncio.run(jobs.remind_unpaid_batch()).scanned == 0
+
+    def test_migration_creates_the_flag_off(self) -> None:
+        assert "('pay_later', false," in TestClaimMigration.SQL
+
+
+class TestSwitchedOnCallers:
+    """The attempt closes but the order stays; unpaid holds do not use up the daily cap."""
+
+    @pytest.mark.parametrize("status", ["initiated", "cancelled"])
+    def test_closing_an_attempt_keeps_the_order(
+        self, monkeypatch: pytest.MonkeyPatch, status: str
+    ) -> None:
+        closed: list[str] = []
+        monkeypatch.setattr(unanswered, "pay_later_on", lambda _c: True)
+        monkeypatch.setattr(
+            unanswered, "apply_payment_status", lambda _s, **kw: closed.append(kw["payment_id"])
+        )
+        monkeypatch.setattr(
+            unanswered, "transition_order", lambda **_k: pytest.fail("order was cancelled")
+        )
+        outcome = asyncio.run(
+            unanswered.cancel_unanswered_attempt(
+                _Service([_payment(120, status=status)], [_order()]),
+                checkout_group_id=GROUP,
+                actor_role=ActorRole.CUSTOMER,
+                actor_id=CUSTOMER,
+                min_age_seconds=unanswered.BUYER_MIN_AGE_SECONDS,
+                query_status=_lenco(ProviderOutcome.PENDING),
+                now=NOW,
+            )
+        )
+        if status == "initiated":
+            assert outcome == unanswered.UnansweredOutcome.CANCELLED and len(closed) == 1
+        else:
+            assert outcome == unanswered.UnansweredOutcome.NOT_APPLICABLE and closed == []
+
+    @pytest.mark.parametrize(
+        ("on", "status", "cod", "counted"),
+        [
+            (False, "pending", False, True),
+            (True, "pending", False, False),
+            (True, "completed", False, True),
+            (True, "pending", True, True),
+        ],
+    )
+    def test_daily_cap_counts_only_paid_or_cash(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        on: bool,
+        status: str,
+        cod: bool,
+        counted: bool,
+    ) -> None:
+        monkeypatch.setattr(pilot_limits, "pay_later_on", lambda _c: on)
+        pilot_limits.clear_pilot_limits_cache()
+        client = FakeClient({pilot_limits.DAILY_CUSTOMER_KEY: 500_000})
+        client.add_group("g", 300_000, status=status)
+        client.tables["orders"][-1]["cod"] = cod
+        try:
+            if counted:
+                with pytest.raises(AppError):
+                    check(client, 300_000)
+            else:
+                check(client, 300_000)
+        finally:
+            pilot_limits.clear_pilot_limits_cache()
 
 
 class TestClaimMigration:
@@ -278,7 +402,7 @@ class TestClaimMigration:
 
     SQL = (
         __import__("pathlib").Path(__file__).resolve().parents[3]
-        / "supabase/migrations/20261212180000_claim_payment_after_cancelled_attempt.sql"
+        / "supabase/migrations/20261226110000_claim_payment_after_cancelled_attempt.sql"
     ).read_text()
 
     def test_cancelled_attempt_no_longer_blocks_a_new_claim(self) -> None:

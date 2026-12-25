@@ -219,8 +219,28 @@ PENDING_REPAIR_VERSIONS = {
     "20261212030000",
     # COD typed-phone pilot flag (additive, documented down).
     "20261212170000",
-    # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
+    # Trial clock starts at shop approval (additive, documented down).
     "20261212180000",
+    "20261212190000",
+    # Product Q&A questions start pending (additive, documented down).
+    "20261214180000",
+    "20261214200000",
+    "20261219200000",
+    "20261220120000",
+    # WhatsApp sign-in code send limit (additive, documented down).
+    "20261221220000",
+    "20261222161000",
+    # Inbound WhatsApp messages / admin support inbox (additive, documented down).
+    "20261222170000",
+    "20261222172000",
+    "20261222173000",
+    "20261222175000",
+    "20261222180000",
+    "20261223220000",
+    # One flag per person per Q&A item (additive, documented down).
+    "20261223221000",
+    # Pay-later claim after a closed attempt (additive, documented down).
+    "20261226110000",
 }
 
 

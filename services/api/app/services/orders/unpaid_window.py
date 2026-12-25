@@ -1,11 +1,12 @@
 """Pay-later window for unpaid prepaid orders (``platform_config.unpaid_order_window_minutes``).
 
-A failed, cancelled or unanswered Mobile Money attempt no longer drops the order: it stays
+Everything here applies only while the ``pay_later`` flag is on (absent or unreadable = off).
+Then a failed, cancelled or unanswered Mobile Money attempt no longer drops the order: it stays
 ``placed`` ("Awaiting payment") holding its stock and coupon until ``created_at + window``.
 The unpaid sweeper (``POST /internal/order-jobs/cancel-unpaid``) cancels it after that through
 the guarded order transition; the reminder job warns the customer shortly before.
 
-Pure helpers only (no I/O except the one config read) so the router, the sweeper and the
+Pure helpers only (no I/O except the flag and config reads) so the router, the sweeper and the
 customer order list agree on the same deadline.
 """
 
@@ -14,6 +15,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final
 
+PAY_LATER_FLAG: Final = "pay_later"
 WINDOW_KEY: Final = "unpaid_order_window_minutes"
 DEFAULT_WINDOW_MINUTES: Final = 120
 MIN_WINDOW_MINUTES: Final = 10
@@ -35,6 +37,23 @@ def parse_window_minutes(raw: Any) -> int:
     if value is None or not (MIN_WINDOW_MINUTES <= value <= MAX_WINDOW_MINUTES):
         return DEFAULT_WINDOW_MINUTES
     return value
+
+
+def pay_later_on(client: Any) -> bool:
+    """True only when the flag row says so; a missing row or any error means off."""
+    try:
+        response = (
+            client.table("feature_flags")
+            .select("enabled")
+            .eq("flag", PAY_LATER_FLAG)
+            .limit(1)
+            .execute()
+        )
+        data = getattr(response, "data", None)
+        row = data[0] if isinstance(data, list) and data else data
+        return isinstance(row, dict) and row.get("enabled") is True
+    except Exception:
+        return False
 
 
 def load_window_minutes(client: Any) -> int:

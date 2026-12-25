@@ -32,6 +32,8 @@ export function resolveAdminNavCapabilities(
     orders: any("finance.read", "finance.operate"),
     // Courier dispatch board: the API gates it on logistics.manage alone (finance roles get 403).
     dispatch: has("logistics.manage"),
+    // COD handover board: the API allows finance roles and logistics operators.
+    codHandover: any("finance.read", "finance.operate", "logistics.manage"),
     business: has("vendors.manage"),
     merch: has("ads.manage"),
     homeFeed: has("ads.manage"),
@@ -52,6 +54,7 @@ export function resolveAdminNavCapabilities(
     coupons: unrestricted,
     extras: has("vendors.manage"),
     importRequests: has("vendors.manage"),
+    vendorListingPack: has("vendors.manage"),
     madeInZambia: has("vendors.manage"),
     trials: unrestricted,
     // Ask Vergeo answer log + auditor: admin / superadmin only (API: unrestricted route).

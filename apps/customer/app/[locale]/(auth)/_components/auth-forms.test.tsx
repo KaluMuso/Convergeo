@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -125,7 +125,10 @@ describe("PhoneForm", () => {
     render(
       <PhoneForm
         locale="en"
-        labels={{ ...phoneLabels, phoneHelp: "We will send a code to your phone. No code?" }}
+        labels={{
+          ...phoneLabels,
+          phoneHelp: "We will send a code to your phone. No code?",
+        }}
         otpPath="/otp"
         emailFallbackLabel="Use email instead"
         onEmailFallback={onEmailFallback}
@@ -134,7 +137,9 @@ describe("PhoneForm", () => {
 
     const help = screen.getByText("We will send a code to your phone. No code?").closest("p");
     await user.click(
-      within(help as HTMLElement).getByRole("button", { name: "Use email instead" }),
+      within(help as HTMLElement).getByRole("button", {
+        name: "Use email instead",
+      }),
     );
 
     expect(onEmailFallback).toHaveBeenCalledTimes(1);
@@ -152,7 +157,135 @@ describe("PhoneForm", () => {
         phone: "+260971234567",
         options: { shouldCreateUser: false },
       });
+      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567&flow=signin");
+    });
+  });
+
+  it("does not promise a 60 second wait when the phone code limit answers 429", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({ error: { status: 429 } });
+    render(<PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" />);
+
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(phoneLabels.sendFailed);
+    });
+    expect(screen.getByRole("alert")).not.toHaveTextContent("60");
+  });
+
+  it("sign-in (login mode) never asks Auth to create an account", async () => {
+    const user = userEvent.setup();
+    render(<PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" mode="login" />);
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(signInWithOtp).toHaveBeenCalled());
+    expect(signInWithOtp.mock.calls[0]![0]).toMatchObject({ options: { shouldCreateUser: false } });
+  });
+
+  it("sign-in: a refused number (no account) goes to the same code page as an accepted one", async () => {
+    async function submit(result: unknown) {
+      push.mockClear();
+      signInWithOtp.mockReset();
+      signInWithOtp.mockResolvedValue(result);
+      const user = userEvent.setup();
+      const view = render(
+        <PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" mode="login" />,
+      );
+      await user.type(screen.getByLabelText("Phone number"), "971234567");
+      await user.click(screen.getByRole("button", { name: "Continue" }));
+      await waitFor(() => expect(push).toHaveBeenCalled());
+      const target = String(push.mock.calls.at(-1)?.[0]);
+      const alerts = screen.queryAllByRole("alert").length;
+      view.unmount();
+      return { target, alerts };
+    }
+    const accepted = await submit({ error: null });
+    const refused = await submit({
+      error: { status: 422, message: "Signups not allowed for otp" },
+    });
+    const hook503 = await submit({
+      error: { name: "AuthRetryableFetchError", status: 503, message: "unavailable" },
+    });
+    expect(accepted.target).toBe("/en/otp?phone=%2B260971234567&flow=signin");
+    expect(refused).toEqual(accepted);
+    expect(hook503).toEqual(accepted);
+  });
+
+  it("sign-in: a lost connection keeps its own message and does not go to the code page", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({
+      error: { name: "AuthRetryableFetchError", status: 0, message: "fetch failed" },
+    });
+    render(<PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" mode="login" />);
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(phoneLabels.sendFailed);
+    });
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("sign-up: a refused send still shows the send-failed text (not neutralised)", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({ error: { status: 422, message: "nope" } });
+    render(<PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" mode="signup" />);
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(phoneLabels.sendFailed);
+    });
+  });
+
+  it("sign-up: an accepted send goes to the code page without the sign-in flow marker", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({ error: null });
+    render(<PhoneForm locale="en" labels={phoneLabels} otpPath="/otp" mode="signup" />);
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => {
       expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567");
+    });
+  });
+
+  it("shows its own code-limit text when the code limit answers 429", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({ error: { status: 429 } });
+    render(
+      <PhoneForm
+        locale="en"
+        labels={{ ...phoneLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        otpPath="/otp"
+      />,
+    );
+
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Too many codes. Wait 10 minutes.");
+    });
+    expect(screen.getByRole("alert")).not.toHaveTextContent(phoneLabels.sendFailed);
+  });
+
+  it("keeps the send-failed text for other send errors even when a code-limit text exists", async () => {
+    const user = userEvent.setup();
+    signInWithOtp.mockResolvedValueOnce({ error: { status: 400, code: "unexpected_failure" } });
+    render(
+      <PhoneForm
+        locale="en"
+        labels={{ ...phoneLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        otpPath="/otp"
+        mode="signup"
+      />,
+    );
+
+    await user.type(screen.getByLabelText("Phone number"), "971234567");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent(phoneLabels.sendFailed);
     });
   });
 
@@ -171,7 +304,9 @@ describe("PhoneForm", () => {
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567&next=%2Fen%2Fservices");
+      expect(push).toHaveBeenCalledWith(
+        "/en/otp?phone=%2B260971234567&flow=signin&next=%2Fen%2Fservices",
+      );
     });
   });
 
@@ -206,7 +341,7 @@ describe("PhoneForm", () => {
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567");
+      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567&flow=signin");
     });
   });
 
@@ -225,13 +360,40 @@ describe("PhoneForm", () => {
     await user.click(screen.getByRole("button", { name: "Continue" }));
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567");
+      expect(push).toHaveBeenCalledWith("/en/otp?phone=%2B260971234567&flow=signin");
     });
     expect(String(push.mock.calls.at(-1)?.[0])).not.toContain("evil.test");
   });
 });
 
 describe("OtpForm", () => {
+  it("offers the say-Hi link only while phone sign-in is on", () => {
+    vi.stubEnv("NEXT_PUBLIC_WHATSAPP_SENDER", "+260900000001");
+    const form = (
+      <OtpForm
+        signIn={false}
+        locale="en"
+        phone="+260971234567"
+        labels={{
+          ...otpLabels,
+          sayHiHint: "Code not arriving?",
+          sayHiLink: "Say Hi",
+        }}
+        loginPath="/login"
+        defaultNextPath="/en"
+      />
+    );
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "false");
+    const off = render(form);
+    expect(screen.queryByRole("link", { name: "Say Hi" })).not.toBeInTheDocument();
+    off.unmount();
+
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+    render(form);
+    expect(screen.getByRole("link", { name: "Say Hi" })).toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
   async function fillOtp(user: ReturnType<typeof userEvent.setup>) {
     const group = screen.getByRole("group", { name: "Verification code" });
     const inputs = group.querySelectorAll("input");
@@ -246,6 +408,7 @@ describe("OtpForm", () => {
 
     render(
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={otpLabels}
@@ -268,6 +431,7 @@ describe("OtpForm", () => {
 
     render(
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={otpLabels}
@@ -290,6 +454,7 @@ describe("OtpForm", () => {
 
     render(
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={otpLabels}
@@ -326,6 +491,7 @@ describe("OtpForm", () => {
 
     render(
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={otpLabels}
@@ -358,6 +524,7 @@ describe("OtpForm", () => {
 
     render(
       <OtpForm
+        signIn={false}
         locale="en"
         phone="+260971234567"
         labels={otpLabels}
@@ -398,6 +565,7 @@ describe("OtpForm", () => {
 
       render(
         <OtpForm
+          signIn={false}
           locale="en"
           phone="+260971234567"
           labels={otpLabels}
@@ -425,6 +593,7 @@ describe("OtpForm", () => {
 
       render(
         <OtpForm
+          signIn={false}
           locale="en"
           phone="+260971234567"
           labels={otpLabels}
@@ -452,6 +621,7 @@ describe("OtpForm", () => {
 
       render(
         <OtpForm
+          signIn={false}
           locale="en"
           phone="+260971234567"
           labels={otpLabels}
@@ -481,6 +651,7 @@ describe("OtpForm", () => {
 
       render(
         <OtpForm
+          signIn={false}
           locale="en"
           phone="+260971234567"
           labels={otpLabels}
@@ -502,6 +673,44 @@ describe("OtpForm", () => {
         expect(verifyOtp).toHaveBeenCalledTimes(2);
       });
     });
+  });
+});
+
+describe("OtpForm resend code limit", () => {
+  it("shows its own code-limit text when a resend answers 429, then clears it on success", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const user = userEvent.setup();
+    signInWithOtp
+      .mockResolvedValueOnce({ error: { status: 429 } })
+      .mockResolvedValueOnce({ error: null });
+    // (resend never creates an account; asserted below)
+    render(
+      <OtpForm
+        signIn={false}
+        locale="en"
+        phone="+260971234567"
+        labels={{ ...otpLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        loginPath="/login"
+        defaultNextPath="/en"
+      />,
+    );
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(61_000);
+    });
+    await user.click(screen.getByRole("button", { name: "Resend code" }));
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Too many codes. Wait 10 minutes.");
+    });
+    expect(screen.getByRole("alert")).not.toHaveTextContent(otpLabels.sendFailed);
+
+    await user.click(screen.getByRole("button", { name: "Resend code" }));
+    await waitFor(() => {
+      expect(screen.queryByText("Too many codes. Wait 10 minutes.")).not.toBeInTheDocument();
+    });
+    for (const call of signInWithOtp.mock.calls) {
+      expect(call[0]).toEqual({ phone: "+260971234567", options: { shouldCreateUser: false } });
+    }
   });
 });
 
@@ -536,5 +745,62 @@ describe("ResendCountdown", () => {
       expect(onResend).toHaveBeenCalledTimes(1);
       expect(screen.getByRole("button", { name: "Resend in 3s" })).toBeDisabled();
     });
+  });
+});
+
+describe("OtpForm resend, sign-in flow", () => {
+  async function resendOnce(result: unknown, signIn = true) {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const user = userEvent.setup();
+    signInWithOtp.mockReset();
+    signInWithOtp.mockResolvedValue(result);
+    const view = render(
+      <OtpForm
+        locale="en"
+        phone="+260971234567"
+        labels={{ ...otpLabels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        loginPath="/login"
+        defaultNextPath="/en"
+        signIn={signIn}
+      />,
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(61_000);
+    });
+    await user.click(screen.getByRole("button", { name: "Resend code" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    const text = view.container.textContent;
+    view.unmount();
+    vi.useRealTimers();
+    return text;
+  }
+
+  it("a refused resend (no account) looks the same as an accepted one", async () => {
+    const accepted = await resendOnce({ error: null });
+    const refused = await resendOnce({ error: { status: 422, message: "nope" } });
+    const hook503 = await resendOnce({
+      error: { name: "AuthRetryableFetchError", status: 503, message: "x" },
+    });
+    expect(refused).toBe(accepted);
+    expect(hook503).toBe(accepted);
+  });
+
+  it("a refused resend in the sign-up flow still shows its real error", async () => {
+    const text = await resendOnce({ error: { status: 422, message: "nope" } }, false);
+    expect(text).toContain(otpLabels.sendFailed);
+  });
+
+  it("a lost connection on resend shows the send-failed text", async () => {
+    const text = await resendOnce({
+      error: { name: "AuthRetryableFetchError", status: 0, message: "fetch failed" },
+    });
+    expect(text).toContain(otpLabels.sendFailed);
+  });
+
+  it("a code limit on resend keeps its own text", async () => {
+    const text = await resendOnce({ error: { status: 429, message: "rate" } });
+    expect(text).toContain("Too many codes. Wait 10 minutes.");
   });
 });

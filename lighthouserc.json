@@ -7,7 +7,8 @@
         "http://localhost:3000/en/c/electronics",
         "http://localhost:3000/en/p/smartphone-x1",
         "http://localhost:3000/en/search",
-        "http://localhost:3000/en/checkout"
+        "http://localhost:3000/en/checkout",
+        "http://localhost:3000/en/cart"
       ],
       "settings": {
         "formFactor": "mobile",
@@ -41,6 +42,19 @@
             "largest-contentful-paint": [
               "error",
               { "maxNumericValue": 7200, "aggregationMethod": "median" }
+            ]
+          }
+        },
+        {
+          "matchingUrlPattern": "http://localhost:3000/en/cart/?$",
+          "assertions": {
+            "categories:accessibility": ["error", { "minScore": 0.9 }],
+            "categories:best-practices": ["error", { "minScore": 0.85 }],
+            "categories:seo": ["error", { "minScore": 0.4 }],
+            "categories:performance": ["error", { "minScore": 0.5, "aggregationMethod": "median" }],
+            "largest-contentful-paint": [
+              "error",
+              { "maxNumericValue": 6500, "aggregationMethod": "median" }
             ]
           }
         },
@@ -110,10 +124,13 @@
       "reductionNote": "2026-07: code-split @vergeo/auth (the Supabase browser client) off first-load via a lazy getBrowserClient accessor — useSession and every direct consumer now import it dynamically. Dropped ~60 KB gz from each customer route (PDP 195→131, auth/checkout/account routes 184–192→120–128), bringing ALL 47 routes under the 150 KB target, so the per-route overrides (previously up to 197 KB) are gone and the default 150 now genuinely gates every route.",
       "routes": {},
       "auditRoutes": [
-        "/[locale]/(shop)/page",
+        "/[locale]/(shop)/(home)/page",
         "/[locale]/(shop)/c/[...slug]/page",
         "/[locale]/(shop)/p/[slug]/page",
+        "/[locale]/(shop)/events/page",
+        "/[locale]/(shop)/services/page",
         "/[locale]/(shop)/search/page",
+        "/[locale]/(shop)/cart/page",
         "/[locale]/(shop)/checkout/page"
       ]
     },

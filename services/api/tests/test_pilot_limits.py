@@ -36,6 +36,9 @@ class FakeQuery:
     def eq(self, col: str, value: Any) -> FakeQuery:
         return FakeQuery([r for r in self.rows if r.get(col) == value])
 
+    def limit(self, _n: int) -> FakeQuery:
+        return self
+
     def neq(self, col: str, value: Any) -> FakeQuery:
         return FakeQuery([r for r in self.rows if r.get(col) != value])
 
@@ -53,6 +56,7 @@ class FakeClient:
             "platform_config": [{"key": k, "value": v} for k, v in (config or {}).items()],
             "checkout_groups": [],
             "orders": [],
+            "checkout_ticket_holds": [],
         }
 
     def table(self, name: str) -> FakeQuery:
@@ -67,7 +71,6 @@ class FakeClient:
         status: str = "completed",
         order_status: str | None = "placed",
         created_at: str = TODAY,
-        cod: bool = False,
     ) -> None:
         self.tables["checkout_groups"].append(
             {
@@ -79,9 +82,7 @@ class FakeClient:
             }
         )
         if order_status is not None:
-            self.tables["orders"].append(
-                {"checkout_group_id": gid, "status": order_status, "cod": cod}
-            )
+            self.tables["orders"].append({"checkout_group_id": gid, "status": order_status})
 
 
 @pytest.fixture(autouse=True)
@@ -123,7 +124,7 @@ def test_order_limit_boundary() -> None:
 def test_daily_limit_across_multiple_orders() -> None:
     client = FakeClient({DAILY_CUSTOMER_KEY: 500_000})
     client.add_group("g1", 100_000)
-    client.add_group("g2", 100_000)
+    client.add_group("g2", 100_000, status="pending")  # unpaid but ordered counts
     client.add_group("g3", 100_000)
     client.add_group("g4", 100_000)
     check(client, 100_000)  # 400k + 100k == 500k allowed
@@ -133,25 +134,6 @@ def test_daily_limit_across_multiple_orders() -> None:
     assert exc.value.code == "checkout.pilot_daily_limit_customer"
     assert exc.value.details["remaining_ngwee"] == 0
     assert "K5,000" in exc.value.message
-
-
-def test_unpaid_pay_later_holds_do_not_count_until_paid() -> None:
-    """Awaiting-payment prepaid checkouts never use up the daily allowance."""
-    client = FakeClient({DAILY_CUSTOMER_KEY: 500_000, DAILY_PLATFORM_KEY: 500_000})
-    for index in range(6):
-        client.add_group(f"unpaid{index}", 100_000, status="pending")
-    check(client, 500_000)  # nothing counted: a full allowance remains
-    client.add_group("paid", 100_000, status="completed")
-    with pytest.raises(AppError):
-        check(client, 500_000)  # once paid it counts: 100k + 500k > 500k
-
-
-def test_pending_cash_on_delivery_still_counts() -> None:
-    client = FakeClient({DAILY_CUSTOMER_KEY: 500_000})
-    client.add_group("cod", 300_000, status="pending", cod=True)
-    with pytest.raises(AppError) as exc:
-        check(client, 300_000)
-    assert exc.value.code == "checkout.pilot_daily_limit_customer"
 
 
 def test_failed_cancelled_and_old_orders_do_not_count() -> None:

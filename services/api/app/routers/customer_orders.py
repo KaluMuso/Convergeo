@@ -8,7 +8,7 @@ from app.errors import AppError
 from app.schemas.base import NgweeInt, StrictModel
 from app.services.listings.variants import snapshot_options
 from app.services.order_item_titles import display_title, resolve_missing_titles
-from app.services.orders.unpaid_window import DEFAULT_WINDOW_MINUTES, load_window_minutes, pay_by
+from app.services.orders.unpaid_window import load_window_minutes, pay_by, pay_later_on
 from app.services.pickup.tokens import (
     QR_ROTATE_SECONDS,
     derive_pin,
@@ -54,6 +54,8 @@ DELIVERY_PATH: tuple[str, ...] = (
     "payment",
     "confirmed",
     "processing",
+    # Packed and waiting at the shop. "On the way" is `shipped`, after pickup.
+    "ready",
     "shipped",
     "delivered",
     "completed",
@@ -64,9 +66,9 @@ STATUS_RANK: dict[str, int] = {
     "confirmed": 1,
     "processing": 2,
     "ready": 3,
-    "shipped": 3,
-    "delivered": 4,
-    "completed": 5,
+    "shipped": 4,
+    "delivered": 5,
+    "completed": 6,
     "cancelled": -1,
 }
 
@@ -451,6 +453,13 @@ def build_customer_timeline(
             )
         )
 
+    # The order exists, so "Placed" is always done. Nothing else is promoted:
+    # "current" here means the latest stage reached, and the seller has not
+    # confirmed yet, so no later step may claim to be live.
+    placed_step = next((step for step in steps if step.step_key == "placed"), None)
+    if placed_step is not None and placed_step.state == "current":
+        placed_step.state = "completed"
+
     if status == "cancelled":
         steps.append(
             TimelineStepOut(
@@ -507,19 +516,32 @@ def _assert_customer_owns_order(
     return order_row
 
 
+def _pay_later_window(service_client: _ServiceRoleClient) -> int | None:
+    client = service_client.client
+    return load_window_minutes(client) if pay_later_on(client) else None
+
+
 def _build_order_summary(
     *,
     order_row: dict[str, Any],
     vendor_name: str,
     items: list[OrderItemSummary],
     paid: bool,
-    window_minutes: int = DEFAULT_WINDOW_MINUTES,
+    window_minutes: int | None = None,
 ) -> OrderSummaryOut:
     subtotal = _sum_items_ngwee(items)
     delivery_fee = int(order_row.get("delivery_fee_ngwee") or 0)
     discount = _order_discount_ngwee(order_row)
     cod = bool(order_row.get("cod"))
-    awaiting = str(order_row["status"]) == "placed" and not cod and not paid
+    # ``window_minutes`` is None while pay-later is off: nothing is then shown as awaiting.
+    deadline = (
+        pay_by(order_row["created_at"], window_minutes).isoformat()
+        if window_minutes is not None
+        and str(order_row["status"]) == "placed"
+        and not cod
+        and not paid
+        else None
+    )
     return OrderSummaryOut(
         id=str(order_row["id"]),
         vendor_id=str(order_row["vendor_id"]),
@@ -534,8 +556,8 @@ def _build_order_summary(
         created_at=str(order_row["created_at"]),
         discount_ngwee=discount,
         is_gift=bool(order_row.get("is_gift")),
-        awaiting_payment=awaiting,
-        pay_by=pay_by(order_row["created_at"], window_minutes).isoformat() if awaiting else None,
+        awaiting_payment=deadline is not None,
+        pay_by=deadline,
     )
 
 
@@ -695,7 +717,7 @@ def list_customer_orders(
         checkout_groups.setdefault(group_id, []).append(row)
 
     items_by_order = _load_order_items_many(service_client, [str(row["id"]) for row in order_rows])
-    window_minutes = load_window_minutes(service_client.client)
+    window_minutes = _pay_later_window(service_client)
     groups: list[CheckoutGroupOut] = []
     for group_id, rows in checkout_groups.items():
         summaries: list[OrderSummaryOut] = []
@@ -756,7 +778,7 @@ def get_customer_order(
     vendor_ids = {str(row["vendor_id"]) for row in related_rows}
     vendor_names = _load_vendor_names(service_client, vendor_ids)
 
-    window_minutes = load_window_minutes(service_client.client)
+    window_minutes = _pay_later_window(service_client)
     related_summaries: list[OrderSummaryOut] = []
     related_items = _load_order_items_many(service_client, [str(row["id"]) for row in related_rows])
     for row in related_rows:

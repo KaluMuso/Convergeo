@@ -23,7 +23,7 @@ describe("resolveMessage", () => {
 
   it("falls back to English for missing locale files", async () => {
     const message = await resolveMessage("bem", "app.name");
-    expect(message).toBe("⚠ Convergeo");
+    expect(message).toBe("Convergeo");
   });
 
   it("falls back to the key when missing in all locales", async () => {
@@ -129,7 +129,7 @@ describe("loadNamespace", () => {
 
   it("loads bem auth overlay with translated login title", async () => {
     const auth = (await loadNamespace("bem", "auth")) as AuthMessages;
-    expect(auth.login.title).toBe("Ingilani");
+    expect(auth.login.title).toBe("Ingileni");
     expect(getLoadedNamespaceKeys()).toContain("bem:auth");
   });
 
@@ -145,5 +145,62 @@ describe("loadNamespace", () => {
     expect(home.hero.escrowStep1).not.toBe("You pay");
     // Non-critical flash copy still available via English merge.
     expect(home.flash?.defaultTag).toBeTruthy();
+  });
+});
+
+describe("request config locale (#1969)", () => {
+  beforeEach(() => {
+    clearMessageCache();
+  });
+
+  it("uses the route's requestLocale when no explicit locale is passed", async () => {
+    const { buildRequestConfig } = await import("./request");
+    const config = await buildRequestConfig({ requestLocale: Promise.resolve("fr") });
+    expect(config.locale).toBe("fr");
+    const english = await loadNamespace("en", "common");
+    const french = (config.messages as { common: Record<string, unknown> }).common;
+    expect(french).not.toEqual(english);
+  });
+
+  it("prefers an explicit locale and falls back to English for unknown ones", async () => {
+    const { buildRequestConfig } = await import("./request");
+    expect((await buildRequestConfig({ locale: "bem" })).locale).toBe("bem");
+    expect((await buildRequestConfig({ requestLocale: Promise.resolve("xx") })).locale).toBe("en");
+    expect((await buildRequestConfig({})).locale).toBe("en");
+  });
+});
+
+describe("ambient locale holds (#1983)", () => {
+  beforeEach(() => {
+    clearMessageCache();
+  });
+
+  it("keeps bem and nya route locales at English in the ambient request context", async () => {
+    const { buildRequestConfig } = await import("./request");
+    for (const locale of ["bem", "nya"]) {
+      const config = await buildRequestConfig({ requestLocale: Promise.resolve(locale) });
+      expect(config.locale).toBe("en");
+      const english = await loadNamespace("en", "common");
+      expect((config.messages as { common: unknown }).common).toEqual(english);
+    }
+  });
+
+  it("still honours an explicit bem or nya locale", async () => {
+    const { buildRequestConfig } = await import("./request");
+    expect((await buildRequestConfig({ locale: "bem" })).locale).toBe("bem");
+    expect((await buildRequestConfig({ locale: "nya" })).locale).toBe("nya");
+  });
+
+  it("follows the route for French, Chinese and Swahili", async () => {
+    const { buildRequestConfig } = await import("./request");
+    for (const locale of ["fr", "zh", "sw"]) {
+      const config = await buildRequestConfig({ requestLocale: Promise.resolve(locale) });
+      expect(config.locale).toBe(locale);
+    }
+  });
+
+  it("does not tell French shoppers to pay cash in the footer seal", async () => {
+    const fr = (await loadNamespace("fr", "common")) as Record<string, any>;
+    expect(fr.paymentTrust.footerSeal).not.toMatch(/espèces|livraison/i);
   });
 });

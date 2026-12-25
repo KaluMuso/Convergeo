@@ -23,7 +23,7 @@ META_IMAGE = (
     "a84cc713585eea7b401e4a2561ec4a1e48c87083d1c7ecb4502f204bb4391300"
 )
 META_ALIAS = "public.ecr.aws/supabase/postgres-meta:v0.96.6"
-MIGRATION_COUNT = 232
+MIGRATION_COUNT = 247
 REPAIR_ORDER = ["20261009100000", "20261009110000", "20261009124801", "20261011120000"]
 # Reviewed variants (#762), money-path reconciliation (#759 into #718) and the
 # 2026-11 queued features (#764-#768) replay after repairs, in filename order.
@@ -180,8 +180,31 @@ POST_REPAIR_ORDER = [
     "20261212030000",
     # COD typed-phone pilot flag (additive, documented down).
     "20261212170000",
-    # Pay-later: a cancelled attempt no longer blocks claim_payable_payment (documented down).
+    # Trial clock starts at shop approval (additive, documented down).
     "20261212180000",
+    "20261212190000",
+    # Product Q&A questions start pending (additive, documented down).
+    "20261214180000",
+    # Pilot-hide feature flags (seven rows, all enabled=true at seed).
+    "20261214200000",
+    # Vendor business archetypes: transporter, institution (additive, documented down).
+    "20261219200000",
+    # Wholesale buyer flag (seeded OFF; documented down).
+    "20261220120000",
+    # WhatsApp sign-in code send limit (additive, documented down).
+    "20261221220000",
+    # WhatsApp vendor safeguards (service-only tables; documented down).
+    "20261222161000",
+    # Inbound WhatsApp messages + admin support inbox queue (RLS on, no policies).
+    "20261222170000",
+    "20261222172000",
+    "20261222173000",
+    "20261222175000",
+    "20261222180000",
+    "20261223220000",
+    "20261223221000",
+    # Pay-later claim after a closed attempt.
+    "20261226110000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
 Run = Callable[[list[str], Path], str]

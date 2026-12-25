@@ -1,4 +1,4 @@
-import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
+import { formatK, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { PageHeader } from "@vergeo/ui/src/page-header";
 import { buildCanonicalAlternates, buildLocaleCanonical } from "@vergeo/ui/src/seo/json-ld";
@@ -7,21 +7,28 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
-import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { absoluteApiUrl, getApiBaseUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
+import { fetchShopsPilotDisplay } from "../../../../lib/shops-pilot-display";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
 import { BackToTop } from "../_components/back-to-top";
 import { BROWSE_PAGE_SIZE, BrowsePager, parseBrowsePage } from "../_components/browse-pager";
 import { resolveFacetCategoryLabel } from "../_components/category-display-name";
+import { mapDirectoryVendor } from "../_components/directory/directory-wire";
 import { FilterBar } from "../_components/directory/filter-bar";
-import { VendorCardGrid } from "../_components/directory/vendor-card-grid";
-import { buildVendorLadderLabels } from "../_components/directory/vendor-ladder-labels";
+import { productCountTemplates } from "../_components/directory/product-count";
+import { ShopDirectoryBrowse } from "../_components/directory/shop-directory-browse";
+import { ShopsPilotBanner } from "../_components/directory/shops-pilot-banner";
+import { ShopsRecruitCard } from "../_components/directory/shops-recruit-card";
 
 import type { Metadata } from "next";
 
 import { CustomerRouteShell } from "@/components/customer-route-shell";
 
 export const revalidate = 60;
+
+const MIN_SHOPS_FOR_FILTERS = 6;
 
 type DirectoryApiResponse = {
   items: Array<{
@@ -30,10 +37,12 @@ type DirectoryApiResponse = {
     display_name: string;
     description: string | null;
     logo_url: string | null;
+    cover_url?: string | null;
     preferred_badge: boolean;
     kyc_tier: number | null;
     commercial_tier: string | null;
     verified: boolean;
+    founding_shop?: boolean;
     landmark: string | null;
     categories: string[];
     rating_avg: number | null;
@@ -49,6 +58,14 @@ type DirectoryApiResponse = {
   total: number;
 };
 
+function directoryFilterQuery(filters: Record<string, string>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value) params.set(key, value);
+  }
+  return params.toString();
+}
+
 type PageProps = {
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -56,7 +73,6 @@ type PageProps = {
 
 type DirectoryTranslator = {
   (key: string, values?: Record<string, string | number>): string;
-  /** Unformatted message, for templates the client fills in itself. */
   raw(key: string): unknown;
 };
 
@@ -98,7 +114,7 @@ async function fetchDirectory(query: Record<string, string>): Promise<DirectoryF
     if (!url) {
       return { kind: "unavailable" };
     }
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: { revalidate, tags: ["directory"] },
     });
     if (!response.ok) {
@@ -156,14 +172,18 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
   const badges = readParam(resolvedSearchParams, "badges");
   const page = parseBrowsePage(resolvedSearchParams.page);
 
-  const directoryResult = await fetchDirectory({
-    q,
-    category,
-    location,
-    badges,
-    page: String(page),
-    page_size: String(BROWSE_PAGE_SIZE),
-  });
+  const [directoryResult, platformTotalResult, pilotDisplay] = await Promise.all([
+    fetchDirectory({
+      q,
+      category,
+      location,
+      badges,
+      page: String(page),
+      page_size: String(BROWSE_PAGE_SIZE),
+    }),
+    fetchDirectory({ page: "1", page_size: "1" }),
+    fetchShopsPilotDisplay(),
+  ]);
 
   if (directoryResult.kind === "unavailable") {
     return (
@@ -188,6 +208,17 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
     badges: [],
   };
   const total = directory.total;
+  const productCount = productCountTemplates((count) => t("profile.statListingsCount", { count }));
+  const platformShopCount =
+    platformTotalResult.kind === "ok" ? platformTotalResult.data.total : null;
+  const showFilters =
+    platformTotalResult.kind === "unavailable"
+      ? true
+      : (platformShopCount ?? 0) >= MIN_SHOPS_FOR_FILTERS;
+  const showRecruitCard =
+    platformTotalResult.kind === "ok" &&
+    platformShopCount !== null &&
+    platformShopCount < MIN_SHOPS_FOR_FILTERS;
 
   const categoryLabels = {
     electronics: t("filters.categories.electronics"),
@@ -195,20 +226,40 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
     "home-living": t("filters.categories.home-living"),
     groceries: t("filters.categories.groceries"),
   };
-  const ladderLabels = buildVendorLadderLabels(t);
 
   const formatFacetLabel = (label: string, count: number) =>
     t("filters.facetCount", { label, count });
 
-  const categoryOptions = facets.categories.map((facet) => ({
-    value: facet.value,
-    label: formatFacetLabel(resolveFacetCategoryLabel(facet.value, categoryLabels), facet.count),
-  }));
+  const categoryOptions = facets.categories
+    .filter((facet) => facet.value.trim() !== "")
+    .map((facet) => ({
+      value: facet.value,
+      label: formatFacetLabel(resolveFacetCategoryLabel(facet.value, categoryLabels), facet.count),
+    }));
 
-  const locationOptions = facets.locations.map((facet) => ({
-    value: facet.value,
-    label: formatFacetLabel(facet.value, facet.count),
-  }));
+  const locationOptions = facets.locations
+    .filter((facet) => facet.value.trim() !== "")
+    .map((facet) => ({
+      value: facet.value,
+      label: formatFacetLabel(facet.value, facet.count),
+    }));
+
+  const codCapLabel =
+    pilotDisplay.codCapNgwee !== null
+      ? formatK(pilotDisplay.codCapNgwee, { locale: `${locale}-ZM` })
+      : null;
+  const payoutThresholdLabel =
+    pilotDisplay.payoutThresholdNgwee !== null
+      ? formatK(pilotDisplay.payoutThresholdNgwee, { locale: `${locale}-ZM` })
+      : null;
+  const pilotBannerText =
+    codCapLabel !== null
+      ? t("index.pilotBanner", { codCap: codCapLabel })
+      : t("index.pilotBannerNoCap");
+  const recruitPayoutText =
+    payoutThresholdLabel !== null
+      ? t("index.recruit.payout", { threshold: payoutThresholdLabel })
+      : t("index.recruit.payoutNoThreshold");
 
   return (
     <CustomerRouteShell className="flex flex-col gap-4">
@@ -225,80 +276,106 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
         }
       />
 
-      <Suspense fallback={null}>
-        <FilterBar
+      {pilotDisplay.showPilotBanner ? <ShopsPilotBanner text={pilotBannerText} /> : null}
+
+      {showRecruitCard ? (
+        <ShopsRecruitCard
           locale={locale}
-          categoryOptions={categoryOptions}
-          locationOptions={locationOptions}
-          initialQuery={q}
-          initialCategory={category}
-          initialLocation={location}
-          initialBadges={badges ? badges.split(",") : []}
-          labels={{
-            heading: t("filters.heading"),
-            searchPlaceholder: t("index.searchPlaceholder"),
-            category: t("filters.category"),
-            location: t("filters.location"),
-            badges: t("filters.badges"),
-            allCategories: t("filters.allCategories"),
-            allLocations: t("filters.allLocations"),
-            preferred: t("filters.preferred"),
-            verified: t("filters.verified"),
-            apply: t("filters.apply"),
-            clear: t("filters.clear"),
-          }}
+          title={t("index.recruit.title")}
+          body={t("index.recruit.body")}
+          feeNote={recruitPayoutText}
+          cta={t("index.becomeVendor")}
         />
-      </Suspense>
+      ) : null}
+
+      {showFilters ? (
+        <Suspense fallback={null}>
+          <FilterBar
+            locale={locale}
+            categoryOptions={categoryOptions}
+            locationOptions={locationOptions}
+            initialQuery={q}
+            initialCategory={category}
+            initialLocation={location}
+            initialBadges={badges ? badges.split(",") : []}
+            labels={{
+              heading: t("filters.heading"),
+              searchPlaceholder: t("index.searchPlaceholder"),
+              category: t("filters.category"),
+              location: t("filters.location"),
+              badges: t("filters.badges"),
+              allCategories: t("filters.allCategories"),
+              allLocations: t("filters.allLocations"),
+              preferred: t("filters.preferred"),
+              verified: t("filters.verified"),
+              clear: t("filters.clear"),
+            }}
+          />
+        </Suspense>
+      ) : null}
 
       {vendors.length === 0 ? (
         <EmptyState title={t("empty.title")} body={t("empty.body")} data-testid="directory-empty" />
       ) : (
         <>
-          <VendorCardGrid
+          <ShopDirectoryBrowse
             locale={locale}
-            vendors={vendors.map((vendor) => ({
-              id: vendor.id,
-              slug: vendor.slug,
-              displayName: vendor.display_name,
-              description: vendor.description,
-              logoUrl: vendor.logo_url,
-              preferredBadge: vendor.preferred_badge,
-              kycTier: vendor.kyc_tier,
-              commercialTier: vendor.commercial_tier,
-              verified: vendor.verified,
-              landmark: vendor.landmark,
-              categories: vendor.categories,
-              ratingAvg: vendor.rating_avg,
-              ratingCount: vendor.rating_count,
-              listingCount: vendor.listing_count,
-              createdAt: vendor.created_at,
-            }))}
-            labels={{
-              listings: t("card.listings"),
-              reviews: t("card.reviews"),
-              rating: String(t.raw("card.rating")),
-              noReviews: t("card.noReviews"),
-              verifiedSince: String(t.raw("card.verifiedSince")),
-              preferredBadge: t("card.preferredBadge"),
-              verifiedBadge: t("card.verifiedBadge"),
-              trustLabels: ladderLabels,
-              viewProfile: t("index.viewProfile"),
-              categoryLabels,
-              defaultLocation: t("card.defaultLocation"),
-            }}
-          />
-          <BrowsePager
-            locale={locale}
-            pathname="/vendors"
-            searchParams={{ q, category, location, badges }}
+            initialVendors={vendors.map((vendor) => mapDirectoryVendor(vendor, productCount))}
+            productCount={productCount}
+            apiBaseUrl={getApiBaseUrl()}
+            queryString={directoryFilterQuery({ q, category, location, badges })}
             page={page}
+            pageSize={BROWSE_PAGE_SIZE}
             total={total}
-            labels={{
-              previous: t("pagination.previous"),
-              next: t("pagination.next"),
-              page: t("pagination.page"),
+            gridLabels={{
+              viewShop: t("index.viewShop"),
+              newShop: t("card.newShop"),
+              foundingShop: t("card.foundingShop"),
+              nearLandmark: String(t.raw("card.nearLandmark")),
+              defaultLocation: t("card.defaultLocation"),
+              verified: t("filters.verified"),
+              preferred: t("filters.preferred"),
+              categoryLabels,
+            }}
+            controlLabels={{
+              loadMore: tCatalog("plp.loadMore"),
+              loading: tCatalog("plp.loading"),
+              moreLoaded: String(tCatalog.raw("plp.moreLoaded")),
+              endOfResults: tCatalog("plp.endOfResults"),
+              loadError: tCatalog("plp.loadError"),
+              retry: tCatalog("plp.retry"),
             }}
           />
+          {/* Real page links stay in the HTML for search engines and keyboards; scrolling
+              loads the next page, and no-JS visitors get the visible pager. */}
+          <div className={page > 1 ? "" : "sr-only focus-within:not-sr-only"}>
+            <BrowsePager
+              locale={locale}
+              pathname="/vendors"
+              searchParams={{ q, category, location, badges }}
+              page={page}
+              total={total}
+              labels={{
+                previous: t("pagination.previous"),
+                next: t("pagination.next"),
+                page: String(t.raw("pagination.page")),
+              }}
+            />
+          </div>
+          <noscript>
+            <BrowsePager
+              locale={locale}
+              pathname="/vendors"
+              searchParams={{ q, category, location, badges }}
+              page={page}
+              total={total}
+              labels={{
+                previous: t("pagination.previous"),
+                next: t("pagination.next"),
+                page: String(t.raw("pagination.page")),
+              }}
+            />
+          </noscript>
           <BackToTop label={tCatalog("plp.backToTop")} />
         </>
       )}

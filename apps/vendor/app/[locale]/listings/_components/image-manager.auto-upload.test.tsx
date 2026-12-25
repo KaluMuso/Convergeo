@@ -14,6 +14,11 @@ vi.mock("@vergeo/config", async (importOriginal) => {
   };
 });
 
+// The AI-media feature probe must not consume the scripted /media calls below.
+vi.mock("../new/_lib/ai-media-client", () => ({
+  createAiMediaClient: () => ({ aiMediaFeatures: async () => ({}) }),
+}));
+
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
 }));

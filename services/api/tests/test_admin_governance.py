@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from app.core.admin_audit import AdminAuditRecorder
+from app.core.admin_pii import mask_phone_last4
 from app.core.auth import (
     ADMIN_PERMISSIONS,
     CurrentUser,
@@ -27,7 +28,7 @@ from app.errors import AppError
 from app.main import create_app
 from app.routers import admin_dashboards
 from app.routers.admin_audit_log import MASK, mask_pii
-from app.routers.admin_support import ContextCardOut, mask_phone
+from app.routers.admin_support import ContextCardOut
 from app.services.dispatch import service as dispatch_service
 from app.supabase_client import get_supabase_service_client
 from fastapi.testclient import TestClient
@@ -402,9 +403,10 @@ def test_last_superadmin_maps_to_conflict(monkeypatch: pytest.MonkeyPatch) -> No
 # ---------------------------------------------------------------------------
 
 
-def test_mask_phone_keeps_prefix_and_last_three() -> None:
-    assert mask_phone("+260971234567") == "+260••••••567"
-    assert mask_phone(None) is None
+def test_mask_phone_keeps_only_the_last_four_digits() -> None:
+    assert mask_phone_last4("+260971234567") == "••••4567"
+    assert mask_phone_last4("0971234567") == "••••4567"
+    assert mask_phone_last4(None) is None
 
 
 def test_support_role_lookup_is_masked(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -421,11 +423,11 @@ def test_support_role_lookup_is_masked(monkeypatch: pytest.MonkeyPatch) -> None:
     }
     monkeypatch.setattr(
         "app.routers.admin_support._lookup_support",
-        lambda _client, _q: [ContextCardOut.model_validate(card)],
+        lambda _client, _q, **_kw: [ContextCardOut.model_validate(card)],
     )
     support, _ = _client(monkeypatch, frozenset({"rbac_support"}), ("support.manage",))
     masked = support.get("/admin/support/lookup?q=mwila").json()["matches"][0]
-    assert masked["customer"]["phone"] == "+260••••••567"
+    assert masked["customer"]["phone"] == "••••4567"
     admin, _ = _client(monkeypatch, frozenset({"admin"}))
     full = admin.get("/admin/support/lookup?q=mwila").json()["matches"][0]
     assert full["customer"]["phone"] == "+260971234567"
@@ -476,6 +478,7 @@ def test_courier_dispatch_requires_consent(monkeypatch: pytest.MonkeyPatch) -> N
         "status": "confirmed",
         "fulfilment": "delivery",
         "cod": True,
+        "cod_phone_confirmed_at": "2026-12-22T00:00:00+00:00",
         "paid": False,
         "delivery_consent": False,
         "cod_amount_ngwee": 0,

@@ -46,7 +46,9 @@ describe("downscaleImageFile", () => {
 
   it("downscales large images before upload", async () => {
     const { downscaleImageFile } = await import("./image-manager");
-    const source = new File([new Uint8Array([1, 2, 3])], "large.jpg", { type: "image/jpeg" });
+    const source = new File([new Uint8Array([1, 2, 3])], "large.jpg", {
+      type: "image/jpeg",
+    });
 
     const drawImage = vi.fn();
     const toBlob = vi.fn((callback: BlobCallback) => {
@@ -123,7 +125,9 @@ describe("uploadWithRetry", () => {
           return;
         }
         this.status = 200;
-        this.responseText = JSON.stringify({ public_id: "listings/vendor-a/photo-1" });
+        this.responseText = JSON.stringify({
+          public_id: "listings/vendor-a/photo-1",
+        });
         this.onload?.();
       }
     }
@@ -223,6 +227,8 @@ describe("imageErrorNotice", () => {
     expect(imageErrorNotice(hardCap, t)).toBe("listings.images.limit_reached");
     const duplicate = new ApiError("duplicate_image", "dup", { status: 409 });
     expect(imageErrorNotice(duplicate, t)).toBe("listings.images.duplicate");
+    const drawing = new ApiError("illustration_not_a_photo", "no", { status: 409 });
+    expect(imageErrorNotice(drawing, t)).toBe("listings.images.illustration.notAPhoto");
     expect(imageErrorNotice(new Error("network"), t)).toBeNull();
   });
 });

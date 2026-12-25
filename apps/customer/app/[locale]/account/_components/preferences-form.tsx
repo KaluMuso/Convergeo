@@ -24,10 +24,10 @@ export type PreferencesFormLabels = {
   notificationsTitle: string;
   whatsapp: string;
   whatsappHelp: string;
-  sms: string;
-  smsHelp: string;
   email: string;
   emailHelp: string;
+  offers: string;
+  offersHelp: string;
   save: string;
   saving: string;
   saved: string;
@@ -115,17 +115,6 @@ export function PreferencesForm({
           }
         />
         <Switch
-          id="pref-sms"
-          label={
-            <span>
-              <span className="block font-medium">{labels.sms}</span>
-              <span className="block text-sm text-text-2">{labels.smsHelp}</span>
-            </span>
-          }
-          checked={prefs.sms}
-          onChange={(event) => setPrefs((current) => ({ ...current, sms: event.target.checked }))}
-        />
-        <Switch
           id="pref-email"
           label={
             <span>
@@ -135,6 +124,20 @@ export function PreferencesForm({
           }
           checked={prefs.email}
           onChange={(event) => setPrefs((current) => ({ ...current, email: event.target.checked }))}
+        />
+
+        <Switch
+          id="pref-offers"
+          label={
+            <span>
+              <span className="block font-medium">{labels.offers}</span>
+              <span className="block text-sm text-text-2">{labels.offersHelp}</span>
+            </span>
+          }
+          checked={prefs.marketing_email === true}
+          onChange={(event) =>
+            setPrefs((current) => ({ ...current, marketing_email: event.target.checked }))
+          }
         />
 
         {status ? (

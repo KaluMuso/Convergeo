@@ -76,7 +76,7 @@ export function PdpDetailsTabs({
       onValueChange={setActive}
       mountInactivePanels
       items={items}
-      panelClassName="pt-4"
+      panelClassName="!pb-0 !pt-3"
     />
   );
 }

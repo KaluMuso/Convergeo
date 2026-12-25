@@ -33,9 +33,16 @@ def _amount(payload: Mapping[str, Any], *keys: str) -> str:
 
 def _order_confirmed(p: Mapping[str, Any]) -> str:
     ref = _text(p, "order_reference", "your order")
+    cod = p.get("cod")
+    if cod is False:
+        tail = " Your money is held safely by Convergeo until delivery."
+    elif cod is True:
+        tail = " You pay when your order arrives."
+    else:
+        tail = ""  # payment method unknown: make no claim about who holds the money (#1956)
     return (
-        f"Convergeo: order {ref} is confirmed. Total K{_amount(p, 'total_ngwee', 'amount_ngwee')}. "
-        "Your money is held safely by Convergeo until delivery."
+        f"Convergeo: order {ref} is confirmed. Total K{_amount(p, 'total_ngwee', 'amount_ngwee')}."
+        + tail
     )
 
 

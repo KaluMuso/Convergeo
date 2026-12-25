@@ -1,0 +1,47 @@
+{
+  "phase": "before",
+  "profile": "Fast-3G/360×740 mobile",
+  "runs": 3,
+  "routes": [
+    {
+      "path": "/en/about",
+      "performance": 97,
+      "accessibility": 100,
+      "seo": 92,
+      "bestPractices": 96,
+      "lcpMs": 1060
+    },
+    {
+      "path": "/en/book-a-visit",
+      "performance": 98,
+      "accessibility": 100,
+      "seo": 92,
+      "bestPractices": 96,
+      "lcpMs": 1061
+    },
+    {
+      "path": "/en/help",
+      "performance": 98,
+      "accessibility": 100,
+      "seo": 92,
+      "bestPractices": 96,
+      "lcpMs": 1059
+    },
+    {
+      "path": "/en/help/what-is-vergeo5",
+      "performance": 98,
+      "accessibility": 100,
+      "seo": 92,
+      "bestPractices": 96,
+      "lcpMs": 1059
+    },
+    {
+      "path": "/en/offline",
+      "performance": 98,
+      "accessibility": 100,
+      "seo": 91,
+      "bestPractices": 96,
+      "lcpMs": 911
+    }
+  ]
+}

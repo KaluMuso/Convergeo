@@ -29,6 +29,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 from app.errors import AppError
+from app.services.orders.unpaid_window import pay_later_on
 
 ORDER_KEY = "pilot_max_order_ngwee"
 DAILY_CUSTOMER_KEY = "pilot_max_daily_customer_ngwee"
@@ -36,7 +37,7 @@ DAILY_PLATFORM_KEY = "pilot_max_daily_platform_ngwee"
 _KEYS = (ORDER_KEY, DAILY_CUSTOMER_KEY, DAILY_PLATFORM_KEY)
 
 LUSAKA = timezone(timedelta(hours=2), "Africa/Lusaka")  # CAT, no DST
-# Pay-later: a prepaid checkout counts toward the daily caps only once it is paid
+# With pay_later on, a prepaid checkout counts toward the daily caps only once it is paid
 # (``completed``). Cash on delivery has no payment step, so a live COD checkout still
 # counts while ``pending``. An unpaid hold must never block other customers or the buyer.
 _COUNTED_GROUP_STATUSES = ("pending", "completed")
@@ -154,6 +155,8 @@ def _spent_today_ngwee(
         .execute()
     )
     live_ids = {str(o["checkout_group_id"]) for o in live}
+    if not pay_later_on(client):
+        return sum(int(g["total_ngwee"]) for g in groups if str(g["id"]) in live_ids)
     cod_ids = {str(o["checkout_group_id"]) for o in live if o.get("cod")}
     return sum(
         int(g["total_ngwee"])
@@ -223,3 +226,74 @@ def enforce_pilot_limits(
                 http_status=422,
                 details=details,
             )
+
+
+_CLOSED_ORDER_STATUSES = ("delivered", "completed", "cancelled")
+COD_OPEN_ORDER_MARKER = "FIXA_COD_OPEN_ORDER_LIMIT"
+
+
+def cod_open_order_error() -> AppError:
+    return AppError(
+        code="checkout.cod_open_order_limit",
+        message=(
+            "During our pilot you can have one cash on delivery order open at a time. "
+            "Please wait until it is delivered, or pay with Mobile Money or card."
+        ),
+        http_status=422,
+        details={"message_key": "checkout.payment.codOpenOrderLimit", "field": "method"},
+    )
+
+
+def cod_open_order_guard_sql(customer_sql: str, session_sql: str) -> str:
+    """In-transaction guard: serialise per customer, then re-check.
+
+    The advisory lock closes the race where two tabs/devices both pass the
+    pre-check. Always on for COD during the pilot (not behind a platform_config
+    row). A stuck open order (e.g. ``shipped``) blocks COD for that account until
+    an admin completes or cancels it.
+    """
+    closed = ", ".join(f"'{status}'" for status in _CLOSED_ORDER_STATUSES)
+    return f"""
+DO $codlimit$
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('cod_open_order:' || {customer_sql}::text));
+  IF EXISTS (
+    SELECT 1 FROM public.orders
+    WHERE customer_id = {customer_sql} AND cod
+      AND checkout_group_id <> {session_sql}
+      AND status NOT IN ({closed})
+  ) THEN
+    RAISE EXCEPTION '{COD_OPEN_ORDER_MARKER}';
+  END IF;
+END
+$codlimit$;
+"""
+
+
+def enforce_one_open_cod_order(client: Any, *, customer_id: str, checkout_group_id: str) -> None:
+    """Pilot rule: one open cash on delivery order per account (fast pre-check).
+
+    Open = not delivered, completed or cancelled. Orders of the checkout being
+    evaluated are excluded so a retry is not blocked by itself. Fails closed: a
+    read error propagates and malformed data raises. The race between concurrent
+    checkouts is closed by ``cod_open_order_guard_sql`` inside the order transaction.
+    """
+    response = (
+        client.table("orders")
+        .select("id, checkout_group_id")
+        .eq("customer_id", customer_id)
+        .eq("cod", True)
+        .neq("checkout_group_id", checkout_group_id)
+        .not_.in_("status", list(_CLOSED_ORDER_STATUSES))
+        .limit(1)
+        .execute()
+    )
+    data = getattr(response, "data", None)
+    if not isinstance(data, list):
+        raise AppError(
+            code="checkout.cod_check_unavailable",
+            message="We could not check your cash on delivery orders. Please try again.",
+            http_status=503,
+        )
+    if data:
+        raise cod_open_order_error()

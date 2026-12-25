@@ -33,12 +33,15 @@ ME = "GET /admin/me/permissions"
 PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "finance.read": frozenset(
         {
+            "GET /admin/boards/cod-handover",
             "GET /admin/analytics/export",
             "GET /admin/analytics/revenue",
             "GET /admin/analytics/status",
+            "GET /admin/boards/returns",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
+            "GET /admin/boards/orders-today",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
         }
@@ -46,17 +49,22 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     # D2 (founder, 2026-11-13): money operations without full `admin`. Reads included.
     "finance.operate": frozenset(
         {
+            "GET /admin/boards/cod-confirm-calls",
+            "GET /admin/boards/cod-handover",
             "GET /admin/analytics/export",
             "GET /admin/analytics/revenue",
             "GET /admin/analytics/status",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
+            "GET /admin/boards/orders-today",
+            "GET /admin/boards/returns",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
             "POST /admin/disputes/{dispute_id}/decide",
             "POST /admin/disputes/{dispute_id}/notes",
             "POST /admin/orders/{order_id}/cod/confirm-collection",
+            "POST /admin/orders/{order_id}/cod/confirm-phone",
             "POST /admin/orders/{order_id}/cod/refuse-collection",
             "POST /admin/orders/{order_id}/escrow",
             "POST /admin/orders/{order_id}/intervene",
@@ -65,6 +73,8 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     ),
     "support.manage": frozenset(
         {
+            "GET /admin/boards/returns",
+            "GET /admin/boards/whatsapp-outbox",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
@@ -76,6 +86,8 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     ),
     "logistics.manage": frozenset(
         {
+            "GET /admin/boards/cod-confirm-calls",
+            "GET /admin/boards/cod-handover",
             "GET /admin/dispatch/board",
             "GET /admin/dispatch/couriers",
             "GET /admin/dispatch/requests/{dispatch_id}",
@@ -87,6 +99,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "POST /admin/dispatch/requests/{dispatch_id}/handover",
             "POST /admin/dispatch/requests/{dispatch_id}/notify",
             "POST /admin/dispatch/requests/{dispatch_id}/transition",
+            "POST /admin/orders/{order_id}/cod/confirm-phone",
             "POST /admin/orders/{order_id}/dispatch",
             # Logistics phase 1 + area-pair pricing (rain mode only; shadow/live stay admin).
             "GET /admin/logistics/cash/custody",
@@ -138,6 +151,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "PATCH /admin/products/canonical/{product_id}",
             "PATCH /admin/products/canonical/{product_id}/status",
             "POST /admin/products/merge",
+            "GET /admin/qa/questions",
             "POST /admin/qa/{kind}/{item_id}/moderate",
             "PUT /admin/products/{product_id}/relations",
         }
@@ -227,12 +241,14 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "services.read": frozenset(
         {
             # Admin catalog control (T4): services are read-only here.
+            "GET /admin/boards/service-requests",
             "GET /admin/catalog/services",
             "GET /admin/services",
         }
     ),
     "services.manage": frozenset(
         {
+            "GET /admin/boards/service-requests",
             "GET /admin/rfq/jobs",
             "GET /admin/service-providers",
             "GET /admin/services",
@@ -243,6 +259,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "events.manage": frozenset(
         {
             # Admin catalog control (T4): events.
+            "GET /admin/boards/event-ticket-sales",
             "GET /admin/catalog/events",
             "PATCH /admin/catalog/events/{entity_id}",
             "POST /admin/catalog/events/{entity_id}/moderate",
@@ -344,6 +361,7 @@ MODERATOR_ROUTES: frozenset[str] = frozenset(
         "POST /admin/intake/{session_id}/attach-canonical",
         "POST /admin/intake/{session_id}/reject",
         "POST /admin/intake/{session_id}/request-changes",
+        "GET /admin/qa/questions",
         "POST /admin/qa/{kind}/{item_id}/moderate",
         "PUT /admin/products/{product_id}/relations",
     }
@@ -372,8 +390,14 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
     {
         # Admin catalog control (T4): service mutations have no rbac permission.
         "PATCH /admin/catalog/services/{entity_id}",
+        # Legal tax identity printed on receipts: admin/superadmin only, not moderators.
+        "PUT /admin/vendors/businesses/{business_id}/tpin",
         "POST /admin/catalog/services/{entity_id}/moderate",
         "POST /admin/catalog/services/{entity_id}/restore",
+        # Binding a vendor's WhatsApp number lets that number act for the shop.
+        "DELETE /admin/vendors/{vendor_id}/whatsapp-number",
+        "GET /admin/vendors/{vendor_id}/whatsapp-number",
+        "PUT /admin/vendors/{vendor_id}/whatsapp-number",
         "DELETE /admin/clip-pilot/vendors/{vendor_id}",
         "DELETE /admin/translations/overrides",
         "GET /admin/clip-pilot",
@@ -381,6 +405,7 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/clips/reports",
         "GET /admin/clips/{clip_id}",
         "GET /admin/config/busy-mode",
+        "GET /admin/config/platform-tpin",
         "GET /admin/config/categories",
         # Category icon / banner / banner copy (20261128190000): same as the tree.
         "GET /admin/config/categories/presentations",
@@ -395,6 +420,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "POST /admin/ai-assist/reset-text-kill",
         "POST /admin/ai-assist/suggestions/{suggestion_id}/decision",
         "GET /admin/config/categories/ai/cost-log",
+        # AI listing media: read-only cost table and flag state (same tier as AI status).
+        "GET /admin/ai-media/costs",
         "GET /admin/config/categories/ai/status",
         "POST /admin/config/categories/ai/{category_id}/adopt-image",
         "POST /admin/config/categories/ai/{category_id}/generate-images",
@@ -420,6 +447,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/trials",
         # Ask Vergeo answer log + auditor findings (20261127090000): admin / superadmin only.
         "GET /admin/ask-audit",
+        # Customers' WhatsApp message text: full admins only, never moderators or support.
+        "GET /admin/support/whatsapp-inbox",
         "PATCH /admin/extras/{extra_key}",
         "POST /admin/extras",
         "POST /admin/trials/{business_id}",
@@ -450,6 +479,7 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "PATCH /admin/config/flags/{flag}",
         "PATCH /admin/config/platform/{key}",
         "PUT /admin/config/busy-mode",
+        "PUT /admin/config/platform-tpin",
         "POST /admin/ai-spend/reset-kill-switch",
         "POST /admin/clip-analytics/reset-kill-switch",
         "POST /admin/clip-pilot/vendors",
@@ -497,6 +527,7 @@ CONTROL_MUTATIONS: frozenset[str] = frozenset(
         "PATCH /admin/config/platform/{key}",
         "PATCH /admin/config/flags/{flag}",
         "PUT /admin/config/busy-mode",
+        "PUT /admin/config/platform-tpin",
     }
 )
 

@@ -114,6 +114,8 @@ export type ResultsTabsLabels = ProgressiveLoadControlsLabels & {
   reviewCount: string;
   /** catalog.offers.badge.* — W8 offer pill on product cards. */
   offerBadge?: OfferBadgeLabels;
+  /** Category display names by path (from GET /categories); the hit's slug is only the fallback. */
+  categoryNames?: Record<string, string>;
 };
 
 export type ResultsTabsProps = {
@@ -123,6 +125,8 @@ export type ResultsTabsProps = {
   page: number;
   response: SearchResponse;
   tabCounts: TabCounts;
+  /** Tabs to leave out (a closed pilot vertical, for example services or events). */
+  hiddenKinds?: readonly SearchKindFilter[];
   labels: ResultsTabsLabels;
   /** API origin for client page appends (same base as SSR). */
   apiBaseUrl: string;
@@ -141,7 +145,7 @@ function tabLabel(labels: ResultsTabsLabels, kind: SearchKindFilter, count: numb
     events: labels.events,
     vendors: labels.vendors,
   };
-  return labels.count.replace("{label}", nameMap[kind]).replace("{count}", String(count));
+  return labels.count.replaceAll("{label}", nameMap[kind]).replaceAll("{count}", String(count));
 }
 
 function readImagePublicId(hit: SearchHit): string | null {
@@ -159,7 +163,10 @@ function readImagePublicId(hit: SearchHit): string | null {
   return null;
 }
 
-function formatCategoryLabel(categoryPath: string | null): string | null {
+function formatCategoryLabel(
+  categoryPath: string | null,
+  names?: Record<string, string>,
+): string | null {
   if (!categoryPath) {
     return null;
   }
@@ -167,7 +174,12 @@ function formatCategoryLabel(categoryPath: string | null): string | null {
   if (!leaf) {
     return null;
   }
-  return leaf.replace(/-/g, " ");
+  const known = names?.[categoryPath] ?? names?.[leaf];
+  if (known) {
+    return known;
+  }
+  const words = leaf.replace(/-/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 /** "3.2 km away" under 10 km, "18 km away" beyond — from a hit's distance_km. */
@@ -177,10 +189,14 @@ function distanceLabel(hit: SearchHit, labels: ResultsTabsLabels): string | null
     return null;
   }
   const value = km < 10 ? km.toFixed(1) : String(Math.round(km));
-  return labels.distanceAway.replace("{km}", value);
+  return labels.distanceAway.replaceAll("{km}", value);
 }
 
 function openNowLabel(hit: SearchHit, labels: ResultsTabsLabels): string | null {
+  // Opening hours belong to shops; on a product or listing "Closed" reads as "not for sale".
+  if (hit.entity_kind !== "vendor" && hit.entity_kind !== "shop") {
+    return null;
+  }
   if (hit.is_open_now === true) {
     return labels.openNow;
   }
@@ -201,7 +217,7 @@ function SearchResultRow({
 }) {
   const imagePublicId = readImagePublicId(hit);
   const href = searchResultHref(locale, hit);
-  const category = formatCategoryLabel(hit.category_path);
+  const category = formatCategoryLabel(hit.category_path, labels.categoryNames);
   const priceNgwee = hit.price_min_ngwee ?? hit.price_max_ngwee;
   const distance = distanceLabel(hit, labels);
   const openStatus = openNowLabel(hit, labels);
@@ -238,12 +254,12 @@ function SearchResultRow({
         {hit.body ? <p className="mt-1 line-clamp-2 text-sm text-text-2">{hit.body}</p> : null}
         {category ? (
           <p className="mt-1 text-xs text-text-3">
-            {labels.category.replace("{category}", category)}
+            {labels.category.replaceAll("{category}", category)}
           </p>
         ) : null}
         {priceNgwee != null ? (
           <p className="mt-1 text-sm font-medium text-text">
-            {labels.priceFrom.replace("{price}", formatK(priceNgwee))}
+            {labels.priceFrom.replaceAll("{price}", formatK(priceNgwee))}
           </p>
         ) : null}
         {distance ? (
@@ -277,7 +293,7 @@ export function SearchProductCard({
   // right now must render with no price line (ProductCard already handles
   // `ngwee: null`), not a fabricated K0.00 (E2E run #52, RC-4).
   const priceNgwee = hit.price_min_ngwee ?? hit.price_max_ngwee;
-  const category = formatCategoryLabel(hit.category_path);
+  const category = formatCategoryLabel(hit.category_path, labels.categoryNames);
   const distance = distanceLabel(hit, labels);
   const openStatus = openNowLabel(hit, labels);
   const slug = typeof hit.slug === "string" && hit.slug.trim() ? hit.slug : null;
@@ -306,7 +322,7 @@ export function SearchProductCard({
       rating={0}
       reviewCount={0}
       noReviewsLabel={labels.noReviews}
-      reviewCountLabel={labels.reviewCount.replace("{count}", "0")}
+      reviewCountLabel={labels.reviewCount}
       quickAddLabel=""
       wishlistLabel={wishlistLabel}
       wishlistStatusAnnouncement={wishlistStatusAnnouncement}
@@ -360,6 +376,11 @@ export function SearchProductCard({
   );
 }
 
+/** A listing of a catalogue product is shown as that product's card. */
+function isProductCardHit(hit: SearchHit): boolean {
+  return hit.entity_kind === "product" || (hit.entity_kind === "listing" && Boolean(hit.slug));
+}
+
 function ResultsList({
   hits,
   locale,
@@ -375,8 +396,8 @@ function ResultsList({
     return null;
   }
 
-  const productHits = hits.filter((hit) => hit.entity_kind === "product");
-  const otherHits = hits.filter((hit) => hit.entity_kind !== "product");
+  const productHits = hits.filter(isProductCardHit);
+  const otherHits = hits.filter((hit) => !isProductCardHit(hit));
   const showProductGrid = preferProductGrid || productHits.length > 0;
 
   return (
@@ -415,6 +436,8 @@ function nextPageCursor(response: SearchResponse): string | null {
   return null;
 }
 
+const NO_HIDDEN_KINDS: readonly SearchKindFilter[] = [];
+
 export function ResultsTabs({
   locale,
   query,
@@ -422,6 +445,7 @@ export function ResultsTabs({
   page,
   response,
   tabCounts,
+  hiddenKinds = NO_HIDDEN_KINDS,
   labels,
   apiBaseUrl,
   filterState = {},
@@ -457,15 +481,16 @@ export function ResultsTabs({
         throw new Error(`Search load failed (${res.status})`);
       }
       const body = (await res.json()) as SearchResponse;
+      const hiddenEntities = new Set(hiddenKinds.map((kind) => kind.replace(/s$/, "")));
       return {
-        items: body.results,
+        items: body.results.filter((hit) => !hiddenEntities.has(hit.entity_kind)),
         nextCursor: nextPageCursor(body),
       };
     },
-    [activeKind, apiBaseUrl, filterState, query, response.page_size, userLat, userLng],
+    [activeKind, apiBaseUrl, filterState, hiddenKinds, query, response.page_size, userLat, userLng],
   );
 
-  const { items, status, hasMore, lastAppendedCount, loadMore, sentinelRef } =
+  const { items, status, hasMore, lastAppendedCount, hasLoadedMore, loadMore, sentinelRef } =
     useProgressiveLoad<SearchHit>({
       initialItems: response.results,
       initialCursor: nextPageCursor(response),
@@ -502,7 +527,7 @@ export function ResultsTabs({
   );
 
   const tabItems = useMemo(() => {
-    const kinds = searchTabKinds();
+    const kinds = searchTabKinds().filter((kind) => !hiddenKinds.includes(kind));
     return kinds.map((kind) => ({
       key: kind,
       label: (
@@ -529,6 +554,7 @@ export function ResultsTabs({
             labels={controlLabels}
             onLoadMore={loadMore}
             sentinelRef={sentinelRef}
+            hasLoadedMore={hasLoadedMore}
             testIdPrefix="search"
           />
         </div>
@@ -537,6 +563,7 @@ export function ResultsTabs({
   }, [
     activeKind,
     controlLabels,
+    hasLoadedMore,
     hasMore,
     items,
     labels,
@@ -547,6 +574,7 @@ export function ResultsTabs({
     sentinelRef,
     status,
     tabCounts,
+    hiddenKinds,
   ]);
 
   return (

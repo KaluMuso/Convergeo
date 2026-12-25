@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import test from "node:test";
 import { URL } from "node:url";
 
@@ -9,6 +10,7 @@ import {
   fixtureIdentity,
   inspectMeasuredContent,
   qualifyContent,
+  readMeasuredSnapshot,
 } from "./perf-content-readiness.mjs";
 
 const url = "http://localhost:3000/en/p/smartphone-x1";
@@ -71,7 +73,10 @@ const payload = {
 test("qualifies exact product and category, actual seller/price and loaded local fixture", () => {
   assert.equal(qualifyContent(url, snapshot, payload).passed, true);
   const category = "http://localhost:3000/en/c/electronics";
-  assert.equal(qualifyContent(category, { ...snapshot, url: category }, payload).passed, true);
+  assert.equal(
+    qualifyContent(category, { ...snapshot, url: category }, payload).passed,
+    true,
+  );
 });
 for (const [name, change] of [
   [
@@ -191,23 +196,39 @@ test("home requires the exact fixture and hero; other policy pages require their
     ).passed,
     true,
   );
-  for (const path of ["/en/search", "/en/checkout"]) {
+  for (const path of ["/en/search", "/en/checkout", "/en/cart"]) {
     const requested = `http://localhost:3000${path}`;
     const page = {
       ...snapshot,
       url: requested,
-      heading: path.endsWith("search") ? "Search" : "Checkout",
+      heading: path.endsWith("search")
+        ? "Search"
+        : path.endsWith("cart")
+          ? "Your cart"
+          : "Checkout",
       searchReady: true,
       checkoutReady: true,
+      cartReady: true,
     };
     assert.equal(qualifyContent(requested, page, {}).passed, true);
-    assert.equal(qualifyContent(requested, { ...page, unavailable: true }, {}).passed, false);
     assert.equal(
-      qualifyContent(requested, { ...page, searchReady: false, checkoutReady: false }, {}).passed,
+      qualifyContent(requested, { ...page, unavailable: true }, {}).passed,
       false,
     );
     assert.equal(
-      qualifyContent(requested, { ...page, heading: "Something went wrong" }, {}).passed,
+      qualifyContent(
+        requested,
+        { ...page, searchReady: false, checkoutReady: false, cartReady: false },
+        {},
+      ).passed,
+      false,
+    );
+    assert.equal(
+      qualifyContent(
+        requested,
+        { ...page, heading: "Something went wrong" },
+        {},
+      ).passed,
       false,
     );
   }
@@ -221,17 +242,22 @@ test("mobile srcset CSS width can be small when the actual selected fixture has 
   assert.equal(qualifyContent(url, mobile, payload).passed, false);
 });
 for (const flag of ["errorBoundary", "skeleton"]) {
-  test(`all five policy pages refuse ${flag}, including otherwise healthy fixture content`, () => {
+  test(`all six policy pages refuse ${flag}, including otherwise healthy fixture content`, () => {
     for (const path of [
       "/en",
       "/en/c/electronics",
       "/en/p/smartphone-x1",
       "/en/search",
       "/en/checkout",
+      "/en/cart",
     ]) {
       const requested = `http://localhost:3000${path}`;
       assert.equal(
-        qualifyContent(requested, { ...snapshot, url: requested, [flag]: true }, payload).passed,
+        qualifyContent(
+          requested,
+          { ...snapshot, url: requested, [flag]: true },
+          payload,
+        ).passed,
         false,
       );
     }
@@ -259,7 +285,8 @@ test("home refuses blank, missing hero, wrong seller and unloaded fixture media"
     },
   ])
     assert.equal(
-      qualifyContent(home, { ...snapshot, url: home, ...change }, payload).passed,
+      qualifyContent(home, { ...snapshot, url: home, ...change }, payload)
+        .passed,
       false,
     );
 });
@@ -273,7 +300,9 @@ test("inspects the exact retained measurement page, with no navigation or replac
           images: [snapshot.images[0].src],
           homeHeroImages: [snapshot.homeHeroImages[0].src],
         });
-      return [snapshot, { images: [720], homeHeroImages: [1200] }, payload][calls++];
+      return [snapshot, { images: [720], homeHeroImages: [1200] }, payload][
+        calls++
+      ];
     },
   };
   assert.equal((await inspectMeasuredContent(url, page)).passed, true);
@@ -284,7 +313,10 @@ test("inspects the exact retained measurement page, with no navigation or replac
   assert.equal(observed.observed.price_matches, true);
   assert.equal(observed.observed.seller_matches, true);
   assert.equal(observed.observed.images[0].owned_fixture, true);
-  assert.equal(JSON.stringify(observed).includes(fixtureIdentity.vendor), false);
+  assert.equal(
+    JSON.stringify(observed).includes(fixtureIdentity.vendor),
+    false,
+  );
   assert.equal(JSON.stringify(observed).includes("http://localhost"), false);
   assert.equal((await inspectMeasuredContent(url, undefined)).passed, false);
   page.url = () => "http://localhost:3000/other";
@@ -317,12 +349,236 @@ test("failed category checks retain bounded exact-field diagnostics without rela
 });
 test("owned variants match immutable manifest hashes and genuine WebP file signatures", async () => {
   const folder = new URL("../../apps/customer/ci-fixtures/", import.meta.url);
-  const manifest = JSON.parse(await readFile(new URL("manifest.json", folder), "utf8"));
+  const manifest = JSON.parse(
+    await readFile(new URL("manifest.json", folder), "utf8"),
+  );
   for (const [name, entry] of Object.entries(manifest.assets)) {
     const bytes = await readFile(new URL(name, folder));
     assert.equal(bytes.subarray(0, 4).toString(), "RIFF");
     assert.equal(bytes.subarray(8, 12).toString(), "WEBP");
-    assert.equal(createHash("sha256").update(bytes).digest("hex"), entry.sha256);
+    assert.equal(
+      createHash("sha256").update(bytes).digest("hex"),
+      entry.sha256,
+    );
     assert.equal(bytes.length, entry.bytes);
   }
+});
+
+test("guest checkout: the sign-in prompt counts only with its sign-in and sign-up links", () => {
+  const requested = "http://localhost:3000/en/checkout";
+  const base = {
+    ...snapshot,
+    url: requested,
+    heading: "Checkout",
+    checkoutReady: false,
+    checkoutGuestPromptReady: false,
+  };
+  // Phone form still passes, as before.
+  assert.equal(
+    qualifyContent(requested, { ...base, checkoutReady: true }, {}).passed,
+    true,
+  );
+  // Prompt with both links passes, with its own reason.
+  const prompt = qualifyContent(
+    requested,
+    { ...base, checkoutGuestPromptReady: true },
+    {},
+  );
+  assert.equal(prompt.passed, true);
+  assert.equal(prompt.reason, "checkout_guest_sign_in_prompt_rendered");
+  // Blank page (heading only, no form and no prompt links) fails.
+  assert.equal(qualifyContent(requested, base, {}).passed, false);
+  // A loading state or an error message fails even if the prompt flag is set.
+  assert.equal(
+    qualifyContent(
+      requested,
+      { ...base, checkoutGuestPromptReady: true, skeleton: true },
+      {},
+    ).passed,
+    false,
+  );
+  assert.equal(
+    qualifyContent(
+      requested,
+      { ...base, checkoutGuestPromptReady: true, errorBoundary: true },
+      {},
+    ).passed,
+    false,
+  );
+  assert.equal(
+    qualifyContent(
+      requested,
+      {
+        ...base,
+        checkoutGuestPromptReady: true,
+        heading: "Something went wrong",
+      },
+      {},
+    ).passed,
+    false,
+  );
+  assert.equal(
+    qualifyContent(
+      requested,
+      { ...base, checkoutGuestPromptReady: true, unavailable: true },
+      {},
+    ).passed,
+    false,
+  );
+});
+
+// The real probe, run on small pages in jsdom (resolved through the customer app, where it is installed).
+const requireFromCustomer = createRequire(
+  new URL("../../apps/customer/package.json", import.meta.url),
+);
+function probe(html) {
+  const { JSDOM } = requireFromCustomer("jsdom");
+  const dom = new JSDOM(`<!doctype html><body>${html}</body>`, {
+    url: "http://localhost:3000/en/checkout",
+  });
+  const { window } = dom;
+  // jsdom has no layout: every element has a box unless the test marks it hidden by inline style.
+  window.Element.prototype.getClientRects = function () {
+    return [{}];
+  };
+  for (const key of ["document", "location", "getComputedStyle"]) {
+    Object.defineProperty(globalThis, key, {
+      value:
+        key === "getComputedStyle"
+          ? window.getComputedStyle.bind(window)
+          : window[key],
+      configurable: true,
+      writable: true,
+    });
+  }
+  try {
+    const snapshot = { ...readMeasuredSnapshot(), url: window.location.href };
+    return {
+      snapshot,
+      result: qualifyContent(window.location.href, snapshot, {}),
+    };
+  } finally {
+    for (const key of ["document", "location", "getComputedStyle"]) {
+      delete globalThis[key];
+    }
+  }
+}
+const LOGIN = '<a href="/en/login?next=%2Fen%2Fcheckout">Sign in</a>';
+const SIGNUP =
+  '<a href="/en/signup?next=%2Fen%2Fcheckout">Create an account</a>';
+const gate = (inner, extra = "") =>
+  `<main><h1>Checkout</h1>${extra}<section data-testid="checkout-guest-gate"><h2>Sign in to check out</h2>${inner}</section></main>`;
+
+test("real probe: guest prompt passes only with both visible links", () => {
+  assert.equal(probe(gate(LOGIN + SIGNUP)).result.passed, true);
+  assert.equal(
+    probe(gate(LOGIN + SIGNUP)).result.reason,
+    "checkout_guest_sign_in_prompt_rendered",
+  );
+  assert.equal(probe(gate(LOGIN)).result.passed, false);
+  assert.equal(probe(gate(SIGNUP)).result.passed, false);
+  assert.equal(probe(gate("")).result.passed, false);
+  assert.equal(
+    probe(gate(`<div style="display:none">${LOGIN}${SIGNUP}</div>`)).result
+      .passed,
+    false,
+  );
+  assert.equal(
+    probe(gate(`<div style="opacity:0">${LOGIN}${SIGNUP}</div>`)).result.passed,
+    false,
+  );
+  // Links that sit outside the prompt do not count.
+  assert.equal(
+    probe(
+      `<main><h1>Checkout</h1>${LOGIN}${SIGNUP}<section data-testid="checkout-guest-gate"></section></main>`,
+    ).result.passed,
+    false,
+  );
+});
+
+test("real probe: blank, heading-only, error and loading pages fail", () => {
+  assert.equal(probe("<main></main>").result.passed, false);
+  assert.equal(probe("<main><h1>Checkout</h1></main>").result.passed, false);
+  assert.equal(
+    probe(
+      `<main><h1>Something went wrong</h1><section data-testid="checkout-guest-gate">${LOGIN}${SIGNUP}</section></main>`,
+    ).result.passed,
+    false,
+  );
+  // A read-only phone box (a placeholder) is not the form, even without a skeleton marker.
+  assert.equal(
+    probe('<main><h1>Checkout</h1><input type="tel" readonly></main>').result
+      .passed,
+    false,
+  );
+  for (const id of ["checkout-entry-skeleton", "checkout-loading-skeleton"]) {
+    // A loading placeholder holds a read-only phone box and must not pass as the form.
+    const html = `<main><h1>Checkout</h1><div data-testid="${id}"><input type="tel" readonly></div></main>`;
+    assert.equal(probe(html).result.passed, false);
+    // Even with the real prompt links present, a loading placeholder fails.
+    assert.equal(
+      probe(gate(LOGIN + SIGNUP, `<div data-testid="${id}"></div>`)).result
+        .passed,
+      false,
+    );
+  }
+});
+
+test("real probe: the editable phone form still passes", () => {
+  const form =
+    '<main><h1>Checkout</h1><input type="tel" inputmode="numeric"></main>';
+  const { result } = probe(form);
+  assert.equal(result.passed, true);
+  assert.equal(result.reason, "checkout_contact_form_rendered");
+});
+
+test("checkout waits for the loading placeholder to go, and still fails if it never does", async () => {
+  const url = "http://localhost:3000/en/checkout";
+  const base = {
+    url,
+    heading: "Checkout",
+    errorBoundary: false,
+    skeleton: false,
+    checkoutReady: false,
+    checkoutGuestPromptReady: true,
+  };
+  const pageOf = (snapshots) => {
+    let calls = 0;
+    return {
+      url: () => url,
+      evaluate: async () => snapshots[Math.min(calls++, snapshots.length - 1)],
+      calls: () => calls,
+    };
+  };
+  const fast = { settleTimeoutMs: 2_000, settleIntervalMs: 5 };
+
+  const settles = pageOf([
+    { ...base, skeleton: true },
+    { ...base, skeleton: true },
+    base,
+  ]);
+  assert.equal((await inspectMeasuredContent(url, settles, fast)).passed, true);
+  assert.equal(settles.calls(), 3);
+
+  const stuck = pageOf([{ ...base, skeleton: true }]);
+  const stuckResult = await inspectMeasuredContent(url, stuck, {
+    settleTimeoutMs: 60,
+    settleIntervalMs: 5,
+  });
+  assert.equal(stuckResult.passed, false);
+  assert.equal(stuckResult.reason, "error_or_loading_placeholder");
+
+  const ready = pageOf([base]);
+  await inspectMeasuredContent(url, ready, fast);
+  assert.equal(ready.calls(), 1);
+
+  const other = "http://localhost:3000/en/cart";
+  const loadingCart = {
+    url: () => other,
+    evaluate: async () => ({ ...base, url: other, skeleton: true }),
+  };
+  assert.equal(
+    (await inspectMeasuredContent(other, loadingCart, fast)).passed,
+    false,
+  );
 });

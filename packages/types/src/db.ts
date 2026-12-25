@@ -6705,6 +6705,8 @@ export type Database = {
           address_id: string | null
           checkout_group_id: string
           cod: boolean
+          cod_phone_confirmed_at: string | null
+          cod_phone_confirmed_by: string | null
           commission_snapshot: Json
           coupon_discount_ngwee: number
           coupon_funder: string | null
@@ -6738,6 +6740,8 @@ export type Database = {
           address_id?: string | null
           checkout_group_id: string
           cod?: boolean
+          cod_phone_confirmed_at?: string | null
+          cod_phone_confirmed_by?: string | null
           commission_snapshot?: Json
           coupon_discount_ngwee?: number
           coupon_funder?: string | null
@@ -6771,6 +6775,8 @@ export type Database = {
           address_id?: string | null
           checkout_group_id?: string
           cod?: boolean
+          cod_phone_confirmed_at?: string | null
+          cod_phone_confirmed_by?: string | null
           commission_snapshot?: Json
           coupon_discount_ngwee?: number
           coupon_funder?: string | null
@@ -7716,6 +7722,7 @@ export type Database = {
           phone: string | null
           updated_at: string
           whatsapp_opt_in_at: string | null
+          whatsapp_stop_at: string | null
         }
         Insert: {
           contact_requests_from?: string
@@ -7729,6 +7736,7 @@ export type Database = {
           phone?: string | null
           updated_at?: string
           whatsapp_opt_in_at?: string | null
+          whatsapp_stop_at?: string | null
         }
         Update: {
           contact_requests_from?: string
@@ -7742,6 +7750,7 @@ export type Database = {
           phone?: string | null
           updated_at?: string
           whatsapp_opt_in_at?: string | null
+          whatsapp_stop_at?: string | null
         }
         Relationships: []
       }
@@ -7784,6 +7793,27 @@ export type Database = {
           committed_ngwee?: number
           month?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      qa_flags: {
+        Row: {
+          created_at: string
+          item_id: string
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          item_id: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          kind?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -9555,6 +9585,7 @@ export type Database = {
           tpin: string | null
           tpin_verified_at: string | null
           trial_ends_at: string
+          trial_started_at: string | null
           updated_at: string
         }
         Insert: {
@@ -9571,6 +9602,7 @@ export type Database = {
           tpin?: string | null
           tpin_verified_at?: string | null
           trial_ends_at?: string
+          trial_started_at?: string | null
           updated_at?: string
         }
         Update: {
@@ -9587,6 +9619,7 @@ export type Database = {
           tpin?: string | null
           tpin_verified_at?: string | null
           trial_ends_at?: string
+          trial_started_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -11097,6 +11130,176 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_inbound_messages: {
+        Row: {
+          auto_replied_at: string | null
+          body: string | null
+          from_phone: string
+          id: string
+          intent: string
+          message_type: string
+          profile_id: string | null
+          received_at: string
+          resolved_at: string | null
+          resolved_by: string | null
+          status: string
+          wa_message_id: string
+        }
+        Insert: {
+          auto_replied_at?: string | null
+          body?: string | null
+          from_phone: string
+          id?: string
+          intent?: string
+          message_type?: string
+          profile_id?: string | null
+          received_at?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          wa_message_id: string
+        }
+        Update: {
+          auto_replied_at?: string | null
+          body?: string | null
+          from_phone?: string
+          id?: string
+          intent?: string
+          message_type?: string
+          profile_id?: string | null
+          received_at?: string
+          resolved_at?: string | null
+          resolved_by?: string | null
+          status?: string
+          wa_message_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_inbound_messages_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_otp_attempts: {
+        Row: {
+          attempted_at: string
+          id: number
+          phone_hash: string
+        }
+        Insert: {
+          attempted_at?: string
+          id?: never
+          phone_hash: string
+        }
+        Update: {
+          attempted_at?: string
+          id?: never
+          phone_hash?: string
+        }
+        Relationships: []
+      }
+      whatsapp_pending_actions: {
+        Row: {
+          action: string
+          code: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          params: Json
+          phone: string
+          source_message_id: string
+          vendor_id: string
+        }
+        Insert: {
+          action: string
+          code: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          params?: Json
+          phone: string
+          source_message_id: string
+          vendor_id: string
+        }
+        Update: {
+          action?: string
+          code?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          params?: Json
+          phone?: string
+          source_message_id?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_pending_actions_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_pending_actions_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_vendor_numbers: {
+        Row: {
+          bound_at: string
+          bound_by: string
+          id: string
+          phone: string
+          revoked_at: string | null
+          revoked_reason: string | null
+          vendor_id: string
+        }
+        Insert: {
+          bound_at?: string
+          bound_by: string
+          id?: string
+          phone: string
+          revoked_at?: string | null
+          revoked_reason?: string | null
+          vendor_id: string
+        }
+        Update: {
+          bound_at?: string
+          bound_by?: string
+          id?: string
+          phone?: string
+          revoked_at?: string | null
+          revoked_reason?: string | null
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_vendor_numbers_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_vendor_numbers_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       analytics_event_stream: {
@@ -11529,6 +11732,15 @@ export type Database = {
           success: boolean
         }[]
       }
+      flag_qa_item: {
+        Args: {
+          p_hide_at: number
+          p_item_id: string
+          p_kind: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
       geo_distance_m: {
         Args: { p_lat1: number; p_lat2: number; p_lng1: number; p_lng2: number }
         Returns: number
@@ -11820,6 +12032,16 @@ export type Database = {
         Args: { p_rating_count: number; p_rating_sum: number }
         Returns: number
       }
+      review_pending_product_question: {
+        Args: {
+          p_action: string
+          p_actor: string
+          p_actor_roles: string[]
+          p_question_id: string
+          p_to_status: string
+        }
+        Returns: boolean
+      }
       search_apply_boost: {
         Args: { p_base_score: number; p_boost_signals: Json }
         Returns: number
@@ -12020,6 +12242,15 @@ export type Database = {
       vendor_replace_listing_variants: {
         Args: { p_groups: Json; p_listing_id: string; p_variants: Json }
         Returns: Json
+      }
+      whatsapp_otp_try_acquire: {
+        Args: {
+          p_daily_cap: number
+          p_per_number: number
+          p_phone_hash: string
+          p_window_seconds: number
+        }
+        Returns: string
       }
     }
     Enums: {

@@ -1,8 +1,10 @@
 import { loadNamespace, type Locale } from "@vergeo/i18n";
-import { IconAccount, IconAsk, IconHome, IconOrders, IconSearch } from "@vergeo/ui/src/icons";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
+import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
+import { CustomerAuthBarrier } from "../_components/customer-auth-barrier";
 import { LazyCheckoutMessages } from "../_components/lazy-checkout-messages";
 import { TopUtilityBarSlot } from "../_components/top-utility-bar-slot";
 
@@ -10,6 +12,7 @@ import { BottomNavClient } from "./_components/bottom-nav-client";
 import { LazyCartHostSlotOnOtherRoutes } from "./_components/cart/lazy-cart-host-slot-on-other-routes";
 import { LazyInstallPrompt } from "./_components/lazy-install-prompt";
 import { ServiceInfoBar } from "./_components/service-info-bar";
+import { buildShopBottomNavItems } from "./_components/shop-bottom-nav-items";
 import { ShopHeaderSlot } from "./_components/shop-header-slot";
 
 type ShopLayoutProps = {
@@ -20,6 +23,7 @@ type ShopLayoutProps = {
 export default async function ShopLayout({ children, params }: ShopLayoutProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const pilotHide = await fetchPilotHideConfig();
 
   const baseMessages = await getMessages();
   // `checkout` is intentionally NOT here: the mini-cart host loads it lazily
@@ -37,41 +41,22 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
   } as AbstractIntlMessages;
   const t = createTranslator({ locale, messages, namespace: "nav" });
   const tCatalog = createTranslator({ locale, messages, namespace: "catalog" });
-  const bottomItems = [
-    {
-      key: "home",
-      icon: <IconHome />,
-      label: t("shop.home"),
-      href: `/${locale}`,
+  const mergeRecoveryLabels = await loadMergeRecoveryLabels(locale as Locale);
+  const bottomItems = buildShopBottomNavItems({
+    locale,
+    askVergeo: pilotHide.askVergeo,
+    labels: {
+      home: t("shop.home"),
+      browse: t("shop.browse"),
+      ask: t("shop.ask"),
+      orders: t("shop.orders"),
+      account: t("shop.account"),
     },
-    {
-      key: "browse",
-      icon: <IconSearch />,
-      label: t("shop.browse"),
-      href: `/${locale}/search`,
-    },
-    {
-      key: "ask",
-      icon: <IconAsk />,
-      label: t("shop.ask"),
-      href: `/${locale}/ask`,
-    },
-    {
-      key: "orders",
-      icon: <IconOrders />,
-      label: t("shop.orders"),
-      href: `/${locale}/account/orders`,
-    },
-    {
-      key: "account",
-      icon: <IconAccount />,
-      label: t("shop.account"),
-      href: `/${locale}/account`,
-    },
-  ];
+  });
 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
+      <CustomerAuthBarrier labels={mergeRecoveryLabels} />
       <TopUtilityBarSlot locale={locale} />
       <ShopHeaderSlot locale={locale} />
       <ServiceInfoBar

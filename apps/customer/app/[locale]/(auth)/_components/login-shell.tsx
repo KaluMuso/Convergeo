@@ -7,6 +7,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import {
+  persistAuthMethod,
+  resolveAuthSigninMethod,
+  type AuthSigninMethod,
+} from "./auth-method-preference";
 import { resolvePostAuthPath } from "./auth-utils";
 import { EmailForm } from "./email-form";
 import { GoogleButton } from "./google-button";
@@ -31,6 +36,7 @@ export type AuthLoginLabels = {
     required: string;
     invalidPhone: string;
     sendFailed: string;
+    codeLimit?: string;
     throttled: string;
   };
   email: {
@@ -143,6 +149,33 @@ function useOAuthCodeCompletion({
   }, [defaultNextPath, genericError, locale, nextParam, portal, router, setOauthError]);
 }
 
+/**
+ * Sign-in method state. The first render matches the server (phone only when OTP is
+ * live); `?method=` and the stored preference are applied after mount and are ignored
+ * while phone OTP is off, so a stale link or saved choice never opens the phone form.
+ */
+function useAuthSigninMethodState(options: { otpEnabled: boolean; phoneEnabled?: boolean }) {
+  const { otpEnabled, phoneEnabled = true } = options;
+  const phoneLive = otpEnabled && phoneEnabled;
+  const [method, setMethod] = useState<AuthSigninMethod>(phoneLive ? "phone" : "email");
+
+  useEffect(() => {
+    setMethod(resolveAuthSigninMethod({ otpEnabled, phoneEnabled }));
+  }, [otpEnabled, phoneEnabled]);
+
+  const switchToEmail = () => {
+    setMethod("email");
+    persistAuthMethod("email");
+  };
+  const switchToPhone = () => {
+    if (!phoneLive) return;
+    setMethod("phone");
+    persistAuthMethod("phone");
+  };
+
+  return { method: phoneLive ? method : "email", switchToEmail, switchToPhone };
+}
+
 export function AuthLoginShell({
   locale,
   variant,
@@ -156,17 +189,18 @@ export function AuthLoginShell({
   phoneOtpEnabled,
 }: AuthLoginShellProps) {
   const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
-  const [method, setMethod] = useState<"phone" | "email">(
-    phoneEnabled && otpEnabled ? "phone" : "email",
-  );
+  const signin = useAuthSigninMethodState({ otpEnabled, phoneEnabled });
+  const { method } = signin;
+  // The divider only makes sense when something sits below it.
+  const showAlternatives =
+    (phoneEnabled && otpEnabled && method === "email") || isGoogleAuthEnabled();
   const [oauthError, setOauthError] = useState<string | null>(null);
-
   const switchToEmail = () => {
-    setMethod("email");
+    signin.switchToEmail();
     setOauthError(null);
   };
   const switchToPhone = () => {
-    setMethod("phone");
+    signin.switchToPhone();
     setOauthError(null);
   };
 
@@ -188,7 +222,7 @@ export function AuthLoginShell({
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
       </header>
 
-      {phoneEnabled && method === "phone" ? (
+      {phoneEnabled && otpEnabled && method === "phone" ? (
         // `nextParam` must reach PhoneForm too: middleware bounces a protected
         // route to `/{locale}/login?next=…`, and without this the phone leg
         // built its OTP URL from `{ phone }` alone and silently dropped the
@@ -215,19 +249,23 @@ export function AuthLoginShell({
         />
       )}
 
-      <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-        <span className="font-body text-xs uppercase tracking-wide text-text-3">
-          {labels.divider}
-        </span>
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-      </div>
+      {showAlternatives ? (
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+          <span className="font-body text-xs uppercase tracking-wide text-text-3">
+            {labels.divider}
+          </span>
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+        </div>
+      ) : null}
 
-      {phoneEnabled && method === "email" ? (
+      {phoneEnabled && otpEnabled && method === "email" ? (
         <button
           type="button"
-          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
+          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-text-3 disabled:no-underline"
           onClick={switchToPhone}
+          disabled={!otpEnabled}
+          data-testid="phone-signin-toggle"
         >
           {labels.phoneToggle}
         </button>
@@ -254,7 +292,7 @@ export function AuthLoginShell({
           {labels.signupPrompt}{" "}
           <Link
             href={`/${locale}${signupPath}${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ""}`}
-            className="font-medium text-primary underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline"
           >
             {labels.signupLink}
           </Link>
@@ -302,15 +340,16 @@ export function AuthSignupShell({
   phoneOtpEnabled,
 }: AuthSignupShellProps) {
   const otpEnabled = phoneOtpEnabled ?? isPhoneOtpEnabled();
-  const [method, setMethod] = useState<"phone" | "email">(otpEnabled ? "phone" : "email");
+  const signin = useAuthSigninMethodState({ otpEnabled });
+  const { method } = signin;
+  const showAlternatives = (otpEnabled && method === "email") || isGoogleAuthEnabled();
   const [oauthError, setOauthError] = useState<string | null>(null);
-
   const switchToEmail = () => {
-    setMethod("email");
+    signin.switchToEmail();
     setOauthError(null);
   };
   const switchToPhone = () => {
-    setMethod("phone");
+    signin.switchToPhone();
     setOauthError(null);
   };
 
@@ -332,7 +371,7 @@ export function AuthSignupShell({
         <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
       </header>
 
-      {method === "phone" ? (
+      {otpEnabled && method === "phone" ? (
         <PhoneForm
           key="phone"
           locale={locale}
@@ -355,19 +394,23 @@ export function AuthSignupShell({
         />
       )}
 
-      <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-        <span className="font-body text-xs uppercase tracking-wide text-text-3">
-          {labels.divider}
-        </span>
-        <span className="h-px flex-1 bg-border" aria-hidden="true" />
-      </div>
+      {showAlternatives ? (
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+          <span className="font-body text-xs uppercase tracking-wide text-text-3">
+            {labels.divider}
+          </span>
+          <span className="h-px flex-1 bg-border" aria-hidden="true" />
+        </div>
+      ) : null}
 
-      {method === "email" ? (
+      {otpEnabled && method === "email" ? (
         <button
           type="button"
-          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline"
+          className="min-h-11 font-body text-sm text-primary underline-offset-2 hover:underline disabled:cursor-not-allowed disabled:text-text-3 disabled:no-underline"
           onClick={switchToPhone}
+          disabled={!otpEnabled}
+          data-testid="phone-signin-toggle"
         >
           {labels.phoneToggle}
         </button>

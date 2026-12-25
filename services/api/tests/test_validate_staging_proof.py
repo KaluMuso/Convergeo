@@ -339,3 +339,69 @@ def test_release_envelope_binds_checkpoint_reprobe_counts_and_configuration() ->
     proof["previews"]["customer"]["deployment_create_calls"] = True
     with pytest.raises(proof_mod.ProofValidationError, match="deployment count"):
         _validate_release(proof)
+
+
+# --- outbound posture: staging must prove it cannot message real people ---
+
+
+def _posture_fingerprint(**extra: Any) -> dict[str, Any]:
+    fingerprint: dict[str, Any] = {
+        "env": "staging",
+        "git_sha": CANDIDATE_SHA,
+        "image_tag": CANDIDATE_SHA,
+        "supabase_project_ref": proof_mod.STAGING_SUPABASE_PROJECT_REF,
+    }
+    fingerprint.update(extra)
+    return fingerprint
+
+
+def _validate_posture(fingerprint: dict[str, Any], *, required: bool = True) -> None:
+    proof_mod.validate_api_fingerprint(
+        fingerprint,
+        candidate_sha=CANDIDATE_SHA,
+        staging_supabase_project_id=proof_mod.STAGING_SUPABASE_PROJECT_REF,
+        expected_image_tag=CANDIDATE_SHA,
+        require_outbound_posture=required,
+    )
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"outbound_mode": "suppressed", "outbound_allowlist_size": 0},
+        {"outbound_mode": "allowlisted", "outbound_allowlist_size": 1},
+        {"outbound_mode": "allowlisted", "outbound_allowlist_size": 5},
+    ],
+)
+def test_outbound_posture_accepts_suppressed_or_short_owner_allowlist(
+    extra: dict[str, Any],
+) -> None:
+    _validate_posture(_posture_fingerprint(**extra))
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {},  # an older API build that does not report its posture
+        {"outbound_mode": "open"},
+        {"outbound_mode": "allowlisted"},
+        {"outbound_mode": "allowlisted", "outbound_allowlist_size": 0},
+        {"outbound_mode": "allowlisted", "outbound_allowlist_size": 6},
+        {"outbound_mode": "allowlisted", "outbound_allowlist_size": True},
+        {"outbound_mode": "allowlisted", "outbound_allowlist_size": "2"},
+    ],
+)
+def test_outbound_posture_fails_closed(extra: dict[str, Any]) -> None:
+    with pytest.raises(proof_mod.ProofValidationError, match="outbound"):
+        _validate_posture(_posture_fingerprint(**extra))
+
+
+def test_outbound_posture_is_not_required_for_stored_proof_artifacts() -> None:
+    _validate_posture(_posture_fingerprint(), required=False)
+
+
+def test_live_staging_deploy_requires_the_outbound_posture() -> None:
+    source = (REPO_ROOT / ".github" / "workflows" / "deploy-staging.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "require_outbound_posture=True" in source

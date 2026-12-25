@@ -27,39 +27,41 @@ export const BASE_SPEC = {
 const IMAGES = ["listings.images", "plans"] as const;
 
 export const ROUTE_SPEC = {
-  home: { vendor: ["home", "requests", "queue", "orders"] },
+  home: { vendor: ["home", "requests", "queue", "orders", "taxIds"] },
   analytics: { vendor: ["analytics"] },
   businesses: { vendor: ["branches", "profile"] },
   clips: { vendor: ["clips"] },
   coupons: { vendor: ["coupons"] },
-  disputes: { vendor: ["disputes", "requests"] },
+  disputes: { vendor: ["disputes", "requests", "boards"] },
   events: {
     vendor: ["events", "eventDashboard", "eventRoster", "scan", "tickets", ...IMAGES],
     events: true,
   },
   extras: { vendor: ["extras"] },
   intake: { vendor: ["intake", "listings"] },
-  jobs: { vendor: ["jobs", "requests"], services: true },
+  jobs: { vendor: ["jobs", "requests", "boards", "profile.actions"], services: true },
   listings: { vendor: ["listings", "plans"] },
-  offers: { vendor: ["offers"] },
+  offers: { vendor: ["offers", "boards", "profile.actions"] },
   onboarding: { vendor: ["onboarding"] },
-  orders: { vendor: ["home", "orders", "queue", "requests"] },
+  orders: { vendor: ["home", "orders", "queue", "requests", "taxIds"] },
   payouts: { vendor: ["payouts"] },
   plan: { vendor: ["plans"] },
-  profile: { vendor: ["profile", ...IMAGES] },
-  returns: { vendor: ["returns"] },
-  reviews: { vendor: ["reviews", "requests"] },
-  rfq: { vendor: ["rfq", "requests"] },
+  profile: { vendor: ["profile", "taxIds", ...IMAGES] },
+  returns: { vendor: ["returns", "boards"] },
+  reviews: { vendor: ["reviews", "requests", "boards"] },
+  questions: { vendor: ["productQuestions", "requests"] },
+  rfq: { vendor: ["rfq", "requests", "boards"] },
   scan: { vendor: ["scan"] },
   // service-form reads vendor.listings.fields.priceInvalid for its price validation.
   services: {
-    vendor: ["events", "listings.fields.priceInvalid", ...IMAGES],
+    vendor: ["events", "listings.fields.priceInvalid", "profile.actions", ...IMAGES],
     services: true,
     events: true,
   },
   settings: { vendor: ["settings"] },
   sticker: { vendor: ["sticker", "profile"] },
   source: { vendor: ["source"] },
+  storefront: { vendor: ["collections", "listings", "profile.actions"] },
 } as const satisfies Record<string, MessageSpec>;
 
 export type RouteKey = keyof typeof ROUTE_SPEC;

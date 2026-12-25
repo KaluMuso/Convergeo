@@ -36,22 +36,24 @@ export default async function AccountRecentPage({ params }: PageProps) {
   const t = await getAccountTranslator(locale);
 
   return (
-    <RecentlyViewedPanel
-      locale={locale}
-      labels={{
-        title: t("recent.title"),
-        description: t("recent.description"),
-        privacyNote: t("recent.privacyNote"),
-        emptyTitle: t("recent.emptyTitle"),
-        emptyBody: t("recent.emptyBody"),
-        browseCta: t("recent.browseCta"),
-        clear: t("recent.clear"),
-        clearing: t("recent.clearing"),
-        loading: t("common.loading"),
-        remove: t("recent.remove"),
-        removeLabel: String(t.raw("recent.removeLabel")),
-        viewProduct: t("recent.viewProduct"),
-      }}
-    />
+    <div className="min-w-0 overflow-x-hidden" data-testid="account-recent-page">
+      <RecentlyViewedPanel
+        locale={locale}
+        labels={{
+          title: t("recent.title"),
+          description: t("recent.description"),
+          privacyNote: t("recent.privacyNote"),
+          emptyTitle: t("recent.emptyTitle"),
+          emptyBody: t("recent.emptyBody"),
+          browseCta: t("recent.browseCta"),
+          clear: t("recent.clear"),
+          clearing: t("recent.clearing"),
+          loading: t("common.loading"),
+          remove: t("recent.remove"),
+          removeLabel: String(t.raw("recent.removeLabel")),
+          viewProduct: t("recent.viewProduct"),
+        }}
+      />
+    </div>
   );
 }

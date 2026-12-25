@@ -76,15 +76,15 @@ async function renderVendorLoginPage(
  * shell-level unit test that never touches the actual page wiring.
  */
 describe("vendor login page", () => {
-  it("renders email/password by default while phone OTP is off, with phone reachable via toggle", async () => {
+  it("renders email/password by default while phone OTP is off, and no phone option", async () => {
     vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "");
-    const user = userEvent.setup();
     await renderVendorLoginPage();
 
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /phone|mobile/i }));
-    expect(screen.getByRole("textbox", { name: /phone|mobile/i })).toBeInTheDocument();
+    expect(screen.queryByTestId("phone-signin-toggle")).not.toBeInTheDocument();
+    expect(screen.queryByText(/coming soon/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: /phone|mobile/i })).not.toBeInTheDocument();
   });
 
   it("renders phone login by default once phone OTP is enabled, with email reachable via toggle", async () => {
@@ -107,10 +107,10 @@ describe("vendor login page", () => {
     );
   });
 
-  it("links new sellers to self-serve sign-up (no invite needed)", async () => {
+  it("links sellers visited by our team to create their seller account", async () => {
     await renderVendorLoginPage();
 
-    expect(screen.getByRole("link", { name: /create a seller account/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /create your seller account/i })).toHaveAttribute(
       "href",
       "/en/signup",
     );

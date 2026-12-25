@@ -23,6 +23,11 @@ type ProgressiveLoadControlsProps = {
   sentinelRef: RefObject<HTMLDivElement | null>;
   /** Optional test id prefix (e.g. "plp" → plp-load-more). */
   testIdPrefix?: string;
+  /**
+   * Whether an extra page was ever added. A list that fits on its first page
+   * shows no end line, so a single short page looks finished, not cut off.
+   */
+  hasLoadedMore?: boolean;
 };
 
 function formatCountLabel(template: string, count: number): string {
@@ -41,19 +46,20 @@ export function ProgressiveLoadControls({
   onLoadMore,
   sentinelRef,
   testIdPrefix = "discovery",
+  hasLoadedMore = true,
 }: ProgressiveLoadControlsProps) {
   const loading = status === "loading";
   const errored = status === "error";
   const complete = status === "complete" || (!hasMore && !errored && !loading);
   const showButton = hasMore || errored || loading;
+  const showEnd = complete && !errored && hasLoadedMore && Boolean(labels.endOfResults);
+  const hasVisibleContent = showButton || showEnd || errored;
 
   const liveMessage =
-    lastAppendedCount > 0
-      ? formatCountLabel(labels.moreLoaded, lastAppendedCount)
-      : "";
+    lastAppendedCount > 0 ? formatCountLabel(labels.moreLoaded, lastAppendedCount) : "";
 
   return (
-    <div className="flex flex-col items-center gap-2 pt-4">
+    <div className={`flex flex-col items-center gap-2 ${hasVisibleContent ? "pt-4" : ""}`}>
       <div
         className="sr-only"
         aria-live="polite"
@@ -64,20 +70,13 @@ export function ProgressiveLoadControls({
       </div>
 
       {errored ? (
-        <p
-          className="text-sm text-text-2"
-          role="alert"
-          data-testid={`${testIdPrefix}-load-error`}
-        >
+        <p className="text-sm text-text-2" role="alert" data-testid={`${testIdPrefix}-load-error`}>
           {labels.loadError}
         </p>
       ) : null}
 
-      {complete && !errored ? (
-        <p
-          className="text-sm text-text-3"
-          data-testid={`${testIdPrefix}-end-of-results`}
-        >
+      {showEnd ? (
+        <p className="text-sm text-text-3" data-testid={`${testIdPrefix}-end-of-results`}>
           {labels.endOfResults}
         </p>
       ) : null}

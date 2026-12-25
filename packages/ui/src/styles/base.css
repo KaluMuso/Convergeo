@@ -1117,9 +1117,12 @@
     calc(var(--sp-14) + var(--hero-overlap, 0px) + var(--hero-dots-clearance, 0px));
 }
 
-@media (max-width: 23.99rem) {
+/* Phones: a shorter hero so the first products show sooner (King 23 Dec). */
+@media (max-width: 47.99rem) {
   .v-hero__content {
-    padding-bottom: calc(var(--sp-16) + var(--hero-overlap, 0px) + var(--hero-dots-clearance, 0px));
+    gap: var(--sp-2);
+    padding-top: var(--sp-6);
+    padding-bottom: calc(var(--sp-10) + var(--hero-overlap, 0px) + var(--hero-dots-clearance, 0px));
   }
 }
 
@@ -1128,6 +1131,71 @@
     gap: var(--sp-4);
     padding: var(--sp-16) var(--sp-12)
       calc(var(--sp-18) + var(--hero-overlap, 0px) + var(--hero-dots-clearance, 0px));
+  }
+}
+
+/* Slides: full width on wide screens. Phones: a slightly narrower slide centred in the
+   strip so the next one shows at the side. */
+.v-hero__slide {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+}
+
+.v-hero__edge {
+  display: none;
+}
+
+@media (max-width: 47.99rem) {
+  .v-hero__strip {
+    gap: var(--sp-2);
+    padding-inline: 6%;
+    scroll-padding-inline: 6%;
+  }
+
+  .v-hero__slide {
+    flex-basis: 100%;
+    border-radius: var(--r);
+    overflow: hidden;
+    transition: opacity var(--dur) var(--ease-std);
+    opacity: 0.7;
+  }
+
+  .v-hero__slide--active {
+    opacity: 1;
+  }
+
+  .v-hero__edge {
+    display: block;
+    position: absolute;
+    top: 0;
+    bottom: var(--hero-overlap, 0px);
+    width: 8%;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .v-hero__edge--prev {
+    left: 0;
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--panel) 55%, transparent),
+      transparent
+    );
+  }
+
+  .v-hero__edge--next {
+    right: 0;
+    background: linear-gradient(
+      270deg,
+      color-mix(in srgb, var(--panel) 55%, transparent),
+      transparent
+    );
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v-hero__slide {
+    transition: none;
   }
 }
 
@@ -1212,10 +1280,51 @@
   }
 }
 
+.v-hero__dot {
+  min-width: 44px;
+}
+
+.v-hero__dots-pill {
+  gap: var(--sp-1);
+}
+
+/* Many slides: narrower (24px, the AA minimum) dots keep the pill on one row
+   beside the pause button, clear of the slide button. */
+@media (max-width: 47.99rem) {
+  .v-hero__dot {
+    min-width: 24px;
+  }
+
+  .v-hero__dots-pill {
+    gap: 0;
+  }
+}
+
 .v-hero__dots-pill {
   border-radius: var(--r-pill);
   padding: var(--sp-1);
-  color: var(--panel-text);
+  /* Glass card is surface-coloured (pale in light mode), so ink must be --text, not --panel-text. */
+  color: var(--text);
+}
+
+.v-hero__pause {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--r-pill);
+  padding: 0;
+  /* Small dark icon (ink token), 44px touch area from the inline min size. */
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.v-hero__pause:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 /* Frosted overlay on hero photography (panel ink stays on --panel-text). */
@@ -1238,6 +1347,25 @@
     );
 }
 
+@media (max-width: 23.99rem) {
+  .v-hero__slide-scrim {
+    background:
+      linear-gradient(
+        0deg,
+        color-mix(in srgb, var(--panel) 94%, transparent) 0%,
+        color-mix(in srgb, var(--panel) 72%, transparent) 42%,
+        color-mix(in srgb, var(--panel) 35%, transparent) 68%,
+        transparent 88%
+      ),
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--panel) 96%, transparent) 0%,
+        color-mix(in srgb, var(--panel) 68%, transparent) 55%,
+        transparent 92%
+      );
+  }
+}
+
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .v-hero__slide-scrim::after {
     content: "";
@@ -1249,6 +1377,12 @@
     backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
     mask-image: linear-gradient(to top, black 0%, transparent 100%);
     -webkit-mask-image: linear-gradient(to top, black 0%, transparent 100%);
+  }
+
+  @media (max-width: 23.99rem) {
+    .v-hero__slide-scrim::after {
+      height: 55%;
+    }
   }
 }
 
@@ -1279,6 +1413,22 @@
   font-weight: 700;
   line-height: 1.04;
   letter-spacing: -0.03em;
+}
+
+/* Phones: headline holds to two lines at 360px in every language, so the first products sit
+   closer to the top (King 23 Dec). Longer headlines (Bemba, French) step down one size. */
+@media (max-width: 47.99rem) {
+  .v-hero__title {
+    max-width: none;
+    font-size: clamp(1.5rem, 7.2vw, 1.875rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .v-hero__title--long {
+    font-size: clamp(1.25rem, 5.9vw, 1.5rem);
+  }
 }
 
 .v-hero__subtitle {
@@ -1337,7 +1487,6 @@
 
 .v-card--product .v-price-was {
   font-size: var(--fs-micro);
-  margin-inline-start: var(--sp-1);
 }
 
 .v-card__discount {
@@ -1370,7 +1519,8 @@
   --glass-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 55%, transparent);
   --glass-shadow: 0 1px 2px rgba(15, 42, 33, 0.06), 0 8px 24px rgba(15, 42, 33, 0.1);
   --glass-bg-bar: color-mix(in srgb, var(--surface) 78%, transparent);
-  --glass-bg-overlay: color-mix(in srgb, var(--surface-elevated) 72%, transparent);
+  /* Solid: sheets, modals and the photo viewer stay readable over busy photos (King 23 Dec). */
+  --glass-bg-overlay: var(--surface-elevated);
   --glass-bg-card: color-mix(in srgb, var(--surface) 64%, transparent);
   --glass-bg-fallback: var(--glass-bg);
   --glass-bg-strip: color-mix(in srgb, var(--surface) 82%, transparent);
@@ -1381,7 +1531,7 @@
   --glass-highlight: inset 0 1px 0 color-mix(in srgb, #ffffff 10%, transparent);
   --glass-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 12px 32px rgba(0, 0, 0, 0.45);
   --glass-bg-bar: color-mix(in srgb, var(--surface) 70%, transparent);
-  --glass-bg-overlay: color-mix(in srgb, var(--surface-elevated) 66%, transparent);
+  --glass-bg-overlay: var(--surface-elevated);
   --glass-bg-card: color-mix(in srgb, var(--surface) 58%, transparent);
   --glass-bg-strip: color-mix(in srgb, var(--surface) 76%, transparent);
 }
@@ -1424,12 +1574,12 @@
 
 /* Dim + lightly frosted scrim behind glass modals and sheets. */
 .v-glass-scrim {
-  background-color: color-mix(in srgb, var(--panel) 55%, transparent);
+  background-color: color-mix(in srgb, #000000 72%, transparent);
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .v-glass-scrim {
-    background-color: color-mix(in srgb, var(--panel) 40%, transparent);
+    background-color: color-mix(in srgb, #000000 62%, transparent);
     -webkit-backdrop-filter: blur(4px);
     backdrop-filter: blur(4px);
   }
@@ -1437,7 +1587,7 @@
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .v-glass-scrim {
-    background-color: color-mix(in srgb, var(--panel) 70%, transparent);
+    background-color: color-mix(in srgb, #000000 78%, transparent);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
@@ -1462,8 +1612,115 @@
   }
 }
 
+/* Neutral cover placeholder for shops with no cover photo (replaces the near-black brand gradient). */
+.v-cover-fallback {
+  background-color: var(--bg-2);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--border) 55%, transparent) 0,
+    color-mix(in srgb, var(--border) 55%, transparent) 1px,
+    transparent 1px,
+    transparent 14px
+  );
+}
+
+/* ── Solid chrome (header, bottom bar, sidebars) ─────────────────────────────
+   King 11 Dec 2026: site chrome is solid black in light AND dark themes, no blur,
+   no translucency. Glass stays only for buttons floating over photos (.v-glass--card).
+   Re-points the neutral tokens inside the scope so nested links, inputs and icons
+   read correctly on black. --primary inverts to white (CTA fill) for contrast on black;
+   vendor-coloured main buttons are a follow-up via the onPanel Button variant (#1508). */
+.v-chrome {
+  /* Chrome palette: defined once here. Dark-theme values of the #1508 tokens are used for
+     --border-input and --warning-ink; --focus-ring repeats the dark-theme literal (ring colour
+     is a per-theme literal, not a token; the light ring would vanish on black). */
+  --chrome-bg: #000000;
+  --chrome-line: rgba(255, 255, 255, 0.16);
+  --chrome-ink: #fafafa;
+  --surface: var(--chrome-bg);
+  --surface-elevated: #18181b;
+  --bg: var(--chrome-bg);
+  --bg-2: #09090b;
+  --border: var(--chrome-line);
+  --border-input: #8a8a93;
+  --warning-ink: #f2c066;
+  --text: var(--chrome-ink);
+  --text-2: #d4d4d8;
+  --text-3: #a1a1aa;
+  --display-ink: var(--chrome-ink);
+  /* Price, discount and success inks were left at the page theme (dark ink on black, 1.2:1 / 3.9:1). */
+  --price: var(--chrome-ink);
+  --discount: #ef8a80;
+  --success: #3fb27f;
+  --primary: var(--chrome-ink);
+  --primary-deep: #e4e4e7;
+  --primary-tint: #52525b;
+  --accent: #d4d4d8;
+  --accent-deep: #f4f4f5;
+  --accent-tint: #27272a;
+  --primary-btn-fg: #000000;
+  --primary-btn-hover: #e4e4e7;
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px #fafafa;
+  /* theme.css resolves --shadow-focusRing at :root, so repoint it inside the scope too. */
+  --shadow-focusRing: var(--focus-ring);
+  background: var(--chrome-bg);
+  color: var(--chrome-ink);
+  border: 0 solid var(--chrome-line);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  color-scheme: dark;
+}
+
+.v-chrome--top {
+  border-block-end-width: 1px;
+}
+
+.v-chrome--bottom {
+  border-block-start-width: 1px;
+}
+
+.v-chrome--side {
+  border-inline-end-width: 1px;
+}
+
+/* Mobile-only chrome: from lg up the block drops back to the page theme (sticky bars that
+   become static inline sections on desktop). Custom props are inherited from the parent. */
+@media (min-width: 64rem) {
+  .v-chrome--lg-off {
+    --surface: inherit;
+    --surface-elevated: inherit;
+    --bg: inherit;
+    --bg-2: inherit;
+    --border: inherit;
+    --border-input: inherit;
+    --warning-ink: inherit;
+    --text: inherit;
+    --text-2: inherit;
+    --text-3: inherit;
+    --display-ink: inherit;
+    --price: inherit;
+    --discount: inherit;
+    --success: inherit;
+    --primary: inherit;
+    --primary-deep: inherit;
+    --primary-tint: inherit;
+    --accent: inherit;
+    --accent-deep: inherit;
+    --accent-tint: inherit;
+    --primary-btn-fg: inherit;
+    --primary-btn-hover: inherit;
+    --focus-ring: inherit;
+    --shadow-focusRing: inherit;
+    background: transparent;
+    color: inherit;
+    border-width: 0;
+    color-scheme: inherit;
+  }
+}
+
 /* ── Mobile bottom nav (bottom-nav.tsx) — native-feeling tab bar ─────────── */
-/* Surface comes from .v-glass .v-glass--bar (glassClass("bar-bottom")). */
+/* Surface comes from solid chrome (.v-chrome, chromeClass("bottom")). */
 .v-bottom-nav {
   isolation: isolate;
 }
@@ -1477,6 +1734,18 @@
 
 .v-bottom-nav [aria-current="page"] > .v-bottom-nav__icon {
   background: var(--primary-tint);
+}
+
+/* Active tab on solid chrome: 2px top indicator in the chrome ink (>= 3:1 on black),
+   so state never rests on the pill tint alone. */
+.v-bottom-nav.v-chrome [aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-inline: 25%;
+  top: 0;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--chrome-ink);
 }
 
 .v-bottom-nav [aria-current="page"] {
@@ -1512,12 +1781,21 @@
 .v-card__media,
 [data-image-stage] {
   background-color: var(--bg-2);
+  /* Keep the glyph/photo z-indexes inside the stage. */
+  isolation: isolate;
 }
 
+/* The photo paints above the glyph, so a loaded photo never shows the placeholder through. */
 .v-card__media img,
 [data-image-stage] img {
   color: transparent;
   font-size: 0;
+}
+
+/* :where() keeps specificity at zero so `absolute` fill images keep their positioning. */
+:where(.v-card__media, [data-image-stage]) img {
+  position: relative;
+  z-index: 1;
 }
 
 .v-card__media::before,
@@ -1535,6 +1813,7 @@
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Ccircle cx='9' cy='10' r='2'/%3E%3Cpath d='m21 16-5-5-9 9'/%3E%3C/svg%3E")
     center / contain no-repeat;
   pointer-events: none;
+  z-index: 0;
 }
 
 /* Hide a failed <img> entirely so only the stage shows (set by onError). */

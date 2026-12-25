@@ -1,17 +1,20 @@
 {
   "app": {
     "name": "⚠ Convergeo",
-    "tagline": "⚠ Zambia's marketplace — pay when it arrives"
+    "tagline": "⚠ Zambia's marketplace — Mobile Money & escrow"
   },
   "meta": {
     "defaultDescription": "⚠ Shiteni ifintu, bookeni ma-service, no sangeni ma-event mu Zambia pa Convergeo.",
-    "defaultTitle": "⚠ Convergeo — Zambia marketplace"
+    "defaultTitle": "⚠ Convergeo — Zambia marketplace",
+    "defaultDescriptionProducts": "⚠ Shop products from trusted Lusaka sellers on Convergeo.",
+    "defaultTitleProducts": "⚠ Convergeo — Shop products in Zambia"
   },
   "common": {
     "loading": "Ilekete…",
     "retry": "Wesheni limbi",
     "servicesComingSoon": "Ama services yalesa. Ukubuka kukatendeka ilyo ifyo fyonse fyalinoncelwa.",
-    "eventsComingSoon": "Ama events yalesa. Ukushitisha ama ticket kukatendeka ilyo ifyo fyonse fyalinoncelwa."
+    "eventsComingSoon": "Ama events yalesa. Ukushitisha ama ticket kukatendeka ilyo ifyo fyonse fyalinoncelwa.",
+    "featureUnavailable": "⚠ This feature isn't available right now."
   },
   "errorPage": {
     "code": "500",
@@ -63,7 +66,6 @@
     "ariaLabel": "Ululimi, contact, no social links",
     "socialAria": "Social media",
     "facebookAria": "⚠ Convergeo pa Facebook",
-    "twitterAria": "⚠ Convergeo pa X",
     "instagramAria": "⚠ Convergeo pa Instagram",
     "emailAria": "⚠ Email Convergeo",
     "countryCode": "ZM"
@@ -110,8 +112,8 @@
     "voiceDenied": "⚠ Microphone is blocked. Allow it in your browser settings, or type your question."
   },
   "paymentTrust": {
-    "footerSeal": "Lipileni mu cash ilyo order yafika",
-    "footerPaymentNote": "Cash on delivery · Ukulipila pa intaneti kukesa"
+    "footerSeal": "⚠ You pay → Held by Convergeo → Released",
+    "footerPaymentNote": "⚠ Mobile Money & cards with escrow"
   },
   "codTrust": {
     "line": "⚠ You pay on delivery → We deliver → You confirm"
@@ -130,7 +132,7 @@
       "escrow": "⚠ Held by Convergeo until you're happy",
       "verified": "Verified sellers",
       "returns": "Returns policy",
-      "momoCod": "Pay with Mobile Money or cash on delivery"
+      "momoCod": "⚠ Pay with Mobile Money or card"
     },
     "recentlyViewed": {
       "title": "Recently viewed",
@@ -138,7 +140,7 @@
     },
     "listing": {
       "sellersFrom": "{count} sellers from {price}",
-      "deliversToday": "Delivers today (Lusaka)"
+      "deliversToday": "⚠ Lusaka delivery"
     }
   },
   "apiErrors": {

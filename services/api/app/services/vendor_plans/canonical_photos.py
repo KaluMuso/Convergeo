@@ -20,6 +20,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any, Final, Literal
 
+from app.services.ai_media.marker import is_illustration
 from app.services.vendor_plans.resolver import HARD_MAX_IMAGES_PER_LISTING
 
 logger = logging.getLogger(__name__)
@@ -174,6 +175,8 @@ def seed_canonical_images_from_listings(client: Any, product_id: str) -> int:
         public_id = row.get("cloudinary_public_id")
         if not isinstance(public_id, str) or not public_id.strip() or public_id in seen:
             continue
+        if is_illustration(public_id):
+            continue  # an AI drawing is never a shared product photo
         seen.add(public_id)
         payload.append(
             {

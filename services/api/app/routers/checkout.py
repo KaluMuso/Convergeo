@@ -64,6 +64,7 @@ from app.services.offers.apply import OfferPricing, price_unified
 from app.services.orders.create import checkout_has_orders
 from app.services.payments.state import expire_checkout_group_if_unpaid
 from app.services.pilot_gate import require_events_live
+from app.services.profile_consent import update_profile_if_unchanged, whatsapp_consent_reset
 from app.services.rfq.listing_cart_authority import (
     fetch_rfq_threads_for_items,
     is_rfq_pinned_line,
@@ -76,6 +77,7 @@ from app.services.stock.claim import (
     sql_uuid,
 )
 from app.services.stock.release import release_reservation
+from app.services.wholesale.access import wholesale_pricing_eligible
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -1138,6 +1140,19 @@ def _supersede_own_pending_sessions(customer_id: str) -> int:
     superseded = run_sql_script(
         f"""
 BEGIN;
+-- Lock first, as its own statement. Order creation holds this same row lock
+-- for its whole transaction; a prepaid order leaves the group 'pending', so a
+-- single UPDATE would evaluate NOT EXISTS (orders/payments) on the snapshot
+-- taken before the lock wait and could abandon a group that just got orders.
+-- Under READ COMMITTED the next statement takes a fresh snapshot.
+DO $lock$
+BEGIN
+  PERFORM 1 FROM public.checkout_groups
+  WHERE customer_id = {customer_sql} AND status = 'pending'
+  ORDER BY id
+  FOR UPDATE;
+END
+$lock$;
 WITH superseded AS (
   UPDATE public.checkout_groups cg
   SET status = 'abandoned'
@@ -1281,12 +1296,12 @@ async def create_checkout_session(
 
     # B0-P02a: prices re-derived before any money number is computed. Raises
     # 409 checkout.cart_changed on divergence; see _rederive_line_prices.
-    # Wholesale/tier pricing is vendor-app only: checkout always re-derives at
-    # retail, so a verified business buyer is charged the same as anyone else.
+    # Wholesale/tier pricing only for a verified business buyer with the
+    # ``wholesale_buyer`` flag ON; everyone else re-derives at retail.
     items = _rederive_line_prices(
         items,
         listings,
-        business_eligible=False,
+        business_eligible=wholesale_pricing_eligible(service, current_user.id),
         service=service,
         customer_id=current_user.id,
     )
@@ -1681,10 +1696,18 @@ async def validate_contact_step(
         )
     if existing_phone and _normalize_phone(existing_phone) == normalized:
         return ContactStepResponse(verified=True, phone=existing_phone, skipped=True)
-    service.client.table("profiles").update({"phone": normalized}).eq(
-        "id", current_user.id
-    ).execute()
 
+    def bind_phone(row: dict[str, Any]) -> dict[str, Any] | None:
+        stored = row.get("phone")
+        if isinstance(stored, str) and _normalize_phone(stored) == normalized:
+            return None  # already bound by a concurrent request: keep its consent
+        # Any newly bound number (first phone or a replacement) is a new WhatsApp recipient:
+        # no earlier opt-in carries over, even from an account that had no phone. The phone,
+        # the preference and the consent timestamp change in ONE write, and only if the row
+        # is unchanged since it was read (see services/profile_consent.py).
+        return {"phone": normalized, **whatsapp_consent_reset(row.get("notif_prefs"))}
+
+    update_profile_if_unchanged(service.client, current_user.id, bind_phone)
     return ContactStepResponse(verified=True, phone=normalized, skipped=False)
 
 

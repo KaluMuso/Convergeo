@@ -18,6 +18,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.logging import error_fields
+
 logger = logging.getLogger(__name__)
 
 Audience = Literal["customer", "vendor", "auto"]
@@ -105,6 +107,8 @@ INVENTORY: tuple[Entry, ...] = (
     _e("rfq_opened", "vendor", "Customer opens a request", "db_trigger"),
     _e("rfq_job_broadcast", "vendor", "Job matches the vendor's category", "db_trigger"),
     _e("enquiry_opened", "vendor", "Customer asks a question", "python"),
+    _e("product_question_asked", "vendor", "Customer asks a product question", "python"),
+    _e("review_received", "vendor", "Customer leaves a review", "python"),
     _e("return-vendor-action-required", "vendor", "Customer starts a return", "python"),
     _e("dispute_opened", "vendor", "Dispute opened on the vendor's order", "table_trigger"),
     _e("payout_sent", "vendor", "Payout sent", "db_trigger"),
@@ -150,10 +154,12 @@ INVENTORY: tuple[Entry, ...] = (
         kind=_PHONE,
     ),
     _e("compliance_confirmation", "ops", "STOP/opt-out reply to WhatsApp", "n/a", kind=_PHONE),
+    _e("wa_session_text", "ops", "Reply inside a vendor's open WhatsApp chat", "n/a", kind=_PHONE),
     # --- Operational: sent to the founder/ops or recorded only -----------------------
     _e("courier_dispatch_request", "ops", "Courier job message", "n/a", kind=_OPS),
     _e("dispatch_stale_alert", "ops", "Courier did not accept", "n/a", kind=_OPS),
     _e("vendor_order_unconfirmed_alert", "ops", "Vendor slow to confirm", "n/a", kind=_OPS),
+    _e("admin_cod_confirm_call", "ops", "Cash order needs a confirmation call", "n/a", kind=_OPS),
     _e("payout_failure_alert", "ops", "Founder alert via n8n email", "n/a", kind=_OPS),
     _e("order-support-request", "ops", "Support record", "n/a", kind=_OPS),
     _e("lane1-return-intent", "ops", "Return intent record", "n/a", kind=_OPS),
@@ -218,7 +224,7 @@ def _vendor_owner(client: Any, vendor_id: str) -> str | None:
         owner = data.get("owner_user_id") if isinstance(data, dict) else None
         return str(owner) if owner else None
     except Exception:
-        logger.debug("vendor owner lookup failed", exc_info=True)
+        logger.debug("vendor owner lookup failed", extra=error_fields())
         return None
 
 
@@ -279,5 +285,5 @@ def write_in_app(
         return True
     except Exception as exc:
         if getattr(exc, "code", None) != "23505":  # unique violation = already written
-            logger.warning("in-app write failed for %s", template, exc_info=True)
+            logger.warning("in-app write failed for %s", template, extra=error_fields())
         return False

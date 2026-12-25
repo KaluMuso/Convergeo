@@ -42,6 +42,7 @@ class FakeQuery:
         self._payload: dict[str, Any] | list[dict[str, Any]] | None = None
         self._order: tuple[str, bool] | None = None
         self._limit: int | None = None
+        self._range: tuple[int, int] | None = None
 
     def select(self, columns: str, *, count: str | None = None) -> FakeQuery:
         _ = count
@@ -57,6 +58,10 @@ class FakeQuery:
 
     def limit(self, count: int) -> FakeQuery:
         self._limit = count
+        return self
+
+    def range(self, start: int, end: int) -> FakeQuery:
+        self._range = (start, end)
         return self
 
     def maybe_single(self) -> FakeQuery:
@@ -97,6 +102,9 @@ class FakeQuery:
             rows = sorted(rows, key=lambda row: row.get(column, ""), reverse=desc)
         if self._limit is not None:
             rows = rows[: self._limit]
+        if self._range is not None:
+            start, end = self._range
+            rows = rows[start : end + 1]
         if self._maybe_single:
             return MagicMock(data=rows[0] if rows else None, count=len(rows))
         return MagicMock(data=rows, count=len(rows))
@@ -128,16 +136,82 @@ class FakeTable:
         return FakeQuery(self, []).update(payload)
 
 
+def _strip_rating_boosts(fake: FakeSupabaseClient) -> None:
+    """Model the projection upsert, which replaces boost_signals outright."""
+    docs = fake.tables.get("search_documents")
+    if docs is None:
+        return
+    for row in docs.rows:
+        signals = row.get("boost_signals")
+        if not isinstance(signals, dict):
+            continue
+        row["boost_signals"] = {
+            key: value
+            for key, value in signals.items()
+            if key not in {"rating_bayes", "rating_count"}
+        }
+
+
+def _merge_rating_boost(fake: FakeSupabaseClient, params: dict[str, Any]) -> None:
+    """Model recompute_review_aggregate merging rating keys back in."""
+    kind = params.get("p_entity_kind")
+    entity_id = params.get("p_entity_id")
+    aggregates = fake.tables.get("review_aggregates")
+    docs = fake.tables.get("search_documents")
+    if aggregates is None or docs is None:
+        return
+    stored = next(
+        (
+            row
+            for row in aggregates.rows
+            if row.get("entity_kind") == kind and row.get("entity_id") == entity_id
+        ),
+        None,
+    )
+    rating_bayes = stored.get("rating_bayes") if stored else 4.0
+    rating_count = stored.get("rating_count") if stored else 0
+    for row in docs.rows:
+        if row.get("entity_kind") != kind or row.get("entity_id") != entity_id:
+            continue
+        signals = row.get("boost_signals")
+        merged = dict(signals) if isinstance(signals, dict) else {}
+        merged["rating_bayes"] = rating_bayes
+        merged["rating_count"] = rating_count
+        row["boost_signals"] = merged
+
+
+class FakeRpc:
+    def __init__(self, parent: FakeSupabaseClient, name: str, params: dict[str, Any]) -> None:
+        self._parent = parent
+        self._name = name
+        self._params = params
+
+    def execute(self) -> MagicMock:
+        self._parent.rpc_calls.append((self._name, dict(self._params)))
+        if self._name == "search_cascade_vendor_children":
+            _strip_rating_boosts(self._parent)
+        elif self._name == "recompute_review_aggregate":
+            _merge_rating_boost(self._parent, self._params)
+        return MagicMock(data=None)
+
+
 class FakeSupabaseClient:
     def __init__(self) -> None:
+        self.rpc_calls: list[tuple[str, dict[str, Any]]] = []
         self.tables: dict[str, FakeTable] = {
             "vendors": FakeTable(),
             "vendor_locations": FakeTable(),
+            "vendor_listings": FakeTable(),
+            "search_documents": FakeTable(),
+            "review_aggregates": FakeTable(),
             "user_roles": FakeTable(),
         }
 
     def table(self, name: str) -> FakeTable:
         return self.tables[name]
+
+    def rpc(self, name: str, params: dict[str, Any] | None = None) -> FakeRpc:
+        return FakeRpc(self, name, params or {})
 
 
 def _seed_vendors(fake: FakeSupabaseClient) -> None:
@@ -510,6 +584,110 @@ def test_patch_sets_and_clears_cover(
     assert cleared.status_code == 200
     assert cleared.json()["cover_url"] is None
     assert fake_client.tables["vendors"].rows[0]["cover_url"] is None
+
+
+def test_name_and_address_save_refreshes_search_documents(
+    profile_client: TestClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    """A renamed shop and a moved landmark must be copied back into search documents."""
+    response = profile_client.patch(
+        "/vendor/profile",
+        headers=_auth_headers(),
+        json={
+            "display_name": "Vergeo Ltd",
+            "location": {
+                "lat": -15.39,
+                "lng": 28.35,
+                "landmark": "Ibex Hill, Kabulonga Road",
+            },
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["display_name"] == "Vergeo Ltd"
+    assert response.json()["landmark"] == "Ibex Hill, Kabulonga Road"
+    assert [name for name, _params in fake_client.rpc_calls] == [
+        "search_upsert_vendor",
+        "search_cascade_vendor_children",
+        "recompute_review_aggregate",
+    ]
+    assert fake_client.rpc_calls[-1][1] == {
+        "p_entity_kind": "vendor",
+        "p_entity_id": VENDOR_A_ID,
+    }
+
+
+LISTING_ID = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+PRODUCT_ID = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
+
+
+def test_profile_refresh_keeps_rating_bayes(
+    profile_client: TestClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    """A rename must not drop the review boost the projection upsert overwrites."""
+    fake_client.tables["vendor_listings"].rows.append(
+        {"id": LISTING_ID, "vendor_id": VENDOR_A_ID, "product_id": PRODUCT_ID}
+    )
+    for kind, entity_id in (
+        ("listing", LISTING_ID),
+        ("product", PRODUCT_ID),
+        ("vendor", VENDOR_A_ID),
+    ):
+        fake_client.tables["search_documents"].rows.append(
+            {
+                "entity_kind": kind,
+                "entity_id": entity_id,
+                "boost_signals": {
+                    "in_stock": True,
+                    "verified": True,
+                    "below_median": False,
+                    "rating_bayes": 4.8,
+                    "rating_count": 12,
+                },
+            }
+        )
+        fake_client.tables["review_aggregates"].rows.append(
+            {
+                "entity_kind": kind,
+                "entity_id": entity_id,
+                "rating_bayes": 4.8,
+                "rating_count": 12,
+            }
+        )
+
+    response = profile_client.patch(
+        "/vendor/profile",
+        headers=_auth_headers(),
+        json={"display_name": "Vergeo Ltd"},
+    )
+    assert response.status_code == 200
+    kinds = [name for name, _params in fake_client.rpc_calls]
+    assert kinds == [
+        "search_upsert_vendor",
+        "search_cascade_vendor_children",
+        "recompute_review_aggregate",
+        "recompute_review_aggregate",
+        "recompute_review_aggregate",
+    ]
+    for row in fake_client.tables["search_documents"].rows:
+        signals = row["boost_signals"]
+        assert signals["rating_bayes"] == 4.8
+        assert signals["rating_count"] == 12
+        assert signals["in_stock"] is True
+
+
+def test_hours_only_save_does_not_refresh_search_documents(
+    profile_client: TestClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    response = profile_client.patch(
+        "/vendor/profile",
+        headers=_auth_headers(),
+        json={"hours": {"mon": {"open": "09:00", "close": "17:00", "closed": False}}},
+    )
+    assert response.status_code == 200
+    assert fake_client.rpc_calls == []
 
 
 def test_patch_updates_display_and_location(profile_client: TestClient) -> None:

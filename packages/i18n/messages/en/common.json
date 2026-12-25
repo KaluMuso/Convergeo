@@ -1,17 +1,20 @@
 {
   "app": {
     "name": "Convergeo",
-    "tagline": "Zambia's marketplace — pay when it arrives"
+    "tagline": "Zambia's marketplace — Mobile Money & escrow"
   },
   "meta": {
     "defaultDescription": "Shop products, book services, and find events across Zambia on Convergeo — Zambia's multivendor marketplace.",
-    "defaultTitle": "Convergeo — Shop, services & events in Zambia"
+    "defaultTitle": "Convergeo — Shop, services & events in Zambia",
+    "defaultDescriptionProducts": "Shop products from trusted Lusaka sellers on Convergeo — Zambia's multivendor marketplace.",
+    "defaultTitleProducts": "Convergeo — Shop products in Zambia"
   },
   "common": {
     "loading": "Loading…",
     "retry": "Try again",
     "servicesComingSoon": "Services are coming soon. Booking opens when the service team is ready.",
-    "eventsComingSoon": "Events are coming soon. Ticket sales open when the event team is ready."
+    "eventsComingSoon": "Events are coming soon. Ticket sales open when the event team is ready.",
+    "featureUnavailable": "This feature isn't available right now."
   },
   "errorPage": {
     "code": "500",
@@ -37,7 +40,9 @@
       "en": "English",
       "bem": "Bemba",
       "nya": "Nyanja",
-      "fr": "French"
+      "fr": "French",
+      "zh": "Chinese",
+      "sw": "Swahili"
     }
   },
   "greeting": "Hello, {name}!",
@@ -63,10 +68,11 @@
     "ariaLabel": "Language, contact, and social links",
     "socialAria": "Social media",
     "facebookAria": "Convergeo on Facebook",
-    "twitterAria": "Convergeo on X",
     "instagramAria": "Convergeo on Instagram",
     "emailAria": "Email Convergeo",
-    "countryCode": "ZM"
+    "countryCode": "ZM",
+    "whatsappAria": "Message Convergeo on WhatsApp",
+    "whatsappLabel": "WhatsApp"
   },
   "categorySelection": {
     "category": "Category",
@@ -120,7 +126,7 @@
   },
   "paymentTrust": {
     "footerSeal": "You pay → Held by Convergeo → Released",
-    "footerPaymentNote": "Mobile money & cards with escrow · Cash on delivery on eligible orders"
+    "footerPaymentNote": "Mobile Money & cards with escrow"
   },
   "codTrust": {
     "line": "You pay on delivery → We deliver → You confirm"
@@ -139,7 +145,7 @@
       "escrow": "Held by Convergeo until you're happy",
       "verified": "Verified sellers",
       "returns": "Returns policy",
-      "momoCod": "Pay with Mobile Money or cash on delivery"
+      "momoCod": "Pay with Mobile Money or card"
     },
     "recentlyViewed": {
       "title": "Recently viewed",
@@ -147,7 +153,7 @@
     },
     "listing": {
       "sellersFrom": "{count} sellers from {price}",
-      "deliversToday": "Delivers today (Lusaka)"
+      "deliversToday": "Lusaka delivery"
     }
   },
   "apiErrors": {

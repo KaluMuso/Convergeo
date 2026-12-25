@@ -28,6 +28,24 @@ dump into a **fresh** DB and asserts core tables + config seed + migration curre
 
 ---
 
+## 2026-12-13 — R2 production backup restored on the founder's PC — PASS
+
+First restore of a real production dump (the Hetzner R2 backup, the only backup while both
+Supabase projects are on the Free plan). Reported by the founder.
+
+- Source: the `db/daily/` object from 2 Dec 14:00 (the founder's report; a much newer dump existed, so this was not the
+  newest one). It still proves the restore path, but a drill on the newest dump is needed to prove current RPO.
+- Steps: sha256 matched the `.sha256` file; `gpg --decrypt` with the founder's key worked; `pg_restore --no-owner
+  --no-privileges` into a throwaway `pgvector/pgvector:pg17` container.
+- Restore errors: 528, all expected (Supabase-only roles and the vault schema); none on `public` tables.
+- Row counts, backup vs prod now (differences are activity after 2 Dec): orders 2 vs 2, payments 1 vs 3,
+  payouts 0 vs 2, ledger_postings 2 vs 16, vendors 4 vs 4, vendor_listings 136 vs 137, profiles 5 vs 5.
+- `ledger_sum` = 0. No public table without RLS. Newest order 28 Nov (nothing newer existed at dump time).
+- Result: **PASS**. Proves the file, the checksum, the founder's key and the restore path. Elapsed time was not
+  recorded, so the 30-minute RTO target is still unproven.
+- Not yet done: the independent OCI/B2 backup and its automatic weekly test restore (PR #1476); Backblaze keys
+  come after the pilot.
+
 ## 2026-07-12 — LOCAL restore drill — PASS
 
 Executed by the M15-P09 implementation in this build environment. **No live staging DB is

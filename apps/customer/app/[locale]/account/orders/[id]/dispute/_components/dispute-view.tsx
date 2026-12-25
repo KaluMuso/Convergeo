@@ -190,7 +190,10 @@ export function DisputePageView({
   }, [accessToken, canOpen, description, evidencePaths, labels.error, orderId, router, submitting]);
 
   return (
-    <section className="space-y-6">
+    <section
+      aria-labelledby="order-dispute-heading"
+      className="w-full max-w-full space-y-6 overflow-x-clip"
+    >
       <header className="space-y-2">
         <Link
           href={`/${locale}/account/orders/${orderId}`}
@@ -198,7 +201,9 @@ export function DisputePageView({
         >
           {labels.back}
         </Link>
-        <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
+        <h2 id="order-dispute-heading" className="font-display text-h2 text-display-ink">
+          {labels.title}
+        </h2>
         <p className="text-sm text-text-2">{labels.body}</p>
         <p className="rounded border border-border bg-surface px-3 py-2 text-sm text-text-2">
           {labels.holdTrust}
@@ -240,7 +245,7 @@ export function DisputePageView({
           <FormField id="dispute-description" label={labels.descriptionLabel}>
             <textarea
               id="dispute-description"
-              className="min-h-24 w-full rounded border border-border bg-surface px-3 py-2 text-sm"
+              className="min-h-24 w-full max-w-full rounded border border-border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:shadow-focusRing"
               placeholder={labels.descriptionPlaceholder}
               value={description}
               onChange={(event) => setDescription(event.target.value)}
@@ -276,7 +281,11 @@ export function DisputePageView({
             ) : null}
           </div>
 
-          {error ? <p className="text-sm text-danger">{error}</p> : null}
+          {error ? (
+            <p className="text-sm text-danger" role="alert">
+              {error}
+            </p>
+          ) : null}
           {success ? <p className="text-sm text-success">{labels.success}</p> : null}
 
           <Button

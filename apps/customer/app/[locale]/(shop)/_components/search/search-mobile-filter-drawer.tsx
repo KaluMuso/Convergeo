@@ -9,10 +9,7 @@ import {
   type SearchCategoryOption,
   type SearchFilterPanelLabels,
 } from "./search-filter-panel";
-import {
-  hasActiveSearchFilters,
-  type SearchFilterState,
-} from "./search-filters";
+import { hasActiveSearchFilters, type SearchFilterState } from "./search-filters";
 
 type SearchMobileFilterDrawerProps = {
   labels: SearchFilterPanelLabels & {
@@ -66,6 +63,7 @@ export function SearchMobileFilterDrawer({
           className="border-0 p-0 shadow-none"
           onApplied={() => setOpen(false)}
           showPriceFilters={showPriceFilters}
+          idPrefix="search-filters-drawer"
         />
       </Modal>
     </div>

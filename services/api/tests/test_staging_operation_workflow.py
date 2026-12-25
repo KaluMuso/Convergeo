@@ -34,12 +34,11 @@ def test_outer_workflow_holds_one_lock_across_ordered_reusable_jobs() -> None:
     assert isinstance(triggers, dict) and "push" in triggers and "workflow_dispatch" in triggers
 
 
-def test_sms_attestation_blocks_protected_graph_before_deploy() -> None:
+def test_test_otp_map_attestation_blocks_protected_graph_before_deploy() -> None:
     outer = load_workflow("staging-operation.yml")
     steps = outer["jobs"]["authorize"]["steps"]
-    guard = next(step for step in steps if step.get("name", "").startswith("Require SMS sandbox"))
-    assert guard["env"]["STAGING_SMS_SANDBOX_ATTESTED"] == (
-        "${{ vars.STAGING_SMS_SANDBOX_ATTESTED }}"
+    guard = next(
+        step for step in steps if step.get("name", "").startswith("Require hosted test-OTP")
     )
     assert guard["env"]["STAGING_TEST_OTP_MAP_ATTESTED"] == (
         "${{ vars.STAGING_TEST_OTP_MAP_ATTESTED }}"
@@ -255,9 +254,6 @@ def run_guard(
         "OWNER_PROVISIONED_READINESS": "ready",
         "PHONE_TRANSPORT_READINESS": "disabled",
         "PAYMENT_OUTBOUND_READINESS": "verified-safe",
-        "SMS_OTP_TRANSPORT": "waha",
-        "WAHA_OTP_ENABLED": "true",
-        "STAGING_SMS_SANDBOX_ATTESTED": "true",
         "STAGING_TEST_OTP_MAP_ATTESTED": "true",
     }
     env.update(overrides or {})
@@ -326,36 +322,31 @@ def test_parent_email_guard_refuses_auto_event_wrong_sha_missing_artifact_and_re
         assert result.returncode != 0, key
 
 
-def test_ordinary_phone_guard_requires_all_four_attestations_without_activating_them() -> None:
+def test_ordinary_phone_guard_requires_the_test_otp_map_attestation_without_activating_it() -> None:
     guard = next(
         step["run"]
         for step in load_workflow("staging-operation.yml")["jobs"]["authorize"]["steps"]
-        if step.get("name", "").startswith("Require SMS sandbox")
+        if step.get("name", "").startswith("Require hosted test-OTP")
     )
     assert "inputs.focus_group != 'email-diagnostic'" in str(load_workflow("staging-operation.yml"))
-    for key in (
-        "SMS_OTP_TRANSPORT",
-        "WAHA_OTP_ENABLED",
-        "STAGING_SMS_SANDBOX_ATTESTED",
-        "STAGING_TEST_OTP_MAP_ATTESTED",
-    ):
-        result = run_guard(guard, {key: "private-sentinel"})
-        assert result.returncode != 0
-        assert "private-sentinel" not in result.stdout + result.stderr
+    result = run_guard(guard, {"STAGING_TEST_OTP_MAP_ATTESTED": "private-sentinel"})
+    assert result.returncode != 0
+    assert "private-sentinel" not in result.stdout + result.stderr
     assert "export " not in guard
 
 
-def test_ordinary_guard_uses_the_accepted_enabled_flag_and_not_an_unrelated_ready_flag() -> None:
+def test_ordinary_guard_has_no_waha_otp_requirement_d35() -> None:
     guard = next(
         step
         for step in load_workflow("staging-operation.yml")["jobs"]["authorize"]["steps"]
-        if step.get("name", "").startswith("Require SMS sandbox")
+        if step.get("name", "").startswith("Require hosted test-OTP")
     )
-    assert guard["env"]["WAHA_OTP_ENABLED"] == "${{ vars.WAHA_OTP_ENABLED || 'false' }}"
-    assert "WAHA_OTP_READY" not in guard["env"]
-    result = run_guard(guard["run"], {"WAHA_OTP_ENABLED": "false", "WAHA_OTP_READY": "true"})
-    assert result.returncode != 0
+    assert set(guard["env"]) == {"STAGING_TEST_OTP_MAP_ATTESTED"}
+    assert "waha" not in guard["run"].lower().replace("never goes through waha", "")
     assert run_guard(guard["run"]).returncode == 0
+    assert run_guard(guard["run"], {"STAGING_TEST_OTP_MAP_ATTESTED": ""}).returncode != 0
+    assert "SMS_SANDBOX" not in str(load_workflow("staging-operation.yml"))
+    assert "SMS_SANDBOX" not in str(load_workflow("e2e.yml"))
 
 
 def test_nightly_dispatcher_is_secret_free_and_targets_the_staging_branch() -> None:
@@ -373,3 +364,48 @@ def test_nightly_dispatcher_is_secret_free_and_targets_the_staging_branch() -> N
     assert "--ref staging" in source
     assert "staging-operation.yml" in source
     assert nightly["permissions"] == {"actions": "write", "contents": "read"}
+
+
+def test_phone_signin_run_approval_is_manual_opt_in_for_one_run() -> None:
+    import re
+
+    e2e = load_workflow("e2e.yml")
+    triggers = e2e["on"]
+    assert isinstance(triggers, dict)
+    assert "pull_request" not in triggers and "schedule" not in triggers
+    checkbox = triggers["workflow_dispatch"]["inputs"]["approve_phone_signin_run"]
+    assert checkbox["type"] == "boolean" and checkbox["default"] == "false"
+    # The protected staging operation calls this workflow with no such input.
+    assert "approve_phone_signin_run" not in triggers["workflow_call"]["inputs"]
+    env = e2e["jobs"]["e2e"]["env"]
+    names = [
+        "E2E_OTP_RECIPIENT_APPROVED",
+        "E2E_APPROVED_RUN_ID",
+        "E2E_APPROVED_RUN_ATTEMPT",
+        "E2E_APPROVED_CUSTOMER_PHONE",
+        "E2E_APPROVED_VENDOR_PHONE",
+    ]
+    gate = (
+        "github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' "
+        "&& inputs.approve_phone_signin_run == true"
+    )
+    values = {
+        "E2E_OTP_RECIPIENT_APPROVED": "'1'",
+        "E2E_APPROVED_RUN_ID": "github.run_id",
+        "E2E_APPROVED_RUN_ATTEMPT": "github.run_attempt",
+        "E2E_APPROVED_CUSTOMER_PHONE": "'+260970000001'",
+        "E2E_APPROVED_VENDOR_PHONE": "'+260970000004'",
+    }
+    assert set(values) == set(names)
+    for name, value in values.items():
+        # Exact expression: nothing can be appended to widen the condition.
+        assert env[name] == "${{ " + gate + " && " + value + " || '' }}"
+    # Provider (money) approvals stay unmapped.
+    for name in ("E2E_MOMO_PROVIDER_APPROVED", "E2E_PAID_TICKET_PROVIDER_APPROVED"):
+        assert name not in env
+    # The approved numbers are exactly the canonical synthetic personas.
+    seed = (REPO_ROOT / "e2e" / "fixtures" / "seed.generated.ts").read_text(encoding="utf-8")
+    phones = re.findall(r'phone: "(\+260\d{9})"', seed)
+    assert "+260970000001" in phones and "+260970000004" in phones
+    assert "'+260970000001'" in env["E2E_APPROVED_CUSTOMER_PHONE"]
+    assert "'+260970000004'" in env["E2E_APPROVED_VENDOR_PHONE"]

@@ -1,6 +1,7 @@
 import { createApiClient } from "@vergeo/config";
 
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
+import { fetchRead, isConnectionFailure } from "../../../../../lib/fetch-read";
 
 import type { SaleUnit } from "../sale-quantity";
 import type { ListingCondition } from "./condition-badge";
@@ -73,6 +74,11 @@ export type ListingVariant = {
   image_public_id: string | null;
 };
 
+export type ProductReviewsSummary = {
+  rating_avg: number | null;
+  rating_count: number;
+};
+
 export type ProductDetail = {
   id: string;
   name: string;
@@ -84,6 +90,7 @@ export type ProductDetail = {
   images: ProductImage[];
   listings: Listing[];
   listing_count: number;
+  reviews_summary?: ProductReviewsSummary;
 };
 
 export type ProductFetchResult =
@@ -117,7 +124,7 @@ export async function fetchProduct(slug: string): Promise<ProductFetchResult> {
   }
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: {
         revalidate: PRODUCT_REVALIDATE_SECONDS,
         tags: [productCacheTag(slug), "products"],
@@ -145,7 +152,9 @@ export async function fetchProduct(slug: string): Promise<ProductFetchResult> {
     }
 
     return { kind: "product", data: (await response.json()) as ProductDetail };
-  } catch {
+  } catch (firstError) {
+    // fetchRead already tried twice on a connection failure: stop there (King: one retry).
+    if (isConnectionFailure(firstError)) return { kind: "unavailable" };
     // Transient transport failure — try the shared client once before surfacing
     // an unavailable state (never collapse into a soft-404).
     try {

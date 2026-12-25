@@ -48,6 +48,8 @@ export type CartLine = {
   wholesale: boolean;
   line_total_ngwee: number;
   title_override: string | null;
+  /** Thumbnail (Cloudinary public id); absent or null shows the placeholder. */
+  image_public_id?: string | null;
   sale_unit?: SaleUnit;
   unit_step_milli?: number;
   min_steps?: number;
@@ -680,12 +682,21 @@ async function refreshCartUncached(): Promise<CartResponse | null> {
   return readCart(context);
 }
 
+/** A hung GET /cart must surface as a load error, not an endless skeleton. */
+export const CART_READ_TIMEOUT_MS = 20_000;
+
+function cartReadSignal(): AbortSignal | undefined {
+  return typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.timeout(CART_READ_TIMEOUT_MS)
+    : undefined;
+}
+
 async function readCart(context: CartRequestContext): Promise<CartResponse | null> {
   const version = cartMutationVersion;
   const readVersion = ++cartReadVersion;
   setStoreState({ loading: true, loadError: false });
   try {
-    const cart = await cartRequest<CartResponse>("/cart", {}, context);
+    const cart = await cartRequest<CartResponse>("/cart", { signal: cartReadSignal() }, context);
     let notices: ChangeNotice[] =
       cart.notices && cart.notices.length > 0 && cart.notices.every(isChangeNotice)
         ? cart.notices
@@ -859,6 +870,37 @@ export async function removeCartItem(listingId: string): Promise<CartResponse> {
   return cart;
 }
 
+/** Remove each unavailable product line; skips ids already gone (idempotent). */
+export async function removeUnavailableCartItems(listingIds: string[]): Promise<CartResponse> {
+  const unique = [...new Set(listingIds.map((id) => id.trim()).filter(Boolean))];
+  if (unique.length === 0) {
+    const refreshed = await refreshCart();
+    if (!refreshed) {
+      throw new ApiError("network_error", "Cart unavailable", { status: 0 });
+    }
+    return refreshed;
+  }
+  let last: CartResponse | null = null;
+  for (const listingId of unique) {
+    try {
+      last = await removeCartItem(listingId);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "cart.item_not_found") {
+        continue;
+      }
+      throw error;
+    }
+  }
+  if (!last) {
+    const refreshed = await refreshCart();
+    if (!refreshed) {
+      throw new ApiError("network_error", "Cart unavailable", { status: 0 });
+    }
+    return refreshed;
+  }
+  return last;
+}
+
 /** Unified cart: add (or set the quantity of) an event-ticket line. Signed-in only. */
 export async function putCartTicketLine(input: {
   instanceId: string;
@@ -941,6 +983,7 @@ type CartContextValue = {
   addItem: (listingId: string, qty: number) => Promise<CartResponse>;
   updateQty: (listingId: string, qty: number) => Promise<CartResponse>;
   removeItem: (listingId: string) => Promise<CartResponse>;
+  removeUnavailableItems: (listingIds: string[]) => Promise<CartResponse>;
   saveForLater: (listingId: string) => Promise<SaveForLaterResult>;
   openDrawer: () => void;
   closeDrawer: () => void;
@@ -955,6 +998,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       addItem: addCartItem,
       updateQty: updateCartItemQty,
       removeItem: removeCartItem,
+      removeUnavailableItems: removeUnavailableCartItems,
       saveForLater: saveCartItemForLater,
       openDrawer: openMiniCart,
       closeDrawer: closeMiniCart,
@@ -973,6 +1017,7 @@ export function useCartActions(): CartContextValue {
       addItem: addCartItem,
       updateQty: updateCartItemQty,
       removeItem: removeCartItem,
+      removeUnavailableItems: removeUnavailableCartItems,
       saveForLater: saveCartItemForLater,
       openDrawer: openMiniCart,
       closeDrawer: closeMiniCart,

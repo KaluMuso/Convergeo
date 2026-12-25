@@ -13,6 +13,8 @@ import {
 } from "../../listings/_components/image-manager";
 import { Button, Spinner } from "../../listings/new/_lib/ui";
 
+import { ImageCropper } from "./image-cropper";
+
 type SignUploadResponse = {
   cloud_name: string;
   api_key: string;
@@ -42,6 +44,7 @@ export function CoverUpload({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<File | null>(null);
 
   const apiClient = useMemo(
     () =>
@@ -53,11 +56,7 @@ export function CoverUpload({
   );
 
   const handleFile = useCallback(
-    async (fileList: FileList | null) => {
-      const file = fileList?.[0];
-      if (!file) {
-        return;
-      }
+    async (file: File): Promise<boolean> => {
       setUploading(true);
       setError(null);
       try {
@@ -76,9 +75,11 @@ export function CoverUpload({
         }
         onUploaded(secureUrl);
         emitToastKey("uploaded", { type: "success" });
+        return true;
       } catch {
         setError(t("profile.cover.uploadFailed"));
         notify.error(t("profile.cover.uploadFailed"));
+        return false;
       } finally {
         setUploading(false);
       }
@@ -88,7 +89,7 @@ export function CoverUpload({
 
   return (
     <div className="space-y-3">
-      <div className="flex h-28 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-bg-2 sm:h-36">
+      <div className="relative flex h-28 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-bg-2 sm:h-36">
         {coverUrl ? (
           <img
             src={cloudinaryPreviewUrl(coverUrl, 800)}
@@ -99,7 +100,18 @@ export function CoverUpload({
         ) : (
           <span className="text-xs text-text-3">{t("profile.cover.empty")}</span>
         )}
+        {/* Safe zone: keep text and faces in the centre 60% (edges crop on small screens). */}
+        <div
+          aria-hidden
+          data-testid="cover-safe-zone"
+          className="pointer-events-none absolute inset-y-[10%] left-[20%] right-[20%] rounded-md border-2 border-dashed border-white/90 shadow-[0_0_0_1px_rgba(0,0,0,0.35)]"
+        >
+          <span className="absolute left-1 top-1 rounded bg-black/60 px-1 text-xs font-semibold text-white">
+            {t("profile.cover.safeZone")}
+          </span>
+        </div>
       </div>
+      <p className="text-xs text-text-3">{t("profile.cover.safeZoneHelp")}</p>
       <div className="flex flex-wrap items-center gap-2">
         <label className="inline-flex cursor-pointer">
           <input
@@ -108,7 +120,14 @@ export function CoverUpload({
             accept="image/*"
             className="sr-only"
             disabled={disabled || uploading}
-            onChange={(event) => void handleFile(event.target.files)}
+            onChange={(event) => {
+              const picked = event.target.files?.[0];
+              event.target.value = "";
+              if (picked) {
+                setError(null);
+                setPending(picked);
+              }
+            }}
           />
           <Button
             type="button"
@@ -134,6 +153,20 @@ export function CoverUpload({
         ) : null}
       </div>
       <p className="text-xs text-text-3">{t("profile.cover.help")}</p>
+      {pending ? (
+        <ImageCropper
+          file={pending}
+          kind="cover"
+          busy={uploading}
+          onCancel={() => setPending(null)}
+          error={error}
+          onConfirm={(cropped) => {
+            void handleFile(cropped).then((ok) => {
+              if (ok) setPending(null);
+            });
+          }}
+        />
+      ) : null}
       {uploading ? <Spinner label={t("profile.cover.uploading")} /> : null}
       {error ? <p className="text-sm text-danger">{error}</p> : null}
     </div>

@@ -34,6 +34,7 @@ from app.routers.ticket_transfer import (
     list_inbound_transfers,
 )
 from app.routers.ticket_verify import build_qr_code, current_window, verify_and_check_in_ticket
+from app.services.identity import AuthLookupError
 from app.services.tickets.qr import extract_pin_for_holder, seal_pin_storage
 from fastapi import Request
 from pydantic import ValidationError
@@ -122,6 +123,38 @@ def _bypass_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
         "app.routers.ticket_transfer.bump_rate_counter",
         lambda **kwargs: (True, 0),
     )
+
+
+# Users whose phone Supabase Auth has NOT confirmed by SMS, and users for whom the Auth
+# lookup is down. Everyone else is treated as confirmed on the number in `profiles.phone`.
+_UNCONFIRMED: set[str] = set()
+_AUTH_DOWN: set[str] = set()
+
+
+@pytest.fixture(autouse=True)
+def _auth_confirmed_phone(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
+    _UNCONFIRMED.clear()
+    _AUTH_DOWN.clear()
+
+    def fake_lookup(service_client: Any, *, user_id: str) -> str | None:
+        if user_id in _AUTH_DOWN:
+            raise AuthLookupError("auth lookup failed")
+        if user_id in _UNCONFIRMED:
+            return None
+        rows = _rows_of(
+            service_client.client.table("profiles").select("phone").eq("id", user_id).execute()
+        )
+        return rows[0]["phone"] if rows else None
+
+    monkeypatch.setattr("app.routers.ticket_transfer.lookup_confirmed_phone_strict", fake_lookup)
+    yield
+    _UNCONFIRMED.clear()
+    _AUTH_DOWN.clear()
+
+
+def _rows_of(response: Any) -> list[dict[str, Any]]:
+    data = getattr(response, "data", None)
+    return [row for row in data if isinstance(row, dict)] if isinstance(data, list) else []
 
 
 # ---------------------------------------------------------------------------
@@ -890,3 +923,93 @@ class TestReadEndpoints:
         inbound = await list_inbound_transfers(_user(CUSTOMER_B), _ServiceWrapper(db))
         assert isinstance(inbound, InboundTransfersResponse)
         assert any(item.id == initiated.transfer.id for item in inbound.transfers)
+
+
+# ---------------------------------------------------------------------------
+# The claim and inbound list use the SMS-confirmed phone from Supabase Auth.
+# ---------------------------------------------------------------------------
+
+
+def _fresh_phone() -> str:
+    return f"+26096{uuid.uuid4().int % 10_000_000:07d}"
+
+
+@pytest.mark.usefixtures("db", "db_url_env")
+class TestTransferUsesConfirmedPhone:
+    async def _pending_transfer(self, db: PgConn, to_phone: str) -> tuple[str, str]:
+        graph = _insert_event_instance(db, starts_at=datetime.now(UTC) + timedelta(hours=7))
+        ticket_id = str(uuid.uuid4())
+        _insert_ticket(
+            db,
+            ticket_id=ticket_id,
+            instance_id=graph["instance_id"],
+            ticket_type_id=graph["ticket_type_id"],
+        )
+        initiated = await initiate_transfer(
+            ticket_id,
+            InitiateTransferRequest(to_phone=to_phone),
+            _fake_request(),
+            _user(CUSTOMER_A),
+            _ServiceWrapper(db),
+        )
+        return ticket_id, initiated.transfer.id
+
+    async def test_profile_phone_without_confirmation_cannot_claim(self, db: PgConn) -> None:
+        phone = _fresh_phone()
+        user_id = str(uuid.uuid4())
+        _insert_user_with_phone(db, user_id=user_id, phone=phone)
+        _, transfer_id = await self._pending_transfer(db, phone)
+        _UNCONFIRMED.add(user_id)
+
+        with pytest.raises(AppError) as exc:
+            await claim_transfer(transfer_id, _fake_request(), _user(user_id), _ServiceWrapper(db))
+        assert exc.value.http_status == 403
+        assert _transfer_status(db, transfer_id) == "pending"
+
+        _UNCONFIRMED.discard(user_id)
+        await claim_transfer(transfer_id, _fake_request(), _user(user_id), _ServiceWrapper(db))
+        assert _transfer_status(db, transfer_id) == "claimed"
+
+    async def test_profile_phone_without_confirmation_sees_no_inbound(self, db: PgConn) -> None:
+        phone = _fresh_phone()
+        user_id = str(uuid.uuid4())
+        _insert_user_with_phone(db, user_id=user_id, phone=phone)
+        _, transfer_id = await self._pending_transfer(db, phone)
+
+        seen = await list_inbound_transfers(_user(user_id), _ServiceWrapper(db))
+        assert [item.id for item in seen.transfers] == [transfer_id]
+
+        _UNCONFIRMED.add(user_id)
+        hidden = await list_inbound_transfers(_user(user_id), _ServiceWrapper(db))
+        assert hidden.transfers == []
+
+    async def test_auth_outage_is_retryable_not_a_mismatch(self, db: PgConn) -> None:
+        phone = _fresh_phone()
+        user_id = str(uuid.uuid4())
+        _insert_user_with_phone(db, user_id=user_id, phone=phone)
+        _, transfer_id = await self._pending_transfer(db, phone)
+        _AUTH_DOWN.add(user_id)
+
+        with pytest.raises(AppError) as claim_exc:
+            await claim_transfer(transfer_id, _fake_request(), _user(user_id), _ServiceWrapper(db))
+        assert claim_exc.value.http_status == 503
+        with pytest.raises(AppError) as list_exc:
+            await list_inbound_transfers(_user(user_id), _ServiceWrapper(db))
+        assert list_exc.value.http_status == 503
+        assert _transfer_status(db, transfer_id) == "pending"
+
+    async def test_confirmed_number_in_auth_formats_still_matches(
+        self, db: PgConn, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Auth may hold the number without the leading plus; it is normalised before matching.
+        phone = _fresh_phone()
+        user_id = str(uuid.uuid4())
+        _insert_user_with_phone(db, user_id=user_id, phone=phone)
+        _, transfer_id = await self._pending_transfer(db, phone)
+        _UNCONFIRMED.add(user_id)  # the profile phone is ignored: only Auth's value counts
+        monkeypatch.setattr(
+            "app.routers.ticket_transfer.lookup_confirmed_phone_strict",
+            lambda _client, *, user_id: phone.lstrip("+"),
+        )
+        await claim_transfer(transfer_id, _fake_request(), _user(user_id), _ServiceWrapper(db))
+        assert _transfer_status(db, transfer_id) == "claimed"

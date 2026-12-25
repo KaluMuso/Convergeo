@@ -13,6 +13,7 @@ from app.routers.catalog import (
     PlpFilterState,
     _CatalogCandidate,
     _ListingRow,
+    _matches_filters,
     _SearchDocRow,
     compute_facet_counts,
     decode_plp_filters,
@@ -1027,6 +1028,42 @@ def test_compute_facet_counts_unit() -> None:
     )
     facets = compute_facet_counts([candidate], PlpFilterState())
     assert {bucket.value: bucket.count for bucket in facets.condition}["new"] == 1
+
+
+def test_brand_and_installation_filters_exclude_unlabelled_products() -> None:
+    def candidate(product: dict[str, object]) -> _CatalogCandidate:
+        return _CatalogCandidate(
+            search_doc=_SearchDocRow(
+                entity_id=PHONE_LISTING_ID, title="Panel", category_path="electronics"
+            ),
+            listing=_ListingRow(
+                id=PHONE_LISTING_ID,
+                vendor_id=SHOP_A_ID,
+                product_id=PHONE_PRODUCT_ID,
+                condition="new",
+                stock_mode="tracked",
+                stock_qty=2,
+            ),
+            vendor={"id": SHOP_A_ID, "display_name": "Shop"},
+            product=product,
+            image_public_id=None,
+            landmark=None,
+            rating=0.0,
+            review_count=0,
+            in_stock=True,
+        )
+
+    fitted = candidate({"brand": "Samsung", "spec": {"installation_available": "yes"}})
+    supply_only = candidate({"brand": "Itel", "spec": {"installation_available": "no"}})
+    unlabelled = candidate({"brand": None, "spec": None})
+    candidates = [fitted, supply_only, unlabelled]
+    filters = decode_plp_filters({"brand": "SAMSUNG", "installation_available": "yes,maybe"})
+
+    assert [_matches_filters(row, filters=filters) for row in candidates] == [True, False, False]
+    facets = compute_facet_counts(candidates, filters)
+    # Each facet ignores its own selection but honours the other one.
+    assert {b.value: b.count for b in facets.brand} == {"Samsung": 1}
+    assert {b.value: b.count for b in facets.installation_available} == {"yes": 1}
 
 
 def test_documented_sql_fragments_present() -> None:

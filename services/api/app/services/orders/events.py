@@ -5,11 +5,17 @@ from __future__ import annotations
 from typing import Any
 
 from app.services.analytics.funnel import record_event_best_effort
+from app.services.notifications.adapters.email import order_emails_v2_enabled
 from app.services.notifications.events import (
     EVENT_REGISTRY,
     Audience,
     emit_event,
 )
+from app.services.orders.email_context import build_order_email_context
+from app.services.orders.email_recommendations import related_picks
+
+# Events whose email carries a 'You may also like' block.
+_RECOMMENDATION_EVENTS = frozenset({"order_confirmed", "order_delivered"})
 
 # Money fields (integer ngwee) copied into the notification payload when present.
 _MONEY_KEYS: tuple[str, ...] = (
@@ -17,6 +23,11 @@ _MONEY_KEYS: tuple[str, ...] = (
     "amount_ngwee",
     "delivery_fee_ngwee",
 )
+
+
+def _short_reference(order_id: str) -> str:
+    """Short order number customers see (``2D9521A0``); never the full UUID."""
+    return order_id.replace("-", "")[:8].upper()
 
 
 def _single_row(response: Any) -> dict[str, Any] | None:
@@ -54,6 +65,16 @@ def _resolve_recipient(
     return str(customer_id) if customer_id else None
 
 
+def _agreed_to_marketing_email(client: Any, recipient_id: str) -> bool:
+    """Whether this customer may see 'You may also like', which counts as marketing.
+
+    Always ``False`` for now: nothing on record proves a marketing opt-in, because the
+    general email preference defaults to on and is stored without the customer choosing
+    it. This is the one place to connect a real opt-in once it exists.
+    """
+    return False
+
+
 def emit_order_lifecycle(
     client: Any,
     *,
@@ -86,12 +107,23 @@ def emit_order_lifecycle(
 
     payload: dict[str, Any] = {
         "order_id": order_id,
-        "order_reference": str(order_row.get("reference") or order_row.get("id") or ""),
+        "order_reference": str(order_row.get("reference") or _short_reference(order_id)),
     }
     for key in _MONEY_KEYS:
         value = order_row.get(key)
         if isinstance(value, int):
             payload[key] = value
+    if mapping.audience is Audience.CUSTOMER:
+        # Items, photo, address label and links for rich emails; {} on any failure.
+        payload.update(build_order_email_context(client, order_id))
+        if (
+            event in _RECOMMENDATION_EVENTS
+            and order_emails_v2_enabled()
+            and _agreed_to_marketing_email(client, recipient_id)
+        ):
+            picks = related_picks(client, order_id, template=mapping.template)
+            if picks:
+                payload["recommendations"] = picks
     if extra:
         payload.update(extra)
 

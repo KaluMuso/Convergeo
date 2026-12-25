@@ -72,6 +72,7 @@ const labels = {
   savePhone: "Save and continue",
   saveFailed: "Could not continue",
   phoneTaken: "That number is linked to another account",
+  phoneMismatch: "That number does not match your account",
   needContactPhone: "Add a number so we can call you",
   contactOnlyNote: "Only used to call you about this order",
   saveContactPhone: "Save contact number",
@@ -143,6 +144,50 @@ describe("StepContact pilot unverified contact number", () => {
     );
   });
 
+  it("with WhatsApp sign-in off and no pilot path, shows the support message and no code form", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "");
+    contactRequest.mockRejectedValueOnce(
+      new FakeApiError("checkout.phone_required", { unverified_allowed: false }),
+    );
+    render(
+      <StepContact
+        labels={{ ...labels, codesOff: "Contact support to order." }}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByTestId("checkout-contact-codes-off")).toHaveTextContent(
+      "Contact support to order.",
+    );
+    expect(screen.queryByTestId("checkout-contact-add-phone")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: labels.sendOtp })).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
+  it("today's live settings (WhatsApp sign-in off, pilot contact number on): checkout is unchanged", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "");
+    contactRequest
+      .mockRejectedValueOnce(
+        new FakeApiError("checkout.phone_required", { unverified_allowed: true }),
+      )
+      .mockResolvedValueOnce({ verified: false, skipped: false });
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <StepContact
+        labels={{ ...labels, codesOff: "Contact support to order." }}
+        onComplete={onComplete}
+      />,
+    );
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    expect(screen.queryByTestId("checkout-contact-codes-off")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.saveContactPhone }));
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    vi.unstubAllEnvs();
+  });
+
   it("keeps the code flow when the server does not allow an unverified number", async () => {
     contactRequest.mockRejectedValueOnce(
       new FakeApiError("checkout.phone_required", { unverified_allowed: false }),
@@ -152,6 +197,23 @@ describe("StepContact pilot unverified contact number", () => {
     await screen.findByTestId("checkout-contact-add-phone");
     expect(screen.getByText(labels.needPhone)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: labels.sendOtp })).toBeInTheDocument();
+  });
+
+  it("shows phoneMismatch on the phone field when the API returns 422", async () => {
+    contactRequest
+      .mockRejectedValueOnce(
+        new FakeApiError("checkout.phone_required", { unverified_allowed: true }),
+      )
+      .mockRejectedValueOnce(new FakeApiError("checkout.phone_mismatch", { field: "phone" }));
+    const user = userEvent.setup();
+    render(<StepContact labels={labels} onComplete={vi.fn()} />);
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.saveContactPhone }));
+
+    expect(await screen.findByText(labels.phoneMismatch)).toBeInTheDocument();
+    expect(screen.getByLabelText(labels.nationalNumber)).toHaveAttribute("aria-invalid", "true");
   });
 
   it("shows an error and does not continue when the number is refused", async () => {

@@ -31,7 +31,9 @@ export default async function BusyModeConfigPage({ params }: PageProps) {
       titleKey="busyMode.title"
       subtitleKey="busyMode.subtitle"
     >
-      <BusyModeEditor />
+      <div className="min-w-0 max-w-full overflow-x-hidden">
+        <BusyModeEditor />
+      </div>
     </ConfigPageShell>
   );
 }

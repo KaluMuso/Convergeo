@@ -7,8 +7,8 @@ describe("detectZambiaNetwork", () => {
     ["961234567", "mtn"],
     ["0961234567", "mtn"],
     ["+260761234567", "mtn"],
-    ["971715270", "airtel"],
-    ["0971715270", "airtel"],
+    ["970000001", "airtel"],
+    ["0970000001", "airtel"],
     ["260771234567", "airtel"],
     ["951234567", "zamtel"],
     ["0951234567", "zamtel"],
@@ -30,10 +30,10 @@ describe("detectZambiaNetwork", () => {
 
 describe("isNetworkMismatch", () => {
   it("flags an Airtel number with MTN chosen (order 13645793)", () => {
-    expect(isNetworkMismatch("0971715270", "mtn")).toBe(true);
+    expect(isNetworkMismatch("0970000001", "mtn")).toBe(true);
   });
   it("accepts a matching network and never flags an undetected one", () => {
-    expect(isNetworkMismatch("0971715270", "airtel")).toBe(false);
+    expect(isNetworkMismatch("0970000001", "airtel")).toBe(false);
     expect(isNetworkMismatch("9", "mtn")).toBe(false);
   });
 });

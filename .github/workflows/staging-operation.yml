@@ -84,17 +84,20 @@ jobs:
             exit 1
           fi
 
-      - name: Require SMS sandbox and hosted test-OTP attestations before deployment
+      # SMS is dropped (21 Dec), so there is no SMS sandbox attestation any more.
+      # The API's WhatsApp, SMS and email adapters being suppressed or limited to a
+      # short owner allowlist is now proven from the deployed candidate's own
+      # /fingerprint (outbound_mode / outbound_allowlist_size), checked by
+      # validate_api_fingerprint in the deploy job's smoke stage, after the API is
+      # live and before E2E. It does not cover the Auth sign-in code hook or web push.
+      - name: Require hosted test-OTP map attestation before deployment
         if: ${{ inputs.focus_group != 'email-diagnostic' }}
         env:
-          SMS_OTP_TRANSPORT: ${{ vars.SMS_OTP_TRANSPORT || 'disabled' }}
-          WAHA_OTP_ENABLED: ${{ vars.WAHA_OTP_ENABLED || 'false' }}
-          STAGING_SMS_SANDBOX_ATTESTED: ${{ vars.STAGING_SMS_SANDBOX_ATTESTED }}
           STAGING_TEST_OTP_MAP_ATTESTED: ${{ vars.STAGING_TEST_OTP_MAP_ATTESTED }}
         run: |
           set -euo pipefail
-          if [ "${SMS_OTP_TRANSPORT}" != "waha" ] || [ "${WAHA_OTP_ENABLED}" != "true" ] || [ "${STAGING_SMS_SANDBOX_ATTESTED}" != "true" ] || [ "${STAGING_TEST_OTP_MAP_ATTESTED}" != "true" ]; then
-            echo "::error::protected staging operation blocked before deployment: owner must verify ready WAHA transport and attest sandbox SMS credentials and the hosted test-OTP map"
+          if [ "${STAGING_TEST_OTP_MAP_ATTESTED}" != "true" ]; then
+            echo "::error::protected staging operation blocked before deployment: owner must attest the hosted test-OTP map (OTP never goes through WAHA, D35)"
             exit 1
           fi
 

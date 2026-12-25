@@ -1,6 +1,7 @@
 "use client";
 
 import { getBrowserClient } from "@vergeo/auth/browser-client-lazy";
+import { isPhoneOtpEnabled } from "@vergeo/auth/phone-otp";
 import { ApiError, createApiClient } from "@vergeo/config";
 import { Button } from "@vergeo/ui/src/button";
 import { FormField } from "@vergeo/ui/src/form-field";
@@ -12,6 +13,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   DEFAULT_COUNTRY_CODE,
   formatE164,
+  isCodeLimitError,
   isValidZambianMobile,
   normalizeNationalNumber,
   parseAuthError,
@@ -25,9 +27,21 @@ import {
   useSession,
 } from "../../../../../lib/customer-session";
 import {
+  checkoutStepHeadingProps,
+  focusCheckoutStep,
+} from "../../../../../lib/focus-checkout-step";
+import { CodeNotArriving } from "../../../_components/code-not-arriving";
+import {
   createAccountApiClient,
   patchWhatsappOptInIfTicked,
 } from "../../../account/_components/account-api";
+import { contactFieldMessageFromApiError } from "../_lib/contact-step-errors";
+
+import {
+  GuestSignInLinks,
+  GuestSignInPrompt,
+  type GuestSignInPromptLabels,
+} from "./guest-sign-in-prompt";
 
 export type ContactStepLabels = {
   title: string;
@@ -43,11 +57,15 @@ export type ContactStepLabels = {
   otpDigit: string;
   resend: string;
   resendIn: string;
+  sayHiHint?: string;
+  sayHiLink?: string;
+  otherSignIn?: string;
   changePhone: string;
   loading: string;
   required: string;
   invalidPhone: string;
   sendFailed: string;
+  codeLimit?: string;
   wrongCode: string;
   expired: string;
   throttled: string;
@@ -57,12 +75,19 @@ export type ContactStepLabels = {
   savePhone: string;
   saveFailed: string;
   phoneTaken: string;
+  phoneMismatch?: string;
   /** Pilot: no SMS code yet, so a contact number for calls only (flag on). */
   needContactPhone?: string;
   contactOnlyNote?: string;
   saveContactPhone?: string;
   whatsappOptIn: string;
   whatsappStopHint: string;
+  /** Shown to a signed-out shopper instead of the phone-code form while WhatsApp sign-in is off. */
+  guestGate?: GuestSignInPromptLabels;
+  /** No way to add a phone is left (codes off, no pilot contact-number path): point to support. */
+  codesOff?: string;
+  /** After a refused send: the same code screen for every number, so accounts are never revealed. */
+  codeIfAccount?: string;
 };
 
 type StepContactProps = {
@@ -70,7 +95,17 @@ type StepContactProps = {
   /** `unverifiedPhone` is set only when the buyer gave a contact number for calls. */
   onComplete: (unverifiedPhone?: string) => void;
   showIntro?: boolean;
+  /** After a shell-level contact API failure: show the phone form instead of auto-skip. */
+  forcePhoneEntry?: boolean;
+  initialFieldError?: string | null;
+  initialUnverifiedAllowed?: boolean;
 };
+
+/** Sign-in page that returns to checkout. Read on the client: the code screen never renders on the server. */
+function otherSignInHref(): string {
+  const locale = window.location.pathname.split("/")[1] || "en";
+  return `/${locale}/login?next=${encodeURIComponent(`/${locale}/checkout`)}`;
+}
 
 export function ContactStepIntro({
   labels,
@@ -79,7 +114,7 @@ export function ContactStepIntro({
 }) {
   return (
     <div className="space-y-1">
-      <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
+      <h2 {...checkoutStepHeadingProps()}>{labels.title}</h2>
       <p className="font-body text-sm text-text-2">{labels.subtitle}</p>
     </div>
   );
@@ -138,7 +173,24 @@ export function ContactStepSkeleton({
   );
 }
 
-export function StepContact({ labels, onComplete, showIntro = true }: StepContactProps) {
+/** Only a lost connection (status 0) keeps its own message. A 5xx also carries the same error name, and it
+ * can depend on whether the number has an account, so it stays neutral. */
+function isOfflineError(error: unknown): boolean {
+  return (error as { status?: number } | null)?.status === 0;
+}
+
+function guestLocale(): string {
+  return typeof window === "undefined" ? "en" : window.location.pathname.split("/")[1] || "en";
+}
+
+export function StepContact({
+  labels,
+  onComplete,
+  showIntro = true,
+  forcePhoneEntry = false,
+  initialFieldError = null,
+  initialUnverifiedAllowed = false,
+}: StepContactProps) {
   const { session, loading: sessionLoading } = useSession();
   const [phase, setPhase] = useState<"phone" | "otp">("phone");
   const [countryCode] = useState(DEFAULT_COUNTRY_CODE);
@@ -146,6 +198,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [accountNotice, setAccountNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [needsPhone, setNeedsPhone] = useState(false);
   /** Server says an unverified contact number is accepted (pilot flag on). */
@@ -154,6 +207,23 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
   const whatsappOptInRef = useRef(false);
   const skippedRef = useRef(false);
   const mountedRef = useRef(false);
+  const phoneFieldRef = useRef<HTMLDivElement>(null);
+  // After a contact error, move focus to the phone field so keyboard and screen-reader users land on it.
+  useEffect(() => {
+    if (errorMessage) {
+      phoneFieldRef.current?.querySelector<HTMLInputElement>('input[type="tel"]')?.focus();
+    }
+  }, [errorMessage, phase, needsPhone]);
+  useEffect(() => {
+    if (forcePhoneEntry) {
+      skippedRef.current = true;
+      setNeedsPhone(true);
+      setUnverifiedAllowed(initialUnverifiedAllowed);
+      if (initialFieldError) {
+        setErrorMessage(initialFieldError);
+      }
+    }
+  }, [forcePhoneEntry, initialFieldError, initialUnverifiedAllowed]);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -200,6 +270,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       body: JSON.stringify(contactPhone ? { phone: contactPhone } : {}),
     });
     await recordWhatsappOptInIfTicked(accessToken);
+    requestAnimationFrame(() => focusCheckoutStep(document.body));
     onComplete(contactPhone);
   };
 
@@ -215,7 +286,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
   );
 
   useEffect(() => {
-    if (sessionLoading || !session?.access_token || skippedRef.current) {
+    if (sessionLoading || !session?.access_token || skippedRef.current || forcePhoneEntry) {
       return;
     }
     skippedRef.current = true;
@@ -227,10 +298,14 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
         setUnverifiedAllowed(error.details.unverified_allowed === true);
         setNeedsPhone(true);
       } else {
-        setErrorMessage(labels.saveFailed);
+        const fieldMessage = contactFieldMessageFromApiError(error, labels);
+        setErrorMessage(fieldMessage ?? labels.saveFailed);
+        if (fieldMessage) {
+          setNeedsPhone(true);
+        }
       }
     });
-  }, [session, sessionLoading, labels.saveFailed, onComplete]);
+  }, [session, sessionLoading, labels, onComplete, forcePhoneEntry]);
 
   if (sessionLoading) {
     if (!showIntro) {
@@ -287,11 +362,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
           onComplete(e164);
         } catch (error: unknown) {
           if (!mountedRef.current) return;
-          setErrorMessage(
-            error instanceof ApiError && error.code === "checkout.phone_invalid"
-              ? labels.invalidPhone
-              : labels.saveFailed,
-          );
+          setErrorMessage(contactFieldMessageFromApiError(error, labels) ?? labels.saveFailed);
         } finally {
           if (mountedRef.current) setLoading(false);
         }
@@ -304,8 +375,9 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
         setPhase("otp");
       } catch (error: unknown) {
         if (!mountedRef.current) return;
-        if (error instanceof ApiError && error.code === "checkout.phone_taken") {
-          setErrorMessage(labels.phoneTaken);
+        const fieldMessage = contactFieldMessageFromApiError(error, labels);
+        if (fieldMessage) {
+          setErrorMessage(fieldMessage);
         } else if (error instanceof ApiError && error.code === "rate_limited") {
           const wait = Number(error.details.retry_after);
           setErrorMessage(
@@ -313,8 +385,6 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
               ? labels.throttled.replace("{seconds}", String(Math.ceil(wait)))
               : labels.sendFailed,
           );
-        } else if (error instanceof ApiError && error.code === "checkout.phone_invalid") {
-          setErrorMessage(labels.invalidPhone);
         } else {
           setErrorMessage(labels.sendFailed);
         }
@@ -354,8 +424,25 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
         if (mountedRef.current) setLoading(false);
       }
     };
+    const accountSendErrorMessage = (error: unknown): string => {
+      const fieldMessage = contactFieldMessageFromApiError(error, labels);
+      if (fieldMessage) return fieldMessage;
+      if (error instanceof ApiError && error.code === "rate_limited") {
+        const wait = Number(error.details.retry_after);
+        return Number.isFinite(wait) && wait > 0
+          ? labels.throttled.replace("{seconds}", String(Math.ceil(wait)))
+          : (labels.codeLimit ?? labels.sendFailed);
+      }
+      return labels.sendFailed;
+    };
     const handleResendAccountOtp = async () => {
-      await sendAccountPhoneOtp(accessToken, phone);
+      setErrorMessage(null);
+      try {
+        await sendAccountPhoneOtp(accessToken, phone);
+      } catch (error: unknown) {
+        if (mountedRef.current) setErrorMessage(accountSendErrorMessage(error));
+        throw error;
+      }
     };
     const retryAccountContact = async () => {
       setErrorMessage(null);
@@ -368,7 +455,11 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
           setUnverifiedAllowed(error.details.unverified_allowed === true);
           setNeedsPhone(true);
         } else {
-          setErrorMessage(labels.saveFailed);
+          const fieldMessage = contactFieldMessageFromApiError(error, labels);
+          setErrorMessage(fieldMessage ?? labels.saveFailed);
+          if (fieldMessage) {
+            setNeedsPhone(true);
+          }
         }
       } finally {
         if (mountedRef.current) setLoading(false);
@@ -416,6 +507,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
             resendInLabel={labels.resendIn}
             loadingLabel={labels.loading}
           />
+          <CodeNotArriving hint={labels.sayHiHint} linkLabel={labels.sayHiLink} />
           <Button
             type="button"
             variant="ghost"
@@ -430,6 +522,18 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
           >
             {labels.changePhone}
           </Button>
+        </div>
+      );
+    }
+
+    if (needsPhone && !unverifiedAllowed && !isPhoneOtpEnabled() && labels.codesOff) {
+      // Pilot path (typed number, no code) is untouched: it only applies when unverifiedAllowed.
+      return (
+        <div className="space-y-4" data-testid="checkout-contact-codes-off">
+          {showIntro ? <ContactStepIntro labels={labels} /> : null}
+          <p role="status" className="font-body text-sm text-text-2">
+            {labels.codesOff}
+          </p>
         </div>
       );
     }
@@ -455,7 +559,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
               requiredMarker="*"
               asGroup
             >
-              <div className="flex min-w-0 gap-2">
+              <div ref={phoneFieldRef} className="flex min-w-0 gap-2">
                 <div className="w-24 shrink-0">
                   <Input
                     size="lg"
@@ -478,6 +582,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
                   error={Boolean(errorMessage)}
                   onChange={(event) => {
                     setNationalNumber(normalizeNationalNumber(event.target.value));
+                    setErrorMessage(null);
                   }}
                 />
               </div>
@@ -499,9 +604,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
 
     return (
       <div className="space-y-2">
-        {showIntro ? (
-          <h2 className="font-display text-h2 text-display-ink">{labels.title}</h2>
-        ) : null}
+        {showIntro ? <h2 {...checkoutStepHeadingProps()}>{labels.title}</h2> : null}
         <p className="font-body text-sm text-text-2">{labels.skippedLoggedIn}</p>
         {errorMessage ? (
           <div className="space-y-3">
@@ -543,17 +646,26 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       const supabase = await getBrowserClient();
       const { error } = await supabase.auth.signInWithOtp({
         phone: e164,
-        options: { shouldCreateUser: true },
+        // This form signs in existing accounts only; it must never create one.
+        options: { shouldCreateUser: false },
       });
       if (error) {
-        const parsed = parseAuthError(error);
-        if (parsed.code === "throttled" && parsed.retryAfterSeconds) {
-          setErrorMessage(labels.throttled.replace("{seconds}", String(parsed.retryAfterSeconds)));
-        } else {
-          setErrorMessage(labels.sendFailed);
+        if (labels.codeIfAccount && !isOfflineError(error) && !isCodeLimitError(error)) {
+          // Auth refuses a number with no account. Go to the same code screen as for a number that has
+          // one, so the page never tells the two apart. (A direct call to Supabase still can.)
+          setPhone(e164);
+          setAccountNotice(labels.codeIfAccount);
+          setPhase("otp");
+          return;
         }
+        // The phone code limit sends no retry-after, so do not invent a wait; the text says what to do.
+        setErrorMessage(
+          isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
+        );
         return;
       }
+      // Same line after every send, accepted or refused, so the two screens match.
+      setAccountNotice(labels.codeIfAccount ?? null);
       setPhone(e164);
       setPhase("otp");
     } catch {
@@ -625,22 +737,49 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
       if (!mountedRef.current) return;
       if (!readySession?.access_token) throw new Error("auth.session_required");
       await completeContactStep(readySession.access_token, phone);
-    } catch {
+    } catch (error: unknown) {
       // Before acceptance this retries verification; after acceptance it
       // retries only merge/contact with the saved session token.
       verifyingRef.current = false;
       setLoading(false);
-      setErrorMessage(labels.generic);
+      const fieldMessage = contactFieldMessageFromApiError(error, labels);
+      if (fieldMessage) {
+        setPhase("phone");
+        setCode("");
+      }
+      setErrorMessage(fieldMessage ?? labels.generic);
     }
   };
 
   const handleResend = async () => {
-    const supabase = await getBrowserClient();
-    const { error } = await supabase.auth.signInWithOtp({ phone });
+    setErrorMessage(null);
+    let supabase: Awaited<ReturnType<typeof getBrowserClient>>;
+    try {
+      supabase = await getBrowserClient();
+    } catch (loadError) {
+      setErrorMessage(labels.sendFailed);
+      throw loadError;
+    }
+    const { error } = await supabase.auth.signInWithOtp({
+      phone,
+      options: { shouldCreateUser: false },
+    });
     if (error) {
+      if (!isCodeLimitError(error) && !isOfflineError(error) && labels.codeIfAccount) {
+        // A refused number must look like any other: return normally, so the countdown restarts too.
+        return;
+      }
+      setErrorMessage(
+        isCodeLimitError(error) ? (labels.codeLimit ?? labels.sendFailed) : labels.sendFailed,
+      );
       throw error;
     }
   };
+
+  if (!isPhoneOtpEnabled() && labels.guestGate) {
+    // Signed out and no code can be sent: the sign-in prompt is the way forward.
+    return <GuestSignInPrompt locale={guestLocale()} labels={labels.guestGate} heading="h2" />;
+  }
 
   if (phase === "phone") {
     return (
@@ -656,7 +795,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
             asGroup
           >
             {/* Size the prefix via a wrapper: field styles' `w-full` beats `w-24`. */}
-            <div className="flex min-w-0 gap-2">
+            <div ref={phoneFieldRef} className="flex min-w-0 gap-2">
               <div className="w-24 shrink-0">
                 <Input
                   size="lg"
@@ -679,6 +818,7 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
                 error={Boolean(errorMessage)}
                 onChange={(event) => {
                   setNationalNumber(normalizeNationalNumber(event.target.value));
+                  setErrorMessage(null);
                 }}
               />
             </div>
@@ -694,6 +834,10 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
             {labels.sendOtp}
           </Button>
         </form>
+        {errorMessage && labels.guestGate ? (
+          // Same links for every failure, so the screen never says whether a number has an account.
+          <GuestSignInLinks locale={guestLocale()} labels={labels.guestGate} />
+        ) : null}
       </div>
     );
   }
@@ -702,6 +846,14 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
     <div className="space-y-4">
       {showIntro ? <ContactStepIntro labels={labels} /> : null}
       <div className="flex flex-col gap-4">
+        {accountNotice ? (
+          <p className="font-body text-sm text-text" data-testid="checkout-code-if-account">
+            {accountNotice}
+          </p>
+        ) : null}
+        {accountNotice && labels.guestGate ? (
+          <GuestSignInLinks locale={guestLocale()} labels={labels.guestGate} />
+        ) : null}
         <OtpField
           value={code}
           onChange={setCode}
@@ -738,6 +890,11 @@ export function StepContact({ labels, onComplete, showIntro = true }: StepContac
           resendLabel={labels.resend}
           resendInLabel={labels.resendIn}
           loadingLabel={labels.loading}
+        />
+        <CodeNotArriving
+          hint={labels.sayHiHint}
+          linkLabel={labels.sayHiLink}
+          other={{ href: otherSignInHref(), label: labels.otherSignIn }}
         />
         <Button
           type="button"

@@ -122,6 +122,16 @@ PUBLIC_DISCOVERY_READ = RateLimitPolicy(
 )
 
 
+# Public shop directory reads (GET /directory, /directory/{slug}, /directory/{slug}/elsewhere).
+# Hardening: each list call scans every active shop, so a per-IP ceiling is enforced in-router
+# (routers/directory.py). Reuses the registered `discovery_read_ip` scope under a
+# "directory:" key prefix (separate bucket, no migration). The ceiling is generous because
+# server-rendered pages reach the API from shared hosting addresses; enforcement is fail-open.
+PUBLIC_DIRECTORY_READ = RateLimitPolicy(
+    scope="discovery_read_ip", limit=240, window=timedelta(minutes=1)
+)
+
+
 # --- Exemption allowlist (EXPLICIT + documented — no silent gaps) -----------
 # Only inbound provider webhooks are exempt: they are signature-verified and
 # idempotent, and Lenco retries them (30min x 24h). Rate-limiting them would
@@ -201,11 +211,15 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /ai-assist/reset-text-kill": ADMIN_WRITE,
     "POST /ai-assist/suggestions/{suggestion_id}/decision": ADMIN_WRITE,
     "POST /vendor/ai-assist/suggest": SENSITIVE_WRITE,
+    "POST /vendor/ai-media/photo-listing": SENSITIVE_WRITE,
+    "POST /vendor/ai-media/illustration": SENSITIVE_WRITE,
+    "POST /vendor/ai-media/illustration/{suggestion_id}/accept": SENSITIVE_WRITE,
     "POST /vendor/ai-assist/suggestions/{suggestion_id}/decision": STANDARD_WRITE,
     "PATCH /config/commissions/{category_key}": ADMIN_WRITE,
     "PATCH /config/delivery-zones/{zone_key}": ADMIN_WRITE,
     "PATCH /config/flags/{flag}": ADMIN_WRITE,
     "PUT /config/busy-mode": ADMIN_WRITE,
+    "PUT /config/platform-tpin": ADMIN_WRITE,
     # Courier dispatch v1 (admin_dispatch.py). The handover-code endpoint is
     # SENSITIVE (brute-force surface) and additionally enforces a tighter
     # per-admin ceiling in-router plus a per-dispatch lockout in the service.
@@ -266,6 +280,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /admin/business/{buyer_id}/reject": ADMIN_WRITE,
     "POST /admin/business/{buyer_id}/verify": ADMIN_WRITE,
     "POST /admin/echo": ADMIN_WRITE,
+    "PUT /vendors/{vendor_id}/whatsapp-number": ADMIN_WRITE,
+    "DELETE /vendors/{vendor_id}/whatsapp-number": ADMIN_WRITE,
     "POST /admin/roles": ADMIN_WRITE,
     "PATCH /admin/roles/{key}": ADMIN_WRITE,
     "DELETE /admin/roles/{key}": ADMIN_WRITE,
@@ -282,6 +298,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /admin/disputes/{dispute_id}/notes": ADMIN_WRITE,
     "POST /admin/accounts/{user_id}/deactivate": SENSITIVE_WRITE,
     "POST /admin/orders/{order_id}/cod/confirm-collection": PAYMENT_WRITE,
+    "POST /admin/orders/{order_id}/cod/confirm-phone": ADMIN_WRITE,
     "POST /admin/orders/{order_id}/cod/refuse-collection": PAYMENT_WRITE,
     "POST /analytics/collect": PUBLIC_BEACON,
     "POST /analytics/identify": ANALYTICS_IDENTIFY,
@@ -358,6 +375,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /internal/intake/purge-messages": INTERNAL_CRON,
     "POST /internal/job-completion/auto-confirm": INTERNAL_CRON,
     "POST /internal/jobs/expire-tick": INTERNAL_CRON,
+    "POST /internal/jobs/expire-quotes-tick": INTERNAL_CRON,
     "POST /internal/n8n/abandoned-carts/tick": INTERNAL_CRON,
     "POST /internal/n8n/dispatch-stale/tick": INTERNAL_CRON,
     "POST /internal/logistics/sla-watch/tick": INTERNAL_CRON,
@@ -380,6 +398,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /internal/payouts/retry": INTERNAL_CRON,
     "POST /internal/payouts/tick": INTERNAL_CRON,
     "POST /internal/privacy/export-purge-tick": INTERNAL_CRON,
+    "POST /internal/privacy/whatsapp-inbound-purge-tick": INTERNAL_CRON,
     "POST /internal/reconciliation/daily-report": INTERNAL_CRON,
     "POST /internal/reconciliation/poll-tick": INTERNAL_CRON,
     "POST /internal/reconciliation/webhook-drain-tick": INTERNAL_CRON,
@@ -395,6 +414,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     # Product Q&A free text — SENSITIVE like comments.
     "POST /products/{slug}/questions": SENSITIVE_WRITE,
     "POST /questions/{question_id}/answers": SENSITIVE_WRITE,
+    "POST /questions/{question_id}/review": SENSITIVE_WRITE,
     "POST /qa/{kind}/{item_id}/flag": SENSITIVE_WRITE,
     # Admin flash deals + Q&A moderation (admin sub-router, un-prefixed keys).
     "POST /flash-deals": ADMIN_WRITE,
@@ -586,6 +606,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /vendor/services/{service_id}/packages/reorder": STANDARD_WRITE,
     "POST /vendor/services/{service_id}/packages/{package_id}/archive": STANDARD_WRITE,
     "PATCH /vendors/{vendor_id}/status": ADMIN_WRITE,
+    "PUT /vendors/businesses/{business_id}/tpin": ADMIN_WRITE,
     "POST /vendor/listings/{listing_id}/images": STANDARD_WRITE,
     "POST /vendor/listings/{listing_id}/pause": STANDARD_WRITE,
     "POST /vendor/listings/{listing_id}/unpause": STANDARD_WRITE,
@@ -707,8 +728,7 @@ async def _rate_limit_actor_key(request: Request) -> str:
     """Counter actor: user id, else verified guest-cart id, else trusted client IP.
 
     The IP comes from :func:`trusted_client_key` (rightmost ``X-Forwarded-For``
-    hop / Cloudflare-asserted ``CF-Connecting-IP``), never the client-forgeable
-    leftmost hop.
+    hop by default), never the client-supplied leftmost hop.
     """
     authorization = request.headers.get("Authorization")
     if authorization and authorization.startswith("Bearer "):

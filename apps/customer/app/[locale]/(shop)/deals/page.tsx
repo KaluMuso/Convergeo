@@ -9,12 +9,10 @@ import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 import { BackToTop } from "../_components/back-to-top";
 import { dealToListing, fetchDeals } from "../_components/deals-data";
-import {
-  catalogDeliveryLabels,
-  catalogMadeToOrderLabels,
-} from "../_components/plp/delivery-labels";
+import { catalogMadeToOrderLabels } from "../_components/plp/delivery-labels";
 import { ListingGrid, type CatalogListing } from "../_components/plp/listing-grid";
 
 import { DealCountdown } from "./_components/deal-countdown";
@@ -63,6 +61,10 @@ export default async function DealsPage({ params }: PageProps) {
     notFound();
   }
   setRequestLocale(locale);
+  const pilotHide = await fetchPilotHideConfig();
+  if (!pilotHide.adsFlashDeals) {
+    notFound();
+  }
   const [t, data] = await Promise.all([getTranslator(locale), fetchDeals(48)]);
   const items = data?.items ?? [];
 
@@ -114,7 +116,6 @@ export default async function DealsPage({ params }: PageProps) {
               wishlist: t("plp.card.wishlist"),
               outOfStock: t("plp.card.outOfStock"),
               discount: t.raw("plp.card.discount") as string,
-              delivery: catalogDeliveryLabels((key) => t.raw(key)),
               madeToOrder: catalogMadeToOrderLabels((key) => t.raw(key)),
             }}
           />

@@ -33,6 +33,7 @@ from app.services.orders.state import (
 )
 from app.services.orders.unpaid_window import (
     DEFAULT_WINDOW_MINUTES,
+    PAY_LATER_FLAG,
     REMINDER_LEAD_MINUTES,
     WINDOW_KEY,
     parse_window_minutes,
@@ -53,7 +54,9 @@ router = APIRouter(prefix="/internal/order-jobs", tags=["internal-order-jobs"])
 _INTERNAL_TOKEN_ENV = "INTERNAL_ORDER_JOBS_TOKEN"
 _DEFAULT_INTERNAL_TOKEN = "dev-internal-order-jobs"
 
-UNPAID_CANCEL_NOTE = "Auto-cancelled: prepaid order unpaid after {minutes} min"
+UNPAID_CANCEL_HOURS_KEY = "unpaid_order_cancel_hours"
+DEFAULT_UNPAID_CANCEL_HOURS = 12
+UNPAID_CANCEL_NOTE = "Auto-cancelled: prepaid order unpaid after {window}"
 
 VENDOR_ACCEPT_HOURS_KEY = "vendor_accept_hours"
 DEFAULT_VENDOR_ACCEPT_HOURS = 24
@@ -293,9 +296,21 @@ LIMIT {int(limit)};
     return _sql_rows_or_fail(result, context="list_auto_release_candidates")
 
 
-def _unpaid_window_minutes() -> int:
-    """Pay-later window (``unpaid_order_window_minutes``, default 120, bounded)."""
-    return parse_window_minutes(_read_config_int(WINDOW_KEY, DEFAULT_WINDOW_MINUTES))
+def _pay_later_on() -> bool:
+    """Fail closed: a missing flag row or a failed read means pay-later is off."""
+    result = run_sql_script(
+        "SELECT enabled::text FROM public.feature_flags "
+        f"WHERE flag = {sql_literal(PAY_LATER_FLAG)} LIMIT 1;"
+    )
+    return bool(result.ok and result.rows and result.rows[0] in {"t", "true"})
+
+
+def _unpaid_window_minutes(*, pay_later: bool) -> int:
+    """Pay-later: ``unpaid_order_window_minutes`` (default 120, bounded). Off: the hours timer."""
+    if pay_later:
+        return parse_window_minutes(_read_config_int(WINDOW_KEY, DEFAULT_WINDOW_MINUTES))
+    hours = _read_config_int(UNPAID_CANCEL_HOURS_KEY, DEFAULT_UNPAID_CANCEL_HOURS)
+    return (hours if hours >= 1 else DEFAULT_UNPAID_CANCEL_HOURS) * 60
 
 
 def _list_unpaid_prepaid_candidates(
@@ -338,15 +353,18 @@ LIMIT {int(limit)};
     return _sql_rows_or_fail(result, context="list_unpaid_prepaid_candidates")
 
 
-def _process_unpaid_cancel(order_ids: list[str], minutes: int) -> tuple[int, int]:
+def _process_unpaid_cancel(
+    order_ids: list[str], minutes: int, *, pay_later: bool = False
+) -> tuple[int, int]:
     """Cancel via the guarded transition (system actor, audit note). -> (cancelled, skipped).
 
     The guarded cancel releases stock and the coupon (its triggers) and refuses if money was
-    collected or an attempt is live. The customer gets the in-app "payment not received"
-    notice instead of the generic "order cancelled" one.
+    collected or an attempt is live. With pay-later on, the customer
+    gets the in-app "payment not received" notice instead of the generic "order cancelled" one.
     """
     cancelled = 0
     skipped = 0
+    window = f"{minutes} min" if pay_later else f"{minutes // 60}h"
     for order_id in order_ids:
         try:
             transition_order(
@@ -354,14 +372,15 @@ def _process_unpaid_cancel(order_ids: list[str], minutes: int) -> tuple[int, int
                 event=OrderEvent.CANCEL,
                 actor_role=ActorRole.SYSTEM,
                 actor_id=SYSTEM_ACTOR_ID,
-                note=UNPAID_CANCEL_NOTE.format(minutes=minutes),
-                notify=False,
+                note=UNPAID_CANCEL_NOTE.format(window=window),
+                notify=not pay_later,
             )
         except (OrderTransitionError, AppError):
             # Paid/attempted in the meantime or already moved: leave it, re-check next run.
             skipped += 1
             continue
-        notify_unpaid_expired(order_id)
+        if pay_later:
+            notify_unpaid_expired(order_id)
         cancelled += 1
     return cancelled, skipped
 
@@ -568,14 +587,15 @@ async def cancel_unpaid_batch(
     body: BatchJobRequest | None = None,
 ) -> UnpaidCancelJobResponse:
     request = body or BatchJobRequest()
-    minutes = _unpaid_window_minutes()
+    pay_later = _pay_later_on()
+    minutes = _unpaid_window_minutes(pay_later=pay_later)
     order_ids = _list_unpaid_prepaid_candidates(
         limit=request.limit,
         cursor=request.cursor,
         now=datetime.now(UTC),
         minutes=minutes,
     )
-    cancelled, skipped = _process_unpaid_cancel(order_ids, minutes)
+    cancelled, skipped = _process_unpaid_cancel(order_ids, minutes, pay_later=pay_later)
     return UnpaidCancelJobResponse(
         scanned=len(order_ids),
         processed=cancelled,
@@ -626,13 +646,20 @@ LIMIT {int(limit)};
 async def remind_unpaid_batch(
     body: BatchJobRequest | None = None,
 ) -> UnpaidCancelJobResponse:
-    """In-app reminder about 30 minutes before an unpaid order is auto-cancelled."""
+    """In-app reminder about 30 minutes before an unpaid order is auto-cancelled.
+
+    Does nothing while the ``pay_later`` flag is off.
+    """
+    if not _pay_later_on():
+        return UnpaidCancelJobResponse(
+            scanned=0, processed=0, skipped=0, cancelled=0, next_cursor=None
+        )
     request = body or BatchJobRequest()
     order_ids = _list_unpaid_reminder_candidates(
         limit=request.limit,
         cursor=request.cursor,
         now=datetime.now(UTC),
-        minutes=_unpaid_window_minutes(),
+        minutes=_unpaid_window_minutes(pay_later=True),
     )
     sent = sum(1 for order_id in order_ids if notify_unpaid_reminder(order_id))
     return UnpaidCancelJobResponse(

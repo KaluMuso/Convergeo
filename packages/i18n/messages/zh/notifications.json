@@ -78,6 +78,23 @@
     },
     "service_quote_accepted": {
       "body": "好消息！您的报价已被接受。{deposit} 定金（工作总额 {total}）已存入 Convergeo 托管。请打开应用开始工作。"
+    },
+    "event_cancelled": {
+      "body": "Convergeo 活动“{event_title}”（原定 {event_date}）已取消。{refund_detail} 回复 STOP 即可退订。",
+      "refund_pending": "Convergeo 正在为您处理退款。",
+      "refund_none": "未在您的账户中查到该活动的付款记录。"
+    },
+    "event_schedule_changed": {
+      "body": "Convergeo 活动“{event_title}”信息有变动。日期：{event_date}。地点：{venue}。请在应用中查看您的门票。回复 STOP 即可退订。"
+    },
+    "courier_dispatch_request": {
+      "body": "Convergeo 配送请求 {order_reference}。取件：{pickup_line}。送达：{dropoff_line}。商品：{items_line}。付款：{cod_line}。联系方式：{contacts_line}。"
+    },
+    "dispatch_stale_alert": {
+      "body": "Convergeo 运营提醒：派给 {courier_name} 的配送单 {order_reference} 已等待 {minutes_waiting} 分钟仍未被骑手接单，请检查调度看板。"
+    },
+    "vendor_order_unconfirmed_alert": {
+      "body": "Convergeo 运营提醒：商家 {vendor_name} 的订单 {order_reference} 已超过 {minutes_waiting} 分钟未确认，请致电店铺。"
     }
   },
   "sms": {
@@ -140,6 +157,15 @@
     },
     "payout_failed": {
       "body": "Convergeo：您的 K{amount} 提现款项发送失败。请在商家应用中检查收款号码。"
+    },
+    "event_cancelled": {
+      "body": "Convergeo：“{event_title}”（{event_date}）已取消。{refund_detail}"
+    },
+    "event_schedule_changed": {
+      "body": "Convergeo：“{event_title}”详情已更新。日期：{event_date}。地点：{venue}。请打开应用查看。"
+    },
+    "vendor_order_unconfirmed_alert": {
+      "body": "Convergeo 运营提醒：{order_reference} 已超过 {minutes_waiting} 分钟未获 {vendor_name} 确认。"
     }
   },
   "email": {
@@ -153,8 +179,8 @@
     },
     "kyc": {
       "approved": {
-        "subject": "您的 Convergeo 卖家验证已通过",
-        "body": "<p>好消息 — 您的卖家身份验证已通过。</p><p>您现在可以在 Convergeo 上发布商品并接收放款。</p>"
+        "subject": "您的 Convergeo 身份审核已通过",
+        "body": "<p>好消息！您的身份审核已通过。</p><p>您现在可以在 Convergeo 上架您的商品了。</p>"
       },
       "rejected": {
         "subject": "您的 Convergeo 卖家验证需要处理",
@@ -164,6 +190,14 @@
     "import_quote_ready": {
       "subject": "您的进口估算已准备好",
       "body": "我们已为您的进口请求准备了到岸成本估算。请在商家应用的“采购”中查看。"
+    },
+    "courier_dispatch_request": {
+      "subject": "Convergeo 配送请求 {order_id}",
+      "body": "<p>来自 Convergeo 的新配送任务。</p><p>{dispatch_message}</p>"
+    },
+    "dispatch_stale_alert": {
+      "subject": "配送单 {order_id} 尚未接单",
+      "body": "<p>订单 {order_id} 的配送单仍在等待骑手接单。</p>"
     }
   },
   "marketing": {
@@ -247,13 +281,11 @@
       "order_placed": "新订单 {ref}。请确认后开始处理。",
       "order_delivered": "订单 {ref} 已送达。",
       "kyc_submitted": "我们已收到您的认证资料，将尽快审核。",
-      "kyc_approved": "您的店铺已通过认证，现在可以收款了。",
       "kyc_rejected": "您的认证需要修改。打开查看原因。",
       "rfq_received": "有顾客向您询价。",
       "job_matched": "有新的工作与您的服务匹配。",
       "dispute_opened": "顾客对订单 {ref} 发起了争议，请及时回复。",
       "vendor_weekly_digest": "本周：{orders} 笔订单，销售额 {sales}，新增 {followers} 位关注者。",
-      "payout_sent": "您的提现款项正在汇往您的移动支付号码。",
       "payout_failed": "您的提现款项发送失败。请检查收款号码。",
       "quote_accepted": "有顾客接受了您的报价。打开即可开始工作。",
       "extras_quoted": "我们已为 {name} 向您报价。",
@@ -265,6 +297,8 @@
       "clip_rejected": "您的视频片段未获批准。",
       "clip_taken_down": "您的一个视频片段已被下架。",
       "enquiry_opened": "有客户向您提问。",
+      "product_question_asked": "有客户就您的一件商品提问。",
+      "review_received": "您的店铺收到了一条新评价。",
       "intake_approved": "您提交的商品已通过审核。",
       "intake_changes_requested": "您提交的商品需要修改。",
       "intake_rejected": "您提交的商品未被接受。",
@@ -281,7 +315,9 @@
       "review_removed": "您店铺的一条评价已被移除。",
       "rfq_reply": "客户回复了一个请求。",
       "vendor_suspended": "您的店铺已被暂停。",
-      "vendor_warned": "您的店铺收到一条警告。"
+      "vendor_warned": "您的店铺收到一条警告。",
+      "kyc_approved": "您的店铺已通过身份审核，现在可以在 Convergeo 开售了。",
+      "payout_sent": "我们已将您的货款打入您的 Mobile Money 移动支付号码。"
     },
     "admin": {
       "ask_answer_flagged": "Ask Vergeo 给出了可疑的回答，请打开查看。",
@@ -289,5 +325,18 @@
       "extras_requested": "有卖家申请了增值服务：{name}。",
       "kyc_submitted": "有新的 KYC 申请待审核。"
     }
+  },
+  "inbound": {
+    "orderStatus": {
+      "placed": "订单 {ref} 已提交,等待店铺接单。",
+      "confirmed": "店铺已接受订单 {ref},正在准备中。",
+      "processing": "订单 {ref} 正在准备中。",
+      "ready": "订单 {ref} 已备好,可自取或由快递员取件。",
+      "shipped": "订单 {ref} 正在配送中。",
+      "delivered": "订单 {ref} 已送达。感谢您在 Convergeo 购物。",
+      "completed": "订单 {ref} 已完成。感谢您在 Convergeo 购物。",
+      "cancelled": "订单 {ref} 已取消。如已付款,退款将按常规流程处理。"
+    },
+    "noOrders": "未找到此号码的近期订单。我们的团队很快会在此回复您。"
   }
 }

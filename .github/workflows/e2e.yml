@@ -87,6 +87,17 @@ on:
           - vendor-auth
           - checkout-honesty
           - performance
+      approve_phone_signin_run:
+        # Off by default and applies to THIS run only. It lets the phone sign-in
+        # journeys request a test sign-in code for the two synthetic personas.
+        # It sends nothing real: the hosted test-OTP map answers, and the
+        # preflight still blocks any transport other than "disabled".
+        # Note: GitHub's "Re-run" keeps the ticked box, so a re-run is approved
+        # again under its new attempt number.
+        description: "Approve phone sign-in test codes for this run only (synthetic personas)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   actions: read
@@ -168,17 +179,24 @@ jobs:
       # U4a reads declarations only; hosted flags/provider binding stay owner-gated.
       # Missing variables disable phone journeys before requests.
       SMS_OTP_TRANSPORT: ${{ vars.SMS_OTP_TRANSPORT || 'disabled' }}
-      WAHA_OTP_ENABLED: ${{ vars.WAHA_OTP_ENABLED || 'false' }}
-      STAGING_SMS_SANDBOX_ATTESTED: ${{ vars.STAGING_SMS_SANDBOX_ATTESTED }}
       STAGING_TEST_OTP_MAP_ATTESTED: ${{ vars.STAGING_TEST_OTP_MAP_ATTESTED }}
       # NOTE: there is deliberately no E2E_SEED_RESET_URL/E2E_SEED_TOKEN. The
       # reset is a guarded, once-per-run CLI step below — not a remotely
       # callable mutation endpoint. E2E_TICKET_PIN is minted by that step and
       # injected via GITHUB_ENV after masking; it is never a stored secret.
-      # Provider credentials are not approval. Run-scoped provider and recipient
-      # approval variables are deliberately NOT mapped into this workflow.
-      # The outbound preflight keeps checkout and OTP closed until a separate,
-      # exact target/recipient authorization is wired by an owner.
+      # Provider credentials are not approval. Provider (MoMo, paid ticket)
+      # approvals are deliberately NOT mapped into this workflow.
+      # The one exception is the synthetic phone sign-in approval below. It is
+      # opt-in per run (manual dispatch checkbox, default off), bound to this run
+      # id and attempt, limited to the two canonical synthetic numbers, and never
+      # set by a schedule, a pull request or the protected staging operation
+      # (which passes internal_operation_id). The numbers must match
+      # e2e/fixtures/seed.generated.ts; a test asserts it.
+      E2E_OTP_RECIPIENT_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' && inputs.approve_phone_signin_run == true && '1' || '' }}
+      E2E_APPROVED_RUN_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' && inputs.approve_phone_signin_run == true && github.run_id || '' }}
+      E2E_APPROVED_RUN_ATTEMPT: ${{ github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' && inputs.approve_phone_signin_run == true && github.run_attempt || '' }}
+      E2E_APPROVED_CUSTOMER_PHONE: ${{ github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' && inputs.approve_phone_signin_run == true && '+260970000001' || '' }}
+      E2E_APPROVED_VENDOR_PHONE: ${{ github.event_name == 'workflow_dispatch' && inputs.internal_operation_id == '' && inputs.approve_phone_signin_run == true && '+260970000004' || '' }}
       # Lenco sandbox pay leg — founder gate F9b. Missing evidence fails the
       # strict MoMo certification spec before any checkout/provider initiation.
       LENCO_SANDBOX: ${{ secrets.LENCO_SANDBOX }}
@@ -373,6 +391,7 @@ jobs:
         if: ${{ env.E2E_STAGING_SETUP == 'true' }}
         run: |
           set -euo pipefail
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends postgresql-client
 
@@ -474,7 +493,9 @@ jobs:
 
       - name: Install Playwright Chromium
         working-directory: e2e
-        run: npx playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          npx playwright install --with-deps chromium
 
       - name: Guard scanner credential artifact containment
         working-directory: e2e

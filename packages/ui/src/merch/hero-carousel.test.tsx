@@ -18,6 +18,8 @@ const labels = {
   next: "Next slide",
   slideOf: (current: number, total: number) => `Slide ${current} of ${total}`,
   ariaLabel: "Homepage hero carousel",
+  pause: "Pause",
+  resume: "Resume",
 };
 
 const slides = [
@@ -91,6 +93,25 @@ describe("HeroCarousel", () => {
 
     fireEvent.click(screen.getByTestId("hero-carousel-dot-2"));
     expect(screen.getByTestId("hero-carousel-live")).toHaveTextContent("Slide 3 of 3");
+  });
+
+  it("mounts slide media lazily: only the active slide until the carousel advances", () => {
+    HTMLElement.prototype.scrollTo = vi.fn() as unknown as HTMLElement["scrollTo"];
+
+    render(<HeroCarousel slides={slides} labels={labels} />);
+
+    expect(screen.getByTestId("slide-media-0")).toBeTruthy();
+    expect(screen.queryByTestId("slide-media-1")).toBeNull();
+    expect(screen.queryByTestId("slide-media-2")).toBeNull();
+
+    fireEvent.click(screen.getByTestId("hero-carousel-next"));
+    expect(screen.getByTestId("slide-media-1")).toBeTruthy();
+    expect(screen.queryByTestId("slide-media-2")).toBeNull();
+
+    // Once loaded, media stays mounted when the carousel moves on.
+    fireEvent.click(screen.getByTestId("hero-carousel-dot-2"));
+    expect(screen.getByTestId("slide-media-0")).toBeTruthy();
+    expect(screen.getByTestId("slide-media-2")).toBeTruthy();
   });
 
   it("scrolls only the strip, never the window (no jump back to the hero)", () => {
@@ -201,5 +222,97 @@ describe("HeroCarousel", () => {
     expect(screen.getByTestId("hero-carousel-live")).toHaveTextContent("Slide 2 of 3");
     fireEvent.keyDown(screen.getByTestId("hero-carousel"), { key: "ArrowLeft" });
     expect(screen.getByTestId("hero-carousel-live")).toHaveTextContent("Slide 1 of 3");
+  });
+
+  it("marks inactive slides inert", () => {
+    render(<HeroCarousel slides={slides} labels={labels} />);
+    expect(screen.getByTestId("hero-carousel-slide-0")).not.toHaveAttribute("inert");
+    expect(screen.getByTestId("hero-carousel-slide-1")).toHaveAttribute("inert");
+    expect(screen.getByTestId("hero-carousel-slide-2")).toHaveAttribute("inert");
+  });
+
+  it("renders a single permanent h1 outside hidden slides", () => {
+    render(
+      <HeroCarousel
+        slides={slides}
+        labels={labels}
+        headingId="page-hero-heading"
+        permanentHeading="Shop across Zambia"
+      />,
+    );
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toHaveAttribute("id", "page-hero-heading");
+    expect(heading).toHaveTextContent("Shop across Zambia");
+    expect(heading).toHaveClass("sr-only");
+    expect(screen.getByTestId("hero-carousel-slide-0").querySelector("h1")).toBeNull();
+  });
+
+  it("pause control stops and resumes auto-advance", () => {
+    vi.useFakeTimers();
+    const stripScrollTo = vi.fn();
+    HTMLElement.prototype.scrollTo = stripScrollTo as unknown as HTMLElement["scrollTo"];
+
+    render(<HeroCarousel slides={slides} labels={labels} autoAdvanceMs={1000} />);
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(stripScrollTo).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByTestId("hero-carousel-pause"));
+    expect(screen.getByTestId("hero-carousel-pause")).toHaveTextContent("Resume");
+    stripScrollTo.mockClear();
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(stripScrollTo).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("hero-carousel-pause"));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(stripScrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the pause control as a small icon with a screen reader label and a 44px target", () => {
+    render(<HeroCarousel slides={slides} labels={labels} autoAdvanceMs={1000} />);
+    const pause = screen.getByTestId("hero-carousel-pause");
+    expect(pause.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(pause).toHaveAccessibleName("Pause");
+    expect(pause.style.minWidth).toBe("44px");
+    expect(pause.style.minHeight).toBe("44px");
+  });
+
+  it("steps long headlines down one size so they hold two lines on phones", () => {
+    const long = "Shiteni ifintu ku bashitisha ba mu Lusaka abacetekelwa";
+    render(
+      <HeroCarousel
+        slides={[{ ...slides[0]!, title: long }, ...slides.slice(1)]}
+        labels={labels}
+      />,
+    );
+    expect(screen.getByText(long)).toHaveClass("v-hero__title--long");
+    expect(screen.getByText(slides[1]!.title as string)).not.toHaveClass("v-hero__title--long");
+  });
+
+  it("preloads the next slide's media on phones", () => {
+    mockMatchMedia({ "(max-width: 47.99rem)": true });
+    render(<HeroCarousel slides={slides} labels={labels} />);
+    expect(screen.getByTestId("slide-media-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("slide-media-2")).not.toBeInTheDocument();
+  });
+
+  it("does not preload the next slide on phones with data saver", () => {
+    mockMatchMedia({ "(max-width: 47.99rem)": true, "(prefers-reduced-data: reduce)": true });
+    render(<HeroCarousel slides={slides} labels={labels} />);
+    expect(screen.queryByTestId("slide-media-1")).not.toBeInTheDocument();
+  });
+
+  it("does not preload the next slide on wide screens", () => {
+    mockMatchMedia({});
+    render(<HeroCarousel slides={slides} labels={labels} />);
+    expect(screen.queryByTestId("slide-media-1")).not.toBeInTheDocument();
   });
 });

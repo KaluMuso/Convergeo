@@ -10,6 +10,7 @@ import {
   JsonLdScript,
 } from "@vergeo/ui/src/seo/json-ld";
 import { Tabs, type TabItem } from "@vergeo/ui/src/tabs";
+import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
@@ -45,11 +46,9 @@ import {
   buildVendorLadderLabels,
   vendorTrustRibbon,
 } from "../../_components/directory/vendor-ladder-labels";
+import { VendorCoverImage } from "../../_components/directory/vendor-media";
 import { buildOfferBadgeLabels, type OfferBadge } from "../../_components/offers/offer-badge";
-import {
-  catalogDeliveryLabels,
-  catalogMadeToOrderLabels,
-} from "../../_components/plp/delivery-labels";
+import { catalogMadeToOrderLabels } from "../../_components/plp/delivery-labels";
 import { catalogLogisticsLabels } from "../../_components/plp/logistics-pills";
 
 import type { DaySchedule } from "../../_components/directory/business-home/open-status";
@@ -203,48 +202,6 @@ function isCloudinaryPublicId(value: string): boolean {
 /** Absolute image URL for social previews: external URLs pass through, public ids resolve via Cloudinary. */
 function vendorOgImageUrl(value: string): string {
   return isCloudinaryPublicId(value) ? cldUrl(value, { width: 1200 }) : value;
-}
-
-function VendorCover({ coverUrl, className }: { coverUrl: string; className?: string }) {
-  if (isCloudinaryPublicId(coverUrl)) {
-    return (
-      <CloudinaryImageStatic
-        publicId={coverUrl}
-        alt=""
-        width={1280}
-        ratio="21/9"
-        className={className ?? "h-full w-full object-cover"}
-      />
-    );
-  }
-  return (
-    <div
-      aria-hidden
-      className={className ?? "h-full w-full bg-cover bg-center"}
-      style={{ backgroundImage: `url(${coverUrl})` }}
-    />
-  );
-}
-
-function VendorLogo({ logoUrl }: { logoUrl: string }) {
-  if (isCloudinaryPublicId(logoUrl)) {
-    return (
-      <CloudinaryImageStatic
-        publicId={logoUrl}
-        alt=""
-        width={192}
-        ratio="1/1"
-        className="h-full w-full object-cover"
-      />
-    );
-  }
-  return (
-    <div
-      aria-hidden
-      className="h-full w-full bg-cover bg-center"
-      style={{ backgroundImage: `url(${logoUrl})` }}
-    />
-  );
 }
 
 function inferAddressLocality(landmark: string | null | undefined): string {
@@ -544,6 +501,14 @@ export default async function VendorProfilePage({ params }: PageProps) {
             all: t("profile.allCategories"),
             noMatches: t("profile.noMatches"),
           }}
+          loadLabels={{
+            loadMore: tCatalog("plp.loadMore"),
+            loading: tCatalog("plp.loading"),
+            moreLoaded: String(tCatalog.raw("plp.moreLoaded")),
+            endOfResults: tCatalog("plp.endOfResults"),
+            loadError: tCatalog("plp.loadError"),
+            retry: tCatalog("plp.retry"),
+          }}
           gridLabels={{
             vendor: String(t.raw("listings.vendor")),
             noReviews: t("listings.noReviews"),
@@ -555,7 +520,6 @@ export default async function VendorProfilePage({ params }: PageProps) {
             conditionRefurbished: t("listings.conditionRefurbished"),
             conditionUsed: tCatalog("plp.card.conditionUsed"),
             logistics: catalogLogisticsLabels(tCatalog),
-            delivery: catalogDeliveryLabels((key) => tCatalog.raw(key)),
             madeToOrder: catalogMadeToOrderLabels((key) => tCatalog.raw(key)),
             offerBadge: buildOfferBadgeLabels((key) => tCatalog.raw(key)),
           }}
@@ -645,39 +609,37 @@ export default async function VendorProfilePage({ params }: PageProps) {
       {/* The sign (§8.3): the business's own cover, logo and name come first;
           Convergeo is the street, not the shop sign. */}
       <header className="relative">
-        {vendor.cover_url ? (
-          <div aria-hidden className="h-28 overflow-hidden rounded-lg bg-panel sm:h-40">
-            <VendorCover coverUrl={vendor.cover_url} />
+        <div className="v-cover-fallback relative aspect-[21/9] w-full overflow-hidden rounded-lg sm:max-h-52">
+          {vendor.cover_url ? (
+            <VendorCoverImage
+              coverUrl={vendor.cover_url}
+              alt={vendor.display_name}
+              priority
+              sizes="(max-width: 360px) 100vw, 960px"
+            />
+          ) : (
+            <div aria-hidden className="v-cover-fallback h-full w-full" />
+          )}
+        </div>
+        <div className="flex flex-col items-center gap-2 px-1 pt-2 text-center sm:flex-row sm:items-start sm:gap-4 sm:px-4 sm:pt-3 sm:text-left">
+          {/* relative + z-10: the cover is positioned, so the logo must be too or it paints behind the banner. */}
+          <div className="relative z-10 -mt-12 shrink-0 sm:-mt-12" data-testid="vendor-logo-wrap">
+            <VendorLogo
+              src={vendor.logo_url}
+              name={vendor.display_name}
+              size={80}
+              ring="var(--bg)"
+              priority
+            />
           </div>
-        ) : (
-          <div className="h-16 rounded-lg bg-panel sm:h-24" aria-hidden />
-        )}
-        <div className="flex flex-col gap-3 px-1 pt-3 sm:flex-row sm:items-end sm:gap-4 sm:px-4">
-          <div className="-mt-12 shrink-0 sm:-mt-14">
-            {vendor.logo_url ? (
-              <div
-                aria-hidden
-                className="h-20 w-20 overflow-hidden rounded-lg border-4 border-bg bg-surface sm:h-24 sm:w-24"
-              >
-                <VendorLogo logoUrl={vendor.logo_url} />
-              </div>
-            ) : (
-              <div
-                aria-hidden
-                className="flex h-20 w-20 items-center justify-center rounded-lg border-4 border-bg bg-primary-tint font-display text-h1 font-bold text-primary sm:h-24 sm:w-24"
-              >
-                {vendor.display_name.charAt(0)}
-              </div>
-            )}
-          </div>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1 space-y-1 sm:pt-3">
+            <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
               <h1 className="m-0 font-display text-h1 font-bold text-display-ink">
                 {vendor.display_name}
               </h1>
               <CornerRibbon trust={trustRibbon.trust} trustLabel={trustRibbon.trustLabel} />
             </div>
-            <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-2">
+            <p className="m-0 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-text-2 sm:justify-start">
               {hasRating ? (
                 <span className="font-semibold text-text">
                   ★ {reviews.rating_avg?.toFixed(1)}{" "}
@@ -692,9 +654,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
                 </span>
               ) : null}
               {show.products ? (
-                <span>
-                  {listings.length} {t("profile.statListings").toLowerCase()}
-                </span>
+                <span>{t("profile.statListingsCount", { count: listings.length })}</span>
               ) : null}
               {firstBranch ? <span>{firstBranch.landmark}</span> : null}
               {!hasAnyStat ? (
@@ -710,7 +670,10 @@ export default async function VendorProfilePage({ params }: PageProps) {
             </p>
           </div>
           {/* Three buttons (§8.3): Follow, WhatsApp, Directions — plus Share. */}
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div
+            className="grid w-full max-w-sm shrink-0 grid-cols-2 gap-2 sm:flex sm:mt-3 sm:w-auto sm:max-w-none sm:flex-wrap [&>*]:w-full sm:[&>*]:w-auto [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1"
+            data-testid="vendor-actions"
+          >
             <FollowVendorButton
               vendorId={vendor.id}
               locale={locale}

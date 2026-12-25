@@ -21,6 +21,7 @@ from app.services.events.archetypes import (
 from app.services.events.date_windows import (
     DateWindow,
     instance_in_bounds,
+    is_stale_start,
     window_bounds,
 )
 from app.services.events.fees import EVENT_TICKETS_RATE_BPS
@@ -448,7 +449,7 @@ def _upcoming_instances(
         # Keep an instance until it ENDS, not when it starts — an in-progress
         # event should stay discoverable. ends_at falls back to starts_at + 2h.
         end = instance_display_end(starts_at, _parse_ends_at(row))
-        if end >= now:
+        if end >= now and not is_stale_start(starts_at, end, now):
             upcoming.append(row)
     return order_instances(upcoming)
 

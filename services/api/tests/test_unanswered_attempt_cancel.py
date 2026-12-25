@@ -7,8 +7,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from app.services.orders import state as order_state
-from app.services.orders.state import ActorRole
+from app.services.orders.state import ActorRole, OrderEvent
 from app.services.payments import unanswered
 from app.services.payments.base import (
     PaymentProviderError,
@@ -97,9 +96,7 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[Any]]:
         seen["orders"].append((kwargs["order_id"], kwargs["event"], kwargs["actor_role"]))
 
     monkeypatch.setattr(unanswered, "apply_payment_status", fake_apply)
-    # Pay-later: closing an attempt must never cancel an order. Any call is recorded and
-    # every test asserts ``calls["orders"]`` stays empty.
-    monkeypatch.setattr(order_state, "transition_order", fake_transition)
+    monkeypatch.setattr(unanswered, "transition_order", fake_transition)
     return seen
 
 
@@ -118,14 +115,16 @@ async def _run(
 
 
 @pytest.mark.asyncio
-async def test_closes_attempt_but_keeps_order_awaiting_payment(
+async def test_cancels_attempt_and_order_when_lenco_shows_nothing_collected(
     calls: dict[str, list[Any]],
 ) -> None:
     service = _Service([_payment(120)], [_order()])
     outcome = await _run(service, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
     assert outcome == UnansweredOutcome.CANCELLED
     assert calls["payments"] == [("5730852a-9f85-482f-8d82-d8a3833d84ea", PaymentStatus.CANCELLED)]
-    assert calls["orders"] == []  # the order stays placed so the buyer can pay again
+    assert calls["orders"] == [
+        ("13645793-dddb-4b17-ad6e-e2e7f52fc3b2", OrderEvent.CANCEL, ActorRole.CUSTOMER)
+    ]
 
 
 @pytest.mark.asyncio
@@ -190,7 +189,7 @@ async def test_job_cancels_after_thirty_minutes_as_system(calls: dict[str, list[
         role=ActorRole.SYSTEM,
     )
     assert outcome == UnansweredOutcome.CANCELLED
-    assert calls["payments"] and calls["orders"] == []
+    assert calls["orders"][0][2] == ActorRole.SYSTEM
 
 
 @pytest.mark.asyncio
@@ -198,6 +197,16 @@ async def test_no_waiting_attempt_is_not_applicable(calls: dict[str, list[Any]])
     service = _Service([], [_order()])
     outcome = await _run(service, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
     assert outcome == UnansweredOutcome.NOT_APPLICABLE
+
+
+@pytest.mark.asyncio
+async def test_cod_and_non_placed_orders_are_not_cancelled(calls: dict[str, list[Any]]) -> None:
+    service = _Service(
+        [_payment(120)],
+        [_order("a", cod=True), _order("b", status="confirmed"), _order("c")],
+    )
+    await _run(service, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
+    assert [order_id for order_id, _e, _r in calls["orders"]] == ["c"]
 
 
 @pytest.mark.asyncio
@@ -237,14 +246,31 @@ async def test_payment_that_moved_concurrently_leaves_the_order_alone(
 
 
 @pytest.mark.asyncio
-async def test_already_cancelled_attempt_is_not_applicable_and_order_untouched(
-    calls: dict[str, list[Any]],
+async def test_refused_order_cancel_is_finished_on_the_next_call(
+    monkeypatch: pytest.MonkeyPatch, calls: dict[str, list[Any]]
 ) -> None:
-    """Repeating the call after the attempt closed is a no-op (idempotent)."""
-    service = _Service([_payment(120, status="cancelled")], [_order()])
-    outcome = await _run(service, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
-    assert outcome == UnansweredOutcome.NOT_APPLICABLE
-    assert calls == {"payments": [], "orders": []}
+    from app.errors import AppError
+
+    def refuse(**_k: Any) -> None:
+        raise AppError(code="order.refund_path_required", message="paid", http_status=409)
+
+    monkeypatch.setattr(unanswered, "transition_order", refuse)
+    first = _Service([_payment(120)], [_order()])
+    assert (
+        await _run(first, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
+        == UnansweredOutcome.UNVERIFIED
+    )
+
+    # Next call: the attempt is already cancelled, only the placed order remains.
+    monkeypatch.setattr(
+        unanswered,
+        "transition_order",
+        lambda **kw: calls["orders"].append((kw["order_id"], kw["event"], kw["actor_role"])),
+    )
+    second = _Service([_payment(120, status="cancelled")], [_order()])
+    outcome = await _run(second, _lenco(ProviderOutcome.PENDING), role=ActorRole.CUSTOMER)
+    assert outcome == UnansweredOutcome.CANCELLED
+    assert len(calls["orders"]) == 1
 
 
 @pytest.mark.asyncio

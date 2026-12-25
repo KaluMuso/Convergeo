@@ -2,8 +2,12 @@ import { EventCard } from "@vergeo/ui/src/event-card";
 import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
 import { ServiceCard } from "@vergeo/ui/src/service-card";
 import { VendorCard } from "@vergeo/ui/src/vendor-card";
+import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
 
+import { SecondaryLink } from "../../../../../lib/secondary-link";
+import { formatProductCount } from "../directory/product-count";
+import { VendorCoverImage } from "../directory/vendor-media";
 import { ListingGrid } from "../plp/listing-grid";
 
 import { AdTracker } from "./ad-tracker";
@@ -54,12 +58,12 @@ function SectionHeader({
         {subtitle ? <p className="text-sm text-muted">{subtitle}</p> : null}
       </div>
       {viewAllHref ? (
-        <Link
+        <SecondaryLink
           href={localizeHref(viewAllHref, locale)}
           className="-my-3 shrink-0 py-3 text-sm font-medium text-primary"
         >
           {viewAllLabel}
-        </Link>
+        </SecondaryLink>
       ) : null}
     </div>
   );
@@ -281,9 +285,23 @@ export function FeedSectionView({
               className="min-w-0 no-underline"
             >
               <VendorCard
+                compact
                 name={vendor.display_name}
-                categoryLabel={labels.vendorListings}
+                categoryLabel=""
                 locationLabel={vendor.landmark ?? ""}
+                productCountLabel={formatProductCount(vendor.listing_count, {
+                  one: labels.vendorProductOne,
+                  other: labels.vendorProductOther,
+                })}
+                cover={
+                  vendor.cover_url ? (
+                    <VendorCoverImage
+                      coverUrl={vendor.cover_url}
+                      alt=""
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                    />
+                  ) : undefined
+                }
                 trust={
                   vendor.preferred_badge
                     ? "preferred"
@@ -298,12 +316,9 @@ export function FeedSectionView({
                       ? labels.vendorVerified
                       : undefined
                 }
-                stats={[
-                  {
-                    label: labels.vendorListings,
-                    value: String(vendor.listing_count),
-                  },
-                ]}
+                avatar={<VendorLogo src={vendor.logo_url} name={vendor.display_name} size={56} />}
+                avatarBare
+                stats={[]}
                 ctaLabel={labels.visitStore}
               />
             </Link>

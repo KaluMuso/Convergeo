@@ -3,6 +3,15 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "browserslist": [
+    "chrome >= 90",
+    "android >= 90",
+    "samsung >= 15",
+    "edge >= 90",
+    "firefox >= 100",
+    "safari >= 14",
+    "not dead"
+  ],
   "scripts": {
     "dev": "next dev --port 3000",
     "build": "next build",
@@ -12,7 +21,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@sentry/nextjs": "^10.75.2",
+    "@sentry/nextjs": "^10.78.2",
     "@vergeo/analytics": "workspace:*",
     "@vergeo/auth": "workspace:*",
     "@vergeo/config": "workspace:*",
@@ -20,7 +29,7 @@
     "@vergeo/observability": "workspace:*",
     "@vergeo/ui": "workspace:*",
     "next": "^15.5.29",
-    "next-intl": "^4.16.2",
+    "next-intl": "^4.17.4",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "serwist": "^9.6.0"
@@ -30,8 +39,8 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.13",
-    "@types/react": "^19.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "jsdom": "^26.0.0",
     "tailwindcss": "^4.3.5",

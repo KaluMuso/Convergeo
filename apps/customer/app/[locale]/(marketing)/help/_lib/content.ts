@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,18 +15,38 @@ export type HelpArticle = {
   order: number;
   /** True for articles describing features that are not live during the pilot. */
   comingSoon: boolean;
+  /** Feature flag that must be ON for the whole article to be listed (e.g. `pay_at_door`). */
+  flag: string | null;
+  /** Alternate summary/keywords used only when `pay_at_door` is ON (see `resolveArticle`). */
+  summaryWithCod: string | null;
+  keywordsWithCod: string[] | null;
   body: string;
 };
 
-// Resolve from this module (not process.cwd) so SSG workers and vitest both find
-// apps/customer/content/help regardless of launch directory.
-const CONTENT_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../../../../content/help");
+export const PAY_AT_DOOR_FLAG = "pay_at_door";
+
+// Webpack bakes `import.meta.url` to the BUILD machine's source path (/vercel/build/...),
+// which does not exist in the deployed serverless function, so also try paths relative to
+// the function's working directory (the files are shipped via `outputFileTracingIncludes`
+// in next.config.ts). The module-relative path still serves vitest and local builds.
+const CONTENT_DIR_CANDIDATES = [
+  join(dirname(fileURLToPath(import.meta.url)), "../../../../../content/help"),
+  join(process.cwd(), "content/help"),
+  join(process.cwd(), "apps/customer/content/help"),
+];
+
+function resolveContentDir(): string {
+  return CONTENT_DIR_CANDIDATES.find((dir) => existsSync(dir)) ?? CONTENT_DIR_CANDIDATES[0]!;
+}
 
 /**
  * Parse a tiny YAML-ish frontmatter block delimited by `---`.
  * Supports `key: value` scalars and comma-separated `keywords`.
  */
-export function parseFrontmatter(raw: string): { data: Record<string, string>; body: string } {
+export function parseFrontmatter(raw: string): {
+  data: Record<string, string>;
+  body: string;
+} {
   const normalised = raw.replace(/\r\n/g, "\n");
   const match = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(normalised);
   if (!match) {
@@ -65,6 +85,12 @@ export function toArticle(slug: string, raw: string): HelpArticle {
     .map((keyword) => keyword.trim().toLowerCase())
     .filter((keyword) => keyword.length > 0);
 
+  const splitKeywords = (value: string): string[] =>
+    value
+      .split(",")
+      .map((keyword) => keyword.trim().toLowerCase())
+      .filter((keyword) => keyword.length > 0);
+
   return {
     slug,
     title: data.title ?? slug,
@@ -73,6 +99,9 @@ export function toArticle(slug: string, raw: string): HelpArticle {
     keywords,
     order: Number.parseInt(data.order ?? "100", 10) || 100,
     comingSoon: data.status === "coming-soon",
+    flag: data.flag ? data.flag : null,
+    summaryWithCod: data.summary_pay_at_door ? data.summary_pay_at_door : null,
+    keywordsWithCod: data.keywords_pay_at_door ? splitKeywords(data.keywords_pay_at_door) : null,
     body,
   };
 }
@@ -84,15 +113,75 @@ export function getAllArticles(): HelpArticle[] {
     return cache;
   }
 
-  const files = readdirSync(CONTENT_DIR).filter((file) => file.endsWith(".mdx"));
+  const contentDir = resolveContentDir();
+  const files = readdirSync(contentDir).filter((file) => file.endsWith(".mdx"));
   const articles = files.map((file) => {
     const slug = file.replace(/\.mdx$/, "");
-    return toArticle(slug, readFileSync(`${CONTENT_DIR}/${file}`, "utf8"));
+    return toArticle(slug, readFileSync(`${contentDir}/${file}`, "utf8"));
   });
 
   articles.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
   cache = articles;
   return articles;
+}
+
+/**
+ * Pilot gates: event ticket articles are hidden while `events_live` is off, and any
+ * article with `flag: pay_at_door` is hidden while `pay_at_door` is off. A missing
+ * `payAtDoor` reading means OFF (fail closed).
+ */
+export function isHelpArticleVisible(
+  article: Pick<HelpArticle, "category"> & { flag?: string | null },
+  availability: { events: boolean; payAtDoor?: boolean },
+): boolean {
+  if (article.flag === PAY_AT_DOOR_FLAG && availability.payAtDoor !== true) {
+    return false;
+  }
+  return article.category !== "events" || availability.events;
+}
+
+const IF_RE = /^<!--\s*if:pay_at_door\s*-->$/;
+const ELSE_RE = /^<!--\s*else\s*-->$/;
+const ENDIF_RE = /^<!--\s*endif\s*-->$/;
+
+/**
+ * Resolve `<!-- if:pay_at_door --> … <!-- else --> … <!-- endif -->` line blocks.
+ * Marker lines never reach the renderer. With the flag OFF only the `else` branch
+ * (or nothing) survives, so cash-on-delivery claims are absent; ON restores them.
+ */
+export function resolvePayAtDoorBlocks(body: string, payAtDoor: boolean): string {
+  const out: string[] = [];
+  let state: "none" | "if" | "else" = "none";
+  for (const line of body.split("\n")) {
+    const marker = line.trim();
+    if (IF_RE.test(marker)) {
+      state = "if";
+    } else if (state === "if" && ELSE_RE.test(marker)) {
+      state = "else";
+    } else if (state !== "none" && ENDIF_RE.test(marker)) {
+      state = "none";
+    } else if (
+      state === "none" ||
+      (state === "if" && payAtDoor) ||
+      (state === "else" && !payAtDoor)
+    ) {
+      out.push(line);
+    }
+  }
+  return out
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/** Article as shown to buyers for the current `pay_at_door` reading. */
+export function resolveArticle(article: HelpArticle, payAtDoor: boolean): HelpArticle {
+  return {
+    ...article,
+    summary: payAtDoor && article.summaryWithCod ? article.summaryWithCod : article.summary,
+    keywords: payAtDoor && article.keywordsWithCod ? article.keywordsWithCod : article.keywords,
+    body: resolvePayAtDoorBlocks(article.body, payAtDoor),
+  };
 }
 
 export function getArticleSlugs(): string[] {

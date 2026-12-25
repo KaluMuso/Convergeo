@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -89,6 +89,7 @@ afterEach(() => {
   cleanup();
   contactRequest.mockReset();
   verifyOtp.mockReset();
+  vi.unstubAllEnvs();
 });
 
 describe("StepContact signed-in buyer", () => {
@@ -107,7 +108,19 @@ describe("StepContact signed-in buyer", () => {
     verifyOtp.mockResolvedValue({ error: null });
     const onComplete = vi.fn();
     const user = userEvent.setup();
-    render(<StepContact labels={labels} onComplete={onComplete} />);
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "true");
+    vi.stubEnv("NEXT_PUBLIC_WHATSAPP_SENDER", "+260900000001");
+    render(
+      <StepContact
+        labels={{
+          ...labels,
+          sayHiHint: "Code not arriving?",
+          sayHiLink: "Say Hi",
+          otherSignIn: "Use email or Google",
+        }}
+        onComplete={onComplete}
+      />,
+    );
 
     await screen.findByTestId("checkout-contact-add-phone");
     expect(onComplete).not.toHaveBeenCalled();
@@ -119,6 +132,9 @@ describe("StepContact signed-in buyer", () => {
     await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
     await user.click(screen.getByRole("button", { name: labels.sendOtp }));
     await screen.findByTestId("checkout-contact-verify-phone");
+    expect(screen.getByRole("link", { name: "Say Hi" })).toBeInTheDocument();
+    // Already signed in with email or Google, so no "other sign-in" link here.
+    expect(screen.queryByRole("link", { name: "Use email or Google" })).not.toBeInTheDocument();
     const [otpPath, otpInit] = contactRequest.mock.calls[1] as [string, { body: string }];
     expect(otpPath).toBe("/checkout/steps/contact/phone-otp");
     expect(JSON.parse(otpInit.body)).toEqual({ phone: "+260971234567" });
@@ -136,6 +152,39 @@ describe("StepContact signed-in buyer", () => {
     const [contactPath, init] = contactRequest.mock.calls[2] as [string, { body: string }];
     expect(contactPath).toBe("/checkout/steps/contact");
     expect(JSON.parse(init.body)).toEqual({});
+  });
+
+  it("shows a message when resending the code fails, and clears it on the next resend", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    contactRequest
+      .mockRejectedValueOnce(new FakeApiError("checkout.phone_required"))
+      .mockResolvedValueOnce({ sent: true, phone: "+260971234567" })
+      .mockRejectedValueOnce(new FakeApiError("rate_limited", {}))
+      .mockResolvedValueOnce({ sent: true, phone: "+260971234567" });
+    const user = userEvent.setup();
+    render(
+      <StepContact
+        labels={{ ...labels, codeLimit: "Too many codes. Wait 10 minutes." }}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.sendOtp }));
+    await screen.findByTestId("checkout-contact-verify-phone");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(61_000);
+    });
+    await user.click(screen.getByRole("button", { name: labels.resend }));
+    expect(await screen.findByText("Too many codes. Wait 10 minutes.")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: labels.resend }));
+    await waitFor(() => {
+      expect(screen.queryByText("Too many codes. Wait 10 minutes.")).not.toBeInTheDocument();
+    });
+    vi.useRealTimers();
   });
 
   it("does not continue when the code is wrong", async () => {

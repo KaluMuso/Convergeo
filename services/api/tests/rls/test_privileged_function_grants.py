@@ -29,7 +29,13 @@ SERVICE_ROLE_ONLY_RPCS: tuple[tuple[str, str], ...] = (
         "'2026-08', 0::bigint, 0, 0::bigint, 1000000::bigint",
     ),
     ("reset_clip_kill_switch", "'2026-08'"),
+    (
+        "review_pending_product_question",
+        "'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid, 'published', NULL::uuid, "
+        "ARRAY[]::text[], 'qa.question.review'",
+    ),
     ("vendor_licence_is_valid", "'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'::uuid, 'general'"),
+    ("whatsapp_otp_try_acquire", "'x'::text, 3, 600, 200"),
 )
 
 VENDOR_A = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
