@@ -1406,6 +1406,10 @@
     },
     "detail": {
       "orderCode": "Commande {code}"
+    },
+    "service": {
+      "note": "Ceci est un service réservé. Vous suivez le travail depuis la page de la mission : il n'y a rien à emballer ni à envoyer.",
+      "open": "Ouvrir la mission"
     }
   },
   "home": {
@@ -2754,6 +2758,41 @@
       "withdrawFailed": "Impossible de retirer le devis. Réessayez.",
       "notMatched": "Vous n'avez pas été associé à cette mission.",
       "alreadyQuoted": "Vous avez déjà un devis actif sur cette mission."
+    },
+    "booked": {
+      "title": "Vos missions réservées",
+      "openTitle": "Missions à chiffrer",
+      "finished": "Missions terminées ({count})",
+      "open": "Ouvrir la mission",
+      "price": "Votre prix : {amount}",
+      "when": "Date souhaitée : {date}",
+      "where": "Zone : {area}",
+      "notBooked": "Le client ne vous a pas encore réservé pour cette mission. Vous pouvez envoyer ou modifier votre prix sur la page Missions.",
+      "loadFailed": "Impossible de charger vos missions réservées. Actualisez la page pour réessayer.",
+      "stage": {
+        "unpaid": "En attente de paiement",
+        "to_do": "Payée, prête à commencer",
+        "to_confirm": "En attente du client",
+        "completed": "Terminée"
+      },
+      "next": {
+        "unpaid": "Le client vous a réservé mais n'a pas encore payé. Attendez le paiement avant de commencer.",
+        "to_do": "Le client a payé et Convergeo conserve l'argent. Faites le travail, puis marquez la mission comme terminée.",
+        "to_confirm": "Vous avez marqué cette mission comme terminée. Nous avons demandé au client de vérifier le travail et de confirmer.",
+        "completed": "Le client a confirmé que cette mission est terminée."
+      },
+      "closed": "Ce travail est fermé. Vous n'avez rien à faire.",
+      "decline": {
+        "open": "Je ne peux pas faire ce travail",
+        "promptPaid": "Cela annule le travail et le client récupère tout son paiement. Vous ne pourrez pas revenir en arrière.",
+        "promptUnpaid": "Cela annule le travail. Vous ne pourrez pas revenir en arrière.",
+        "reason": "Pourquoi ne pouvez-vous pas le faire ?",
+        "needReason": "Écrivez d'abord une courte raison.",
+        "confirm": "Oui, annuler le travail",
+        "sending": "Annulation…",
+        "keep": "Garder le travail",
+        "failed": "Nous n'avons pas pu annuler le travail. Vérifiez votre connexion et réessayez."
+      }
     }
   },
   "productQuestions": {

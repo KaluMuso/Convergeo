@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 from app.errors import AppError
 from app.services.commissions.engine import compute_order_commission
 from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.orders.service_orders import SERVICE_COMMISSION_BASIS
 from app.services.payments.gate import payments_enabled
 from app.services.rfq.notices import close_other_prices_sql
 from app.services.stock.claim import sql_uuid
@@ -146,7 +147,7 @@ def build_service_commission_snapshot(
             }
         ],
         "rate_bps": rate_bps,
-        "basis": "total_job_value",
+        "basis": SERVICE_COMMISSION_BASIS,
         "job_id": job_id,
         "quote_id": quote_id,
     }

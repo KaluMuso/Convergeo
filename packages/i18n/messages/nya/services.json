@@ -357,8 +357,8 @@
   },
   "completion": {
     "provider": {
-      "title": "Markani ntchito yatha",
-      "intro": "Marking work complete does not collect an outstanding balance. Release requires verified funding and cleared holds.",
+      "title": "⚠ Job details",
+      "intro": "⚠ See what the customer asked for and what to do next.",
       "markCta": "Markani ntchito yatha",
       "marking": "Ikumarka complete…",
       "marked": "Yamarkidwa complete. Tikudikira customer atsimikize.",
@@ -370,7 +370,8 @@
         "generic": "Situnathe kumarka ntchito yatha. Yesaninso.",
         "rateLimited": "Ma request ambiri. Dikirani pang'ono.",
         "notPaid": "⚠ The customer has not paid for this job yet. You can mark it done after the payment arrives."
-      }
+      },
+      "markHint": "⚠ Only do this when all the work is finished. The customer is told straight away."
     },
     "customer": {
       "title": "Tsimikizani kuti ntchito yatha",

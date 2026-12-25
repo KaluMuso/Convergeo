@@ -14,7 +14,7 @@ from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.events import emit_order_lifecycle
-from app.services.orders.service_orders import is_service_order
+from app.services.orders.service_orders import is_service_order, service_job_id
 from app.services.orders.state import (
     PREPAID_PAYMENT_REQUIRED_EVENTS,
     ActorRole,
@@ -106,6 +106,8 @@ class OrderDetailResponse(StrictModel):
     customer_phone: str | None = None
     #: Cash order whose phone confirmation is not recorded yet: it cannot be marked sent.
     cash_phone_confirm_pending: bool = False
+    #: A booked service: the shop works on it from this job, not from the order.
+    service_job_id: str | None = None
     items: list[OrderItemSummary]
     timeline: list[OrderEventSummary]
     available_actions: list[VendorActionName]
@@ -573,6 +575,7 @@ def _build_order_detail(
         customer_id=str(order_row["customer_id"]),
         customer_phone=_load_cod_customer_phone(service_client, order_row),
         cash_phone_confirm_pending=cod and not order_row.get("cod_phone_confirmed_at"),
+        service_job_id=service_job_id(service_client.client, order_id),
         items=_load_order_items(service_client, order_id),
         timeline=_load_order_timeline(service_client, order_id),
         available_actions=_available_vendor_actions(

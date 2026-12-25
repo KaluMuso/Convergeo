@@ -42,6 +42,7 @@ def _parse(raw: str) -> BookedJob:
 def list_booked_jobs(
     *,
     vendor_id: str | None = None,
+    job_id: str | None = None,
     include_completed: bool = False,
     limit: int = MAX_BOOKED_JOBS,
 ) -> list[BookedJob]:
@@ -50,6 +51,7 @@ def list_booked_jobs(
     vendor_sql = (
         f"AND o.vendor_id = {sql_uuid(vendor_id, 'vendor_id')}" if vendor_id is not None else ""
     )
+    job_sql = f"AND j.id = {sql_uuid(job_id, 'job_id')}" if job_id is not None else ""
     result = run_sql_script(
         f"""
 WITH booked AS (
@@ -72,7 +74,7 @@ WITH booked AS (
   JOIN public.job_quotes q ON q.id = ois.quote_id
   JOIN public.vendors v ON v.id = o.vendor_id
   WHERE j.status IN ({", ".join(sql_literal(status) for status in statuses)})
-    {vendor_sql}
+    {vendor_sql} {job_sql}
   ORDER BY j.id, o.created_at DESC
 ), staged AS (
   SELECT *,

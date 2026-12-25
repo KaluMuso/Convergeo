@@ -25,15 +25,19 @@ afterEach(() => {
   mockSession = { access_token: "token" };
 });
 
+function byPath(items: Record<string, unknown[]>) {
+  request.mockImplementation((path: string) => Promise.resolve({ items: items[path] ?? [] }));
+}
+
 describe("VendorJobsPage", () => {
   it("shows an error state with retry when loading fails", async () => {
     const user = userEvent.setup();
     request.mockRejectedValueOnce(new Error("network"));
-    request.mockResolvedValueOnce({ items: [] });
+    request.mockResolvedValue({ items: [] });
     render(<VendorJobsPage params={Promise.resolve({ locale: "en" })} />);
     expect(await screen.findByTestId("jobs-error-state")).toBeTruthy();
     await user.click(screen.getByTestId("jobs-error-state-retry"));
-    await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
     expect(await screen.findByTestId("jobs-empty-state")).toBeTruthy();
   });
 
@@ -52,8 +56,8 @@ describe("VendorJobsPage", () => {
   });
 
   it("links each matched job card to its detail page", async () => {
-    request.mockResolvedValue({
-      items: [
+    byPath({
+      "/provider/jobs": [
         {
           id: "job-7",
           category: "plumbing",
@@ -69,5 +73,40 @@ describe("VendorJobsPage", () => {
     render(<VendorJobsPage params={Promise.resolve({ locale: "fr" })} />);
     const link = await screen.findByText("vendor.jobs.viewJob");
     await vi.waitFor(() => expect(link.closest("a")?.getAttribute("href")).toBe("/fr/jobs/job-7"));
+  });
+
+  it("shows a won job once, in the booked section, with its stage", async () => {
+    const job = { id: "job-9", category: "plumbing", category_label: "Plumbing" };
+    const shared = { ...job, description: "Fit a sink", preferred_date: null };
+    byPath({
+      "/provider/jobs": [{ ...shared, created_at: "2026-01-01T00:00:00Z", own_quote: null }],
+      "/provider/booked-jobs": [{ ...shared, total_ngwee: 40000, stage: "to_do", since: "" }],
+    });
+    render(<VendorJobsPage params={Promise.resolve({ locale: "en" })} />);
+    expect(await screen.findByText("vendor.jobs.booked.stage.to_do")).toBeTruthy();
+    expect(screen.getAllByText("Fit a sink")).toHaveLength(1);
+    expect(screen.queryByTestId("jobs-empty-state")).toBeNull();
+  });
+
+  it("still shows jobs to price when the booked list fails", async () => {
+    const job = { id: "job-9", category: "plumbing", category_label: "Plumbing" };
+    request.mockImplementation((path: string) =>
+      path === "/provider/jobs"
+        ? Promise.resolve({
+            items: [
+              {
+                ...job,
+                description: "Fit a sink",
+                preferred_date: null,
+                created_at: "2026-01-01T00:00:00Z",
+                own_quote: null,
+              },
+            ],
+          })
+        : Promise.reject(new Error("network")),
+    );
+    render(<VendorJobsPage params={Promise.resolve({ locale: "en" })} />);
+    expect(await screen.findByText("Fit a sink")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("vendor.jobs.booked.loadFailed");
   });
 });

@@ -18,7 +18,7 @@ from app.routers.vendor_orders import (
 )
 from app.schemas.base import StrictModel
 from app.services.order_item_titles import display_title, resolve_missing_titles
-from app.services.orders.service_orders import has_service_item
+from app.services.orders.service_orders import COMMISSION_BASIS_SELECT, without_service_orders
 from fastapi import APIRouter, Depends, Query
 
 router = APIRouter(prefix="/vendor/orders", tags=["vendor-orders"])
@@ -204,12 +204,16 @@ def _event_counts_as_takings(
 def _load_vendor_orders(service_client: _ServiceRoleClient, vendor_id: str) -> list[dict[str, Any]]:
     response = (
         service_client.client.table("orders")
-        .select("id, status, fulfilment, delivery_fee_ngwee, created_at, cod, checkout_group_id")
+        .select(
+            "id, status, fulfilment, delivery_fee_ngwee, created_at, cod, checkout_group_id, "
+            + COMMISSION_BASIS_SELECT
+        )
         .eq("vendor_id", vendor_id)
         .order("created_at", desc=True)
         .execute()
     )
-    return _rows(response)
+    # Booked services are worked from the Jobs page and have no parcel steps.
+    return without_service_orders(_rows(response))
 
 
 # PostgREST carries `in.(...)` lists in the URL; a vendor with hundreds of orders produced
@@ -344,7 +348,6 @@ def _build_queue_item(
             paid=paid,
             cod=cod,
             courier_dispatch=courier_dispatch and fulfilment == "delivery",
-            service=has_service_item(items),
         ),
         urgency=compute_urgency(
             status=status,

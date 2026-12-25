@@ -19,6 +19,10 @@ IS_SERVICE_ORDER_SQL = (
     "AND svc_item.item_kind IN ('service_deposit', 'service_balance'))"
 )
 
+#: PostgREST select for ``orders``: how the commission was worked out, which only services set.
+COMMISSION_BASIS_SELECT = "commission_basis:commission_snapshot->>basis"
+SERVICE_COMMISSION_BASIS = "total_job_value"
+
 
 def _rows(response: Any) -> list[dict[str, Any]]:
     data = getattr(response, "data", None)
@@ -27,6 +31,28 @@ def _rows(response: Any) -> list[dict[str, Any]]:
 
 def has_service_item(items: list[dict[str, Any]]) -> bool:
     return any(str(item.get("item_kind")) in SERVICE_ITEM_KINDS for item in items)
+
+
+def without_service_orders(orders: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Orders read with ``COMMISSION_BASIS_SELECT``, minus booked services (see Jobs)."""
+    return [row for row in orders if row.get("commission_basis") != SERVICE_COMMISSION_BASIS]
+
+
+def service_job_id(client: Any, order_id: str) -> str | None:
+    """The job behind a booked service's order, or None for goods."""
+    items = _rows(
+        client.table("order_items").select("id, item_kind").eq("order_id", order_id).execute()
+    )
+    deposit = next((row for row in items if row.get("item_kind") == "service_deposit"), None)
+    if deposit is None:
+        return None
+    links = _rows(
+        client.table("order_item_services")
+        .select("job_id")
+        .eq("order_item_id", str(deposit["id"]))
+        .execute()
+    )
+    return str(links[0]["job_id"]) if links and links[0].get("job_id") else None
 
 
 def is_service_order(client: Any, order_id: str) -> bool:

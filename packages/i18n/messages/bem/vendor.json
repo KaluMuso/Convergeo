@@ -1458,6 +1458,10 @@
           "body": "It is packed and waiting. When the rider collects it, tap Mark as sent (shipped) and add the rider's name or phone."
         }
       }
+    },
+    "service": {
+      "note": "⚠ This is a booked service. You do the work from the job page, so there is nothing to pack or send.",
+      "open": "⚠ Open job"
     }
   },
   "home": {
@@ -2808,6 +2812,41 @@
       "withdrawFailed": "⚠ Could not withdraw quote. Try again.",
       "notMatched": "You were not matched to this job.",
       "alreadyQuoted": "You already have an active quote on this job."
+    },
+    "booked": {
+      "title": "⚠ Your booked jobs",
+      "openTitle": "⚠ Jobs you can price",
+      "finished": "⚠ Finished jobs ({count})",
+      "open": "⚠ Open job",
+      "price": "⚠ Your price: {amount}",
+      "when": "⚠ Preferred date: {date}",
+      "where": "⚠ Area: {area}",
+      "notBooked": "⚠ The customer has not booked you for this job yet. You can send or change your price on the Jobs page.",
+      "loadFailed": "⚠ We could not load your booked jobs. Refresh the page to try again.",
+      "stage": {
+        "unpaid": "⚠ Waiting for payment",
+        "to_do": "⚠ Paid, ready to start",
+        "to_confirm": "⚠ Waiting for the customer",
+        "completed": "⚠ Finished"
+      },
+      "next": {
+        "unpaid": "⚠ The customer has booked you but has not paid yet. Please wait for the payment before you start.",
+        "to_do": "⚠ The customer has paid and Convergeo is holding the money. Do the work, then mark the job done.",
+        "to_confirm": "⚠ You marked this job done. We asked the customer to check the work and confirm.",
+        "completed": "⚠ The customer confirmed this job is done."
+      },
+      "closed": "⚠ This job is closed. You don't need to do anything.",
+      "decline": {
+        "open": "⚠ I can't do this job",
+        "promptPaid": "⚠ This cancels the job, and the customer gets the full payment back. You cannot undo this.",
+        "promptUnpaid": "⚠ This cancels the job. You cannot undo this.",
+        "reason": "⚠ Why can't you do it?",
+        "needReason": "⚠ Write a short reason first.",
+        "confirm": "⚠ Yes, cancel the job",
+        "sending": "⚠ Cancelling…",
+        "keep": "⚠ Keep the job",
+        "failed": "⚠ We could not cancel the job. Check your internet and try again."
+      }
     }
   },
   "productQuestions": {
