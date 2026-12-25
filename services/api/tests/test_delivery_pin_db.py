@@ -5,10 +5,13 @@ from __future__ import annotations
 
 import concurrent.futures
 import uuid
+from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from app.errors import AppError
 from app.services.orders import delivery_pin
+from app.services.orders.audit import run_sql_script
 from app.services.orders.state import (
     SYSTEM_ACTOR_ID,
     ActorRole,
@@ -29,7 +32,21 @@ from tests.test_order_state import (  # noqa: F401  (fixtures)
     db_url_env,
 )
 
-pytestmark = pytest.mark.usefixtures("db", "db_url_env")
+pytestmark = pytest.mark.usefixtures("db", "db_url_env", "_pin_flag_on")
+
+
+def _set_pin_flag(db: PgConn, on: bool) -> None:
+    result = db.run(
+        f"UPDATE public.feature_flags SET enabled = {str(on).lower()} WHERE flag = 'delivery_pin';"
+    )
+    assert result.ok, result.error
+
+
+@pytest.fixture
+def _pin_flag_on(db: PgConn) -> Iterator[None]:
+    _set_pin_flag(db, True)
+    yield
+    _set_pin_flag(db, False)
 
 
 def _shipped_order(db: PgConn, *, fulfilment: str = "delivery", legacy: bool = False) -> str:
@@ -223,6 +240,86 @@ def test_legacy_order_without_a_pin_is_not_gated_and_still_auto_confirms(db: PgC
         note="auto",
     )
     assert out.to_status.value == "completed"
+
+
+def test_the_switch_ships_off_and_decides_for_new_orders_only(db: PgConn) -> None:
+    migration = Path(__file__).parents[3] / (
+        "supabase/migrations/20261224120100_order_delivery_pin.sql"
+    )
+    assert "('delivery_pin', false," in migration.read_text()
+
+    with_pin = _shipped_order(db)
+    _set_pin_flag(db, False)
+    without_pin = _shipped_order(db)
+    pins = "SELECT count(*) FROM public.order_delivery_pins WHERE order_id = "
+    assert db.run(f"{pins}'{without_pin}';").rows == ["0"]
+    _mark(without_pin, ActorRole.ADMIN, ADMIN_ID)
+    assert _order_status(db, without_pin) == "delivered"
+    with pytest.raises(DeliveryPinRequiredError):  # placed while it was on: still gated
+        _mark(with_pin, ActorRole.ADMIN, ADMIN_ID)
+
+
+def test_the_pin_route_cannot_deliver_an_order_that_has_no_pin(db: PgConn) -> None:
+    order_id = _shipped_order(db, legacy=True)
+    with pytest.raises(AppError) as excinfo:
+        delivery_pin.deliver_with_pin(
+            order_id=order_id,
+            pin="1234",
+            actor_role=ActorRole.VENDOR,
+            actor_id=VENDOR_ID,
+            note="typed anything",
+        )
+    assert excinfo.value.code == "delivery_pin_not_set"
+    assert _order_status(db, order_id) == "shipped"
+
+
+def test_automatic_release_cannot_skip_an_unverified_pin(db: PgConn) -> None:
+    order_id = _shipped_order(db)
+    with pytest.raises(DeliveryPinRequiredError):
+        transition_order(
+            order_id=order_id,
+            event=OrderEvent.AUTO_RELEASE,
+            actor_role=ActorRole.SYSTEM,
+            actor_id=SYSTEM_ACTOR_ID,
+            note="auto",
+        )
+    assert _order_status(db, order_id) == "shipped"
+
+
+def test_a_waiting_order_does_not_block_the_next_cash_order_in_the_transaction(
+    db: PgConn,
+) -> None:
+    from app.services.pilot_limits import COD_OPEN_ORDER_MARKER, cod_open_order_guard_sql
+
+    db.run("UPDATE public.orders SET cod = false WHERE cod;")
+    order_id = _shipped_order(db)
+    db.run(f"UPDATE public.orders SET cod = true WHERE id = '{order_id}';")
+    guard = (
+        "BEGIN;\n" + cod_open_order_guard_sql(f"'{CUSTOMER_ID}'", "gen_random_uuid()") + "ROLLBACK;"
+    )
+    assert COD_OPEN_ORDER_MARKER in str(db.run(guard).error)
+    db.run(
+        "UPDATE public.order_delivery_pins SET admin_review_at = now() "
+        f"WHERE order_id = '{order_id}';"
+    )
+    result = db.run(guard)
+    assert result.ok, result.error
+
+
+@pytest.mark.parametrize("roles", [{"rbac_logistics"}, {"moderator"}, {"vendor"}])
+def test_only_a_full_admin_may_deliver_without_the_pin(roles: set[str]) -> None:
+    from app.core.auth import CurrentUser, require_full_admin_for_pin_override
+
+    reason = "Buyer confirmed by phone the parcel arrived"
+    limited = CurrentUser(id=ADMIN_ID, roles=frozenset(roles), token="t")
+    require_full_admin_for_pin_override(limited, None)  # nothing to refuse
+    with pytest.raises(AppError) as excinfo:
+        require_full_admin_for_pin_override(limited, reason)
+    assert excinfo.value.http_status == 403
+    for role in ("admin", "superadmin"):
+        require_full_admin_for_pin_override(
+            CurrentUser(id=ADMIN_ID, roles=frozenset({role}), token="t"), reason
+        )
 
 
 def test_only_the_buyer_can_read_the_pin(db: PgConn) -> None:
@@ -501,7 +598,7 @@ def test_typed_pin_is_a_bound_parameter_never_sql_text(
 ) -> None:
     """A failed or timed-out statement is logged by Postgres with its text, so no PIN in it."""
     order_id = _shipped_order(db)
-    real = delivery_pin.run_sql_script
+    real = run_sql_script
     seen: list[tuple[str, object]] = []
 
     def spy(script: str, params: object = None) -> object:

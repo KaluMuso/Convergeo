@@ -1,8 +1,12 @@
 -- #1811 part 1: buyer delivery PIN. Every NEW delivery order gets a 4-digit PIN that only the
 -- buyer can read. A delivery order can only reach `delivered` (which starts the 48h
 -- auto-confirm clock) once the PIN is verified, or an admin overrides it with a written reason
--- (audited as order.delivered_without_pin). Orders created before this migration have no PIN
--- row and are NOT gated, so their auto-confirm is unchanged. Additive only.
+-- (audited as order.delivered_without_pin). Orders with no PIN row are NOT gated, so their
+-- auto-confirm is unchanged. Additive only.
+--
+-- Switched OFF: the feature flag 'delivery_pin' is created disabled. While it is off no order
+-- gets a PIN, so nothing changes. It decides for NEW orders only: an order that already has a
+-- PIN keeps the rule until it is delivered, also when the flag is switched off again.
 --
 -- Rollback (documented, not run automatically):
 --   drop view if exists public.delivery_pin_admin_queue;
@@ -11,6 +15,12 @@
 --   drop function if exists public.create_order_delivery_pin(), public.drop_order_delivery_pin(),
 --     public.verify_order_delivery_pin(uuid, text, text);
 --   drop table if exists public.order_delivery_pins;
+--   delete from public.feature_flags where flag = 'delivery_pin';
+
+insert into public.feature_flags (flag, enabled, description) values
+  ('delivery_pin', false,
+   'Buyer delivery PIN: a new delivery order can be marked delivered only with the buyer PIN, the courier handover code, or a full admin''s written reason. Applies to orders placed while it is on. Default OFF.')
+on conflict (flag) do nothing;
 
 create table if not exists public.order_delivery_pins (
   order_id uuid primary key references public.orders (id) on delete cascade,
@@ -41,7 +51,9 @@ security definer
 set search_path = public, extensions
 as $$
 begin
-  if new.fulfilment = 'delivery' then
+  if new.fulfilment = 'delivery' and exists (
+    select 1 from public.feature_flags where flag = 'delivery_pin' and enabled
+  ) then
     insert into public.order_delivery_pins (order_id, pin)
     select new.id,
            lpad((((get_byte(b, 0)::bigint << 24) + (get_byte(b, 1)::bigint << 16)

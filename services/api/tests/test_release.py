@@ -369,7 +369,9 @@ class TestReleaseRuleMatrix:
         now = datetime(2026, 7, 20, 0, 0, tzinfo=UTC)
         shipped_at = now - timedelta(days=DEFAULT_RELEASE_AFTER_SHIPPED_DAYS + 1)
 
+        db.run("UPDATE public.feature_flags SET enabled = true WHERE flag = 'delivery_pin';")
         _insert_order(db, order_id=order_id, group_id=group_id, status="shipped")
+        db.run("UPDATE public.feature_flags SET enabled = false WHERE flag = 'delivery_pin';")
         _insert_order_event(
             db,
             order_id=order_id,

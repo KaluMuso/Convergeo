@@ -21,7 +21,7 @@ from app.core.admin_audit import (
     AdminAuditRecorder,
     get_admin_audit_recorder,
 )
-from app.core.auth import CurrentUser, require_role
+from app.core.auth import CurrentUser, require_full_admin_for_pin_override, require_role
 from app.core.ratelimit import bump_rate_counter, raise_rate_limited
 from app.core.ratelimit_policies import SENSITIVE_WRITE
 from app.deps import get_supabase_client
@@ -662,6 +662,7 @@ def transition_dispatch(
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> TransitionOut:
     dispatch_service.require_courier_dispatch_enabled()
+    require_full_admin_for_pin_override(admin, body.pin_override_reason)
     result = dispatch_service.transition_dispatch_admin(
         dispatch_id=str(dispatch_id),
         to_status=DispatchStatus(body.to_status),
@@ -725,6 +726,38 @@ def verify_handover(
     )
 
 
+class PinQueueRow(StrictModel):
+    order_id: str
+    vendor_id: str
+    reason: Literal["wrong_tries_limit", "shipped_7_days"]
+    admin_review_at: str | None
+    total_failed_attempts: int
+
+
+class PinQueueOut(StrictModel):
+    orders: list[PinQueueRow]
+
+
+@dispatch_router.get("/pin-queue", response_model=PinQueueOut)
+def list_pin_queue(
+    _admin: Annotated[CurrentUser, Depends(require_role("admin"))],
+    service_client: Annotated[Any, Depends(get_supabase_client)],
+) -> PinQueueOut:
+    """Delivery orders a full admin must settle because the buyer PIN was never entered.
+
+    Not in the permission inventory on purpose, so limited logins are refused. No PIN is
+    ever part of the answer.
+    """
+    response = (
+        service_client.client.table("delivery_pin_admin_queue")
+        .select("order_id, vendor_id, reason, admin_review_at, total_failed_attempts")
+        .order("order_id")
+        .limit(200)
+        .execute()
+    )
+    return PinQueueOut(orders=[PinQueueRow(**row) for row in response.data or []])
+
+
 @dispatch_router.post("/requests/{dispatch_id}/complete", response_model=TransitionOut)
 def complete_dispatch(
     dispatch_id: UUID,
@@ -734,6 +767,7 @@ def complete_dispatch(
 ) -> TransitionOut:
     """One action: confirm the handover code (or photo) AND record the rider's cash."""
     dispatch_service.require_courier_dispatch_enabled()
+    require_full_admin_for_pin_override(admin, body.pin_override_reason)
     result = dispatch_service.complete_delivery(
         dispatch_id=str(dispatch_id),
         actor_id=admin.id,

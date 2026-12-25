@@ -8,7 +8,13 @@ from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.core.admin_pii import can_view_full_phone, mask_phone_last4, phone_ilike_pattern
-from app.core.auth import CurrentUser, get_current_user, require_role
+from app.core.auth import (
+    CurrentUser,
+    get_current_user,
+    is_full_admin,
+    require_full_admin_for_pin_override,
+    require_role,
+)
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
@@ -883,6 +889,7 @@ async def manual_dispatch(
     require_cod_phone_confirmed_for_dispatch(before_row)
     before = {"status": before_row["status"]}
     note = _build_dispatch_note(body)
+    require_full_admin_for_pin_override(current_user, body.pin_override_reason)
 
     outcome = transition_order(
         order_id=order_key,
@@ -942,7 +949,9 @@ async def intervene_order(
             # The mandatory written reason doubles as the audited PIN override (#1811).
             delivery_pin_override_reason=(
                 body.reason.strip()
-                if body.event == OrderEvent.MARK_DELIVERED and len(body.reason.strip()) >= 10
+                if body.event == OrderEvent.MARK_DELIVERED
+                and len(body.reason.strip()) >= 10
+                and is_full_admin(current_user)
                 else None
             ),
         )

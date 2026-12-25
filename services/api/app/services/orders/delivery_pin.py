@@ -5,7 +5,7 @@ A new delivery order carries a 4-digit PIN that only the buyer can read. The ord
 admin overrides it with a written reason. The gate itself lives in ``transition_order`` so no
 caller can bypass it; this module reads the PIN for the buyer and verifies a typed PIN.
 
-Orders created before the PIN existed have no row and are not gated.
+Orders placed while the ``delivery_pin`` flag was off have no row and are not gated.
 """
 
 from __future__ import annotations
@@ -40,6 +40,17 @@ class DeliveryPinInvalidError(AppError):
             message="That PIN does not match",
             http_status=422,
             details={"attempts_remaining": attempts_remaining},
+        )
+
+
+class DeliveryPinMissingError(AppError):
+    """The PIN route proves the handover, so it cannot serve an order that has no PIN."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="delivery_pin_not_set",
+            message="This order has no delivery PIN",
+            http_status=409,
         )
 
 
@@ -102,7 +113,8 @@ def deliver_with_pin(
         actor_role=actor_role,
         check_delivery_pin=False,
     )
-    verify_delivery_pin(order_id, pin)
+    if verify_delivery_pin(order_id, pin) == "none":
+        raise DeliveryPinMissingError()
     return transition_order(
         order_id=order_id,
         event=OrderEvent.MARK_DELIVERED,

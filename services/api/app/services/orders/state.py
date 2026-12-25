@@ -88,6 +88,10 @@ PREPAID_PAYMENT_REQUIRED_EVENTS = frozenset(
 )
 
 
+# Events that end a delivery: neither may pass an unverified buyer PIN (#1811).
+_DELIVERY_PIN_EVENTS = frozenset({OrderEvent.MARK_DELIVERED, OrderEvent.AUTO_RELEASE})
+
+
 # SQL-side prepaid-payment guard, derived from the same set the Python checks use so
 # the two cannot drift (a stale hand-written list used to leave ready_for_pickup,
 # verify_pickup, mark_delivered, confirm_received and auto_confirm unguarded).
@@ -554,7 +558,7 @@ def check_order_transition(
             http_status=422,
         )
     if (
-        event == OrderEvent.MARK_DELIVERED
+        event in _DELIVERY_PIN_EVENTS
         and check_delivery_pin
         and not (delivery_pin_override_reason or "").strip()
         and _delivery_pin_unverified(order_id)
@@ -736,7 +740,8 @@ def transition_order(
     # starts the 48h auto-confirm clock) unless an admin gives a written reason. Orders with
     # no PIN row (created before the PIN existed) are not gated. Decided on the locked row,
     # in the same transaction as the status change, for every caller of this function.
-    if event == OrderEvent.MARK_DELIVERED:
+    # The same rule stops an automatic release that skips the delivered step.
+    if event in _DELIVERY_PIN_EVENTS:
         override_sql = (
             f"""    INSERT INTO public.audit_log(actor,action,entity_type,entity_id,after)
     VALUES ({actor_sql},'order.delivered_without_pin','order',o.id,

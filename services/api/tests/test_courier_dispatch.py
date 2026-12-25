@@ -517,7 +517,9 @@ FROM public.orders WHERE id = '{order_id}';
         assert again.dispatch.id != dispatch_id
 
     def test_pod_photo_delivery_requires_public_id(self, db: PgConn) -> None:
+        db.run("UPDATE public.feature_flags SET enabled = true WHERE flag = 'delivery_pin';")
         order_id, _courier, dispatch_id = _create(db)
+        db.run("UPDATE public.feature_flags SET enabled = false WHERE flag = 'delivery_pin';")
         _advance_to_picked_up(dispatch_id)
         with pytest.raises(AppError) as exc:
             dispatch_service.transition_dispatch_admin(
