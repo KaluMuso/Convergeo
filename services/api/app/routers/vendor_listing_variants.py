@@ -182,12 +182,34 @@ async def get_listing_variants(
     return _to_response(listing, _variant_set(service_client, listing_id))
 
 
+def _live_stock_by_options(
+    variant_set: ListingVariantSet, listing: dict[str, Any]
+) -> dict[tuple[str, ...], int | None]:
+    """Live stock per option combination; an active row wins over an archived one.
+
+    Read just before the write, so only sales in the last few milliseconds can still be
+    overwritten (closing that fully needs the comparison inside the database function).
+    """
+    stock: dict[tuple[str, ...], int | None] = {}
+    rows = _to_response(listing, variant_set).variants
+    for status in ("archived", "active"):
+        for row in rows:
+            if row.status == status:
+                stock[_stock_key(row.options)] = row.stock_qty
+    return stock
+
+
+def _stock_key(options: Any) -> tuple[str, ...]:
+    # Case-insensitive, like the database and the editor: "Red" and "RED" are the same row.
+    return tuple(str(option).strip().casefold() for option in options)
+
+
 def _stock_to_save(variant: VariantIn, live_stock: dict[tuple[str, ...], int | None]) -> int | None:
     """Keep the live stock for a row whose stock the shop left alone.
 
     The editor sends the stock it loaded. Saving that back would undo any sale made since.
     """
-    key = tuple(option.strip() for option in variant.options)
+    key = _stock_key(variant.options)
     if (
         variant.stock_qty_seen is not None
         and variant.stock_qty == variant.stock_qty_seen
@@ -220,11 +242,7 @@ def replace_listing_variants(
         )
         for group in body.groups
     ]
-    live_stock = {
-        tuple(variant_out.options): variant_out.stock_qty
-        for variant_out in _to_response(listing, _variant_set(service_client, listing_id)).variants
-        if variant_out.status == "active"
-    }
+    live_stock = _live_stock_by_options(_variant_set(service_client, listing_id), listing)
     variants = [
         VariantSpec(
             options=tuple(option.strip() for option in variant.options),
