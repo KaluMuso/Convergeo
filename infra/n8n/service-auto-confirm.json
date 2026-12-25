@@ -29,7 +29,7 @@
           "conditions": [
             {
               "id": "dry-run-on",
-              "leftValue": "={{ $env.N8N_PILOT_TICKS_DRY_RUN === 'false' ? 'false' : 'true' }}",
+              "leftValue": "={{ $env.N8N_SERVICE_AUTO_CONFIRM_DRY_RUN === 'false' ? 'false' : 'true' }}",
               "rightValue": "true",
               "operator": {
                 "type": "string",
@@ -163,7 +163,7 @@
   "versionId": "batch-q8-service-auto-confirm",
   "meta": {
     "templateCredsSetupCompleted": false,
-    "description": "Pilot services auto-confirm after provider-complete window (inactive). May trigger escrow release — bind settings.errorWorkflow to money-workflow-error-alert before activation. N8N_PILOT_TICKS_DRY_RUN=true skips the POST for schedule wiring checks."
+    "description": "KEEP INACTIVE in the pilot (founder decision, 25 Dec 2026: nothing is released automatically when the customer stays quiet). Services auto-confirm after provider-complete window. May trigger escrow release — bind settings.errorWorkflow to money-workflow-error-alert before activation. Unless N8N_SERVICE_AUTO_CONFIRM_DRY_RUN=false it skips the POST for schedule wiring checks."
   },
   "tags": [
     {

@@ -74,7 +74,9 @@ def test_batch_q8_workflow_ships_inactive_with_money_alert_binding(
     response_opts = params["options"]["response"]["response"]
     assert response_opts["fullResponse"] is True
     assert "Dry Run Enabled?" in {n["name"] for n in workflow["nodes"]}
-    assert "N8N_PILOT_TICKS_DRY_RUN" in raw
+    own_switch = filename == "service-auto-confirm.json"
+    assert ("N8N_SERVICE_AUTO_CONFIRM_DRY_RUN" in raw) is own_switch
+    assert ("N8N_PILOT_TICKS_DRY_RUN" in raw) is not own_switch
     assert "money-workflow-error-alert" in workflow["meta"]["description"]
     for pattern in _SECRET_PATTERNS:
         assert not pattern.search(raw)
@@ -87,5 +89,7 @@ def test_activation_checklist_exists_and_stays_unchecked() -> None:
         assert filename in text
     assert "money-workflow-error-alert.json" in text
     assert "N8N_PILOT_TICKS_DRY_RUN" in text
+    assert "N8N_SERVICE_AUTO_CONFIRM_DRY_RUN" in text
+    assert "Keep `service-auto-confirm.json` off in the pilot" in text
     assert "- [ ]" in text
     assert "Do not import" in text or "do not import" in text

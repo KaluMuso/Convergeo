@@ -117,12 +117,26 @@ test("only an exact 'false' leaves dry-run", () => {
     const expression = nodeByName(load(file), "Dry Run Enabled?").parameters.conditions
       .conditions[0].leftValue;
     const code = expression.replace(/^=\{\{|\}\}$/g, "");
-    const run = (value) => vm.runInNewContext(code, { $env: { N8N_PILOT_TICKS_DRY_RUN: value } });
+    const own = file === "service-auto-confirm.json";
+    const name = own ? "N8N_SERVICE_AUTO_CONFIRM_DRY_RUN" : "N8N_PILOT_TICKS_DRY_RUN";
+    const run = (value) => vm.runInNewContext(code, { $env: { [name]: value } });
     assert.equal(run("false"), "false");
     for (const value of [undefined, "", "TRUE", "true", "1", "False"]) {
       assert.equal(run(value), "true");
     }
   }
+});
+
+test("service-auto-confirm: the other ticks' switch never arms it", () => {
+  const workflow = load("service-auto-confirm.json");
+  const code = nodeByName(
+    workflow,
+    "Dry Run Enabled?",
+  ).parameters.conditions.conditions[0].leftValue.replace(/^=\{\{|\}\}$/g, "");
+  const $env = { N8N_PILOT_TICKS_DRY_RUN: "false" };
+  assert.equal(vm.runInNewContext(code, { $env }), "true");
+  assert.equal(workflow.active, false);
+  assert.match(workflow.meta.description, /^KEEP INACTIVE in the pilot/);
 });
 
 test("event-refund-jobs: a parked refund fails the run", () => {

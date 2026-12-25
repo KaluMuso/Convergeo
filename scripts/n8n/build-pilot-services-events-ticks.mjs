@@ -10,6 +10,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const outDir = join(__dirname, "../../infra/n8n");
 
 const DRY_RUN_ENV = "N8N_PILOT_TICKS_DRY_RUN";
+// Its own switch, so turning on the other ticks never arms the one that can release money.
+const AUTO_CONFIRM_DRY_RUN_ENV = "N8N_SERVICE_AUTO_CONFIRM_DRY_RUN";
 const ERROR_WORKFLOW = "REPLACE_WITH_MONEY_ERROR_WORKFLOW_ID";
 
 const INTEGER_GUARD = `function validInt(v, key) {
@@ -82,7 +84,7 @@ function buildWorkflow(spec) {
           conditions: [
             {
               id: "dry-run-on",
-              leftValue: `={{ $env.${DRY_RUN_ENV} === 'false' ? 'false' : 'true' }}`,
+              leftValue: `={{ $env.${spec.dryRunEnv ?? DRY_RUN_ENV} === 'false' ? 'false' : 'true' }}`,
               rightValue: "true",
               operator: {
                 type: "string",
@@ -321,8 +323,9 @@ if (body.needs_destination > 0) throw new Error('Event refund jobs need a payout
     executionTimeoutSec: 420,
     dryRunJs: dryRunCode(SERVICE_COUNTERS),
     assertJs: assertCode(SERVICE_COUNTERS),
+    dryRunEnv: AUTO_CONFIRM_DRY_RUN_ENV,
     metaDescription:
-      "Pilot services auto-confirm after provider-complete window (inactive). May trigger escrow release — bind settings.errorWorkflow to money-workflow-error-alert before activation. N8N_PILOT_TICKS_DRY_RUN=true skips the POST for schedule wiring checks.",
+      "KEEP INACTIVE in the pilot (founder decision, 25 Dec 2026: nothing is released automatically when the customer stays quiet). Services auto-confirm after provider-complete window. May trigger escrow release — bind settings.errorWorkflow to money-workflow-error-alert before activation. Unless N8N_SERVICE_AUTO_CONFIRM_DRY_RUN=false it skips the POST for schedule wiring checks.",
     tags: [
       { name: "M11", createdAt: "2026-12-19T00:00:00.000Z", updatedAt: "2026-12-19T00:00:00.000Z" },
       {
