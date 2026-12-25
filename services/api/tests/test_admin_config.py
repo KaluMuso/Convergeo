@@ -448,7 +448,7 @@ def test_the_guide_shows_the_same_whatsapp_prices_as_the_seeds() -> None:
 @pytest.mark.parametrize(
     ("key", "value"),
     [
-        ("wa_rate_utility_usd_micro", -1),
+        ("wa_rate_utility_usd_micro", 0),
         ("wa_rate_marketing_usd_micro", 1_000_001),
         ("wa_cap_total_usd_micro", 500_000_001),
         ("wa_budget_alert_pct", 0),

@@ -15,7 +15,7 @@
 -- Every table is service-role only: row level security on and forced, no client grants, no
 -- client policies.
 --
--- Rollback (nothing else depends on these objects):
+-- Rollback, in this order:
 --   drop trigger wa_engine_phone_change on public.profiles;
 --   drop trigger wa_engine_vendor_change on public.vendors;
 --   drop trigger wa_engine_binding_change on public.whatsapp_vendor_numbers;
@@ -23,6 +23,7 @@
 --     private.wa_engine_on_binding_change();
 --   drop function public.wa_open_event, public.wa_open_handoff, public.wa_reserve_spend,
 --     public.wa_settle_spend, public.wa_config_bigint, public.wa_engine_purge;
+--   alter table public.whatsapp_inbound_messages drop column handoff_id;
 --   drop table public.wa_billing_imports, public.wa_spend_alerts, public.wa_spend_ledger,
 --     public.wa_handoff_replies, public.wa_handoffs, public.wa_confirmations,
 --     public.admin_whatsapp_allowlist, public.wa_sessions, public.wa_events;
@@ -134,6 +135,8 @@ begin
   on conflict (phone) do update set
     -- A session ends after 24 hours of silence: the next message starts from the main menu.
     persona = case when s.last_inbound_at < v_sent - interval '24 hours' then null else s.persona end,
+    profile_id = case when s.last_inbound_at < v_sent - interval '24 hours' then null else s.profile_id end,
+    vendor_id = case when s.last_inbound_at < v_sent - interval '24 hours' then null else s.vendor_id end,
     node = case when s.last_inbound_at < v_sent - interval '24 hours' then 'root' else s.node end,
     state = case when s.last_inbound_at < v_sent - interval '24 hours' then '{}'::jsonb else s.state end,
     started_at = case when s.last_inbound_at < v_sent - interval '24 hours' then now() else s.started_at end,
@@ -226,7 +229,8 @@ alter table public.whatsapp_inbound_messages
 create index if not exists whatsapp_inbound_messages_handoff_idx
   on public.whatsapp_inbound_messages (handoff_id) where handoff_id is not null;
 
--- One ticket per number per 24 hours, whatever happens at the same moment.
+-- One ticket per person and number per 24 hours, whatever happens at the same moment. A ticket
+-- that belongs to another account is never joined: numbers change hands.
 create function public.wa_open_handoff(
   p_phone text,
   p_profile_id uuid,
@@ -244,13 +248,16 @@ begin
   select h.id into v_id
     from public.wa_handoffs h
    where h.phone = p_phone and h.opened_at > now() - interval '24 hours'
+     and (h.profile_id is null or h.profile_id = p_profile_id)
    order by h.opened_at desc
    limit 1;
   if v_id is not null then
-    -- They asked again after we closed it: same ticket, back in the queue.
+    -- They asked again after we answered or closed it: same ticket, back in the queue.
     update public.wa_handoffs
        set status = 'open', closed_at = null, closed_by = null, due_at = p_due_at
-     where id = v_id and status = 'closed';
+     where id = v_id and status <> 'open';
+    update public.wa_handoffs set profile_id = p_profile_id
+     where id = v_id and profile_id is null and p_profile_id is not null;
     return jsonb_build_object('id', v_id, 'new', false);
   end if;
   insert into public.wa_handoffs (phone, profile_id, persona, due_at)
@@ -357,7 +364,7 @@ begin
 
   if p_category = 'marketing' and v_marketing + v_cost > v_marketing_cap then
     v_blocked := 'marketing_cap';
-  elsif (p_category = 'marketing' or not p_essential) and v_cost > 0 and v_total + v_cost > v_cap then
+  elsif (p_category = 'marketing' or p_essential is not true) and v_cost > 0 and v_total + v_cost > v_cap then
     v_blocked := 'budget_reached';
   elsif v_cost > 0 and v_total + v_cost > v_cap * v_emergency_pct / 100 then
     v_blocked := 'emergency_cap';
@@ -433,7 +440,8 @@ $$;
 
 -- 7. Housekeeping ---------------------------------------------------------------------------
 
--- Daily tidy-up: ended sessions, used buttons, tickets closed 90 days ago, events after a year.
+-- Daily tidy-up: used buttons, ended sessions, tickets 90 days after they were closed (or opened,
+-- if nobody closed them), events after a year.
 create function public.wa_engine_purge(p_now timestamptz default now())
 returns jsonb
 language plpgsql
@@ -446,11 +454,11 @@ declare
   v_handoffs integer;
   v_events integer;
 begin
-  delete from public.wa_sessions where last_inbound_at < p_now - interval '7 days';
-  get diagnostics v_sessions = row_count;
   delete from public.wa_confirmations where expires_at < p_now - interval '1 day';
   get diagnostics v_confirmations = row_count;
-  delete from public.wa_handoffs where opened_at < p_now - interval '90 days';
+  delete from public.wa_sessions where last_inbound_at < p_now - interval '7 days';
+  get diagnostics v_sessions = row_count;
+  delete from public.wa_handoffs where coalesce(closed_at, opened_at) < p_now - interval '90 days';
   get diagnostics v_handoffs = row_count;
   delete from public.wa_events where received_at < p_now - interval '365 days';
   get diagnostics v_events = row_count;
@@ -460,6 +468,7 @@ end;
 $$;
 
 -- 8. A changed number, owner or shop status ends the conversation at once -------------------
+-- Always confirmations first, then sessions: two changes at once must not block each other.
 
 create or replace function private.wa_engine_on_phone_change()
 returns trigger
@@ -471,8 +480,8 @@ declare
   v_old text := '+' || regexp_replace(coalesce(old.phone, ''), '\D', '', 'g');
   v_new text := '+' || regexp_replace(coalesce(new.phone, ''), '\D', '', 'g');
 begin
-  delete from public.wa_sessions where profile_id = new.id or phone in (v_old, v_new);
   delete from public.wa_confirmations where phone in (v_old, v_new);
+  delete from public.wa_sessions where profile_id = new.id or phone in (v_old, v_new);
   update public.admin_whatsapp_allowlist set revoked_at = now()
    where profile_id = new.id and revoked_at is null;
   if new.phone is null then
@@ -480,6 +489,9 @@ begin
     delete from public.admin_whatsapp_allowlist where profile_id = new.id;
     delete from public.wa_handoffs
      where profile_id = new.id or (profile_id is null and phone = v_old);
+  else
+    -- Keep tickets from the old number with the account, so deleting it later removes them too.
+    update public.wa_handoffs set profile_id = new.id where profile_id is null and phone = v_old;
   end if;
   return new;
 end;
@@ -491,11 +503,17 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  -- A session may not name the shop yet, so its bound number counts too.
+  v_phones text[] := array(
+    select n.phone from public.whatsapp_vendor_numbers n
+     where n.vendor_id = new.id and n.revoked_at is null
+    union
+    select s.phone from public.wa_sessions s where s.vendor_id = new.id
+  );
 begin
-  delete from public.wa_confirmations c
-   using public.wa_sessions s
-   where s.vendor_id = new.id and c.phone = s.phone;
-  delete from public.wa_sessions where vendor_id = new.id;
+  delete from public.wa_confirmations where phone = any (v_phones);
+  delete from public.wa_sessions where vendor_id = new.id or phone = any (v_phones);
   return new;
 end;
 $$;

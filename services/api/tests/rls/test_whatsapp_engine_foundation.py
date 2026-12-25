@@ -7,6 +7,7 @@ rows in a month far in the past and remove them afterwards.
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
@@ -153,11 +154,14 @@ def test_a_session_restarts_after_a_day_of_silence(db: PgConn) -> None:
     rows = _script(
         db,
         _event(_hash(), "now() - interval '25 hours'")
-        + "UPDATE public.wa_sessions SET persona = 'customer', node = 'orders' "
-        f"WHERE phone = '{PHONE}';"
+        + "UPDATE public.wa_sessions SET persona = 'customer', node = 'orders', "
+        f"profile_id = {_OWNER}, vendor_id = {_VENDOR} WHERE phone = '{PHONE}';"
         + _event(_hash(), "now() - interval '24 hours 30 minutes'")
-        + _event(_hash()),
+        + _event(_hash())
+        + "SELECT json_build_object('forgotten', profile_id IS NULL AND vendor_id IS NULL)::text "
+        f"FROM public.wa_sessions WHERE phone = '{PHONE}';",
     )
+    assert rows.pop() == {"forgotten": True}
     assert [(row["persona"], row["node"]) for row in rows] == [
         (None, "root"),
         ("customer", "orders"),
@@ -217,6 +221,29 @@ def test_a_changed_account_ends_the_conversation(
     assert tuple(rows[-1].values()) == left
 
 
+def test_suspending_a_shop_ends_a_session_that_does_not_name_it_yet(db: PgConn) -> None:
+    rows = _script(
+        db,
+        _LIVE
+        + f"UPDATE public.wa_sessions SET vendor_id = NULL WHERE phone = '{PHONE}';"
+        + f"UPDATE public.vendors SET status = 'suspended' WHERE id = {_VENDOR};"
+        + _LEFT,
+    )
+    assert (rows[-1]["sessions"], rows[-1]["confirmations"]) == (0, 0)
+
+
+def test_deleting_an_account_removes_tickets_from_an_earlier_number(db: PgConn) -> None:
+    rows = _script(
+        db,
+        f"UPDATE public.profiles SET phone = '{PHONE}' WHERE id = {_OWNER};"
+        + f"INSERT INTO public.wa_handoffs (phone, due_at) VALUES ('{PHONE}', now());"
+        + f"UPDATE public.profiles SET phone = '+260970000008' WHERE id = {_OWNER};"
+        + f"UPDATE public.profiles SET phone = NULL WHERE id = {_OWNER};"
+        + _LEFT,
+    )
+    assert rows[-1]["handoffs"] == 0
+
+
 # --- talk to a person ---------------------------------------------------------------------
 
 
@@ -241,6 +268,30 @@ def test_one_ticket_a_day_and_a_closed_one_reopens(db: PgConn) -> None:
     )
     assert [row["new"] for row in rows if "new" in row] == [True, False, False, True]
     assert rows[3] == {"n": 1, "status": "open"}
+
+
+def test_asking_again_after_an_answer_goes_back_in_the_queue(db: PgConn) -> None:
+    rows = _script(
+        db,
+        _handoff()
+        + "UPDATE public.wa_handoffs SET status = 'answered', due_at = now() - interval '1 hour' "
+        + f"WHERE phone = '{PHONE}';"
+        + _handoff()
+        + "SELECT json_build_object('status', status, 'later', due_at > now())::text "
+        + f"FROM public.wa_handoffs WHERE phone = '{PHONE}';",
+    )
+    assert rows[1]["new"] is False
+    assert rows[2] == {"status": "open", "later": True}
+
+
+def test_a_ticket_is_never_joined_by_another_account(db: PgConn) -> None:
+    def ask(position: int) -> str:
+        profile = f"(SELECT id FROM public.profiles ORDER BY id OFFSET {position} LIMIT 1)"
+        return _handoff().replace("null, 'unknown'", f"{profile}, 'customer'")
+
+    rows = _script(db, ask(0) + ask(1) + ask(0) + _handoff())
+    assert [row["new"] for row in rows] == [True, True, False, True]
+    assert rows[2]["id"] == rows[0]["id"]
 
 
 def test_simultaneous_requests_open_one_ticket(db: PgConn) -> None:
@@ -374,6 +425,32 @@ def test_a_burst_of_senders_never_overshoots_the_cap(db: PgConn, small_cap: None
     assert sum(json.loads(result.rows[0])["allowed"] for result in results) == 3
 
 
+def test_a_second_sender_waits_for_the_first_reservation(db: PgConn) -> None:
+    """Without the lock the second sender would not see the first, still open, reservation."""
+    clean = (
+        f"DELETE FROM public.wa_spend_ledger WHERE month_start = '{RACE_MONTH}';"
+        f"DELETE FROM public.wa_spend_alerts WHERE month_start = '{RACE_MONTH}';"
+    )
+    db.run(clean + _set("wa_cap_marketing_usd_micro", 22500))
+    try:
+        with ThreadPoolExecutor(1) as pool:
+            first = pool.submit(
+                db.run_script, f"BEGIN; {_spend('marketing')} SELECT pg_sleep(2); COMMIT;"
+            )
+            time.sleep(1)
+            second = db.run(_spend("marketing"))
+            assert first.result().ok
+        assert json.loads(second.rows[0])["reason"] == "marketing_cap"
+    finally:
+        db.run(clean + _set("wa_cap_marketing_usd_micro", 15000000))
+
+
+def test_an_unstated_priority_is_not_treated_as_essential(db: PgConn) -> None:
+    unstated = _spend("utility").replace("true", "null")
+    rows = _script(db, _set("wa_cap_total_usd_micro", 4000) + _spend("utility") + unstated)
+    assert rows[1]["reason"] == "budget_reached"
+
+
 # --- tidy-up ------------------------------------------------------------------------------
 
 
@@ -385,9 +462,12 @@ INSERT INTO public.wa_sessions (phone, last_inbound_at)
   VALUES ('{PHONE}', now()), ('+260970000008', now() - interval '8 days');
 INSERT INTO public.wa_events (message_hash, received_at)
   VALUES ('{_hash()}', now()), ('{_hash()}', now() - interval '366 days');
-INSERT INTO public.wa_handoffs (phone, due_at, opened_at)
-  VALUES ('{PHONE}', now(), now()), ('{PHONE}', now(), now() - interval '91 days');
+INSERT INTO public.wa_handoffs (phone, due_at, opened_at, closed_at)
+  VALUES ('{PHONE}', now(), now(), null),
+         ('{PHONE}', now(), now() - interval '91 days', now()),
+         ('{PHONE}', now(), now() - interval '99 days', now() - interval '91 days'),
+         ('{PHONE}', now(), now() - interval '91 days', null);
 SELECT public.wa_engine_purge()::text;
 """,
     )
-    assert rows == [{"sessions": 1, "confirmations": 0, "handoffs": 1, "events": 1}]
+    assert rows == [{"sessions": 1, "confirmations": 0, "handoffs": 2, "events": 1}]

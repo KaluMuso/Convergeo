@@ -63,11 +63,12 @@ EVENT_ADVANCE_BOUNDS: dict[str, tuple[int, int]] = {
 }
 # WhatsApp price list and spending caps (docs/ops/whatsapp-cloud-api-setup.md). Whole
 # micro-USD, so no floats. These only feed our own spending estimate and stop, never an order.
+# A price of 0 would switch its cap off, so 1 is the lowest.
 WHATSAPP_SPEND_BOUNDS: dict[str, tuple[int, int]] = {
-    "wa_rate_marketing_usd_micro": (0, 1_000_000),
-    "wa_rate_utility_usd_micro": (0, 1_000_000),
-    "wa_rate_authentication_usd_micro": (0, 1_000_000),
-    "wa_rate_service_usd_micro": (0, 1_000_000),
+    "wa_rate_marketing_usd_micro": (1, 1_000_000),
+    "wa_rate_utility_usd_micro": (1, 1_000_000),
+    "wa_rate_authentication_usd_micro": (1, 1_000_000),
+    "wa_rate_service_usd_micro": (1, 1_000_000),
     "wa_service_free_monthly": (0, 1_000_000),
     "wa_cap_total_usd_micro": (0, 500_000_000),
     "wa_cap_marketing_usd_micro": (0, 500_000_000),
