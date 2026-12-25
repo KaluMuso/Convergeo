@@ -40,6 +40,7 @@ def _erase(*rows: dict[str, Any], phone: str | None = PHONE, confirmed: bool = T
     store: dict[str, list[dict[str, Any]]] = {
         "notification_outbox": list(rows),
         "orders": [{"id": "order-1", "customer_id": USER_A}],
+        "jobs": [{"id": "job-1", "customer_id": USER_A}],
         "checkout_groups": [{"id": "cg-1", "customer_id": USER_A}],
     }
     erase_outbox_for_account(
@@ -48,7 +49,9 @@ def _erase(*rows: dict[str, Any], phone: str | None = PHONE, confirmed: bool = T
     return {row["id"]: row for row in store["notification_outbox"]}
 
 
-@pytest.mark.parametrize("key", ["recipient_id", "owner_user_id", "customer_id"])
+@pytest.mark.parametrize(
+    "key", ["recipient_id", "owner_user_id", "recipient_user_id", "reporter_user_id", "customer_id"]
+)
 def test_a_message_to_the_person_loses_everything_but_its_result(key: str) -> None:
     payload = {key: USER_A, "to": PHONE, "email": "a@example.com", "body": "Hi Alice"}
     row = _erase(_row("n1", {**payload, "_suppressed": True, "suppression_reason": "opt_out"}))[
@@ -114,6 +117,7 @@ def test_messages_to_others_and_staff_records_are_left_alone(
     [
         ("gift_ready_pickup", {"order_id": "order-1"}),
         ("courier_dispatch_request", {"order_id": "order-1"}),
+        ("rfq_job_broadcast", {"job_id": "job-1"}),
         ("gift_recipient_notice", {"checkout_group_id": "cg-1"}),
     ],
 )
@@ -126,10 +130,27 @@ def test_details_the_person_entered_for_others_are_cleared_once_sent(
         _row("n1", payload, template=template),
         _row("n2", payload, template=template, status="pending"),
         _row("n3", other, template=template),
+        _row("n4", payload, template="vendor_new_order"),
     )
+    assert rows["n4"]["payload"] == payload
     assert rows["n1"]["payload"] == {"erased": True}
     assert (rows["n2"]["status"], rows["n2"]["payload"]) == ("pending", payload)
     assert rows["n3"]["payload"] == other
+
+
+def test_feedback_is_cleared_once_it_reached_the_team() -> None:
+    payload = {"user_id": USER_A, "message": "Call me", "screenshot": "data"}
+    rows = _erase(
+        _row("n1", payload, template="beta_feedback"),
+        _row("n2", payload, template="beta_feedback", status="pending"),
+        _row("n3", {**payload, "user_id": USER_B}, template="beta_feedback"),
+    )
+    assert [row["payload"] for row in rows.values()] == [
+        {"erased": True},
+        payload,
+        rows["n3"]["payload"],
+    ]
+    assert rows["n3"]["payload"]["message"] == "Call me"
 
 
 def test_every_page_is_read_and_a_second_run_changes_nothing(
@@ -139,7 +160,7 @@ def test_every_page_is_read_and_a_second_run_changes_nothing(
     # Rows that stay as they are must not hide the ones after them.
     kept = [_row(f"n{n}", {"customer_id": USER_A, "recipient_id": USER_B}) for n in range(3)]
     mine = [_row(f"n{n}", {"customer_id": USER_A, "to": PHONE}) for n in range(3, 8)]
-    once = _erase(*kept, *mine)
+    once = dict(sorted(_erase(*reversed(mine), *kept).items()))
     assert [row["payload"].get("erased") for row in once.values()] == [None] * 3 + [True] * 5
     before = json.dumps(once)
     assert json.dumps(_erase(*once.values())) == before
@@ -193,3 +214,40 @@ def test_deleting_the_account_clears_late_rows_and_trusts_only_a_confirmed_numbe
     assert rows["n1"]["payload"] == rows["n9"]["payload"] == {"erased": True}
     assert rows["n9"]["status"] == "failed"
     assert rows["n2"]["status"] == status
+
+
+def test_a_failed_last_pass_does_not_undo_a_finished_deletion(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    store = _sample_store(USER_A)
+    client: Any = FakeClient(store)
+    calls: list[bool] = []
+
+    def flaky(*_: Any, **__: Any) -> None:
+        calls.append(client.auth.admin.delete_user.called)
+        if len(calls) == 2:
+            raise RuntimeError(f"timeout for {PHONE}")
+
+    monkeypatch.setattr("app.routers.privacy.erase_outbox_for_account", flaky)
+    anonymize_and_delete_account(SupabaseServiceClient(client), user_id=USER_A)
+
+    # Once before anything is removed, once after everything is.
+    assert calls == [False, True]
+    assert store["invoices"][0]["snapshot"]["phone"] == "[redacted]"
+    assert "Late notifications not cleared" in caplog.text and PHONE not in caplog.text
+
+
+def test_a_failed_first_pass_stops_before_the_account_is_marked_deleted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = _sample_store(USER_A)
+
+    def fail(*_: Any, **__: Any) -> None:
+        raise RuntimeError("timeout")
+
+    monkeypatch.setattr("app.routers.privacy.erase_outbox_for_account", fail)
+    client: Any = FakeClient(store)
+    with pytest.raises(RuntimeError):
+        anonymize_and_delete_account(SupabaseServiceClient(client), user_id=USER_A)
+    # The person can try again.
+    assert not store["profiles"][0].get("deleted_at")

@@ -16,15 +16,18 @@ from app.services.notifications.inventory import BY_TEMPLATE, RECIPIENT_KEYS
 
 OUTBOX_TABLE = "notification_outbox"
 ERASED_KEY = "erased"
-# Records for staff about the person's order. They hold no number or address, and the case
-# may still be open, so they are kept.
+# Case records for staff about the person's order, in the person's own words. Nothing else
+# keeps them and the case may still be open, so they stay.
 STAFF_RECORDS = frozenset({"order-support-request", "lane1-return-intent"})
 # Messages to somebody else that repeat details the person entered: a gift recipient's
-# number and name, or the delivery address given to a courier.
-DETAIL_TEMPLATES = (
+# number and name, the delivery address given to a courier, or the text of a job request.
+DETAIL_TEMPLATES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("orders", "order_id", ("gift_ready_pickup", "courier_dispatch_request")),
+    ("jobs", "job_id", ("rfq_job_broadcast",)),
     ("checkout_groups", "checkout_group_id", ("gift_recipient_notice",)),
 )
+
+FEEDBACK_TEMPLATE = "beta_feedback"
 
 _BATCH = 500
 _ID_BATCH = 100
@@ -79,8 +82,8 @@ def _erase(client: Any, row: dict[str, Any], digits: str) -> None:
         "dedupe_key": _safe_dedupe_key(row, digits),
     }
     if row.get("status") == "pending":
-        # The account is gone, so there is nobody left to send this to. The update also takes
-        # the row away from a dispatcher that holds it: its later writes no longer match.
+        # The account is gone, so there is nobody left to send this to. A dispatcher that
+        # holds this row can no longer write the old details back to it.
         changes.update(status="failed", next_retry_at=None)
     client.table(OUTBOX_TABLE).update(changes).eq("id", row["id"]).execute()
 
@@ -123,6 +126,11 @@ def erase_outbox_for_account(
                         continue
                     if row.get("status") != "pending" or phone_confirmed:
                         _erase(client, row, digits)
+
+    for page in pages({"user_id": user_id}):
+        for row in page:
+            if row.get("template") == FEEDBACK_TEMPLATE and row.get("status") != "pending":
+                _erase(client, row, digits)
 
     for table, key, templates in DETAIL_TEMPLATES:
         owned = client.table(table).select("id").eq("customer_id", user_id).execute().data or []
