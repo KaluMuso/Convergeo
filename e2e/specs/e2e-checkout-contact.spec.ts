@@ -27,28 +27,42 @@ const contactCopy = (
 ).checkout.contact;
 
 /** A cart that answers every read the same way, so the wizard settles. */
-async function mockStableCart(page: Page): Promise<void> {
+async function mockStableCart(page: Page): Promise<{ reads: number }> {
+  const state = { reads: 0 };
   const reply = (body: unknown) => ({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify(body),
   });
+  // One line: an empty cart shows "Your cart is empty" instead of the wizard.
+  const line = {
+    id: "i1",
+    listing_id: "l1",
+    vendor_id: "v1",
+    qty: 1,
+    unit_price_ngwee: 25_000,
+    line_total_ngwee: 25_000,
+    wholesale: false,
+    title_override: null,
+  };
   await page.route("**/cart", async (route) => {
     const request = route.request();
     if (request.method() !== "GET" || request.resourceType() === "document") {
       return route.fallback();
     }
+    state.reads += 1;
     await route.fulfill(
       reply({
         cart_id: "e2e-cart",
-        items: [],
+        items: [line],
         vendor_groups: [],
-        subtotal_ngwee: 0,
+        subtotal_ngwee: 25_000,
         conflicts: [],
       }),
     );
   });
   await page.route("**/cart/revalidate", (route) => route.fulfill(reply({ notices: [] })));
+  return state;
 }
 
 /**
@@ -61,7 +75,7 @@ test.describe("e2e · checkout contact step (mock API)", () => {
 
   test("shows each refusal in plain words, then continues to fulfilment", async ({ page }) => {
     await installMockBuyerSession(page, { withoutAccountPhone: true });
-    await mockStableCart(page);
+    const cart = await mockStableCart(page);
     const calls = await installMockCheckoutApi(page, {
       subtotalNgwee: 25_000,
       contactRefusals: {
@@ -98,6 +112,7 @@ test.describe("e2e · checkout contact step (mock API)", () => {
     await save.click();
     await waitForCheckoutStep(page, "fulfilment", 30_000);
     expect(calls.contacts.at(-1)).toBe("+260972222222");
+    expect(cart.reads).toBeGreaterThan(0);
     await expectNoRawI18n(page, "main");
   });
 });
