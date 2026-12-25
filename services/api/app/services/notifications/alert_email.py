@@ -122,21 +122,23 @@ def _live_facts(
             ).execute()
         return facts
     previous = _ngwee(payload.get("previous_price_ngwee"))
-    if previous is not None and (facts is None or facts["price_ngwee"] >= previous):
+    target = subscription.get("target_price_ngwee")
+    bounced = facts is not None and (
+        (previous is not None and facts["price_ngwee"] >= previous)
+        or (target is not None and facts["price_ngwee"] > int(target))
+    )
+    if previous is not None and (facts is None or bounced):
         # Unavailable, or the price bounced back, before the email went: put the old price
         # back so a later drop is still announced. Only if no newer drop has moved it.
         client.table("listing_alert_subscriptions").update(
             {"baseline_price_ngwee": previous}
         ).eq("id", alert_id).eq("baseline_price_ngwee", payload.get("price_ngwee")).execute()
-    target = subscription.get("target_price_ngwee")
     if facts is None or previous is None or subscription.get("active") is not True:
         return None
     baseline = _ngwee(subscription.get("baseline_price_ngwee"))
     if baseline is not None and baseline < int(payload["price_ngwee"]):
         return None  # a newer drop has its own row: send one email, not two
-    if facts["price_ngwee"] >= previous or (
-        target is not None and facts["price_ngwee"] > int(target)
-    ):
+    if bounced:
         return None  # the price went back up: there is no drop to announce
     return {**facts, "previous_price_ngwee": previous}
 
