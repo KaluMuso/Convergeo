@@ -358,3 +358,39 @@ def test_semicolon_and_line_break_tricks_stay_text() -> None:
     assert safe_text("Tea; =1+1") == "Tea;'  =1+1".replace("'  ", "' ")
     assert safe_text("line one\n=2+2") == "line one =2+2"
     assert safe_text("\n=2+2") == "'=2+2"
+
+
+def test_ticket_and_service_orders_stay_out_of_the_accounts_file(client: TestClient) -> None:
+    fake = client.app.dependency_overrides[get_supabase_client]().client
+    base = {
+        "vendor_id": VENDOR_ID,
+        "status": "completed",
+        "fulfilment": "pickup",
+        "delivery_fee_ngwee": 0,
+        "created_at": "2026-12-10T10:00:00+00:00",
+        "cod": False,
+    }
+    fake.t["orders"] += [
+        {**base, "id": "d0000000-0000-0000-0000-0000000000a1", "order_lane": "ticket"},
+        {**base, "id": "d0000000-0000-0000-0000-0000000000a2"},  # direct ticket: goods lane
+        {**base, "id": "d0000000-0000-0000-0000-0000000000a3"},  # service deposit
+    ]
+    for n, kind in (("a1", "ticket"), ("a2", "ticket"), ("a3", "service_deposit")):
+        fake.t["order_items"].append(
+            {
+                "id": f"x{n}",
+                "order_id": f"d0000000-0000-0000-0000-0000000000{n}",
+                "qty": 1,
+                "unit_price_ngwee": 100,
+                "title_snapshot": f"{kind} line",
+                "item_kind": kind,
+            }
+        )
+    resp = client.get(
+        "/vendor/orders/export.csv",
+        params={"from": "2026-12-01", "to": "2026-12-31"},
+        headers=AUTH,
+    )
+    assert resp.status_code == 200
+    assert {r["order_id"] for r in _parse(resp)} == {ORDER_1, ORDER_2}
+    assert "ticket line" not in resp.text and "service_deposit line" not in resp.text

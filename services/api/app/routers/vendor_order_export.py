@@ -87,7 +87,8 @@ def _load_orders_in_window(
         query = (
             service_client.client.table("orders")
             .select(
-                "id, status, fulfilment, delivery_fee_ngwee, coupon_discount_ngwee, created_at, cod"
+                "id, status, fulfilment, delivery_fee_ngwee, coupon_discount_ngwee, "
+                "created_at, cod, order_lane"
             )
             .eq("vendor_id", vendor_id)
             .gte("created_at", lo.isoformat())
@@ -128,7 +129,9 @@ def _load_items(
         while True:
             page = _rows(
                 service_client.client.table("order_items")
-                .select("id, order_id, qty, unit_price_ngwee, title_snapshot, created_at")
+                .select(
+                    "id, order_id, qty, unit_price_ngwee, title_snapshot, created_at, item_kind"
+                )
                 .in_("order_id", chunk)
                 .order("id", desc=False)
                 .range(offset, offset + PAGE_SIZE - 1)
@@ -143,6 +146,21 @@ def _load_items(
         row["title_snapshot"] = display_title(row, resolved)
         grouped.setdefault(str(row["order_id"]), []).append(row)
     return grouped
+
+
+def _product_orders_only(
+    orders: list[dict[str, Any]], items: dict[str, list[dict[str, Any]]]
+) -> list[dict[str, Any]]:
+    """Ticket and service orders are not in this file: their lines would not add up to what
+    the shopper paid (ticket fee, deposits), so they stay out of an accounts export."""
+
+    def is_product(order: dict[str, Any]) -> bool:
+        if order.get("order_lane", "goods") != "goods":
+            return False
+        lines = items.get(str(order["id"]), [])
+        return all(line.get("item_kind", "product") == "product" for line in lines)
+
+    return [order for order in orders if is_product(order)]
 
 
 @router.get("/export.csv")
@@ -173,6 +191,7 @@ def export_vendor_orders_csv(
     first, last, lo, hi = resolve_window(start=date_from, end=date_to, today=today)
     orders = _load_orders_in_window(service_client, vendor_id, lo=lo, hi=hi, status=status)
     items = _load_items(service_client, [str(o["id"]) for o in orders])
+    orders = _product_orders_only(orders, items)
     for order in orders:
         if not items.get(str(order["id"])):
             logger.warning("order_export_order_without_lines", extra={"order_id": order["id"]})
