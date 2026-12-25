@@ -1,22 +1,22 @@
 {
   "index": {
     "title": "Boutiques",
-    "subtitle": "Découvrez des vendeurs et commerces dans toute la Zambie",
+    "subtitle": "Découvrez des vendeurs et commerces à Lusaka",
     "results": "{count, plural, one {# boutique} other {# boutiques}}",
     "viewShop": "Voir la boutique",
     "pilotBanner": "Mobile Money · Livraison à Lusaka",
     "pilotBannerNoCap": "Mobile Money · Livraison à Lusaka",
     "recruit": {
       "title": "Vendre sur Convergeo",
-      "body": "Pas d'abonnement mensuel. Touchez des acheteurs dans toute la Zambie avec le paiement Mobile Money.",
+      "body": "Pas d'abonnement mensuel. La vente se fait sur invitation pendant le pilote.",
       "payout": "Payé sous 24 h lorsque votre solde atteint {threshold}.",
       "payoutNoThreshold": "Payé sous 24 h lorsque vous êtes éligible au versement."
     },
     "searchPlaceholder": "Rechercher des entreprises",
     "searchLabel": "Rechercher dans l'annuaire",
     "viewProfile": "Voir la boutique",
-    "becomeVendor": "Ouvrir votre boutique",
-    "heroPitch": "Référencez votre entreprise, touchez des clients dans toute la Zambie et recevez vos paiements en toute sécurité."
+    "becomeVendor": "Vendre sur Convergeo",
+    "heroPitch": "Référencez votre entreprise, touchez des clients à Lusaka et recevez vos paiements en toute sécurité."
   },
   "filters": {
     "heading": "Filtres",

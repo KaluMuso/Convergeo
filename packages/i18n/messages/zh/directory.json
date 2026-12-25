@@ -1,22 +1,22 @@
 {
   "index": {
     "title": "店铺",
-    "subtitle": "发现赞比亚各地的卖家与商家",
+    "subtitle": "发现卢萨卡的卖家与商家",
     "results": "{count, plural, one {# 家店铺} other {# 家店铺}}",
     "viewShop": "查看店铺",
     "pilotBanner": "Mobile Money · 卢萨卡配送",
     "pilotBannerNoCap": "Mobile Money · 卢萨卡配送",
     "recruit": {
       "title": "在 Convergeo 上销售",
-      "body": "无月费。通过 Mobile Money 结账，触达赞比亚各地的买家。",
+      "body": "无月费。试点期间仅限受邀开店。",
       "payout": "余额达到 {threshold} 后，24 小时内付款。",
       "payoutNoThreshold": "符合打款条件后，24 小时内付款。"
     },
     "searchPlaceholder": "搜索商家",
     "searchLabel": "搜索目录",
     "viewProfile": "查看店铺",
-    "becomeVendor": "开您的店",
-    "heroPitch": "登记您的商家，触达赞比亚各地的客户，安全收款。"
+    "becomeVendor": "在 Convergeo 上销售",
+    "heroPitch": "登记您的商家，触达卢萨卡的客户，安全收款。"
   },
   "filters": {
     "heading": "筛选",

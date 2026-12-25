@@ -1,7 +1,7 @@
 {
   "index": {
     "title": "Directory ya mabushiness",
-    "subtitle": "Sanga abashitisha na mabushiness mu Zambia yonse",
+    "subtitle": "⚠ Discover sellers and businesses in Lusaka",
     "results": "{count, plural, one {# business} other {# mabushiness}}",
     "searchPlaceholder": "Fwaya mabushiness",
     "searchLabel": "Fwaya mu directory",
@@ -11,12 +11,12 @@
     "pilotBannerNoCap": "⚠ Mobile Money · Lusaka delivery",
     "recruit": {
       "title": "⚠ Shitisheni pa Convergeo",
-      "body": "⚠ No monthly fee. Reach buyers across Zambia with Mobile Money checkout.",
+      "body": "⚠ No monthly fee. Selling is by invitation during the pilot.",
       "payout": "⚠ Paid within 24 hours once your balance reaches {threshold}.",
       "payoutNoThreshold": "⚠ Paid within 24 hours once you are eligible for payout."
     },
     "becomeVendor": "Ba vendor",
-    "heroPitch": "Lembeni business yenu, fikisheni abakashita mu Zambia yonse, no kupoka amali mu nsambu."
+    "heroPitch": "⚠ List your business, reach customers in Lusaka, and get paid securely."
   },
   "filters": {
     "heading": "Filters",

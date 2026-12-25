@@ -59,7 +59,7 @@ export function HomeEmptyRails({
         </h2>
         <p className="m-0 text-sm text-text-2">{labels.body}</p>
         <div className="mt-1 flex flex-wrap justify-center gap-2">
-          <LinkButton href={`/${locale}/search`} variant="primary" LinkComponent={Link}>
+          <LinkButton href={`/${locale}/c/all`} variant="primary" LinkComponent={Link}>
             {labels.browse}
           </LinkButton>
           <LinkButton href={`/${locale}/sell`} variant="secondary" LinkComponent={Link}>
