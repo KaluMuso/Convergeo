@@ -81,7 +81,7 @@ def test_a_cancelled_paid_order_is_listed_with_its_deadline(db: PgConn) -> None:
     rows = _owed(db)
     assert [row["order_id"] for row in rows] == [PAID_ORDER]
     assert rows[0]["refund_started"] is False
-    assert rows[0]["due_at"] > rows[0]["cancelled_at"]
+    assert str(rows[0]["due_at"]) > str(rows[0]["cancelled_at"])
 
 
 def test_an_order_that_is_not_cancelled_is_not_listed(db: PgConn) -> None:
