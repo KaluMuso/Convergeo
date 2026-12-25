@@ -617,3 +617,27 @@ def test_the_preview_shows_a_cleared_end_date() -> None:
         "schedule_to": "2026-12-30T00:00:00+00:00",
     }
     assert _merge_preview_overlay(row)["schedule_to"] is None
+
+
+def test_a_partial_draft_does_not_report_dates_it_never_touched(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    partial = merch_client.post(
+        f"/admin/merch/slots/{BANNER_ID}/draft", headers=headers, json={"position": 4}
+    )
+    assert partial.status_code == 200
+    assert "schedule_to" not in partial.json()["draft"]
+    assert partial.json()["schedule_to"] is not None
+
+    cleared = merch_client.post(
+        f"/admin/merch/slots/{BANNER_ID}/draft", headers=headers, json={"schedule_to": None}
+    )
+    assert cleared.json()["draft"]["schedule_to"] is None

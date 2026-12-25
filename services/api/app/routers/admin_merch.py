@@ -403,7 +403,9 @@ def list_hero_variants() -> list[HeroVariantOut]:
     ]
 
 
-@merch_admin_router.get("/slots", response_model=list[MerchSlotOut])
+@merch_admin_router.get(
+    "/slots", response_model=list[MerchSlotOut], response_model_exclude_unset=True
+)
 def list_merch_slots(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> list[MerchSlotOut]:
@@ -411,7 +413,9 @@ def list_merch_slots(
     return [_slot_row_to_out(row) for row in rows]
 
 
-@merch_admin_router.post("/slots", response_model=MerchSlotOut, status_code=201)
+@merch_admin_router.post(
+    "/slots", response_model=MerchSlotOut, status_code=201, response_model_exclude_unset=True
+)
 def create_merch_slot(
     body: MerchSlotCreate,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
@@ -450,7 +454,9 @@ def create_merch_slot(
     return out
 
 
-@merch_admin_router.patch("/slots/{slot_id}", response_model=MerchSlotOut)
+@merch_admin_router.patch(
+    "/slots/{slot_id}", response_model=MerchSlotOut, response_model_exclude_unset=True
+)
 def update_merch_slot(
     slot_id: UUID,
     body: MerchSlotUpdate,
@@ -511,7 +517,9 @@ def update_merch_slot(
     return after_out
 
 
-@merch_admin_router.post("/slots/{slot_id}/draft", response_model=MerchSlotOut)
+@merch_admin_router.post(
+    "/slots/{slot_id}/draft", response_model=MerchSlotOut, response_model_exclude_unset=True
+)
 def save_merch_draft(
     slot_id: UUID,
     body: MerchDraftSave,
@@ -567,7 +575,9 @@ def save_merch_draft(
     return after_out
 
 
-@merch_admin_router.post("/slots/{slot_id}/publish", response_model=MerchSlotOut)
+@merch_admin_router.post(
+    "/slots/{slot_id}/publish", response_model=MerchSlotOut, response_model_exclude_unset=True
+)
 def publish_merch_draft(
     slot_id: UUID,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
