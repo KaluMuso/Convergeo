@@ -15,6 +15,7 @@ from app.services.payouts.hold import (
     EscrowHoldNotElapsedError,
     assert_escrow_minimum_hold_elapsed,
 )
+from app.services.refunds.state import reverse_refund_ledger
 from tests.rls.conftest import (
     PgConn,
     apply_migrations,
@@ -64,13 +65,21 @@ def _paid_order(db: PgConn, *, status: str = "placed") -> str:
     return order_id
 
 
-def _refund(order_id: str, amount: int) -> None:
+def _refund(db: PgConn, order_id: str, amount: int) -> str:
+    refund_id = str(uuid.uuid4())
+    row = db.run(
+        "INSERT INTO public.refunds (id, order_id, lane, amount_ngwee, source_key) "
+        f"VALUES ('{refund_id}', '{order_id}', 1, {amount}, 'hold-{refund_id}');"
+    )
+    assert row.ok, row.error
     post_transaction(
-        idempotency_key=f"refund-{uuid.uuid4()}",
+        idempotency_key=f"refund-{refund_id}-ledger",
         template=LedgerTemplate.REFUND_LANE1,
         order_id=order_id,
+        refund_id=refund_id,
         refund_ngwee=amount,
     )
+    return refund_id
 
 
 def _held() -> bool:
@@ -87,7 +96,7 @@ def test_fresh_paid_order_holds_the_shop(db: PgConn) -> None:
 
 
 def test_fully_refunded_order_does_not_hold_the_shop(db: PgConn) -> None:
-    _refund(_paid_order(db, status="cancelled"), GROSS_NGEWEE)
+    _refund(db, _paid_order(db, status="cancelled"), GROSS_NGEWEE)
     assert not _held()
 
 
@@ -97,13 +106,13 @@ def test_status_alone_does_not_lift_the_hold(db: PgConn) -> None:
 
 
 def test_partly_refunded_order_still_holds_the_shop(db: PgConn) -> None:
-    _refund(_paid_order(db), GROSS_NGEWEE - 1)
+    _refund(db, _paid_order(db), GROSS_NGEWEE - 1)
     assert _held()
 
 
 def test_refunded_order_does_not_hide_another_fresh_order(db: PgConn) -> None:
     _paid_order(db)
-    _refund(_paid_order(db), GROSS_NGEWEE)
+    _refund(db, _paid_order(db), GROSS_NGEWEE)
     assert _held()
 
 
@@ -123,23 +132,20 @@ def test_refund_that_left_the_shop_a_share_still_holds(db: PgConn) -> None:
     assert _held()
 
 
-def test_failed_refund_payout_brings_the_hold_back(db: PgConn) -> None:
-    order_id = _paid_order(db)
-    _refund(order_id, GROSS_NGEWEE)
-    assert not _held()
-    # What refunds/state.py posts when the money could not be sent: the refund undone.
-    undone = db.run(
-        f"""
-        WITH undo AS (
-          INSERT INTO public.ledger_transactions (idempotency_key, kind, order_id)
-          VALUES ('undo-{uuid.uuid4()}', 'refund_reversal', '{order_id}') RETURNING id
-        )
-        INSERT INTO public.ledger_postings (transaction_id, account_id, amount_ngwee)
-        SELECT undo.id, lp.account_id, -lp.amount_ngwee
-        FROM undo, public.ledger_transactions lt
-        JOIN public.ledger_postings lp ON lp.transaction_id = lt.id
-        WHERE lt.order_id = '{order_id}' AND lt.kind = 'refund_lane1';
-        """
+def test_manual_release_without_a_refund_keeps_the_hold(db: PgConn) -> None:
+    """The admin tool empties escrow with the same template but no refund row."""
+    post_transaction(
+        idempotency_key=f"manual-{uuid.uuid4()}",
+        template=LedgerTemplate.REFUND_LANE1,
+        order_id=_paid_order(db),
+        refund_ngwee=GROSS_NGEWEE,
     )
-    assert undone.ok, undone.error
+    assert _held()
+
+
+def test_reversed_refund_brings_the_hold_back(db: PgConn) -> None:
+    order_id = _paid_order(db)
+    refund_id = _refund(db, order_id, GROSS_NGEWEE)
+    assert not _held()
+    reverse_refund_ledger(refund_id=refund_id, order_id=order_id)
     assert _held()
