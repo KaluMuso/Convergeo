@@ -1,0 +1,225 @@
+"""Buyer email on delivery: off by default, once per goods order, true deadline, never doubled."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from app.routers import order_confirmation
+from app.services.escrow import release
+from app.services.notifications import lifecycle
+from app.services.notifications.adapters.email import render_email_html, render_email_plain_text
+from app.services.orders import delivered_email
+from app.services.returns import lane1
+from tests.test_event_wiring import CUSTOMER_ID, ORDER_ID, _FakeClient, _FakeTable, _outbox
+from tests.test_notification_inventory import _Client, _dispatcher
+
+TEMPLATE = delivered_email.DELIVERED_REPORT_TEMPLATE
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "true")
+    monkeypatch.setenv("PUBLIC_SITE_URL", "https://shop.example")
+    _release_hours(monkeypatch, 48)
+
+
+def _release_hours(monkeypatch: pytest.MonkeyPatch, hours: int) -> None:
+    def read(key: str, _default: int) -> int:
+        assert key == "release_after_delivered_hours"
+        return hours
+
+    monkeypatch.setattr(release, "_read_config_int", read)
+
+
+def _orders(*kinds: str, delivered_at: str | None = "2026-12-25T21:30:59+00:00") -> _FakeClient:
+    client = _FakeClient()
+    for name in ("orders", "order_items", "order_events"):
+        client.tables[name] = _FakeTable()
+    client.tables["orders"].rows.append(
+        {"id": ORDER_ID, "customer_id": CUSTOMER_ID, "fulfilment": "delivery"}
+    )
+    client.tables["order_items"].rows.extend(
+        {"order_id": ORDER_ID, "item_kind": kind} for kind in kinds
+    )
+    if delivered_at:
+        client.tables["order_events"].rows.append(
+            {"order_id": ORDER_ID, "to_status": "delivered", "created_at": delivered_at}
+        )
+    return client
+
+
+def _deliver(client: Any) -> None:
+    lifecycle.notify_order_transition(ORDER_ID, "delivered", client=client)
+
+
+@pytest.mark.parametrize("value", [None, "", "false", "1", "yes"])
+def test_off_by_default_reads_and_queues_nothing(
+    monkeypatch: pytest.MonkeyPatch, value: str | None
+) -> None:
+    if value is None:
+        monkeypatch.delenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV)
+    else:
+        monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, value)
+
+    def no_client(_client: Any) -> Any:
+        raise AssertionError("client used while the switch is off")
+
+    monkeypatch.setattr(lifecycle, "_service_client", no_client)
+    client = _orders("product")
+    _deliver(client)
+    assert _outbox(client) == []
+
+
+def test_goods_order_queues_one_email_even_when_retried() -> None:
+    client = _orders("product", "product")
+    _deliver(client)
+    _deliver(client)
+    [row] = _outbox(client)
+    assert row["dedupe_key"] == f"order_delivered:{ORDER_ID}:email"
+    assert (row["channel"], row["template"]) == ("email", TEMPLATE)
+    assert row["payload"]["recipient_id"] == CUSTOMER_ID
+    assert row["payload"]["report_deadline"] == "2026-12-27T21:30:59+00:00"
+
+
+@pytest.mark.parametrize("kinds", [(), ("ticket",), ("service_deposit",), ("service_balance",)])
+def test_tickets_and_services_get_no_email(kinds: tuple[str, ...]) -> None:
+    client = _orders(*kinds)
+    _deliver(client)
+    assert _outbox(client) == []
+
+
+@pytest.mark.parametrize(("release_hours", "expected"), [(24, 24), (48, 48), (72, 48)])
+def test_deadline_is_the_earlier_of_report_window_and_release(
+    monkeypatch: pytest.MonkeyPatch, release_hours: int, expected: int
+) -> None:
+    _release_hours(monkeypatch, release_hours)
+    assert delivered_email.report_window_hours() == expected
+
+
+def test_both_report_windows_agree() -> None:
+    assert order_confirmation.REPORT_WINDOW_HOURS == lane1.REPORT_WINDOW_HOURS
+
+
+@pytest.mark.parametrize("delivered_at", [None, "not a date"])
+def test_no_email_without_a_true_deadline(delivered_at: str | None) -> None:
+    client = _orders("product", delivered_at=delivered_at)
+    _deliver(client)  # logged, never raised into the transition
+    assert _outbox(client) == []
+
+
+def test_broken_database_never_reaches_the_transition() -> None:
+    class Broken:
+        def table(self, _name: str) -> Any:
+            raise RuntimeError("db down")
+
+    _deliver(Broken())
+
+
+@pytest.mark.parametrize("locale", ["en", "bem", "nya"])
+def test_email_states_lusaka_deadline_and_links_to_the_report_form(locale: str) -> None:
+    client = _orders("product")
+    _deliver(client)
+    payload = _outbox(client)[0]["payload"]
+    subject, body, _, _ = render_email_html(TEMPLATE, locale=locale, payload=payload)
+    assert subject == "[Convergeo Order] Your Convergeo order DDDDDDDD was delivered"
+    # 21:30 UTC is 23:30 in Lusaka.
+    assert "by Sunday 27 December 2026, 23:30 (Lusaka time)" in body
+    url = f"https://shop.example/en/account/orders/{ORDER_ID}#report-problem-heading"
+    assert f'<a href="{url}">Report a problem</a>' in body
+    assert url in render_email_plain_text(TEMPLATE, locale=locale, payload=payload)
+
+
+def test_pickup_order_says_collected() -> None:
+    client = _orders("product")
+    client.tables["orders"].rows[0]["fulfilment"] = "pickup"
+    _deliver(client)
+    subject, body, _, _ = render_email_html(TEMPLATE, payload=_outbox(client)[0]["payload"])
+    assert subject.endswith("was collected")
+    assert "was collected" in body
+
+
+def test_report_link_target_exists_on_the_order_page() -> None:
+    from pathlib import Path
+
+    page = (
+        Path(__file__).resolve().parents[3]
+        / "apps/customer/app/[locale]/account/orders/[id]/_components/report-problem.tsx"
+    )
+    assert f'id="{delivered_email.REPORT_FORM_ANCHOR}"' in page.read_text()
+
+
+# --- dispatcher: together with the WhatsApp "delivered" row of the SLA watch -------------
+
+
+def _row(channel: str, template: str) -> dict[str, Any]:
+    return {
+        "id": f"row-{channel}",
+        "dedupe_key": f"order_delivered:{ORDER_ID}:{channel}",
+        "channel": channel,
+        "template": template,
+        "payload": {"order_id": ORDER_ID, "recipient_id": "cust-1"},
+        "status": "pending",
+        "attempts": 0,
+        "next_retry_at": None,
+        "updated_at": "v0",
+    }
+
+
+async def _dispatch(
+    rows: list[dict[str, Any]], live: frozenset[str], prefs: dict[str, Any] | None = None
+) -> tuple[_Client, list[str], list[str]]:
+    client = _Client()
+    client.tables["profiles"][0]["notif_prefs"] = prefs or {}
+    client.tables["notification_outbox"].extend(rows)
+    dispatcher, adapters = _dispatcher(client, live)
+    await dispatcher.run_batch()
+    return (
+        client,
+        [str(m.template) for m in adapters["email"].sent],
+        [str(m.template) for m in adapters["whatsapp"].sent],
+    )
+
+
+@pytest.mark.asyncio
+async def test_whatsapp_off_sends_one_email_not_two() -> None:
+    client, email, whatsapp = await _dispatch(
+        [_row("email", TEMPLATE), _row("whatsapp", "order_delivered")], frozenset({"email"})
+    )
+    assert (email, whatsapp) == ([TEMPLATE], [])
+    generic = client.tables["notification_outbox"][1]
+    assert generic["payload"]["suppression_reason"] == "delivered_email_already_queued"
+    assert client.tables["in_app_notifications"] == []
+
+
+@pytest.mark.asyncio
+async def test_whatsapp_live_keeps_its_own_message() -> None:
+    _, email, whatsapp = await _dispatch(
+        [_row("email", TEMPLATE), _row("whatsapp", "order_delivered")],
+        frozenset({"whatsapp", "email"}),
+    )
+    assert (email, whatsapp) == ([TEMPLATE], ["order_delivered"])
+
+
+@pytest.mark.asyncio
+async def test_generic_email_still_goes_out_when_ours_was_never_queued() -> None:
+    _, email, _ = await _dispatch([_row("whatsapp", "order_delivered")], frozenset({"email"}))
+    assert email == ["order_delivered"]
+
+
+@pytest.mark.asyncio
+async def test_email_opt_out_never_turns_into_a_whatsapp_message() -> None:
+    _, email, whatsapp = await _dispatch(
+        [_row("email", TEMPLATE)],
+        frozenset({"whatsapp", "email"}),
+        {"email": False, "whatsapp": True},
+    )
+    assert (email, whatsapp) == ([], [])
+
+
+def test_lookup_error_does_not_drop_the_generic_message() -> None:
+    class Broken:
+        def table(self, _name: str) -> Any:
+            raise RuntimeError("db down")
+
+    assert delivered_email.delivered_email_queued(Broken(), ORDER_ID) is False

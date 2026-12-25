@@ -6,10 +6,13 @@ import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 import httpx
 from app.core.sentry import scrub
+from app.core.site_url import public_site_url
 from app.services.notifications.adapters.base import (
     ChannelAdapter,
     FailureKind,
@@ -845,6 +848,16 @@ def _confirmed_payment_line(payload: dict[str, Any]) -> str:
     return ""
 
 
+def _report_by(payload: dict[str, Any]) -> str:
+    """ "by Sunday 27 December 2026, 14:05 (Lusaka time)", rounded down to the minute."""
+    try:
+        deadline = datetime.fromisoformat(str(payload.get("report_deadline") or ""))
+    except ValueError:
+        return "as soon as you can"
+    local = deadline.astimezone(ZoneInfo("Africa/Lusaka"))
+    return f"by {local:%A} {local.day} {local:%B %Y, %H:%M} (Lusaka time)"
+
+
 def render_email_html(
     template: str | None,
     *,
@@ -900,6 +913,11 @@ def render_email_html(
         ),
         "payout_fee_line": _payout_fee_line(payload),
         "payment_line": _confirmed_payment_line(payload),
+        "report_by": html.escape(_report_by(payload)),
+        "report_url": html.escape(
+            str(payload.get("report_url") or f"{public_site_url()}/en/account/orders")
+        ),
+        "delivered_word": "collected" if payload.get("fulfilment") == "pickup" else "delivered",
         "sent_amount": html.escape(_payout_sent_amount(payload)),
         "failure_hint": html.escape(
             str(payload.get("failure_hint") or "Please check your payout number in the vendor app.")

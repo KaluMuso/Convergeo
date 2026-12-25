@@ -1,0 +1,137 @@
+"""Buyer email when a goods order is marked delivered: what to do, and by when.
+
+Queued from the one place every order transition ends (``state.transition_order`` ->
+``lifecycle.notify_order_transition``), so each path that can mark an order delivered is
+covered. Default OFF: with ``ORDER_DELIVERED_EMAIL_ENABLED`` unset nothing is read or queued.
+
+The row uses the ``order_delivered`` event on the ``email`` channel (one per order by
+``UNIQUE(dedupe_key)``) but its own template. The ``order_delivered`` template also writes
+the bell rows and goes to WhatsApp; this email must not add to or change either.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from app.services.notifications.dedupe import build_dedupe_key, enqueue_outbox_row
+from app.services.orders.email_context import order_links
+
+logger = logging.getLogger(__name__)
+
+ORDER_DELIVERED_EMAIL_ENV = "ORDER_DELIVERED_EMAIL_ENABLED"
+ORDER_DELIVERED_EVENT = "order_delivered"
+DELIVERED_REPORT_TEMPLATE = "order_delivered_report"
+# Heading of the "Report a problem" form on the customer order page.
+REPORT_FORM_ANCHOR = "report-problem-heading"
+
+
+def order_delivered_email_enabled() -> bool:
+    """Exact string ``true`` turns the delivered email on; default OFF."""
+    return os.environ.get(ORDER_DELIVERED_EMAIL_ENV, "").strip().lower() == "true"
+
+
+def _rows(response: Any) -> list[dict[str, Any]]:
+    data = getattr(response, "data", None)
+    if isinstance(data, list):
+        return [row for row in data if isinstance(row, dict)]
+    return [data] if isinstance(data, dict) else []
+
+
+def report_window_hours() -> int:
+    """Hours after delivery in which a report is both accepted and ahead of the release.
+
+    Two clocks start at delivery: the window in which faulty/wrong reports are accepted
+    (``REPORT_WINDOW_HOURS``) and the escrow release timer (``platform_config``, editable by
+    admins). The earlier of the two is the only deadline that is true for both.
+    """
+    from app.services.escrow.release import (
+        DEFAULT_RELEASE_AFTER_DELIVERED_HOURS,
+        _read_config_int,
+    )
+    from app.services.returns.lane1 import REPORT_WINDOW_HOURS
+
+    release_hours = _read_config_int(
+        "release_after_delivered_hours", DEFAULT_RELEASE_AFTER_DELIVERED_HOURS
+    )
+    return min(REPORT_WINDOW_HOURS, release_hours)
+
+
+def _delivered_at(client: Any, order_id: str) -> datetime | None:
+    """First ``delivered`` audit event: the timestamp the release and report windows use."""
+    rows = _rows(
+        client.table("order_events")
+        .select("created_at")
+        .eq("order_id", order_id)
+        .eq("to_status", "delivered")
+        .execute()
+    )
+    times: list[datetime] = []
+    for row in rows:
+        parsed = datetime.fromisoformat(str(row.get("created_at") or "").replace("Z", "+00:00"))
+        times.append(parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC))
+    return min(times) if times else None
+
+
+def _has_goods(client: Any, order_id: str) -> bool:
+    items = _rows(
+        client.table("order_items").select("item_kind").eq("order_id", order_id).execute()
+    )
+    return any(item.get("item_kind") == "product" for item in items)
+
+
+def enqueue_delivered_email(client: Any, order_id: str) -> dict[str, Any] | None:
+    """Queue the email once; ``None`` when off, not goods, or already queued.
+
+    Raises when the facts cannot be read (the caller logs): an email without a true
+    deadline is never queued.
+    """
+    if not order_delivered_email_enabled() or not _has_goods(client, order_id):
+        return None
+    orders = _rows(
+        client.table("orders")
+        .select("customer_id, fulfilment")
+        .eq("id", order_id)
+        .limit(1)
+        .execute()
+    )
+    customer_id = orders[0].get("customer_id") if orders else None
+    if not customer_id:
+        return None
+    delivered_at = _delivered_at(client, order_id)
+    if delivered_at is None:
+        raise ValueError("order has no delivered event")
+    deadline = delivered_at + timedelta(hours=report_window_hours())
+    return enqueue_outbox_row(
+        client,
+        event_type=ORDER_DELIVERED_EVENT,
+        entity_id=order_id,
+        channel="email",
+        template=DELIVERED_REPORT_TEMPLATE,
+        payload={
+            "order_id": order_id,
+            "order_reference": order_id.replace("-", "")[:8].upper(),
+            "recipient_id": str(customer_id),
+            "fulfilment": str(orders[0].get("fulfilment") or ""),
+            "report_deadline": deadline.astimezone(UTC).isoformat(),
+            "report_url": f"{order_links(order_id)['order_url']}#{REPORT_FORM_ANCHOR}",
+        },
+    )
+
+
+def delivered_email_queued(client: Any, order_id: str) -> bool:
+    """Whether this order already has the email above (any status). False on a read error."""
+    try:
+        rows = _rows(
+            client.table("notification_outbox")
+            .select("id, template")
+            .eq("dedupe_key", build_dedupe_key(ORDER_DELIVERED_EVENT, order_id, "email"))
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        logger.warning("delivered email lookup failed", exc_info=True)
+        return False
+    return any(row.get("template") == DELIVERED_REPORT_TEMPLATE for row in rows)
