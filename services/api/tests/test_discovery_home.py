@@ -138,5 +138,5 @@ async def test_home_feed_section_timeout_returns_fallback(
         use_cache=False,
     )
     elapsed = time.perf_counter() - t0
-    assert elapsed < 1.0
+    assert elapsed < SECTION_TIMEOUT_SECONDS
     assert payload.newest.items == []

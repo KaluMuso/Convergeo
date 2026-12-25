@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
@@ -209,6 +209,19 @@ function expectReadOnly() {
 }
 
 describe("WP10H existing checkout group handoff", () => {
+  // next/dynamic shows nothing until a chunk has loaded once. Load both here, so
+  // a test that reads the screen at once does not depend on an earlier one.
+  beforeAll(async () => {
+    mocks.request.mockImplementation(() => new Promise(() => {}));
+    await visitCheckout({ session: firstId });
+    await screen.findByRole("status", undefined, { timeout: 5_000 });
+    cleanup();
+    await visitCheckout({});
+    await screen.findByRole("heading", { level: 2 }, { timeout: 5_000 });
+    cleanup();
+    vi.clearAllMocks();
+  });
+
   const handoffs: Array<{ caller: string; query: Record<string, string> }> = [
     {
       caller: "service deposit session parameter",

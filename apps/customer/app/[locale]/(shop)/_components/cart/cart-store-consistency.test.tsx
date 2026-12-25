@@ -5,7 +5,7 @@ import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-libr
 import userEvent from "@testing-library/user-event";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@vergeo/auth/browser-client-lazy", () => ({
   getBrowserClient: async () => ({
@@ -400,12 +400,18 @@ it("retains new price and stock notices when an older cart snapshot arrives", as
 });
 
 describe("lightweight and compatibility cart consumers", () => {
+  // Loaded once, before any test: a later vi.resetModules() would otherwise hand
+  // the first test a second copy of the store, depending on the order.
+  let legacy: typeof import("./mini-cart-drawer");
+  beforeAll(async () => {
+    legacy = await import("./mini-cart-drawer");
+  });
+
   afterEach(() => {
     cleanup();
   });
 
   it("publishes mutations, trigger state and announcements through one shared store", async () => {
-    const legacy = await import("./mini-cart-drawer");
     expect(legacy.useCartStore).toBe(lightweightCart.useCartStore);
     expect(legacy.openMiniCart).toBe(lightweightCart.openMiniCart);
     expect(legacy.CartNavTrigger).toBe(lightweightCart.CartNavTrigger);

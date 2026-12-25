@@ -85,7 +85,10 @@ const labels = {
   whatsappStopHint: "Reply STOP to opt out.",
 } satisfies ContactStepLabels;
 
-afterEach(() => {
+afterEach(async () => {
+  // A finished step moves focus on the next frame. Let that happen here, or it
+  // takes focus from the next test while it is typing the phone number.
+  await new Promise((resolve) => requestAnimationFrame(resolve));
   cleanup();
   contactRequest.mockReset();
   verifyOtp.mockReset();
