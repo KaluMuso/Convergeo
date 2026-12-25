@@ -73,6 +73,11 @@ export function PreferencesForm({
           ([key, value]) => value !== savedPrefs[key as keyof NotificationPrefs],
         ),
       );
+      // The API refuses an empty change, and there is nothing to save anyway.
+      if (Object.keys(changed).length === 0) {
+        setStatus(labels.saved);
+        return;
+      }
       const updated = await api.patchPreferences(changed);
       const next = withResolvedWhatsappPrefs(updated);
       setPrefs(next);

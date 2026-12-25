@@ -142,6 +142,16 @@ describe("PreferencesForm", () => {
     );
   });
 
+  it("says Saved without calling the API when nothing changed", async () => {
+    const user = userEvent.setup();
+    renderForm({ whatsapp: true, sms: true, email: true });
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(patchPreferences).not.toHaveBeenCalled();
+  });
+
   it("never re-sends an untouched offers switch from a tab left open", async () => {
     patchPreferences.mockResolvedValue({
       notif_prefs: { whatsapp: false, sms: true, email: true, marketing_email: false },
