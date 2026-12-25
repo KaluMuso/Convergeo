@@ -109,4 +109,5 @@ async def test_the_status_row_still_goes_when_no_confirmation_was_queued() -> No
 @pytest.mark.asyncio
 async def test_later_status_changes_are_still_sent() -> None:
     sent = await _dispatch(_CONFIRMED, _status("shipped"))
-    assert sorted(sent.templates) == ["order_confirmed", "order_status_changed"]
+    assert set(sent.templates) == {"order_confirmed", "order_status_changed"}
+    assert len(sent.templates) == 2
