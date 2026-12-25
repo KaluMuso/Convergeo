@@ -1,13 +1,18 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildStorefrontCompare,
   CompareOtherShopsLink,
 } from "./compare-other-shops";
-import { isOpenAt, OpenStatus, type DaySchedule } from "./open-status";
+import {
+  isOpenAt,
+  lusakaIsoDate,
+  OpenStatus,
+  type DaySchedule,
+} from "./open-status";
 import {
   ClipsRow,
   directionsHref,
@@ -89,6 +94,37 @@ describe("buildStorefrontCompare", () => {
   });
 });
 
+it("passes the holiday note from the Find us section to each branch", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(Date.UTC(2026, 11, 25, 8, 0)));
+  render(
+    <FindUsSection
+      branches={[
+        {
+          landmark: "Soweto Market, stall 12",
+          lat: -15.42,
+          lng: 28.27,
+          schedule: [{ day: "fri", opens: "08:00", closes: "17:00" }],
+        },
+      ]}
+      labels={{
+        heading: "Find us",
+        directions: "Directions",
+        directionsTo: (place) => `Directions to ${place}`,
+        hoursNotShared: "Opening hours not shared yet",
+        hoursRange: (o, c) => `${o}–${c}`,
+        day: (day) => day,
+        open: "Open now",
+        closed: "Closed now",
+        holidayNote: "Public holiday today. The shop's hours may differ.",
+      }}
+    />,
+  );
+  expect(screen.getByTestId("open-status")).toHaveTextContent("Open now");
+  expect(screen.getByTestId("open-status-holiday")).toBeInTheDocument();
+  vi.useRealTimers();
+});
+
 describe("isOpenAt (Lusaka clock, mirrors API)", () => {
   // 2026-08-03 is a Monday. Lusaka = UTC+2.
   const utc = (day: number, hour: number, minute = 0) =>
@@ -110,6 +146,88 @@ describe("isOpenAt (Lusaka clock, mirrors API)", () => {
     expect(isOpenAt(bar, utc(7, 23))).toBe(true); // Fri 23:00
     expect(isOpenAt(bar, utc(8, 1))).toBe(true); // Sat 01:00
     expect(isOpenAt(bar, utc(8, 3))).toBe(false);
+  });
+
+  describe("public holidays", () => {
+    const labels = {
+      open: "Open now",
+      closed: "Closed now",
+      holidayNote: "Public holiday today. The shop's hours may differ.",
+    };
+    // Fri 25 Dec 2026 is a public holiday (Christmas Day); 10:00 Lusaka.
+    const christmas = new Date(Date.UTC(2026, 11, 25, 8, 0));
+    // Mon 28 Dec 2026 is an ordinary working day; 10:00 Lusaka.
+    const ordinary = new Date(Date.UTC(2026, 11, 28, 8, 0));
+    const allDays = (
+      ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const
+    ).map((day) => ({
+      day,
+      opens: "08:00",
+      closes: "17:00",
+    }));
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("reads the Lusaka calendar date", () => {
+      expect(lusakaIsoDate(new Date(Date.UTC(2026, 11, 24, 22, 30)))).toBe(
+        "2026-12-25",
+      );
+      expect(lusakaIsoDate(new Date(Date.UTC(2026, 11, 25, 21, 59)))).toBe(
+        "2026-12-25",
+      );
+      expect(lusakaIsoDate(new Date(Date.UTC(2026, 11, 25, 22, 0)))).toBe(
+        "2026-12-26",
+      );
+    });
+
+    it("keeps a shop that publishes holiday hours Open, and adds the note", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(christmas);
+      render(<OpenStatus schedule={allDays} labels={labels} />);
+      expect(screen.getByTestId("open-status")).toHaveTextContent("Open now");
+      expect(screen.getByTestId("open-status-holiday")).toHaveTextContent(
+        "Public holiday today. The shop's hours may differ.",
+      );
+    });
+
+    it("never says Closed for the holiday alone: only the shop's hours do", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(christmas);
+      // Friday is absent from the published hours, so this shop says closed itself.
+      const noFriday = allDays.filter((entry) => entry.day !== "fri");
+      render(<OpenStatus schedule={noFriday} labels={labels} />);
+      expect(screen.getByTestId("open-status")).toHaveTextContent("Closed now");
+    });
+
+    it("shows no note on an ordinary day", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(ordinary);
+      render(<OpenStatus schedule={allDays} labels={labels} />);
+      expect(screen.getByTestId("open-status")).toHaveTextContent("Open now");
+      expect(screen.queryByTestId("open-status-holiday")).toBeNull();
+    });
+
+    it("shows no note when the page gives no wording for it", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(christmas);
+      render(
+        <OpenStatus
+          schedule={allDays}
+          labels={{ open: "Open now", closed: "Closed now" }}
+        />,
+      );
+      expect(screen.queryByTestId("open-status-holiday")).toBeNull();
+    });
+
+    it("shows nothing at all when no hours are published, holiday or not", () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(christmas);
+      render(<OpenStatus schedule={[]} labels={labels} />);
+      expect(screen.queryByTestId("open-status")).toBeNull();
+      expect(screen.queryByTestId("open-status-holiday")).toBeNull();
+    });
   });
 
   it("renders nothing when no hours are published", () => {
