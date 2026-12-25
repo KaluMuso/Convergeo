@@ -176,6 +176,21 @@
         "lane": "Lane {lane}",
         "openOrder": "Open order"
       },
+      "refundsOwed": {
+        "title": "Refunds owed",
+        "subtitle": "Paid orders that were cancelled and have not been refunded yet. Read-only: this list moves no money.",
+        "promise": "Buyers are promised a refund within {hours} hours. Refunds are sent by hand.",
+        "empty": "No refunds are owed.",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view refunds owed.",
+        "error": "Could not load refunds owed.",
+        "cancelledAt": "Cancelled {at}",
+        "dueBy": "Refund due by {at}",
+        "left": "{h} h {m} min left",
+        "late": "{h} h {m} min late",
+        "refundStarted": "A refund has been started.",
+        "openOrder": "Open order"
+      },
       "whatsappOutbox": {
         "title": "WhatsApp outbox",
         "subtitle": "Recent WhatsApp notification queue rows — destinations masked. Read-only.",
