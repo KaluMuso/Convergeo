@@ -258,3 +258,30 @@ def test_guard_still_sees_a_typo_match_late_in_a_long_description() -> None:
     long_body = " ".join(f"word{i}" for i in range(80)) + " chitenge"
     service = _hit("Fabric tailoring", kind="service", body=long_body)
     assert apply_relevance_guard([service], query="chitange") == [service]
+
+
+@pytest.mark.parametrize(
+    ("query", "joined", "other"),
+    [
+        ("power bank", "Powerbank 10000mAh", "Power Strip 4 Way"),
+        ("smart watch", "Smartwatch Series 5", "Smart TV 43 inch"),
+        ("air fryer", "Airfryer 5L", "Deep Fryer"),
+        ("mealie meal", "Mealiemeal 25kg", "Meal prep containers"),
+        ("ear buds", "Oraimo Earbuds", "Ear Thermometer"),
+    ],
+)
+def test_joined_spelling_in_a_title_counts_for_both_query_words(
+    query: str, joined: str, other: str
+) -> None:
+    ranked = rank_by_token_coverage([_hit(other), _hit(joined)], query=query)
+    assert ranked[0].title == joined
+
+
+def test_long_description_does_not_hide_category_words() -> None:
+    galaxy = _hit(
+        "Samsung Galaxy A15",
+        body=" ".join(f"spec{i}" for i in range(70)),
+        category_path="electronics/phones",
+    )
+    charger = _hit("Samsung Charger Fast")
+    assert rank_by_token_coverage([charger, galaxy], query="samsung phone")[0] is galaxy

@@ -141,7 +141,27 @@ def _coverage_match(token: str, compact: str, words: set[str]) -> bool:
     plain = _plain(token)
     if plain in words:
         return True
-    return len(token) >= MIN_FUZZY_TOKEN_LENGTH + 1 and any(_is_near_word(token, w) for w in words)
+    return len(token) >= MIN_FUZZY_TOKEN_LENGTH + 1 and any(
+        abs(len(w) - len(token)) <= 1 and _is_near_word(token, w) for w in words
+    )
+
+
+def _coverage_text(hit: SearchHit) -> tuple[str, set[str]]:
+    """Compact text and plain word set for ranking: title, category and aliases in full,
+    only the first words of the (possibly long) description."""
+    body_words = tokenize(hit.body or "")[:MAX_HIT_WORDS]
+    head = " ".join([hit.title, hit.category_path or "", *(hit.locale_terms or [])]).lower()
+    text = f"{head} {' '.join(body_words)}"
+    return re.sub(r"[^a-z0-9]", "", text), {_plain(w) for w in tokenize(text)}
+
+
+def _matched_count(tokens: list[str], compact: str, words: set[str]) -> int:
+    """How many query words the hit has; "power bank" counts both for "Powerbank"."""
+    matched = [_coverage_match(t, compact, words) for t in tokens]
+    for i in range(len(tokens) - 1):
+        if not (matched[i] and matched[i + 1]) and _plain(tokens[i] + tokens[i + 1]) in words:
+            matched[i] = matched[i + 1] = True
+    return sum(matched)
 
 
 def rank_by_token_coverage(
@@ -151,9 +171,10 @@ def rank_by_token_coverage(
 
     The trigram lane compares the whole query to a title, so a short title such as
     "Samsung Phone Charger" can outrank "Samsung Galaxy A15" for "samsung phone". Counting
-    the query words each hit really contains (title, brand/body, category, aliases; typo
-    tolerant) fixes the order of multi-word searches. Filler words ("for", "in", "lusaka")
-    never count, and fewer than two, or more than four, real words leaves the order alone.
+    the query words each hit really contains (title, brand/body, category, aliases; whole
+    words, plural and typo tolerant) fixes the order of multi-word searches. Filler words
+    ("for", "in", "lusaka") never count, and fewer than two, or more than four, real words
+    leaves the order alone.
     """
     own = significant_tokens(query)
     tokens = [t for t in own if t not in FILLER_WORDS]
@@ -165,9 +186,8 @@ def rank_by_token_coverage(
     window, rest = hits[:COVERAGE_MAX_HITS], hits[COVERAGE_MAX_HITS:]
     scored: list[tuple[int, int, SearchHit]] = []
     for position, hit in enumerate(window):
-        haystack, compact, _all_words = _hit_index(hit)
-        words = {_plain(w) for w in tokenize(haystack)[:MAX_HIT_WORDS]}
-        matched = sum(1 for t in tokens if _coverage_match(t, compact, words))
+        compact, words = _coverage_text(hit)
+        matched = _matched_count(tokens, compact, words)
         # A synonym/alias expansion counts once, so "foni" == "phone" is not a bonus word.
         if matched < len(tokens) and any(_coverage_match(t, compact, words) for t in extra):
             matched += 1
