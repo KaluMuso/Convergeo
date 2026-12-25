@@ -10,8 +10,6 @@ import os
 import re
 from dataclasses import replace
 from datetime import UTC, datetime
-from functools import lru_cache
-from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol
 
 from app.deps import get_supabase_client
@@ -36,6 +34,7 @@ from app.services.notifications.fallback import (
     enqueue_fallback_row,
     evaluate_lifecycle_fallback,
 )
+from app.services.whatsapp.messages import load_whatsapp_messages
 from app.services.whatsapp_inbound import handle_inbound_message
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import PlainTextResponse
@@ -54,20 +53,6 @@ CHANNEL_WHATSAPP = "whatsapp"
 EVENT_OPT_STOP = "whatsapp_opt_stop"
 EVENT_OPT_START = "whatsapp_opt_start"
 TEMPLATE_COMPLIANCE_CONFIRMATION = "compliance_confirmation"
-_NOTIFICATIONS_I18N_DIR_ENV = "VERGEO5_NOTIFICATIONS_I18N_DIR"
-
-
-@lru_cache(maxsize=1)
-def _notifications_i18n_dir() -> Path | None:
-    override = os.environ.get(_NOTIFICATIONS_I18N_DIR_ENV, "").strip()
-    if override:
-        path = Path(override)
-        return path if path.is_dir() else None
-    for parent in Path(__file__).resolve().parents:
-        candidate = parent / "packages" / "i18n" / "messages"
-        if candidate.is_dir():
-            return candidate
-    return None
 
 
 _STOP_KEYWORDS = frozenset({"stop", "unsubscribe", "cancel", "end", "quit"})
@@ -349,17 +334,6 @@ def _resolve_unique_profile_by_phone(client: Any, phone: str) -> dict[str, Any] 
     return next(iter(found.values()))
 
 
-def _load_notifications_messages(locale: str) -> dict[str, Any]:
-    base = _notifications_i18n_dir()
-    if base is None:
-        return {}
-    path = base / locale / "notifications.json"
-    if not path.is_file():
-        return {}
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    return raw if isinstance(raw, dict) else {}
-
-
 def _resolve_compliance_message(
     locale: str,
     *,
@@ -367,7 +341,7 @@ def _resolve_compliance_message(
 ) -> str:
     key = "stopConfirmation" if kind == "stop" else "startConfirmation"
     for candidate in (locale.strip().lower(), "en"):
-        messages = _load_notifications_messages(candidate)
+        messages = load_whatsapp_messages(candidate)
         compliance = messages.get("compliance")
         if isinstance(compliance, dict):
             value = compliance.get(key)
@@ -976,7 +950,7 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
             sender=sender,
             item=item,
             profile=_resolve_unique_profile_by_phone(client, sender),
-            load_messages=_load_notifications_messages,
+            load_messages=load_whatsapp_messages,
         )
         if outcome == "disabled":
             _log_unknown_inbound(phone=sender, message=item)

@@ -494,6 +494,21 @@ def assert_no_psql_binary(name: str) -> None:
     log("runtime image carries no psql binary (native adapter is in-process)")
 
 
+def assert_whatsapp_replies_have_text(name: str) -> None:
+    """The image must carry the text of the replies the WhatsApp webhook sends itself."""
+    code = (
+        "from app.routers.webhooks_whatsapp import _resolve_compliance_message as text;"
+        "from app.services.whatsapp.messages import load_whatsapp_messages as load;"
+        "assert all(text(loc, kind=kind) for loc in ('en', 'bem') for kind in ('stop', 'start'));"
+        "assert load('en')['inbound']['noOrders'];"
+        "print('__TEXT_OK__')"
+    )
+    probe = _docker("exec", name, "python", "-c", code, check=False, capture=True)
+    if "__TEXT_OK__" not in probe.stdout:
+        raise SmokeError(f"runtime image has no WhatsApp reply text: {probe.stderr[-500:]}")
+    log("runtime image carries the WhatsApp reply text")
+
+
 # --------------------------------------------------------------------------- #
 # Drive the COD order through the real API + assert the persisted outcome.
 # --------------------------------------------------------------------------- #
@@ -670,6 +685,7 @@ def main() -> int:
         run_container(image, name, dsn, auth.supabase_url)
         wait_for_health(base_url, name)
         assert_no_psql_binary(name)
+        assert_whatsapp_replies_have_text(name)
 
         body = drive_cod_confirmation(base_url, auth.token, name)
         assert_api_response(body)
