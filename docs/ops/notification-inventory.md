@@ -109,8 +109,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `vendor_order_unconfirmed_alert` | ops | Vendor slow to confirm      | none           | -      | yes                   |
 | `admin_cod_confirm_call`         | ops | Cash order needs a call     | orders@        | -      | no                    |
 | `payout_failure_alert`           | ops | Founder alert via n8n email | none           | -      | no                    |
-| `order-support-request`          | ops | Support record              | none           | -      | no                    |
-| `lane1-return-intent`            | ops | Return intent record        | none           | -      | no                    |
+| `admin_order_support_request`    | ops | Shopper problem report      | orders@        | -      | no                    |
 | `admin-support-reply`            | ops | Admin support reply         | none           | -      | no                    |
 | `beta_feedback`                  | ops | Beta feedback to the team   | none           | -      | no                    |
 

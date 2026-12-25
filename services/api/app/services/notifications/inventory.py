@@ -144,8 +144,7 @@ INVENTORY: tuple[Entry, ...] = (
     _e("vendor_order_unconfirmed_alert", "ops", "Vendor slow to confirm", "n/a", kind=_OPS),
     _e("admin_cod_confirm_call", "ops", "Cash order needs a confirmation call", "n/a", kind=_OPS),
     _e("payout_failure_alert", "ops", "Founder alert via n8n email", "n/a", kind=_OPS),
-    _e("order-support-request", "ops", "Support record", "n/a", kind=_OPS),
-    _e("lane1-return-intent", "ops", "Return intent record", "n/a", kind=_OPS),
+    _e("admin_order_support_request", "ops", "Shopper problem report to support", "n/a", kind=_OPS),
     _e("admin-support-reply", "ops", "Admin support reply", "n/a", kind=_OPS),
     _e("beta_feedback", "ops", "Beta feedback to the team", "n/a", kind=_OPS),
     # --- Marketing: consent + quiet hours, not part of the never-silent set -------------

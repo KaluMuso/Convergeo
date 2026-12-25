@@ -301,6 +301,16 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "\u201cCash orders waiting for a call\u201d. Call the customer, then press "
         "\u201cConfirmed by phone\u201d on the order.</p>",
     ),
+    # Ops: a shopper's report that needs a person (sent to the admins who handle support).
+    "admin_order_support_request": (
+        ORDERS,
+        "Order {order_id}: shopper reported a problem",
+        "<p>A shopper reported a problem on order <strong>{order_id}</strong>.</p>"
+        "<p><strong>Type:</strong> {category}</p>"
+        "<p><strong>What they wrote:</strong> {description_preview}</p>"
+        "<p>Open the admin app, find the order, and contact the shopper from there. "
+        "Their phone number is on the order, not in this email.</p>",
+    ),
     "review_request": (
         ORDERS,
         "How was your order from {shop_name}?",
