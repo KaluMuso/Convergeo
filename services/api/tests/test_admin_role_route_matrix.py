@@ -38,6 +38,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/analytics/revenue",
             "GET /admin/analytics/status",
             "GET /admin/boards/returns",
+            "GET /admin/boards/returns/{return_id}/photos",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",
             "GET /admin/disputes/{dispute_id}/notes",
@@ -59,6 +60,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
             "GET /admin/disputes/{dispute_id}/notes",
             "GET /admin/boards/orders-today",
             "GET /admin/boards/returns",
+            "GET /admin/boards/returns/{return_id}/photos",
             "GET /admin/orders/search",
             "GET /admin/orders/{order_id}",
             "POST /admin/disputes/{dispute_id}/decide",
@@ -74,6 +76,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "support.manage": frozenset(
         {
             "GET /admin/boards/returns",
+            "GET /admin/boards/returns/{return_id}/photos",
             "GET /admin/boards/whatsapp-outbox",
             "GET /admin/disputes",
             "GET /admin/disputes/{dispute_id}",

@@ -16,6 +16,8 @@ type Loaded =
   | { state: "error" }
   | { state: "ok"; count: number; overdue: number };
 
+type ReturnsResponse = { items: Array<{ status: string; sla_badge: string }> };
+
 type ReadyOrdersResponse = { flag_enabled: boolean; ready_orders: unknown[] };
 
 const TONE_CLASS: Record<TodayTone, string> = {
@@ -110,6 +112,7 @@ export function TodayBoard({ locale, placedCount, placedLoading }: TodayBoardPro
   const t = useTranslations("admin.today");
   const [kyc, setKyc] = useState<Loaded>({ state: "loading" });
   const [disputes, setDisputes] = useState<Loaded>({ state: "loading" });
+  const [returns, setReturns] = useState<Loaded>({ state: "loading" });
   const [ready, setReady] = useState<Loaded>({ state: "loading" });
   const [products, setProducts] = useState<Loaded>({ state: "loading" });
   const [now, setNow] = useState<Date | null>(null);
@@ -127,10 +130,23 @@ export function TodayBoard({ locale, placedCount, placedLoading }: TodayBoardPro
       };
     setKyc({ state: "loading" });
     setDisputes({ state: "loading" });
+    setReturns({ state: "loading" });
     setReady({ state: "loading" });
     setProducts({ state: "loading" });
     void loadList("/admin/vendors?status=pending").then(settle(setKyc));
     void loadList("/admin/disputes").then(settle(setDisputes));
+    void dashboardApi
+      .request<ReturnsResponse>("/admin/boards/returns")
+      .then((board): Loaded => {
+        const waiting = board.items.filter((item) => item.status === "requested");
+        return { state: "ok", count: waiting.length, overdue: countOverdue(waiting) };
+      })
+      .catch((error: unknown): Loaded =>
+        classifyAdminRequestError(error).kind === "permission"
+          ? { state: "denied" }
+          : { state: "error" },
+      )
+      .then(settle(setReturns));
     void dashboardApi
       .request<ReadyOrdersResponse>("/admin/dispatch/board")
       .then((board): Loaded => ({
@@ -248,6 +264,17 @@ export function TodayBoard({ locale, placedCount, placedLoading }: TodayBoardPro
             loaded={disputes}
             escalate={disputes.state === "ok" && disputes.overdue > 0}
             detail={disputes.state === "ok" ? t("overdueCount", { count: disputes.overdue }) : null}
+          />
+        </li>
+        <li>
+          <TodayCard
+            testId="today-returns"
+            href={`/${locale}/orders/returns`}
+            title={t("returns.title")}
+            hint={t("returns.hint")}
+            loaded={returns}
+            escalate={returns.state === "ok" && returns.overdue > 0}
+            detail={returns.state === "ok" ? t("overdueCount", { count: returns.overdue }) : null}
           />
         </li>
         <li>

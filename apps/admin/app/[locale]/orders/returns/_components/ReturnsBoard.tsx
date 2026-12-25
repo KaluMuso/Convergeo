@@ -1,6 +1,6 @@
 "use client";
 
-import { formatLusakaDateTime } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { Skeleton } from "@vergeo/ui/src/skeleton";
 import Link from "next/link";
@@ -10,8 +10,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useAdminPermissions } from "../../../../../lib/roles-api";
 import { classifyAdminRequestError } from "../../../_components/admin-request";
 import { AdminLoadFailure } from "../../../_components/AdminLoadFailure";
+import { DisputeSlaBadge } from "../../../disputes/_components/DisputeSlaBadge";
 import { ordersApi } from "../../_components/api";
 import { shortOrderRef } from "../../_components/OrderSearch";
+
+import { ReturnPhotos } from "./ReturnPhotos";
 
 type Row = {
   id: string;
@@ -19,6 +22,12 @@ type Row = {
   lane: number;
   order_id: string | null;
   item_title: string | null;
+  item_total_ngwee: number;
+  photo_count: number;
+  customer_display_name: string | null;
+  customer_phone: string | null;
+  vendor_display_name: string | null;
+  sla_badge: string;
   created_at: string;
 };
 
@@ -78,9 +87,23 @@ export function ReturnsBoard({ locale }: { locale: string }) {
       {items.map((row) => (
         <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="min-w-0 space-y-1">
-            <p className="text-sm font-medium capitalize">{row.status}</p>
-            <p className="text-xs text-muted">{row.item_title ?? row.id.slice(0, 8)}</p>
-            <p className="text-xs text-muted">{t("lane", { lane: row.lane })}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm font-medium capitalize">{row.status}</p>
+              <DisputeSlaBadge badge={row.sla_badge} />
+            </div>
+            <p className="text-sm">
+              {row.item_title ?? row.id.slice(0, 8)} · {formatK(row.item_total_ngwee)}
+            </p>
+            <p className="text-xs text-muted">{row.lane === 1 ? t("faulty") : t("changedMind")}</p>
+            <p className="text-xs text-muted">
+              {t("buyer", {
+                name: row.customer_display_name ?? t("noName"),
+                phone: row.customer_phone ?? t("noPhone"),
+              })}
+            </p>
+            {row.vendor_display_name ? (
+              <p className="text-xs text-muted">{t("shop", { name: row.vendor_display_name })}</p>
+            ) : null}
           </div>
           <div className="flex flex-col items-end gap-1 text-xs text-muted">
             <span>{formatLusakaDateTime(new Date(row.created_at), locale)}</span>
@@ -94,6 +117,7 @@ export function ReturnsBoard({ locale }: { locale: string }) {
               </Link>
             ) : null}
           </div>
+          <ReturnPhotos returnId={row.id} count={row.photo_count} />
         </li>
       ))}
     </ul>

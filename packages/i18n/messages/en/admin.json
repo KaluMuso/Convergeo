@@ -178,14 +178,28 @@
       },
       "returnsInProgress": {
         "title": "Returns in progress",
-        "subtitle": "Return requests awaiting completion. Read-only.",
+        "subtitle": "Return requests still open, oldest first. They turn overdue after 48 hours. Read-only.",
         "empty": "No returns in progress.",
         "loading": "Loading returns…",
         "retry": "Try again",
         "permissionDenied": "You do not have permission to view returns.",
         "error": "Could not load returns.",
-        "lane": "Lane {lane}",
-        "openOrder": "Open order"
+        "openOrder": "Open order",
+        "faulty": "Faulty or wrong item",
+        "changedMind": "Changed their mind",
+        "buyer": "Buyer: {name} · {phone}",
+        "shop": "Shop: {name}",
+        "noName": "no name",
+        "noPhone": "no phone",
+        "photos": {
+          "show": "{count, plural, one {Show # photo} other {Show # photos}}",
+          "refresh": "Load the photos again",
+          "loading": "Loading photos…",
+          "none": "No photos were sent.",
+          "error": "Could not load the photos.",
+          "unavailable": "This photo can't be opened.",
+          "alt": "Return photo {number}"
+        }
       },
       "whatsappOutbox": {
         "title": "WhatsApp outbox",
@@ -2541,6 +2555,10 @@
     "notifications": {
       "title": "Failed notifications",
       "hint": "No failed-notification count is available in this console yet. Check the support log for message history."
+    },
+    "returns": {
+      "title": "Returns to answer",
+      "hint": "Return requests waiting for an answer."
     }
   },
   "auditLogUi": {
