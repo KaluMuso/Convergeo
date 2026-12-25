@@ -7,6 +7,7 @@ import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { adminErrorMessage } from "../../../../../lib/admin-error";
 import { decisionFailureReference, withDecisionRetry } from "../../../../../lib/decision-retry";
 import { AdminLoadFailure } from "../../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../../_components/queue-load-failure";
@@ -23,6 +24,7 @@ type PendingCanonicalQueueProps = {
 
 export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
   const t = useTranslations("admin.moderation.canonical");
+  const te = useTranslations("admin.requestErrors");
   const [items, setItems] = useState<CanonicalQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +107,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
       notify.success(t("dialog.success"));
       await load();
     } catch (err) {
-      setActionError(t("dialog.failure"));
+      setActionError(adminErrorMessage(err, te, t("dialog.failure")));
       const reference = decisionFailureReference(err);
       setActionHint(
         [

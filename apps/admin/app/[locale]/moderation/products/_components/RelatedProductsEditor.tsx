@@ -4,6 +4,8 @@ import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 
+import { adminErrorMessage } from "../../../../../lib/admin-error";
+
 import {
   getProductRelations,
   type ProductRelationItem,
@@ -27,6 +29,7 @@ function toRow(item: ProductRelationItem | ProductSummary): RelatedRow {
 
 export function RelatedProductsEditor() {
   const t = useTranslations("admin.moderation.related");
+  const te = useTranslations("admin.requestErrors");
 
   const [anchor, setAnchor] = useState<ProductSummary | null>(null);
   const [anchorQuery, setAnchorQuery] = useState("");
@@ -51,8 +54,8 @@ export function RelatedProductsEditor() {
     setError(null);
     try {
       setAnchorResults(await searchProducts(query));
-    } catch {
-      setError(t("searchError"));
+    } catch (err) {
+      setError(adminErrorMessage(err, te, t("searchError")));
     } finally {
       setAnchorSearching(false);
     }
@@ -71,8 +74,8 @@ export function RelatedProductsEditor() {
       try {
         const response = await getProductRelations(product.id);
         setRelated(response.related.map(toRow));
-      } catch {
-        setError(t("loadError"));
+      } catch (err) {
+        setError(adminErrorMessage(err, te, t("loadError")));
         setRelated([]);
       } finally {
         setLoadingRelated(false);
@@ -97,8 +100,8 @@ export function RelatedProductsEditor() {
     setError(null);
     try {
       setAddResults(await searchProducts(query));
-    } catch {
-      setError(t("searchError"));
+    } catch (err) {
+      setError(adminErrorMessage(err, te, t("searchError")));
     } finally {
       setAddSearching(false);
     }
@@ -151,8 +154,8 @@ export function RelatedProductsEditor() {
       setRelated(response.related.map(toRow));
       setMessage(t("saved"));
       notify.success(t("saved"));
-    } catch {
-      setError(t("saveError"));
+    } catch (err) {
+      setError(adminErrorMessage(err, te, t("saveError")));
     } finally {
       setSaving(false);
     }
