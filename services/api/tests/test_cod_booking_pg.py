@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 from app.errors import AppError
+from app.services.commissions.engine import capture_order_commission
 from app.services.escrow import release_accounting
 from app.services.ledger.engine import LedgerError, post_transaction
 from app.services.ledger.templates import LedgerTemplate
@@ -251,7 +252,7 @@ def test_a_dispute_cannot_open_between_the_collection_and_the_release(
     """The booking holds the order lock from its first check to its last posting, so a
     dispute opened meanwhile waits and then finds the finished booking."""
     order_id = _cash_order(db)
-    real_capture = cod.capture_order_commission
+    real_capture = capture_order_commission
     opened_at: list[float] = []
 
     def open_dispute() -> None:
@@ -293,7 +294,7 @@ def _held_booking(db: PgConn, monkeypatch: pytest.MonkeyPatch) -> str:
         collected_ngwee=ctx.collectable_ngwee,
         vendor_id=ctx.vendor_id,
     )
-    cod.capture_order_commission(
+    capture_order_commission(
         order_id=order_id,
         commission_snapshot=ctx.commission_snapshot,
         idempotency_key_prefix=f"cod-commission-{order_id}",
@@ -893,15 +894,16 @@ def test_a_claim_with_a_real_refund_behind_it_is_kept(db: PgConn, backing: str) 
     assert _gate(db, order_id) == "refund"
 
 
-def _post_refund(order_id: str) -> Any:
+def _post_refund(order_id: str, amount: int = SUBTOTAL, **links: Any) -> Any:
     from app.services.escrow.order_money_gate import refund_posting_guard_sql
 
     return post_transaction(
         idempotency_key=f"rf-{order_id}-ledger",
         template=LedgerTemplate.REFUND_LANE1,
         order_id=order_id,
-        refund_ngwee=SUBTOTAL,
-        precondition_sql=refund_posting_guard_sql(order_id),
+        refund_ngwee=amount,
+        precondition_sql=refund_posting_guard_sql(order_id, replay_key=f"rf-{order_id}-ledger"),
+        **links,
     )
 
 
@@ -930,6 +932,54 @@ def test_a_refund_that_posts_first_keeps_the_release_out(db: PgConn) -> None:
     assert _gate(db, order_id) == "refund"
     assert _refusal(order_id)[0] == "release_blocked"
     assert _post_refund(order_id).created is False
+
+
+def test_a_replay_of_a_posted_refund_is_not_judged_against_the_release(db: PgConn) -> None:
+    """A partial refund posted, the shop got the rest, and a late duplicate call arrives."""
+    from app.services.escrow import order_money_gate as gates
+
+    order_id = _cash_order(db)
+    gates.decide_refund_phase_under_gate(order_id)
+    _post_refund(order_id, 40_000)
+    gates.claim_release_gate(order_id)
+    assert _gate(db, order_id) == "release"
+
+    guard_sql = gates.refund_posting_guard_sql(order_id, replay_key=f"rf-{order_id}-ledger")
+    assert db.run("BEGIN;\n" + guard_sql + "\nCOMMIT;").ok
+    other = gates.refund_posting_guard_sql(order_id, replay_key="another-refund-ledger")
+    assert "refund_gate_lost" in str(db.run("BEGIN;\n" + other + "\nCOMMIT;").error)
+
+
+def test_the_shop_waits_while_a_recorded_refund_is_not_posted_yet(db: PgConn) -> None:
+    from app.services.escrow import order_money_gate as gates
+
+    def record(refund_id: str, amount: int) -> None:
+        result = db.run(
+            "INSERT INTO public.refunds "
+            "(id, order_id, source_key, lane, amount_ngwee, status, breakdown) VALUES "
+            f"('{refund_id}', '{order_id}', '{refund_id}', 1, {amount}, 'processing', '{{}}');"
+        )
+        assert result.ok, result.error
+
+    order_id = _cash_order(db)
+    gates.decide_refund_phase_under_gate(order_id)
+    first, second = str(uuid.uuid4()), str(uuid.uuid4())
+    record(first, 40_000)
+    _post_refund(order_id, 40_000, refund_id=first)
+    record(second, 30_000)  # the second item: recorded, then the process died
+
+    with pytest.raises(gates.OrderMoneyGateError, match="order_refunded"):
+        gates.claim_release_gate(order_id)
+
+    post_transaction(
+        idempotency_key=f"second-{order_id}",
+        template=LedgerTemplate.REFUND_LANE1,
+        order_id=order_id,
+        refund_ngwee=30_000,
+        refund_id=second,
+    )
+    gates.claim_release_gate(order_id)  # now the remainder is known
+    assert _gate(db, order_id) == "release"
 
 
 @pytest.fixture(autouse=True)

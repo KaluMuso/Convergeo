@@ -351,7 +351,9 @@ def _post_pre_release_ledger(
             refund_id=refund_id,
             refund_ngwee=lane1.refund_ngwee,
             promo_return_ngwee=promo_return_ngwee,
-            precondition_sql=refund_posting_guard_sql(order_id),
+            precondition_sql=refund_posting_guard_sql(
+                order_id, replay_key=f"{ledger_key_base}-ledger"
+            ),
         )
         txn_ids.append(posted.id)
     else:
@@ -367,7 +369,9 @@ def _post_pre_release_ledger(
             restocking_fee_ngwee=lane2.restocking_fee_ngwee,
             vendor_id=vendor_id,
             promo_return_ngwee=promo_return_ngwee,
-            precondition_sql=refund_posting_guard_sql(order_id),
+            precondition_sql=refund_posting_guard_sql(
+                order_id, replay_key=f"{ledger_key_base}-ledger"
+            ),
         )
         txn_ids.append(posted.id)
     return tuple(txn_ids)
@@ -747,7 +751,7 @@ def _mark_refund_failed_for_cap(
     try:
         service_client.client.table("refunds").update(
             {"status": "failed", "breakdown": failed_breakdown}
-        ).eq("id", refund_id).execute()
+        ).eq("id", refund_id).eq("status", "processing").execute()
     except Exception:
         logger.exception("could not mark capped refund %s failed", refund_id)
 

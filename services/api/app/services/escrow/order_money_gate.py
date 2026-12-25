@@ -44,8 +44,13 @@ def _sql_uuid(value: str) -> str:
     return f"'{value}'::uuid"
 
 
-def _escrow_remainder_cte(order_sql: str) -> str:
-    """SQL fragment: CTE ``escrow_rem`` with charged/commission/released/refunded/remaining."""
+def _escrow_remainder_cte(order_sql: str, *, active_statuses_sql: str) -> str:
+    """SQL fragment: CTE ``escrow_rem`` with charged/commission/released/refunded/remaining.
+
+    ``remainder_ok`` also needs every active refund to be posted: one that is recorded but
+    not posted yet (a crash in between) still has to come out of this escrow, so the shop's
+    remainder is not known until it does.
+    """
     refund_kinds_sql = ", ".join(sql_literal(k) for k in sorted(REFUND_LEDGER_KINDS))
     return f"""
 escrow_rem AS (
@@ -68,7 +73,14 @@ escrow_rem AS (
     AND la.kind = 'escrow'
 ),
 remainder_ok AS (
-  SELECT (refunded > 0 AND (charged - commission - released - refunded) > 0) AS ok
+  SELECT (
+    refunded > 0 AND (charged - commission - released - refunded) > 0
+    AND NOT EXISTS (
+      SELECT 1 FROM public.refunds r
+      WHERE r.order_id = {order_sql} AND r.status IN ({active_statuses_sql})
+        AND NOT EXISTS (
+          SELECT 1 FROM public.ledger_transactions posted WHERE posted.refund_id = r.id))
+  ) AS ok
   FROM escrow_rem
 )
 """
@@ -87,7 +99,7 @@ def claim_release_gate(order_id: str) -> None:
     order_sql = _sql_uuid(order_id)
     statuses_sql = ", ".join(sql_literal(s) for s in sorted(ACTIVE_REFUND_STATUSES))
     refund_kinds_sql = ", ".join(sql_literal(k) for k in sorted(REFUND_LEDGER_KINDS))
-    rem_cte = _escrow_remainder_cte(order_sql)
+    rem_cte = _escrow_remainder_cte(order_sql, active_statuses_sql=statuses_sql)
     script = f"""
 BEGIN;
 {order_row_share_lock_sql(order_sql)}
@@ -207,14 +219,18 @@ COMMIT;
 REFUND_GATE_LOST = "refund_gate_lost"
 
 
-def refund_posting_guard_sql(order_id: str) -> str:
+def refund_posting_guard_sql(order_id: str, *, replay_key: str) -> str:
     """``precondition_sql`` for a pre-release refund: the escrow is still the refund's.
 
     The claim is taken in an earlier transaction. By the time the refund posts (perhaps
     much later, in a retry after a crash) another refund on the order may have been
     refused and given the shared claim back, and a release may have taken it. Checked
     under the order lock in the posting's own transaction, so exactly one of the two
-    drains the escrow. An already posted refund never reaches this (idempotent key).
+    drains the escrow.
+
+    ``replay_key`` is the posting's own idempotency key. A second call that read "not
+    posted" just before the first one posted is a replay, which writes nothing, so it is
+    not judged against a claim the release may rightly hold by now.
 
     A cancelled event whose advance was recovered refunds from escrow although a release
     happened, so its ``release`` claim is expected.
@@ -225,6 +241,10 @@ def refund_posting_guard_sql(order_id: str) -> str:
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
 DO $refund_gate_guard$
 BEGIN
+  IF EXISTS (SELECT 1 FROM public.ledger_transactions
+             WHERE idempotency_key = {sql_literal(replay_key)}) THEN
+    RETURN;
+  END IF;
   INSERT INTO public.order_money_gates (order_id, gate) VALUES ({order_sql}, 'refund')
   ON CONFLICT (order_id) DO NOTHING;
   IF (SELECT gate FROM public.order_money_gates WHERE order_id = {order_sql}) <> 'refund'
