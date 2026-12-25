@@ -124,6 +124,8 @@ export function PayoutMethodForm({ locale, payoutZamtelEnabled }: PayoutMethodFo
     } catch (err) {
       if (err instanceof ApiError && err.code === "payout_method_name_mismatch") {
         setError(t("payouts.errors.nameMismatch"));
+      } else if (err instanceof ApiError && err.code === "payout.number_in_use") {
+        setError(t("payouts.errors.numberInUse"));
       } else if (err instanceof ApiError && err.code === "payout.rail_number_mismatch") {
         setError(t("payouts.errors.networkMismatch"));
       } else if (err instanceof ApiError && err.code === "reauth_required") {

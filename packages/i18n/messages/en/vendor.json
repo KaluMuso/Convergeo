@@ -1919,6 +1919,7 @@
       "otpSendFailed": "We could not send the code. Try again.",
       "reauthRequired": "Add a verified email to your account before changing payout details.",
       "nameMismatch": "The name on this mobile money number is not your name. Use a number in your name.",
+      "numberInUse": "Another shop already uses this number. Use a different number, or contact support if it is yours.",
       "kycRequired": "Finish your ID check (KYC) before changing where we send your money.",
       "payoutsPaused": "You changed your number, so money sending is paused for 24 hours.",
       "rateLimited": "Too many tries. Wait a minute, then try again.",

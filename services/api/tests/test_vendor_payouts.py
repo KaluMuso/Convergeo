@@ -430,6 +430,71 @@ def test_method_change_emits_notification(
     )
 
 
+def _save_number(api_client: TestClient, *, name_matches: bool = True) -> Any:
+    with (
+        patch("app.routers.vendor_payouts.verify_reauth_otp", return_value=None),
+        patch(
+            "app.routers.vendor_payouts.resolve_and_score_momo_name",
+            new_callable=AsyncMock,
+            return_value=MomoNameMatchResult(
+                phone="0967888777",
+                operator="mtn",
+                resolved_name="Chanda Mwansa" if name_matches else "Someone Else",
+                legal_name="Chanda Mwansa",
+                match_score=1.0 if name_matches else 0.1,
+                matched=name_matches,
+                recorded_at=datetime.now(UTC).isoformat(),
+                raw={},
+            ),
+        ),
+    ):
+        return api_client.post(
+            "/vendor/payouts/method",
+            headers={"Authorization": f"Bearer {TOKEN_A}"},
+            json={"payout_msisdn": "0967888777", "payout_rail": "mtn", "otp": "123456"},
+        )
+
+
+@pytest.mark.parametrize("stored", ["0967888777", "260967888777", "+260967888777"])
+def test_number_of_another_shop_owner_is_refused(
+    fake_client: FakeSupabaseClient, api_client: TestClient, stored: str
+) -> None:
+    rows = {row["id"]: row for row in fake_client.tables["vendors"].rows}
+    rows[VENDOR_B_ID]["payout_msisdn"] = stored
+
+    response = _save_number(api_client)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "payout.number_in_use"
+    assert VENDOR_B_ID not in response.text
+    assert rows[VENDOR_A_ID]["payout_msisdn"] is None
+    assert rows[VENDOR_A_ID]["payout_hold_until"] is None
+    assert fake_client.tables["notification_outbox"].rows == []
+
+
+def test_second_shop_of_the_same_owner_may_share_the_number(
+    fake_client: FakeSupabaseClient,
+) -> None:
+    from app.routers.vendor_payouts import _assert_payout_number_free
+
+    fake_client.tables["vendors"].rows.append(
+        {"id": str(uuid4()), "owner_user_id": USER_A_ID, "payout_msisdn": "0967888777"}
+    )
+    _assert_payout_number_free(
+        fake_client, owner_user_id=USER_A_ID, normalized_msisdn="0967888777"
+    )
+
+
+def test_name_check_answers_before_the_number_check(
+    fake_client: FakeSupabaseClient, api_client: TestClient
+) -> None:
+    """A person who doesn't own the number must not learn that a shop uses it."""
+    rows = {row["id"]: row for row in fake_client.tables["vendors"].rows}
+    rows[VENDOR_B_ID]["payout_msisdn"] = "0967888777"
+    response = _save_number(api_client, name_matches=False)
+    assert response.json()["error"]["code"] == "payout_method_name_mismatch"
+
+
 def test_statement_generation_ngwee_exact() -> None:
     with patch(
         "app.routers.vendor_payouts.run_sql_script",

@@ -550,6 +550,36 @@ def _current_payout_method(
     return _single_row(response)
 
 
+def _assert_payout_number_free(
+    service_client: _ServiceRoleClient,
+    *,
+    owner_user_id: str,
+    normalized_msisdn: str,
+) -> None:
+    """One payout number belongs to one shop owner (#1812).
+
+    Shops of the same owner may share a number; that has its own review
+    (``vendor_branch_payout_guard``). Older rows may hold the 260 form.
+    """
+    international = f"260{normalized_msisdn[1:]}"
+    response = (
+        service_client.client.table("vendors")
+        .select("id, owner_user_id")
+        .in_("payout_msisdn", [normalized_msisdn, international, f"+{international}"])
+        .execute()
+    )
+    if any(str(row.get("owner_user_id")) != owner_user_id for row in _rows(response)):
+        raise AppError(
+            code="payout.number_in_use",
+            message="This payout number is already registered to another shop",
+            http_status=409,
+            details={
+                "field": "payout_msisdn",
+                "message_key": "vendor.payouts.errors.numberInUse",
+            },
+        )
+
+
 @router.post("/method", response_model=PayoutMethodChangeResponse)
 async def change_payout_method(
     request: Request,
@@ -663,6 +693,14 @@ async def change_payout_method(
                 "match_score": resolve_result.match_score,
             },
         )
+
+    # Last, after the code and the name check, so this cannot be used to look up
+    # which numbers are registered.
+    _assert_payout_number_free(
+        service_client,
+        owner_user_id=owner_user_id,
+        normalized_msisdn=normalized_msisdn,
+    )
 
     hold_until = datetime.now(UTC) + timedelta(hours=24)
     update_payload = {

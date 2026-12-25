@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
+import { ApiError } from "@vergeo/config";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -115,6 +116,18 @@ describe("PayoutMethodForm", () => {
     await waitFor(() =>
       expect(changeMethod).toHaveBeenCalledWith(expect.objectContaining({ otp: "12345678" })),
     );
+  });
+
+  it("says so when another shop already uses the number", async () => {
+    changeMethod.mockRejectedValue(new ApiError("payout.number_in_use", "in use", { status: 409 }));
+    const user = userEvent.setup();
+    render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
+
+    await user.type(screen.getByPlaceholderText("payouts.method.msisdnPlaceholder"), "0761359005");
+    await user.type(screen.getByPlaceholderText("payouts.method.otpPlaceholder"), "12345678");
+    await user.click(screen.getByRole("button", { name: "payouts.method.submit" }));
+
+    expect(await screen.findByText("payouts.errors.numberInUse")).toBeInTheDocument();
   });
 
   it("auto-selects the network from the number prefix", async () => {
