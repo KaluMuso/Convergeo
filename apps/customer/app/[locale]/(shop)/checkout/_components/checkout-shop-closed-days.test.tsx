@@ -115,6 +115,16 @@ describe("checkout respects the days a shop is closed", () => {
     expect(screen.getByTestId("checkout-promise")).not.toHaveTextContent("Delivery today");
   });
 
+  it("after 14:00 the card names one arrival day and never a later one", () => {
+    vi.setSystemTime(new Date("2026-11-11T13:00:00Z")); // Wed 15:00 in Lusaka
+    renderFulfilment(buildSession(["mon", "tue", "wed", "thu", "fri", "sat"]));
+    const card = screen.getByTestId("checkout-dispatch-cutoff");
+    expect(card).toHaveTextContent(guide.cutoffAfter);
+    expect(card).not.toHaveTextContent("leaves the shop");
+    expect(card).not.toHaveTextContent("after that");
+    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery tomorrow");
+  });
+
   it("does not say it leaves the shop today when the shop is closed on Wednesdays", () => {
     renderFulfilment(buildSession(["mon", "tue", "thu", "fri", "sat"]));
     expect(screen.getByTestId("checkout-dispatch-cutoff")).toHaveTextContent(guide.cutoffClosed);
