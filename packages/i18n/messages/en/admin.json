@@ -1528,6 +1528,8 @@
       "retry": "Retry",
       "title": "Dispute review",
       "summary": "Order {orderId} · {status} · {vendor}",
+      "customerStatement": "What the buyer wrote",
+      "customerStatementEmpty": "No message from the buyer was saved.",
       "vendorResponse": "Vendor response",
       "evidenceTitle": "Evidence",
       "contextTitle": "Order context",

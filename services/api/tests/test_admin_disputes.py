@@ -606,6 +606,52 @@ def test_detail_includes_signed_evidence_and_context(
     assert body["decidable"] is True
 
 
+def _opening_row(note: str, *, actor: str = CUSTOMER_ID, before: str = "") -> dict[str, Any]:
+    return {
+        "entity_type": "dispute",
+        "entity_id": DISPUTE_ID,
+        "action": "dispute.transition",
+        "actor": actor,
+        "before": {"status": before},
+        "after": {"status": "open", "note": note},
+        "at": "2026-07-10T01:00:00Z",
+    }
+
+
+@pytest.mark.parametrize(
+    ("row", "expected"),
+    [
+        (_opening_row("The box was empty"), "The box was empty"),
+        (_opening_row("Customer opened dispute"), None),
+        (_opening_row("Customer reported order not delivered"), None),
+        (_opening_row("staff words", actor=ADMIN_ID), None),
+        (_opening_row("later step", before="open"), None),
+        (None, None),
+    ],
+)
+def test_detail_shows_the_buyers_own_words(
+    admin_disputes_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    row: dict[str, Any] | None,
+    expected: str | None,
+) -> None:
+    _seed_order_bundle(fake_client, order_id=ORDER_ID, checkout_group_id=CHECKOUT_GROUP_ID)
+    _seed_dispute(fake_client, dispute_id=DISPUTE_ID, order_id=ORDER_ID)
+    if row is not None:
+        later = {
+            **_opening_row("staff escalation", actor=ADMIN_ID, before="open"),
+            "at": "2026-07-11T01:00:00Z",
+        }
+        fake_client.tables["audit_log"].rows = [later, row]
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+
+    response = admin_disputes_client.get(f"/admin/disputes/{DISPUTE_ID}", headers=_auth_headers())
+    assert response.status_code == 200
+    assert response.json()["customer_statement"] == expected
+
+
 def test_compute_order_total_ngwee(fake_client: FakeSupabaseClient) -> None:
     _seed_order_bundle(fake_client, order_id=ORDER_ID, checkout_group_id=CHECKOUT_GROUP_ID)
     service_wrapper = MagicMock()

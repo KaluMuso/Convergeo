@@ -1316,6 +1316,8 @@
       "retry": "Réessayer",
       "title": "Examen du litige",
       "summary": "Commande {orderId} · {status} · {vendor}",
+      "customerStatement": "Ce que l'acheteur a écrit",
+      "customerStatementEmpty": "Aucun message de l'acheteur n'a été enregistré.",
       "vendorResponse": "Réponse du vendeur",
       "evidenceTitle": "Preuves",
       "contextTitle": "Contexte de la commande",

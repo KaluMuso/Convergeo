@@ -173,3 +173,68 @@ def test_order_vendor_can_respond_control(monkeypatch: pytest.MonkeyPatch) -> No
             json={"response_text": "We are happy to refund", "evidence_paths": []},
         )
     transition.assert_called_once()
+
+
+STAFF = "55555555-5555-5555-5555-555555555555"
+
+
+def _seed_with_history() -> RecordingClient:
+    fake = _seed()
+    fake.tables["disputes"][0].update(status="resolved_release", admin_decision="staff decision")
+    fake.tables["audit_log"] = [
+        {
+            "entity_type": "dispute",
+            "entity_id": DISPUTE,
+            "actor": actor,
+            "before": {"status": before},
+            "after": {"status": after, "note": note},
+            "at": f"2026-07-10T0{hour}:00:00Z",
+        }
+        for hour, (actor, before, after, note) in enumerate(
+            [
+                (OWNER, "", "open", "Item never arrived"),
+                (STAFF, "open", "under_review", "staff escalation"),
+                (STAFF, "under_review", "resolved_release", "staff decision"),
+            ]
+        )
+    ]
+    return fake
+
+
+@pytest.mark.parametrize("path", [f"/disputes/{DISPUTE}", f"/disputes/orders/{ORDER}"])
+@pytest.mark.parametrize(("user", "role"), [(OWNER, "customer"), (VENDOR_OWNER, "vendor")])
+def test_parties_see_the_steps_but_not_staff_notes_or_ids(
+    monkeypatch: pytest.MonkeyPatch, path: str, user: str, role: str
+) -> None:
+    with _client(monkeypatch, _seed_with_history(), user, role) as client:
+        resp = client.get(path, headers=AUTH)
+    assert resp.status_code == 200, resp.text
+    assert STAFF not in resp.text
+    assert "staff" not in resp.text
+    body = resp.json()
+    assert body["admin_decision"] is None
+    assert [step["to_status"] for step in body["timeline"]] == [
+        "open",
+        "under_review",
+        "resolved_release",
+    ]
+    assert [step["note"] for step in body["timeline"]] == ["Item never arrived", None, None]
+
+
+def test_vendor_dispute_list_has_no_staff_notes(monkeypatch: pytest.MonkeyPatch) -> None:
+    with _client(monkeypatch, _seed_with_history(), VENDOR_OWNER, "vendor") as client:
+        resp = client.get("/disputes/vendor/mine", headers=AUTH)
+    assert resp.status_code == 200, resp.text
+    assert len(resp.json()) == 1
+    assert STAFF not in resp.text
+    assert "staff" not in resp.text
+
+
+def test_admin_still_sees_staff_notes(monkeypatch: pytest.MonkeyPatch) -> None:
+    with _client(monkeypatch, _seed_with_history(), STAFF, "admin") as client:
+        resp = client.get(f"/disputes/{DISPUTE}", headers=AUTH)
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["admin_decision"] == "staff decision"
+    assert body["timeline"][1]["note"] == "staff escalation"
+    assert body["timeline"][1]["actor"] == STAFF
