@@ -239,6 +239,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261223220000",
     # One flag per person per Q&A item (additive, documented down).
     "20261223221000",
+    # Lost or damaged parcels paid to the shop, switched off (additive, documented down).
+    "20261226190000",
 }
 
 

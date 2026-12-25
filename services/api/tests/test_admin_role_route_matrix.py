@@ -400,6 +400,10 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "PUT /admin/vendors/{vendor_id}/whatsapp-number",
         "DELETE /admin/clip-pilot/vendors/{vendor_id}",
         "DELETE /admin/translations/overrides",
+        # Convergeo's own money to a shop (lost or damaged parcel): full admins only,
+        # not the finance permission.
+        "GET /admin/orders/{order_id}/lost-parcel-payment",
+        "POST /admin/orders/{order_id}/lost-parcel-payment",
         "GET /admin/clip-pilot",
         "GET /admin/clips",
         "GET /admin/clips/reports",
