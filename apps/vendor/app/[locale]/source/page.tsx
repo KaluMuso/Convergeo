@@ -2,6 +2,7 @@ import { LOCALES, loadNamespace, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
+import { readStorefrontFlag } from "../../../lib/api-route-probe";
 import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
 import { VendorPageSkeleton } from "../_components/page-skeleton";
 import { VendorPage } from "../_components/vendor-page";
@@ -28,7 +29,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SourcePage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const pilotHide = await fetchPilotHideConfig();
+  const [pilotHide, canAskPrice] = await Promise.all([
+    fetchPilotHideConfig(),
+    readStorefrontFlag("services_direct_quotes"),
+  ]);
   const vendor = await loadNamespace(locale as Locale, "vendor");
   const source = vendor.source as SourceMessages;
   return (
@@ -38,7 +42,7 @@ export default async function SourcePage({ params }: PageProps) {
         <p className="m-0 text-sm text-text-2">{source.intro}</p>
       </header>
       <Suspense fallback={<VendorPageSkeleton rows={4} />}>
-        <SourceHub showImportTab={pilotHide.vendorImports} />
+        <SourceHub showImportTab={pilotHide.vendorImports} canAskPrice={canAskPrice} />
       </Suspense>
     </VendorPage>
   );

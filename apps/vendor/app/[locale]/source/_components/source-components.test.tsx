@@ -104,7 +104,7 @@ describe("SourceCard", () => {
     };
     render(
       <ul>
-        <SourceCard item={service} />
+        <SourceCard item={service} canAskPrice />
       </ul>,
     );
     fireEvent.click(screen.getByText("card.requestQuote"));
@@ -118,6 +118,18 @@ describe("SourceCard", () => {
       service_id: "s1",
       requested_details: "500 flyers",
     });
+  });
+});
+
+describe("SourceCard while asking one provider is off", () => {
+  it("shows the service without a price request", () => {
+    render(
+      <ul>
+        <SourceCard item={{ ...LISTING, kind: "service", id: "s1", title: "Flyer printing" }} />
+      </ul>,
+    );
+    expect(screen.getByText("Flyer printing")).toBeTruthy();
+    expect(screen.queryByText("card.requestQuote")).toBeNull();
   });
 });
 

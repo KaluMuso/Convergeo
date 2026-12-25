@@ -13,14 +13,15 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
+import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchServiceDetail } from "../../_components/detail-fetch/fetch-service";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
-import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming-soon";
+import { PilotComingSoon } from "../../_components/pilot-coming-soon";
 
 import { BookService } from "./_components/book-service";
 import { RequestFreeService } from "./_components/request-free-service";
-import { DIRECT_QUOTES_OPEN, SERVICE_SIDEBAR_CTA_ID } from "./_components/service-booking-mode";
+import { serviceWays, SERVICE_SIDEBAR_CTA_ID } from "./_components/service-booking-mode";
 import { ServiceHowItWorks } from "./_components/service-how-it-works";
 import { ServiceJsonLd } from "./_components/service-jsonld";
 import { ServicePackages } from "./_components/service-packages";
@@ -206,10 +207,10 @@ export default async function ServiceDetailPage({ params }: PageProps) {
     messages: { catalog: catalogMessages },
     namespace: "catalog",
   }) as ServicesTranslator;
-  const [t, result, servicesLive] = await Promise.all([
+  const [t, result, storefront] = await Promise.all([
     getServicesTranslator(locale),
     fetchServiceDetail(slug),
-    isPilotAreaLive("services"),
+    fetchStorefrontConfig(),
   ]);
 
   if (result.kind === "not_found") notFound();
@@ -258,7 +259,8 @@ export default async function ServiceDetailPage({ params }: PageProps) {
     },
   };
   const packages = normalisePackages(service.packages);
-  const isQuoteBased = service.from_price_ngwee === null;
+  const servicesLive = storefront.servicesLive;
+  const ways = serviceWays(service, storefront);
   const quoteHref = `/${locale}/services/post-job?category=${encodeURIComponent(service.category)}`;
   const heroImage = service.portfolio_images[0];
   const responseLine = responseTimeLine(t, tier);
@@ -267,15 +269,12 @@ export default async function ServiceDetailPage({ params }: PageProps) {
     : service.from_price_ngwee !== null
       ? t("detail.fromPrice", { price: formatK(service.from_price_ngwee) })
       : t("detail.askForQuote");
-  const canBook = Boolean(service.bookable && service.booking_price_ngwee);
-  const directQuote = DIRECT_QUOTES_OPEN && isQuoteBased;
-  const stickyCta = service.is_free
+  const stickyCta = ways.freeRequest
     ? t("detail.stickyCta.freeCta")
-    : canBook
+    : ways.bookNow
       ? t("detail.stickyCta.bookCta")
       : t("detail.stickyCta.quoteCta");
-  const stickyHref =
-    service.is_free || canBook || directQuote ? `#${SERVICE_SIDEBAR_CTA_ID}` : quoteHref;
+  const stickyHref = ways.postJob && !ways.bookNow ? quoteHref : `#${SERVICE_SIDEBAR_CTA_ID}`;
   // Only the booking cards read messages in the browser; the rest of the page is rendered here.
   const { booking, freeBooking } = await loadNamespace(locale as Locale, "services");
   const cardMessages = { services: { booking, freeBooking } } as AbstractIntlMessages;
@@ -370,7 +369,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
             t={(key, values) => t(`packages.${key}`, values)}
             live={servicesLive}
             quoteLabels={
-              DIRECT_QUOTES_OPEN && servicesLive
+              servicesLive && storefront.servicesDirectQuotes
                 ? {
                     ...quoteLabels,
                     errors: {
@@ -425,7 +424,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
           ) : null}
 
           <ServiceHowItWorks
-            showEscrow={canBook}
+            showEscrow={servicesLive && !ways.freeRequest}
             labels={{
               heading: t("detail.howItWorks.heading"),
               step1: t("detail.howItWorks.step1"),
@@ -490,11 +489,11 @@ export default async function ServiceDetailPage({ params }: PageProps) {
         >
           {servicesLive ? (
             <NextIntlClientProvider locale={locale} messages={cardMessages}>
-              {service.is_free ? (
+              {ways.freeRequest ? (
                 <RequestFreeService locale={locale} serviceId={service.id} />
               ) : null}
 
-              {service.bookable && service.booking_price_ngwee ? (
+              {ways.bookNow && service.booking_price_ngwee ? (
                 <BookService
                   locale={locale}
                   serviceId={service.id}
@@ -502,7 +501,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
                 />
               ) : null}
 
-              {service.is_free ? null : (
+              {ways.freeRequest ? null : (
                 <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5 shadow-2">
                   <div className="space-y-1">
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-3">
@@ -517,7 +516,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
                     </p>
                   </div>
 
-                  {directQuote ? (
+                  {ways.directQuote ? (
                     <ServiceQuoteCta
                       locale={locale}
                       serviceId={service.id}

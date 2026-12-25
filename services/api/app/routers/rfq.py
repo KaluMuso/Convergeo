@@ -17,6 +17,7 @@ from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
+from app.services import pilot_gate
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.business.access import fetch_business_buyer
 from app.services.moderation.contact_strip import strip_contacts
@@ -572,7 +573,9 @@ async def create_rfq(
             details={},
         )
     if body.service_id:
-        require_services_live(service_client)  # product RFQs (supplies) stay open
+        # Product RFQs (supplies) stay open.
+        require_services_live(service_client)
+        pilot_gate.require_way_open(service_client, pilot_gate.SERVICES_DIRECT_QUOTES_FLAG)
 
     _rate_limit(
         request,

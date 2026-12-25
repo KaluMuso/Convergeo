@@ -16,6 +16,10 @@ export type StorefrontConfig = {
   birthdays: boolean;
   /** Pilot gate: false = services / events show "coming soon" and are not bookable. */
   servicesLive: boolean;
+  /** Ways to get a service besides posting a job, each with its own switch. */
+  servicesBookNow: boolean;
+  servicesFreeRequests: boolean;
+  servicesDirectQuotes: boolean;
   eventsLive: boolean;
   /** Per-checkout pilot cap (ngwee); null when unset or off. */
   pilotMaxOrderNgwee: number | null;
@@ -30,6 +34,9 @@ export const EMPTY_STOREFRONT_CONFIG: StorefrontConfig = {
   giftOrders: false,
   birthdays: false,
   servicesLive: false,
+  servicesBookNow: false,
+  servicesFreeRequests: false,
+  servicesDirectQuotes: false,
   eventsLive: false,
   pilotMaxOrderNgwee: null,
   productQuestionsEnabled: false,
@@ -53,6 +60,9 @@ export function parseStorefrontConfig(payload: unknown): StorefrontConfig {
     giftOrders: record.gift_orders_enabled === true,
     birthdays: record.birthday_greetings_enabled === true,
     servicesLive: record.services_live === true,
+    servicesBookNow: record.services_book_now === true,
+    servicesFreeRequests: record.services_free_requests === true,
+    servicesDirectQuotes: record.services_direct_quotes === true,
     eventsLive: record.events_live === true,
     pilotMaxOrderNgwee: (() => {
       const cap = nonNegativeInt(record.pilot_max_order_ngwee);

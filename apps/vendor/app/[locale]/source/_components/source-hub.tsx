@@ -35,9 +35,11 @@ type Category = { id: string; name: string; parent_id: string | null };
 type SourceHubProps = {
   /** When false, the Import tab and panel are hidden (``vendor_imports`` pilot-hide flag). */
   showImportTab?: boolean;
+  /** ``services_direct_quotes``: a shop may ask one service provider for a price. */
+  canAskPrice?: boolean;
 };
 
-export function SourceHub({ showImportTab = true }: SourceHubProps) {
+export function SourceHub({ showImportTab = true, canAskPrice = false }: SourceHubProps) {
   const t = useTranslations("vendor.source");
   const locale = useLocale();
   const router = useRouter();
@@ -202,7 +204,7 @@ export function SourceHub({ showImportTab = true }: SourceHubProps) {
               data-testid="source-results"
             >
               {items.map((item) => (
-                <SourceCard key={`${item.kind}-${item.id}`} item={item} />
+                <SourceCard key={`${item.kind}-${item.id}`} item={item} canAskPrice={canAskPrice} />
               ))}
             </ul>
           )}

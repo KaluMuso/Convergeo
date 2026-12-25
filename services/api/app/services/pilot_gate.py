@@ -1,11 +1,15 @@
 """Pilot gate: services and events stay "coming soon" until their background jobs are on.
 
-Two feature flags (``feature_flags`` table, default OFF, seeded by
+Feature flags (``feature_flags`` table, default OFF, seeded by
 ``supabase/migrations/20261129200000_pilot_services_events_flags.sql``) hold the
 money-moving customer entry points of those mountains closed:
 
-* ``services_live`` — booking a service, requesting a free service, posting a job, and
-  sending a service RFQ.
+* ``services_live`` — everything customers do with services. On its own it opens posted
+  jobs only: post a job, compare prices, accept one, pay.
+* ``services_book_now``, ``services_free_requests``, ``services_direct_quotes`` — the other
+  three ways in (book at a fixed price, ask for a free service, ask one provider for a
+  price). Each needs ``services_live`` as well. Their rows are not seeded yet, so they read
+  as OFF until a migration adds them.
 * ``events_live`` — adding event tickets to the cart and checking out a cart that holds
   tickets.
 
@@ -28,6 +32,9 @@ from app.errors import AppError
 from app.services.coupons.store import ServiceRoleClient, flag_enabled
 
 SERVICES_LIVE_FLAG: Final = "services_live"
+SERVICES_BOOK_NOW_FLAG: Final = "services_book_now"
+SERVICES_FREE_REQUESTS_FLAG: Final = "services_free_requests"
+SERVICES_DIRECT_QUOTES_FLAG: Final = "services_direct_quotes"
 EVENTS_LIVE_FLAG: Final = "events_live"
 
 
@@ -55,6 +62,26 @@ def require_services_live(service_client: ServiceRoleClient) -> None:
             "common.servicesComingSoon",
             "Services are coming soon and cannot be booked yet",
         )
+
+
+def service_way_open(service_client: ServiceRoleClient, flag: str) -> bool:
+    """One of the extra ways to get a service. Off whenever services as a whole are off."""
+    return services_live(service_client) and flag_enabled(service_client, flag)
+
+
+def require_way_open(service_client: ServiceRoleClient, flag: str) -> None:
+    """The way's own switch. Check ``services_live`` as well."""
+    if not flag_enabled(service_client, flag):
+        raise _coming_soon(
+            flag,
+            "common.servicesComingSoon",
+            "This way of getting a service is not open yet. Post a job instead.",
+        )
+
+
+def require_service_way(service_client: ServiceRoleClient, flag: str) -> None:
+    require_services_live(service_client)
+    require_way_open(service_client, flag)
 
 
 def require_events_live(service_client: ServiceRoleClient) -> None:

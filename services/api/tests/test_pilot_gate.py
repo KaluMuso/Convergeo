@@ -12,10 +12,15 @@ from app.errors import AppError
 from app.main import create_app
 from app.services.pilot_gate import (
     EVENTS_LIVE_FLAG,
+    SERVICES_BOOK_NOW_FLAG,
+    SERVICES_DIRECT_QUOTES_FLAG,
+    SERVICES_FREE_REQUESTS_FLAG,
     SERVICES_LIVE_FLAG,
     events_live,
     require_events_live,
+    require_service_way,
     require_services_live,
+    service_way_open,
     services_live,
 )
 from fastapi.testclient import TestClient
@@ -72,6 +77,20 @@ def test_require_raises_coming_soon_403_with_message_key() -> None:
     assert events.value.details["message_key"] == "common.eventsComingSoon"
 
 
+def test_each_way_to_get_a_service_needs_both_switches() -> None:
+    ways = (SERVICES_BOOK_NOW_FLAG, SERVICES_FREE_REQUESTS_FLAG, SERVICES_DIRECT_QUOTES_FLAG)
+    for way in ways:
+        assert service_way_open(_Flags({SERVICES_LIVE_FLAG: True, way: True}), way) is True
+        assert service_way_open(_Flags({SERVICES_LIVE_FLAG: False, way: True}), way) is False
+        others_on = {SERVICES_LIVE_FLAG: True} | {other: other != way for other in ways}
+        assert service_way_open(_Flags(others_on), way) is False
+        with pytest.raises(AppError) as closed:
+            require_service_way(_Flags(others_on), way)
+        assert closed.value.code == "pilot.coming_soon"
+        assert closed.value.details["flag"] == way
+        require_service_way(_Flags({SERVICES_LIVE_FLAG: True, way: True}), way)
+
+
 def test_require_passes_when_flag_on() -> None:
     require_services_live(_Flags({SERVICES_LIVE_FLAG: True}))
     require_events_live(_Flags({EVENTS_LIVE_FLAG: True}))
@@ -118,6 +137,21 @@ def test_entry_points_refuse_while_coming_soon(
     response = getattr(_client({}), method)(path, json=body)
     assert response.status_code == 403, response.text
     assert response.json()["error"]["code"] == "pilot.coming_soon"
+
+
+@pytest.mark.parametrize(
+    ("way", "path", "body"),
+    [
+        (SERVICES_BOOK_NOW_FLAG, f"/services/{UUID}/book", {"idempotency_key": IDEM}),
+        (SERVICES_FREE_REQUESTS_FLAG, f"/services/{UUID}/request-free", {"idempotency_key": IDEM}),
+        (SERVICES_DIRECT_QUOTES_FLAG, "/rfq", {"service_id": UUID, "requested_details": "Paint"}),
+    ],
+)
+def test_each_way_needs_its_own_switch(way: str, path: str, body: dict[str, Any]) -> None:
+    ways = (SERVICES_BOOK_NOW_FLAG, SERVICES_FREE_REQUESTS_FLAG, SERVICES_DIRECT_QUOTES_FLAG)
+    flags = {SERVICES_LIVE_FLAG: True} | {other: other != way for other in ways}
+    error = _client(flags).post(path, json=body).json()["error"]
+    assert (error["code"], error["details"]["flag"]) == ("pilot.coming_soon", way)
 
 
 def test_flipping_the_flag_lets_requests_through_the_gate() -> None:
