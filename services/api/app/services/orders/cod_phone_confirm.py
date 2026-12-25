@@ -7,6 +7,7 @@ from typing import Any, Protocol
 
 from app.errors import AppError
 from app.services.branches.rules import normalize_zm_msisdn
+from app.services.identity import AuthLookupError, lookup_confirmed_phone_strict
 
 
 class ServiceRoleClient(Protocol):
@@ -119,15 +120,41 @@ def _works_for_shop(service: ServiceRoleClient, vendor_id: object, actor_id: str
         .eq("business_id", str(business_id))
         .execute()
     )
-    # Invites are not linked to an account yet, so a seat is also matched by phone.
-    actor = _one(service, "profiles", "phone", actor_id)
-    phone = normalize_zm_msisdn(actor.get("phone"))
-    for seat in response.data or []:
-        branches = [str(branch) for branch in seat.get("branch_ids") or []]
-        if seat.get("status") == "revoked" or (branches and str(vendor_id) not in branches):
-            continue
-        if str(seat.get("user_id")) == actor_id:
-            return True
-        if phone and normalize_zm_msisdn(seat.get("invite_msisdn")) == phone:
-            return True
-    return False
+    seats = [seat for seat in response.data or [] if _covers(seat, str(vendor_id))]
+    if any(str(seat.get("user_id")) == actor_id for seat in seats):
+        return True
+    invited = {normalize_zm_msisdn(seat.get("invite_msisdn")) for seat in seats} - {None}
+    return bool(invited) and _holds_invited_phone(service, actor_id, invited)
+
+
+def _covers(seat: dict[str, Any], vendor_id: str) -> bool:
+    branches = [str(branch) for branch in seat.get("branch_ids") or []]
+    return seat.get("status") != "revoked" and (not branches or vendor_id in branches)
+
+
+def _holds_invited_phone(
+    service: ServiceRoleClient, actor_id: str, invited: set[str | None]
+) -> bool:
+    """Invites are not linked to accounts yet, so seats are also matched by phone.
+
+    The profile phone can be empty or edited by an admin, so the SMS-confirmed auth
+    phone decides. Without one we cannot rule the actor out, so this refuses.
+    """
+    profile = _one(service, "profiles", "phone", actor_id)
+    if normalize_zm_msisdn(profile.get("phone")) in invited:
+        return True
+    try:
+        confirmed = lookup_confirmed_phone_strict(service, user_id=actor_id)
+    except AuthLookupError as exc:
+        raise AppError(
+            code="cod_phone_confirm_check_failed",
+            message="Could not check your phone number. Try again shortly",
+            http_status=503,
+        ) from exc
+    if confirmed is None:
+        raise AppError(
+            code="cod_phone_confirm_phone_needed",
+            message="Confirm your phone number or ask a superadmin to confirm this order",
+            http_status=403,
+        )
+    return normalize_zm_msisdn(confirmed) in invited
