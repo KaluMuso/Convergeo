@@ -374,8 +374,8 @@ def _plus_minutes(value: time, minutes: int) -> time:
 
 
 def _shop_open(day: date, open_days: Collection[str] | None) -> bool:
-    """Is the shop open on this day? Missing or empty hours mean no limit."""
-    return not open_days or DAY_KEYS[day.weekday()] in open_days
+    """Is the shop open on this day? Missing (None) hours mean no limit."""
+    return open_days is None or DAY_KEYS[day.weekday()] in open_days
 
 
 def common_open_days(day_lists: Iterable[Collection[str] | None]) -> list[str] | None:

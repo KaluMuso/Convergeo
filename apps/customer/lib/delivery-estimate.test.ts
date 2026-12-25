@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import catalog from "../../../packages/i18n/messages/en/catalog.json";
+
 import {
   deliveryPromise as promiseOrNull,
   daysToFirstDispatch,
@@ -190,6 +192,19 @@ describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
       min: 2,
       max: 4,
     });
+  });
+
+  it("on Christmas Day the product page line, in the real English words, never says today", () => {
+    const text = formatDeliveryEstimate(estimateDelivery(stocked, at("2026-12-25")), {
+      deliveryToday: catalog.delivery.deliveryToday,
+      deliveryTomorrow: catalog.delivery.deliveryTomorrow,
+      deliveryDays: catalog.delivery.deliveryDays,
+      pickupToday: catalog.delivery.pickupToday,
+      pickupTomorrow: catalog.delivery.pickupTomorrow,
+      pickupDays: catalog.delivery.pickupDays,
+    });
+    expect(text).toBe("Leaves the shop tomorrow");
+    expect(text).not.toMatch(/today/i);
   });
 
   it("Christmas Day itself is not a dispatch day (Saturday the 26th is, so tomorrow)", () => {

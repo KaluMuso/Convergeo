@@ -247,6 +247,16 @@ export function StepFulfilment({
         groups: response.groups ?? [],
         addressId,
         landmark: deliveryNeeded ? landmark.trim() : null,
+        deliveryOpenDays: commonOpenDays(
+          choices
+            .filter((choice) => choice.fulfilment === "delivery")
+            .map(
+              (choice) =>
+                session.vendor_groups.find((g) => g.vendor_id === choice.vendor_id)?.open_days,
+            ),
+        ),
+        addressType,
+        promiseNeedsShop: response.delivery_promise_needs_shop === true,
       };
       setTotals(nextTotals);
       if (isOverPilotOrderCap(nextTotals.total_ngwee, pilotMaxOrderNgwee)) {

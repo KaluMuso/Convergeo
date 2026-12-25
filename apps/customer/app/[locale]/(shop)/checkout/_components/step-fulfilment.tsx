@@ -216,6 +216,12 @@ export type FulfilmentTotals = {
   addressId: string | null;
   /** Display-only: the landmark the buyer typed, echoed on the review step. */
   landmark?: string | null;
+  /** Days every delivering shop is open (null: unknown), for the review step's dates. */
+  deliveryOpenDays?: string[] | null;
+  /** Delivery address type; Work addresses are never delivered on a Saturday. */
+  addressType?: "home" | "work";
+  /** The API found no day to promise: the shop confirms it. */
+  promiseNeedsShop?: boolean;
 };
 
 /** Lazy — step 2 is only reached after contact; keeps /checkout first-load JS in budget. */
@@ -1014,6 +1020,9 @@ function IdentityCheckoutShell({
           fulfilment={{
             groups: fulfilmentTotals.groups,
             landmark: fulfilmentTotals.landmark ?? null,
+            deliveryOpenDays: fulfilmentTotals.deliveryOpenDays,
+            addressType: fulfilmentTotals.addressType,
+            promiseNeedsShop: fulfilmentTotals.promiseNeedsShop,
           }}
           labels={labels.review}
           pilotMaxOrderNgwee={pilotMaxOrderNgwee}

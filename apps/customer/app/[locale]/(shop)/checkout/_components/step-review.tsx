@@ -107,6 +107,11 @@ export type ReviewCodGuideLabels = {
 export type ReviewFulfilment = {
   groups: FulfilmentGroupResult[];
   landmark: string | null;
+  /** Days every delivering shop is open (null: unknown). */
+  deliveryOpenDays?: string[] | null;
+  addressType?: "home" | "work";
+  /** The API found no day to promise: the shop confirms it. */
+  promiseNeedsShop?: boolean;
 };
 
 export type ReviewPayment = {
@@ -225,10 +230,22 @@ export function StepReview({
     if (!template) {
       return null;
     }
+    let openDays = session.vendor_groups.find((entry) => entry.vendor_id === vendorId)?.open_days;
+    if (kind === "delivery") {
+      // Delivery follows the fulfilment step: the days every delivering shop shares, never a
+      // Saturday for a Work address, and no date when the API found none to promise.
+      if (fulfilment?.promiseNeedsShop) return labels.shopConfirmsDay ?? null;
+      openDays = fulfilment?.deliveryOpenDays ?? openDays;
+      if (fulfilment?.addressType === "work") {
+        openDays = (openDays ?? ["mon", "tue", "wed", "thu", "fri", "sat"]).filter(
+          (day) => day !== "sat",
+        );
+      }
+    }
     const date = estimateReadyDate({
       kind,
       leadTimeDays: item.lead_time_days as number,
-      openDays: session.vendor_groups.find((entry) => entry.vendor_id === vendorId)?.open_days,
+      openDays,
     });
     return date
       ? template.replace("{date}", formatEstimateDate(date, locale))

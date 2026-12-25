@@ -152,6 +152,36 @@ describe("checkout respects the days a shop is closed", () => {
     expect(screen.queryByText(/Ready /)).toBeNull();
   });
 
+  const mto = { fulfilment_mode: "made_to_order", lead_time_days: 2 };
+
+  it("review shows no delivery date when the shops share no open day", () => {
+    renderReview(buildSession(["mon", "tue"], mto), { deliveryOpenDays: [] }, "delivery");
+    expect(screen.getByText("The shop will confirm the day.")).toBeInTheDocument();
+    expect(screen.queryByText(/Arrives /)).toBeNull();
+  });
+
+  it("review shows no delivery date when the fulfilment step found none to promise", () => {
+    renderReview(buildSession(null, mto), { promiseNeedsShop: true }, "delivery");
+    expect(screen.getByText("The shop will confirm the day.")).toBeInTheDocument();
+    expect(screen.queryByText(/Arrives /)).toBeNull();
+  });
+
+  it("review shows no delivery date for a Saturday only shop and a Work address", () => {
+    renderReview(buildSession(["sat"], mto), { addressType: "work" }, "delivery");
+    expect(screen.getByText("The shop will confirm the day.")).toBeInTheDocument();
+    renderReview(buildSession(["sat"], mto), { addressType: "home" }, "delivery");
+    expect(screen.getByText(/Arrives Sat/)).toBeInTheDocument();
+  });
+
+  it("review never delivers to a Work address on a Saturday", () => {
+    // Wed 11 Nov + 2 days of lead + 1 day to deliver is Saturday 14 Nov for a Home address.
+    renderReview(buildSession(null, mto), { addressType: "home" }, "delivery");
+    expect(screen.getByText(/Arrives Sat/)).toBeInTheDocument();
+    cleanup();
+    renderReview(buildSession(null, mto), { addressType: "work" }, "delivery");
+    expect(screen.getByText(/Arrives Mon/)).toBeInTheDocument();
+  });
+
   it("review never shows a made-to-order ready date on a day the shop is closed", () => {
     renderReview(
       buildSession(["mon", "tue", "wed", "thu"], {
@@ -164,7 +194,11 @@ describe("checkout respects the days a shop is closed", () => {
   });
 });
 
-function renderReview(session: CheckoutSession) {
+function renderReview(
+  session: CheckoutSession,
+  fulfilmentExtra: Partial<React.ComponentProps<typeof StepReview>["fulfilment"] & object> = {},
+  kind: "pickup" | "delivery" = "pickup",
+) {
   const totals: PaymentOptions = {
     session_id: "sess-1",
     subtotal_ngwee: 98_000,
@@ -198,10 +232,11 @@ function renderReview(session: CheckoutSession) {
           groups: [
             {
               vendor_id: "v1",
-              fulfilment: "pickup",
+              fulfilment: kind,
             } as never,
           ],
           landmark: null,
+          ...fulfilmentExtra,
         }}
         pilotMaxOrderNgwee={null}
         onPlaceOrder={vi.fn()}
