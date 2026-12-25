@@ -137,7 +137,7 @@ def _insert_event_with_instance(
         f"""
         INSERT INTO public.event_instances (id, event_id, starts_at, capacity)
         VALUES (
-          '{instance_id}', '{event_id}', '2026-12-01T18:00:00Z', {capacity}
+          '{instance_id}', '{event_id}', now() + interval '30 days', {capacity}
         )
         ON CONFLICT (id) DO UPDATE SET capacity = EXCLUDED.capacity;
         """
@@ -388,11 +388,14 @@ def test_direct_issue_rejects_order_without_successful_payment(
     assert exc.value.code == "tickets.payment_not_successful"
     assert exc.value.http_status == 409
     # The capacity claim remains unlinked; no paid ticket was fabricated.
-    assert _ticket_count(
-        db,
-        instance_id=fixture["instance_id"],
-        order_item_id=checkout.order_item_id,
-    ) == 0
+    assert (
+        _ticket_count(
+            db,
+            instance_id=fixture["instance_id"],
+            order_item_id=checkout.order_item_id,
+        )
+        == 0
+    )
     assert _ticket_count(db, instance_id=fixture["instance_id"]) == 1
 
 
@@ -421,11 +424,14 @@ def test_cancelled_event_order_is_not_pending_and_direct_issue_is_blocked(
         issue_tickets_for_paid_order(service, checkout.order_id)
     assert exc.value.code == "tickets.event_not_published"
     assert exc.value.http_status == 409
-    assert _ticket_count(
-        db,
-        instance_id=fixture["instance_id"],
-        order_item_id=checkout.order_item_id,
-    ) == 0
+    assert (
+        _ticket_count(
+            db,
+            instance_id=fixture["instance_id"],
+            order_item_id=checkout.order_item_id,
+        )
+        == 0
+    )
 
 
 def test_issue_validates_every_ticket_item_before_linking_any_claim(
@@ -474,16 +480,22 @@ def test_issue_validates_every_ticket_item_before_linking_any_claim(
     assert exc.value.code == "tickets.event_not_published"
     # Validation is all-or-nothing: even the published item's existing claim is
     # still unlinked when another item belongs to a cancelled event.
-    assert _ticket_count(
-        db,
-        instance_id=fixture["instance_id"],
-        order_item_id=checkout.order_item_id,
-    ) == 0
-    assert _ticket_count(
-        db,
-        instance_id=blocked_instance_id,
-        order_item_id=blocked_item_id,
-    ) == 0
+    assert (
+        _ticket_count(
+            db,
+            instance_id=fixture["instance_id"],
+            order_item_id=checkout.order_item_id,
+        )
+        == 0
+    )
+    assert (
+        _ticket_count(
+            db,
+            instance_id=blocked_instance_id,
+            order_item_id=blocked_item_id,
+        )
+        == 0
+    )
 
 
 def test_commission_snapshot_paid_five_percent(db: PgConn, service: _ServiceWrapper) -> None:
@@ -732,11 +744,14 @@ def test_release_stale_claims_skips_paid_ticket(db: PgConn, service: _ServiceWra
     assert released.voided_count == 0
     # The paid claim is still unlinked while it waits for the issue worker, but
     # remains live and keeps its original capacity reservation.
-    assert _ticket_count(
-        db,
-        instance_id=fixture["instance_id"],
-        order_item_id=checkout.order_item_id,
-    ) == 0
+    assert (
+        _ticket_count(
+            db,
+            instance_id=fixture["instance_id"],
+            order_item_id=checkout.order_item_id,
+        )
+        == 0
+    )
     assert _ticket_count(db, instance_id=fixture["instance_id"]) == 1
 
     issue_tickets_for_paid_order(service, checkout.order_id)
@@ -746,9 +761,7 @@ def test_release_stale_claims_skips_paid_ticket(db: PgConn, service: _ServiceWra
     )
 
 
-def test_unlisted_event_is_purchasable_by_direct_link(
-    db: PgConn, service: _ServiceWrapper
-) -> None:
+def test_unlisted_event_is_purchasable_by_direct_link(db: PgConn, service: _ServiceWrapper) -> None:
     event_id = str(uuid.uuid4())
     instance_id = str(uuid.uuid4())
     ticket_type_id = str(uuid.uuid4())
@@ -1057,9 +1070,7 @@ def test_named_ticket_requires_attendee_names(db: PgConn, service: _ServiceWrapp
     instance_id = str(uuid.uuid4())
     ticket_type_id = str(uuid.uuid4())
     _insert_event_with_instance(db, event_id=event_id, instance_id=instance_id, capacity=5)
-    _insert_ticket_type(
-        db, ticket_type_id=ticket_type_id, event_id=event_id, attendee_named=True
-    )
+    _insert_ticket_type(db, ticket_type_id=ticket_type_id, event_id=event_id, attendee_named=True)
 
     with pytest.raises(AppError) as exc:
         add_ticket_to_checkout(
@@ -1105,9 +1116,7 @@ def test_rsvp_captures_attendee_names(db: PgConn, service: _ServiceWrapper) -> N
 # --- M10-P12: server-side pricing modes ------------------------------------
 
 
-def test_early_bird_checkout_uses_discounted_price(
-    db: PgConn, service: _ServiceWrapper
-) -> None:
+def test_early_bird_checkout_uses_discounted_price(db: PgConn, service: _ServiceWrapper) -> None:
     event_id = str(uuid.uuid4())
     instance_id = str(uuid.uuid4())
     type_id = str(uuid.uuid4())

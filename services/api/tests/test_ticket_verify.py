@@ -411,8 +411,7 @@ class TestTicketVerifyAuthzAndStatus:
         def validate_then_unpublish(**kwargs: Any) -> None:
             original_validate(**kwargs)
             result = db.run(
-                "UPDATE public.events SET status = 'draft' "
-                f"WHERE id = '{fixture['event_id']}';"
+                f"UPDATE public.events SET status = 'draft' WHERE id = '{fixture['event_id']}';"
             )
             assert result.ok
 
@@ -499,8 +498,7 @@ class TestTicketVerifyAuthzAndStatus:
         def validate_then_cancel(**kwargs: Any) -> None:
             original_validate(**kwargs)
             assert db.run(
-                "UPDATE public.events SET status = 'cancelled' "
-                f"WHERE id = '{fixture['event_id']}';"
+                f"UPDATE public.events SET status = 'cancelled' WHERE id = '{fixture['event_id']}';"
             ).ok
 
         monkeypatch.setattr(ticket_verify_router, "_validate_qr_credentials", validate_then_cancel)
@@ -716,7 +714,7 @@ def _insert_event_with_ticket_type(db: PgConn, *, status: str = "published") -> 
           'Lusaka Showgrounds', -15.4167, 28.2833, '{status}'
         );
         INSERT INTO public.event_instances (id, event_id, starts_at, capacity)
-        VALUES ('{instance_id}', '{event_id}', '2026-12-01T18:00:00Z', 10);
+        VALUES ('{instance_id}', '{event_id}', now() + interval '30 days', 10);
         INSERT INTO public.ticket_types (
           id, event_id, kind, name, price_ngwee
         ) VALUES ('{ticket_type_id}', '{event_id}', 'fixed', 'GA', 20000);
@@ -770,9 +768,7 @@ class TestTicketVerifyEndToEnd:
         )
         issue_tickets_for_paid_order(service, checkout.order_id)
         ticket_id = checkout.claimed_ticket_ids[0]
-        row = db.run(
-            f"SELECT qr_secret FROM public.tickets WHERE id = '{ticket_id}';"
-        )
+        row = db.run(f"SELECT qr_secret FROM public.tickets WHERE id = '{ticket_id}';")
         assert row.ok and row.rows and row.rows[0]
         secret = row.rows[0]
         now = datetime(2026, 7, 10, 12, 0, 0, tzinfo=UTC)
@@ -808,9 +804,7 @@ class TestTicketVerifyEndToEnd:
         )
         issue_tickets_for_paid_order(service, checkout.order_id)
         ticket_id = checkout.claimed_ticket_ids[0]
-        pin_row = db.run(
-            f"SELECT pin_hash FROM public.tickets WHERE id = '{ticket_id}';"
-        )
+        pin_row = db.run(f"SELECT pin_hash FROM public.tickets WHERE id = '{ticket_id}';")
         assert pin_row.ok and pin_row.rows
         pin_hash = pin_row.rows[0]
         pin = extract_pin_for_holder(pin_hash, ticket_id=ticket_id)

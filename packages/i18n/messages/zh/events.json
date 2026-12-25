@@ -90,7 +90,7 @@
     },
     "refund": {
       "heading": "退票政策",
-      "platform_standard": "开场前超过 7 天：全额退款（扣除 5% 手续费）。开场前 1–7 天：退款 50%。开场前不足 24 小时：不予退款（仍可转赠）。退款将排队处理，非即时到账。",
+      "platform_standard": "开场前超过 7 天：全额退款（扣除 5% 手续费）。开场前 1–7 天：退款 50%。开场前不足 24 小时：不予退款。退款将排队处理，非即时到账。",
       "no_refunds": "除非主办方取消活动，否则门票一经售出概不退换。",
       "flexible": "退款按个案处理 —— 如有疑问，请在购票前联系主办方。",
       "unknown": "购票前请先向主办方确认退款政策。"
@@ -161,14 +161,18 @@
       "rsvpCap": "每人最多可预约 4 个免费名额。",
       "rsvpInProgress": "你的预约正在处理中。",
       "rateLimited": "请求过多，请稍候再试。",
-      "promoNotApplicable": "此优惠码不能将付费门票抵扣为免费。"
+      "promoNotApplicable": "此优惠码不能将付费门票抵扣为免费。",
+      "dateEnded": "该场次已结束或已取消，请选择其他日期。",
+      "comingSoon": "这些门票尚未开放。"
     },
     "addToCart": "加入购物车",
     "addingToCart": "正在加入…",
     "addedToCart": "门票已加入购物车，可与其他商品一起结账。",
     "viewCart": "查看购物车",
     "going": "你已报名",
-    "viewTicket": "查看门票"
+    "viewTicket": "查看门票",
+    "comingSoonOption": "即将推出",
+    "paidComingSoon": "付费门票即将推出，目前还不能购买。"
   },
   "wallet": {
     "title": "我的门票",
@@ -214,17 +218,27 @@
       "voidBanner": "此门票已作废，无法用于入场。",
       "cancel": {
         "heading": "取消或退出",
-        "policy": "开始前超过 7 天：全额退款减去 5% 手续费。1–7 天：退 50%。不足 24 小时：不退款（仍可转让）。退款会排队处理，不会立即到账。",
+        "policy": "开始前超过 7 天：全额退款减去 5% 手续费。1–7 天：退 50%。不足 24 小时：不退款。退款会排队处理，不会立即到账。",
         "cta": "申请退款",
         "optOutCta": "退出改期",
         "submitting": "提交中…",
         "queued": "{amount} 的退款已排队，将原路退回移动支付。",
         "voidedNoRefund": "门票已作废。此时间窗口无需退款。",
-        "tooLate": "此门票已无法取消退款。请改为转让。",
+        "tooLate": "此门票已无法取消退款。",
         "thisRefund": "现在取消的预估退款：{amount}",
         "noReschedule": "此活动尚未改期。",
         "failed": "无法完成该请求，请重试。",
-        "loginRequired": "请登录以取消此门票。"
+        "loginRequired": "请登录以取消此门票。",
+        "freeHeading": "无法参加？",
+        "freePolicy": "此门票免费。您可以在活动开始前随时取消，把名额让给别人。",
+        "freeCta": "取消我的名额",
+        "freeDone": "您的名额已取消。",
+        "freeTooLate": "活动已开始，无法取消名额。",
+        "confirmFree": "确定取消名额吗？此门票将失效。",
+        "confirmPaid": "确定取消此门票吗？门票将失效，并退还 {amount}。",
+        "confirmYes": "是，取消",
+        "confirmNo": "保留门票",
+        "confirmOptOut": "不接受新日期吗？此门票将失效，退款会进入处理。"
       }
     }
   },
@@ -271,7 +285,8 @@
       "notPending": "这次转票已经结束。",
       "expired": "此转让邀请已过期。",
       "phoneMismatch": "请使用门票发送到的电话号码登录。",
-      "rateLimited": "请求过多，请稍后重试。"
+      "rateLimited": "请求过多，请稍后重试。",
+      "comingSoon": "将门票发送给朋友的功能即将推出。"
     }
   },
   "teamAccept": {

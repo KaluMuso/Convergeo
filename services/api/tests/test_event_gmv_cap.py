@@ -124,7 +124,7 @@ INSERT INTO public.events (
 ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status;
 INSERT INTO public.event_instances (id, event_id, starts_at, capacity)
 VALUES (
-  '{instance_id}', '{event_id}', '2026-12-01T18:00:00Z', {capacity}
+  '{instance_id}', '{event_id}', now() + interval '30 days', {capacity}
 )
 ON CONFLICT (id) DO UPDATE SET capacity = EXCLUDED.capacity;
 """
@@ -273,9 +273,7 @@ def test_t1_under_cap_paid_checkout_ok(
     instance_id = str(uuid.uuid4())
     ticket_type_id = str(uuid.uuid4())
     _insert_event_with_instance(db, event_id=event_id, instance_id=instance_id)
-    _insert_ticket_type(
-        db, ticket_type_id=ticket_type_id, event_id=event_id, price_ngwee=100_000
-    )
+    _insert_ticket_type(db, ticket_type_id=ticket_type_id, event_id=event_id, price_ngwee=100_000)
 
     checkout = add_ticket_to_checkout(
         service,
@@ -344,9 +342,7 @@ def test_t1_over_cap_with_existing_paid_gmv(
     instance_id = str(uuid.uuid4())
     ticket_type_id = str(uuid.uuid4())
     _insert_event_with_instance(db, event_id=event_id, instance_id=instance_id)
-    _insert_ticket_type(
-        db, ticket_type_id=ticket_type_id, event_id=event_id, price_ngwee=500_000
-    )
+    _insert_ticket_type(db, ticket_type_id=ticket_type_id, event_id=event_id, price_ngwee=500_000)
 
     first = add_ticket_to_checkout(
         service,
@@ -355,9 +351,7 @@ def test_t1_over_cap_with_existing_paid_gmv(
         ticket_type_id=ticket_type_id,
         qty=3,  # 1_500_000
     )
-    _insert_success_payment(
-        db, checkout_group_id=first.checkout_group_id, amount_ngwee=1_500_000
-    )
+    _insert_success_payment(db, checkout_group_id=first.checkout_group_id, amount_ngwee=1_500_000)
     assert event_paid_gmv_ngwee(event_id) == 1_500_000
 
     with pytest.raises(AppError) as exc_info:
@@ -375,9 +369,7 @@ def test_t1_over_cap_with_existing_paid_gmv(
     assert _audit_count(db, event_id=event_id) >= 1
 
 
-def test_t2_uncapped(
-    db: PgConn, service: _ServiceWrapper, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_t2_uncapped(db: PgConn, service: _ServiceWrapper, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         "app.services.events.gmv_cap.resolve_vendor_eligibility",
         lambda *_a, **_k: _t2_eligibility(),
@@ -517,9 +509,7 @@ def test_t2_sql_eligibility_path_uncapped(db: PgConn, service: _ServiceWrapper) 
 
 
 def test_config_key_present_after_migration_seed(db: PgConn) -> None:
-    result = db.run(
-        f"SELECT value::text FROM public.platform_config WHERE key = '{CONFIG_KEY}';"
-    )
+    result = db.run(f"SELECT value::text FROM public.platform_config WHERE key = '{CONFIG_KEY}';")
     assert result.ok and result.rows
     assert json.loads(result.rows[0]) == DEFAULT_CAP_NGWEE
 
@@ -536,9 +526,7 @@ def test_pending_reservation_blocks_second_checkout(
     instance_id = str(uuid.uuid4())
     ticket_type_id = str(uuid.uuid4())
     _insert_event_with_instance(db, event_id=event_id, instance_id=instance_id)
-    _insert_ticket_type(
-        db, ticket_type_id=ticket_type_id, event_id=event_id, price_ngwee=500_000
-    )
+    _insert_ticket_type(db, ticket_type_id=ticket_type_id, event_id=event_id, price_ngwee=500_000)
 
     first = add_ticket_to_checkout(
         service,
@@ -575,9 +563,7 @@ def test_reservation_released_on_claim_release(
     instance_id = str(uuid.uuid4())
     ticket_type_id = str(uuid.uuid4())
     _insert_event_with_instance(db, event_id=event_id, instance_id=instance_id)
-    _insert_ticket_type(
-        db, ticket_type_id=ticket_type_id, event_id=event_id, price_ngwee=500_000
-    )
+    _insert_ticket_type(db, ticket_type_id=ticket_type_id, event_id=event_id, price_ngwee=500_000)
 
     checkout = add_ticket_to_checkout(
         service,

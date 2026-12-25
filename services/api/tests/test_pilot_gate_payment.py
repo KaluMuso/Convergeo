@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 from app.errors import AppError
 from app.services.payments import initiate
-from app.services.pilot_gate import require_events_live_for_group
+from app.services.pilot_gate import require_paid_tickets_live_for_group
 
 GROUP = "c0000000-0000-4000-8000-000000000001"
 
@@ -43,7 +43,7 @@ def _service(*, tickets: bool, live: bool, direct: bool = False) -> Any:
 
 def test_group_with_tickets_refused_while_events_off() -> None:
     with pytest.raises(AppError) as exc:
-        require_events_live_for_group(_service(tickets=True, live=False), GROUP)
+        require_paid_tickets_live_for_group(_service(tickets=True, live=False), GROUP)
     assert exc.value.code == "pilot.coming_soon"
     assert exc.value.http_status == 403
 
@@ -51,7 +51,7 @@ def test_group_with_tickets_refused_while_events_off() -> None:
 def test_direct_ticket_checkout_group_refused_while_events_off() -> None:
     """/tickets/checkout writes order items, not hold rows (Codex P1 on #1632)."""
     with pytest.raises(AppError) as exc:
-        require_events_live_for_group(_service(tickets=False, live=False, direct=True), GROUP)
+        require_paid_tickets_live_for_group(_service(tickets=False, live=False, direct=True), GROUP)
     assert exc.value.code == "pilot.coming_soon"
 
 
@@ -75,11 +75,11 @@ def test_direct_ticket_checkout_claim_refused_before_rpc(
 
 
 def test_group_with_tickets_allowed_when_events_on() -> None:
-    require_events_live_for_group(_service(tickets=True, live=True), GROUP)
+    require_paid_tickets_live_for_group(_service(tickets=True, live=True), GROUP)
 
 
 def test_group_without_tickets_unaffected_by_flag() -> None:
-    require_events_live_for_group(_service(tickets=False, live=False), GROUP)
+    require_paid_tickets_live_for_group(_service(tickets=False, live=False), GROUP)
 
 
 def test_claim_payment_attempt_refuses_ticket_group_before_rpc(

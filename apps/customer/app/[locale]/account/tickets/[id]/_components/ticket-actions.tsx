@@ -15,6 +15,7 @@ type CancelPolicy = {
   band: string;
   refund_ngwee: number;
   cancellable: boolean;
+  is_free?: boolean;
   reschedule_opt_out_open: boolean;
 };
 
@@ -32,6 +33,8 @@ export function TicketActions({ ticketId, status }: TicketActionsProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [policy, setPolicy] = useState<CancelPolicy | null>(null);
+  const [confirming, setConfirming] = useState<"cancel" | "reschedule-opt-out" | null>(null);
+  const isFree = policy?.is_free ?? false;
 
   useEffect(() => {
     if (status !== "issued") {
@@ -46,7 +49,12 @@ export function TicketActions({ ticketId, status }: TicketActionsProps) {
       try {
         const response = await fetch(
           `${getApiBaseUrl().replace(/\/$/, "")}/account/tickets/${ticketId}/cancel-policy`,
-          { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              Accept: "application/json",
+            },
+          },
         );
         if (!response.ok || cancelled) {
           return;
@@ -97,7 +105,7 @@ export function TicketActions({ ticketId, status }: TicketActionsProps) {
               ? (payload as { error: { code: string } }).error.code
               : null;
           if (code === "ticket_cancel_window_closed" || code === "ticket_unpaid_hold") {
-            setError(t("cancel.tooLate"));
+            setError(t(isFree ? "cancel.freeTooLate" : "cancel.tooLate"));
             return;
           }
           if (code === "reschedule_opt_out_closed") {
@@ -120,7 +128,9 @@ export function TicketActions({ ticketId, status }: TicketActionsProps) {
           "queued" in payload &&
           Boolean((payload as { queued?: boolean }).queued);
         setMessage(
-          queued ? t("cancel.queued", { amount: formatK(refund) }) : t("cancel.voidedNoRefund"),
+          queued
+            ? t("cancel.queued", { amount: formatK(refund) })
+            : t(isFree ? "cancel.freeDone" : "cancel.voidedNoRefund"),
         );
         window.setTimeout(() => {
           window.location.assign(`/${locale}/account/tickets`);
@@ -129,63 +139,100 @@ export function TicketActions({ ticketId, status }: TicketActionsProps) {
         setError(t("cancel.failed"));
       } finally {
         setBusy(null);
+        setConfirming(null);
       }
     },
-    [locale, t, ticketId],
+    [isFree, locale, t, ticketId],
   );
 
   if (status !== "issued") {
     return null;
   }
 
-  const showCancel = policy?.cancellable ?? true;
-  const showOptOut = policy?.reschedule_opt_out_open ?? false;
+  // Nothing to offer until the policy is known: a button here would promise a refund.
+  if (!policy) {
+    return null;
+  }
+  const showCancel = policy.cancellable;
+  const showOptOut = policy.reschedule_opt_out_open;
+  const heading = t(isFree ? "cancel.freeHeading" : "cancel.heading");
 
-  if (!showCancel && !showOptOut && policy) {
+  if (!showCancel && !showOptOut) {
     return (
       <section className="space-y-3 rounded border border-border bg-surface p-4">
-        <h3 className="text-sm font-semibold text-display-ink">{t("cancel.heading")}</h3>
-        <p className="text-sm text-text-2">{t("cancel.tooLate")}</p>
+        <h3 className="text-sm font-semibold text-display-ink">{heading}</h3>
+        <p className="text-sm text-text-2">{t(isFree ? "cancel.freeTooLate" : "cancel.tooLate")}</p>
       </section>
     );
   }
 
   return (
     <section className="space-y-3 rounded border border-border bg-surface p-4">
-      <h3 className="text-sm font-semibold text-display-ink">{t("cancel.heading")}</h3>
-      <p className="text-sm text-text-2">{t("cancel.policy")}</p>
-      {policy?.cancellable ? (
+      <h3 className="text-sm font-semibold text-display-ink">{heading}</h3>
+      <p className="text-sm text-text-2">{t(isFree ? "cancel.freePolicy" : "cancel.policy")}</p>
+      {showCancel && !isFree ? (
         <p className="text-sm text-text">
           {t("cancel.thisRefund", { amount: formatK(policy.refund_ngwee) })}
         </p>
       ) : null}
-      <div className="flex flex-col gap-2 sm:flex-row">
-        {showCancel ? (
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center justify-center rounded bg-danger px-4 text-sm font-semibold text-surface disabled:opacity-50"
-            disabled={busy !== null}
-            onClick={() => {
-              void postAction("cancel");
-            }}
-          >
-            {busy === "cancel" ? t("cancel.submitting") : t("cancel.cta")}
-          </button>
-        ) : null}
-        {showOptOut ? (
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center justify-center rounded border border-border px-4 text-sm font-semibold text-text disabled:opacity-50"
-            disabled={busy !== null}
-            onClick={() => {
-              void postAction("reschedule-opt-out");
-            }}
-          >
-            {busy === "optOut" ? t("cancel.submitting") : t("cancel.optOutCta")}
-          </button>
-        ) : null}
-      </div>
-      {message ? <p className="text-sm text-success">{message}</p> : null}
+      {confirming && !message ? (
+        <div className="space-y-3" role="group" aria-labelledby="ticket-cancel-confirm">
+          <p id="ticket-cancel-confirm" className="text-sm font-medium text-text">
+            {isFree
+              ? t("cancel.confirmFree")
+              : t(confirming === "cancel" ? "cancel.confirmPaid" : "cancel.confirmOptOut", {
+                  amount: formatK(policy.refund_ngwee),
+                })}
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center justify-center rounded bg-danger px-4 text-sm font-semibold text-surface disabled:opacity-50"
+              disabled={busy !== null}
+              onClick={() => {
+                void postAction(confirming);
+              }}
+            >
+              {busy ? t("cancel.submitting") : t("cancel.confirmYes")}
+            </button>
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center justify-center rounded border border-border px-4 text-sm font-semibold text-text disabled:opacity-50"
+              disabled={busy !== null}
+              onClick={() => setConfirming(null)}
+            >
+              {t("cancel.confirmNo")}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {!confirming && !message ? (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {showCancel ? (
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center justify-center rounded border border-danger px-4 text-sm font-semibold text-danger"
+              onClick={() => setConfirming("cancel")}
+            >
+              {t(isFree ? "cancel.freeCta" : "cancel.cta")}
+            </button>
+          ) : null}
+          {showOptOut ? (
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center justify-center rounded border border-border px-4 text-sm font-semibold text-text"
+              onClick={() => setConfirming("reschedule-opt-out")}
+            >
+              {t("cancel.optOutCta")}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {message ? (
+        <p className="text-sm text-success" role="status">
+          {message}
+        </p>
+      ) : null}
       {error ? (
         <p className="text-sm text-danger" role="alert">
           {error}

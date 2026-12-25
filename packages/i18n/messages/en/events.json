@@ -97,7 +97,7 @@
     },
     "refund": {
       "heading": "Refund policy",
-      "platform_standard": "More than 7 days before start: full refund minus 5% admin fee. 1–7 days: 50% refund. Under 24 hours: no refund (you can still transfer). Refunds are queued, not paid instantly.",
+      "platform_standard": "More than 7 days before start: full refund minus 5% admin fee. 1–7 days: 50% refund. Under 24 hours: no refund. Refunds are queued, not paid instantly.",
       "no_refunds": "Tickets are non-refundable unless the organiser cancels the event.",
       "flexible": "Refunds are handled case by case — contact the organiser before you buy if unsure.",
       "unknown": "Ask the organiser about refunds before you buy."
@@ -161,14 +161,18 @@
       "oneEvent": "Your cart already has tickets for another event or date. Check those out first, or remove them.",
       "rsvpCap": "You can reserve at most 4 free spots.",
       "rsvpInProgress": "Your RSVP is already being processed.",
-      "rateLimited": "Too many requests. Please wait a moment."
+      "rateLimited": "Too many requests. Please wait a moment.",
+      "dateEnded": "This date is over or no longer running. Choose another date.",
+      "comingSoon": "These tickets are not open yet."
     },
     "addToCart": "Add to cart",
     "addingToCart": "Adding…",
     "addedToCart": "Tickets added to your cart. Pay for them with your other items in one checkout.",
     "viewCart": "View cart",
     "going": "You're going",
-    "viewTicket": "View ticket"
+    "viewTicket": "View ticket",
+    "comingSoonOption": "coming soon",
+    "paidComingSoon": "Paid tickets are coming soon. You can’t buy them yet."
   },
   "wallet": {
     "title": "My tickets",
@@ -214,17 +218,27 @@
       "voidBanner": "This ticket has been voided and cannot be used for entry.",
       "cancel": {
         "heading": "Cancel or opt out",
-        "policy": "More than 7 days before start: full refund minus 5% admin fee. 1–7 days: 50% refund. Under 24 hours: no refund (you can still transfer). Refunds are queued, not paid instantly.",
+        "policy": "More than 7 days before start: full refund minus 5% admin fee. 1–7 days: 50% refund. Under 24 hours: no refund. Refunds are queued, not paid instantly.",
         "cta": "Request refund",
         "optOutCta": "Opt out of reschedule",
         "submitting": "Submitting…",
         "queued": "Refund of {amount} queued. You will be paid on the original mobile-money rail.",
         "voidedNoRefund": "Ticket voided. No refund is due for this window.",
-        "tooLate": "This ticket can no longer be cancelled for a refund. Transfer it instead.",
+        "tooLate": "This ticket can no longer be cancelled for a refund.",
         "thisRefund": "Estimated refund if you cancel now: {amount}",
         "noReschedule": "This event has not been rescheduled, so there is nothing to opt out of.",
         "failed": "Could not complete that request. Try again.",
-        "loginRequired": "Sign in to cancel this ticket."
+        "loginRequired": "Sign in to cancel this ticket.",
+        "freeHeading": "Can’t make it?",
+        "freePolicy": "This ticket is free. Cancel your place any time before the event starts so someone else can have it.",
+        "freeCta": "Cancel my place",
+        "freeDone": "Your place is cancelled.",
+        "freeTooLate": "This event has started, so your place can’t be cancelled.",
+        "confirmFree": "Cancel your place? This ticket will stop working.",
+        "confirmPaid": "Cancel this ticket? It will stop working and {amount} will be refunded.",
+        "confirmYes": "Yes, cancel it",
+        "confirmNo": "Keep my ticket",
+        "confirmOptOut": "Opt out of the new date? This ticket will stop working and your refund will be queued."
       }
     }
   },
@@ -272,7 +286,8 @@
       "notPending": "This ticket send is already finished.",
       "expired": "This transfer offer has expired.",
       "phoneMismatch": "Sign in with the phone number the ticket was sent to.",
-      "rateLimited": "Too many requests. Try again shortly."
+      "rateLimited": "Too many requests. Try again shortly.",
+      "comingSoon": "Sending a ticket to a friend is coming soon."
     }
   },
   "teamAccept": {

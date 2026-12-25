@@ -21,6 +21,12 @@ describe("flag-metadata", () => {
     expect(isMoneyAffectingFlag("event_organiser_advance")).toBe(true);
   });
 
+  it("keeps the event switches together and treats paid tickets as money-affecting", () => {
+    expect(isMoneyAffectingFlag("event_paid_tickets_live")).toBe(true);
+    const grouped = groupFlags([flag("event_approval_required"), flag("event_paid_tickets_live")]);
+    expect(grouped.map((g) => g.key)).toEqual(["events"]);
+  });
+
   it("groups known flags and buckets unknown flags under other", () => {
     const grouped = groupFlags([flag("coupons"), flag("public_launch"), flag("some_future_flag")]);
     expect(grouped.map((g) => g.key)).toEqual(["launch", "checkout", "other"]);

@@ -28,7 +28,7 @@ from app.services.payments.state import (
     lenco_collection_status_to_payment_status,
     validate_query_collection_observation,
 )
-from app.services.pilot_gate import require_events_live_for_group
+from app.services.pilot_gate import require_paid_tickets_live_for_group
 from app.services.pilot_limits import enforce_pilot_limits, load_pilot_limits
 
 
@@ -275,7 +275,7 @@ def claim_payment_attempt(
     # provider yet, so a ticket checkout is blocked while events are off (provider
     # reconciliation, verify and webhooks do not come through here and keep working). The
     # pilot spending limits are not re-judged mid-payment.
-    require_events_live_for_group(service_client, checkout_group_id)
+    require_paid_tickets_live_for_group(service_client, checkout_group_id)
     if not resume:
         _enforce_pilot_limits_for_group(service_client, checkout_group_id)
     response = service_client.client.rpc(

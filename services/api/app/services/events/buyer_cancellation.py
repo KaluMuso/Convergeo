@@ -123,7 +123,8 @@ SELECT
   oi.qty::text,
   oi.unit_price_ngwee::text,
   o.customer_id::text,
-  coalesce(o.platform_fee_ngwee::text, '0')
+  coalesce(o.platform_fee_ngwee::text, '0'),
+  coalesce(o.commission_snapshot ->> 'is_free', 'false')
 FROM public.tickets t
 JOIN public.event_instances ei ON ei.id = t.instance_id
 JOIN public.events e ON e.id = ei.event_id
@@ -138,7 +139,7 @@ WHERE t.id = {ticket_sql}
     if not result.rows:
         raise AppError(code="not_found", message="Ticket not found", http_status=404)
     parts = result.rows[0].split("|")
-    if len(parts) != 11:
+    if len(parts) != 12:
         raise RuntimeError("unexpected buyer cancel lookup shape")
     return {
         "ticket_id": parts[0],
@@ -152,6 +153,7 @@ WHERE t.id = {ticket_sql}
         "unit_price_ngwee": int(parts[8] or "0"),
         "customer_id": parts[9] or None,
         "platform_fee_ngwee": int(parts[10] or "0"),
+        "is_free": parts[11] == "true",
     }
 
 
@@ -186,6 +188,7 @@ class BuyerCancelPreview:
     admin_fee_ngwee: int
     hours_until_start: float
     cancellable: bool
+    is_free: bool
     reschedule_opt_out_open: bool
     reschedule_deadline: str | None
 
@@ -196,11 +199,15 @@ def preview_buyer_cancel(*, ticket_id: str, holder_user_id: str) -> BuyerCancelP
     paid = _ticket_paid_ngwee(row) if row.get("order_id") else 0
     policy = compute_buyer_cancel_refund(paid_ngwee=paid, starts_at=starts_at)
     open_reschedule = _open_reschedule(str(row["event_id"]))
+    is_free = bool(row["is_free"])
     cancellable = (
         str(row["status"]) == "issued"
         and bool(row.get("order_id"))
-        and policy.refund_ngwee > 0
-        and policy.band != "none"
+        and (
+            policy.hours_until_start > 0
+            if is_free
+            else policy.refund_ngwee > 0 and policy.band != "none"
+        )
     )
     return BuyerCancelPreview(
         ticket_id=ticket_id,
@@ -210,7 +217,11 @@ def preview_buyer_cancel(*, ticket_id: str, holder_user_id: str) -> BuyerCancelP
         admin_fee_ngwee=policy.admin_fee_ngwee,
         hours_until_start=policy.hours_until_start,
         cancellable=cancellable,
-        reschedule_opt_out_open=open_reschedule is not None and str(row["status"]) == "issued",
+        is_free=is_free,
+        # Nothing was paid for a free ticket, so there is no refund to opt out for.
+        reschedule_opt_out_open=(
+            open_reschedule is not None and str(row["status"]) == "issued" and not is_free
+        ),
         reschedule_deadline=open_reschedule[1] if open_reschedule else None,
     )
 
@@ -271,10 +282,33 @@ def _enqueue_or_restore(*, ticket_id: str, holder_user_id: str, **job: Any) -> b
 
 
 def _ticket_paid_ngwee(row: dict[str, Any]) -> int:
+    if row["is_free"]:
+        # Order lines cannot hold a zero price, so a free line stores a 1 ngwee filler.
+        return 0
     unit = int(row["unit_price_ngwee"])
     qty = max(int(row["qty"]), 1)
     fee_share = int(row["platform_fee_ngwee"]) // qty
     return unit + fee_share
+
+
+def _cancel_free_ticket(row: dict[str, Any], *, holder_user_id: str) -> BuyerCancelResult:
+    """Give a free place back. No money moved, so no refund job; open until the start."""
+    if _parse_dt(str(row["starts_at"])) <= datetime.now(UTC):
+        raise AppError(
+            code="ticket_cancel_window_closed",
+            message="This event has already started",
+            http_status=422,
+            details={"message_key": "events.wallet.cancel.errors.windowClosed", "band": "none"},
+        )
+    ticket_id = str(row["ticket_id"])
+    if not _void_issued_ticket(ticket_id, holder_user_id):
+        raise AppError(
+            code="ticket_not_cancellable",
+            message="Only unused tickets can be cancelled",
+            http_status=409,
+            details={"message_key": "events.wallet.cancel.errors.notCancellable"},
+        )
+    return BuyerCancelResult(ticket_id=ticket_id, band="none", refund_ngwee=0, queued=False)
 
 
 def cancel_buyer_ticket(*, ticket_id: str, holder_user_id: str) -> BuyerCancelResult:
@@ -295,6 +329,8 @@ def cancel_buyer_ticket(*, ticket_id: str, holder_user_id: str) -> BuyerCancelRe
             http_status=409,
             details={"message_key": "events.wallet.cancel.errors.unpaid"},
         )
+    if row["is_free"]:
+        return _cancel_free_ticket(row, holder_user_id=holder_user_id)
     starts_at = _parse_dt(str(row["starts_at"]))
     paid = _ticket_paid_ngwee(row)
     policy = compute_buyer_cancel_refund(paid_ngwee=paid, starts_at=starts_at)
@@ -351,6 +387,8 @@ def opt_out_rescheduled_ticket(*, ticket_id: str, holder_user_id: str) -> BuyerC
             http_status=409,
             details={"message_key": "events.wallet.reschedule.errors.notCancellable"},
         )
+    if row["is_free"]:
+        return _cancel_free_ticket(row, holder_user_id=holder_user_id)
     open_reschedule = _open_reschedule(str(row["event_id"]))
     if open_reschedule is None:
         raise AppError(

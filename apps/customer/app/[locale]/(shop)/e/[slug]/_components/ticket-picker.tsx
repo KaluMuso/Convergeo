@@ -49,6 +49,8 @@ export type TicketPickerProps = {
   instances: TicketPickerInstance[];
   ticketTypes: TicketPickerType[];
   isSoldOut: boolean;
+  /** False while only free tickets are open; the API refuses paid ones too. */
+  paidTicketsLive: boolean;
   platformFeePayer?: "organiser" | "buyer";
   /** Buyer fee rate (bps) from the events API; without it a buyer-pays total is not shown. */
   platformFeeBps?: number | null;
@@ -98,6 +100,7 @@ export function TicketPicker({
   instances,
   ticketTypes,
   isSoldOut,
+  paidTicketsLive,
   platformFeePayer = "organiser",
   platformFeeBps = null,
 }: TicketPickerProps) {
@@ -107,7 +110,15 @@ export function TicketPicker({
   const [selectedInstanceId, setSelectedInstanceId] = useState(
     () => instances.find((instance) => !isPastEventInstance(instance))?.id ?? "",
   );
-  const [selectedTypeId, setSelectedTypeId] = useState(() => ticketTypes[0]?.id ?? "");
+  const isOpen = (ticket: TicketPickerType) => ticket.is_free || paidTicketsLive;
+  const [selectedTypeId, setSelectedTypeId] = useState(
+    () =>
+      (
+        ticketTypes.find((ticket) => isOpen(ticket) && !ticket.is_sold_out) ??
+        ticketTypes.find(isOpen) ??
+        ticketTypes[0]
+      )?.id ?? "",
+  );
   const [qty, setQty] = useState(1);
   const [attendeeNames, setAttendeeNames] = useState<string[]>([]);
   const [promoCode, setPromoCode] = useState("");
@@ -188,8 +199,12 @@ export function TicketPicker({
     [selectedType, qty],
   );
 
+  const selectedOpen = selectedType !== null && isOpen(selectedType);
+  const somePaidClosed = ticketTypes.some((ticket) => !isOpen(ticket));
+
   const canSubmit =
     !isSoldOut &&
+    selectedOpen &&
     selectedInstance !== null &&
     selectedType !== null &&
     maxQty > 0 &&
@@ -389,14 +404,31 @@ export function TicketPicker({
           }}
         >
           {ticketTypes.map((ticket) => (
-            <option key={ticket.id} value={ticket.id} disabled={ticket.is_sold_out}>
+            <option
+              key={ticket.id}
+              value={ticket.id}
+              disabled={ticket.is_sold_out || !isOpen(ticket)}
+            >
               {ticket.name}
               {ticket.is_free ? "" : ` — ${formatK(ticket.price_ngwee)}`}
-              {ticket.is_sold_out ? ` (${t("soldOut")})` : ""}
+              {isOpen(ticket)
+                ? ticket.is_sold_out
+                  ? ` (${t("soldOut")})`
+                  : ""
+                : ` (${t("comingSoonOption")})`}
             </option>
           ))}
         </select>
       </label>
+
+      {somePaidClosed ? (
+        <p
+          className="rounded-md bg-bg-2 px-3 py-2 text-sm text-text-2"
+          data-testid="paid-tickets-coming-soon"
+        >
+          {t("paidComingSoon")}
+        </p>
+      ) : null}
 
       {selectedType &&
       tierSpotsRemaining(selectedType.qty_cap, selectedType.tickets_sold) !== null ? (
@@ -415,7 +447,7 @@ export function TicketPicker({
         </ul>
       ) : null}
 
-      {hasDiscounts && selectedType ? (
+      {hasDiscounts && selectedOpen ? (
         <div className="flex flex-col gap-1 rounded-md bg-bg-2 px-3 py-2 text-xs">
           {earlyBirdActive &&
           selectedType.early_bird_price_ngwee !== null &&
@@ -449,32 +481,34 @@ export function TicketPicker({
         </div>
       ) : null}
 
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-text-2">{t("quantity")}</span>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border text-lg font-semibold text-text transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:text-text"
-            aria-label={t("decrease")}
-            disabled={qty <= 1 || maxQty === 0}
-            onClick={() => setQty((value) => Math.max(1, value - 1))}
-          >
-            {t("decreaseSymbol")}
-          </button>
-          <span className="min-w-8 text-center font-mono text-sm font-semibold">{qty}</span>
-          <button
-            type="button"
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border text-lg font-semibold text-text transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:text-text"
-            aria-label={t("increase")}
-            disabled={qty >= maxQty || maxQty === 0}
-            onClick={() => setQty((value) => Math.min(maxQty, value + 1))}
-          >
-            {t("increaseSymbol")}
-          </button>
+      {selectedOpen ? (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-sm font-medium text-text-2">{t("quantity")}</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border text-lg font-semibold text-text transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:text-text"
+              aria-label={t("decrease")}
+              disabled={qty <= 1 || maxQty === 0}
+              onClick={() => setQty((value) => Math.max(1, value - 1))}
+            >
+              {t("decreaseSymbol")}
+            </button>
+            <span className="min-w-8 text-center font-mono text-sm font-semibold">{qty}</span>
+            <button
+              type="button"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-border text-lg font-semibold text-text transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:text-text"
+              aria-label={t("increase")}
+              disabled={qty >= maxQty || maxQty === 0}
+              onClick={() => setQty((value) => Math.min(maxQty, value + 1))}
+            >
+              {t("increaseSymbol")}
+            </button>
+          </div>
         </div>
-      </div>
+      ) : null}
 
-      {namesRequired ? (
+      {namesRequired && selectedOpen ? (
         <fieldset className="flex flex-col gap-2 border-0 p-0">
           <legend className="text-sm font-medium text-text-2">{t("attendeeNamesLabel")}</legend>
           {attendeeNames.map((name, index) => (
@@ -499,7 +533,7 @@ export function TicketPicker({
         </fieldset>
       ) : null}
 
-      {upsell && upsell.min_qty <= maxQty ? (
+      {selectedOpen && upsell && upsell.min_qty <= maxQty ? (
         <button
           type="button"
           className="text-left text-xs font-medium text-primary"
@@ -512,7 +546,7 @@ export function TicketPicker({
         </button>
       ) : null}
 
-      {selectedType && !selectedType.is_free ? (
+      {selectedOpen && !selectedType.is_free ? (
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="font-medium text-text-2">{t("promoCode")}</span>
           <input
@@ -527,7 +561,7 @@ export function TicketPicker({
         </label>
       ) : null}
 
-      {selectedType && !selectedType.is_free && !feeUnknown ? (
+      {selectedOpen && !selectedType.is_free && !feeUnknown ? (
         <div className="flex flex-col gap-1 text-sm">
           {platformFeeNgwee > 0 ? (
             <>
@@ -548,15 +582,18 @@ export function TicketPicker({
         </div>
       ) : null}
 
-      {selectedType && !selectedType.is_free && resolvedUnitNgwee < selectedType.price_ngwee ? (
+      {selectedOpen && !selectedType.is_free && resolvedUnitNgwee < selectedType.price_ngwee ? (
         <p className="text-right text-xs text-success">
           {t("discountApplied", { price: formatK(resolvedUnitNgwee) })}
         </p>
       ) : null}
 
-      {isAuthed === false ? (
+      {selectedOpen && isAuthed === false ? (
         <p className="text-sm text-text-2">
-          <Link href={`/${locale}/login`} className="font-semibold text-primary">
+          <Link
+            href={`/${locale}/login?next=${encodeURIComponent(`/${locale}/e/${eventSlug}`)}`}
+            className="font-semibold text-primary"
+          >
             {t("loginRequired")}
           </Link>
         </p>
@@ -577,7 +614,7 @@ export function TicketPicker({
             </>
           ) : null}
         </p>
-      ) : (
+      ) : selectedOpen ? (
         <Button
           type="button"
           variant="primary"
@@ -589,11 +626,11 @@ export function TicketPicker({
             void handleSubmit();
           }}
         >
-          {selectedType?.is_free ? t("freeRsvpCta") : t("payCta")}
+          {selectedType.is_free ? t("freeRsvpCta") : t("payCta")}
         </Button>
-      )}
+      ) : null}
 
-      {selectedType && !selectedType.is_free ? (
+      {selectedOpen && !selectedType.is_free ? (
         <Button
           type="button"
           variant="secondary"
