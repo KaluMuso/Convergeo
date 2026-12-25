@@ -31,6 +31,7 @@ from app.services.payouts.policy import load_payout_policy, sent_amount_ngwee, s
 from app.services.vendor_plans.resolver import flag_enabled
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Query, Request, Response
+from postgrest.exceptions import APIError
 from pydantic import Field, field_validator
 
 router = APIRouter(prefix="/vendor/payouts", tags=["vendor-payouts"])
@@ -550,6 +551,18 @@ def _current_payout_method(
     return _single_row(response)
 
 
+def _payout_number_in_use() -> AppError:
+    return AppError(
+        code="payout.number_in_use",
+        message="This payout number is already registered to another shop",
+        http_status=409,
+        details={
+            "field": "payout_msisdn",
+            "message_key": "vendor.payouts.errors.numberInUse",
+        },
+    )
+
+
 def _assert_payout_number_free(
     service_client: _ServiceRoleClient,
     *,
@@ -558,26 +571,39 @@ def _assert_payout_number_free(
 ) -> None:
     """One payout number belongs to one shop owner (#1812).
 
-    Shops of the same owner may share a number; that has its own review
-    (``vendor_branch_payout_guard``). Older rows may hold the 260 form.
+    A shop is paid on the number it saved here or, when it never saved one, on the
+    number from its approved ID check, so both places count. Shops of the same owner
+    may share a number; that has its own review (``vendor_branch_payout_guard``).
+    Older rows may hold the 260 form.
     """
     international = f"260{normalized_msisdn[1:]}"
-    response = (
-        service_client.client.table("vendors")
-        .select("id, owner_user_id")
-        .in_("payout_msisdn", [normalized_msisdn, international, f"+{international}"])
+    forms = [normalized_msisdn, international, f"+{international}"]
+    vendors = service_client.client.table("vendors")
+    saved = _rows(vendors.select("id, owner_user_id").in_("payout_msisdn", forms).execute())
+    if any(str(row.get("owner_user_id")) != owner_user_id for row in saved):
+        raise _payout_number_in_use()
+
+    checked = _rows(
+        service_client.client.table("kyc_records")
+        .select("vendor_id")
+        .eq("status", "approved")
+        .in_("momo_name_match->>phone", forms)
         .execute()
     )
-    if any(str(row.get("owner_user_id")) != owner_user_id for row in _rows(response)):
-        raise AppError(
-            code="payout.number_in_use",
-            message="This payout number is already registered to another shop",
-            http_status=409,
-            details={
-                "field": "payout_msisdn",
-                "message_key": "vendor.payouts.errors.numberInUse",
-            },
-        )
+    vendor_ids = sorted({str(row["vendor_id"]) for row in checked if row.get("vendor_id")})
+    if not vendor_ids:
+        return
+    paid_on_it = _rows(
+        service_client.client.table("vendors")
+        .select("id, owner_user_id, payout_msisdn")
+        .in_("id", vendor_ids)
+        .execute()
+    )
+    if any(
+        str(row.get("owner_user_id")) != owner_user_id and not row.get("payout_msisdn")
+        for row in paid_on_it
+    ):
+        raise _payout_number_in_use()
 
 
 @router.post("/method", response_model=PayoutMethodChangeResponse)
@@ -708,9 +734,18 @@ async def change_payout_method(
         "payout_rail": body.payout_rail,
         "payout_hold_until": hold_until.isoformat(),
     }
-    response = (
-        service_client.client.table("vendors").update(update_payload).eq("id", vendor_id).execute()
-    )
+    try:
+        response = (
+            service_client.client.table("vendors")
+            .update(update_payload)
+            .eq("id", vendor_id)
+            .execute()
+        )
+    except APIError as exc:
+        # The database has the same rule while multi_branch is on.
+        if "payout_msisdn_other_owner" in str(exc.message):
+            raise _payout_number_in_use() from exc
+        raise
     updated = _single_row(response)
     if updated is None and not _rows(response):
         raise AppError(
