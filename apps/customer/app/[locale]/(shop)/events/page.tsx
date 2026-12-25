@@ -12,6 +12,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
 import { BrowsePager, parseBrowsePage, sliceBrowsePage } from "../_components/browse-pager";
@@ -25,7 +26,6 @@ import {
 import { LazyBackToTop } from "../_components/lazy-back-to-top";
 
 import type { Metadata } from "next";
-import { fetchRead } from "../../../../lib/fetch-read";
 
 export const revalidate = 60;
 

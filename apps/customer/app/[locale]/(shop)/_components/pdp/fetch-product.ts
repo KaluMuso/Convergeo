@@ -1,10 +1,10 @@
 import { createApiClient } from "@vergeo/config";
 
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
+import { fetchRead } from "../../../../../lib/fetch-read";
 
 import type { SaleUnit } from "../sale-quantity";
 import type { ListingCondition } from "./condition-badge";
-import { fetchRead } from "../../../../../lib/fetch-read";
 
 export const PRODUCT_REVALIDATE_SECONDS = 300;
 export const PRODUCT_CACHE_TAG_PREFIX = "product:";

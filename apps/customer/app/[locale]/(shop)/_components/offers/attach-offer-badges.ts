@@ -1,7 +1,7 @@
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
+import { fetchRead } from "../../../../../lib/fetch-read";
 
 import type { OfferBadge } from "./offer-badge";
-import { fetchRead } from "../../../../../lib/fetch-read";
 
 const MAX_IDS = 60;
 

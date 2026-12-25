@@ -115,7 +115,8 @@ describe("fetchRead retries a loading page once", () => {
       const copy = options?.next;
       if (options) delete options.next;
       if (options?.signal || options?.keepalive) return origin();
-      const key = `${resource}|${JSON.stringify(copy ?? null)}`;
+      void copy;
+      const key = resource;
       const hit = stored.get(key);
       if (hit) return hit;
       const pending = origin();

@@ -1,7 +1,7 @@
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 
 import type { CatalogListing } from "./plp/listing-grid";
-import { fetchRead } from "../../../../lib/fetch-read";
 
 /** Wire shape of `GET /deals` (flash deals). Existing endpoint, no backend change. */
 export type DealItem = {

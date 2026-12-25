@@ -4,11 +4,11 @@ import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
+import { fetchRead } from "../../../../../lib/fetch-read";
 import {
   filterAvailable,
   getStorefrontAvailability,
 } from "../../../../../lib/storefront-availability";
-import { fetchRead } from "../../../../../lib/fetch-read";
 
 /** GET /directory/{vendor}/elsewhere — items from OTHER active shops. */
 export type ElsewherePayload = {

@@ -9,6 +9,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
@@ -22,7 +23,6 @@ import { VerticalFilterChips } from "./_components/vertical-filter-chips";
 import type { Metadata } from "next";
 
 import { CustomerRouteShell } from "@/components/customer-route-shell";
-import { fetchRead } from "../../../../lib/fetch-read";
 
 export const revalidate = 60;
 

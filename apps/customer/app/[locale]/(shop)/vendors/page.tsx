@@ -8,6 +8,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { fetchShopsPilotDisplay } from "../../../../lib/shops-pilot-display";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
@@ -24,7 +25,6 @@ import { ShopsRecruitCard } from "../_components/directory/shops-recruit-card";
 import type { Metadata } from "next";
 
 import { CustomerRouteShell } from "@/components/customer-route-shell";
-import { fetchRead } from "../../../../lib/fetch-read";
 
 export const revalidate = 60;
 

@@ -2,9 +2,9 @@ import { createServerClient } from "@vergeo/auth/server-client";
 import { cookies } from "next/headers";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 
 import { fetchCategoryPresentations } from "./category-presentation";
-import { fetchRead } from "../../../../lib/fetch-read";
 
 export type MerchSlotRow = {
   id: string;

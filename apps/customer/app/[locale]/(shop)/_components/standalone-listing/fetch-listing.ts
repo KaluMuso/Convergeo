@@ -1,8 +1,8 @@
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
+import { fetchRead } from "../../../../../lib/fetch-read";
 
 import type { ListingCondition } from "../pdp/condition-badge";
 import type { SaleUnit } from "../sale-quantity";
-import { fetchRead } from "../../../../../lib/fetch-read";
 
 export const STANDALONE_LISTING_REVALIDATE_SECONDS = 60;
 
