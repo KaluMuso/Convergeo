@@ -295,7 +295,7 @@ def test_contact_details_in_output_are_dropped(
         monkeypatch,
         {
             "name": "Bottle",
-            "brand": "call +260 971 715 270",
+            "brand": "call +260 970 000 001",
             "spec": {"Shop": "www.example.com", "Capacity": "20L"},
         },
     )

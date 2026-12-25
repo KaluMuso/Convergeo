@@ -94,6 +94,14 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       review: t("checkout.steps.review"),
     },
     contact: {
+      guestGate: {
+        title: t("guestGate.title"),
+        body: t("guestGate.body"),
+        signIn: t("guestGate.signIn"),
+        createAccount: t("guestGate.createAccount"),
+      },
+      codesOff: t("checkout.contact.codesOff"),
+      codeIfAccount: t("checkout.contact.codeIfAccount"),
       title: t("checkout.contact.title"),
       subtitle: t("checkout.contact.subtitle"),
       phoneLabel: t("checkout.contact.phoneLabel"),
@@ -118,6 +126,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       required: t("checkout.contact.required"),
       invalidPhone: t("checkout.contact.invalidPhone"),
       sendFailed: t("checkout.contact.sendFailed"),
+      codeLimit: t("checkout.contact.codeLimit"),
       wrongCode: t("checkout.contact.wrongCode"),
       expired: t("checkout.contact.expired"),
       throttledTemplate: String(t.raw("checkout.contact.throttled")),

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const messagesRoot = join(fileURLToPath(new URL("../messages", import.meta.url)));
 
-const EN_HELP = "We will send a code to your phone. No code?";
+const EN_HELP = "We will send a code on WhatsApp. No code?";
 
 const REDUNDANT_EMAIL_IN_HELP =
   /Utilisez l'e-mail|改用电子邮件|bomfyeni email|gwiritsani ntchito email/i;

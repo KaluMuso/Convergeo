@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,9 +25,19 @@ export type HelpArticle = {
 
 export const PAY_AT_DOOR_FLAG = "pay_at_door";
 
-// Resolve from this module (not process.cwd) so SSG workers and vitest both find
-// apps/customer/content/help regardless of launch directory.
-const CONTENT_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../../../../content/help");
+// Webpack bakes `import.meta.url` to the BUILD machine's source path (/vercel/build/...),
+// which does not exist in the deployed serverless function, so also try paths relative to
+// the function's working directory (the files are shipped via `outputFileTracingIncludes`
+// in next.config.ts). The module-relative path still serves vitest and local builds.
+const CONTENT_DIR_CANDIDATES = [
+  join(dirname(fileURLToPath(import.meta.url)), "../../../../../content/help"),
+  join(process.cwd(), "content/help"),
+  join(process.cwd(), "apps/customer/content/help"),
+];
+
+function resolveContentDir(): string {
+  return CONTENT_DIR_CANDIDATES.find((dir) => existsSync(dir)) ?? CONTENT_DIR_CANDIDATES[0]!;
+}
 
 /**
  * Parse a tiny YAML-ish frontmatter block delimited by `---`.
@@ -103,10 +113,11 @@ export function getAllArticles(): HelpArticle[] {
     return cache;
   }
 
-  const files = readdirSync(CONTENT_DIR).filter((file) => file.endsWith(".mdx"));
+  const contentDir = resolveContentDir();
+  const files = readdirSync(contentDir).filter((file) => file.endsWith(".mdx"));
   const articles = files.map((file) => {
     const slug = file.replace(/\.mdx$/, "");
-    return toArticle(slug, readFileSync(`${CONTENT_DIR}/${file}`, "utf8"));
+    return toArticle(slug, readFileSync(`${contentDir}/${file}`, "utf8"));
   });
 
   articles.sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));

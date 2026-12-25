@@ -120,6 +120,13 @@ const nextConfig: NextConfig = {
   eslint: {
     dirs: ["app"],
   },
+  // Help articles are read from disk at request time (readdirSync/readFileSync on a
+  // computed path), which Next's file tracing cannot see, so the serverless functions
+  // shipped without content/help ("ENOENT scandir .../content/help"). Ship them explicitly.
+  outputFileTracingIncludes: {
+    "/[locale]/help": ["./content/help/**/*"],
+    "/[locale]/help/[slug]": ["./content/help/**/*"],
+  },
   images: {
     remotePatterns: [
       {

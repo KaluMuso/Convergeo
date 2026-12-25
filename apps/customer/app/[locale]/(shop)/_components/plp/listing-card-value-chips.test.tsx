@@ -29,14 +29,6 @@ const baseLabels: ListingCardLabels = {
   outOfStock: "Sold out",
   sellersFrom: "{count} sellers from {price}",
   deliversTodayPill: "Delivers today (Lusaka)",
-  delivery: {
-    deliveryToday: "Delivers today",
-    deliveryTomorrow: "Tomorrow",
-    deliveryDays: "In {min}–{max} days",
-    pickupToday: "Pickup today",
-    pickupTomorrow: "Pickup tomorrow",
-    pickupDays: "Pickup in {min}–{max} days",
-  },
 };
 
 const baseListing: CatalogListing = {
@@ -69,5 +61,15 @@ describe("ListingCard value chips", () => {
     vi.setSystemTime(noon);
     render(<ListingCard locale="en" listing={baseListing} labels={baseLabels} />);
     expect(screen.getAllByTestId("listing-card-delivers-today")).toHaveLength(1);
+  });
+
+  it("shows no dispatch promise on the card (King, 24 Dec)", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-02T10:00:00Z"));
+    const { container } = render(
+      <ListingCard locale="en" listing={baseListing} labels={baseLabels} />,
+    );
+    expect(screen.queryByTestId("listing-card-delivery")).not.toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/leaves the shop/i);
   });
 });

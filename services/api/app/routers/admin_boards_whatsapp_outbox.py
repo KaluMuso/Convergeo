@@ -6,9 +6,9 @@ from datetime import UTC, datetime
 from typing import Annotated, Any, Protocol
 from uuid import UUID
 
+from app.core.admin_pii import mask_phone_last4
 from app.deps import get_supabase_client
 from app.routers.admin_base import router as admin_router
-from app.routers.admin_support import mask_phone
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
@@ -52,13 +52,13 @@ def _mask_destination(payload: dict[str, Any]) -> str | None:
     for key in _PHONE_KEYS:
         raw = payload.get(key)
         if isinstance(raw, str) and raw.strip():
-            return mask_phone(raw.strip())
+            return mask_phone_last4(raw.strip())
     params = payload.get("params")
     if isinstance(params, dict):
         for key in _PHONE_KEYS:
             raw = params.get(key)
             if isinstance(raw, str) and raw.strip():
-                return mask_phone(raw.strip())
+                return mask_phone_last4(raw.strip())
     return None
 
 

@@ -100,9 +100,7 @@ export function CodConfirmCallsPanel({ locale }: Props) {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <span className="text-sm text-muted">
-                {formatK(row.total_ngwee, { locale })}
-              </span>
+              <span className="text-sm text-muted">{formatK(row.total_ngwee, { locale })}</span>
               <Link
                 href={`/${locale}/orders/${row.order_id}`}
                 className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-[var(--primary-btn-fg)]"

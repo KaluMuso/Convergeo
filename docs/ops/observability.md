@@ -74,6 +74,13 @@ set, run after the build:
 A missing token is a no-op, so dev/CI/DSN-less deploys never fail for lack of a secret.
 The API uploads no browser maps; its `release` is the same git SHA for cross-linking.
 
+**Browser labels.** Next.js inlines only literal `process.env.NAME` reads in browser code, so the
+browser inits use `browserSentryEnv()` (literal reads). Release in the browser comes from
+`NEXT_PUBLIC_SENTRY_RELEASE`, `NEXT_PUBLIC_VERGEO_BUILD_ID` or `NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA`;
+environment from `NEXT_PUBLIC_SENTRY_ENVIRONMENT`, `NEXT_PUBLIC_VERGEO_ENV`, `NEXT_PUBLIC_VERCEL_ENV`,
+then `NODE_ENV`. The `NEXT_PUBLIC_VERCEL_*` ones exist only while Vercel's "Automatically expose
+System Environment Variables" is on for the project.
+
 **CSP.** The browser SDK POSTs to `*.ingest.sentry.io` (and region variants
 `*.ingest.us.sentry.io`, `*.ingest.de.sentry.io`). Those hosts — and only those — were
 added to each app's `connect-src`. No other CSP directive changed.
