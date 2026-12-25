@@ -30,11 +30,11 @@ export function UnsubscribeAlert({
   const [token] = useState(linkToken);
   const [status, setStatus] = useState<Status>(token ? "ready" : "invalid");
 
-  // Take the personal token out of the address bar, so analytics and error reports
-  // (which record the page address) never receive it.
+  // Take the personal token out of the address bar, to keep it out of analytics and error
+  // reports (best effort: it records the page address). `null` state lets Next sync.
   useEffect(() => {
     if (window.location.search) {
-      window.history.replaceState(window.history.state, "", window.location.pathname);
+      window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
 

@@ -122,9 +122,9 @@ def _live_facts(
             ).execute()
         return facts
     previous = _ngwee(payload.get("previous_price_ngwee"))
-    if facts is None and previous is not None:
-        # Unavailable when the email was due: put the old price back so the drop is
-        # announced once the item can be bought again. Only if no newer drop moved it.
+    if previous is not None and (facts is None or facts["price_ngwee"] >= previous):
+        # Unavailable, or the price bounced back, before the email went: put the old price
+        # back so a later drop is still announced. Only if no newer drop has moved it.
         client.table("listing_alert_subscriptions").update(
             {"baseline_price_ngwee": previous}
         ).eq("id", alert_id).eq("baseline_price_ngwee", payload.get("price_ngwee")).execute()

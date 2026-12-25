@@ -334,6 +334,19 @@ async def test_drop_missed_while_sold_out_is_sent_when_it_returns(world: World, 
     assert "K400.00" in mail["html"] and "<s>K500.00</s>" in mail["html"]
 
 
+@pytest.mark.asyncio
+async def test_drop_that_bounced_back_does_not_silence_the_next(world: World, on: None) -> None:
+    sub = world.only(DROP)
+    world.tick()
+    world.listing("l-drop")["price_ngwee"] = 50_000
+    await world.dispatch()
+    assert world.sent == [] and sub["baseline_price_ngwee"] == 50_000
+    world.listing("l-drop")["price_ngwee"] = 40_000
+    world.tick()
+    await world.dispatch()
+    assert len(world.sent) == 1
+
+
 def test_hidden_shop_queues_nothing_and_keeps_both_alerts(world: World, on: None) -> None:
     world.db.table("vendors").rows[0]["status"] = "suspended"
     world.tick()
