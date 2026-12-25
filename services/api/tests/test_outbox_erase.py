@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from app.deps import get_supabase_client
+from app.main import create_app
 from app.routers.privacy import anonymize_and_delete_account
 from app.services.notifications import erase
 from app.services.notifications.erase import erase_outbox_for_account
 from app.supabase_client import SupabaseServiceClient
+from fastapi.testclient import TestClient
 from tests.test_privacy import USER_A, USER_B, FakeClient, _sample_store
 
 PHONE = "+260971234567"
@@ -251,3 +255,74 @@ def test_a_failed_first_pass_stops_before_the_account_is_marked_deleted(
         anonymize_and_delete_account(SupabaseServiceClient(client), user_id=USER_A)
     # The person can try again.
     assert not store["profiles"][0].get("deleted_at")
+
+
+NOW = datetime(2026, 12, 25, 4, 30, tzinfo=UTC)
+OLD = "2026-09-20T10:00:00+00:00"
+RECENT = "2026-10-01T10:00:00+00:00"
+
+
+def _clear_old(*rows: dict[str, Any], updated_at: str = OLD) -> tuple[int, Rows]:
+    store = {"notification_outbox": [{"updated_at": updated_at, **row} for row in rows]}
+    cleared = erase.clear_old_outbox_details(FakeClient(store), now=NOW)
+    return cleared, {row["id"]: row for row in store["notification_outbox"]}
+
+
+def test_an_old_finished_message_keeps_only_its_result() -> None:
+    details = {"recipient_id": USER_B, "to": PHONE, "name": "Mary", "delivery_unknown": True}
+    cleared, rows = _clear_old(
+        _row("a", details, status="failed", key="code_sent:260971234567:whatsapp"),
+        _row("b", {"email": "mary@example.com"}, template="gift_recipient_notice"),
+    )
+
+    assert cleared == 2
+    assert rows["a"]["payload"] == {"erased": True, "delivery_unknown": True}
+    assert rows["a"]["dedupe_key"] == "code_sent:erased-a:whatsapp"
+    assert (rows["a"]["status"], rows["a"]["template"]) == ("failed", "order_shipped")
+    assert rows["b"]["payload"] == {"erased": True}
+
+
+@pytest.mark.parametrize(
+    ("template", "status", "updated_at"),
+    [
+        ("order_shipped", "sent", RECENT),
+        ("order_shipped", "pending", OLD),
+        ("order-support-request", "sent", OLD),
+        ("lane1-return-intent", "failed", OLD),
+        ("admin-support-reply", "sent", OLD),
+    ],
+)
+def test_recent_waiting_and_staff_messages_are_not_cleared_by_age(
+    template: str, status: str, updated_at: str
+) -> None:
+    row = _row("a", {"to": PHONE}, template=template, status=status)
+    cleared, rows = _clear_old(row, updated_at=updated_at)
+    assert (cleared, rows["a"]["payload"]) == (0, {"to": PHONE})
+
+
+def test_one_run_is_limited_and_the_next_one_goes_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(erase, "_BATCH", 2)
+    monkeypatch.setattr(erase, "_OLD_ROWS_PER_RUN", 3)
+    store = {
+        "notification_outbox": [
+            {"updated_at": OLD, **_row(f"row-{number}", {"to": PHONE})} for number in range(6)
+        ]
+    }
+    client = FakeClient(store)
+    assert [erase.clear_old_outbox_details(client, now=NOW) for _ in range(3)] == [4, 2, 0]
+
+
+def test_the_daily_call_needs_the_internal_token() -> None:
+    app = create_app()
+    row = {"updated_at": "2026-01-01T00:00:00+00:00", **_row("a", {"to": PHONE})}
+    store = {"notification_outbox": [row]}
+    app.dependency_overrides[get_supabase_client] = lambda: SimpleNamespace(
+        client=FakeClient(store)
+    )
+    url = "/internal/privacy/notification-purge-tick"
+    with TestClient(app) as client:
+        assert client.post(url).status_code == 401
+        assert "to" in store["notification_outbox"][0]["payload"]
+        done = client.post(url, headers={"X-Internal-Token": "dev-internal-privacy"})
+    assert (done.status_code, done.json()) == (200, {"cleared": 1})
+    assert store["notification_outbox"][0]["payload"] == {"erased": True}

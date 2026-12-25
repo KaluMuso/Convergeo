@@ -51,6 +51,10 @@ class FakeQuery:
         self._filters.append(("neq", column, value))
         return self
 
+    def lt(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("lt", column, value))
+        return self
+
     def gt(self, column: str, value: Any) -> FakeQuery:
         self._filters.append(("gt", column, value))
         return self
@@ -105,6 +109,8 @@ class FakeQuery:
                 rows = [row for row in rows if row.get(column) == value]
             elif op == "is_null":
                 rows = [row for row in rows if row.get(column) is None]
+            elif op == "lt":
+                rows = [row for row in rows if str(row.get(column)) < str(value)]
             elif op == "not_prefix":
                 rows = [row for row in rows if not str(row.get(column, "")).startswith(value)]
 

@@ -1,4 +1,4 @@
-"""Clear personal data from queued notifications when an account is deleted.
+"""Clear personal data from notifications: on account deletion, and once they are old.
 
 A ``notification_outbox`` row can hold the person's phone number or email, the text sent
 to them, and a WhatsApp message id, which encodes the number. The row itself stays, with
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterator
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.services.notifications.dedupe import split_dedupe_key
@@ -28,6 +29,12 @@ DETAIL_TEMPLATES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 )
 
 FEEDBACK_TEMPLATE = "beta_feedback"
+
+# Same time as the WhatsApp messages customers send us (docs/ops/data-retention.md).
+RETENTION_DAYS = 90
+# Conversations with a customer that staff can reopen. How long to keep them is not decided yet.
+KEPT_WHEN_OLD = STAFF_RECORDS | {"admin-support-reply"}
+_OLD_ROWS_PER_RUN = 2000
 
 _BATCH = 500
 _ID_BATCH = 100
@@ -139,6 +146,37 @@ def erase_outbox_for_account(
             for page in _pages(_details(client, key, templates, ids[start : start + _ID_BATCH])):
                 for row in page:
                     _erase(client, row, digits)
+
+
+def clear_old_outbox_details(
+    client: Any,
+    *,
+    now: datetime | None = None,
+    retention_days: int = RETENTION_DAYS,
+) -> int:
+    """Clear the details of notifications that finished more than ``retention_days`` ago.
+
+    Returns how many were cleared. One run stops at ``_OLD_ROWS_PER_RUN``; the next one goes on.
+    A notification still waiting to go out is never touched, however old it is.
+    """
+    cutoff = ((now or datetime.now(UTC)) - timedelta(days=retention_days)).isoformat()
+
+    def query(after: str | None) -> Any:
+        built = _open_rows(client).neq("status", "pending").lt("updated_at", cutoff)
+        return _page(built, after)
+
+    cleared = 0
+    for page in _pages(query):
+        for row in page:
+            if row.get("template") in KEPT_WHEN_OLD:
+                continue
+            payload = _payload(row)
+            number = next((str(payload[key]) for key in _PHONE_KEYS if payload.get(key)), "")
+            _erase(client, row, re.sub(r"\D", "", number))
+            cleared += 1
+        if cleared >= _OLD_ROWS_PER_RUN:
+            break
+    return cleared
 
 
 def _details(

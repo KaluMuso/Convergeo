@@ -1,0 +1,85 @@
+{
+  "name": "Convergeo: clear old notification details (90 days)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 4,
+              "triggerAtMinute": 30
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Daily 04:30 UTC",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.API_URL}}/internal/privacy/notification-purge-tick",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Token",
+              "value": "={{$env.INTERNAL_PRIVACY_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "notification-purge-tick",
+      "name": "Clear Old Notification Details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Vergeo5 Internal - Privacy Token"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 04:30 UTC": {
+      "main": [
+        [
+          {
+            "node": "Clear Old Notification Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "versionId": "notification-purge-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "note": "Daily DPA sweep: clears the number, email, text and message id of notifications that finished more than 90 days ago (notification_outbox). The row stays for counts. Case records and support conversations are left out. Idempotent + service-role. Auth via X-Internal-Token (INTERNAL_PRIVACY_TOKEN). Imported inactive."
+  },
+  "tags": [
+    {
+      "name": "privacy",
+      "createdAt": "2026-12-25T00:00:00.000Z",
+      "updatedAt": "2026-12-25T00:00:00.000Z"
+    }
+  ]
+}
