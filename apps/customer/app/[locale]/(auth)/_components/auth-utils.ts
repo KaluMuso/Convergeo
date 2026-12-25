@@ -147,6 +147,11 @@ export function parseAuthError(error: unknown): ParsedAuthError {
   return { code: "generic" };
 }
 
+/** A failed fetch (no answer at all) has status 0; a 5xx keeps its real status. */
+export function isLostConnection(error: unknown): boolean {
+  return (error as { status?: number } | null)?.status === 0;
+}
+
 /** True when Auth refused a code send because the number or network hit the code limit. */
 export function isCodeLimitError(error: unknown): boolean {
   return parseAuthError(error).code === "throttled";

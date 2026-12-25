@@ -11,6 +11,7 @@ import { CodeNotArriving } from "../../_components/code-not-arriving";
 
 import {
   isCodeLimitError,
+  isLostConnection,
   parseAuthError,
   parseRetryAfterFromResponse,
   RESEND_COOLDOWN_SECONDS,
@@ -47,6 +48,8 @@ type OtpFormProps = {
   portal?: AuthPortal;
   defaultNextPath: string;
   nextParam?: string | null;
+  /** Sign-in codes never create accounts, so a refused resend must look like an accepted one. */
+  signIn: boolean;
 };
 
 export function OtpForm({
@@ -57,6 +60,7 @@ export function OtpForm({
   portal = "customer",
   defaultNextPath,
   nextParam,
+  signIn,
 }: OtpFormProps) {
   const router = useRouter();
   const [code, setCode] = useState("");
@@ -171,6 +175,12 @@ export function OtpForm({
       // sign-in code (customer or vendor) must not open a new account by a side door.
       options: { shouldCreateUser: false },
     });
+
+    if (signIn && error && !isCodeLimitError(error) && !isLostConnection(error)) {
+      // A refused sign-in resend (no account) must look like an accepted one, so it returns without
+      // an error. Sign-up keeps its real error: that account exists, nothing to hide.
+      return;
+    }
 
     if (error) {
       // A resend 429 is the code limit (3 per 10 minutes) with no retry-after; do not invent a wait.
