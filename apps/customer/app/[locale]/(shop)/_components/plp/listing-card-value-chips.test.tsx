@@ -28,7 +28,6 @@ const baseLabels: ListingCardLabels = {
   wishlist: "Save",
   outOfStock: "Sold out",
   sellersFrom: "{count} sellers from {price}",
-  deliversTodayPill: "Delivers today (Lusaka)",
 };
 
 const baseListing: CatalogListing = {
@@ -53,14 +52,6 @@ describe("ListingCard value chips", () => {
   it("skips seller line when productSellerCount is absent", () => {
     render(<ListingCard locale="en" listing={baseListing} labels={baseLabels} />);
     expect(screen.queryByTestId("listing-card-sellers-from")).not.toBeInTheDocument();
-  });
-
-  it("shows delivers-today pill when estimate is today", () => {
-    const noon = new Date("2026-06-02T10:00:00Z");
-    vi.useFakeTimers();
-    vi.setSystemTime(noon);
-    render(<ListingCard locale="en" listing={baseListing} labels={baseLabels} />);
-    expect(screen.getAllByTestId("listing-card-delivers-today")).toHaveLength(1);
   });
 
   it("shows no dispatch promise on the card (King, 24 Dec)", () => {
