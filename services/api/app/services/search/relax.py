@@ -23,11 +23,14 @@ from collections.abc import Callable
 
 from app.services.search.relevance import tokenize
 
-# Words that describe the shopper's intent, not the item. Place names are here because
-# product titles do not carry them ("cement in lusaka").
+# A price phrase: a word like "under" plus an amount, or a currency mark plus an amount. Words
+# such as "max" and "over" also appear in product names ("air max 90"), so for them the amount
+# must look like money: a currency mark, or 3+ digits (spaces or commas inside are allowed).
+_AMOUNT = r"\d{1,3}(?:[ ,]\d{3})+|\d{3,}"
 _PRICE_PHRASE_RE = re.compile(
-    r"\b(?:under|below|over|above|around|less than|more than|max|min|budget|upto|up to)\s*"
-    r"(?:k|zmw|kw)?\s*\d[\d,]*\b|\b(?:k|zmw|kw)\s*\d[\d,]*\b",
+    rf"\b(?:under|below|above|less than|more than|upto|up to|budget)\s*(?:k|zmw|kw)?\s*\d[\d, ]*\b"
+    rf"|\b(?:over|around|max|min)\s*(?:(?:k|zmw|kw)\s*\d[\d,]*|(?:{_AMOUNT}))\b"
+    rf"|\b(?:k|zmw|kw)\s*\d[\d,]*\b",
     re.IGNORECASE,
 )
 logger = logging.getLogger(__name__)
@@ -86,6 +89,10 @@ COMPOUND_SPLITS: dict[str, str] = {
 }
 
 
+def _has_real_word(tokens: list[str]) -> bool:
+    return any(len(t) >= 3 and t.isalpha() for t in tokens)
+
+
 def _normalise(query: str) -> str:
     return " ".join(tokenize(query))
 
@@ -106,23 +113,27 @@ def relaxed_queries(query: str) -> list[str]:
     add(tokens)
     add(substituted)
     if len(tokens) >= 2:
-        add(tokens[1:])  # "gaming laptop" -> "laptop"
-        add(tokens[:-1])  # "dell laptop" -> "dell"
+        # Never keep only numbers or tiny words ("iphone 15" -> "15" shows cooking oil 15 L).
+        if _has_real_word(tokens[1:]):
+            add(tokens[1:])  # "gaming laptop" -> "laptop"
+        if _has_real_word(tokens[:-1]):
+            add(tokens[:-1])  # "dell laptop" -> "dell"
     return variants[:MAX_VARIANTS]
 
 
 def retry_relaxed[T](query: str, search: Callable[[str], list[T]]) -> list[T]:
     """Results of the first fallback query that finds anything; ``[]`` when none does.
 
-    A failing fallback call is logged and skipped: the strict search already succeeded with
+    A failing fallback call is logged and ends the retry: the strict search already succeeded with
     no results, so an error here must never turn that empty answer into a failure.
     """
     for variant in relaxed_queries(query):
         try:
             found = search(variant)
         except Exception:
+            # Stop at the first failure: a stalled database must not cost four more waits.
             logger.warning("relaxed search variant failed", exc_info=True)
-            continue
+            return []
         if found:
             return found
     return []

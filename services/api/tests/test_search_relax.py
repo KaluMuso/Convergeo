@@ -22,6 +22,11 @@ from tests.test_search_relevance import _hit
         ("gaming laptop", ["laptop", "gaming"]),
         ("dell laptop", ["laptop", "dell"]),
         ("phone under K500", ["phone"]),
+        ("iphone 15", ["iphone"]),
+        ("size 10", ["size"]),
+        ("air max 90", ["max 90", "air max"]),
+        ("phone under 2 000", ["phone"]),
+        ("samsung tv under 5,000", ["samsung tv", "samsung"]),
     ],
 )
 def test_relaxed_queries(query: str, expected: list[str]) -> None:
@@ -45,17 +50,15 @@ def test_retry_relaxed_returns_first_variant_with_results() -> None:
     assert asked == ["laptop"]
 
 
-def test_retry_relaxed_skips_a_failing_variant() -> None:
+def test_retry_relaxed_stops_at_the_first_failure() -> None:
+    asked: list[str] = []
+
     def search(variant: str) -> list[str]:
-        if variant == "laptop":
-            raise RuntimeError("rpc timeout")
-        return ["c"]
+        asked.append(variant)
+        raise RuntimeError("rpc timeout")
 
-    def always_fails(_variant: str) -> list[str]:
-        raise RuntimeError("rpc down")
-
-    assert retry_relaxed("gaming laptop", search) == ["c"]
-    assert retry_relaxed("gaming laptop", always_fails) == []
+    assert retry_relaxed("gaming laptop", search) == []
+    assert asked == ["laptop"]
 
 
 def test_charga_style_typo_still_matches_charger() -> None:
