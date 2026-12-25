@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import threading
 import time
 from typing import Any
 from unittest.mock import MagicMock
@@ -30,42 +31,46 @@ def _empty_directory() -> DirectoryListResponse:
 
 @pytest.mark.asyncio
 async def test_home_feed_fans_out_concurrently(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Each sync section sleeps ~80ms; wall time must be << serial sum."""
+    """All five section reads must be in flight at once, however slow the runner is."""
 
-    def _slow_catalog(*_a: Any, **_k: Any) -> CatalogListResponse:
-        time.sleep(0.08)
+    # A serial (or partly serial) fan-out never fills the barrier, so it breaks.
+    barrier = threading.Barrier(5, timeout=5)
+    met: list[int] = []
+
+    def _wait_for_the_others() -> None:
+        met.append(barrier.wait())
+
+    def _held_catalog(*_a: Any, **_k: Any) -> CatalogListResponse:
+        _wait_for_the_others()
         return _empty_catalog()
 
-    def _slow_services(*_a: Any, **_k: Any) -> Any:
-        time.sleep(0.08)
+    def _held_services(*_a: Any, **_k: Any) -> Any:
+        _wait_for_the_others()
 
         class _Resp:
             items: list[Any] = []
 
         return _Resp()
 
-    def _slow_vendors(*_a: Any, **_k: Any) -> DirectoryListResponse:
-        time.sleep(0.08)
+    def _held_vendors(*_a: Any, **_k: Any) -> DirectoryListResponse:
+        _wait_for_the_others()
         return _empty_directory()
 
-    monkeypatch.setattr(home_mod, "list_catalog", _slow_catalog)
-    monkeypatch.setattr(home_mod, "build_browse_response", _slow_services)
-    monkeypatch.setattr(home_mod, "list_directory_vendors", _slow_vendors)
+    monkeypatch.setattr(home_mod, "list_catalog", _held_catalog)
+    monkeypatch.setattr(home_mod, "build_browse_response", _held_services)
+    monkeypatch.setattr(home_mod, "list_directory_vendors", _held_vendors)
     monkeypatch.setattr(home_mod, "fetch_trending_listings", lambda *_a, **_k: [])
     monkeypatch.setattr(home_mod, "get_cached_json", lambda *_a, **_k: None)
     monkeypatch.setattr(home_mod, "set_cached_json", lambda *_a, **_k: None)
 
-    t0 = time.perf_counter()
     payload = await build_home_feed(
         MagicMock(),
         department_paths=["electronics", "fashion"],
         trending_limit=0,
         use_cache=False,
     )
-    elapsed = time.perf_counter() - t0
 
-    # 3 primary + 2 department = 5 × 80ms serial ≈ 400ms; concurrent ≪ that.
-    assert elapsed < 0.28, f"expected concurrent fan-in, took {elapsed:.3f}s"
+    assert sorted(met) == [0, 1, 2, 3, 4], "expected five section reads to overlap"
     assert payload.newest.total == 0
     assert payload.services == []
     assert payload.vendors.total == 0
