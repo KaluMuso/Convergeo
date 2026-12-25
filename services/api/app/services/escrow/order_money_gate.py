@@ -204,13 +204,48 @@ COMMIT;
     raise OrderMoneyGateError("gate_lookup_failed")
 
 
+REFUND_GATE_LOST = "refund_gate_lost"
+
+
+def refund_posting_guard_sql(order_id: str) -> str:
+    """``precondition_sql`` for a pre-release refund: the escrow is still the refund's.
+
+    The claim is taken in an earlier transaction. By the time the refund posts (perhaps
+    much later, in a retry after a crash) another refund on the order may have been
+    refused and given the shared claim back, and a release may have taken it. Checked
+    under the order lock in the posting's own transaction, so exactly one of the two
+    drains the escrow. An already posted refund never reaches this (idempotent key).
+
+    A cancelled event whose advance was recovered refunds from escrow although a release
+    happened, so its ``release`` claim is expected.
+    """
+    order_sql = _sql_uuid(order_id)
+    return f"""
+{order_row_share_lock_sql(order_sql)}
+SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+DO $refund_gate_guard$
+BEGIN
+  INSERT INTO public.order_money_gates (order_id, gate) VALUES ({order_sql}, 'refund')
+  ON CONFLICT (order_id) DO NOTHING;
+  IF (SELECT gate FROM public.order_money_gates WHERE order_id = {order_sql}) <> 'refund'
+     AND NOT EXISTS (
+       SELECT 1 FROM public.ledger_transactions
+       WHERE order_id = {order_sql} AND kind = 'event_advance_recovery')
+  THEN
+    RAISE EXCEPTION '{REFUND_GATE_LOST}';
+  END IF;
+END
+$refund_gate_guard$;
+"""
+
+
 def release_unused_refund_gate(order_id: str) -> bool:
     """Give back a ``refund`` claim that no refund stands behind; ``True`` when removed.
 
     A refund claims the gate before its amount checks. When one of those refuses it, the
     claim would otherwise stay and block the shop's release for good. Kept while any
     active refund row or refund posting exists: then the drain is real, or about to be
-    (a refund re-asserts its claim once its row is visible).
+    (a refund checks its claim again when it posts, see ``refund_posting_guard_sql``).
     """
     order_sql = _sql_uuid(order_id)
     statuses_sql = ", ".join(sql_literal(s) for s in sorted(ACTIVE_REFUND_STATUSES))

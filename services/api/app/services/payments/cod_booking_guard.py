@@ -187,7 +187,7 @@ SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
     if not result.ok:
         raise CodBookingGuardError(
             code="cod_booking_failed",
-            message="The cash was not booked. Nothing was changed; try again",
+            message="The cash booking did not finish. Try again: nothing is booked twice",
             http_status=503,
             details={"reason": result.error},
         )

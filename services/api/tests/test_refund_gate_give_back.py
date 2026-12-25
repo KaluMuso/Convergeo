@@ -7,11 +7,13 @@ then.
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+from typing import Any
+from unittest.mock import patch
 
 import pytest
 from app.errors import AppError
-from app.services.escrow.order_money_gate import OrderMoneyGateError, RefundGateDecision
+from app.services.escrow.order_money_gate import OrderMoneyGateError
+from app.services.ledger.engine import LedgerError
 from app.services.refunds import execute as execute_mod
 from tests.test_refund_cumulative_cap import PAID, _active, _env, _refund, _summary
 from tests.test_refunds import ORDER_ID, FakeServiceClient, FakeSupabaseClient, _seed_order
@@ -69,26 +71,34 @@ def test_failing_to_give_the_claim_back_does_not_hide_the_refusal() -> None:
     assert exc.value.code == "refund_exceeds_escrow"
 
 
-@pytest.mark.parametrize(
-    "second",
-    [
-        OrderMoneyGateError("release_in_progress"),
-        RefundGateDecision(phase="post_release", claimed=False),
-    ],
-)
-def test_a_claim_lost_to_a_release_stops_the_refund_before_any_money_moves(
-    second: object,
-) -> None:
-    """Another refused refund gave the shared claim back before our row was visible."""
+def _lost_claim(**kwargs: Any) -> Any:
+    assert "refund_gate_lost" in kwargs["precondition_sql"]
+    raise LedgerError("ledger post failed: ERROR: refund_gate_lost")
+
+
+def test_a_claim_lost_to_a_release_stops_the_refund_before_any_money_moves() -> None:
+    """Another refused refund gave the shared claim back before ours posted."""
     fake, service = _setup()
-    gate = MagicMock(side_effect=[RefundGateDecision(phase="pre_release", claimed=True), second])
-    with (
-        _env(fake, _summary(charge=PAID)) as post,
-        patch.object(execute_mod, "decide_refund_phase_under_gate", gate),
-    ):
+    with _env(fake, _summary(charge=PAID)) as post:
+        post.side_effect = _lost_claim
         with pytest.raises(AppError) as exc:
             _refund(service, "dispute-1")
     assert (exc.value.code, exc.value.http_status) == ("release_in_progress", 409)
-    post.assert_not_called()
+    assert _active(fake) == []
+    assert fake.tables["payouts"].rows == []
+
+
+def test_a_retry_after_a_crash_checks_the_claim_again_before_paying() -> None:
+    fake, service = _setup()
+    with _env(fake, _summary(charge=PAID)) as post:
+        post.side_effect = LedgerError("ledger post failed: connection lost")
+        with pytest.raises(LedgerError):  # a database error is not "lost to the release"
+            _refund(service, "dispute-1")
+        assert [r["status"] for r in _active(fake)] == ["processing"]
+
+        post.side_effect = _lost_claim  # meanwhile the shop was paid
+        with pytest.raises(AppError) as exc:
+            _refund(service, "dispute-1")
+    assert exc.value.code == "release_in_progress"
     assert _active(fake) == []
     assert fake.tables["payouts"].rows == []

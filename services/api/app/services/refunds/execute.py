@@ -7,14 +7,16 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Literal, Protocol, cast
+from typing import Any, Literal, NoReturn, Protocol, cast
 
 from app.errors import AppError
 from app.services.commissions.engine import commission_for_refunded_item
 from app.services.coupons.rules import refund_discount_share_ngwee
 from app.services.escrow.order_money_gate import (
+    REFUND_GATE_LOST,
     OrderMoneyGateError,
     decide_refund_phase_under_gate,
+    refund_posting_guard_sql,
     release_unused_refund_gate,
 )
 from app.services.escrow.release_accounting import (
@@ -22,7 +24,7 @@ from app.services.escrow.release_accounting import (
     delivery_revenue_held_ngwee,
     summarize_order_release_ledger,
 )
-from app.services.ledger.engine import post_transaction
+from app.services.ledger.engine import LedgerError, post_transaction
 from app.services.ledger.templates import LedgerTemplate
 from app.services.offers.returns_guard import assert_service_booking_not_consumed
 from app.services.payouts.gate import (
@@ -349,6 +351,7 @@ def _post_pre_release_ledger(
             refund_id=refund_id,
             refund_ngwee=lane1.refund_ngwee,
             promo_return_ngwee=promo_return_ngwee,
+            precondition_sql=refund_posting_guard_sql(order_id),
         )
         txn_ids.append(posted.id)
     else:
@@ -364,6 +367,7 @@ def _post_pre_release_ledger(
             restocking_fee_ngwee=lane2.restocking_fee_ngwee,
             vendor_id=vendor_id,
             promo_return_ngwee=promo_return_ngwee,
+            precondition_sql=refund_posting_guard_sql(order_id),
         )
         txn_ids.append(posted.id)
     return tuple(txn_ids)
@@ -654,18 +658,26 @@ def _complete_refund_money_path(
         )
         ledger_ids.append(posted.id)
     elif phase == RefundPhase.PRE_RELEASE:
-        ledger_ids.extend(
-            _post_pre_release_ledger(
-                lane=lane,
-                refund_id=refund_id,
-                ledger_key_base=ledger_key_base,
-                order_id=order_id,
-                vendor_id=vendor_id,
-                lane1=lane1,
-                lane2=lane2,
-                promo_return_ngwee=promo_return,
+        try:
+            ledger_ids.extend(
+                _post_pre_release_ledger(
+                    lane=lane,
+                    refund_id=refund_id,
+                    ledger_key_base=ledger_key_base,
+                    order_id=order_id,
+                    vendor_id=vendor_id,
+                    lane1=lane1,
+                    lane2=lane2,
+                    promo_return_ngwee=promo_return,
+                )
             )
-        )
+        except LedgerError as exc:
+            # Any other failure leaves the row processing, so the same key can retry.
+            if REFUND_GATE_LOST not in str(exc):
+                raise
+            _refuse_refund_after_lost_claim(
+                service_client, order_id=order_id, refund_id=refund_id, breakdown=breakdown
+            )
     else:
         ledger_ids.append(
             _post_post_release_clawback(
@@ -751,34 +763,22 @@ def _give_back_refund_gate(order_id: str) -> None:
         )
 
 
-def _reassert_refund_gate(
+def _refuse_refund_after_lost_claim(
     service_client: ServiceRoleClient,
     *,
     order_id: str,
     refund_id: str,
     breakdown: dict[str, Any],
-) -> None:
-    """Confirm the escrow is still ours now that the refund row is visible.
-
-    Between our claim and our row, another refund on the same order may have been refused
-    and given the shared claim back, and a release may have taken it. From here on the
-    active row keeps the claim, so one check is enough. Nothing has been posted yet.
-    """
-    try:
-        decision = decide_refund_phase_under_gate(order_id)
-        still_ours = decision.phase == "pre_release"
-    except OrderMoneyGateError:
-        still_ours = False
-    if still_ours:
-        return
+) -> NoReturn:
+    """The shop's release took the escrow first: stop before any posting or payout."""
     _mark_refund_failed_for_cap(
-        service_client, refund_id=refund_id, breakdown=breakdown, reason="release_in_progress"
+        service_client, refund_id=refund_id, breakdown=breakdown, reason=REFUND_GATE_LOST
     )
     raise AppError(
         "release_in_progress",
-        "Vendor release is in progress; retry refund shortly",
+        "The shop's payment went first, so this refund was not made. Start a new refund",
         409,
-        {"order_id": order_id},
+        {"order_id": order_id, "refund_id": refund_id},
     )
 
 
@@ -1342,10 +1342,6 @@ def execute_refund(
         _mark_refund_failed_for_cap(service_client, refund_id=refund_id, breakdown=breakdown)
         _give_back_refund_gate(order_id)
         raise
-    if gate_decision.claimed:
-        _reassert_refund_gate(
-            service_client, order_id=order_id, refund_id=refund_id, breakdown=breakdown
-        )
 
     return _complete_refund_money_path(
         service_client=service_client,

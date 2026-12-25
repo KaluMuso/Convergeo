@@ -499,7 +499,7 @@ def confirm_cod_collection(
     except SqlTransactionError as exc:
         raise CodError(
             code="cod_booking_failed",
-            message="The cash was not booked. Nothing was changed; try again",
+            message="The cash booking did not finish. Try again: nothing is booked twice",
             http_status=503,
             details={"reason": str(exc)},
         ) from exc

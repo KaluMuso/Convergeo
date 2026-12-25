@@ -893,6 +893,45 @@ def test_a_claim_with_a_real_refund_behind_it_is_kept(db: PgConn, backing: str) 
     assert _gate(db, order_id) == "refund"
 
 
+def _post_refund(order_id: str) -> Any:
+    from app.services.escrow.order_money_gate import refund_posting_guard_sql
+
+    return post_transaction(
+        idempotency_key=f"rf-{order_id}-ledger",
+        template=LedgerTemplate.REFUND_LANE1,
+        order_id=order_id,
+        refund_ngwee=SUBTOTAL,
+        precondition_sql=refund_posting_guard_sql(order_id),
+    )
+
+
+def test_a_refund_whose_claim_went_to_the_release_cannot_post(db: PgConn) -> None:
+    """Refund A claimed; refused refund B gave the claim back; the shop was paid; A posts."""
+    from app.services.escrow import order_money_gate as gates
+
+    order_id = _cash_order(db)
+    gates.decide_refund_phase_under_gate(order_id)
+    gates.release_unused_refund_gate(order_id)
+    _confirm(order_id)
+
+    with pytest.raises(LedgerError, match="refund_gate_lost"):
+        _post_refund(order_id)
+    assert "refund_lane1" not in _booked_kinds(db, order_id)
+
+
+def test_a_refund_that_posts_first_keeps_the_release_out(db: PgConn) -> None:
+    from app.services.escrow import order_money_gate as gates
+
+    order_id = _cash_order(db)
+    gates.decide_refund_phase_under_gate(order_id)
+    gates.release_unused_refund_gate(order_id)  # the claim is gone, no release took it
+
+    assert _post_refund(order_id).created is True  # posting takes it again
+    assert _gate(db, order_id) == "refund"
+    assert _refusal(order_id)[0] == "release_blocked"
+    assert _post_refund(order_id).created is False
+
+
 @pytest.fixture(autouse=True)
 def _restore_env() -> Generator[None, None, None]:
     previous = os.environ.get("SUPABASE_DB_URL")
