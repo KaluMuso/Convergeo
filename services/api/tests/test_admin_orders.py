@@ -187,6 +187,7 @@ class FakeSupabaseClient:
             "ledger_accounts": FakeTable(),
             "order_events": FakeTable(),
             "audit_log": FakeTable(),
+            "dispatch_requests": FakeTable(),
             "checkout_groups": FakeTable(),
         }
 
@@ -1025,3 +1026,131 @@ def test_masked_admin_partial_phone_with_status_returns_nothing(
     assert count("phone=9712345&status=placed") == 0
     assert count("phone=4567") == 2  # last four from the phone box
     assert count("phone=0971234567&status=placed") == 1
+
+
+def _intervene(client: TestClient, order_id: str, **body: object) -> Any:
+    return client.post(
+        f"/admin/orders/{order_id}/intervene",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"event": "cancel", "reason": "Refused at the door", **body},
+    )
+
+
+def _capture_transition(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
+    from app.services.orders.state import OrderStatus, TransitionOutcome
+
+    calls: list[dict[str, object]] = []
+
+    def fake_transition(**kwargs: object) -> TransitionOutcome:
+        calls.append(kwargs)
+        return TransitionOutcome(
+            order_id=ORDER_ID,
+            from_status=OrderStatus.SHIPPED,
+            to_status=OrderStatus.CANCELLED,
+            event=OrderEvent.CANCEL,
+            actor_id=ADMIN_ID,
+            note="x",
+        )
+
+    monkeypatch.setattr("app.routers.admin_orders.transition_order", fake_transition)
+    return calls
+
+
+def test_cancel_shipped_order_puts_stock_back_only_when_admin_says_goods_returned(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
+    _seed_search_fixtures(fake_client)
+    for row in fake_client.tables["orders"].rows:
+        if row["id"] == ORDER_ID:
+            row["status"] = "shipped"
+    calls = _capture_transition(monkeypatch)
+
+    assert _intervene(admin_orders_client, ORDER_ID).status_code == 200
+    assert calls[-1]["return_restock"] is False  # old behaviour is the default
+
+    assert _intervene(admin_orders_client, ORDER_ID, goods_returned=True).status_code == 200
+    assert calls[-1]["return_restock"] is True
+
+
+def _shipped_order(fake_client: FakeSupabaseClient) -> None:
+    _seed_search_fixtures(fake_client)
+    for row in fake_client.tables["orders"].rows:
+        if row["id"] == ORDER_ID:
+            row["status"] = "shipped"
+
+
+def test_only_a_full_admin_can_mark_goods_returned(fake_client: FakeSupabaseClient) -> None:
+    from app.core.auth import CurrentUser
+    from app.errors import AppError
+    from app.routers.admin_orders import _assert_goods_returned_allowed
+
+    class Wrapper:
+        client = fake_client
+
+    restricted = CurrentUser(
+        id=ADMIN_ID, roles=frozenset({"rbac_scoped", "finance.operate"}), token="t"
+    )
+    with pytest.raises(AppError) as refused:
+        _assert_goods_returned_allowed(Wrapper(), restricted, order_id=ORDER_ID, status="shipped")
+    assert refused.value.http_status == 403
+    assert "full admin" in refused.value.message
+
+    for role in ("admin", "superadmin"):
+        full = CurrentUser(id=ADMIN_ID, roles=frozenset({role}), token="t")
+        _assert_goods_returned_allowed(Wrapper(), full, order_id=ORDER_ID, status="shipped")
+
+
+def test_goods_returned_waits_for_an_open_courier_job(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
+    _shipped_order(fake_client)
+    fake_client.tables["dispatch_requests"].rows.append(
+        {"id": "d1", "order_id": ORDER_ID, "status": "picked_up"}
+    )
+    calls = _capture_transition(monkeypatch)
+
+    response = _intervene(admin_orders_client, ORDER_ID, goods_returned=True)
+    assert response.status_code == 409
+    assert calls == []
+
+
+def test_goods_returned_is_refused_unless_the_order_is_shipped(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
+    _seed_search_fixtures(fake_client)  # ORDER_B_ID is "placed"
+    calls = _capture_transition(monkeypatch)
+
+    response = _intervene(admin_orders_client, ORDER_B_ID, goods_returned=True)
+    assert response.status_code == 400
+    assert calls == []
+
+
+def test_goods_returned_only_goes_with_cancel(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
+    _seed_search_fixtures(fake_client)
+    calls = _capture_transition(monkeypatch)
+
+    response = _intervene(admin_orders_client, ORDER_ID, event="ship", goods_returned=True)
+    assert response.status_code == 422
+    assert calls == []

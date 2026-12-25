@@ -13,6 +13,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.services.coupons.store import require_flag
+from app.services.dispatch.state import ACTIVE_STATUSES
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.state import (
     ActorRole,
@@ -154,6 +155,15 @@ class InterventionRequest(BaseModel):
     event: OrderEvent
     reason: str = Field(min_length=1, max_length=2000)
     refund_path: bool = False
+    # Admin ticks this when a shipped order's goods are physically back with the shop
+    # (a refused cash order, for example): the cancel then puts the stock back (#2013).
+    goods_returned: bool = False
+
+    @model_validator(mode="after")
+    def _goods_returned_only_on_cancel(self) -> InterventionRequest:
+        if self.goods_returned and self.event != OrderEvent.CANCEL:
+            raise ValueError("goods_returned applies only to a cancellation")
+        return self
 
 
 # K10,000,000 in ngwee: a sanity ceiling on a single manual escrow posting.
@@ -934,6 +944,42 @@ async def manual_dispatch(
     )
 
 
+def _assert_goods_returned_allowed(
+    service_client: ServiceRoleClient,
+    current_user: CurrentUser,
+    *,
+    order_id: str,
+    status: str,
+) -> None:
+    """Restocking a shipped order is a full-admin act (it relaxes the order authority check)
+    and only when no courier job still holds the goods."""
+    if not current_user.roles.intersection({"admin", "superadmin"}):
+        raise AppError(
+            code="forbidden", message="Only a full admin can mark goods returned", http_status=403
+        )
+    if status != "shipped":
+        raise AppError(
+            code="validation_error",
+            message="Goods can only be marked as returned on a shipped order",
+            http_status=400,
+            details={"order_status": status},
+        )
+    live = (
+        _table(service_client, "dispatch_requests")
+        .select("id")
+        .eq("order_id", order_id)
+        .in_("status", sorted(s.value for s in ACTIVE_STATUSES))
+        .limit(1)
+        .execute()
+    )
+    if list(live.data or []):
+        raise AppError(
+            code="conflict",
+            message="A courier job is still open for this order. Close it first",
+            http_status=409,
+        )
+
+
 @orders_router.post("/{order_id}/intervene", response_model=InterventionResponse)
 async def intervene_order(
     order_id: UUID,
@@ -945,6 +991,10 @@ async def intervene_order(
     order_key = str(order_id)
     before_row = _load_order_row(service_client, order_key)
     before = {"status": before_row["status"]}
+    if body.goods_returned:
+        _assert_goods_returned_allowed(
+            service_client, current_user, order_id=order_key, status=str(before_row["status"])
+        )
 
     try:
         outcome = transition_order(
@@ -954,6 +1004,7 @@ async def intervene_order(
             actor_id=current_user.id,
             note=body.reason.strip(),
             refund_path=body.refund_path,
+            return_restock=body.goods_returned,
         )
     except OrderTransitionError as exc:
         raise exc
@@ -963,7 +1014,11 @@ async def intervene_order(
         entity_type="order",
         entity_id=order_key,
         before=before,
-        after={"status": outcome.to_status.value, "event": outcome.event.value},
+        after={
+            "status": outcome.to_status.value,
+            "event": outcome.event.value,
+            "goods_returned": body.goods_returned,
+        },
         reason=body.reason,
     )
     return InterventionResponse(
