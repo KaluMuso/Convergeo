@@ -91,13 +91,14 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 
 ## Phone number only, cannot reach by email or bell
 
-| Template                  | Who | When                                                | Email (stream) | In-app | WhatsApp/SMS template |
-| ------------------------- | --- | --------------------------------------------------- | -------------- | ------ | --------------------- |
-| `gift_ready_pickup`       | ops | Gift pickup PIN to the recipient's phone            | none           | -      | yes                   |
-| `gift_recipient_notice`   | ops | Gift notice to the recipient's phone                | none           | -      | yes                   |
-| `ticket_transfer_invite`  | ops | Ticket transfer invite to a phone                   | none           | -      | no                    |
-| `otp_login`               | ops | Login code (Supabase Auth sends email codes itself) | none           | -      | yes                   |
-| `compliance_confirmation` | ops | STOP/opt-out reply to WhatsApp                      | none           | -      | yes                   |
+| Template                  | Who | When                                                | Email (stream) | In-app | WhatsApp/SMS template  |
+| ------------------------- | --- | --------------------------------------------------- | -------------- | ------ | ---------------------- |
+| `gift_ready_pickup`       | ops | Gift pickup PIN to the recipient's phone            | none           | -      | yes                    |
+| `gift_recipient_notice`   | ops | Gift notice to the recipient's phone                | none           | -      | yes                    |
+| `ticket_transfer_invite`  | ops | Ticket transfer invite to a phone                   | none           | -      | no                     |
+| `otp_login`               | ops | Login code (Supabase Auth sends email codes itself) | none           | -      | yes                    |
+| `compliance_confirmation` | ops | STOP/opt-out reply to WhatsApp                      | none           | -      | yes                    |
+| `wa_session_text`         | ops | Reply inside a vendor's open WhatsApp chat          | none           | -      | free text, no template |
 
 ## Operational (founder/ops, not user notifications)
 
@@ -106,6 +107,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `courier_dispatch_request`       | ops | Courier job message         | orders@        | -      | yes                   |
 | `dispatch_stale_alert`           | ops | Courier did not accept      | orders@        | -      | yes                   |
 | `vendor_order_unconfirmed_alert` | ops | Vendor slow to confirm      | none           | -      | yes                   |
+| `admin_cod_confirm_call`         | ops | Cash order needs a call     | orders@        | -      | no                    |
 | `payout_failure_alert`           | ops | Founder alert via n8n email | none           | -      | no                    |
 | `order-support-request`          | ops | Support record              | none           | -      | no                    |
 | `lane1-return-intent`            | ops | Return intent record        | none           | -      | no                    |

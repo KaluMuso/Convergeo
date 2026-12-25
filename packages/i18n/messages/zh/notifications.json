@@ -323,5 +323,18 @@
       "extras_requested": "有卖家申请了增值服务：{name}。",
       "kyc_submitted": "有新的 KYC 申请待审核。"
     }
+  },
+  "inbound": {
+    "orderStatus": {
+      "placed": "订单 {ref} 已提交,等待店铺接单。",
+      "confirmed": "店铺已接受订单 {ref},正在准备中。",
+      "processing": "订单 {ref} 正在准备中。",
+      "ready": "订单 {ref} 已备好,可自取或由快递员取件。",
+      "shipped": "订单 {ref} 正在配送中。",
+      "delivered": "订单 {ref} 已送达。感谢您在 Convergeo 购物。",
+      "completed": "订单 {ref} 已完成。感谢您在 Convergeo 购物。",
+      "cancelled": "订单 {ref} 已取消。如已付款,退款将按常规流程处理。"
+    },
+    "noOrders": "未找到此号码的近期订单。我们的团队很快会在此回复您。"
   }
 }

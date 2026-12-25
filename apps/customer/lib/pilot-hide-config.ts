@@ -1,6 +1,7 @@
 import { cache } from "react";
 
 import { absoluteApiUrl } from "./api-base-url";
+import { fetchRead } from "./fetch-read";
 
 /** Booleans from ``GET /public/config/pilot-hide`` — fail-open (all true) when unreachable. */
 export type PilotHideConfig = {
@@ -21,6 +22,17 @@ export const DEFAULT_PILOT_HIDE_CONFIG: PilotHideConfig = {
   vendorBulkPrice: true,
   adsFlashDeals: true,
   askVergeo: true,
+};
+
+/**
+ * Used when the config endpoint is configured but unreachable or errors. Everything stays
+ * fail-open except Ask: its tab/FAB would otherwise show (layout render) while /ask itself
+ * 404s (a later render that did get the real ``ask_vergeo: false``). Hiding Ask on a failed
+ * read can never produce a dead link.
+ */
+export const FAILED_FETCH_PILOT_HIDE_CONFIG: PilotHideConfig = {
+  ...DEFAULT_PILOT_HIDE_CONFIG,
+  askVergeo: false,
 };
 
 export function parsePilotHideConfig(payload: unknown): PilotHideConfig {
@@ -50,15 +62,15 @@ export const fetchPilotHideConfig = cache(async (): Promise<PilotHideConfig> => 
     return DEFAULT_PILOT_HIDE_CONFIG;
   }
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: { revalidate: 60 },
       signal: AbortSignal.timeout(1_500),
     });
     if (!response.ok) {
-      return DEFAULT_PILOT_HIDE_CONFIG;
+      return FAILED_FETCH_PILOT_HIDE_CONFIG;
     }
     return parsePilotHideConfig(await response.json());
   } catch {
-    return DEFAULT_PILOT_HIDE_CONFIG;
+    return FAILED_FETCH_PILOT_HIDE_CONFIG;
   }
 });

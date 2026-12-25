@@ -7,10 +7,13 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
 import { isVendorAuthSetupPath } from "../../../lib/password-recovery-path";
+import { VENDOR_MAIN_CONTENT_ID } from "../../../lib/vendor-chrome";
 
 import { BusinessSwitcher } from "./business-switcher";
+import { BusinessTypeProvider } from "./business-type-context";
 import { TrialBanner } from "./trial-banner";
 import { VendorNav } from "./vendor-nav";
+import { VendorNavCapabilitiesProvider } from "./vendor-nav-capabilities-context";
 import { VendorNotificationBell } from "./vendor-notification-bell";
 
 import type { VendorNavCapabilities } from "../../../lib/nav-capabilities";
@@ -35,6 +38,7 @@ export function VendorShell({
 }: VendorShellProps) {
   const pathname = usePathname();
   const tCommon = useTranslations("common");
+  const tShell = useTranslations("vendor.shell");
 
   const rest = pathname.replace(/^\/[^/]+/, "") || "/";
   if (rest === "/login" || rest.startsWith("/login/") || isVendorAuthSetupPath(pathname)) {
@@ -47,13 +51,15 @@ export function VendorShell({
     return (
       <div className="flex min-h-dvh flex-col">
         <header
-          className={`sticky top-0 z-40 flex items-center justify-between px-4 py-2 ${chromeClass("top")}`}
+          className={`sticky top-0 z-40 flex items-center gap-2 px-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] ${chromeClass("top")}`}
         >
           <Link
             href={`/${locale}`}
-            className="font-display text-base font-semibold text-display-ink"
+            className="min-w-0 shrink font-display text-sm font-semibold text-display-ink focus-visible:outline-none focus-visible:shadow-focusRing sm:text-base"
           >
-            {tCommon("app.name")}
+            <span className="block max-w-[5.5rem] truncate sm:max-w-none">
+              {tCommon("app.name")}
+            </span>
           </Link>
           <span className="hidden lg:inline-flex" data-testid="vendor-theme-toggle-slot">
             <ThemeToggle
@@ -70,14 +76,23 @@ export function VendorShell({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header
-        className={`sticky top-0 z-40 flex items-center justify-between px-4 py-2 ${chromeClass("top")}`}
+    <div className="flex min-h-dvh flex-col overflow-x-clip">
+      <a
+        href={`#${VENDOR_MAIN_CONTENT_ID}`}
+        className="sr-only rounded bg-primary text-sm font-medium text-[var(--primary-btn-fg)] focus:not-sr-only focus:absolute focus:left-[max(1rem,env(safe-area-inset-left))] focus:top-[max(0.5rem,env(safe-area-inset-top))] focus:z-[100] focus:inline-flex focus:min-h-11 focus:items-center focus:px-4 focus:shadow-focusRing"
       >
-        <Link href={`/${locale}`} className="font-display text-base font-semibold text-display-ink">
-          {tCommon("app.name")}
+        {tShell("skipToContent")}
+      </a>
+      <header
+        className={`sticky top-0 z-40 flex items-center gap-2 px-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] ${chromeClass("top")}`}
+      >
+        <Link
+          href={`/${locale}`}
+          className="min-w-0 shrink font-display text-sm font-semibold text-display-ink focus-visible:outline-none focus-visible:shadow-focusRing sm:text-base"
+        >
+          <span className="block max-w-[5.5rem] truncate sm:max-w-none">{tCommon("app.name")}</span>
         </Link>
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-0.5 sm:gap-1">
           <BusinessSwitcher locale={locale} />
           <VendorNotificationBell locale={locale} />
           <span className="hidden lg:inline-flex" data-testid="vendor-theme-toggle-slot">
@@ -92,10 +107,17 @@ export function VendorShell({
       </header>
       <TrialBanner />
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 min-w-0">
         <VendorNav locale={locale} capabilities={capabilities} businessType={businessType} />
-        <div className="min-w-0 flex-1 overflow-x-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] lg:pb-0">
-          {children}
+        <div
+          id={VENDOR_MAIN_CONTENT_ID}
+          tabIndex={-1}
+          className="min-w-0 flex-1 overflow-x-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] outline-none lg:pb-0"
+          data-vendor-main
+        >
+          <VendorNavCapabilitiesProvider capabilities={capabilities}>
+            <BusinessTypeProvider value={businessType}>{children}</BusinessTypeProvider>
+          </VendorNavCapabilitiesProvider>
         </div>
       </div>
     </div>

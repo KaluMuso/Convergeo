@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from app.services.notifications.adapters.email import render_email_html, render_email_plain_text
 from app.services.orders.email_context import (
     build_order_email_context,
     discount_percent,
@@ -136,6 +137,7 @@ def test_bad_compare_at_never_shows_discount() -> None:
 def test_pickup_order_uses_pickup_label() -> None:
     ctx = build_order_email_context(_client(compare_at=None, pickup=True), "o1")
     assert ctx["address_label"] == "Pickup from the shop"
+    assert ctx["fulfilment"] == "pickup"
 
 
 def test_failure_returns_empty_context() -> None:
@@ -148,3 +150,24 @@ def test_failure_returns_empty_context() -> None:
 
 def test_order_links() -> None:
     assert order_links("abc")["track_url"].endswith("/en/account/orders/abc")
+
+
+def test_orders_longer_than_the_list_say_how_many_more(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("ORDER_EMAILS_V2", "true")
+    client = _client(compare_at=None)
+    client.tables["order_items"] = [
+        {
+            "id": f"i{n}",
+            "order_id": "o1",
+            "qty": 1,
+            "unit_price_ngwee": 100,
+            "title_snapshot": f"Thing {n}",
+            "item_kind": "product",
+        }
+        for n in range(8)
+    ]
+    ctx = build_order_email_context(client, "o1")
+    assert len(ctx["items"]) == 5 and ctx["item_count"] == 8
+    _, html_body, _, _ = render_email_html("order_confirmed", payload=ctx)
+    assert "and 3 more" in html_body
+    assert "and 3 more" in render_email_plain_text("order_confirmed", payload=ctx)

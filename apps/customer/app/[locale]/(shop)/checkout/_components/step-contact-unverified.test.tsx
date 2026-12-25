@@ -144,6 +144,50 @@ describe("StepContact pilot unverified contact number", () => {
     );
   });
 
+  it("with WhatsApp sign-in off and no pilot path, shows the support message and no code form", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "");
+    contactRequest.mockRejectedValueOnce(
+      new FakeApiError("checkout.phone_required", { unverified_allowed: false }),
+    );
+    render(
+      <StepContact
+        labels={{ ...labels, codesOff: "Contact support to order." }}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByTestId("checkout-contact-codes-off")).toHaveTextContent(
+      "Contact support to order.",
+    );
+    expect(screen.queryByTestId("checkout-contact-add-phone")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: labels.sendOtp })).not.toBeInTheDocument();
+    vi.unstubAllEnvs();
+  });
+
+  it("today's live settings (WhatsApp sign-in off, pilot contact number on): checkout is unchanged", async () => {
+    vi.stubEnv("NEXT_PUBLIC_PHONE_OTP_ENABLED", "");
+    contactRequest
+      .mockRejectedValueOnce(
+        new FakeApiError("checkout.phone_required", { unverified_allowed: true }),
+      )
+      .mockResolvedValueOnce({ verified: false, skipped: false });
+    const onComplete = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <StepContact
+        labels={{ ...labels, codesOff: "Contact support to order." }}
+        onComplete={onComplete}
+      />,
+    );
+
+    await screen.findByTestId("checkout-contact-add-phone");
+    expect(screen.queryByTestId("checkout-contact-codes-off")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(labels.nationalNumber), "971234567");
+    await user.click(screen.getByRole("button", { name: labels.saveContactPhone }));
+    await waitFor(() => expect(onComplete).toHaveBeenCalled());
+    vi.unstubAllEnvs();
+  });
+
   it("keeps the code flow when the server does not allow an unverified number", async () => {
     contactRequest.mockRejectedValueOnce(
       new FakeApiError("checkout.phone_required", { unverified_allowed: false }),

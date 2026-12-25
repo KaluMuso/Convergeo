@@ -33,6 +33,8 @@ export function resolveAdminNavCapabilities(
     handRefunds: any("finance.read", "finance.operate"),
     // Courier dispatch board: the API gates it on logistics.manage alone (finance roles get 403).
     dispatch: has("logistics.manage"),
+    // COD handover board: the API allows finance roles and logistics operators.
+    codHandover: any("finance.read", "finance.operate", "logistics.manage"),
     business: has("vendors.manage"),
     merch: has("ads.manage"),
     homeFeed: has("ads.manage"),

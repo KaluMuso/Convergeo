@@ -1,5 +1,6 @@
 import { glassClass } from "@vergeo/ui/src/glass";
 import { IconTile } from "@vergeo/ui/src/icon-tile";
+
 import type { IconHue } from "@vergeo/ui/src/icon-hues";
 import type { ReactNode } from "react";
 
@@ -16,6 +17,8 @@ export type CustomerTrustStripProps = {
   items: readonly CustomerTrustStripItem[];
   className?: string;
   compact?: boolean;
+  /** 2x2 grid from phone width up (home); other pages keep one column on phones. */
+  twoColumnsOnPhone?: boolean;
   "data-testid"?: string;
 };
 
@@ -24,6 +27,7 @@ export function CustomerTrustStrip({
   items,
   className,
   compact = false,
+  twoColumnsOnPhone = false,
   "data-testid": dataTestId,
 }: CustomerTrustStripProps) {
   const size = compact ? 32 : 40;
@@ -40,7 +44,10 @@ export function CustomerTrustStrip({
         className={
           compact
             ? "m-0 grid list-none gap-2 p-0"
-            : "m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2 lg:grid-cols-4"
+            : [
+                "m-0 grid list-none gap-2 p-0 lg:grid-cols-4",
+                twoColumnsOnPhone ? "grid-cols-2 gap-1" : "grid-cols-1 sm:grid-cols-2",
+              ].join(" ")
         }
       >
         {items.map((item) => (

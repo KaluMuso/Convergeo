@@ -73,15 +73,15 @@
       },
       "services": {
         "title": "服务",
-        "description": "提供美容、餐饮、维修、印刷等服务，支持询价（RFQ）。"
+        "description": "提供美容、餐饮、维修、印刷等服务，接收买家的报价请求。"
       },
       "events": {
         "title": "活动",
-        "description": "通过动态 QR 码检票销售门票。免费报名活动 0% 佣金。"
+        "description": "销售门票并扫描二维码检票入场。免费报名活动 0% 佣金。"
       },
       "supplies": {
         "title": "供货",
-        "description": "为已认证企业（T2+）提供批发分级定价。"
+        "description": "为已认证企业（二级及以上）提供批发分级定价。"
       },
       "directory": {
         "title": "商户目录",
@@ -139,7 +139,7 @@
         "t3": {
           "badge": "T3 · 高级",
           "title": "受邀合作伙伴",
-          "description": "为高销量商家提供 API 接入和横幅广告位资格。"
+          "description": "为高销量商家提供额外工具和横幅广告位资格。"
         },
         "preferred": {
           "badge": "Convergeo 优选",
@@ -149,7 +149,8 @@
       }
     },
     "payout": {
-      "promise": "买家可使用移动支付或银行卡付款。符合条件且金额不超过 K500 的订单也可选择货到付款。"
+      "promise": "买家可使用移动支付或银行卡付款。符合条件且金额不超过 K500 的订单也可选择货到付款。",
+      "promiseNoCash": "买家可使用移动支付或银行卡付款，款项由平台托管，直到买家确认收货。"
     },
     "faq": {
       "heading": "常见问题",
@@ -214,7 +215,9 @@
         "service_professional": "I do services (repairs, beauty…)",
         "manufacturer": "I make things",
         "importer_wholesaler": "I import or sell in bulk",
-        "event_organiser": "I run events"
+        "event_organiser": "I run events",
+        "transporter": "I deliver goods",
+        "institution": "I run a school or organisation"
       },
       "continue": "继续",
       "saving": "保存中…"
@@ -409,6 +412,21 @@
       "drop_label": "将照片拖到此处",
       "browse_label": "浏览",
       "compress_hint": "我们会压缩照片，帮您省流量。",
+      "illustration": {
+        "button": "添加插图",
+        "disclosure": "只有您点击此按钮时，AI 服务才会绘制图片。它只是额外的图片，绝不会成为主图。买家会看到“插图，非实物”的标注。添加前请先检查。",
+        "nameLabel": "要画什么？",
+        "working": "正在绘制…",
+        "failed": "暂时无法完成，请稍后再试。",
+        "label": "插图，非实物",
+        "accept": "添加到我的照片",
+        "reject": "暂不添加",
+        "badName": "请只用文字描述商品，不要写价格、链接或电话号码。",
+        "needsRealPhoto": "请先添加一张实物照片。插图不能作为主图。",
+        "notAPhoto": "插图不能作为主图。请把实物照片放在第一位。",
+        "galleryFull": "您已有 8 张照片，请先删除一张。",
+        "dailyCap": "今天的插图次数已用完，请明天再试。"
+      },
       "limit_reached": "您已达到照片数量上限。",
       "upload": "添加照片",
       "uploading": "上传中…",
@@ -788,13 +806,13 @@
       },
       "stock": {
         "heading": "调整可用库存",
-        "help": "输入以销售步数计算的增减量，而非实物盘点总量。可用库存已扣除预留数量。不能在此更改单位或库存模式。新增分店库存需由库存负责人处理。",
+        "help": "填写要增加或减少的数量。正数表示刚到的货，负数表示拿走的货。这是变动，不是新的总数。已经答应卖给买家的数量不算在内。不能在这里更改怎么卖。只有拥有这批库存的店铺才能增设分店。",
         "refresh": "刷新可用库存",
-        "units": "销售单位：{unit}；每步为该单位的 {step}/1000。",
+        "units": "按{unit}销售。如果步进是 1000，点一次就是一整{unit}。当前步进是 {step}。",
         "branch": "分店",
         "choose": "选择分店",
         "inactive": "未启用",
-        "pooled": "可用共享库存：{qty}",
+        "pooled": "现在有货：{qty}",
         "noLocation": "您还没有店铺地址。请在个人资料中添加，让买家知道您的位置。",
         "delta": "增减量（+ 入库 / − 移除）",
         "reason": "原因",
@@ -1289,6 +1307,10 @@
           "title": "请查看此订单",
           "body": "刷新以查看最新状态。"
         },
+        "waitingForRider": {
+          "title": "等待骑手取件",
+          "body": "包裹已打包。骑手还没有取走，所以还没在路上。"
+        },
         "awaitRider": {
           "title": "把包裹交给骑手",
           "body": "包裹已备好等待取货。骑手取走后,点击“标记为已发出”,并填写骑手姓名或电话。"
@@ -1348,6 +1370,45 @@
     "actions": {
       "openQueue": "查看订单",
       "confirmOrders": "确认新订单"
+    },
+    "modules": {
+      "ariaLabel": "您的销售模块",
+      "products": {
+        "title": "商品",
+        "body": "及时更新价格和库存，方便买家比价。",
+        "cta": "查看我的商品",
+        "emptyTitle": "第一件商品",
+        "emptyBody": "添加商品，让买家可以找到并下单。",
+        "emptyCta": "添加第一件商品",
+        "count": "{count, plural, other {# 件在售商品}}"
+      },
+      "services": {
+        "title": "服务",
+        "body": "更新价目表并回复预约与询价。",
+        "cta": "查看我的服务",
+        "emptyTitle": "第一项服务",
+        "emptyBody": "列出您提供的服务，方便买家询价或预约。",
+        "emptyCta": "添加第一项服务",
+        "count": "{count, plural, other {# 项服务}}"
+      },
+      "events": {
+        "title": "活动",
+        "body": "查看票务销售并为检票做好准备。",
+        "cta": "查看我的活动",
+        "emptyTitle": "第一个活动",
+        "emptyBody": "创建活动并设置票种后即可开售。",
+        "emptyCta": "创建第一个活动",
+        "count": "{count, plural, other {# 个活动}}"
+      },
+      "wholesale": {
+        "title": "批发与大单",
+        "body": "为已认证企业买家设置阶梯价与起订量。",
+        "cta": "查看批发商品",
+        "emptyTitle": "批发定价",
+        "emptyBody": "在商品上开启批发，向认证企业批量销售。",
+        "emptyCta": "添加批发商品",
+        "count": "{count, plural, other {# 个批发商品}}"
+      }
     },
     "quickStart": {
       "eyebrow": "为您的{businessType}业务",
@@ -1413,7 +1474,9 @@
       "service_professional": "professional services",
       "manufacturer": "manufacturing",
       "importer_wholesaler": "import or wholesale",
-      "event_organiser": "events"
+      "event_organiser": "events",
+      "transporter": "delivery and transport",
+      "institution": "school or organisation"
     },
     "businessTypes": {
       "electronics": "电子产品",
@@ -1580,6 +1643,7 @@
       "awaitConfirmation": "已送达——等待顾客确认",
       "done": "已完成",
       "cancelled": "已取消",
+      "waitingForRider": "等待骑手取件",
       "awaitRider": "下一步:交给骑手"
     },
     "cutoff": {
@@ -3325,6 +3389,7 @@
     "requested": "已提交，我们会尽快联系您。",
     "indicativePrice": "参考价格，最终价格由我们的团队确认。",
     "teamNote": "团队备注：{note}",
+    "unavailable": "暂未开放。您可以取消申请。",
     "unit": {
       "one_off": "一次性",
       "per_month": "每月",

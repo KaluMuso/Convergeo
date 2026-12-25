@@ -65,7 +65,7 @@ def test_registry_wraps_on_staging_only(monkeypatch: pytest.MonkeyPatch) -> None
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "recipient",
-    ["+260971715270", "+2607613590051", "1260761359005", "a;b", "", "+260761359006"],
+    ["+260970000001", "+2607613590051", "1260761359005", "a;b", "", "+260761359006"],
 )
 async def test_non_listed_or_malformed_recipients_blocked(
     monkeypatch: pytest.MonkeyPatch, recipient: str
@@ -91,14 +91,14 @@ async def test_blocked_send_logs_only_last_three_digits(
 ) -> None:
     monkeypatch.setenv("STAGING_OUTBOUND_ALLOWLIST", "+260761359005")
     adapter = AllowlistAdapter(NoopAdapter(), load_allowlist())
-    message = _msg("whatsapp", to="+260971715270")
+    message = _msg("whatsapp", to="+260970000001")
     with caplog.at_level("WARNING"):
         await adapter.send(message)
     record = next(r for r in caplog.records if "blocked" in r.getMessage())
     assert record.channel == "whatsapp"  # type: ignore[attr-defined]
-    assert record.dedupe_key == message.dedupe_key  # type: ignore[attr-defined]
-    assert record.recipient_tail == "270"  # type: ignore[attr-defined]
-    assert "971715" not in caplog.text
+    assert not hasattr(record, "dedupe_key")
+    assert record.recipient_tail == "001"  # type: ignore[attr-defined]
+    assert "970000" not in caplog.text
 
 
 def test_registry_not_wrapped_when_env_unset(monkeypatch: pytest.MonkeyPatch) -> None:

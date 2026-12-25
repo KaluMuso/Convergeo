@@ -227,6 +227,8 @@ describe("imageErrorNotice", () => {
     expect(imageErrorNotice(hardCap, t)).toBe("listings.images.limit_reached");
     const duplicate = new ApiError("duplicate_image", "dup", { status: 409 });
     expect(imageErrorNotice(duplicate, t)).toBe("listings.images.duplicate");
+    const drawing = new ApiError("illustration_not_a_photo", "no", { status: 409 });
+    expect(imageErrorNotice(drawing, t)).toBe("listings.images.illustration.notAPhoto");
     expect(imageErrorNotice(new Error("network"), t)).toBeNull();
   });
 });

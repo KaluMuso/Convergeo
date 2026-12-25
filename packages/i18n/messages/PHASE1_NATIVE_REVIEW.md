@@ -178,7 +178,6 @@ In **bem/nya**, only short labels and headings carry **AI-authored provisional d
 | Yes, I got it (`orders.confirm.button`)                                                                   | Ee, napokelela                                                      | Inde, ndalandira                                                 |
 | Report a problem (`orders.detail.openDispute`)                                                            | Landeni pa bwafya                                                   | Nenani vuto                                                      |
 | We keep your money safe until you get your order. (`orders.escrow.held`)                                  | Tusunga indalama shenu bwino mpaka mwapokelela order.               | Timasunga ndalama zanu bwino mpaka mutalandira order.            |
-| Send me a code (`auth.login.submit`)                                                                      | Ntumineni code                                                      | Nditumizireni code                                               |
 | Enter the code we sent (`auth.otp.title`)                                                                 | Lembeni code twamutumina                                            | Lembani code imene tatumiza                                      |
 | Check your internet and try again. (error suffix)                                                         | Moneni intaneti yenu no kweshako na kabili.                         | Onani intaneti yanu ndi kuyesanso.                               |
 | Check your ID (`vendor.onboarding.kyc.heading`)                                                           | Ukumona ID yenu                                                     | Kuona ID yanu                                                    |
@@ -249,3 +248,7 @@ Every other key in both subtrees (tier names, delivery/revision ICU plurals, pre
 - The `zh` picker stays hidden unless `NEXT_PUBLIC_EXTRA_LOCALES` includes `zh`; `zh` pages are `noindex` and not in the sitemap.
 - Vendor namespace patches for zh-Hans have not been supplied yet; vendor `zh` is unchanged.
 - Money/policy strings (K300 payout threshold, COD K500, change of mind) must be checked first.
+
+## Staging-only machine drafts (Grok patches)
+
+Unchecked Bemba/Nyanja drafts live in `packages/i18n/staging-overlay/{bem,nya}/{namespace}.json` (values keep the "⚠ " prefix). `loadNamespace` merges them over the normal catalog only when `NEXT_PUBLIC_I18N_STAGING_OVERLAY=1` and `VERCEL_ENV` is not `production`. Production never loads them. To promote a draft after a native speaker signs it off, move the checked text into `messages/{locale}/{namespace}.json` and remove it from the overlay.

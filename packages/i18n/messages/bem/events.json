@@ -148,7 +148,7 @@
     "attendeeNamesLabel": "Amasambu ya attendees",
     "attendeeNameLabel": "Ishina lya attendee {index}",
     "attendeeNamePlaceholder": "Ishina lyonse",
-    "loginRequired": "Ingilani ukupoka tickets",
+    "loginRequired": "Ingileni ukupoka tickets",
     "errors": {
       "generic": "Tatwakwanisha ukupwisha request. Esheni again.",
       "freeUseRsvp": "Iyi ni free event — use Reserve.",
@@ -224,7 +224,7 @@
         "thisRefund": "Estimated refund nga mwacancel nomba: {amount}",
         "noReschedule": "Iyi event taikala rescheduled, takuli icakufuma.",
         "failed": "Tatwakwanisha ukupwisha request. Esheni again.",
-        "loginRequired": "Ingilani ukucancel iyi ticket."
+        "loginRequired": "Ingileni ukucancel iyi ticket."
       }
     }
   },
@@ -253,6 +253,7 @@
     "cancelling": "Ilecancel…",
     "cancelledNotice": "Transfer yacancelwa.",
     "pendingNotice": "Pending transfer ku {phone}",
+    "loginRequired": "⚠ Sign in to transfer this ticket",
     "claimBanner": {
       "title": "Umwanakashi amutumine ticket",
       "body": "{event} itampa {datetime}. Pokeni before ilexpira.",
@@ -270,18 +271,18 @@
       "pendingExists": "Iyi ticket ili na pending transfer kale.",
       "notPending": "Uyu transfer tauli pending.",
       "expired": "Iyi transfer offer yaexpira.",
-      "phoneMismatch": "Ingilani na nomba ya foni iyo ticket yatumiwa.",
+      "phoneMismatch": "Ingileni na nomba ya foni iyo ticket yatumiwa.",
       "rateLimited": "Requests shingi. Esheni limbi."
     }
   },
   "teamAccept": {
     "title": "Join event team",
-    "intro": "Bomfya one-time token iyo organiser amupele. Ingilani na nomba ya foni iyo batumine.",
+    "intro": "Bomfya one-time token iyo organiser amupele. Ingileni na nomba ya foni iyo batumine.",
     "tokenLabel": "Invite token",
     "cta": "Poka invite",
     "submitting": "Ilepoka…",
     "success": "Nomba muli pa door team ya iyi event.",
     "failed": "Iyi invite tauli valid, yaexpira, nangu yatumiwa ku nomba imbi.",
-    "loginRequired": "Ingilani ukupoka iyi invite."
+    "loginRequired": "Ingileni ukupoka iyi invite."
   }
 }

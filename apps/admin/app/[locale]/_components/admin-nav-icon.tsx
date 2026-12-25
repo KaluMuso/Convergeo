@@ -48,6 +48,7 @@ const NAV_ICON_MAP: Record<AdminNavItemKey, NavIconEntry> = {
   orders: { hue: "blue", Icon: LcShoppingBag },
   handRefunds: { hue: "green", Icon: LcBanknote },
   dispatch: { hue: "teal", Icon: LcTruck },
+  codHandover: { hue: "teal", Icon: LcBanknote },
   business: { hue: "slate", Icon: LcBanknote },
   merch: { hue: "amber", Icon: LcGift },
   homeFeed: { hue: "cyan", Icon: LcLayoutGrid },

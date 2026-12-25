@@ -283,6 +283,7 @@ def _make_order(
     customer_id: str = CUSTOMER_ID,
     zone: str = "lusaka_a",
     delivery_consent: bool = True,
+    phone_confirmed: bool = True,
 ) -> str:
     order_id = str(uuid.uuid4())
     group_id = str(uuid.uuid4())
@@ -304,9 +305,10 @@ INSERT INTO public.checkout_groups (
           {DELIVERY_FEE_NGWEE}, {total});
 INSERT INTO public.orders (
   id, checkout_group_id, vendor_id, customer_id, status, fulfilment, cod,
-  delivery_zone, address_id, delivery_fee_ngwee
+  delivery_zone, address_id, delivery_fee_ngwee, cod_phone_confirmed_at
 ) VALUES ('{order_id}', '{group_id}', '{SHOP_A}', '{customer_id}', '{status}',
-          '{fulfilment}', {str(cod).lower()}, '{zone}', '{address_id}', {DELIVERY_FEE_NGWEE});
+          '{fulfilment}', {str(cod).lower()}, '{zone}', '{address_id}', {DELIVERY_FEE_NGWEE},
+          {"now()" if cod and phone_confirmed else "NULL"});
 INSERT INTO public.order_items (order_id, item_kind, qty, unit_price_ngwee, title_snapshot)
 VALUES {item_rows};
 -- Zambia DPA (20261115140200): courier dispatch needs the customer's current consent.

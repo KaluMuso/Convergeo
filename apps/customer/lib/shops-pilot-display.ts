@@ -2,6 +2,7 @@ import { createServerClient } from "@vergeo/auth/server-client";
 import { cookies } from "next/headers";
 
 import { absoluteApiUrl } from "./api-base-url";
+import { fetchRead } from "./fetch-read";
 
 export type ShopsPilotDisplay = {
   showPilotBanner: boolean;
@@ -14,7 +15,7 @@ function nonNegativeInt(value: unknown): number | null {
 }
 
 /** Missing `feature_flags` row or read error => OFF (same as vendor feature flags). */
-async function readFeatureFlag(flag: string): Promise<boolean> {
+export async function readPublicFeatureFlag(flag: string): Promise<boolean> {
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(cookieStore);
@@ -44,7 +45,7 @@ async function fetchPublicPilotAmounts(): Promise<{
     return { codCapNgwee: null, payoutThresholdNgwee: null };
   }
   try {
-    const response = await fetch(url, { next: { revalidate: 60 } });
+    const response = await fetchRead(url, { next: { revalidate: 60 } });
     if (!response.ok) {
       return { codCapNgwee: null, payoutThresholdNgwee: null };
     }
@@ -61,7 +62,7 @@ async function fetchPublicPilotAmounts(): Promise<{
 /** Pilot shops strip: flag `shops_pilot_banner` (missing row => OFF). */
 export async function fetchShopsPilotDisplay(): Promise<ShopsPilotDisplay> {
   const [showPilotBanner, amounts] = await Promise.all([
-    readFeatureFlag("shops_pilot_banner"),
+    readPublicFeatureFlag("shops_pilot_banner"),
     fetchPublicPilotAmounts(),
   ]);
   return {

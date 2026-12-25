@@ -134,7 +134,12 @@ export function BetaGate({ locale }: { locale: string }) {
       <section className="space-y-4 rounded-lg border border-success/30 bg-success/10 p-6">
         <h2 className="font-display text-h2 text-display-ink">{t("success.heading")}</h2>
         <p className="text-body text-text">{t("success.body")}</p>
-        <LinkButton href={`/${locale}`} variant="primary" className="px-5" LinkComponent={Link}>
+        <LinkButton
+          href={`/${locale}`}
+          variant="primary"
+          className="min-h-11 w-full px-5 focus-visible:shadow-focusRing sm:w-auto"
+          LinkComponent={Link}
+        >
           {t("success.cta")}
         </LinkButton>
         <FeedbackWidget labels={feedbackLabels()} onSubmit={submitFeedback} />
@@ -144,7 +149,12 @@ export function BetaGate({ locale }: { locale: string }) {
 
   return (
     <>
-      <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
+      <form
+        className="flex flex-col gap-4"
+        noValidate
+        onSubmit={onSubmit}
+        aria-busy={status === "submitting" ? "true" : undefined}
+      >
         <FormField
           label={t("form.codeLabel")}
           required
@@ -166,7 +176,7 @@ export function BetaGate({ locale }: { locale: string }) {
           type="submit"
           loading={status === "submitting"}
           loadingLabel={t("form.submitting")}
-          className="self-start"
+          className="min-h-11 w-full focus-visible:shadow-focusRing sm:w-auto sm:self-start"
         >
           {t("form.submit")}
         </Button>

@@ -18,6 +18,7 @@ from decimal import Decimal
 from typing import Annotated, Any, Protocol
 
 from app.deps import get_supabase_client
+from app.routers.checkout_payment import DEFAULT_COD_CAP_NGEWEE
 from app.schemas.base import StrictModel
 from app.services import busy_mode
 from app.services.coupons.store import (
@@ -121,6 +122,8 @@ PUBLIC_STOREFRONT_CACHE_CONTROL = "public, s-maxage=60, stale-while-revalidate=6
 FREE_DELIVERY_THRESHOLD_KEY = "free_delivery_threshold_ngwee"
 AUTO_FREE_DELIVERY_THRESHOLD_KEY = "auto_free_delivery_threshold_ngwee"
 LOW_STOCK_THRESHOLD_KEY = "low_stock_threshold"
+COD_CAP_KEY = "cod_cap_ngwee"
+PRODUCT_QUESTIONS_FLAG = "product_questions"
 # Mirrors the default used by the low-stock n8n job (internal_n8n.py).
 DEFAULT_LOW_STOCK_THRESHOLD = 5
 
@@ -139,6 +142,11 @@ class PublicStorefrontConfigResponse(StrictModel):
     events_live: bool = False
     #: Max checkout total (ngwee) during the pilot; ``null`` when the limit is off.
     pilot_max_order_ngwee: int | None = None
+    #: Per-order cash limit (ngwee), the same number checkout enforces. Read-only; the
+    #: storefront only shows it when cash can actually be chosen.
+    cod_cap_ngwee: int = Field(default=DEFAULT_COD_CAP_NGEWEE, ge=0)
+    #: Public product Q&A (``product_questions`` flag; fails closed).
+    product_questions_enabled: bool = False
 
 
 def _read_config_int(client: Any, key: str, default: int) -> int:
@@ -182,6 +190,8 @@ def get_public_storefront_config(
         services_live=services_live(service_client),
         events_live=events_live(service_client),
         pilot_max_order_ngwee=pilot_limits.max_order_ngwee,
+        cod_cap_ngwee=_read_config_int(client, COD_CAP_KEY, DEFAULT_COD_CAP_NGEWEE),
+        product_questions_enabled=flag_enabled(service_client, PRODUCT_QUESTIONS_FLAG),
     )
 
 

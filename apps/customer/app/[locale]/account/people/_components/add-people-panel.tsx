@@ -12,6 +12,13 @@ import {
   waMeShareLink,
 } from "../../../../../lib/social/phone";
 
+import {
+  peopleFieldClass,
+  peopleLinkActionClass,
+  peoplePrimaryBtnClass,
+  peopleSecondaryBtnClass,
+} from "./people-ui-classes";
+
 type PickedContact = { name: string; tel: string; hash: string | null };
 
 type AddPeoplePanelProps = { locale: string; siteOrigin: string };
@@ -20,7 +27,7 @@ export function AddPeoplePanel({ locale, siteOrigin }: AddPeoplePanelProps) {
   const t = useTranslations("social.add");
   const [handle, setHandle] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<"sent" | "error" | "copied" | null>(null);
   const [qr, setQr] = useState<{ handle: string; payload: string } | null>(null);
   const [matches, setMatches] = useState<DiscoverMatch[]>([]);
   const [unmatched, setUnmatched] = useState<PickedContact[]>([]);
@@ -116,8 +123,20 @@ export function AddPeoplePanel({ locale, siteOrigin }: AddPeoplePanelProps) {
     }
   }, [inviteText, locale, qr, siteOrigin]);
 
+  const feedbackText =
+    message === "sent"
+      ? t("feedback.sent")
+      : message === "copied"
+        ? t("feedback.copied")
+        : message === "error"
+          ? t("feedback.error")
+          : null;
+
   return (
-    <div className="mx-auto max-w-lg space-y-8">
+    <div
+      className="mx-auto min-w-0 max-w-lg space-y-8 overflow-x-hidden"
+      data-testid="add-people-panel"
+    >
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-display-ink">{t("title")}</h2>
         <label className="block text-sm font-medium" htmlFor="people-handle">
@@ -128,12 +147,12 @@ export function AddPeoplePanel({ locale, siteOrigin }: AddPeoplePanelProps) {
           value={handle}
           onChange={(e) => setHandle(e.target.value)}
           placeholder={t("handlePlaceholder")}
-          className="w-full rounded border border-border px-3 py-2 text-sm"
+          className={peopleFieldClass}
         />
         <button
           type="button"
           disabled={busy || !handle.trim()}
-          className="min-h-11 rounded bg-primary px-4 text-sm font-medium text-surface disabled:opacity-50"
+          className={peoplePrimaryBtnClass}
           onClick={() => void onSendHandle()}
         >
           {t("sendRequest")}
@@ -154,7 +173,7 @@ export function AddPeoplePanel({ locale, siteOrigin }: AddPeoplePanelProps) {
         {supportsContactPicker() ? (
           <button
             type="button"
-            className="min-h-11 rounded border border-border px-4 text-sm font-medium"
+            className={peopleSecondaryBtnClass}
             disabled={busy || !pepperOk}
             data-testid="contact-picker-button"
             onClick={() => void pickContacts()}
@@ -165,13 +184,13 @@ export function AddPeoplePanel({ locale, siteOrigin }: AddPeoplePanelProps) {
           <div className="flex flex-col gap-2" data-testid="share-fallback">
             <button
               type="button"
-              className="min-h-11 rounded border border-border px-4 text-sm font-medium"
+              className={peopleSecondaryBtnClass}
               onClick={() => void shareLink()}
             >
               {t("shareLink")}
             </button>
             <a
-              className="inline-flex min-h-11 items-center justify-center rounded border border-border px-4 text-sm font-medium"
+              className={peopleSecondaryBtnClass}
               href={waMeShareLink(inviteText)}
               target="_blank"
               rel="noopener noreferrer"
@@ -189,7 +208,7 @@ export function AddPeoplePanel({ locale, siteOrigin }: AddPeoplePanelProps) {
               </span>
               <button
                 type="button"
-                className="rounded bg-primary px-3 py-1 text-xs font-medium text-surface"
+                className={peoplePrimaryBtnClass}
                 onClick={() => m.handle && void contactsApi.sendRequest(m.handle)}
               >
                 {t("addMatch")}
@@ -205,7 +224,7 @@ export function AddPeoplePanel({ locale, siteOrigin }: AddPeoplePanelProps) {
                 {c.name || c.tel} <span className="text-muted">({t("notOnApp")})</span>
               </span>
               <a
-                className="rounded border border-border px-3 py-1 text-xs font-medium"
+                className={peopleLinkActionClass}
                 href={waMeInviteLink(
                   c.tel.startsWith("+") ? c.tel : `+${c.tel.replace(/\D/g, "")}`,
                   inviteText,
@@ -240,7 +259,11 @@ export function AddPeoplePanel({ locale, siteOrigin }: AddPeoplePanelProps) {
         </section>
       ) : null}
 
-      {message ? <p className="text-sm text-muted">{message}</p> : null}
+      {feedbackText ? (
+        <p className="text-sm text-muted" role="status" aria-live="polite">
+          {feedbackText}
+        </p>
+      ) : null}
     </div>
   );
 }

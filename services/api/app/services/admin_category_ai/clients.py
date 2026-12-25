@@ -47,8 +47,13 @@ async def generate_image_options(
     prompt: str,
     negative_prompt: str,
     folder: str,
+    public_id_folder: str | None = None,
 ) -> list[dict[str, str]]:
-    """Return OPTION_COUNT Cloudinary public ids (candidate uploads)."""
+    """Return OPTION_COUNT Cloudinary public ids (candidate uploads).
+
+    ``public_id_folder`` bakes the folder into the public id itself, so the id carries
+    its origin (used for vendor illustrations, whose id contains ``/illustration/``).
+    """
     cloud_name, api_key, api_secret = _cloudinary_creds()
     session = str(uuid.uuid4())
     tag = f"{GENERATION_TAG}:{session}"
@@ -60,7 +65,11 @@ async def generate_image_options(
                 "negative_prompt": negative_prompt,
                 "folder": folder,
                 "tags": tag,
-                "public_id": f"ai_{session}_{index}",
+                "public_id": (
+                    f"{public_id_folder}/ai_{session}_{index}"
+                    if public_id_folder
+                    else f"ai_{session}_{index}"
+                ),
             }
             auth = (api_key, api_secret)
             url = f"https://api.cloudinary.com/v1_1/{cloud_name}/image/generate"

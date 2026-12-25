@@ -474,12 +474,12 @@ jobs:
       - name: Isolated email/password diagnostic unit tests
         run: node --experimental-strip-types --test scripts/qa/self-test/e2e-email-acceptance.test.mjs
 
-      - name: Inactive signed WAHA handoff contract tests
+      - name: n8n ops alert contract tests
         run: |
-          node --test infra/n8n/waha-otp-handoff.test.mjs
           node --test infra/n8n/ops-alert-router.test.mjs
           node --test infra/n8n/ops-alerts.test.mjs
-          node --experimental-strip-types --test supabase/functions/send-sms-otp/waha_transport.test.mjs
+          node --experimental-strip-types --test supabase/functions/send-sms-otp/whatsapp_otp.test.mjs
+          node --experimental-strip-types --test supabase/functions/send-sms-otp/whatsapp_handler.test.mjs
 
       - name: Email deployment provenance and passwordless replay bootstrap unit tests
         working-directory: services/api
@@ -1200,7 +1200,7 @@ jobs:
       EXPECTED_VECTOR_VERSION: "0.8.2"
       EXPECTED_PG_GRAPHQL_VERSION: "1.6.1"
       EXPECTED_PGCRYPTO_VERSION: "1.3"
-      EXPECTED_TYPEGEN_MIGRATION_COUNT: "237"
+      EXPECTED_TYPEGEN_MIGRATION_COUNT: "247"
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1806,6 +1806,47 @@ jobs:
           print(f"OK: {len(required)} manual escrow release cases passed (0 skipped).")
           PY
 
+      - name: Pay-at-door DB regression (settlement, refusals, retries, RLS)
+        # The door payment rules (only a definitive Lenco refusal fails an attempt, write-once
+        # settlement, suspense for partial amounts, admin-only rows) are only provable on a real
+        # migrated database. The `python` shards have no Postgres, so this file skipped there and
+        # a stale test went unnoticed from 26 Nov to 24 Dec.
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+            -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
+          uv run pytest tests/test_pay_at_door.py -q \
+            --junit-xml=pay-at-door-pg.xml
+
+      - name: Prove the pay-at-door DB regression ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          required = {
+              "test_wrong_number_refused_by_lenco_then_retry_other_phone",
+              "test_an_unclassified_provider_error_leaves_the_prompt_to_poll_or_webhook",
+              "test_door_rows_are_admin_only_under_rls",
+              "test_settlement_is_write_once_in_the_database",
+              "test_partial_amount_is_refused_and_held_in_suspense",
+              "test_duplicate_and_late_webhooks_are_idempotent",
+          }
+          try:
+              cases = list(ET.parse("pay-at-door-pg.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          passed = {
+              case.get("name")
+              for case in cases
+              if all(case.find(kind) is None for kind in ("skipped", "failure", "error"))
+          }
+          missing = required - passed
+          if missing:
+              sys.exit(f"FAIL: did not pass (missing/skipped/failed): {sorted(missing)}")
+          print(f"OK: {len(required)} pay-at-door DB cases passed (0 skipped).")
+          PY
+
       - name: Cash-order hand refund DB regression (races, locks, admin-only table)
         # Authority lives in SQL: the record/cancel transactions, the payout-reservation
         # lock taken when a return opens, and the admin-only refund table. Only provable on a real migrated database.
@@ -1872,6 +1913,47 @@ jobs:
           path: services/api/staging-cleanup-regression.xml
           if-no-files-found: error
 
+      - name: Cash-order call alert DB regression (admins who can confirm, no phone)
+        # Which admins get the "cash order needs a call" email is decided by SQL inside the
+        # order transaction, so only a migrated database proves it. The `python` shards have no
+        # Postgres and this file skips there.
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
+            -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
+          # test_order_creation.py's `db` fixture (reused here) uses an ORDER_TEST_DB_URL
+          # database as-is, so migrate it first; without it the tests skip.
+          uv run python -c "import os; from tests.rls.conftest import PgConn, apply_migrations; apply_migrations(PgConn(os.environ['SUPABASE_DB_URL']))"
+          ORDER_TEST_DB_URL="$SUPABASE_DB_URL" uv run pytest tests/test_cod_call_alert_db.py -q \
+            --junit-xml=cod-call-alert-pg.xml
+
+      - name: Prove the cash-order call alert DB regression ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          required = {
+              "test_cash_delivery_order_alerts_each_admin_who_can_confirm_and_nobody_else",
+              "test_the_alert_renders_with_the_order_and_amount_and_no_leftover_braces",
+              "test_no_alert_for_pickup_or_online_paid_orders",
+              "test_running_the_alert_again_adds_nothing",
+          }
+          try:
+              cases = list(ET.parse("cod-call-alert-pg.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          passed = {
+              case.get("name")
+              for case in cases
+              if all(case.find(kind) is None for kind in ("skipped", "failure", "error"))
+          }
+          missing = required - passed
+          if missing:
+              sys.exit(f"FAIL: did not pass (missing/skipped/failed): {sorted(missing)}")
+          print(f"OK: {len(required)} call-alert DB cases passed (0 skipped).")
+          PY
+
       - name: Vendor commission override triggers (real Postgres)
         # The founding-vendor override is enforced by DB triggers (activation on first live
         # listing, overlap/pending guards, cap under advisory lock, immutability). The python
@@ -1937,6 +2019,69 @@ jobs:
           if len(cases) < MIN_CASES:
               sys.exit(f"FAIL: only {len(cases)} cases ran, expected at least {MIN_CASES}")
           print(f"OK: {len(cases)} WhatsApp opt-in guard cases passed (0 skipped).")
+          PY
+
+      - name: Marketing email evidence guard (real Postgres)
+        # #1971: the "Send me offers" consent record (marketing_email* inside notif_prefs) must
+        # not be writable by a customer's own session; the service role still writes it.
+        env:
+          MARKETING_EVIDENCE_PG_DSN: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          MARKETING_EVIDENCE_PG_REQUIRED: "1"
+        run: uv run pytest tests/test_marketing_email_evidence_guard_pg.py -q --junit-xml=marketing-email-evidence-guard.xml
+
+      - name: Prove the marketing email evidence guard tests ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          MIN_CASES = 12
+          try:
+              cases = list(ET.parse("marketing-email-evidence-guard.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          bad = [
+              case.get("name")
+              for case in cases
+              if any(case.find(kind) is not None for kind in ("skipped", "failure", "error"))
+          ]
+          if bad:
+              sys.exit(f"FAIL: skipped/failed/errored: {sorted(bad)}")
+          if len(cases) < MIN_CASES:
+              sys.exit(f"FAIL: only {len(cases)} cases ran, expected at least {MIN_CASES}")
+          print(f"OK: {len(cases)} marketing email evidence guard cases passed (0 skipped).")
+          PY
+
+      - name: Q&A flags one per person (real Postgres)
+        # #1526: one row per person per item; clients cannot read or change flags.
+        env:
+          QA_FLAGS_PG_DSN: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+          QA_FLAGS_PG_REQUIRED: "1"
+        run: uv run pytest tests/test_qa_flags_pg.py -q --junit-xml=qa-flags.xml
+
+      - name: Prove the Q&A flags tests ran (no silent skip)
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          MIN_CASES = 11
+          try:
+              cases = list(ET.parse("qa-flags.xml").getroot().iter("testcase"))
+          except (OSError, ET.ParseError) as error:
+              sys.exit(f"FAIL: JUnit report missing or unreadable: {error}")
+          bad = [
+              case.get("name")
+              for case in cases
+              if any(case.find(kind) is not None for kind in ("skipped", "failure", "error"))
+          ]
+          if bad:
+              sys.exit(f"FAIL: skipped/failed/errored: {sorted(bad)}")
+          if len(cases) < MIN_CASES:
+              sys.exit(f"FAIL: only {len(cases)} cases ran, expected at least {MIN_CASES}")
+          print(f"OK: {len(cases)} Q&A flags cases passed (0 skipped).")
           PY
 
       - name: Cart hold release + checkout reentry (real Postgres, each isolated)

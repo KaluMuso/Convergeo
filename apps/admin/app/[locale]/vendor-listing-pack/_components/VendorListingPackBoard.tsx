@@ -286,7 +286,7 @@ export function VendorListingPackBoard({ locale }: VendorListingPackBoardProps) 
         ) : null}
         <button
           type="button"
-          className="min-h-11 rounded-md bg-primary px-4 text-sm font-semibold text-primary-fg"
+          className="min-h-11 rounded-md bg-primary px-4 text-sm font-semibold text-surface"
           disabled={!selectedVendor || !selectedFile || previewing}
           data-testid="vendor-pack-preview"
           onClick={() => void onPreview()}
@@ -315,7 +315,7 @@ export function VendorListingPackBoard({ locale }: VendorListingPackBoardProps) 
             </p>
             <button
               type="button"
-              className="min-h-11 rounded-md bg-primary px-4 text-sm font-semibold text-primary-fg"
+              className="min-h-11 rounded-md bg-primary px-4 text-sm font-semibold text-surface"
               disabled={readyRowCount === 0 || applying}
               data-testid="vendor-pack-open-confirm"
               onClick={() => setConfirmOpen(true)}

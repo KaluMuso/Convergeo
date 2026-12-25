@@ -225,9 +225,22 @@ PENDING_REPAIR_VERSIONS = {
     # Product Q&A questions start pending (additive, documented down).
     "20261214180000",
     "20261214200000",
-    # Hand refund path for cash-order returns (additive, documented down).
-    "20261216120000",
     "20261219200000",
+    "20261220120000",
+    # WhatsApp sign-in code send limit (additive, documented down).
+    "20261221220000",
+    "20261222161000",
+    # Inbound WhatsApp messages / admin support inbox (additive, documented down).
+    "20261222170000",
+    "20261222172000",
+    "20261222173000",
+    "20261222175000",
+    "20261222180000",
+    "20261223220000",
+    # One flag per person per Q&A item (additive, documented down).
+    "20261223221000",
+    # Hand refund path for cash-order returns (additive, documented down).
+    "20261226100000",
 }
 
 

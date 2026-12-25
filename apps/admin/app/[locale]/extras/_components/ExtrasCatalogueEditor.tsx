@@ -6,15 +6,10 @@ import { useCallback, useEffect, useState } from "react";
 
 import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../_components/queue-load-failure";
-import { LoadingBlock } from "../../_components/StateBlocks";
+import { EmptyBlock, LoadingBlock } from "../../_components/StateBlocks";
 import { ngweeToKwachaInput } from "../../home-feed/_components/feed-admin-api";
 
-import {
-  extraPayload,
-  extrasApi,
-  type AdminExtra,
-  type ExtraDraft,
-} from "./api";
+import { extraPayload, extrasApi, type AdminExtra, type ExtraDraft } from "./api";
 
 const PRICING = ["fixed", "range", "pay_as_you_go"] as const;
 const UNITS = ["one_off", "per_month", "per_item"] as const;
@@ -62,35 +57,33 @@ export function ExtrasCatalogueEditor() {
       />
     );
   }
-  if (!items) return <LoadingBlock label={t("queue.loading")} />;
+  if (!items) return <LoadingBlock label={t("queue.loading")} rows={3} />;
+  if (items.length === 0) {
+    return (
+      <EmptyBlock
+        title={t("catalogue.emptyTitle")}
+        body={t("catalogue.emptyBody")}
+        illustration="no-results"
+      />
+    );
+  }
   return (
-    <ul className="m-0 list-none space-y-3 p-0">
+    <ul className="m-0 min-w-0 list-none space-y-3 p-0" data-testid="extras-catalogue-list">
       {items.map((extra) => (
-        <ExtraEditor
-          key={extra.key}
-          extra={extra}
-          onSaved={() => void load()}
-        />
+        <ExtraEditor key={extra.key} extra={extra} onSaved={() => void load()} />
       ))}
     </ul>
   );
 }
 
-function ExtraEditor({
-  extra,
-  onSaved,
-}: {
-  extra: AdminExtra;
-  onSaved: () => void;
-}) {
+function ExtraEditor({ extra, onSaved }: { extra: AdminExtra; onSaved: () => void }) {
   const t = useTranslations("admin.extras");
   const [draft, setDraft] = useState<ExtraDraft>(() => toDraft(extra));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const set = <K extends keyof ExtraDraft>(key: K, value: ExtraDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }));
-  const input =
-    "min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-text";
+  const input = "min-h-11 rounded-md border border-border bg-surface px-2 text-sm text-text";
 
   async function save() {
     const payload = extraPayload(draft);
@@ -142,9 +135,7 @@ function ExtraEditor({
           <select
             className={input}
             value={draft.pricing}
-            onChange={(e) =>
-              set("pricing", e.target.value as ExtraDraft["pricing"])
-            }
+            onChange={(e) => set("pricing", e.target.value as ExtraDraft["pricing"])}
           >
             {PRICING.map((value) => (
               <option key={value} value={value}>
@@ -209,7 +200,7 @@ function ExtraEditor({
           type="button"
           disabled={busy}
           onClick={() => void save()}
-          className="min-h-11 rounded-md bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] disabled:opacity-60"
+          className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] focus-visible:outline-none focus-visible:shadow-focusRing disabled:opacity-60"
         >
           {t("catalogue.save")}
         </button>

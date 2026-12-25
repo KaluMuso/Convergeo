@@ -57,6 +57,13 @@ which would force the $99 Plus plan and break the $50/month ceiling. King decide
    `machine_translated: true` until Accept. Bemba and Nyanja are never generated; those fields stay for the shop to type.
 5. **Illustrations (`ai_illustration`)**: extra image only. Label "Illustration, not the actual product" is stored with the
    asset and rendered by the customer app; Accept refuses position 1 and refuses a listing whose first image is not a real photo.
+   Built (PR 5): `POST /vendor/ai-media/illustration` (+ `/{suggestion_id}/accept`). The marker is the `/illustration/` folder
+   in the Cloudinary public id, so no migration. Limits: 3 per shop per day, platform daily image quota, monthly kill switch.
+   Needs a real photo in slot 1 and a free slot; the image takes the first free slot from 2. Names with prices, links or
+   phone numbers are refused. Provider failures are logged at cost 0.
+   **How to switch on** (King only, after the pilot): `insert into public.feature_flags(flag, enabled) values ('ai_illustration', true)
+on conflict (flag) do update set enabled = true;` with `admin_ai_assist` already on and `CLOUDINARY_URL` set. Cost per run is
+   unmeasured until the first paid test, which waits for King's yes.
 
 ## Image processing provider plan (King, 16 Dec; spec only, nothing built, flags OFF)
 
@@ -127,3 +134,10 @@ Off again: set `enabled = false`; the button disappears and the endpoint answers
 Each call counts against the $10/mo text budget and the $15/mo overall ceiling, and against the vendor's 20 calls/day.
 
 Notes for King's decision: (1) the earlier Cloudinary credit cap idea for PR 2 is replaced by the provider plan above (USD cap per provider, default 0). (2) The photo URL sent to the model is an unsigned Cloudinary delivery URL (`c_limit,w_768`); if the Cloudinary account has "strict transformations" on, add that transformation to the allowed list or the call fails.
+
+### Illustration guard rails (review fixes, 22 Dec)
+
+- An illustration is never the first or only photo, enforced in the API: attach refuses illustration ids, delete refuses to leave one as slot 1, reorder refuses to put one first. Accept adds it to slot 2 or later after the listing-status and plan photo-cap checks.
+- It is left out of shared canonical product photos, used-goods photo evidence and Google product data.
+- The per-shop daily limit (3) reuses the registered `admin_ai_image` rate scope with an `illustration:vendor:<id>:<day>` key, so no migration is needed.
+- A timeout, transport error, 5xx or a 200 without a usable id counts the estimated cost against the monthly cap. Only a 4xx refusal or a missing key counts as nothing.

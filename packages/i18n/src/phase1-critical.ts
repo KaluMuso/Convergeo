@@ -38,6 +38,8 @@ export const PHASE1_CRITICAL_PREFIXES: Record<Phase1Namespace, readonly string[]
     "plp.breadcrumbAria",
     "plp.results",
     "plp.emptyTitle",
+    "plp.emptyBodyNoFilters",
+    "plp.emptyBodyFiltered",
     "plp.emptyBody",
     "plp.unavailableTitle",
     "plp.unavailableBody",
@@ -131,6 +133,8 @@ export const PHASE1_ENGLISH_ALLOWLIST = new Set([
   "中文",
   "Bemba",
   "Nyanja",
+  // King 23 Dec: header and bottom-bar Cart label stays the loanword "Cart" in Bemba and Nyanja.
+  "Cart",
   "Zambia",
   "Lusaka",
   // Locale-neutral SI unit symbols used for measured quantities.

@@ -19,7 +19,7 @@ type Messages = { [key: string]: string | Messages };
 
 /** Chrome rendered on every authenticated page: header, nav, account menu, notification bell. */
 export const BASE_SPEC = {
-  admin: ["nav", "shell", "title"],
+  admin: ["nav", "shell", "title", "listKit"],
   notifications: ["center", "inApp"],
 } as const satisfies MessageSpec;
 
@@ -37,23 +37,23 @@ export const ROUTE_SPEC = {
   config: { admin: ["config", "vendorPlans"] },
   coupons: { admin: ["coupons"] },
   disputes: { admin: ["common", "disputes"] },
-  events: { admin: ["common", "events"] },
+  events: { admin: ["boards", "common", "events"] },
   extras: { admin: ["extras"] },
   "hand-refunds": { admin: ["common", "handRefunds"] },
   "home-feed": { admin: ["homeFeed"] },
   "import-requests": { admin: ["importRequests"] },
   "vendor-listing-pack": { admin: ["vendorListingPack"] },
   intake: { admin: ["intake"] },
-  inventory: { admin: ["oversightUi"] },
+  inventory: { admin: ["boards", "oversightUi"] },
   kyc: { admin: ["common", "kyc"] },
   "made-in-zambia": { admin: ["madeInZambia"] },
   merch: { admin: ["merch"] },
-  moderation: { admin: ["flags", "moderation"] },
+  moderation: { admin: ["flags", "hubs", "moderation"] },
   notifications: {},
-  offers: { admin: ["offers"] },
+  offers: { admin: ["boards", "offers"] },
   orders: { admin: ["boards", "common", "dispatch", "orders"], services: ["funding"] },
   roles: { admin: ["common", "rolesUi"] },
-  services: { admin: ["oversightUi"] },
+  services: { admin: ["boards", "oversightUi"] },
   support: { admin: ["boards", "support"] },
   theme: {},
   translations: { admin: ["translations"] },

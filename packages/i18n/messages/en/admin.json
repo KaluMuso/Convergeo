@@ -3,6 +3,27 @@
     "name": "Convergeo Admin"
   },
   "title": "Admin console",
+  "listKit": {
+    "toolbar": {
+      "search": "Search",
+      "searchPlaceholder": "Name, phone, or reference",
+      "status": "Status",
+      "statusAny": "Any status",
+      "dateFrom": "From date",
+      "dateTo": "To date",
+      "apply": "Apply filters",
+      "reset": "Clear filters"
+    },
+    "table": {
+      "sortable": "Sort by {column}",
+      "sortAscending": "{column}, sorted ascending",
+      "sortDescending": "{column}, sorted descending",
+      "paginationAria": "List pages",
+      "paginationPrevious": "Previous page",
+      "paginationNext": "Next page",
+      "paginationPage": "Page {page}"
+    }
+  },
   "shell": {
     "eyebrow": "Convergeo operations",
     "environment": "Secure admin workspace",
@@ -58,6 +79,7 @@
     "disputes": "Disputes",
     "orders": "Orders",
     "dispatch": "Dispatch",
+    "codHandover": "COD handover",
     "config": "Configuration",
     "merch": "Merchandising",
     "theme": "Theme presets",
@@ -97,6 +119,105 @@
       "orders": {
         "emptyTitle": "No orders match",
         "emptyBody": "Clear or widen filters, then search again."
+      },
+      "oversight": {
+        "emptyTitle": "No records yet",
+        "emptyBody": "When vendors publish services or inventory listings they appear in this read-only overview.",
+        "emptySearchTitle": "No matches",
+        "emptySearchBody": "Try a shorter or different search term.",
+        "errorBody": "Check your connection, then try again."
+      },
+      "offers": {
+        "emptyTitle": "No offers in this view",
+        "emptyBody": "Widen the filters or wait until vendors publish bundles and promotions."
+      }
+    },
+    "views": {
+      "ordersToday": {
+        "title": "Today's orders",
+        "subtitle": "Orders placed since midnight Lusaka time, grouped by status. Read-only.",
+        "dayLabel": "Lusaka day {day}",
+        "statusHeading": "By status",
+        "listHeading": "Newest first",
+        "empty": "No orders yet today.",
+        "loading": "Loading today's orders…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view orders.",
+        "error": "Could not load today's orders.",
+        "openOrder": "Open order",
+        "statuses": {
+          "placed": "Placed",
+          "confirmed": "Confirmed",
+          "processing": "Processing",
+          "ready": "Ready",
+          "shipped": "Shipped",
+          "delivered": "Delivered",
+          "completed": "Completed",
+          "cancelled": "Cancelled"
+        }
+      },
+      "serviceRequests": {
+        "title": "Open service requests",
+        "subtitle": "Jobs open for quotes — no actions from this view. Read-only.",
+        "empty": "No open service requests.",
+        "loading": "Loading open requests…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view service requests.",
+        "error": "Could not load service requests.",
+        "quotes": "{count, plural, one {# quote} other {# quotes}}"
+      },
+      "returnsInProgress": {
+        "title": "Returns in progress",
+        "subtitle": "Return requests awaiting completion. Read-only.",
+        "empty": "No returns in progress.",
+        "loading": "Loading returns…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view returns.",
+        "error": "Could not load returns.",
+        "lane": "Lane {lane}",
+        "openOrder": "Open order"
+      },
+      "whatsappOutbox": {
+        "title": "WhatsApp outbox",
+        "subtitle": "Recent WhatsApp notification queue rows — destinations masked. Read-only.",
+        "empty": "No WhatsApp outbox rows.",
+        "loading": "Loading outbox…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view the outbox.",
+        "error": "Could not load the WhatsApp outbox.",
+        "destination": "To {masked}",
+        "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+        "nextRetry": "Next retry {at}"
+      },
+      "codHandover": {
+        "title": "COD awaiting handover",
+        "subtitle": "Cash-on-delivery dispatches still in flight — cash is collected at handover. Read-only.",
+        "empty": "No COD orders are waiting for handover.",
+        "loading": "Loading COD handover queue…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view this queue.",
+        "error": "Could not load the COD handover queue.",
+        "openOrder": "Open order",
+        "codAmount": "Collect {amount}",
+        "paidAtDoor": "Paid at door (Mobile Money)",
+        "dispatchStatus": "Dispatch",
+        "hasMore": "Showing the oldest {count} deliveries. More are waiting, so check each order before treating this list as complete.",
+        "statuses": {
+          "requested": "Requested",
+          "accepted": "Accepted",
+          "picked_up": "Picked up"
+        }
+      },
+      "eventTicketSales": {
+        "title": "Event ticket sales",
+        "subtitle": "Published events with tickets sold per tier. Read-only.",
+        "empty": "No events with ticket sales.",
+        "loading": "Loading event ticket sales…",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view event sales.",
+        "error": "Could not load event ticket sales.",
+        "totalSold": "{count} tickets sold",
+        "tierSold": "{sold} sold"
       }
     }
   },
@@ -104,6 +225,9 @@
     "moderation": {
       "title": "Moderation",
       "subtitle": "Choose a moderation queue. This hub does not invent tools that are not wired to the API.",
+      "loading": "Loading moderation access…",
+      "emptyPermissionTitle": "Moderation access required",
+      "emptyPermissionBody": "Your admin account needs products.manage to open moderation queues.",
       "productsTitle": "Duplicate products",
       "productsBody": "Review merge candidates from the live duplicates API.",
       "canonicalTitle": "Canonical approval",
@@ -252,7 +376,8 @@
       "subtitle": "Lusaka delivery bands and fees (ngwee).",
       "zoneKey": "Zone",
       "feeNgwee": "Fee (ngwee)",
-      "active": "Active"
+      "active": "Active",
+      "empty": "No delivery zones configured yet."
     },
     "areaPricing": {
       "title": "Area pricing",
@@ -338,6 +463,21 @@
       "subtitle": "Toggle launch features without a deploy.",
       "flag": "Flag",
       "enabled": "Status",
+      "moneyHint": "Flags marked money risk require a confirmation step before they change.",
+      "riskMoney": "Money risk",
+      "groups": {
+        "launch": "Launch and access",
+        "payments": "Payments and money movement",
+        "checkout": "Checkout and promotions",
+        "catalog": "Catalog releases",
+        "events": "Events",
+        "services": "Services",
+        "vendor": "Vendor platform",
+        "social": "Social and clips",
+        "engagement": "Engagement and notifications",
+        "operations": "Operations and analytics",
+        "other": "Other"
+      },
       "saveError": "Could not update this flag. Try again."
     },
     "categories": {
@@ -362,6 +502,8 @@
       "moveDown": "Move down",
       "moveChildrenPrompt": "This category has children. Move the entire subtree?",
       "moveChildrenConfirm": "Move with children",
+      "treeEmptyTitle": "No categories in the tree",
+      "treeEmptyBody": "When categories exist in the catalog they appear here for reordering and visibility.",
       "orphanWarning": "Cannot move without children — enable move-with-children.",
       "rootOption": "Root (no parent)",
       "look": {
@@ -1171,6 +1313,29 @@
       "missing": "—"
     },
     "openDispatchBoard": "Courier dispatch board",
+    "codConfirmCalls": {
+      "title": "{count, plural, one {# cash order waiting for a call} other {# cash orders waiting for a call}}",
+      "intro": "The shop cannot send these orders until you call the customer. Open the order, call the number shown, then press “Confirmed by phone”.",
+      "hasMore": "Showing the oldest {count}. More are waiting.",
+      "waitingSince": "Placed {at}",
+      "openOrder": "Open order",
+      "error": "Could not load the cash orders waiting for a call.",
+      "retry": "Try again"
+    },
+    "codPhoneConfirm": {
+      "checkoutPhoneLabel": "Phone typed at checkout (not verified)",
+      "checkoutPhoneMissing": "No phone number was typed at checkout. Ask the shop or customer another way.",
+      "title": "COD phone confirmation",
+      "pending": "Call the customer to confirm this cash-on-delivery order before you dispatch.",
+      "confirmed": "Confirmed by phone {at}",
+      "confirmButton": "Confirmed by phone",
+      "confirming": "Saving…",
+      "success": "Phone confirmation recorded.",
+      "failure": "Could not save phone confirmation.",
+      "permissionDenied": "You do not have permission to record phone confirmation.",
+      "requiredForDispatch": "Confirm this COD order by phone before dispatch.",
+      "notApplicable": "Not a cash-on-delivery order."
+    },
     "delivery": {
       "title": "Delivery and cash",
       "titlePickup": "Pickup and cash",
@@ -1208,7 +1373,8 @@
   "accessDenied": {
     "title": "Access denied",
     "body": "This account is signed in but does not have the admin role. Reaching this page is not admin authorization.",
-    "hint": "Sign in with an account that has the admin role in user_roles. Cloudflare Access remains required."
+    "hint": "Sign in with an account that has the admin role in user_roles. Cloudflare Access remains required.",
+    "signInLink": "Try another account"
   },
   "dashboard": {
     "title": "Operations dashboard",
@@ -2198,7 +2364,8 @@
       "cashCap": "This courier already holds too much cash. Record their remittance first.",
       "attemptsExhausted": "Two attempts failed. Return the parcel to the shop.",
       "returnNotAllowed": "A return is only possible after a failed delivery.",
-      "vendorSelfDelivery": "The shop delivers this order itself."
+      "vendorSelfDelivery": "The shop delivers this order itself.",
+      "codPhoneConfirmRequired": "Confirm this COD order by phone on the order detail page before dispatch."
     },
     "couriers": {
       "title": "Couriers",
@@ -3152,7 +3319,9 @@
       "save": "Save",
       "saved": "Saved.",
       "placeholder": "Starter price, please review",
-      "current": "Now {price}"
+      "current": "Now {price}",
+      "emptyTitle": "No extras in the catalogue",
+      "emptyBody": "Extras appear here once the API seeds paid add-ons for sellers."
     }
   },
   "trials": {

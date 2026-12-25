@@ -147,10 +147,16 @@ export function OrderPaymentExplainer({
   cod,
   paid,
   customerPhone,
+  awaitingSend = false,
+  phoneConfirmPending = false,
 }: {
   cod: boolean;
   paid: boolean;
   customerPhone?: string | null;
+  /** Delivery order that has not been marked sent yet. */
+  awaitingSend?: boolean;
+  /** Convergeo has not yet confirmed the customer's phone for this cash order. */
+  phoneConfirmPending?: boolean;
 }) {
   const t = useTranslations("vendor");
   if (cod) {
@@ -159,7 +165,11 @@ export function OrderPaymentExplainer({
         <p className="text-text">{t("orders.guide.cod.body")}</p>
         <p className="text-text-2">{t("orders.guide.cod.settlement")}</p>
         <p className="font-medium text-text" data-testid="vendor-order-cod-call-first">
-          {t("orders.guide.cod.callFirst")}
+          {!awaitingSend
+            ? t("orders.guide.cod.callFirst")
+            : phoneConfirmPending
+              ? t("orders.guide.cod.waitForConfirm")
+              : t("orders.guide.cod.phoneConfirmed")}
         </p>
         {customerPhone ? (
           <a

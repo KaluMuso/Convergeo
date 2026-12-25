@@ -1,0 +1,155 @@
+"""COD phone confirmation before dispatch — authz and guards."""
+
+from __future__ import annotations
+
+from collections.abc import Generator
+from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
+from app.deps import get_supabase_client
+from app.errors import AppError
+from app.main import create_app
+from app.services.orders.cod_phone_confirm import (
+    confirm_cod_phone,
+    require_cod_phone_confirmed_for_dispatch,
+)
+from app.services.orders.state import OrderEvent
+from fastapi.testclient import TestClient
+from tests.test_admin_orders import (
+    ADMIN_ID,
+    ORDER_ID,
+    VALID_TOKEN,
+    FakeSupabaseClient,
+    _mock_audit_insert,
+    _mock_roles,
+    _mock_verify,
+)
+
+LOGISTICS_ID = "77777777-7777-7777-7777-777777777777"
+RBAC_LOGISTICS = "rbac_logistics"
+
+pytest_plugins = ["tests.test_admin_orders"]
+
+
+@pytest.fixture
+def cod_phone_client(
+    fake_client: FakeSupabaseClient, monkeypatch: pytest.MonkeyPatch
+) -> Generator[TestClient, None, None]:
+    app = create_app()
+    service_wrapper = MagicMock()
+    service_wrapper.client = fake_client
+    app.dependency_overrides[get_supabase_client] = lambda: service_wrapper
+    monkeypatch.setattr(
+        "app.core.auth.get_supabase_service_client", lambda: service_wrapper
+    )
+    _mock_audit_insert(monkeypatch)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        yield client
+
+
+def test_require_guard_blocks_cod_without_confirmation() -> None:
+    with pytest.raises(AppError) as exc:
+        require_cod_phone_confirmed_for_dispatch({"cod": True})
+    assert exc.value.code == "cod_phone_confirm_required"
+
+    require_cod_phone_confirmed_for_dispatch({"cod": False})
+    require_cod_phone_confirmed_for_dispatch(
+        {"cod": True, "cod_phone_confirmed_at": "2026-01-01T00:00:00Z"}
+    )
+
+
+def test_confirm_cod_phone_idempotent(fake_client: FakeSupabaseClient) -> None:
+    fake_client.tables["orders"].rows.append(
+        {
+            "id": ORDER_ID,
+            "cod": True,
+            "cod_phone_confirmed_at": "2026-01-01T10:00:00+00:00",
+            "cod_phone_confirmed_by": ADMIN_ID,
+        }
+    )
+    service = MagicMock()
+    service.client = fake_client
+    result = confirm_cod_phone(service, order_id=ORDER_ID, actor_id=ADMIN_ID)
+    assert result["idempotent_replay"] is True
+
+
+def test_manual_dispatch_rejects_unconfirmed_cod(
+    cod_phone_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    fake_client.tables["orders"].rows.append(
+        {
+            "id": ORDER_ID,
+            "status": "processing",
+            "fulfilment": "delivery",
+            "cod": True,
+            "vendor_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+            "customer_id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+            "checkout_group_id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+            "delivery_fee_ngwee": 0,
+            "created_at": "2026-01-01T10:00:00+00:00",
+        }
+    )
+
+    response = cod_phone_client.post(
+        f"/admin/orders/{ORDER_ID}/dispatch",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={
+            "courier": "yango",
+            "tracking_note": "Test",
+            "event": OrderEvent.SHIP.value,
+        },
+    )
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "cod_phone_confirm_required"
+
+
+def test_logistics_role_can_confirm_phone(
+    cod_phone_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch, LOGISTICS_ID)
+    _mock_roles(monkeypatch, {LOGISTICS_ID: frozenset({RBAC_LOGISTICS})})
+
+    def load_perms(user: Any, _svc: Any) -> frozenset[str]:
+        return frozenset({"logistics.manage"}) if RBAC_LOGISTICS in user.roles else frozenset()
+
+    monkeypatch.setattr("app.core.auth.load_admin_permissions", load_perms)
+    fake_client.tables["orders"].rows.append({"id": ORDER_ID, "cod": True})
+
+    response = cod_phone_client.post(
+        f"/admin/orders/{ORDER_ID}/cod/confirm-phone",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={},
+    )
+    assert response.status_code == 200, response.text
+    row = fake_client.tables["orders"].rows[0]
+    assert row.get("cod_phone_confirmed_at")
+    assert row.get("cod_phone_confirmed_by") == LOGISTICS_ID
+
+
+def test_finance_read_cannot_confirm_phone(
+    cod_phone_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    finance_read_id = "88888888-8888-8888-8888-888888888888"
+    _mock_verify(monkeypatch, finance_read_id)
+    _mock_roles(monkeypatch, {finance_read_id: frozenset({"rbac_finance_read"})})
+    monkeypatch.setattr(
+        "app.core.auth.load_admin_permissions",
+        lambda _user, _svc: frozenset({"finance.read"}),
+    )
+    fake_client.tables["orders"].rows.append({"id": ORDER_ID, "cod": True})
+
+    response = cod_phone_client.post(
+        f"/admin/orders/{ORDER_ID}/cod/confirm-phone",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={},
+    )
+    assert response.status_code == 403

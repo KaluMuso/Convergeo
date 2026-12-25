@@ -621,7 +621,7 @@ def _preflight_sql() -> str:
 
     text = (
         Path(__file__).resolve().parents[3]
-        / "supabase/migrations/20261216120000_returns_hand_refund.sql"
+        / "supabase/migrations/20261226100000_returns_hand_refund.sql"
     ).read_text()
     start = text.index("update public.returns r")
     end = text.index("-- One live return per order item")

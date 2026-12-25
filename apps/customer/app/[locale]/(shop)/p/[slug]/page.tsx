@@ -20,6 +20,10 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
+import {
+  buildWhatsappLink,
+  getSupportPhoneTelHref,
+} from "../../../(marketing)/contact/_components/config";
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
 import { contactVendorCapabilityAvailable } from "../../../../../lib/enquiries-capability";
 import {
@@ -27,7 +31,9 @@ import {
   PRODUCT_REVIEWS_REVALIDATE_SECONDS,
   productReviewsCacheTag,
 } from "../../../../../lib/product-reviews-cache";
+import { readPublicFeatureFlag } from "../../../../../lib/shops-pilot-display";
 import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
+import { buildCategoryBreadcrumbCrumbs } from "../../_components/category-tree";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
 import { fetchCategoriesResult } from "../../_components/merch-data";
 import { PdpOfferBox } from "../../_components/offers/pdp-offer-box";
@@ -38,14 +44,14 @@ import {
   type ProductDetail,
 } from "../../_components/pdp/fetch-product";
 import {
-  LazyAboutThisItem,
-  LazyPdpSectionNav,
-  LazyPdpSpecTable,
-} from "../../_components/pdp/lazy-pdp-fold";
+  isIllustrationImage,
+  withoutIllustrations,
+} from "../../_components/pdp/illustration-marker";
+import { LazyPdpDetailsTabs } from "../../_components/pdp/lazy-pdp-details-tabs";
+import { LazyAboutThisItem, LazyPdpSpecTable } from "../../_components/pdp/lazy-pdp-fold";
 import { LazyProductQuestions } from "../../_components/pdp/lazy-product-questions";
 import { LazyProductViewTracker } from "../../_components/pdp/lazy-product-view-tracker";
 import { NoSellersPanel } from "../../_components/pdp/no-sellers-panel";
-import { PdpDetailsTabs } from "../../_components/pdp/pdp-details-tabs";
 import {
   PdpInteractiveBody,
   type ProductListing,
@@ -494,12 +500,15 @@ function toComparisonListings(
       landmark: listing.vendor.location?.landmark ?? null,
     },
     deliveryAvailable: listing.vendor.location !== null,
-    pickupAvailable: listing.vendor.location !== null,
+    pickupAvailable: false,
   }));
 }
 
 function productImageUrls(product: ProductDetail): string[] {
-  return resolveCloudinaryImageUrls(product.images.map((image) => image.public_id));
+  // AI illustrations are never product data for Google (they are not the real product).
+  return resolveCloudinaryImageUrls(
+    withoutIllustrations(product.images.map((image) => image.public_id)),
+  );
 }
 
 function lowestListingPriceNgwee(listings: Listing[]): number | null {
@@ -567,7 +576,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       // Real product photo first (WhatsApp picks the first), then the
       // generated name + price card.
       imageUrls: [
-        ...(product.images[0]?.public_id
+        ...(product.images[0]?.public_id && !isIllustrationImage(product.images[0].public_id)
           ? [cldUrl(product.images[0].public_id, { width: 1200 })]
           : []),
         ogImageUrl,
@@ -591,12 +600,14 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   setRequestLocale(locale);
   const t = await getCatalogTranslator(locale);
   const tNav = await getNavTranslator(locale);
-  const [result, contactVendorEnabled, storefrontConfig, categoriesResult] = await Promise.all([
-    fetchProduct(slug),
-    contactVendorCapabilityAvailable(),
-    fetchStorefrontConfig(),
-    fetchCategoriesResult(),
-  ]);
+  const [result, contactVendorEnabled, storefrontConfig, categoriesResult, payAtDoor] =
+    await Promise.all([
+      fetchProduct(slug),
+      contactVendorCapabilityAvailable(),
+      fetchStorefrontConfig(),
+      fetchCategoriesResult(),
+      readPublicFeatureFlag("pay_at_door"),
+    ]);
 
   if (result.kind === "redirect") {
     redirect(`/${locale}/p/${result.slug}`);
@@ -641,16 +652,15 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
     categoriesResult.ok && categoriesResult.categories.length > 0
       ? categoriesResult.categories.find((category) => category.id === product.category_id)
       : undefined;
+  const categoryRows = categoriesResult.ok ? categoriesResult.categories : [];
+  const categorySlugParts = productCategory?.path.split("/").filter(Boolean) ?? [];
+  const categoryCrumbs = buildCategoryBreadcrumbCrumbs(categoryRows, categorySlugParts);
   const breadcrumbItems = [
     { name: tNav("shop.home"), path: "" },
-    ...(productCategory
-      ? [
-          {
-            name: productCategory.name,
-            path: `c/${productCategory.path}`,
-          },
-        ]
-      : []),
+    ...categoryCrumbs.map((crumb) => ({
+      name: crumb.name,
+      path: `c/${crumb.slugParts.join("/")}`,
+    })),
     { name: product.name, path: `p/${product.slug}` },
   ];
   const breadcrumbJsonLd = buildBreadcrumbListJsonLd(locale, breadcrumbItems);
@@ -662,7 +672,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   );
   const comparisonListings = toComparisonListings(comparison, product);
   const comparisonCodCapNgwee = comparison?.cod_cap_ngwee ?? 50_000;
-  const comparisonCodChipsEnabled = comparison?.cod_chips_enabled !== false;
+  const comparisonCodChipsEnabled = payAtDoor && comparison?.cod_chips_enabled !== false;
   const overviewParagraphs = descriptionParagraphs(product.description);
 
   const reviewsPanel = (
@@ -717,6 +727,8 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
 
   const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   const hasOffers = productListings.length > 0;
+  const platformSupportPhoneHref = getSupportPhoneTelHref();
+  const platformSupportWhatsappHref = buildWhatsappLink(t("pdp.support.whatsappPrefill"));
   const relatedCardLabels = {
     vendorHeading: t("pdp.related.vendorHeading", { vendor: "{vendor}" }),
     storeHeading: t("pdp.related.storeHeading"),
@@ -795,6 +807,17 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
             </Link>
             <span className="shrink-0 text-text-3 before:content-['/']" aria-hidden />
           </li>
+          {categoryCrumbs.map((crumb) => (
+            <li key={crumb.slug} className="flex min-w-0 items-center gap-1">
+              <Link
+                href={`/${locale}/c/${crumb.slugParts.join("/")}`}
+                className="truncate text-primary hover:underline focus-visible:outline-none"
+              >
+                {crumb.name}
+              </Link>
+              <span className="shrink-0 text-text-3 before:content-['/']" aria-hidden />
+            </li>
+          ))}
           <li className="flex min-w-0 items-center gap-1">
             <span className="truncate font-medium text-text" aria-current="page">
               {product.name}
@@ -882,6 +905,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
           }}
           comparisonCodCapNgwee={comparisonCodCapNgwee}
           comparisonCodChipsEnabled={comparisonCodChipsEnabled}
+          showCashOnDelivery={payAtDoor}
           vendorLabels={{
             heading: t("pdp.vendor.heading"),
             preferredBadge: t("pdp.vendor.preferredBadge"),
@@ -982,6 +1006,18 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
               { value: "other", label: t("pdp.reportListing.reasons.other") },
             ],
           }}
+          platformSupport={
+            platformSupportPhoneHref || platformSupportWhatsappHref
+              ? {
+                  heading: t("pdp.support.heading"),
+                  body: t("pdp.support.body"),
+                  phoneHref: platformSupportPhoneHref,
+                  phoneLabel: platformSupportPhoneHref ? t("pdp.support.phone") : null,
+                  whatsappHref: platformSupportWhatsappHref,
+                  whatsappLabel: t("pdp.support.whatsapp"),
+                }
+              : null
+          }
           comparePageLabel={t("comparePage.entryCta")}
           headerSlot={pdpHeader}
         />
@@ -1025,23 +1061,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
         </Suspense>
       ) : null}
 
-      <LazyPdpSectionNav
-        items={[
-          { id: "pdp-top", label: t("pdp.sectionNav.top") },
-          ...(overviewParagraphs.length > 0
-            ? [{ id: "pdp-about", label: t("pdp.sectionNav.about") }]
-            : []),
-          { id: "pdp-specs", label: t("pdp.sectionNav.specs") },
-          { id: "pdp-reviews", label: t("pdp.sectionNav.reviews") },
-          { id: "pdp-similar", label: t("pdp.sectionNav.similar") },
-        ]}
-        productTitle={product.name}
-        thumbnailPublicId={images[0]?.publicId}
-        thumbnailAlt={product.name}
-        cloudName={cloudName}
-      />
-
-      <PdpDetailsTabs
+      <LazyPdpDetailsTabs
         labels={{
           ariaLabel: t("pdp.tabs.ariaLabel"),
           overview: t("pdp.tabs.overview"),
@@ -1065,12 +1085,25 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
               materials: t("pdp.specs.groups.materials"),
             })}
             emptyLabel={t("pdp.specs.empty")}
+            specLabels={{
+              keys: {
+                warranty: t("pdp.specs.keys.warranty"),
+                wattage: t("pdp.specs.keys.wattage"),
+                capacity: t("pdp.specs.keys.capacity"),
+                model: t("pdp.specs.keys.model"),
+                installation_available: t("pdp.specs.keys.installation_available"),
+              },
+              installationYes: t("pdp.specs.installationYes"),
+              installationNo: t("pdp.specs.installationNo"),
+            }}
           />
         }
         reviewsPanel={reviewsPanel}
       />
 
-      <LazyProductQuestions productSlug={product.slug} locale={locale} />
+      {storefrontConfig.productQuestionsEnabled ? (
+        <LazyProductQuestions productSlug={product.slug} locale={locale} />
+      ) : null}
 
       {/* Founder rule: related items from OTHER shops, not only this one. */}
       {selectedListing ? (

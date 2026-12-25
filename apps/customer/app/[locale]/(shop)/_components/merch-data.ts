@@ -2,6 +2,7 @@ import { createServerClient } from "@vergeo/auth/server-client";
 import { cookies } from "next/headers";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
+import { fetchRead } from "../../../../lib/fetch-read";
 
 import { fetchCategoryPresentations } from "./category-presentation";
 
@@ -46,6 +47,8 @@ export type CategoryRow = {
 export type HomeMerchData = {
   slots: MerchSlotRow[];
   categories: CategoryRow[];
+  /** Full flat list with `has_listings` (hero slide gating). */
+  allCategories: CategoryRow[];
   /** True when `?merch_preview=` was present (draft overlay, not cached for SEO). */
   isPreviewMode?: boolean;
 };
@@ -440,11 +443,12 @@ export async function fetchCategoriesResult(): Promise<CategoriesLoadResult> {
   }
 
   const emptiness = await fetchCategoryEmptiness();
+  const withStock = categories.map((row) =>
+    emptiness.has(row.id) ? { ...row, has_listings: emptiness.get(row.id) } : row,
+  );
   return {
     ok: true,
-    categories: categories.map((row) =>
-      emptiness.has(row.id) ? { ...row, has_listings: emptiness.get(row.id) } : row,
-    ),
+    categories: withStock,
   };
 }
 
@@ -459,7 +463,7 @@ async function fetchCategoryEmptiness(): Promise<Map<string, boolean | null>> {
     return result;
   }
   try {
-    const response = await fetch(url, { next: { revalidate: 60, tags: ["categories"] } });
+    const response = await fetchRead(url, { next: { revalidate: 60, tags: ["categories"] } });
     if (!response.ok) {
       return result;
     }
@@ -514,7 +518,7 @@ export async function fetchMerchSlotsFromApi(
   }
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: merchPreview ? { revalidate: 0 } : { revalidate: 60 },
     });
     if (!response.ok) {
@@ -551,12 +555,14 @@ export async function loadHomeMerchData(
     fetchCategoryPresentations(),
   ]);
 
+  const categoriesWithStock = categories;
   return {
     slots: isPreviewMode ? rawSlots : filterActiveSlots(rawSlots),
-    categories: getTopLevelCategories(categories).map((category) => ({
+    categories: getTopLevelCategories(categoriesWithStock).map((category) => ({
       ...category,
       icon_public_id: presentations.get(category.slug)?.icon_public_id ?? null,
     })),
+    allCategories: categoriesWithStock,
     isPreviewMode,
   };
 }

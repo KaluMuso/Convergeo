@@ -50,7 +50,7 @@ const labels: AuthLoginLabels = {
   phone: {
     countryCode: "Country code",
     nationalNumber: "Phone number",
-    phoneLabel: "Mobile number",
+    phoneLabel: "WhatsApp number",
     phoneHelp: "SMS help",
     phonePlaceholder: "97 123 4567",
     submit: "Continue with phone",
@@ -77,7 +77,7 @@ const labels: AuthLoginLabels = {
   },
   divider: "or",
   emailToggle: "Use email instead",
-  phoneToggle: "Phone sign-in (coming soon)",
+  phoneToggle: "Continue with WhatsApp",
   google: "Continue with Google",
   googleLoading: "Signing in with Google",
   genericError: "Something went wrong",

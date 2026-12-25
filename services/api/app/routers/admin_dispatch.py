@@ -25,6 +25,7 @@ from app.core.auth import CurrentUser, require_role
 from app.core.ratelimit import bump_rate_counter, raise_rate_limited
 from app.core.ratelimit_policies import SENSITIVE_WRITE
 from app.deps import get_supabase_client
+from app.logging import error_fields
 from app.routers.admin_base import router as admin_router
 from app.schemas.base import StrictModel
 from app.services.dispatch import couriers as courier_service
@@ -646,8 +647,7 @@ def _emit_shipped_best_effort(service_client: Any, dispatch_id: str) -> None:
     except Exception:
         logger.warning(
             "Courier pickup customer notification failed",
-            extra={"dispatch_id": dispatch_id},
-            exc_info=True,
+            extra={**error_fields(), "dispatch_id": dispatch_id},
         )
 
 

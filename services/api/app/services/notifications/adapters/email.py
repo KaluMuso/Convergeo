@@ -4,8 +4,9 @@ import html
 import logging
 import os
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import httpx
 from app.core.sentry import scrub
@@ -16,7 +17,15 @@ from app.services.notifications.adapters.base import (
     SendResult,
     transport_failure_kind,
 )
-from app.services.notifications.templates.email_catalog import CATALOG
+from app.services.notifications.dedupe import dedupe_log_fields
+from app.services.notifications.email_blocks import build_recommendations_html
+from app.services.notifications.email_markup import build_order_jsonld
+from app.services.notifications.templates.email_catalog import (
+    CATALOG,
+    RICH_ORDER_COPY,
+    RICH_ORDER_LABELS,
+    RichOrderItem,
+)
 from app.services.payments.money import ngwee_to_major_str
 
 logger = logging.getLogger(__name__)
@@ -138,7 +147,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
                 "<p>Your order is confirmed.</p>"
                 "<p><strong>Order:</strong> {order_id}</p>"
                 "<p><strong>Total:</strong> K{amount}</p>"
-                "<p>Your money is held safely by Convergeo until delivery.</p>"
+                "{payment_line}"
             ),
         },
     },
@@ -189,6 +198,18 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             "body": (
                 "<p>Your order {order_id} was delivered.</p>"
                 "<p>Thank you for shopping with Convergeo.</p>"
+            ),
+        },
+    },
+    "order_packed": {
+        "en": {
+            "subject_key": "notifications.email.order_packed.subject",
+            "subject": "Your Convergeo order {order_id} is being packed",
+            "body_key": "notifications.email.order_packed.body",
+            "body": (
+                "<p>Your order is being packed.</p>"
+                "<p><strong>Order:</strong> {order_id}</p>"
+                "<p>Open Convergeo and go to My orders for details.</p>"
             ),
         },
     },
@@ -419,6 +440,7 @@ TEMPLATE_STREAMS: dict[str, EmailStream] = {
     # Orders, tickets, services/RFQ, delivery, disputes.
     "order_receipt": ORDERS_STREAM,
     "order_confirmed": ORDERS_STREAM,
+    "order_packed": ORDERS_STREAM,
     "order_shipped": ORDERS_STREAM,
     "order_ready_pickup": ORDERS_STREAM,
     "order_delivered": ORDERS_STREAM,
@@ -457,6 +479,14 @@ _ORDER_STATUS_LABELS = {
     "ready": "ready for pickup",
     "delivered": "delivered",
 }
+
+
+def order_status_label(payload: Mapping[str, Any]) -> str:
+    """Buyer-facing status phrase. Delivery `ready` is waiting for a rider, not in transit."""
+    status = str(payload.get("to_status") or "")
+    if status == "ready" and str(payload.get("fulfilment") or "") == "delivery":
+        return "waiting for a rider to collect it"
+    return _ORDER_STATUS_LABELS.get(status, "updated")
 
 
 def _format_amount(payload: dict[str, Any]) -> str:
@@ -498,6 +528,322 @@ def _ngwee_field(payload: dict[str, Any], key: str) -> str:
     return ngwee_to_major_str(value) if isinstance(value, int) else "0.00"
 
 
+ORDER_EMAILS_V2_ENV = "ORDER_EMAILS_V2"
+
+
+def order_emails_v2_enabled() -> bool:
+    """New order-email content (rich order emails, B2 to B5 of #1387); default OFF."""
+    return os.environ.get(ORDER_EMAILS_V2_ENV, "").strip().lower() == "true"
+
+
+RICH_ORDER_EMAIL_TEMPLATES: frozenset[str] = frozenset(
+    {
+        "payment_received",
+        "order_confirmed",
+        "order_packed",
+        "order_ready_pickup",
+        "order_shipped",
+        "order_delivered",
+        "order_receipt",
+    }
+)
+
+_MAX_RICH_ITEMS = 5
+_ITEM_IMAGE_PX = 64
+
+
+def _rich_copy(template: str, order_id: str) -> dict[str, str]:
+    raw = RICH_ORDER_COPY.get(template, {"status": "Order update", "lead": "Order {order_id}."})
+    return {key: value.format(order_id=order_id) for key, value in raw.items()}
+
+
+def _item_price_ngwee(item: RichOrderItem) -> int | None:
+    for key in ("unit_price_ngwee", "price_ngwee"):
+        value = item.get(key)
+        if isinstance(value, int):
+            return value
+    return None
+
+
+def _payload_supports_rich_order(template: str, payload: dict[str, Any]) -> bool:
+    if not order_emails_v2_enabled() or template not in RICH_ORDER_EMAIL_TEMPLATES:
+        return False
+    items = payload.get("items")
+    if not isinstance(items, list) or not items:
+        return False
+    first = items[0]
+    return isinstance(first, dict) and bool(str(first.get("title") or "").strip())
+
+
+def _bullet_button(label: str, href: str, *, secondary: bool = False) -> str:
+    if not href:
+        return ""
+    safe_label = html.escape(label)
+    safe_href = html.escape(href, quote=True)
+    bg = "#f3f4f6" if secondary else "#111827"
+    fg = "#111827" if secondary else "#ffffff"
+    border = "border:1px solid #d1d5db;" if secondary else ""
+    return (
+        '<table role="presentation" cellspacing="0" cellpadding="0" '
+        'style="margin:0 0 8px 0;width:100%;max-width:280px">'
+        "<tr><td>"
+        f'<a href="{safe_href}" style="display:block;box-sizing:border-box;width:100%;'
+        f"padding:12px 16px;background:{bg};color:{fg};text-decoration:none;font-family:Arial,"
+        f"Helvetica,sans-serif;font-size:14px;font-weight:600;text-align:center;"
+        f'border-radius:6px;{border}">{safe_label}</a>'
+        "</td></tr></table>"
+    )
+
+
+def _item_row_html(item: RichOrderItem, labels: dict[str, str]) -> str:
+    title = html.escape(str(item.get("title") or "Item"))
+    qty = item.get("qty")
+    qty_label = labels["qty"].format(qty=html.escape(str(qty if qty is not None else 1)))
+    price_ngwee = _item_price_ngwee(item)
+    if price_ngwee is not None:
+        price_str = html.escape(f"K{ngwee_to_major_str(price_ngwee)}")
+    else:
+        price_str = html.escape("K0.00")
+    discount = item.get("discount_percent")
+    compare_ngwee = item.get("compare_at_ngwee")
+    price_cell = price_str
+    if isinstance(discount, int) and discount >= 5 and isinstance(compare_ngwee, int):
+        compare_str = html.escape(f"K{ngwee_to_major_str(compare_ngwee)}")
+        pct = html.escape(str(discount))
+        price_cell = (
+            f'<span style="color:#9ca3af;text-decoration:line-through;font-size:12px">'
+            f"{compare_str}</span> "
+            f"{price_str} "
+            f'<span style="color:#dc2626;font-size:12px;font-weight:600">-{pct}%</span>'
+        )
+    image_url = str(item.get("image_url") or "").strip()
+    if image_url:
+        safe_img = html.escape(image_url, quote=True)
+        thumb = (
+            f'<img src="{safe_img}" alt="" width="{_ITEM_IMAGE_PX}" height="{_ITEM_IMAGE_PX}" '
+            f'style="display:block;width:{_ITEM_IMAGE_PX}px;height:{_ITEM_IMAGE_PX}px;'
+            'object-fit:cover;border-radius:6px;border:0" />'
+        )
+    else:
+        thumb = (
+            f'<p style="margin:0;width:{_ITEM_IMAGE_PX}px;height:{_ITEM_IMAGE_PX}px;'
+            "line-height:"
+            f"{_ITEM_IMAGE_PX}px;text-align:center;background:#e5e7eb;color:#6b7280;"
+            f'font-size:11px;border-radius:6px;font-family:Arial,Helvetica,sans-serif">'
+            "—</p>"
+        )
+    return (
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="margin:0 0 12px 0;border-bottom:1px solid #eeeeee">'
+        "<tr>"
+        f'<td width="{_ITEM_IMAGE_PX}" valign="top" style="padding:0 12px 12px 0">{thumb}</td>'
+        '<td valign="top" style="padding:0 0 12px 0;font-family:Arial,Helvetica,sans-serif">'
+        '<p style="margin:0 0 6px 0;font-size:14px;line-height:1.35;'
+        'color:#111827;font-weight:600">'
+        f"{title}</p>"
+        f'<p style="margin:0 0 4px 0;font-size:12px;color:#6b7280">{qty_label}</p>'
+        f'<p style="margin:0;font-size:14px;color:#111827">{price_cell}</p>'
+        "</td></tr></table>"
+    )
+
+
+def _tracking_info(template: str, payload: dict[str, Any]) -> str:
+    if template != "order_shipped":
+        return ""
+    return str(payload.get("tracking_info") or "").strip()
+
+
+def _delivery_address(payload: dict[str, Any]) -> str:
+    """Empty for pickup: there is no delivery address to show."""
+    if payload.get("fulfilment") == "pickup":
+        return ""
+    return str(payload.get("address_label") or "").strip()
+
+
+def _unlisted_count(payload: dict[str, Any], listed: int) -> int:
+    """Order lines beyond the ones shown; the payload only carries the first few."""
+    total = payload.get("item_count")
+    if not isinstance(total, int):
+        items = payload.get("items")
+        total = len(items) if isinstance(items, list) else listed
+    return max(total - listed, 0)
+
+
+def _has_amount(payload: dict[str, Any]) -> bool:
+    return any(isinstance(payload.get(k), int) for k in ("amount_ngwee", "total_ngwee")) or (
+        payload.get("amount") is not None
+    )
+
+
+def build_rich_order_email_html(
+    template: str,
+    *,
+    order_id: str,
+    amount_major: str,
+    payload: dict[str, Any],
+) -> str:
+    labels = RICH_ORDER_LABELS
+    copy = _rich_copy(template, order_id)
+    items_raw = payload.get("items")
+    items: list[RichOrderItem] = []
+    if isinstance(items_raw, list):
+        items = [cast(RichOrderItem, row) for row in items_raw if isinstance(row, dict)]
+    shown = items[:_MAX_RICH_ITEMS]
+    extra = _unlisted_count(payload, len(shown))
+    track_url = str(payload.get("track_url") or "").strip()
+    order_url = str(payload.get("order_url") or "").strip()
+    first_item_url = str(shown[0].get("item_url") or "").strip() if shown else ""
+    address = _delivery_address(payload)
+    rows = "".join(_item_row_html(item, labels) for item in shown)
+    tracking = _tracking_info(template, payload)
+    tracking_line = ""
+    if tracking:
+        tracking_line = (
+            f'<p style="margin:0 0 16px 0;font-size:14px;color:#374151">{html.escape(tracking)}</p>'
+        )
+    more_line = ""
+    if extra > 0:
+        more_line = (
+            f'<p style="margin:0 0 16px 0;font-size:13px;color:#6b7280;'
+            f'font-family:Arial,Helvetica,sans-serif">'
+            f"{html.escape(labels['and_more'].format(count=extra))}</p>"
+        )
+    address_block = ""
+    if address:
+        address_block = (
+            '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+            'style="margin:16px 0;background:#f9fafb;border-radius:8px">'
+            '<tr><td style="padding:12px 14px;font-family:Arial,Helvetica,sans-serif">'
+            f'<p style="margin:0 0 4px 0;font-size:12px;color:#6b7280;font-weight:600">'
+            f"{html.escape(labels['delivery'])}</p>"
+            f'<p style="margin:0;font-size:14px;color:#111827;line-height:1.4">'
+            f"{html.escape(address)}</p>"
+            "</td></tr></table>"
+        )
+    buttons = (
+        _bullet_button(labels["track"], track_url)
+        + _bullet_button(labels["view_order"], "" if order_url == track_url else order_url)
+        + _bullet_button(labels["view_item"], first_item_url, secondary=True)
+    )
+    total_line = (
+        ""
+        if not _has_amount(payload)
+        else (
+            f'<p style="margin:16px 0 4px 0;font-size:12px;color:#6b7280;'
+            f'font-family:Arial,Helvetica,sans-serif">{html.escape(labels["order_total"])}</p>'
+            f'<p style="margin:0 0 16px 0;font-size:18px;font-weight:700;color:#111827;'
+            f'font-family:Arial,Helvetica,sans-serif">K{html.escape(amount_major)}</p>'
+        )
+    )
+    return (
+        '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+        'style="max-width:600px;margin:0 auto;background:#ffffff">'
+        '<tr><td style="padding:20px 16px 8px 16px;font-family:Arial,Helvetica,sans-serif">'
+        '<p style="margin:0 0 4px 0;font-size:22px;font-weight:700;color:#111827">Convergeo</p>'
+        '<p style="margin:0 0 16px 0;font-size:12px;color:#6b7280">shop at vergeo5.com</p>'
+        f'<p style="margin:0 0 8px 0;font-size:18px;font-weight:700;color:#111827">'
+        f"{html.escape(copy['status'])}</p>"
+        f'<p style="margin:0 0 16px 0;font-size:14px;line-height:1.45;color:#374151">'
+        f"{html.escape(copy['lead'])}</p>"
+        f'<p style="margin:0 0 12px 0;font-size:12px;color:#6b7280">'
+        f'Order <strong style="color:#111827">{html.escape(order_id)}</strong></p>'
+        f"{tracking_line}{rows}{more_line}{address_block}{total_line}{buttons}"
+        "</td></tr></table>"
+    )
+
+
+def build_rich_order_email_plain(
+    template: str,
+    *,
+    order_id: str,
+    amount_major: str,
+    payload: dict[str, Any],
+) -> str:
+    labels = RICH_ORDER_LABELS
+    copy = _rich_copy(template, order_id)
+    lines = [
+        "Convergeo",
+        "shop at vergeo5.com",
+        "",
+        copy["status"],
+        copy["lead"],
+        f"Order {order_id}",
+        "",
+    ]
+    tracking = _tracking_info(template, payload)
+    if tracking:
+        lines.extend([tracking, ""])
+    items_raw = payload.get("items")
+    if isinstance(items_raw, list):
+        shown = 0
+        for row in items_raw:
+            if not isinstance(row, dict) or shown >= _MAX_RICH_ITEMS:
+                continue
+            title = str(row.get("title") or "Item")
+            qty = row.get("qty")
+            price_ngwee = _item_price_ngwee(cast(RichOrderItem, row))
+            price = f"K{ngwee_to_major_str(price_ngwee)}" if price_ngwee is not None else "K0.00"
+            lines.append(f"- {title} (Qty {qty if qty is not None else 1}) {price}")
+            shown += 1
+        extra = _unlisted_count(payload, shown)
+        if extra > 0:
+            lines.append(labels["and_more"].format(count=extra))
+    address = _delivery_address(payload)
+    if address:
+        lines.extend(["", f"{labels['delivery']}: {address}"])
+    if _has_amount(payload):
+        lines.extend(["", f"{labels['order_total']}: K{amount_major}"])
+    lines.append("")
+    track_url = str(payload.get("track_url") or "").strip()
+    order_url = str(payload.get("order_url") or "").strip()
+    first_item_url = ""
+    if isinstance(items_raw, list) and items_raw and isinstance(items_raw[0], dict):
+        first_item_url = str(items_raw[0].get("item_url") or "").strip()
+    if track_url:
+        lines.append(f"{labels['track']}: {track_url}")
+    if order_url and order_url != track_url:
+        lines.append(f"{labels['view_order']}: {order_url}")
+    if first_item_url:
+        lines.append(f"{labels['view_item']}: {first_item_url}")
+    return "\n".join(lines)
+
+
+def _plain_text_from_html_body(html_body: str) -> str:
+    # Order markup is data for mail clients, never readable text.
+    text = re.sub(r"<script\b.*?</script>", "", html_body, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</(p|h3|ul)>", "\n\n", text, flags=re.IGNORECASE)
+    text = re.sub(r"</li>", "\n", text, flags=re.IGNORECASE)
+    # Keep where each link goes.
+    text = re.sub(r'<a href="([^"]*)"[^>]*>(.*?)</a>', r"\2 (\1)", text, flags=re.DOTALL)
+    text = re.sub(r"<[^>]+>", "", text)
+    return re.sub(r"\n{3,}", "\n\n", html.unescape(text)).strip()
+
+
+def _effective_template(template: str, payload: dict[str, Any]) -> str:
+    if (
+        template == "order_status_changed"
+        and payload.get("to_status") == "processing"
+        and order_emails_v2_enabled()
+    ):
+        return "order_packed"  # dedicated "packed" copy; the outbox row is unchanged
+    return template
+
+
+def _confirmed_payment_line(payload: dict[str, Any]) -> str:
+    """Payment sentence for order_confirmed: money-held claim only for prepaid orders (#1956).
+
+    ``cod`` True means pay on delivery (cash, or Mobile Money at the door): nothing is held.
+    Missing or unreadable means we do not know, so no claim is made.
+    """
+    cod = payload.get("cod")
+    if cod is False:
+        return "<p>Your money is held safely by Convergeo until delivery.</p>"
+    if cod is True:
+        return "<p>You pay when your order arrives. Convergeo is not holding any money.</p>"
+    return ""
+
+
 def render_email_html(
     template: str | None,
     *,
@@ -510,7 +856,7 @@ def render_email_html(
     """
     if not template or template not in EMAIL_TEMPLATES:
         raise UnknownEmailTemplateError(f"no email template for {template!r}")
-    template_name = template
+    template_name = _effective_template(template, payload)
     locale_templates = EMAIL_TEMPLATES[template_name]
     strings = locale_templates.get(locale) or locale_templates["en"]
 
@@ -552,6 +898,7 @@ def render_email_html(
             str(payload.get("destination_label") or "Mobile Money number")
         ),
         "payout_fee_line": _payout_fee_line(payload),
+        "payment_line": _confirmed_payment_line(payload),
         "sent_amount": html.escape(_payout_sent_amount(payload)),
         "failure_hint": html.escape(
             str(payload.get("failure_hint") or "Please check your payout number in the vendor app.")
@@ -568,9 +915,7 @@ def render_email_html(
     msisdn_digits = "".join(ch for ch in str(payload.get("payout_msisdn") or "") if ch.isdigit())
     vars_map.update(
         {
-            "status_label": html.escape(
-                _ORDER_STATUS_LABELS.get(str(payload.get("to_status") or ""), "updated")
-            ),
+            "status_label": html.escape(order_status_label(payload)),
             "venue": html.escape(str(payload.get("venue") or "see the Convergeo app")),
             "event_date": html.escape(str(payload.get("event_date") or "to be confirmed")),
             "note": html.escape(str(payload.get("note") or "")),
@@ -609,19 +954,75 @@ def render_email_html(
     )
     stream = email_stream_for(template_name)
     subject = f"{stream.subject_prefix} {strings['subject'].format(**vars_map)}"
-    body = strings["body"].format(**vars_map)
+    amount_major = _format_amount(payload)
+    display_order_id = vars_map["order_id"]
+    use_rich = _payload_supports_rich_order(template_name, payload)
+    if use_rich:
+        body = build_rich_order_email_html(
+            template_name,
+            order_id=display_order_id,
+            amount_major=amount_major,
+            payload=payload,
+        )
+    else:
+        body = strings["body"].format(**vars_map)
     subject_key = strings["subject_key"]
     body_key = strings["body_key"]
-    wrapped = (
-        '<div style="font-family:DM Sans,Arial,sans-serif;color:#1a1a1a;max-width:560px">'
-        f"{body}"
-        '<p style="color:#666;font-size:12px">Convergeo · shop at vergeo5.com</p>'
-        '<p style="color:#666;font-size:12px">'
+    v2 = order_emails_v2_enabled()
+    markup = build_order_jsonld(template, payload) if v2 else ""
+    also_like = build_recommendations_html(template, payload) if v2 else ""
+    support = (
         "Questions? Email support@vergeo5.com or call +260 761 359 005 "
-        "(Monday to Saturday, 08:00 to 18:00).</p>"
-        "</div>"
+        "(Monday to Saturday, 08:00 to 18:00)."
     )
+    if use_rich:
+        footer = (
+            '<p style="margin:16px 0 0 0;color:#6b7280;font-size:12px;'
+            'font-family:Arial,Helvetica,sans-serif;text-align:center">'
+            f"{html.escape(RICH_ORDER_LABELS['footer'])}<br>{support}</p>"
+        )
+        wrapped = (
+            '<div style="margin:0;padding:0;background:#f3f4f6;color:#1a1a1a">'
+            f"{markup}{body}{also_like}{footer}"
+            "</div>"
+        )
+    else:
+        wrapped = (
+            '<div style="font-family:DM Sans,Arial,sans-serif;color:#1a1a1a;max-width:560px">'
+            f"{markup}{body}{also_like}"
+            '<p style="color:#666;font-size:12px">Convergeo · shop at vergeo5.com</p>'
+            '<p style="color:#666;font-size:12px">'
+            f"{support}</p>"
+            "</div>"
+        )
     return subject, wrapped, subject_key, body_key
+
+
+def render_email_plain_text(
+    template: str | None,
+    *,
+    locale: str = "en",
+    payload: dict[str, Any],
+) -> str:
+    """Plain-text part for multipart/alternative emails (Resend ``text`` field)."""
+    if not template or template not in EMAIL_TEMPLATES:
+        raise UnknownEmailTemplateError(f"no email template for {template!r}")
+    order_id = str(
+        payload.get("order_reference") or payload.get("order_id") or payload.get("entity_id") or ""
+    )
+    if len(order_id) == 36 and order_id.count("-") == 4:
+        order_id = order_id[:8].upper()
+    amount_major = _format_amount(payload)
+    template_name = _effective_template(template, payload)
+    if _payload_supports_rich_order(template_name, payload):
+        return build_rich_order_email_plain(
+            template_name,
+            order_id=order_id,
+            amount_major=amount_major,
+            payload=payload,
+        )
+    _, html_body, _, _ = render_email_html(template, locale=locale, payload=payload)
+    return _plain_text_from_html_body(html_body)
 
 
 _RESEND_TAG_INVALID = re.compile(r"[^A-Za-z0-9_-]")
@@ -726,6 +1127,11 @@ class ResendEmailAdapter:
             locale=locale,
             payload=message.payload,
         )
+        text_part: dict[str, str] = {}
+        if order_emails_v2_enabled():
+            text_part["text"] = render_email_plain_text(
+                message.template, locale=locale, payload=message.payload
+            )
 
         owns_client = self.client is None
         http = self.client or httpx.AsyncClient(timeout=15.0)
@@ -742,6 +1148,7 @@ class ResendEmailAdapter:
                     "reply_to": self.reply_to,
                     "subject": subject,
                     "html": html_body,
+                    **text_part,
                     "tags": [
                         {
                             "name": "template",
@@ -760,7 +1167,7 @@ class ResendEmailAdapter:
                     extra={
                         "channel": "email",
                         "template": message.template,
-                        "dedupe_key": message.dedupe_key,
+                        **dedupe_log_fields(message.dedupe_key),
                     },
                 )
                 return SendResult(
@@ -773,7 +1180,7 @@ class ResendEmailAdapter:
                 "Resend email sent",
                 extra={
                     "channel": "email",
-                    "dedupe_key": message.dedupe_key,
+                    **dedupe_log_fields(message.dedupe_key),
                     "template": message.template,
                     "subject_key": subject_key,
                     "body_key": body_key,

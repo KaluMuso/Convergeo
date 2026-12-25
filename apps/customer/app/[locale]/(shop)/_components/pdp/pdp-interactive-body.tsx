@@ -23,6 +23,7 @@ import { BuyBox, type BuyBoxLabels, type BuyBoxListing } from "./buy-box";
 import { shouldShowComparison } from "./comparison-visibility";
 import { PdpGallery } from "./gallery";
 import { buildOfferPriceContext } from "./offer-price-context";
+import { PdpPlatformSupport, type PdpPlatformSupportProps } from "./pdp-platform-support";
 import { PdpWishlistButton } from "./pdp-wishlist-button";
 import { useListingPurchase } from "./use-listing-purchase";
 import {
@@ -158,6 +159,8 @@ export type PdpInteractiveBodyProps = {
   };
   comparisonCodCapNgwee: number;
   comparisonCodChipsEnabled: boolean;
+  /** Price-box cash line. Off unless `pay_at_door` is on. */
+  showCashOnDelivery?: boolean;
   trustLabels: {
     delivery: string;
     pickup: string;
@@ -175,6 +178,12 @@ export type PdpInteractiveBodyProps = {
   contactVendorEnabled: boolean;
   requestQuoteLabels: RequestQuoteLabels;
   reportListingLabels: ReportListingLabels;
+  platformSupport?:
+    | (Omit<PdpPlatformSupportProps, "phoneHref" | "whatsappHref"> & {
+        phoneHref: string | null;
+        whatsappHref: string | null;
+      })
+    | null;
   comparePageLabel: string;
   /** Product title block rendered at the top of the buy-box column. */
   headerSlot?: ReactNode;
@@ -213,12 +222,14 @@ export function PdpInteractiveBody({
   vendorLabels,
   comparisonCodCapNgwee,
   comparisonCodChipsEnabled,
+  showCashOnDelivery = false,
   trustLabels,
   wishlistLabels,
   contactVendorLabels,
   contactVendorEnabled,
   requestQuoteLabels,
   reportListingLabels,
+  platformSupport,
   comparePageLabel,
   headerSlot,
   relatedLabels,
@@ -227,7 +238,6 @@ export function PdpInteractiveBody({
   const { askVergeo } = usePilotHideConfig();
   const logisticsPillLabels = useMemo(() => catalogLogisticsLabels(t), [t]);
   const buyBoxRef = useRef<HTMLElement | null>(null);
-  const [stickyAtcVisible, setStickyAtcVisible] = useState(false);
   const [selectedListingId, setSelectedListingId] = useState<string | null>(
     () => selectListingById(listings, initialListingId)?.id ?? null,
   );
@@ -337,6 +347,7 @@ export function PdpInteractiveBody({
       zoomOut: t("pdp.lightbox.zoomOut"),
       indicator: t.raw("pdp.gallery.indicator") as string,
       imagesTab: t("pdp.lightbox.imagesTab"),
+      illustrationLabel: t("pdp.gallery.illustrationLabel"),
     }),
     [galleryLabels.next, galleryLabels.previous, t],
   );
@@ -375,10 +386,6 @@ export function PdpInteractiveBody({
     setSelectedListingId(listingId);
   }, []);
 
-  const handleStickyVisibleChange = useCallback((visible: boolean) => {
-    setStickyAtcVisible(visible);
-  }, []);
-
   const compareHref = shouldShowComparison(comparisonListings.length)
     ? `/${locale}/compare?product=${encodeURIComponent(productSlug)}`
     : null;
@@ -389,12 +396,7 @@ export function PdpInteractiveBody({
     /* Mobile (<1024px): gallery → buy-box → compare cards → vendor.
        lg+: two-column grid — gallery left, sticky buy-box right; comparison table + vendor full width. */
     <div
-      className={[
-        "flex flex-col gap-5 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] lg:gap-8",
-        stickyAtcVisible ? "pb-28 lg:pb-0" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      className="flex flex-col gap-5 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] lg:gap-8"
       data-testid="pdp-interactive-body"
       data-pdp-zoom-root
     >
@@ -439,6 +441,7 @@ export function PdpInteractiveBody({
             compareAtNgwee={selectedVariant?.compareAtNgwee ?? null}
             deliveryFeeNgwee={selectedDeliveryFeeNgwee}
             codCapNgwee={comparisonCodCapNgwee}
+            showCashOnDelivery={showCashOnDelivery}
             variantSlot={
               hasVariants ? (
                 <VariantPicker
@@ -560,6 +563,16 @@ export function PdpInteractiveBody({
             />
           ) : null}
           <ReportListing listingId={selectedListing.id} labels={reportListingLabels} />
+          {platformSupport ? (
+            <PdpPlatformSupport
+              heading={platformSupport.heading}
+              body={platformSupport.body}
+              phoneHref={platformSupport.phoneHref}
+              phoneLabel={platformSupport.phoneLabel}
+              whatsappHref={platformSupport.whatsappHref}
+              whatsappLabel={platformSupport.whatsappLabel}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -571,7 +584,6 @@ export function PdpInteractiveBody({
           observeRef={buyBoxRef}
           ariaLabel={t("pdp.stickyAtc.ariaLabel")}
           locale={locale}
-          onVisibleChange={handleStickyVisibleChange}
         />
       ) : null}
       {relatedLabels ? (

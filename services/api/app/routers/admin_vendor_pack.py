@@ -38,6 +38,7 @@ from app.deps import SupabaseServiceClient, get_settings_dep, get_supabase_clien
 from app.errors import AppError
 from app.routers.listing_images import MAX_IMAGES_PER_LISTING
 from app.schemas.base import StrictModel
+from app.services.ai_media.marker import is_illustration
 from app.services.kyc.caps import load_vendor_cap_limits_by_id
 from app.services.kyc.eligibility import resolve_vendor_eligibility
 from app.services.listings.csv_import import (
@@ -161,6 +162,8 @@ def _parse_photos(raw: str | None, *, folder_prefix: str) -> tuple[list[str], li
             errors.append(f"photo_public_ids: invalid public id {value!r}")
         elif is_demo_public_id(value):
             errors.append(f"photo_public_ids: demo media is not allowed ({value!r})")
+        elif is_illustration(value):
+            errors.append(f"photo_public_ids: an AI illustration cannot be a photo ({value!r})")
         elif prefix and not value.startswith(prefix + "/"):
             errors.append(f"photo_public_ids: {value!r} is outside the {prefix}/ folder")
         elif value not in ids:

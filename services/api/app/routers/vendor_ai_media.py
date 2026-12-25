@@ -14,10 +14,10 @@ from app.deps import get_supabase_client
 from app.routers.vendor_ai_assist import VariantGroupOut
 from app.routers.vendor_listings import _load_vendor_for_owner
 from app.schemas.base import StrictModel
-from app.services.ai_media import flags, photo_listing
+from app.services.ai_media import flags, illustration, photo_listing
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.settings import get_settings
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Path
 from pydantic import Field, model_validator
 
 router = APIRouter(prefix="/vendor/ai-media", tags=["vendor-ai-media"])
@@ -80,3 +80,62 @@ async def photo_listing_suggest(
         folder_prefix=get_settings().cloudinary_folder_prefix,
     )
     return PhotoListingResponse(**result)
+
+
+class IllustrationRequest(StrictModel):
+    listing_id: str = Field(pattern=_UUID_PATTERN)
+    name: str = Field(min_length=2, max_length=120)
+
+
+class IllustrationResponse(StrictModel):
+    suggestion_id: str | None
+    public_id: str
+    #: Shown with the preview; the label is also derived from the asset id everywhere.
+    label_key: str = "aiMedia.illustrationLabel"
+    review_required: bool = True
+
+
+class IllustrationAcceptResponse(StrictModel):
+    listing_id: str
+    image_id: str
+    public_id: str
+    position: int
+
+
+@router.post("/illustration", response_model=IllustrationResponse)
+async def illustration_suggest(
+    body: IllustrationRequest,
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> IllustrationResponse:
+    vendor = _load_vendor_for_owner(service_client, current_user.id)
+    result = await illustration.run_illustration(
+        service_client.client,
+        actor_id=current_user.id,
+        vendor_id=str(vendor["id"]),
+        listing_id=body.listing_id.lower(),
+        name=body.name,
+        folder_prefix=get_settings().cloudinary_folder_prefix,
+    )
+    return IllustrationResponse(**result)
+
+
+@router.post("/illustration/{suggestion_id}/accept", response_model=IllustrationAcceptResponse)
+async def illustration_accept(
+    suggestion_id: Annotated[str, Path(pattern=_UUID_PATTERN)],
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> IllustrationAcceptResponse:
+    vendor = _load_vendor_for_owner(service_client, current_user.id)
+    result = illustration.accept_illustration(
+        service_client.client,
+        actor_id=current_user.id,
+        vendor_id=str(vendor["id"]),
+        suggestion_id=suggestion_id.lower(),
+    )
+    return IllustrationAcceptResponse(
+        listing_id=result["listing_id"],
+        image_id=result["image_id"],
+        public_id=result["public_id"],
+        position=result["position"],
+    )
