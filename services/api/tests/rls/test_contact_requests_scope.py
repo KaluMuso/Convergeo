@@ -71,9 +71,11 @@ def test_service_call_lists_only_the_actors_requests(
 
 
 def test_user_call_lists_only_their_own_requests(requests_seeded: PgConn) -> None:
-    result = requests_seeded.run_as("authenticated", _listing_sql(None), user_id=CAROL)
+    """``run_as`` returns only the last row, so the caller here is the one whose row sorts
+    first: a leaked second row would replace it."""
+    result = requests_seeded.run_as("authenticated", _listing_sql(None), user_id=ALICE)
     assert result.ok, result.error
-    assert result.rows == [f"{SECOND}|true"]
+    assert result.rows == [f"{FIRST}|true"]
 
 
 def test_user_cannot_list_someone_elses_requests(requests_seeded: PgConn) -> None:
