@@ -476,11 +476,29 @@ def shop_delivery_promise(
     rain: bool = False,
     open_days: Collection[str] | None = None,
 ) -> DeliveryPromise | None:
-    """The promise the buyer sees: None when the shop must confirm the day."""
-    try:
-        return delivery_promise(now, address_type, rain=rain, open_days=open_days)
-    except NoDeliveryDay:
+    """The promise the buyer sees: the next working day, or None when the shop must confirm.
+
+    Most orders arrive the next working day, so the buyer is never promised today. The
+    day skips Sundays, public holidays and days the shop is closed (``open_days``). The
+    delivery fee is NOT priced from this: ``quote_checkout_delivery`` uses
+    ``delivery_promise`` (its time bands), so fees are unchanged.
+    """
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware")
+    if open_days is not None and not any(day in open_days for day in DAY_KEYS[:6]):
         return None
+    today = now.astimezone(LUSAKA_TZ).date()
+    next_window = _next_working_window(today, address_type, open_days)
+    if next_window is None:
+        return None
+    delivery_date, start, end = next_window
+    if rain:
+        end = _plus_minutes(end, RAIN_WIDEN_MINUTES)
+    if address_type == "work" and end > WORK_LATEST:
+        end = WORK_LATEST
+    gap = (delivery_date - today).days
+    day: PromiseDay = "tomorrow" if gap == 1 else "later"
+    return DeliveryPromise(day, delivery_date, start, end)
 
 
 # ---------------------------------------------------------------------------

@@ -104,13 +104,15 @@ afterEach(() => {
 });
 
 describe("checkout respects the days a shop is closed", () => {
-  it("promises delivery today when the shop is open (or its hours are unknown)", () => {
+  it("promises the next working day, never today, when the shop is open or its hours are unknown", () => {
     renderFulfilment(buildSession(["mon", "tue", "wed", "thu", "fri", "sat"]));
     expect(screen.getByTestId("checkout-dispatch-cutoff")).toHaveTextContent(guide.cutoffBefore);
-    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery today");
+    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery tomorrow");
+    expect(screen.getByTestId("checkout-promise")).not.toHaveTextContent("Delivery today");
     cleanup();
     renderFulfilment(buildSession(null));
-    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery today");
+    expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Delivery tomorrow");
+    expect(screen.getByTestId("checkout-promise")).not.toHaveTextContent("Delivery today");
   });
 
   it("does not say it leaves the shop today when the shop is closed on Wednesdays", () => {

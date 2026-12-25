@@ -225,3 +225,29 @@ def test_saturday_only_hours_and_a_work_address_promise_no_day() -> None:
     # A home address still gets the Saturday.
     home = ap.shop_delivery_promise(mon, "home", open_days=["sat"])
     assert home is not None and home.delivery_date == date(2027, 1, 9)
+
+
+def test_buyer_promise_is_never_today_and_skips_sunday_holiday_and_closed_days() -> None:
+    """The checkout shows the next working day; the fee still uses delivery_promise bands."""
+    morning_wed = lusaka(2026, 11, 11, 9, 0)
+    promise = ap.shop_delivery_promise(morning_wed, "home")
+    assert promise is not None and promise.day == "tomorrow"
+    assert promise.delivery_date.isoformat() == "2026-11-12"
+    assert (promise.window_start.hour, promise.window_end.minute) == (12, 30)
+    # Saturday morning: never the same Saturday; Sunday is skipped, so Monday.
+    sat = ap.shop_delivery_promise(lusaka(2026, 11, 21, 8, 0), "home")
+    assert sat is not None and sat.delivery_date.isoformat() == "2026-11-23"
+    # Christmas Eve morning: 25 Dec is a holiday, so Saturday 26 Dec.
+    eve = ap.shop_delivery_promise(lusaka(2026, 12, 24, 8, 0), "home")
+    assert eve is not None and eve.delivery_date.isoformat() == "2026-12-26"
+    # A shop closed on Thursday: Friday.
+    closed = ap.shop_delivery_promise(
+        morning_wed, "home", open_days=["mon", "tue", "wed", "fri", "sat"]
+    )
+    assert closed is not None and closed.delivery_date.isoformat() == "2026-11-13"
+
+
+def test_the_fee_promise_still_offers_same_day_bands() -> None:
+    """delivery_promise (fees) is unchanged by the buyer-facing promise."""
+    morning_wed = lusaka(2026, 11, 11, 9, 0)
+    assert ap.delivery_promise(morning_wed, "home").day == "today"

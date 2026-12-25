@@ -103,34 +103,29 @@ describe("made-to-order estimated date (Africa/Lusaka)", () => {
   });
 });
 
-describe("delivery promise: Order before 2 pm, get it today", () => {
+describe("delivery promise: always the next working day", () => {
   // 2026-11-18 is a Wednesday. Lusaka is UTC+2.
-  it("13:59 Lusaka is today, 14:01 is tomorrow", () => {
-    const before = deliveryPromise(new Date("2026-11-18T11:59:00Z"), "home");
-    const after = deliveryPromise(new Date("2026-11-18T12:01:00Z"), "home");
-    expect(before).toEqual({
-      day: "today",
-      date: "2026-11-18",
-      windowStart: "17:00",
-      windowEnd: "19:30",
-    });
-    expect(after).toEqual({
-      day: "tomorrow",
-      date: "2026-11-19",
-      windowStart: "12:00",
-      windowEnd: "14:30",
-    });
+  it("is tomorrow whatever the hour, never today", () => {
+    for (const iso of ["2026-11-18T06:00:00Z", "2026-11-18T11:59:00Z", "2026-11-18T12:01:00Z"]) {
+      expect(deliveryPromise(new Date(iso), "home")).toEqual({
+        day: "tomorrow",
+        date: "2026-11-19",
+        windowStart: "12:00",
+        windowEnd: "14:30",
+      });
+    }
   });
 
   it("work addresses are delivered inside office hours, even in rain", () => {
     const work = deliveryPromise(new Date("2026-11-18T11:00:00Z"), "work", true);
-    expect(work.windowStart).toBe("15:00");
-    expect(work.windowEnd).toBe("16:45");
+    expect(work.windowStart).toBe("12:00");
+    expect(work.windowEnd).toBe("15:00");
     const home = deliveryPromise(new Date("2026-11-18T11:00:00Z"), "home", true);
-    expect(home.windowEnd).toBe("20:00");
+    expect(home.windowEnd).toBe("15:00");
   });
 
   it("weekends: Saturday round for homes, Monday for work, Sunday none", () => {
+    // Friday 20 Nov 2026.
     expect(deliveryPromise(new Date("2026-11-20T13:00:00Z"), "home")).toMatchObject({
       day: "tomorrow",
       windowStart: "11:00",
@@ -142,6 +137,14 @@ describe("delivery promise: Order before 2 pm, get it today", () => {
     expect(deliveryPromise(new Date("2026-11-22T07:00:00Z"), "home")).toMatchObject({
       day: "tomorrow",
       date: "2026-11-23",
+    });
+  });
+
+  it("a Saturday morning order is not promised the same Saturday window", () => {
+    expect(deliveryPromise(new Date("2026-11-21T06:00:00Z"), "home")).toMatchObject({
+      day: "later",
+      date: "2026-11-23",
+      windowStart: "12:00",
     });
   });
 });
@@ -291,8 +294,8 @@ describe("deliveryPromise on public holidays (mirrors the API)", () => {
     expect(work.day).toBe("later");
   });
 
-  it("Christmas Eve morning still delivers today", () => {
-    expect(deliveryPromise(lusaka("2026-12-24T07:00:00"), "home").day).toBe("today");
+  it("Christmas Eve morning is promised the next working day, not today", () => {
+    expect(deliveryPromise(lusaka("2026-12-24T07:00:00"), "home").date).toBe("2026-12-26");
   });
 });
 
@@ -302,8 +305,8 @@ describe("shop closed days in the checkout promise and made-to-order dates", () 
   const noWednesday = ["mon", "tue", "thu", "fri", "sat"];
 
   it("a shop closed on Wednesday is not promised delivery on Wednesday", () => {
-    // Wed 11 Nov 2026, 09:00 Lusaka: without hours the promise is today.
-    expect(deliveryPromise(lusaka("2026-11-11T07:00:00"), "home").day).toBe("today");
+    // Wed 11 Nov 2026, 09:00 Lusaka: without hours the promise is tomorrow (Thursday).
+    expect(deliveryPromise(lusaka("2026-11-11T07:00:00"), "home").date).toBe("2026-11-12");
     const promise = deliveryPromise(lusaka("2026-11-11T07:00:00"), "home", false, noWednesday);
     expect(promise.date).toBe("2026-11-12");
     expect(promise.day).toBe("tomorrow");

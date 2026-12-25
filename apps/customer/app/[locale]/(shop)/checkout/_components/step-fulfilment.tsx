@@ -183,7 +183,7 @@ export type FulfilmentGuideLabels = {
   /** No delivery day can be promised (shop hours): the shop confirms it. */
   shopConfirmsDay: string;
   cutoffMadeToOrder: string;
-  /** `{start}` `{end}` (and `{date}` for later) — "Order before 2 pm, get it today". */
+  /** `{start}` `{end}` (and `{date}` for later). The live promise is the next working day. */
   promiseTodayTemplate?: string;
   promiseTomorrowTemplate?: string;
   promiseLaterTemplate?: string;
