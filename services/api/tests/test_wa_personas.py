@@ -124,9 +124,9 @@ def test_with_every_menu_off_nobody_is_looked_up() -> None:
     assert db.reads == ["feature_flags"]
 
 
-def test_unreadable_flags_count_as_off() -> None:
-    db = FakeDb(*ALL)
-    db.broken.add("feature_flags")
+def test_a_flag_that_is_off_does_not_count_as_on() -> None:
+    db = FakeDb("customer")
+    db.tables["feature_flags"][0]["enabled"] = False
     assert _who(db) is None
 
 
@@ -151,8 +151,8 @@ def _confirmed_another_number(db: FakeDb) -> None:
     db.auth_phones["person"] = "260970000002"
 
 
-def _two_accounts(db: FakeDb) -> None:
-    db.tables["profiles"].append({"id": "other", "phone": PHONE[1:], "deleted_at": None})
+def _another_profile(db: FakeDb) -> None:
+    db.tables["profiles"][0].update(id="someone else")
 
 
 def _deleted(db: FakeDb) -> None:
@@ -160,12 +160,31 @@ def _deleted(db: FakeDb) -> None:
 
 
 @pytest.mark.parametrize(
-    "change", [_unconfirmed, _confirmed_another_number, _two_accounts, _deleted]
+    "change", [_unconfirmed, _confirmed_another_number, _another_profile, _deleted]
 )
 def test_an_unproven_number_is_unknown(change: Any) -> None:
     db = FakeDb(*ALL)
     change(db)
     assert _who(db) == Sender(role=UNKNOWN, recognised=False)
+
+
+def test_a_copy_of_the_number_on_another_profile_does_not_hide_the_owner() -> None:
+    db = FakeDb(*ALL)
+    db.tables["profiles"].insert(0, {"id": "old owner", "phone": PHONE[1:], "deleted_at": None})
+    assert _role(db) == CUSTOMER
+
+
+def test_two_confirmed_accounts_match_nobody() -> None:
+    db = FakeDb(*ALL)
+    db.tables["profiles"].append({"id": "other", "phone": PHONE[1:], "deleted_at": None})
+    db.auth_phones["other"] = PHONE[1:]
+    assert _role(db) == UNKNOWN
+
+
+def test_a_shop_owner_who_confirmed_a_new_number_is_not_a_vendor_on_the_old_one() -> None:
+    db = FakeDb(*ALL).with_vendor()
+    db.auth_phones["person"] = "260970000002"
+    assert _role(db) == UNKNOWN
 
 
 @pytest.mark.parametrize("changes", [{"status": "suspended"}, {"kyc_tier": 0}, {"kyc_tier": None}])
@@ -204,6 +223,15 @@ def test_the_admin_role_without_the_allowlist_is_not_enough() -> None:
     assert _role(db) == UNKNOWN
 
 
+def test_the_allowlist_and_the_role_of_other_people_do_not_count() -> None:
+    db = FakeDb("admin", "unknown").with_admin("admin")
+    db.tables["admin_whatsapp_allowlist"][0]["phone"] = "+260970000002"
+    assert _role(db) == UNKNOWN
+    db = FakeDb("admin", "unknown").with_admin("admin")
+    db.tables["user_roles"][0]["user_id"] = "another admin"
+    assert _role(db) == UNKNOWN
+
+
 def test_two_roles_ask_which_menu_and_change_nothing_yet() -> None:
     db = FakeDb(*ALL).with_vendor()
     assert _who(db) == Sender(role=None, choices=(VENDOR, CUSTOMER), recognised=True)
@@ -239,13 +267,14 @@ def test_a_session_of_another_account_starts_again() -> None:
 
 
 def test_a_role_whose_menu_is_off_is_unknown_but_recognised() -> None:
-    db = FakeDb("customer", "unknown").with_vendor()
+    db = FakeDb("customer", "unknown").with_admin("admin")
     db.auth_phones["person"] = None
-    assert _who(db) == Sender(role=UNKNOWN, recognised=True)
+    for _ in range(2):
+        assert _who(db) == Sender(role=UNKNOWN, recognised=True)
 
 
 def test_nothing_happens_for_unknown_numbers_while_their_menu_is_off() -> None:
-    db = FakeDb("customer").with_vendor()
+    db = FakeDb("customer").with_admin("admin")
     db.auth_phones["person"] = None
     assert _who(db) is None
     assert db.session["persona"] is None
@@ -256,7 +285,14 @@ def test_a_role_is_not_offered_while_its_menu_is_off() -> None:
 
 
 @pytest.mark.parametrize(
-    "table", ["admin_whatsapp_allowlist", "whatsapp_vendor_numbers", "profiles", "wa_sessions"]
+    "table",
+    [
+        "feature_flags",
+        "admin_whatsapp_allowlist",
+        "whatsapp_vendor_numbers",
+        "profiles",
+        "wa_sessions",
+    ],
 )
 def test_a_failed_check_is_an_error_and_not_an_unknown_number(table: str) -> None:
     db = FakeDb(*ALL)

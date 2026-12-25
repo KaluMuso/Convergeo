@@ -8,7 +8,7 @@ treated as somebody else because a check could not run.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from app.services.identity import lookup_confirmed_phone_strict
@@ -18,6 +18,8 @@ from app.services.whatsapp.phones import e164, rows
 from app.supabase_client import SupabaseServiceClient
 
 Persona = Literal["admin", "vendor", "courier", "customer", "unknown"]
+# Few profiles share a number. More than this are not checked, and match nobody new.
+_MOST_PROFILES = 5
 _ADMIN_ROLES = frozenset({"admin", "superadmin"})
 
 
@@ -39,7 +41,13 @@ class Sender:
     # True for a number with any role, also one whose menu is switched off.
     recognised: bool = False
     node: str = "root"
-    state: dict[str, Any] | None = None
+    state: dict[str, Any] = field(default_factory=dict)
+
+
+def _confirmed(client: Any, profile_id: str, phone: str) -> bool:
+    """The sign-in service holds this very number for the account, confirmed by a code."""
+    held = lookup_confirmed_phone_strict(SupabaseServiceClient(client), user_id=profile_id)
+    return e164(held) == phone
 
 
 def _admin(client: Any, phone: str) -> Role | None:
@@ -63,7 +71,7 @@ def _admin(client: Any, phone: str) -> Role | None:
 
 def _vendor(client: Any, phone: str) -> Role | None:
     found = resolve_bound_vendor(client, phone)
-    if found is None:
+    if found is None or not _confirmed(client, found["owner_user_id"], phone):
         return None
     return Role("vendor", profile_id=found["owner_user_id"], vendor_id=found["vendor_id"])
 
@@ -74,7 +82,7 @@ def _courier(_client: Any, _phone: str) -> Role | None:
 
 
 def _customer(client: Any, phone: str) -> Role | None:
-    """Exactly one live account with this number, confirmed by a sign-in code."""
+    """The one live account that confirmed this number. A copy on another profile is ignored."""
     digits = phone[1:]
     forms = [phone, digits]
     if digits.startswith("260"):
@@ -84,14 +92,11 @@ def _customer(client: Any, phone: str) -> Role | None:
         .select("id")
         .in_("phone", forms)
         .is_("deleted_at", "null")
-        .limit(2)
+        .limit(_MOST_PROFILES)
         .execute()
     )
-    if len(found) != 1:
-        return None
-    profile_id = str(found[0]["id"])
-    confirmed = lookup_confirmed_phone_strict(SupabaseServiceClient(client), user_id=profile_id)
-    return Role("customer", profile_id=profile_id) if e164(confirmed) == phone else None
+    owners = [str(row["id"]) for row in found if _confirmed(client, str(row["id"]), phone)]
+    return Role("customer", profile_id=owners[0]) if len(owners) == 1 else None
 
 
 # In order of rank, which is also the order of the choices.

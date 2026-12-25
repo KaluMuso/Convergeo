@@ -49,12 +49,11 @@ def flag_enabled(client: Any, flag: str) -> bool:
 
 
 def flags_on(client: Any, flags: tuple[str, ...]) -> frozenset[str]:
-    """The flags among these that are on, in one read. Fails closed."""
-    try:
-        response = (
-            client.table("feature_flags").select("flag, enabled").in_("flag", list(flags)).execute()
-        )
-    except Exception as exc:
-        logger.warning("whatsapp.flags_read_failed error_type=%s", type(exc).__name__)
-        return frozenset()
+    """The flags among these that are on, in one read. An unreadable flag raises.
+
+    Callers that must tell "off" from "could not check" use this one.
+    """
+    response = (
+        client.table("feature_flags").select("flag, enabled").in_("flag", list(flags)).execute()
+    )
     return frozenset(str(row.get("flag")) for row in _rows(response) if row.get("enabled") is True)
