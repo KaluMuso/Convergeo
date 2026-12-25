@@ -170,12 +170,15 @@ def _mock_auth(monkeypatch: pytest.MonkeyPatch, roles: frozenset[str]) -> None:
     )
 
 
-def _mock_audit_insert(monkeypatch: pytest.MonkeyPatch) -> None:
+def _mock_audit_insert(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    inserted: list[dict[str, Any]] = []
+
     class FakeQuery:
         def __init__(self, row: dict[str, Any]) -> None:
             self._row = row
 
         def execute(self) -> MagicMock:
+            inserted.append(self._row)
             return MagicMock(data=[{**self._row, "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}])
 
     class FakeTable:
@@ -194,6 +197,7 @@ def _mock_audit_insert(monkeypatch: pytest.MonkeyPatch) -> None:
         "app.core.admin_audit.get_supabase_service_client",
         lambda: service_client,
     )
+    return inserted
 
 
 def _seed_vendor_queue(fake: FakeSupabaseClient) -> None:
@@ -356,7 +360,7 @@ def test_vendor_kyc_detail_shows_incomplete_record_without_documents(
 
     response = api_client.get(f"/admin/vendors/{VENDOR_ID}/kyc", headers=_auth_headers())
     assert response.status_code == 200, response.text
-    assert response.headers.get("cache-control") == "private, max-age=240"
+    assert response.headers.get("cache-control") == "no-store"
     assert response.json()["documents"] == []
     assert response.json()["docs_available"] is False
 
@@ -556,3 +560,24 @@ def test_moderator_cannot_change_business_tpin(
     )
     assert response.status_code == 403
     assert fake_client.tables["vendor_businesses"].rows[0]["tpin"] is None
+
+
+def test_opening_id_photos_from_the_queue_is_recorded(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    inserted = _mock_audit_insert(monkeypatch)
+    _seed_vendor_queue(fake_client)
+
+    response = api_client.get(f"/admin/vendors/{VENDOR_ID}/kyc", headers=_auth_headers())
+
+    assert response.status_code == 200, response.text
+    assert [(row["action"], row["actor"], row["entity_id"]) for row in inserted] == [
+        ("admin.kyc.view_documents", MODERATOR_ID, KYC_ID)
+    ]
+    assert inserted[0]["after"] == {
+        "vendor_id": VENDOR_ID,
+        "document_types": ["nrc", "selfie"],
+    }

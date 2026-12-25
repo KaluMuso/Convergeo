@@ -19,6 +19,8 @@ from app.routers.admin_kyc import (
     _load_vendor_row,
     _snapshot_before_decision,
     compute_sla_badge,
+    ensure_can_approve_shop,
+    record_kyc_documents_viewed,
     require_complete_checklist,
     sign_kyc_documents,
 )
@@ -221,6 +223,7 @@ def list_vendors_for_moderation(
 def get_vendor_kyc_detail(
     vendor_id: UUID,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> JSONResponse:
     vendor = _load_vendor_row(service_client, str(vendor_id))
     kyc_row = _find_reviewable_kyc_record(service_client, str(vendor_id))
@@ -238,6 +241,12 @@ def get_vendor_kyc_detail(
         tier=int(record["tier"]),
         paths=paths,
         require_complete=False,
+    )
+    record_kyc_documents_viewed(
+        recorder,
+        kyc_record_id=str(record["id"]),
+        vendor_id=str(vendor_id),
+        paths=paths,
     )
     documents, docs_available = sign_kyc_documents(service_client, paths)
     momo_raw = record.get("momo_name_match")
@@ -257,7 +266,7 @@ def get_vendor_kyc_detail(
     )
     return JSONResponse(
         content=payload.model_dump(mode="json"),
-        headers={"Cache-Control": "private, max-age=240"},
+        headers={"Cache-Control": "no-store"},
     )
 
 
@@ -288,12 +297,7 @@ def patch_vendor_kyc_status(
 
     if body.action == "approve":
         # Approving a vendor is admin-only on this path (moderators may still reject).
-        if not current_user.roles.intersection({"admin", "superadmin"}):
-            raise AppError(
-                code="forbidden",
-                message="Only an admin can approve a vendor",
-                http_status=403,
-            )
+        ensure_can_approve_shop(current_user)
         require_complete_checklist(body.checklist)
         if tier >= 2:
             # This quick path carries no regulator licence details, so it must not

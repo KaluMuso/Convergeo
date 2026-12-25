@@ -11,6 +11,7 @@ import type { Root } from "react-dom/client";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const request = vi.fn();
+let unrestricted = true;
 
 vi.mock("next-intl", () => {
   const t = (key: string) => key; // stable identity: the dialog's load() depends on it
@@ -22,10 +23,13 @@ vi.mock("next/link", () => ({
 vi.mock("@vergeo/ui/src/modal", () => ({
   Modal: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
+vi.mock("../../../../lib/roles-api", () => ({
+  useAdminPermissions: () => ({ unrestricted }),
+}));
 vi.mock("./DocViewer", () => ({ DocViewer: () => null }));
 vi.mock("./api", () => ({
   kycApi: { request: (...args: unknown[]) => request(...args) },
-  prefetchVendorKycDetail: vi.fn(async () => ({
+  loadVendorKycDetail: vi.fn(async () => ({
     documents: [],
     momo_name_match: null,
   })),
@@ -70,13 +74,29 @@ async function tickAll() {
   }
 }
 
-beforeEach(() => request.mockReset());
+beforeEach(() => {
+  request.mockReset();
+  unrestricted = true;
+});
 afterEach(async () => {
   await act(async () => root?.unmount());
   host?.remove();
 });
 
 describe("KycReviewDialog approve gate", () => {
+  it("shows no Approve button to a reviewer who is not a full admin", async () => {
+    unrestricted = false;
+    await mount(1);
+    await tickAll();
+    expect(approveButton()).toBeUndefined();
+    expect(host!.querySelector('[data-testid="approve-blocked-hint"]')?.textContent).toBe(
+      "adminOnly",
+    );
+    expect(
+      Array.from(host!.querySelectorAll("button")).some((b) => b.textContent === "reject"),
+    ).toBe(true);
+  });
+
   it("keeps Approve disabled until all four checks are ticked", async () => {
     await mount(1);
     expect(approveButton().disabled).toBe(true);

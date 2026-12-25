@@ -20,7 +20,7 @@ import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../_components/queue-load-failure";
 import { EmptyBlock } from "../../_components/StateBlocks";
 
-import { type VendorQueueItem, kycApi, prefetchVendorKycDetail } from "./api";
+import { type VendorQueueItem, kycApi } from "./api";
 import { KycReviewDialog } from "./KycReviewDialog";
 import { SlaBadge } from "./SlaBadge";
 
@@ -72,14 +72,6 @@ export function KycQueue({ locale }: KycQueueProps) {
     setApplied(fromUrl);
     void load();
   }, [load]);
-
-  useEffect(() => {
-    for (const item of items.slice(0, 3)) {
-      if (item.kyc_record_id) {
-        prefetchVendorKycDetail(item.vendor_id);
-      }
-    }
-  }, [items]);
 
   const applyFilters = (next: AdminListUrlState) => {
     setDraft(next);

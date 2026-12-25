@@ -644,6 +644,7 @@ def test_kyc_detail_returns_signed_documents(
 ) -> None:
     _mock_verify(monkeypatch)
     _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
     _seed_pending_queue(fake_client)
 
     response = admin_kyc_client.get(
@@ -769,3 +770,101 @@ def test_approve_refused_when_any_checklist_item_unticked(
         assert response.json()["error"]["code"] == "kyc_checklist_incomplete"
     kyc_row = next(row for row in fake_client.tables["kyc_records"].rows if row["id"] == KYC_NEW_ID)
     assert kyc_row["status"] != "approved"
+
+
+@pytest.mark.parametrize("role", ["moderator", "rbac_vendor_ops"])
+def test_only_full_admin_can_approve(
+    role: str,
+    admin_kyc_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    """A role that may work the review queue still cannot approve a shop."""
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({role})})
+    monkeypatch.setattr(
+        "app.core.auth.load_admin_permissions",
+        lambda user, service_client: frozenset({"vendors.manage"}),
+    )
+    _mock_audit_insert(monkeypatch)
+    _seed_single_pending(fake_client)
+
+    response = admin_kyc_client.post(
+        f"/admin/kyc/{KYC_NEW_ID}/approve",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"reviewer_notes": "Looks good", "checklist": ALL_CHECKS},
+    )
+
+    assert response.status_code == 403, response.text
+    kyc_row = next(row for row in fake_client.tables["kyc_records"].rows if row["id"] == KYC_NEW_ID)
+    assert kyc_row["status"] != "approved"
+    vendor = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_B_ID)
+    assert vendor["status"] != "active"
+    assert fake_client.tables["notification_outbox"].rows == []
+
+
+def test_superadmin_can_approve(
+    admin_kyc_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"superadmin"})})
+    _mock_audit_insert(monkeypatch)
+    _seed_single_pending(fake_client)
+
+    response = admin_kyc_client.post(
+        f"/admin/kyc/{KYC_NEW_ID}/approve",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"reviewer_notes": "Looks good", "checklist": ALL_CHECKS},
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_opening_id_photos_is_recorded(
+    admin_kyc_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    audit_inserts = _mock_audit_insert(monkeypatch)
+    _seed_single_pending(fake_client)
+
+    response = admin_kyc_client.get(
+        f"/admin/kyc/{KYC_NEW_ID}",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert len(audit_inserts) == 1
+    row = audit_inserts[0]
+    assert (row["action"], row["actor"], row["entity_id"]) == (
+        "admin.kyc.view_documents",
+        USER_ID,
+        KYC_NEW_ID,
+    )
+    assert row["after"] == {"vendor_id": VENDOR_B_ID, "document_types": ["nrc", "selfie"]}
+
+
+def test_id_photos_are_not_signed_when_the_record_cannot_be_saved(
+    admin_kyc_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _seed_single_pending(fake_client)
+    broken = MagicMock()
+    broken.client.table.return_value.insert.return_value.execute.return_value = MagicMock(data=[])
+    monkeypatch.setattr("app.core.admin_audit.get_supabase_service_client", lambda: broken)
+
+    response = admin_kyc_client.get(
+        f"/admin/kyc/{KYC_NEW_ID}",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+    )
+
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "audit_write_failed"
+    assert fake_client.storage.bucket.calls == []
