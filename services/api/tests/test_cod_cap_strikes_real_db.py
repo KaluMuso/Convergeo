@@ -483,9 +483,12 @@ def test_an_open_or_delivered_order_never_counts_as_a_strike(
         ("shipped", "delivery", ["customer_refused", "courier_no_show"], False),
         ("shipped", "return", ["customer_unavailable"], False),
         ("delivered", "delivery", ["customer_unavailable"], False),
+        ("cancelled", "delivery", ["customer_refused"], True),
+        ("cancelled", "delivery", ["courier_no_show"], False),
+        ("cancelled", "return", ["customer_unavailable"], True),
     ],
 )
-def test_only_a_delivery_the_buyer_failed_counts_before_cancelling(
+def test_only_a_delivery_the_buyer_failed_counts(
     db: PgConn,
     db_url_env: None,
     pg_service: SupabaseServiceClient,

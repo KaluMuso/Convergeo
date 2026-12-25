@@ -178,20 +178,19 @@ begin
     end if;
     return v_id; -- replay: one strike per order
   end if;
-  -- Only an outcome the buyer caused counts: the order was cancelled, or its newest delivery
-  -- attempt failed because the buyer refused or could not be reached. A courier or shop fault,
-  -- a failed return leg and an order that was delivered after all never count.
-  if v_order.status <> 'cancelled' and not (
-    v_order.status not in ('delivered', 'completed')
-    and coalesce((
-      select d.status = 'failed'
-             and d.failure_code in ('customer_refused', 'customer_unavailable')
-        from public.dispatch_requests d
-       where d.order_id = p_order_id and d.direction = 'delivery'
-       order by d.created_at desc, d.id desc
-       limit 1
-    ), false)
-  ) then
+  -- The order must have failed, never one that was delivered after all. When a courier was
+  -- sent, the newest delivery attempt must have failed because the buyer refused or could not
+  -- be reached, also after the order is cancelled: a courier or shop fault and a failed return
+  -- leg do not count. With no courier on record the admin who confirms the strike decides why
+  -- the order was cancelled, and the written note says so.
+  if v_order.status in ('delivered', 'completed') or not coalesce((
+    select d.status = 'failed'
+           and coalesce(d.failure_code, '') in ('customer_refused', 'customer_unavailable')
+      from public.dispatch_requests d
+     where d.order_id = p_order_id and d.direction = 'delivery'
+     order by d.created_at desc, d.id desc
+     limit 1
+  ), v_order.status = 'cancelled') then
     raise exception 'FIXA_COD_STRIKE_NOT_FAILED: the order is neither cancelled nor a failed delivery';
   end if;
   select coalesce(
