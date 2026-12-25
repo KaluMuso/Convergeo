@@ -3,7 +3,7 @@
  * clock (Africa/Lusaka, UTC+2, no DST). Output is relative ("tomorrow",
  * "in 2–3 days") so it never renders a hardcoded calendar date.
  *
- * Rules (founder-approved promise, 2026-11-13: "Order before 2 pm, get it today"):
+ * Rules (checkout promise, King 25 Dec 2026: "next working day is the correct promise"):
  *  - stocked delivery arrives the next working day (the checkout promise, never today);
  *    stocked pickup is ready the same day when ordered before the 14:00 cut-off;
  *  - made-to-order adds `lead_time_days` (range max = lead + 1);
