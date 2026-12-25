@@ -431,3 +431,15 @@ def test_the_phone_code_salt_is_not_readable_by_customers(db: PgConn) -> None:
         "authenticated", "SELECT count(*) FROM public.cod_private_config;", user_id=ACCOUNT_A
     )
     assert not result.ok or result.rows == ["0"]
+
+
+def test_missing_salt_raises_instead_of_unsalted_codes(db: PgConn) -> None:
+    assert db.run("DELETE FROM public.cod_private_config WHERE key = 'phone_hash_salt';").ok
+    try:
+        result = db.run("SELECT public.cod_phone_hash('+260971234567');")
+        assert not result.ok and "FIXA_COD_SALT_MISSING" in (result.error or "")
+    finally:
+        assert db.run(
+            "INSERT INTO public.cod_private_config (key, value) "
+            "VALUES ('phone_hash_salt', gen_random_uuid()::text) ON CONFLICT (key) DO NOTHING;"
+        ).ok

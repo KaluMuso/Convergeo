@@ -499,11 +499,6 @@ def anonymize_and_delete_account(
         )
         checkout_ids = [row["id"] for row in checkout_group_ids if isinstance(row.get("id"), str)]
         if checkout_ids:
-            # Typed contact numbers go with the account; the cash cap and strikes keep only
-            # salted one-way codes (#1810, option A).
-            db.table("checkout_groups").update({"contact_phone": None}).in_(
-                "id", checkout_ids
-            ).execute()
             payments = _table_rows(
                 db.table("payments")
                 .select("id, raw")
@@ -517,6 +512,10 @@ def anonymize_and_delete_account(
                 raw = payment.get("raw")
                 redacted_raw = _redact_json_value(raw if isinstance(raw, dict) else {})
                 db.table("payments").update({"raw": redacted_raw}).eq("id", payment_id).execute()
+
+    # Typed contact numbers go with the account even when nothing was ever ordered; the cash
+    # cap and strikes keep only salted one-way codes (#1810, option A).
+    db.table("checkout_groups").update({"contact_phone": None}).eq("customer_id", user_id).execute()
 
     try:
         db.auth.admin.delete_user(user_id)

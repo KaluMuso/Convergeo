@@ -44,24 +44,28 @@ create table if not exists public.cod_private_config (
 );
 alter table public.cod_private_config enable row level security;
 alter table public.cod_private_config force row level security;
-revoke all on public.cod_private_config from public, anon, authenticated;
+revoke all on public.cod_private_config from public, anon, authenticated, service_role;
 insert into public.cod_private_config (key, value)
 values ('phone_hash_salt', gen_random_uuid()::text)
 on conflict (key) do nothing;
 
--- One-way code of a phone key (salted SHA-256). The salt is a platform_config row seeded below.
+-- One-way code of a phone key (salted SHA-256). Raises when the salt row is missing.
 create or replace function public.cod_phone_hash(p_key text)
 returns text
-language sql
+language plpgsql
 stable
 security definer
 set search_path = pg_catalog, public
 as $$
-  select encode(
-    sha256(convert_to(
-      coalesce((select value from public.cod_private_config where key = 'phone_hash_salt'), '')
-      || ':' || p_key, 'UTF8')),
-    'hex');
+declare
+  v_salt text;
+begin
+  select value into v_salt from public.cod_private_config where key = 'phone_hash_salt';
+  if v_salt is null then
+    raise exception 'FIXA_COD_SALT_MISSING';
+  end if;
+  return encode(sha256(convert_to(v_salt || ':' || p_key, 'UTF8')), 'hex');
+end;
 $$;
 
 create or replace function public.cod_phone_key(p_phone text)
@@ -309,3 +313,14 @@ insert into public.platform_config (key, value, description) values
   ('cod_open_cap_ngwee', '50000'::jsonb,
    'Most a buyer (account or phone) may have in open undelivered cash orders in total, delivery included. 50000 = K500.')
 on conflict (key) do nothing;
+
+-- Cash checkouts already open at deploy get their codes now, so the cap and strikes see them.
+update public.checkout_groups g
+   set cod_phone_hashes = array(
+         select public.cod_phone_hash(k)
+           from unnest(public.cod_strike_keys(g.customer_id, g.id)) k)
+ where g.cod_phone_hashes is null
+   and exists (
+     select 1 from public.orders o
+      where o.checkout_group_id = g.id and o.cod
+        and o.status not in ('delivered', 'completed', 'cancelled'));
