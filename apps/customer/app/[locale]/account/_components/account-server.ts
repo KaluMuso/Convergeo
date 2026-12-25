@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages } from "next-intl/server";
 
+import { accountLoginRedirect } from "../../../../lib/account-return.server";
+
 import type { LocaleSwitcherLabels } from "../../_components/locale-switcher";
 
 export type AccountTranslator = {
@@ -21,7 +23,7 @@ async function requireAccountSession(locale: string) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect(`/${locale}/login?next=/${locale}/account`);
+    redirect(await accountLoginRedirect(locale));
   }
 
   const {
@@ -37,7 +39,7 @@ async function requireAccountSession(locale: string) {
 export async function getAccountAccessToken(locale: string): Promise<string> {
   const session = await requireAccountSession(locale);
   if (!session.accessToken) {
-    redirect(`/${locale}/login?next=/${locale}/account`);
+    redirect(await accountLoginRedirect(locale));
   }
   return session.accessToken;
 }

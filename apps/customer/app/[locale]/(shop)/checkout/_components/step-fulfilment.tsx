@@ -16,6 +16,7 @@ import {
   useSession,
 } from "../../../../../lib/customer-session";
 import { focusCheckoutStep } from "../../../../../lib/focus-checkout-step";
+import { pilotLimitRefusalMessage } from "../../../../../lib/pilot-order-cap";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 import { useCartStore } from "../../_components/cart/cart-store";
 import {
@@ -96,6 +97,8 @@ export type VendorGroupSession = {
   delivery_offered?: boolean;
   pickup_offered?: boolean;
   pickup_location: PickupLocation | null;
+  /** Weekdays ("mon".."sun") the shop is open; missing or null when its hours are unknown. */
+  open_days?: string[] | null;
 };
 
 /** Unified checkout: an event-ticket line (own order, prepaid only). */
@@ -176,6 +179,9 @@ export type FulfilmentGuideLabels = {
   cutoffTitle: string;
   cutoffBefore: string;
   cutoffAfter: string;
+  cutoffClosed: string;
+  /** No delivery day can be promised (shop hours): the shop confirms it. */
+  shopConfirmsDay: string;
   cutoffMadeToOrder: string;
   /** `{start}` `{end}` (and `{date}` for later) — "Order before 2 pm, get it today". */
   promiseTodayTemplate?: string;
@@ -211,6 +217,12 @@ export type FulfilmentTotals = {
   addressId: string | null;
   /** Display-only: the landmark the buyer typed, echoed on the review step. */
   landmark?: string | null;
+  /** Days every delivering shop is open (null: unknown), for the review step's dates. */
+  deliveryOpenDays?: string[] | null;
+  /** Delivery address type; Work addresses are never delivered on a Saturday. */
+  addressType?: "home" | "work";
+  /** The API found no day to promise: the shop confirms it. */
+  promiseNeedsShop?: boolean;
 };
 
 /** Lazy — step 2 is only reached after contact; keeps /checkout first-load JS in budget. */
@@ -246,6 +258,8 @@ export type CheckoutShellLabels = {
   payment: Omit<PaymentStepLabels, "codIneligible"> & {
     codIneligibleTemplate: string;
     pilotOrderLimit: string;
+    pilotDailyLimit: string;
+    pilotPlatformLimit: string;
   };
   review: {
     title: string;
@@ -260,6 +274,7 @@ export type CheckoutShellLabels = {
     leadTimeWhen?: LeadTimePhrases;
     estimatedReady?: string;
     estimatedDelivery?: string;
+    shopConfirmsDay?: string;
     subtotal: string;
     deliveryFees: string;
     total: string;
@@ -452,6 +467,8 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       paymentsDisabled: messages.payment.paymentsDisabled,
       codGuide: messages.payment.codGuide,
       pilotOrderLimitTemplate: messages.payment.pilotOrderLimit,
+      pilotDailyLimitTemplate: messages.payment.pilotDailyLimit,
+      pilotPlatformLimit: messages.payment.pilotPlatformLimit,
     },
     review: {
       title: messages.review.title,
@@ -466,6 +483,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       leadTimeWhen: messages.review.leadTimeWhen,
       estimatedReady: messages.review.estimatedReady,
       estimatedDelivery: messages.review.estimatedDelivery,
+      shopConfirmsDay: messages.review.shopConfirmsDay,
       subtotal: messages.review.subtotal,
       deliveryFees: messages.review.deliveryFees,
       total: messages.review.total,
@@ -1007,6 +1025,9 @@ function IdentityCheckoutShell({
           fulfilment={{
             groups: fulfilmentTotals.groups,
             landmark: fulfilmentTotals.landmark ?? null,
+            deliveryOpenDays: fulfilmentTotals.deliveryOpenDays,
+            addressType: fulfilmentTotals.addressType,
+            promiseNeedsShop: fulfilmentTotals.promiseNeedsShop,
           }}
           labels={labels.review}
           pilotMaxOrderNgwee={pilotMaxOrderNgwee}
@@ -1072,6 +1093,17 @@ function IdentityCheckoutShell({
                   setStep(1);
                 }
                 return;
+              }
+              if (failure.kind === "pilot_limit") {
+                const message = pilotLimitRefusalMessage(
+                  {
+                    order: labels.payment.pilotOrderLimitTemplate,
+                    dailyCustomer: labels.payment.pilotDailyLimitTemplate,
+                    dailyPlatform: labels.payment.pilotPlatformLimit,
+                  },
+                  failure,
+                );
+                throw new Error(message ?? labels.review.placeOrderUnavailable);
               }
               throw new Error(
                 failure.kind === "cod_ineligible"
