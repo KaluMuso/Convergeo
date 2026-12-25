@@ -17,6 +17,7 @@ from app.routers import internal_privacy
 from app.routers import webhooks_whatsapp as webhook
 from app.services.whatsapp import engine, inbound
 from app.services.whatsapp.engine import Inbound, Verdict, handle_engine_message
+from app.services.whatsapp.personas import Role, Sender
 from postgrest.exceptions import APIError
 
 SENDER = "260970000001"
@@ -25,6 +26,14 @@ MIGRATION = (
     Path(__file__).resolve().parents[3]
     / "supabase/migrations/20261225160000_whatsapp_engine_foundation.sql"
 )
+
+
+SHOPPER = Sender(role=Role("customer", profile_id="profile-1"), recognised=True)
+
+
+@pytest.fixture(autouse=True)
+def _known_sender(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(engine, "identify", lambda *_, **__: SHOPPER)
 
 
 class _Query:
@@ -103,7 +112,7 @@ class FakeDb:
             "outcome": "received",
         }
         self.events.append(row)
-        return {"new": True, "event_id": row["id"], "node": "root", "state": {}, "persona": None}
+        return {"new": True, "event_id": row["id"], "session_id": "session-1"}
 
 
 def _message(
@@ -147,13 +156,36 @@ def test_flag_on_without_menus_changes_nothing_for_the_earlier_lanes() -> None:
     assert db.events[0]["outcome"] == "pass"
 
 
+def test_a_sender_without_a_menu_is_left_to_the_earlier_lanes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(engine, "identify", lambda *_, **__: None)
+    db, route = FakeDb("whatsapp_engine"), Route()
+    assert _run(db, _message(), route) is Verdict.PASS
+    assert route.seen == [] and db.events[0]["outcome"] == "pass"
+
+
+def test_nobody_acts_on_a_message_when_the_sender_cannot_be_checked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail(*_: Any, **__: Any) -> None:
+        raise RuntimeError("sign-in service is down")
+
+    monkeypatch.setattr(engine, "identify", fail)
+    db, route = FakeDb("whatsapp_engine"), Route()
+    assert _run(db, _message(), route) is Verdict.STORE
+    assert route.seen == [] and db.events[0]["outcome"] == "error"
+
+
 def test_a_new_message_reaches_the_route_once() -> None:
     db, route = FakeDb("whatsapp_engine"), Route()
     assert _run(db, _message(), route) is Verdict.HANDLED
     assert _run(db, _message(), route) is Verdict.HANDLED
     assert len(route.seen) == 1
     seen = route.seen[0]
-    assert (seen.phone, seen.text, seen.choice, seen.session["node"]) == (PHONE, "Hi", None, "root")
+    assert (seen.phone, seen.text, seen.choice) == (PHONE, "Hi", None)
+    assert (seen.session_id, seen.sender) == ("session-1", SHOPPER)
+    assert db.events[0]["persona"] == "customer"
     assert db.events[0]["outcome"] == "handled" and db.events[0]["finished_at"]
 
 

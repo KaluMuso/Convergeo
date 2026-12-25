@@ -2,7 +2,8 @@
 
 The webhook has already checked Meta's signature and applied STOP and START. Every other
 message then passes here, in this order: flag, replay check, per-number limit, age check,
-route. Whatever the engine does not handle continues to the lanes that were there before it.
+who is writing, route. Whatever the engine does not handle continues to the lanes that were
+there before it.
 """
 
 from __future__ import annotations
@@ -10,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import Enum
 from typing import Any
@@ -19,6 +20,7 @@ from app.core.ratelimit import bump_rate_counter
 from app.services.notifications.whatsapp_guard import mask_recipient
 from app.services.whatsapp.flags import WHATSAPP_ENGINE, flag_enabled
 from app.services.whatsapp.guard import is_stale
+from app.services.whatsapp.personas import Sender, identify
 from app.services.whatsapp.phones import e164, rows
 from postgrest.exceptions import APIError
 
@@ -51,7 +53,8 @@ class Inbound:
     text: str
     # Id of the button or list row that was tapped.
     choice: str | None
-    session: dict[str, Any] = field(default_factory=dict)
+    session_id: str
+    sender: Sender
 
 
 Route = Callable[[Inbound], bool]
@@ -100,11 +103,12 @@ def _over_limit(client: Any, phone: str) -> bool:
     return False
 
 
-def _finish(client: Any, event_id: str, outcome: str) -> None:
+def _finish(client: Any, event_id: str, outcome: str, sender: Sender | None = None) -> None:
+    changes = {"outcome": outcome, "finished_at": datetime.now(UTC).isoformat()}
+    if sender is not None and sender.role is not None:
+        changes["persona"] = sender.role.persona
     try:
-        client.table("wa_events").update(
-            {"outcome": outcome, "finished_at": datetime.now(UTC).isoformat()}
-        ).eq("id", event_id).execute()
+        client.table("wa_events").update(changes).eq("id", event_id).execute()
     except Exception as exc:
         logger.warning("whatsapp.engine_event_not_finished error_type=%s", type(exc).__name__)
 
@@ -188,6 +192,11 @@ def handle_engine_message(
         if is_stale(message):
             _finish(client, event_id, Verdict.STORE.value)
             return Verdict.STORE
+        session_id = str(event["session_id"])
+        sender = identify(client, phone=number, session_id=session_id)
+        if sender is None:
+            _finish(client, event_id, Verdict.PASS.value)
+            return Verdict.PASS
         handled = route(
             Inbound(
                 client=client,
@@ -196,7 +205,8 @@ def handle_engine_message(
                 event_id=event_id,
                 text=(_node(message, "text", "body") or "").strip(),
                 choice=read_choice(message),
-                session=event,
+                session_id=session_id,
+                sender=sender,
             )
         )
     except Exception as exc:
@@ -205,7 +215,7 @@ def handle_engine_message(
         _finish(client, event_id, "error")
         return Verdict.STORE
     verdict = Verdict.HANDLED if handled else Verdict.PASS
-    _finish(client, event_id, verdict.value)
+    _finish(client, event_id, verdict.value, sender)
     return verdict
 
 
