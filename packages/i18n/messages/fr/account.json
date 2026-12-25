@@ -17,7 +17,8 @@
     "following": "Abonnements",
     "rewards": "Récompenses",
     "people": "Personnes",
-    "quotes": "Devis produits"
+    "quotes": "Devis produits",
+    "enquiries": "Messages"
   },
   "business": {
     "title": "Mode entreprise",
@@ -432,5 +433,29 @@
     "body": "Impossible de charger cette page.",
     "retry": "Réessayer",
     "back": "Retour au compte"
+  },
+  "enquiries": {
+    "title": "Messages aux boutiques",
+    "intro": "Vos questions aux boutiques et leurs réponses.",
+    "loading": "Chargement des messages…",
+    "loadFailed": "Impossible de charger vos messages. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer",
+    "empty": "Aucun message pour le moment. Utilisez « Contacter le vendeur » sur un produit pour poser une question.",
+    "unknownSubject": "Une annonce",
+    "you": "Vous",
+    "them": "Boutique",
+    "statusOpen": "En attente de la boutique",
+    "statusAnswered": "La boutique a répondu",
+    "statusClosed": "Fermée",
+    "replyLabel": "Votre message",
+    "send": "Envoyer",
+    "sending": "Envoi…",
+    "sendFailed": "Votre message n'a pas été envoyé. Réessayez.",
+    "close": "Fermer la conversation",
+    "closeConfirm": "Oui, fermer",
+    "closeCancel": "Garder ouverte",
+    "closing": "Fermeture…",
+    "closeFailed": "Impossible de fermer cette conversation. Réessayez.",
+    "closedNote": "Cette conversation est fermée. Aucun nouveau message ne peut être envoyé."
   }
 }

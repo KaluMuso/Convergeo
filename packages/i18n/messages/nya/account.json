@@ -28,7 +28,8 @@
     "signingOut": "Mukutuluka…",
     "following": "Zomwe mukutsatira",
     "rewards": "⚠ Rewards",
-    "people": "⚠ People"
+    "people": "⚠ People",
+    "enquiries": "⚠ Messages"
   },
   "title": "Account yanga",
   "hub": {
@@ -194,5 +195,29 @@
     "errors": {
       "rateLimited": "⚠ Too many requests. Please try again shortly."
     }
+  },
+  "enquiries": {
+    "title": "⚠ Messages to shops",
+    "intro": "⚠ Your questions to shops, and their answers.",
+    "loading": "⚠ Loading messages…",
+    "loadFailed": "⚠ We could not load your messages. Check your connection and try again.",
+    "retry": "⚠ Try again",
+    "empty": "⚠ No messages yet. Use Contact seller on a product to ask a question.",
+    "unknownSubject": "⚠ A listing",
+    "you": "⚠ You",
+    "them": "⚠ Shop",
+    "statusOpen": "⚠ Waiting for the shop",
+    "statusAnswered": "⚠ Shop replied",
+    "statusClosed": "⚠ Closed",
+    "replyLabel": "⚠ Your message",
+    "send": "⚠ Send",
+    "sending": "⚠ Sending…",
+    "sendFailed": "⚠ Your message was not sent. Try again.",
+    "close": "⚠ Close conversation",
+    "closeConfirm": "⚠ Yes, close it",
+    "closeCancel": "⚠ Keep it open",
+    "closing": "⚠ Closing…",
+    "closeFailed": "⚠ We could not close this conversation. Try again.",
+    "closedNote": "⚠ This conversation is closed. No new messages can be sent."
   }
 }
