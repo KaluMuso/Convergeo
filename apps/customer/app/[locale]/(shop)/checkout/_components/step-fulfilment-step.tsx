@@ -292,9 +292,12 @@ export function StepFulfilment({
   }, [overPilotCap, pilotMaxOrderNgwee, labels.pilotOrderLimitTemplate]);
   const guide = labels.guide;
   const deliverySelected = choices.some((choice) => choice.fulfilment === "delivery");
-  const hasMadeToOrder = session.vendor_groups.some((group) =>
-    group.items.some((item) => item.fulfilment_mode === "made_to_order"),
-  );
+  const items = session.vendor_groups.flatMap((group) => group.items);
+  const hasMadeToOrder = items.some((item) => item.fulfilment_mode === "made_to_order");
+  // Made-for-you items go out when ready, not the next working day: a cart with only those
+  // gets no arrival sentence, and a mixed cart gets no single promised day.
+  const onlyMadeToOrder =
+    items.length > 0 && items.every((item) => item.fulfilment_mode === "made_to_order");
   const openDays = commonOpenDays(
     choices
       .filter((choice) => choice.fulfilment === "delivery")
@@ -348,10 +351,12 @@ export function StepFulfilment({
           data-testid="checkout-dispatch-cutoff"
         >
           <p className="font-body text-sm font-semibold text-text">{guide.cutoffTitle}</p>
-          <p className="font-body text-sm text-text-2">
-            {needsShop ? guide.shopConfirmsDay : guide.cutoffBefore}
-          </p>
-          {promiseLine && !needsShop ? (
+          {onlyMadeToOrder ? null : (
+            <p className="font-body text-sm text-text-2">
+              {needsShop ? guide.shopConfirmsDay : guide.cutoffBefore}
+            </p>
+          )}
+          {promiseLine && !needsShop && !hasMadeToOrder ? (
             <p className="font-body text-sm font-semibold text-text" data-testid="checkout-promise">
               {promiseLine}
             </p>

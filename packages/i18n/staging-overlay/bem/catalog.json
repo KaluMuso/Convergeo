@@ -58,7 +58,6 @@
   "deals.unavailable": "⚠ Ifyacefiwa tafiliko pali nomba. Wesheni na kabili nomba line.",
   "delivery.deliveryDays": "⚠ Ukutwala mu Lusaka mu nshiku {min}–{max}",
   "delivery.deliveryToday": "⚠ Cifuma mu shopu lelo. Ifingi fifika mailo",
-  "delivery.deliveryTomorrow": "⚠ Cifuma mu shopu mailo",
   "delivery.pickupDays": "⚠ Ukuyasenda mu nshiku {min}–{max}",
   "delivery.pickupToday": "⚠ Ukuyasenda lelo",
   "delivery.pickupTomorrow": "⚠ Ukuyasenda mailo",

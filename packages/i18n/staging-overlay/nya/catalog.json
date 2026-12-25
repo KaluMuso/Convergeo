@@ -58,7 +58,6 @@
   "deals.unavailable": "⚠ Zotsika mtengo sizikupezeka pano. Yesaninso posachedwa.",
   "delivery.deliveryDays": "⚠ Kutumiza ku Lusaka m'masiku {min}–{max}",
   "delivery.deliveryToday": "⚠ Chimachoka ku shopu lero. Zambiri zimafika mawa",
-  "delivery.deliveryTomorrow": "⚠ Chimachoka ku shopu mawa",
   "delivery.pickupDays": "⚠ Kukatenga m'masiku {min}–{max}",
   "delivery.pickupToday": "⚠ Kukatenga lero",
   "delivery.pickupTomorrow": "⚠ Kukatenga mawa",
