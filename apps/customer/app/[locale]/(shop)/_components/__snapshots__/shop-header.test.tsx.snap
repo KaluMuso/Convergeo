@@ -6,12 +6,6 @@ exports[`ShopHeader > matches the approved desktop chrome structure snapshot 1`]
   data-scrolled="false"
   data-testid="shop-header"
 >
-  <a
-    class="absolute left-2 top-2 z-[100] flex min-h-6 min-w-6 -translate-y-[120vh] items-center rounded bg-primary px-3 text-sm font-medium text-[var(--primary-btn-fg)] focus:translate-y-0 focus:min-h-11 focus:px-4 focus:shadow-focusRing"
-    href="#shop-main"
-  >
-    Skip to content
-  </a>
   <nav
     aria-label="Shop navigation"
     class="flex flex-col gap-1 px-3 pb-2 pt-1 md:hidden"

@@ -40,7 +40,7 @@ export function SaveSearchButton({ locale, query, labels }: SaveSearchButtonProp
       disabled={state !== "idle"}
       aria-pressed={state === "saved"}
       data-testid="save-search"
-      className="inline-flex min-h-10 items-center gap-1.5 rounded-pill border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:border-primary hover:text-primary disabled:opacity-70"
+      className="inline-flex min-h-11 items-center gap-1.5 rounded-pill border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:border-primary hover:text-primary disabled:opacity-70"
     >
       <svg
         aria-hidden
