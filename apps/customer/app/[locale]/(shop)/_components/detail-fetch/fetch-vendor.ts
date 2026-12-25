@@ -1,6 +1,7 @@
 import { createApiClient } from "@vergeo/config";
 
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
+import { fetchRead } from "../../../../../lib/fetch-read";
 export type VendorProfilePayload = Record<string, unknown>;
 export type VendorFetchResult =
   | { kind: "vendor"; data: VendorProfilePayload }
@@ -45,7 +46,7 @@ export async function fetchVendorProfile(
       : { next: { revalidate, tags: [`vendor:${slug}`, "directory"] } };
   let rateLimited = false;
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       ...cacheInit,
       redirect: "manual",
     });

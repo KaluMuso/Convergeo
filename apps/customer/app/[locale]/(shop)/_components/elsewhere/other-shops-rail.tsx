@@ -8,6 +8,7 @@ import {
   filterAvailable,
   getStorefrontAvailability,
 } from "../../../../../lib/storefront-availability";
+import { fetchRead } from "../../../../../lib/fetch-read";
 
 /** GET /directory/{vendor}/elsewhere — items from OTHER active shops. */
 export type ElsewherePayload = {
@@ -152,7 +153,7 @@ async function fetchElsewhere(
   );
   if (!url) return null;
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: { revalidate: 900, tags: ["directory", "elsewhere"] },
     });
     if (!response.ok) return null;

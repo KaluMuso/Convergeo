@@ -24,6 +24,7 @@ import { ShopsRecruitCard } from "../_components/directory/shops-recruit-card";
 import type { Metadata } from "next";
 
 import { CustomerRouteShell } from "@/components/customer-route-shell";
+import { fetchRead } from "../../../../lib/fetch-read";
 
 export const revalidate = 60;
 
@@ -113,7 +114,7 @@ async function fetchDirectory(query: Record<string, string>): Promise<DirectoryF
     if (!url) {
       return { kind: "unavailable" };
     }
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: { revalidate, tags: ["directory"] },
     });
     if (!response.ok) {

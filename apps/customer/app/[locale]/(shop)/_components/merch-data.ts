@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
 
 import { fetchCategoryPresentations } from "./category-presentation";
+import { fetchRead } from "../../../../lib/fetch-read";
 
 export type MerchSlotRow = {
   id: string;
@@ -462,7 +463,7 @@ async function fetchCategoryEmptiness(): Promise<Map<string, boolean | null>> {
     return result;
   }
   try {
-    const response = await fetch(url, { next: { revalidate: 60, tags: ["categories"] } });
+    const response = await fetchRead(url, { next: { revalidate: 60, tags: ["categories"] } });
     if (!response.ok) {
       return result;
     }
@@ -517,7 +518,7 @@ export async function fetchMerchSlotsFromApi(
   }
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: merchPreview ? { revalidate: 0 } : { revalidate: 60 },
     });
     if (!response.ok) {

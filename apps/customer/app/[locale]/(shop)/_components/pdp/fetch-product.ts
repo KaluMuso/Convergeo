@@ -4,6 +4,7 @@ import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
 
 import type { SaleUnit } from "../sale-quantity";
 import type { ListingCondition } from "./condition-badge";
+import { fetchRead } from "../../../../../lib/fetch-read";
 
 export const PRODUCT_REVALIDATE_SECONDS = 300;
 export const PRODUCT_CACHE_TAG_PREFIX = "product:";
@@ -123,7 +124,7 @@ export async function fetchProduct(slug: string): Promise<ProductFetchResult> {
   }
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: {
         revalidate: PRODUCT_REVALIDATE_SECONDS,
         tags: [productCacheTag(slug), "products"],

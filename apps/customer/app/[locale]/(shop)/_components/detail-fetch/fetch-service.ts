@@ -1,6 +1,7 @@
 import { createApiClient } from "@vergeo/config";
 
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
+import { fetchRead } from "../../../../../lib/fetch-read";
 export const SERVICE_REVALIDATE_SECONDS = 300;
 export type ServiceDetailPayload = {
   id: string;
@@ -30,7 +31,7 @@ export async function fetchServiceDetail(slug: string): Promise<ServiceFetchResu
   const url = absoluteApiUrl(`/services/${encodeURIComponent(slug)}`);
   if (!url) return { kind: "unavailable" };
   try {
-    const response = await fetch(url, {
+    const response = await fetchRead(url, {
       next: { revalidate: SERVICE_REVALIDATE_SECONDS, tags: [`service:${slug}`, "services"] },
     });
     if (response.status === 404) return { kind: "not_found" };

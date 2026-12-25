@@ -1,6 +1,7 @@
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
 
 import type { CatalogListing } from "./plp/listing-grid";
+import { fetchRead } from "../../../../lib/fetch-read";
 
 /** Wire shape of `GET /deals` (flash deals). Existing endpoint, no backend change. */
 export type DealItem = {
@@ -36,7 +37,7 @@ export async function fetchDeals(limit: number, revalidate = 60): Promise<DealsR
     return null;
   }
   try {
-    const response = await fetch(url, { next: { revalidate, tags: ["deals"] } });
+    const response = await fetchRead(url, { next: { revalidate, tags: ["deals"] } });
     if (!response.ok) {
       return null;
     }
