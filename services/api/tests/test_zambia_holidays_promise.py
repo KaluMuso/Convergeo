@@ -197,3 +197,11 @@ def test_a_shop_hours_lookup_failure_never_blocks_the_promise() -> None:
             raise RuntimeError("db down")
 
     assert _delivering_open_days(SimpleNamespace(client=Broken()), ["v1"]) is None
+
+
+def test_saturday_only_hours_and_a_work_address_fall_back_to_the_normal_promise() -> None:
+    # Nobody delivers to a work address on Saturday, so the hours cannot be honoured.
+    wed = lusaka(2026, 11, 11, 9, 0)
+    plain = ap.delivery_promise(wed, "work")
+    assert ap.delivery_promise(wed, "work", open_days=["sat"]) == plain
+    assert ap.delivery_promise(wed, "work", open_days=["sat", "sun"]) == plain

@@ -148,6 +148,8 @@ export function StepFulfilment({
       current.map((choice) => (choice.vendor_id === vendorId ? { ...choice, fulfilment } : choice)),
     );
     setTotals(null);
+    // The promise depends on which shops deliver, so the old server answer is stale.
+    setServerPromise(null);
   };
 
   const deliveryWanted = choices.some((choice) => choice.fulfilment === "delivery");

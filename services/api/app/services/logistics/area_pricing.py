@@ -393,7 +393,8 @@ def common_open_days(day_lists: Iterable[Collection[str] | None]) -> list[str] |
 
 def _next_working_window(
     day: date, address_type: AddressType, open_days: Collection[str] | None = None
-) -> tuple[date, time, time]:
+) -> tuple[date, time, time] | None:
+    """First delivery day after ``day``; None when the shop's hours leave no day in 21 days."""
     candidate = day + timedelta(days=1)
     for _ in range(21):
         weekday = candidate.weekday()
@@ -408,8 +409,7 @@ def _next_working_window(
         if weekday == 5:
             return candidate, *SATURDAY_WINDOW
         return candidate, *ROUND1_WINDOW
-    # The shop's hours leave no day to deliver: promise the normal working day instead.
-    return _next_working_window(day, address_type)
+    return None
 
 
 def delivery_promise(
@@ -438,8 +438,13 @@ def delivery_promise(
     shop_open_today = _shop_open(today, open_days)
 
     window: tuple[date, time, time]
+    next_window = _next_working_window(today, address_type, open_days)
+    if next_window is None:
+        # The hours leave no day to deliver (for example Saturday only and a work address):
+        # promise the normal working days instead.
+        return delivery_promise(now, address_type, rain=rain)
     if is_public_holiday(today) or not shop_open_today:
-        window = _next_working_window(today, address_type, open_days)
+        window = next_window
     elif weekday < 5 and clock < ROUND1_CUTOFF:
         window = (today, *ROUND1_WINDOW)
     elif weekday < 5 and clock < ROUND2_CUTOFF:
@@ -448,7 +453,7 @@ def delivery_promise(
     elif weekday == 5 and clock < SATURDAY_CUTOFF and address_type == "home":
         window = (today, *SATURDAY_WINDOW)
     else:
-        window = _next_working_window(today, address_type, open_days)
+        window = next_window
 
     delivery_date, start, end = window
     if rain:
