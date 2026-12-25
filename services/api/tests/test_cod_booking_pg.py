@@ -9,6 +9,7 @@ Skipped when no Postgres is reachable.
 # ruff: noqa: F811
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -19,11 +20,13 @@ from typing import Any
 import pytest
 from app.errors import AppError
 from app.services.escrow import release_accounting
-from app.services.ledger.engine import post_transaction
+from app.services.ledger.engine import LedgerError, post_transaction
 from app.services.ledger.templates import LedgerTemplate
+from app.services.orders.state import ActorRole
 from app.services.payments import cod, door
 from app.services.payments import cod_booking_guard as guard
 from app.services.payments.cod import cod_booking_status, confirm_cod_collection
+from tests.cod_custody import deliver_by_rider, mark_sent
 from tests.rls.conftest import PgConn
 from tests.test_cod import (  # noqa: F401
     CUSTOMER_ID,
@@ -43,7 +46,7 @@ from tests.test_pay_at_door import (  # noqa: F401  (fixtures and helpers)
 SUBTOTAL = 100_000
 
 
-def _cash_order(db: PgConn, *, delivery_fee: int = 0) -> str:
+def _cash_order(db: PgConn, *, delivery_fee: int = 0, rider_remitted: bool = True) -> str:
     order_id = str(uuid.uuid4())
     snapshot = {
         "lines": [_snapshot_line(category_key="default", rate_bps=800, line_total_ngwee=SUBTOTAL)]
@@ -57,6 +60,8 @@ def _cash_order(db: PgConn, *, delivery_fee: int = 0) -> str:
         status="delivered",
     )
     cod.record_cod_receivable(order_id=order_id)
+    if rider_remitted:
+        deliver_by_rider(db, order_id, SUBTOTAL + delivery_fee)
     return order_id
 
 
@@ -240,70 +245,83 @@ def test_a_dispute_opening_deadlocks_neither_with_an_order_transition_nor_the_re
     assert dispute.ok, dispute.error  # a deadlock would abort one of them
 
 
-def _open_dispute_after_commission(
-    db: PgConn, monkeypatch: pytest.MonkeyPatch, order_id: str
-) -> str:
-    """Open a dispute once the collection and commission posted, before the shop release.
-
-    That is the gap the release's own in-transaction dispute check exists for: the up-front
-    check and the collection guard have both already passed.
-    """
-    dispute_id = str(uuid.uuid4())
-    real_capture = cod.capture_order_commission
-
-    def capture_then_dispute(**kwargs: Any) -> Any:
-        captured = real_capture(**kwargs)
-        opened = db.run(
-            "INSERT INTO public.disputes (id, order_id, opener_user_id, status) "
-            f"VALUES ('{dispute_id}', '{order_id}', '{CUSTOMER_ID}', 'open');"
-        )
-        assert opened.ok, opened.error
-        return captured
-
-    monkeypatch.setattr(cod, "capture_order_commission", capture_then_dispute)
-    return dispute_id
-
-
-def test_a_dispute_that_slips_in_before_the_release_does_not_wedge_later_refunds(
+def test_a_dispute_cannot_open_between_the_collection_and_the_release(
     db: PgConn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from app.services.escrow.order_money_gate import decide_refund_phase_under_gate
-
+    """The booking holds the order lock from its first check to its last posting, so a
+    dispute opened meanwhile waits and then finds the finished booking."""
     order_id = _cash_order(db)
-    _open_dispute_after_commission(db, monkeypatch, order_id)
+    real_capture = cod.capture_order_commission
+    opened_at: list[float] = []
 
-    with pytest.raises(AppError) as exc:
-        _confirm(order_id)
-
-    assert (exc.value.code, exc.value.http_status) == ("release_held", 409)
-    assert _collections(db, order_id) == 1  # the dispute landed after the collection
-    assert _releases(db, order_id) == 0  # and the shop was not paid around it
-    assert (
-        _scalar(
-            db,
-            f"SELECT count(*) FROM public.order_money_gates WHERE order_id = '{order_id}' "
-            "AND gate = 'release';",
+    def open_dispute() -> None:
+        opened = db.run(
+            "INSERT INTO public.disputes (id, order_id, opener_user_id, status) "
+            f"VALUES ('{uuid.uuid4()}', '{order_id}', '{CUSTOMER_ID}', 'open');"
         )
-        == "0"
-    )  # the claimed release gate was given back
-    decision = decide_refund_phase_under_gate(order_id)  # must not raise release_in_progress
-    assert decision.phase == "pre_release"
+        assert opened.ok, opened.error
+        opened_at.append(time.monotonic())
+
+    thread = threading.Thread(target=open_dispute)
+
+    def capture_while_a_dispute_arrives(**kwargs: Any) -> Any:
+        thread.start()
+        time.sleep(1.0)
+        assert opened_at == []  # still waiting for our lock
+        return real_capture(**kwargs)
+
+    monkeypatch.setattr(cod, "capture_order_commission", capture_while_a_dispute_arrives)
+    _confirm(order_id)
+    thread.join()
+
+    assert (_collections(db, order_id), _releases(db, order_id)) == (1, 1)
+    assert len(opened_at) == 1
 
 
 def _held_booking(db: PgConn, monkeypatch: pytest.MonkeyPatch) -> str:
-    """A cash order whose collection posted but whose shop payment a dispute held."""
+    """An order an EARLIER release left half-booked: collection and commission, no release.
+
+    Built from the postings themselves, because the booking can no longer stop half-way.
+    """
+    del monkeypatch
     order_id = _cash_order(db)
-    with monkeypatch.context() as patched:
-        dispute = _open_dispute_after_commission(db, patched, order_id)
-        with pytest.raises(AppError) as exc:
-            _confirm(order_id)
-    assert exc.value.code == "release_held"
+    ctx = cod._load_cod_order(order_id)
+    post_transaction(
+        idempotency_key=cod.collection_idempotency_key(order_id),
+        template=LedgerTemplate.COD_COLLECTED,
+        order_id=order_id,
+        collected_ngwee=ctx.collectable_ngwee,
+        vendor_id=ctx.vendor_id,
+    )
+    cod.capture_order_commission(
+        order_id=order_id,
+        commission_snapshot=ctx.commission_snapshot,
+        idempotency_key_prefix=f"cod-commission-{order_id}",
+    )
     assert (_collections(db, order_id), _releases(db, order_id)) == (1, 0)
-    assert db.run(
-        "BEGIN; SET LOCAL session_replication_role = replica; "
-        f"DELETE FROM public.disputes WHERE id = '{dispute}'; COMMIT;"
-    ).ok
     return order_id
+
+
+def _gate(db: PgConn, order_id: str) -> str:
+    return _scalar(db, f"SELECT gate FROM public.order_money_gates WHERE order_id = '{order_id}';")
+
+
+def _audit_after(db: PgConn, order_id: str) -> dict[str, Any]:
+    loaded = json.loads(
+        _scalar(
+            db,
+            f"SELECT after::text FROM public.audit_log WHERE entity_id = '{order_id}' "
+            "AND action = 'cod.collection_confirmed';",
+        )
+    )
+    assert isinstance(loaded, dict)
+    return loaded
+
+
+def _booked_kinds(db: PgConn, order_id: str) -> set[str]:
+    result = db.run(f"SELECT kind FROM public.ledger_transactions WHERE order_id = '{order_id}';")
+    assert result.ok, result.error
+    return set(result.rows)
 
 
 def _collections(db: PgConn, order_id: str) -> int:
@@ -377,14 +395,17 @@ def test_finishing_a_held_booking_cannot_release_more_than_escrow_holds(
 
 
 def test_cash_booked_early_on_a_shipped_order_is_not_finished_before_delivery(
-    db: PgConn, monkeypatch: pytest.MonkeyPatch
+    db: PgConn,
 ) -> None:
     order_id = _cash_order(db)
-    monkeypatch.setattr(
-        cod, "capture_order_commission", lambda **_k: (_ for _ in ()).throw(RuntimeError("x"))
+    ctx = cod._load_cod_order(order_id)
+    post_transaction(  # the collect row exists, the rest is missing
+        idempotency_key=cod.collection_idempotency_key(order_id),
+        template=LedgerTemplate.COD_COLLECTED,
+        order_id=order_id,
+        collected_ngwee=ctx.collectable_ngwee,
+        vendor_id=ctx.vendor_id,
     )
-    with pytest.raises(RuntimeError):
-        _confirm(order_id)  # the collect row exists, the rest is missing
     assert db.run(f"UPDATE public.orders SET status = 'shipped' WHERE id = '{order_id}';").ok
 
     status = cod_booking_status(order_id)
@@ -603,29 +624,58 @@ def test_a_remittance_reports_the_guard_reason_not_a_generic_failure(
 # --- incomplete booking and idempotent repair -----------------------------------------
 
 
-def test_a_crash_after_the_collection_leaves_an_incomplete_booking_that_repairs_once(
+@pytest.mark.parametrize(
+    "step",
+    ["_record_collection_audit", "capture_order_commission", "_release_vendor_net"],
+)
+def test_a_crash_at_any_step_leaves_nothing_booked(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    order_id = _cash_order(db, delivery_fee=3_000)
+
+    def crash(*_args: Any, **_kwargs: Any) -> Any:
+        raise RuntimeError("process died here")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(cod, step, crash)
+        with pytest.raises(RuntimeError):
+            _confirm(order_id)
+
+    assert _txn_count(db, order_id) == 0
+    assert _audit_count(db, order_id) == 0
+    assert _gate(db, order_id) == ""  # no claim left to block a refund
+    assert _scalar(db, f"SELECT status FROM public.orders WHERE id = '{order_id}';") == "delivered"
+
+    assert _confirm(order_id).created is True  # the retry books it all
+    final = cod_booking_status(order_id)
+    assert final is not None and final.state == "complete"
+
+
+def test_a_failed_posting_rolls_the_whole_booking_back(
     db: PgConn, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A database error in a late step, not only a Python one, undoes the early ones."""
     order_id = _cash_order(db)
-    real_capture = cod.capture_order_commission  # type: ignore[attr-defined]
-
-    def crash(**_kwargs: Any) -> Any:
-        raise RuntimeError("process died after the collection")
-
-    monkeypatch.setattr(cod, "capture_order_commission", crash)
-    with pytest.raises(RuntimeError):
+    monkeypatch.setattr(cod, "release_guard_sql", lambda *_a: "SELECT 1/0;")
+    with pytest.raises(LedgerError):
         _confirm(order_id)
-    monkeypatch.setattr(cod, "capture_order_commission", real_capture)
+    assert (_txn_count(db, order_id), _audit_count(db, order_id)) == (0, 0)
 
+
+def test_an_order_half_booked_by_an_earlier_release_is_finished_once(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order_id = _held_booking(db, monkeypatch)
     status = cod_booking_status(order_id)
     assert status is not None and status.state == "incomplete"
-    assert {"commission", "release"} <= set(status.missing)
+    assert {"release", "audit"} <= set(status.missing)
 
     repaired = _confirm(order_id)  # same call, idempotent repair
     assert repaired.created is False
     after_first = _txn_count(db, order_id)
     final = cod_booking_status(order_id)
     assert final is not None and final.state == "complete"
+    assert _audit_after(db, order_id)["repaired"] is True
 
     again = _confirm(order_id)
     assert again.created is False
@@ -711,6 +761,136 @@ def test_an_audit_write_failure_fails_the_confirmation_loudly(
 
     _confirm(order_id)  # the retry finishes it, with its audit
     assert _audit_count(db, order_id) == 1
+
+
+# --- who holds the cash ----------------------------------------------------------------
+
+
+def _refusal(order_id: str, **kwargs: Any) -> tuple[str, int, Any]:
+    with pytest.raises(AppError) as exc:
+        confirm_cod_collection(order_id=order_id, actor_id=ADMIN_ID, note="test", **kwargs)
+    details = exc.value.details or {}
+    return exc.value.code, exc.value.http_status, details.get("reason")
+
+
+def test_rider_cash_not_handed_in_is_never_booked(db: PgConn) -> None:
+    order_id = _cash_order(db, rider_remitted=False)
+    deliver_by_rider(db, order_id, SUBTOTAL, remitted=False)
+
+    assert _refusal(order_id) == ("cod_remittance_required", 409, "remittance_missing")
+    assert _txn_count(db, order_id) == 0
+    assert _gate(db, order_id) == ""
+    assert cod.cash_booking_preview(order_id) == ("platform_courier", "remittance_missing")
+
+
+def test_a_hand_in_for_another_amount_is_not_booked(db: PgConn) -> None:
+    order_id = _cash_order(db, rider_remitted=False)
+    deliver_by_rider(db, order_id, SUBTOTAL - 1)
+    assert _refusal(order_id) == ("cod_remittance_required", 409, "remittance_amount_differs")
+
+
+@pytest.mark.parametrize("note", ["sent", "[dispatch] courier=Yango | tracking: x"])
+def test_an_order_an_admin_sent_without_a_dispatch_is_refused(db: PgConn, note: str) -> None:
+    """Nobody can say who has the cash. Also when the admin is the shop's own owner."""
+    order_id = _cash_order(db, rider_remitted=False)
+    mark_sent(db, order_id, by_shop=note != "sent", note=note)
+    assert _refusal(order_id) == ("cod_remittance_required", 409, "no_delivery_record")
+
+
+def test_an_order_with_no_shipping_history_is_refused(db: PgConn) -> None:
+    order_id = _cash_order(db, rider_remitted=False)
+    assert _refusal(order_id) == ("cod_remittance_required", 409, "no_delivery_record")
+
+
+@pytest.mark.parametrize("role", [ActorRole.ADMIN, ActorRole.VENDOR])
+def test_a_shop_that_delivered_its_own_order_holds_the_cash(db: PgConn, role: ActorRole) -> None:
+    order_id = _cash_order(db, rider_remitted=False)
+    mark_sent(db, order_id, by_shop=True)
+    assert cod.cash_booking_preview(order_id) == ("vendor", None)
+
+    confirm_cod_collection(order_id=order_id, actor_id=ADMIN_ID, note="own rider", actor_role=role)
+
+    kinds = _booked_kinds(db, order_id)
+    assert "cod_collected_by_vendor" in kinds and "cod_collected" not in kinds
+    assert _audit_after(db, order_id)["collected_by"] == "vendor"
+    # What the shop now owes Convergeo is exactly the 8% commission: it keeps the cash.
+    assert (
+        _scalar(
+            db,
+            "SELECT sum(p.amount_ngwee) FROM public.ledger_postings p "
+            "JOIN public.ledger_transactions t ON t.id = p.transaction_id "
+            "JOIN public.ledger_accounts a ON a.id = p.account_id "
+            f"WHERE t.order_id = '{order_id}' AND a.kind = 'vendor_payable';",
+        )
+        == "8000"
+    )
+
+
+def test_a_shop_delivery_promised_at_checkout_needs_no_shipping_event(db: PgConn) -> None:
+    order_id = _cash_order(db, rider_remitted=False)
+    assert db.run(
+        f"UPDATE public.orders SET delivery_funding = 'vendor_self' WHERE id = '{order_id}';"
+    ).ok
+    _confirm(order_id)
+    assert "cod_collected_by_vendor" in _booked_kinds(db, order_id)
+
+
+def test_a_convergeo_dispatch_wins_over_the_shop_marking_it_sent(db: PgConn) -> None:
+    order_id = _cash_order(db, rider_remitted=False)
+    mark_sent(db, order_id, by_shop=True)
+    deliver_by_rider(db, order_id, SUBTOTAL, remitted=False)
+
+    assert _refusal(order_id)[2] == "remittance_missing"
+    assert _refusal(order_id, actor_role=ActorRole.VENDOR)[0] == "cod_platform_collects"
+
+
+def test_a_failed_custody_lookup_refuses_with_503(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.db import SqlResult
+    from app.services.payments import cod_cash_holder
+
+    order_id = _cash_order(db)
+    monkeypatch.setattr(
+        cod_cash_holder, "run_sql_script", lambda _s: SqlResult(ok=False, rows=[], error="down")
+    )
+    assert _refusal(order_id)[:2] == ("cod_custody_lookup_failed", 503)
+    assert _txn_count(db, order_id) == 0
+
+
+# --- a refused refund gives the escrow claim back --------------------------------------
+
+
+def test_a_refused_refund_claim_is_given_back_and_the_booking_can_go_on(db: PgConn) -> None:
+    from app.services.escrow import order_money_gate as gates
+
+    order_id = _cash_order(db)
+    assert gates.decide_refund_phase_under_gate(order_id).phase == "pre_release"
+    assert _refusal(order_id)[0] == "release_blocked"  # the claim blocks the booking
+
+    assert gates.release_unused_refund_gate(order_id) is True
+    assert gates.release_unused_refund_gate(order_id) is False  # nothing left to give back
+    assert _confirm(order_id).created is True
+
+
+@pytest.mark.parametrize("backing", ["row", "posting"])
+def test_a_claim_with_a_real_refund_behind_it_is_kept(db: PgConn, backing: str) -> None:
+    from app.services.escrow import order_money_gate as gates
+
+    order_id = _cash_order(db)
+    gates.decide_refund_phase_under_gate(order_id)
+    sql = (
+        "INSERT INTO public.refunds (order_id, source_key, lane, amount_ngwee, status, breakdown) "
+        f"VALUES ('{order_id}', 'k-{order_id}', 1, 100, 'processing', '{{}}');"
+        if backing == "row"
+        else "INSERT INTO public.ledger_transactions (kind, idempotency_key, order_id) "
+        f"VALUES ('refund_lane1', 'r-{order_id}', '{order_id}');"
+    )
+    result = db.run(sql)
+    assert result.ok, result.error
+
+    assert gates.release_unused_refund_gate(order_id) is False
+    assert _gate(db, order_id) == "refund"
 
 
 @pytest.fixture(autouse=True)

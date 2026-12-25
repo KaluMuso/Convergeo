@@ -170,62 +170,24 @@ $release_dispute_guard$;
 """
 
 
-def collection_guard_sql(order_id: str) -> str:
-    """``precondition_sql`` for the cash collection posting itself.
+def lock_order_money(order_id: str) -> None:
+    """Take the order row, then the ``order_escrow`` lock, to the end of the transaction.
 
-    Same lock order as the release guard (orders row, then ``order_escrow``). The open
-    dispute check runs in the posting transaction, so a dispute opened after the router's
-    early check cannot be missed. A retry of an already posted collection posts nothing and
-    is not judged.
-    """
-    order_sql = _order_sql(order_id)
-    statuses = ", ".join(sql_literal(s) for s in sorted(OPEN_DISPUTE_STATUSES))
-    return f"""
-{order_row_share_lock_sql(order_sql)}
-SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
-DO $collection_dispute_guard$
-BEGIN
-  IF EXISTS (SELECT 1 FROM public.ledger_transactions
-             WHERE idempotency_key = {sql_literal(f"cod-collect-{order_id}")}) THEN
-    RETURN;
-  END IF;
-  IF EXISTS (
-    SELECT 1 FROM public.disputes
-    WHERE order_id = {order_sql} AND status IN ({statuses})
-  ) THEN
-    RAISE EXCEPTION 'release_held_open_dispute';
-  END IF;
-END
-$collection_dispute_guard$;
-"""
-
-
-def revert_release_claim(order_id: str) -> None:
-    """Undo this booking's release-gate claim when the release itself was refused.
-
-    The gate is claimed before the release posts. If an open dispute then holds the
-    release, a claimed gate with no release behind it would block every later refund
-    ("release in progress") forever. Dropping it is safe: a refund or the next release
-    re-creates the right gate under the same lock. A release that did post is never undone.
+    Same order as ``transition_order`` and the disputes trigger, so none can deadlock.
+    While it is held no dispute can open, no refund can claim the escrow and the order
+    status cannot change.
     """
     order_sql = _order_sql(order_id)
     result = run_sql_script(
         f"""
-BEGIN;
 {order_row_share_lock_sql(order_sql)}
 SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
-DELETE FROM public.order_money_gates g
-WHERE g.order_id = {order_sql} AND g.gate = 'release'
-  AND NOT EXISTS (
-    SELECT 1 FROM public.ledger_transactions
-    WHERE order_id = {order_sql} AND kind = 'release_to_vendor');
-COMMIT;
 """
     )
     if not result.ok:
         raise CodBookingGuardError(
-            code="release_gate_revert_failed",
-            message="The held release could not be reset; ask engineering before retrying",
+            code="cod_booking_failed",
+            message="The cash was not booked. Nothing was changed; try again",
             http_status=503,
             details={"reason": result.error},
         )

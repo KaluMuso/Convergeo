@@ -202,3 +202,36 @@ COMMIT;
     if outcome == "release_in_progress":
         raise OrderMoneyGateError("release_in_progress")
     raise OrderMoneyGateError("gate_lookup_failed")
+
+
+def release_unused_refund_gate(order_id: str) -> bool:
+    """Give back a ``refund`` claim that no refund stands behind; ``True`` when removed.
+
+    A refund claims the gate before its amount checks. When one of those refuses it, the
+    claim would otherwise stay and block the shop's release for good. Kept while any
+    active refund row or refund posting exists: then the drain is real, or about to be
+    (a refund re-asserts its claim once its row is visible).
+    """
+    order_sql = _sql_uuid(order_id)
+    statuses_sql = ", ".join(sql_literal(s) for s in sorted(ACTIVE_REFUND_STATUSES))
+    refund_kinds_sql = ", ".join(sql_literal(k) for k in sorted(REFUND_LEDGER_KINDS))
+    result = run_sql_script(
+        f"""
+BEGIN;
+{order_row_share_lock_sql(order_sql)}
+SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+DELETE FROM public.order_money_gates g
+WHERE g.order_id = {order_sql} AND g.gate = 'refund'
+  AND NOT EXISTS (
+    SELECT 1 FROM public.refunds
+    WHERE order_id = {order_sql} AND status IN ({statuses_sql}))
+  AND NOT EXISTS (
+    SELECT 1 FROM public.ledger_transactions
+    WHERE order_id = {order_sql} AND kind IN ({refund_kinds_sql}))
+RETURNING 'released';
+COMMIT;
+"""
+    )
+    if not result.ok:
+        raise OrderMoneyGateError("gate_release_failed")
+    return "released" in result.rows

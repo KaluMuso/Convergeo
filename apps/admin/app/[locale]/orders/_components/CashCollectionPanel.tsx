@@ -24,10 +24,18 @@ type Props = {
   onSuccess: () => void;
 };
 
+/** Reasons the server gives for cash that cannot be booked yet. */
+const BLOCKED_REASONS = [
+  "remittance_missing",
+  "remittance_amount_differs",
+  "no_delivery_record",
+] as const;
+
 /**
  * Books the cash of a delivered cash order that has no ledger entry (for example when
- * the order was marked delivered with the handover code alone). The API call is
- * idempotent: a second press books nothing twice.
+ * the shop delivered the order itself). The API call is idempotent: a second press books
+ * nothing twice. A rider's cash is not offered until its hand-in is on record; the panel
+ * then says why instead of showing the button.
  */
 export function CashCollectionPanel({
   mode = "book",
@@ -39,6 +47,8 @@ export function CashCollectionPanel({
   const t = useTranslations("admin.orders.cashCollection");
   const finishing = mode === "finish";
   const missing = order.cod_booking?.missing ?? [];
+  const blocked = finishing ? null : (order.cod_booking?.blocked_reason ?? null);
+  const heldByShop = order.cod_booking?.collected_by === "vendor";
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +89,11 @@ export function CashCollectionPanel({
     >
       <h2 className="font-medium text-text">{finishing ? t("finishTitle") : t("title")}</h2>
       <p className="text-sm text-muted">{finishing ? t("finishExplain") : t("explain")}</p>
+      {blocked !== null ? (
+        <p className="text-sm text-text" data-testid="cash-collection-blocked">
+          {t(`blocked.${BLOCKED_REASONS.find((reason) => reason === blocked) ?? "other"}`)}
+        </p>
+      ) : null}
       {finishing && missing.length > 0 ? (
         <ul className="list-disc pl-5 text-sm text-muted" data-testid="cash-collection-missing">
           {missing.map((part) => (
@@ -97,15 +112,17 @@ export function CashCollectionPanel({
           {t("success", { amount: formatK(bookedNgwee, { locale }) })}
         </p>
       ) : null}
-      <button
-        type="button"
-        className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] disabled:opacity-60"
-        onClick={() => setOpen(true)}
-        disabled={bookedNgwee !== null}
-        data-testid="cash-collection-open"
-      >
-        {finishing ? t("finishButton") : t("button")}
-      </button>
+      {blocked === null ? (
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] disabled:opacity-60"
+          onClick={() => setOpen(true)}
+          disabled={bookedNgwee !== null}
+          data-testid="cash-collection-open"
+        >
+          {finishing ? t("finishButton") : t("button")}
+        </button>
+      ) : null}
 
       <ConfirmModal
         open={open}
@@ -120,7 +137,9 @@ export function CashCollectionPanel({
           <p>
             {finishing
               ? t("finishSummary")
-              : t("confirmSummary", { amount: formatK(amountNgwee, { locale }) })}
+              : t(heldByShop ? "confirmSummaryShop" : "confirmSummary", {
+                  amount: formatK(amountNgwee, { locale }),
+                })}
           </p>
         }
       >

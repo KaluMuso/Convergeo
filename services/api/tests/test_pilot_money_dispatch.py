@@ -21,6 +21,7 @@ from app.services.payments.cod import (
     collection_idempotency_key,
     confirm_cod_collection,
 )
+from tests.cod_custody import deliver_by_rider
 from tests.rls.conftest import PgConn, apply_migrations, seed_matrix_fixtures
 
 CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
@@ -196,6 +197,7 @@ class TestCodAutoConfirm:
         # delivered → completed by the customer before ops confirmed the cash.
         order_id = _insert_order(db, status="completed", cod=True)
 
+        deliver_by_rider(db, order_id, ITEMS_NGWEE + FEE_NGWEE)
         result = confirm_cod_collection(order_id=order_id, actor_id=ADMIN_ID, note="Rider remitted")
 
         assert result.created is True
@@ -228,6 +230,7 @@ class TestCodDeliveryFeeToPlatform:
         escrow_before = account_balance_ngwee(ESCROW_ID)
         commission = ITEMS_NGWEE * RATE_BPS // 10_000
 
+        deliver_by_rider(db, order_id, ITEMS_NGWEE + FEE_NGWEE)
         result = confirm_cod_collection(order_id=order_id, actor_id=ADMIN_ID, note="Cash in")
 
         assert result.net_vendor_ngwee == ITEMS_NGWEE - commission
@@ -295,6 +298,7 @@ class TestCodCashHolder:
         order_id = _insert_order(db, status="delivered", cod=True)
         cash_before = account_balance_ngwee(PLATFORM_CASH_ID)
 
+        deliver_by_rider(db, order_id, ITEMS_NGWEE + FEE_NGWEE)
         confirm_cod_collection(order_id=order_id, actor_id=ADMIN_ID, note="Remitted by rider")
 
         assert account_balance_ngwee(PLATFORM_CASH_ID) == cash_before + ITEMS_NGWEE + FEE_NGWEE

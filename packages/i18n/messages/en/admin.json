@@ -1321,6 +1321,13 @@
       "finishExplain": "The cash for this order was booked, but a step after it did not finish. Finish the booking to complete what is missing. Nothing already booked is booked again.",
       "finishButton": "Finish cash booking",
       "finishSummary": "This completes only the missing steps of the cash booking for this order. Nothing already booked is booked again.",
+      "confirmSummaryShop": "You confirm that the shop took {amount} in cash for this order and keeps it. This books Convergeo's commission, and any delivery fee, as owed by the shop.",
+      "blocked": {
+        "remittance_missing": "The rider's cash for this order is not recorded as received. Record the rider's remittance first. That also books the cash.",
+        "remittance_amount_differs": "The cash the rider handed in differs from this order's amount. Settle the difference before booking the cash.",
+        "no_delivery_record": "There is no record of who delivered this order or handed in its cash, so the cash cannot be booked here.",
+        "other": "This cash cannot be booked yet."
+      },
       "missing": {
         "commission": "Convergeo's commission",
         "delivery_fee": "The delivery fee",

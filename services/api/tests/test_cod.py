@@ -22,6 +22,7 @@ from app.services.payments.cod import (
     refuse_cod_collection,
     reversal_idempotency_key,
 )
+from tests.cod_custody import deliver_by_rider
 from tests.rls.conftest import (
     MIGRATIONS_DIR,
     PERSONA_UIDS,
@@ -258,6 +259,7 @@ class TestCodCollectionConfirm:
 
         record_cod_receivable(order_id=order_id)
 
+        deliver_by_rider(db, order_id, collectable)
         result = confirm_cod_collection(
             order_id=order_id,
             actor_id=str(uuid.uuid4()),
@@ -305,6 +307,7 @@ class TestCodCollectionConfirm:
             status="delivered",
         )
         record_cod_receivable(order_id=order_id)
+        deliver_by_rider(db, order_id, subtotal)
         confirm_cod_collection(
             order_id=order_id,
             actor_id=str(uuid.uuid4()),
@@ -560,6 +563,7 @@ class TestCodIdempotency:
         )
         record_cod_receivable(order_id=order_id)
 
+        deliver_by_rider(db, order_id, subtotal)
         first = confirm_cod_collection(
             order_id=order_id,
             actor_id=str(uuid.uuid4()),

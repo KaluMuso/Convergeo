@@ -5,15 +5,17 @@ Cash model (platform-collect):
   ``platform_cash``; the vendor's net share is credited to ``vendor_payable`` for
   later payout. Commission is captured from the escrow pipeline opened at order time.
 
-Who holds the cash is decided by the order's fulfilment, never by who clicks:
-  * ``delivery`` — the platform's rider collects items + fee and remits to the
-    platform (platform-collect, above). Only ops (admin) may confirm it, after
-    the remittance arrives; a vendor confirmation is refused.
-  * ``pickup`` — the vendor takes the cash at its own counter. Collection posts
-    ``cod_collected_by_vendor`` (debit vendor_payable, credit cod_receivable),
+Who holds the cash is decided by who delivered the order, never by who clicks
+(``cod_cash_holder``):
+  * **Convergeo delivery** — the platform's rider collects items + fee and remits to
+    the platform (platform-collect, above). Only ops (admin) may confirm it, and only
+    once the rider's remittance is recorded; a vendor confirmation is refused.
+  * **Pickup, or the shop delivered it itself** — the vendor takes the cash. Collection
+    posts ``cod_collected_by_vendor`` (debit vendor_payable, credit cod_receivable),
     never ``platform_cash``: after commission capture + release the vendor's
-    payable nets to the commission the vendor owes the platform, so a later
-    payout cannot pay the vendor a second time. Vendor or admin may confirm.
+    payable nets to what the vendor owes the platform (commission, and the delivery fee
+    if the customer paid one), so a later payout cannot pay the vendor a second time.
+    Vendor or admin may confirm.
 
 Every first confirmation writes an ``audit_log`` row (``cod.collection_confirmed``)
 naming the confirming actor and who holds the cash.
@@ -34,6 +36,7 @@ from app.services.commissions.engine import (
     capture_order_commission,
     compute_order_commission,
 )
+from app.services.db import SqlTransactionError, sql_transaction
 from app.services.ledger.engine import (
     LedgerError,
     assert_postings_balanced,
@@ -58,9 +61,14 @@ from app.services.orders.state import (
 )
 from app.services.payments.cod_booking_guard import (
     assert_door_payment_resolved,
-    collection_guard_sql,
+    lock_order_money,
     release_guard_sql,
-    revert_release_claim,
+)
+from app.services.payments.cod_cash_holder import (
+    COLLECTED_BY_PLATFORM,
+    COLLECTED_BY_VENDOR,
+    assert_cash_received,
+    load_cash_custody,
 )
 
 _UUID_RE = re.compile(
@@ -370,13 +378,12 @@ def record_cod_receivable(*, order_id: str) -> CodReceivableResult:
     )
 
 
-COLLECTED_BY_PLATFORM = "platform_courier"
-COLLECTED_BY_VENDOR = "vendor"
-
-
-def cod_cash_holder(fulfilment: str) -> str:
-    """Who physically takes the customer's COD cash for this fulfilment."""
-    return COLLECTED_BY_VENDOR if fulfilment == "pickup" else COLLECTED_BY_PLATFORM
+#: The rail that actually took the money, read from the collection posting itself.
+_COLLECTOR_BY_LEDGER_KIND = {
+    LedgerTemplate.COD_COLLECTED.value: COLLECTED_BY_PLATFORM,
+    LedgerTemplate.COD_COLLECTED_BY_VENDOR.value: COLLECTED_BY_VENDOR,
+    LedgerTemplate.DOOR_PAYMENT_COLLECTED.value: "mobile_money",
+}
 
 
 def _record_collection_audit(
@@ -445,6 +452,24 @@ def cod_booking_status(order_id: str) -> Any:
         return None
 
 
+def cash_booking_preview(order_id: str) -> tuple[str, str | None] | None:
+    """(who took the cash, why it cannot be booked yet) for a cash order not yet booked.
+
+    Read model for the admin order page. ``None`` when unknown: the page then shows no
+    hint, and the server still decides when the button is pressed.
+    """
+    from app.services.payments import door as door_payments
+
+    try:
+        ctx = _load_cod_order(order_id)
+        if door_payments.paid_by_mobile_money(order_id):
+            return "mobile_money", None
+        custody = load_cash_custody(order_id)
+        return custody.collected_by, custody.blocked_reason(ctx.collectable_ngwee)
+    except Exception:  # noqa: BLE001 - a read-model hint must never break the order page
+        return None
+
+
 def confirm_cod_collection(
     *,
     order_id: str,
@@ -452,47 +477,58 @@ def confirm_cod_collection(
     note: str,
     actor_role: ActorRole = ActorRole.ADMIN,
 ) -> CodCollectionResult:
-    """Confirm COD cash collected at delivery — ledger + commission + vendor net.
+    """Book a delivered order's cash: collection, commission, delivery fee, vendor net.
 
-    Retries heal a partial prior run: if ``cod-collect-*`` already exists but
-    commission/release were skipped, idempotent posts finish the drain. D17
-    ``claim_release_gate`` blocks release when a refund owns the escrow drain.
+    One transaction under the order money lock: every check and every posting commits
+    together or not at all, so a refusal or a crash part-way leaves nothing half-booked
+    and no claimed gate behind. An order half-booked by an earlier release is still
+    finished by the same call (each posting is idempotent).
     """
-    from app.services.escrow.order_money_gate import (
-        OrderMoneyGateError,
-        claim_release_gate,
-    )
-    from app.services.escrow.release_accounting import (
-        ReleaseAccountingError,
-        capture_order_delivery_fee,
-        compute_release_amounts,
-        order_has_open_dispute,
-        post_order_delivery_funding,
-        release_blocked_reason,
-    )
-
-    ctx = _load_cod_order(order_id)
-    _assert_cod_order(ctx)
-
-    collected_by = cod_cash_holder(ctx.fulfilment)
-    if actor_role == ActorRole.VENDOR and collected_by != COLLECTED_BY_VENDOR:
-        # The rider collects delivery COD for the platform: only ops may book
-        # it, once the remittance arrives (otherwise platform_cash is invented).
-        raise CodError(
-            code="cod_platform_collects",
-            message="Cash for delivered COD orders is confirmed by Convergeo operations",
-            http_status=403,
-            details={"fulfilment": ctx.fulfilment, "collected_by": collected_by},
-        )
     if actor_role not in (ActorRole.VENDOR, ActorRole.ADMIN):
         raise CodError(
             code="forbidden",
             message="Only operations or the collecting vendor may confirm COD cash",
             http_status=403,
         )
+    try:
+        with sql_transaction():
+            lock_order_money(order_id)
+            result = _book_collection_locked(
+                order_id=order_id, actor_id=actor_id, actor_role=actor_role
+            )
+    except SqlTransactionError as exc:
+        raise CodError(
+            code="cod_booking_failed",
+            message="The cash was not booked. Nothing was changed; try again",
+            http_status=503,
+            details={"reason": str(exc)},
+        ) from exc
 
-    collect_key = collection_idempotency_key(order_id)
-    existing_collect = _fetch_transaction_by_idempotency_key(collect_key)
+    # Flip delivered→completed when collect books (or heal after a prior crash).
+    # Separate on purpose: it takes its own locks and is retried by the same call.
+    # Idempotent retries may already be completed — ignore illegal transitions.
+    from app.services.orders.state import OrderTransitionError
+
+    try:
+        transition_order(
+            order_id=order_id,
+            event=OrderEvent.AUTO_CONFIRM,
+            actor_role=ActorRole.SYSTEM,
+            actor_id=SYSTEM_ACTOR_ID,
+            note=note,
+        )
+    except OrderTransitionError:
+        pass
+    return result
+
+
+def _assert_collection_allowed(ctx: CodOrderContext) -> None:
+    """Order status, refund and dispute checks (the caller holds the order money lock)."""
+    from app.services.escrow.release_accounting import (
+        ReleaseAccountingError,
+        order_has_open_dispute,
+        release_blocked_reason,
+    )
 
     allowed = _COLLECTABLE_STATUSES | _COMPLETED_UNCOLLECTED_STATUSES
     # Also when the collect row already exists (a door-paid order still on its way): the
@@ -505,7 +541,7 @@ def confirm_cod_collection(
             details={"status": ctx.status, "required": sorted(allowed)},
         )
 
-    blocked = release_blocked_reason(status=ctx.status, order_id=order_id)
+    blocked = release_blocked_reason(status=ctx.status, order_id=ctx.order_id)
     if blocked is not None:
         raise CodError(
             code="release_blocked",
@@ -516,8 +552,9 @@ def confirm_cod_collection(
 
     # Confirming cash also releases the shop's net. An open dispute holds that release
     # (the release workflows check it), so refuse here rather than pay out around it.
+    # Opening a dispute takes the lock we hold, so none can slip in before we commit.
     try:
-        dispute_open = order_has_open_dispute(order_id)
+        dispute_open = order_has_open_dispute(ctx.order_id)
     except ReleaseAccountingError as exc:
         raise CodError(
             code="dispute_lookup_failed",
@@ -533,10 +570,47 @@ def confirm_cod_collection(
             details={"reason": "open_dispute"},
         )
 
-    if existing_collect is None:
+
+def _book_collection_locked(
+    *, order_id: str, actor_id: str, actor_role: ActorRole
+) -> CodCollectionResult:
+    """Every check and posting of ``confirm_cod_collection``, inside its transaction."""
+    from app.services.escrow.order_money_gate import (
+        OrderMoneyGateError,
+        claim_release_gate,
+    )
+    from app.services.escrow.release_accounting import (
+        ReleaseAccountingError,
+        capture_order_delivery_fee,
+        compute_release_amounts,
+        post_order_delivery_funding,
+    )
+    from app.services.payments import door as door_payments
+
+    ctx = _load_cod_order(order_id)
+    _assert_cod_order(ctx)
+
+    custody = load_cash_custody(order_id)
+    if actor_role == ActorRole.VENDOR and custody.collected_by != COLLECTED_BY_VENDOR:
+        # The rider collects this cash for the platform: only ops may book it, once
+        # the remittance arrives (otherwise platform_cash is invented).
+        raise CodError(
+            code="cod_platform_collects",
+            message="Cash for delivered COD orders is confirmed by Convergeo operations",
+            http_status=403,
+            details={"fulfilment": ctx.fulfilment, "collected_by": custody.collected_by},
+        )
+    _assert_collection_allowed(ctx)
+
+    collect_key = collection_idempotency_key(order_id)
+    already_collected = _fetch_transaction_by_idempotency_key(collect_key) is not None
+    paid_by_door_mobile_money = door_payments.paid_by_mobile_money(order_id)
+    if not already_collected:
         # Not yet booked: an unsettled or unknown door payment, or a failed lookup, refuses
         # (a booking that already exists is only being finished, so it is not re-judged).
         assert_door_payment_resolved(order_id)
+        if not paid_by_door_mobile_money:
+            assert_cash_received(custody, collectable_ngwee=ctx.collectable_ngwee)
 
     try:
         amounts = compute_release_amounts(
@@ -562,8 +636,12 @@ def confirm_cod_collection(
             details={"reason": exc.code},
         ) from exc
 
-    receivable_key = receivable_idempotency_key(order_id)
-    if _fetch_transaction_by_idempotency_key(receivable_key) is None:
+    # A door payment books its collection when the money arrives, before delivery. The
+    # booking is only a repair when one of this function's own postings already exists.
+    repaired = _booking_already_started(order_id) or (
+        already_collected and not paid_by_door_mobile_money
+    )
+    if _fetch_transaction_by_idempotency_key(receivable_idempotency_key(order_id)) is None:
         record_cod_receivable(order_id=order_id)
 
     txn_ids: list[str] = []
@@ -571,46 +649,31 @@ def confirm_cod_collection(
     # Pay at the door: an order paid by verified mobile money must never be
     # booked as cash the rider collected (and owes). Book its door collection
     # first under the shared cod-collect key; the post below then resolves to it.
-    from app.services.payments import door as door_payments
+    if paid_by_door_mobile_money:
+        door_payments.book_door_collection_for_order(order_id)
 
-    paid_by_door_mobile_money = door_payments.book_door_collection_for_order(order_id)
-
-    try:
-        collected = post_transaction(
-            idempotency_key=collect_key,
-            template=(
-                LedgerTemplate.COD_COLLECTED_BY_VENDOR
-                if collected_by == COLLECTED_BY_VENDOR
-                else LedgerTemplate.COD_COLLECTED
-            ),
-            order_id=order_id,
-            collected_ngwee=ctx.collectable_ngwee,
-            vendor_id=ctx.vendor_id,
-            # Order lock + dispute re-check in the collection's own transaction.
-            precondition_sql=collection_guard_sql(order_id),
-        )
-    except LedgerError as exc:
-        if "release_held_open_dispute" in str(exc):
-            revert_release_claim(order_id)
-            raise CodError(
-                code="release_held",
-                message="This order has an open dispute. Resolve it before confirming the cash",
-                http_status=409,
-                details={"reason": "open_dispute"},
-            ) from exc
-        raise
+    collected = post_transaction(
+        idempotency_key=collect_key,
+        template=(
+            LedgerTemplate.COD_COLLECTED_BY_VENDOR
+            if custody.collected_by == COLLECTED_BY_VENDOR
+            else LedgerTemplate.COD_COLLECTED
+        ),
+        order_id=order_id,
+        collected_ngwee=ctx.collectable_ngwee,
+        vendor_id=ctx.vendor_id,
+    )
     txn_ids.append(collected.id)
-    # Always: a retry after a crash between the collection and its audit writes the audit
-    # it is missing, exactly once (the write is guarded under the order lock).
+    # Always: a retry of a booking that lost its audit writes the audit it is missing,
+    # exactly once (the write is guarded under the order lock).
     _record_collection_audit(
         ctx=ctx,
         actor_id=actor_id,
         actor_role=actor_role,
-        # The rail that actually took the money: a door Mobile Money payment is not rider cash.
-        collected_by="mobile_money" if paid_by_door_mobile_money else collected_by,
+        collected_by=_COLLECTOR_BY_LEDGER_KIND.get(collected.kind, custody.collected_by),
         transaction_id=collected.id,
         net_vendor_ngwee=amounts.net_ngwee,
-        repaired=not collected.created,
+        repaired=repaired,
     )
 
     captured = capture_order_commission(
@@ -632,53 +695,7 @@ def confirm_cod_collection(
         txn_ids.append(funding_txn)
 
     if amounts.net_ngwee > 0:
-        try:
-            released = post_transaction(
-                idempotency_key=f"cod-release-{order_id}",
-                template=LedgerTemplate.RELEASE_TO_VENDOR,
-                order_id=order_id,
-                net_ngwee=amounts.net_ngwee,
-                vendor_id=ctx.vendor_id,
-                # Order lock + dispute re-check in the posting transaction itself.
-                precondition_sql=release_guard_sql(order_id, amounts.net_ngwee),
-            )
-        except LedgerError as exc:
-            if "release_already_posted" in str(exc) or "escrow_release_exceeds_held" in str(exc):
-                revert_release_claim(order_id)
-                raise CodError(
-                    code="release_not_payable",
-                    message=(
-                        "The shop's payment for this order was already made or the held "
-                        "cash no longer covers it. Check the order's ledger before finishing"
-                    ),
-                    http_status=409,
-                    details={"reason": "already_released_or_exceeds_held"},
-                ) from exc
-            if "release_held_open_dispute" in str(exc):
-                revert_release_claim(order_id)
-                raise CodError(
-                    code="release_held",
-                    message="This order has an open dispute. Resolve it before finishing the cash",
-                    http_status=409,
-                    details={"reason": "open_dispute"},
-                ) from exc
-            raise
-        txn_ids.append(released.id)
-
-    # Flip delivered→completed when collect books (or heal after a prior crash).
-    # Idempotent retries may already be completed — ignore illegal transitions.
-    from app.services.orders.state import OrderTransitionError
-
-    try:
-        transition_order(
-            order_id=order_id,
-            event=OrderEvent.AUTO_CONFIRM,
-            actor_role=ActorRole.SYSTEM,
-            actor_id=SYSTEM_ACTOR_ID,
-            note=note,
-        )
-    except OrderTransitionError:
-        pass
+        txn_ids.append(_release_vendor_net(ctx, net_ngwee=amounts.net_ngwee))
 
     return CodCollectionResult(
         order_id=order_id,
@@ -688,6 +705,50 @@ def confirm_cod_collection(
         transaction_ids=tuple(txn_ids),
         created=collected.created,
     )
+
+
+def _booking_already_started(order_id: str) -> bool:
+    """True when an earlier, unfinished confirmation left some of its postings behind."""
+    result = run_sql_script(
+        "SELECT count(*)::text FROM public.ledger_transactions "
+        f"WHERE order_id = {_sql_uuid(order_id, 'order_id')} AND kind IN "
+        "('commission_capture', 'delivery_fee_capture', 'release_to_vendor');"
+    )
+    if not result.ok or not result.rows:
+        raise LedgerError(f"booking lookup failed: {result.error}")
+    return result.rows[0] != "0"
+
+
+def _release_vendor_net(ctx: CodOrderContext, *, net_ngwee: int) -> str:
+    """Release the shop's net, refusing a second release or more than escrow holds."""
+    try:
+        return post_transaction(
+            idempotency_key=f"cod-release-{ctx.order_id}",
+            template=LedgerTemplate.RELEASE_TO_VENDOR,
+            order_id=ctx.order_id,
+            net_ngwee=net_ngwee,
+            vendor_id=ctx.vendor_id,
+            precondition_sql=release_guard_sql(ctx.order_id, net_ngwee),
+        ).id
+    except LedgerError as exc:
+        if "release_already_posted" in str(exc) or "escrow_release_exceeds_held" in str(exc):
+            raise CodError(
+                code="release_not_payable",
+                message=(
+                    "The shop's payment for this order was already made or the held "
+                    "cash no longer covers it. Check the order's ledger before finishing"
+                ),
+                http_status=409,
+                details={"reason": "already_released_or_exceeds_held"},
+            ) from exc
+        if "release_held_open_dispute" in str(exc):
+            raise CodError(
+                code="release_held",
+                message="This order has an open dispute. Resolve it before finishing the cash",
+                http_status=409,
+                details={"reason": "open_dispute"},
+            ) from exc
+        raise
 
 
 def refuse_cod_collection(

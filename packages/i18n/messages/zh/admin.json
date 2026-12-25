@@ -880,6 +880,13 @@
       "finishExplain": "此订单的现金已入账，但之后的某一步未完成。请完成入账以补全缺失的部分。已入账的内容不会重复入账。",
       "finishButton": "完成现金入账",
       "finishSummary": "这只会补全此订单现金入账中缺失的步骤。已入账的内容不会重复入账。",
+      "confirmSummaryShop": "您确认店铺已收取此订单的 {amount} 现金并自行保留。这会将 Convergeo 的佣金及配送费（如有）记为店铺应付款。",
+      "blocked": {
+        "remittance_missing": "骑手为此订单收取的现金尚未登记为已收到。请先登记骑手的交款，登记后现金会自动入账。",
+        "remittance_amount_differs": "骑手交来的现金与订单金额不符。请先处理差额，再将现金入账。",
+        "no_delivery_record": "没有记录显示谁配送了此订单或交来了现金，因此无法在此入账。",
+        "other": "这笔现金暂时无法入账。"
+      },
       "missing": {
         "commission": "Convergeo 的佣金",
         "delivery_fee": "配送费",

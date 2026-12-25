@@ -166,4 +166,42 @@ describe("CashCollectionPanel", () => {
     });
     expect(onSuccess).toHaveBeenCalledTimes(1);
   });
+
+  it("says why instead of offering the button while the rider's cash is not received", async () => {
+    const booking = {
+      state: "none",
+      missing: [],
+      collected_by: "platform_courier",
+      blocked_reason: "remittance_missing",
+    };
+    const { host } = await mount(vi.fn(), { cod_booking: booking });
+    expect(host.querySelector('[data-testid="cash-collection-blocked"]')?.textContent).toBe(
+      "blocked.remittance_missing",
+    );
+    expect(host.querySelector('[data-testid="cash-collection-open"]')).toBeNull();
+  });
+
+  it("shows a general reason when the server sends one it does not know", async () => {
+    const booking = {
+      state: "none",
+      missing: [],
+      blocked_reason: "something_new",
+    };
+    const { host } = await mount(vi.fn(), { cod_booking: booking });
+    expect(host.querySelector('[data-testid="cash-collection-blocked"]')?.textContent).toBe(
+      "blocked.other",
+    );
+  });
+
+  it("offers the button when the shop took the cash or the rider's hand-in is recorded", async () => {
+    const booking = {
+      state: "none",
+      missing: [],
+      collected_by: "vendor",
+      blocked_reason: null,
+    };
+    const { host } = await mount(vi.fn(), { cod_booking: booking });
+    expect(host.querySelector('[data-testid="cash-collection-open"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="cash-collection-blocked"]')).toBeNull();
+  });
 });

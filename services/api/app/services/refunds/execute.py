@@ -15,6 +15,7 @@ from app.services.coupons.rules import refund_discount_share_ngwee
 from app.services.escrow.order_money_gate import (
     OrderMoneyGateError,
     decide_refund_phase_under_gate,
+    release_unused_refund_gate,
 )
 from app.services.escrow.release_accounting import (
     ReleaseAccountingError,
@@ -717,22 +718,68 @@ def _complete_refund_money_path(
 
 
 def _mark_refund_failed_for_cap(
-    service_client: ServiceRoleClient, *, refund_id: str, breakdown: dict[str, Any]
+    service_client: ServiceRoleClient,
+    *,
+    refund_id: str,
+    breakdown: dict[str, Any],
+    reason: str = "refund_exceeds_paid",
 ) -> None:
-    """Best-effort ``failed`` marking for a refund the cap rejected.
+    """Best-effort ``failed`` marking for a refund the cap (or the escrow gate) rejected.
 
     If this write errors the row stays ``processing``; that is safe because a
     same-key retry resumes through ``_resume_processing_refund``, which re-checks the
     cap before doing anything. The caller still raises the original cap error.
     """
     failed_breakdown = dict(breakdown)
-    failed_breakdown["rejected_reason"] = "refund_exceeds_paid"
+    failed_breakdown["rejected_reason"] = reason
     try:
         service_client.client.table("refunds").update(
             {"status": "failed", "breakdown": failed_breakdown}
         ).eq("id", refund_id).execute()
     except Exception:
         logger.exception("could not mark capped refund %s failed", refund_id)
+
+
+def _give_back_refund_gate(order_id: str) -> None:
+    """A refused refund must not keep the escrow claimed. Never masks the refusal itself."""
+    try:
+        release_unused_refund_gate(order_id)
+    except OrderMoneyGateError:
+        logger.exception(
+            "refused refund kept its escrow claim",
+            extra={"alert": "refund_gate_not_released", "order_id": order_id},
+        )
+
+
+def _reassert_refund_gate(
+    service_client: ServiceRoleClient,
+    *,
+    order_id: str,
+    refund_id: str,
+    breakdown: dict[str, Any],
+) -> None:
+    """Confirm the escrow is still ours now that the refund row is visible.
+
+    Between our claim and our row, another refund on the same order may have been refused
+    and given the shared claim back, and a release may have taken it. From here on the
+    active row keeps the claim, so one check is enough. Nothing has been posted yet.
+    """
+    try:
+        decision = decide_refund_phase_under_gate(order_id)
+        still_ours = decision.phase == "pre_release"
+    except OrderMoneyGateError:
+        still_ours = False
+    if still_ours:
+        return
+    _mark_refund_failed_for_cap(
+        service_client, refund_id=refund_id, breakdown=breakdown, reason="release_in_progress"
+    )
+    raise AppError(
+        "release_in_progress",
+        "Vendor release is in progress; retry refund shortly",
+        409,
+        {"order_id": order_id},
+    )
 
 
 def _resume_processing_refund(
@@ -1150,6 +1197,7 @@ def execute_refund(
                 + summary.advance_recovered_ngwee
             )
             if refund_amount + coupon_share.promo_return_ngwee > remaining_escrow_ngwee:
+                _give_back_refund_gate(order_id)
                 raise AppError(
                     "refund_exceeds_escrow",
                     "Refund amount exceeds remaining escrow for this order",
@@ -1178,9 +1226,11 @@ def execute_refund(
         # would make us reject our own refund. Return/resume the winner instead.
         # Any other (genuine) overrun, or no same-key row, still fails closed.
         if getattr(exc, "code", None) != "refund_exceeds_paid":
+            _give_back_refund_gate(order_id)
             raise
         winner = _find_existing_refund(service_client, source_key=source_key)
         if winner is None:
+            _give_back_refund_gate(order_id)
             raise
         return _return_or_resume_same_key(
             service_client,
@@ -1259,9 +1309,11 @@ def execute_refund(
         # Source-key unique index rejected a concurrent/retried second insert for
         # this caller. Resume the winner if mid-flight; return completed as-is.
         if getattr(exc, "code", None) != _UNIQUE_VIOLATION:
+            _give_back_refund_gate(order_id)
             raise
         raced = _find_existing_refund(service_client, source_key=source_key)
         if raced is None:
+            _give_back_refund_gate(order_id)
             raise
         return _return_or_resume_same_key(
             service_client,
@@ -1288,7 +1340,12 @@ def execute_refund(
         )
     except AppError:
         _mark_refund_failed_for_cap(service_client, refund_id=refund_id, breakdown=breakdown)
+        _give_back_refund_gate(order_id)
         raise
+    if gate_decision.claimed:
+        _reassert_refund_gate(
+            service_client, order_id=order_id, refund_id=refund_id, breakdown=breakdown
+        )
 
     return _complete_refund_money_path(
         service_client=service_client,

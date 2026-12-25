@@ -110,10 +110,16 @@ class TimelineEventOut(BaseModel):
 
 
 class CodBookingOut(BaseModel):
-    """Whether a confirmed cash collection is fully booked (``complete``) or needs finishing."""
+    """Whether a confirmed cash collection is fully booked (``complete``) or needs finishing.
+
+    ``none``: a delivered cash order whose cash is not booked yet. ``collected_by`` says who
+    took it, ``blocked_reason`` why it cannot be booked now (``None``: it can).
+    """
 
     state: str
     missing: list[str] = []
+    collected_by: str | None = None
+    blocked_reason: str | None = None
 
 
 class OrderDetailOut(BaseModel):
@@ -688,12 +694,18 @@ def _build_order_detail(
 
 
 def _cod_booking_out(order_row: dict[str, Any], ledger: list[Any]) -> CodBookingOut | None:
-    """Only an order with its cash booked can be half-booked; skip the lookups otherwise."""
+    """The cash booking's state, for delivered cash orders and those already booked."""
     if not order_row.get("cod"):
         return None
+    from app.services.payments.cod import cash_booking_preview, cod_booking_status
+
     if not any(txn.kind in _CASH_BOOKED_KINDS for txn in ledger):
-        return None
-    from app.services.payments.cod import cod_booking_status
+        if order_row.get("status") not in ("delivered", "completed"):
+            return None
+        preview = cash_booking_preview(str(order_row["id"]))
+        if preview is None:
+            return None
+        return CodBookingOut(state="none", collected_by=preview[0], blocked_reason=preview[1])
 
     status = cod_booking_status(str(order_row["id"]))
     if status is None or status.state == "none":
