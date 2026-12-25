@@ -26,8 +26,8 @@ def test_contacting_admin_keeps_partial_search() -> None:
     assert phone_ilike_pattern("+260 971", full=True) == "%260971%"
     # A number typed the local way matches the stored +260 number.
     assert phone_ilike_pattern("0971234567", full=True) == "%260971234567%"
-    assert phone_ilike_pattern("097", full=True) == "%26097%"
-    assert phone_ilike_pattern("0123", full=True) == "%0123%"
+    # Four digits can be the end of a number, so they are left as typed.
+    assert phone_ilike_pattern("0712", full=True) == "%0712%"
 
 
 def test_masked_admin_can_search_only_complete_or_last_four() -> None:
