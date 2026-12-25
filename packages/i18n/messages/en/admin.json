@@ -176,6 +176,24 @@
         "lane": "Lane {lane}",
         "openOrder": "Open order"
       },
+      "refundsOwed": {
+        "title": "Refunds owed",
+        "subtitle": "Paid orders that were cancelled and have not been refunded yet. Read-only: this list moves no money.",
+        "promise": "Buyers are promised a refund within {hours} hours. Refunds are sent by hand.",
+        "byHandNote": "A refund sent by hand stays on this list for now. Check the Hand payments sheet before you pay, so nobody is paid twice. Orders that never arrived but were not cancelled are not shown here.",
+        "empty": "No cancelled paid orders are waiting for a refund.",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view refunds owed.",
+        "error": "Could not load refunds owed.",
+        "cancelledAt": "Cancelled {at}",
+        "dueBy": "Refund due by {at}",
+        "left": "{h} h {m} min left",
+        "late": "{h} h {m} min late",
+        "cutOff": "Only the 200 oldest rows are shown and more orders are waiting. Ask for the list to be extended before you rely on it.",
+        "releasedToShop": "Some or all of this order's money was already released to the shop. Check the amount before you refund.",
+        "refundStarted": "A refund has been started.",
+        "openOrder": "Open order"
+      },
       "whatsappOutbox": {
         "title": "WhatsApp outbox",
         "subtitle": "Recent WhatsApp notification queue rows — destinations masked. Read-only.",

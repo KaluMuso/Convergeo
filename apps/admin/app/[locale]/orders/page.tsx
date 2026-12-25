@@ -31,6 +31,7 @@ export default async function OrdersPage({ params }: PageProps) {
   const t = await getAdminTranslator(locale, "admin.orders");
   const tToday = await getAdminTranslator(locale, "admin.boards.views.ordersToday");
   const tReturns = await getAdminTranslator(locale, "admin.boards.views.returnsInProgress");
+  const tOwed = await getAdminTranslator(locale, "admin.boards.views.refundsOwed");
 
   return (
     <AdminPage
@@ -56,6 +57,11 @@ export default async function OrdersPage({ params }: PageProps) {
             href: `/${locale}/orders/returns`,
             label: tReturns("title"),
             anyOf: ["finance.read", "finance.operate", "support.manage"],
+          },
+          {
+            href: `/${locale}/orders/refunds-owed`,
+            label: tOwed("title"),
+            anyOf: ["finance.read", "finance.operate"],
           },
         ]}
       />
