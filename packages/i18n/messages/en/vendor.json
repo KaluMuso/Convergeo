@@ -3284,6 +3284,22 @@
         "band": "{label}: {fee}",
         "methodTitle": "Switch to a Convergeo courier?"
       }
+    },
+    "supplierInvoice": {
+      "heading": "Proof from your supplier",
+      "body": "Sell a real brand? Add a photo of the paper your supplier gave you when you bought the stock. Only Convergeo's main admins can open it, and every time it is opened we keep a record.",
+      "noteLabel": "Which brand is it for? (optional)",
+      "chooseFile": "Choose a photo of the paper",
+      "upload": "Send photo",
+      "uploading": "Sending…",
+      "receivedTitle": "Received",
+      "receivedOn": "Received on {date}",
+      "none": "You have not sent a photo yet.",
+      "sent": "Thank you. We received your photo.",
+      "invalidType": "Choose a JPEG, PNG or WebP photo.",
+      "tooLarge": "That photo is too big. Choose one under 10 MB.",
+      "failed": "We couldn't send the photo. Try again.",
+      "loadFailed": "We couldn't load your photos."
     }
   },
   "collections": {
