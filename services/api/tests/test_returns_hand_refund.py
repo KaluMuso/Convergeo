@@ -1241,10 +1241,10 @@ def test_ledger_failure_releases_the_claim_so_the_admin_can_retry(ledger: _Ledge
     assert fake.tables["returns"].rows[0]["status"] == "completed"
 
 
-def test_unrelated_unique_violation_is_not_treated_as_a_lost_delivery_claim() -> None:
+def test_only_the_one_live_return_index_is_read_as_a_duplicate_return() -> None:
     assert not lane1_service._is_unique_violation(RuntimeError("23505 some_other_idx"))
     assert lane1_service._is_unique_violation(
-        RuntimeError('violates unique constraint "returns_delivery_once_per_order_uidx"')
+        RuntimeError('violates unique constraint "returns_one_live_per_item_uidx"')
     )
 
 
@@ -1468,6 +1468,33 @@ def test_execute_refund_refuses_any_return_refund_on_a_cash_order() -> None:
         )
 
     assert caught.value.code == "cod_return_manual_review"
+
+
+@pytest.mark.parametrize("key", ["dispute-abc-refund", "dispute-abc-partial", None])
+def test_no_automatic_refund_of_any_kind_on_a_collected_cash_order(
+    key: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.refunds import execute as refunds_execute
+
+    fake = FakeSupabaseClient()
+    _seed_return(fake, cod=True)
+    monkeypatch.setattr(refunds_execute, "_cod_cash_collected", lambda _o: True)
+    monkeypatch.setattr(refunds_execute, "assert_customer_refund_allowed", lambda **_k: None)
+    monkeypatch.setattr(
+        refunds_execute, "assert_service_booking_not_consumed", lambda *_a, **_k: None
+    )
+
+    with pytest.raises(AppError) as caught:
+        refunds_execute.execute_refund(
+            service_client=_FakeServiceWrapper(fake),
+            order_id=ORDER_A_ID,
+            lane=1,
+            customer_momo="+260971234567",
+            idempotency_key=key,
+        )
+
+    assert caught.value.code == "cod_refund_by_hand"
+    assert "payouts" not in fake.tables or fake.tables["payouts"].rows == []
 
 
 def test_buyer_status_line_gets_the_refund_date_from_the_admin_only_table() -> None:

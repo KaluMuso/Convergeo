@@ -109,3 +109,58 @@ def park_return_for_hand_refund(
         message="Could not accept this return right now; nothing was changed",
         http_status=503,
     )
+
+
+def contest_script(*, return_id: str, order_id: str, opener_id: str, dispute_id: str) -> str:
+    """Close a ``requested`` return and open its dispute in one transaction."""
+    return_sql = _uuid_sql(return_id)
+    order_sql = _uuid_sql(order_id)
+    tag = f"ct_{uuid.uuid4().hex}"
+    return f"""
+BEGIN;
+{order_row_share_lock_sql(order_sql)}
+SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+DO ${tag}$
+DECLARE
+  v_evidence text[];
+BEGIN
+  UPDATE public.returns SET status = 'rejected'
+   WHERE id = {return_sql} AND status = 'requested'
+  RETURNING evidence_paths INTO v_evidence;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'return_transition_conflict';
+  END IF;
+  INSERT INTO public.disputes (id, order_id, opener_user_id, evidence_paths, status)
+  VALUES ({_uuid_sql(dispute_id)}, {order_sql}, {_uuid_sql(opener_id)},
+          coalesce(v_evidence, '{{}}'::text[]), 'open');
+END
+${tag}$;
+COMMIT;
+"""
+
+
+def contest_return(*, return_id: str, order_id: str, opener_id: str) -> str:
+    """Reject a contested return and open its dispute together; returns the dispute id.
+
+    The payout freeze counts open returns and open disputes. Two separate writes would leave
+    a moment (or, after a crash, for ever) in which neither held the shop's earnings.
+    """
+    dispute_id = str(uuid.uuid4())
+    result = run_sql_script(
+        contest_script(
+            return_id=return_id, order_id=order_id, opener_id=opener_id, dispute_id=dispute_id
+        )
+    )
+    if result.ok:
+        return dispute_id
+    if "return_transition_conflict" in (result.error or ""):
+        raise AppError(
+            code="return_transition_conflict",
+            message="Concurrent transition changed return state",
+            http_status=409,
+        )
+    raise AppError(
+        code="return_contest_unavailable",
+        message="Could not contest this return right now; nothing was changed",
+        http_status=503,
+    )

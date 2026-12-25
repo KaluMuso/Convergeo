@@ -31,7 +31,7 @@ from app.services.refunds.execute import (
 from app.services.refunds.math import compute_lane1_refund
 from app.services.refunds.payout_port import CustomerRail
 from app.services.returns import hand_refund_policy as policy
-from app.services.returns.park import park_return_for_hand_refund
+from app.services.returns.park import contest_return, park_return_for_hand_refund
 
 logger = logging.getLogger(__name__)
 
@@ -624,7 +624,7 @@ HAND_REFUND_PENDING_STATUS = "awaiting_hand_refund"
 
 
 def _is_unique_violation(exc: Exception) -> bool:
-    return "returns_delivery_once_per_order_uidx" in str(exc)
+    return "returns_one_live_per_item_uidx" in str(exc)
 
 
 def shop_funded_delivery_ngwee(order: dict[str, Any]) -> int:
@@ -832,38 +832,12 @@ def vendor_contest_lane1_return(
     )
     order_id = str(order["id"])
     customer_id = str(order["customer_id"])
-    evidence_paths = return_row.get("evidence_paths", [])
-    if not isinstance(evidence_paths, list):
-        evidence_paths = []
-
-    _cas_update_return_status(
-        service_client,
-        return_id,
-        expected_status="requested",
-        new_status="rejected",
-    )
-
-    dispute_response = (
-        service_client.client.table("disputes")
-        .insert(
-            {
-                "order_id": order_id,
-                "opener_user_id": customer_id,
-                "evidence_paths": evidence_paths,
-                "status": "open",
-            }
-        )
-        .execute()
-    )
-    dispute_row = _single_row(dispute_response)
-    if dispute_row is None:
-        rows = _rows(dispute_response)
-        dispute_row = rows[0] if rows else None
-    if dispute_row is None or not dispute_row.get("id"):
-        raise AppError(code="internal_error", message="Could not create dispute", http_status=500)
+    # Closing the return and opening the dispute is one transaction: the open return holds
+    # the shop's earnings, and the open dispute must take that over without a gap.
+    dispute_id = contest_return(return_id=return_id, order_id=order_id, opener_id=customer_id)
 
     updated = _load_return_row(service_client, return_id)
-    updated["_dispute_id"] = str(dispute_row["id"])
+    updated["_dispute_id"] = dispute_id
     return updated
 
 

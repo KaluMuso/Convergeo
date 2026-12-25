@@ -5,6 +5,7 @@ CI: unit tests only; DB integration tests require psql locally.
 
 from __future__ import annotations
 
+import threading
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -485,8 +486,35 @@ def test_vendor_accept_refuses_without_a_verified_destination_and_changes_nothin
     assert fake.tables["returns"].rows[0]["status"] == "requested"
 
 
-def test_vendor_contest_creates_dispute_row() -> None:
+def _contest_against(fake: FakeSupabaseClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The one-transaction contest, against the in-memory tables (real SQL: the pg tests)."""
+    lock = threading.Lock()
+
+    def contest_return(*, return_id: str, order_id: str, opener_id: str) -> str:
+        with lock:
+            row = next(r for r in fake.tables["returns"].rows if r["id"] == return_id)
+            if row["status"] != "requested":
+                raise AppError(
+                    code="return_transition_conflict", message="conflict", http_status=409
+                )
+            row["status"] = "rejected"
+            dispute_id = str(uuid4())
+            fake.tables["disputes"].rows.append(
+                {
+                    "id": dispute_id,
+                    "order_id": order_id,
+                    "opener_user_id": opener_id,
+                    "status": "open",
+                }
+            )
+            return dispute_id
+
+    monkeypatch.setattr(lane1_service, "contest_return", contest_return)
+
+
+def test_vendor_contest_creates_dispute_row(monkeypatch: pytest.MonkeyPatch) -> None:
     fake = FakeSupabaseClient()
+    _contest_against(fake, monkeypatch)
     _seed_fixture(fake, delivered_at=datetime.now(tz=UTC) - timedelta(hours=1))
     fake.tables["returns"].rows.append(
         {
@@ -638,10 +666,12 @@ def test_cas_update_return_status_raises_conflict_on_stale_state() -> None:
 def test_concurrent_accept_and_contest_exactly_one_wins(
     mock_execute_refund: MagicMock,
     mock_post_transaction: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import concurrent.futures
 
     fake = FakeSupabaseClient()
+    _contest_against(fake, monkeypatch)
     _seed_fixture(fake, delivered_at=datetime.now(tz=UTC) - timedelta(hours=1))
     fake.tables["returns"].rows.append(
         {
@@ -708,10 +738,13 @@ def test_concurrent_accept_and_contest_exactly_one_wins(
     assert len(fake.tables["disputes"].rows) <= 1
 
 
-def test_concurrent_contest_exactly_one_wins_no_duplicate_dispute() -> None:
+def test_concurrent_contest_exactly_one_wins_no_duplicate_dispute(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     import concurrent.futures
 
     fake = FakeSupabaseClient()
+    _contest_against(fake, monkeypatch)
     _seed_fixture(fake, delivered_at=datetime.now(tz=UTC) - timedelta(hours=1))
     fake.tables["returns"].rows.append(
         {

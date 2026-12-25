@@ -30,7 +30,12 @@ from app.services.orders.audit import sql_literal
 from app.services.payouts.gate import DISPUTE_REFUND_UNAVAILABLE_PAYOUTS_DISABLED
 from app.services.refunds.config import load_restocking_fee_bps
 from app.services.refunds.destination import resolve_operator_refund_destination
-from app.services.refunds.execute import _coupon_share, ensure_refund_allowed, execute_refund
+from app.services.refunds.execute import (
+    _coupon_share,
+    assert_refund_not_by_hand,
+    ensure_refund_allowed,
+    execute_refund,
+)
 from app.services.refunds.math import compute_lane2_refund, restocking_fee_ngwee
 from app.services.stock.claim import run_sql_script, sql_uuid
 
@@ -429,7 +434,8 @@ def _refuse_refund_after_release(
         f"""
 SELECT
   EXISTS (SELECT 1 FROM public.ledger_transactions
-          WHERE idempotency_key = {sql_literal(release_idempotency_key(order_id))})::text,
+          WHERE idempotency_key IN ({sql_literal(release_idempotency_key(order_id))},
+                                    {sql_literal(f"cod-release-{order_id}")}))::text,
   EXISTS (SELECT 1 FROM public.refunds
           WHERE order_id = {sql_uuid(order_id, "order_id")})::text;
 """
@@ -516,6 +522,7 @@ def resolve(
 
     order_id = snapshot.order_id
     if decision in ("resolved_refund", "resolved_partial"):
+        assert_refund_not_by_hand(service_client, order_id)
         _refuse_refund_after_release(service_client, order_id=order_id, decision=decision)
     # Payout kill switch: a refund outcome (full or partial) creates ledger drains
     # and a pending customer payout that the sweeper would send once payouts are

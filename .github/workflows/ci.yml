@@ -1853,7 +1853,7 @@ jobs:
         run: |
           psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 \
             -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; DROP SCHEMA IF EXISTS auth CASCADE; DROP SCHEMA IF EXISTS extensions CASCADE; DROP SCHEMA IF EXISTS reconciliation_private CASCADE; DROP EXTENSION IF EXISTS vector CASCADE; DROP EXTENSION IF EXISTS pg_trgm CASCADE;"
-          uv run pytest tests/test_returns_hand_refund_pg.py -q \
+          uv run pytest tests/test_returns_hand_refund_pg.py tests/test_returns_contest_freeze_pg.py -q \
             --junit-xml=returns-hand-refund-pg.xml
 
       - name: Prove the hand refund DB regression ran (no silent skip)
@@ -1868,6 +1868,8 @@ jobs:
               "test_two_sessions_recording_the_same_refund_post_once",
               "test_opening_a_return_waits_for_the_payout_reservation_lock",
               "test_buyers_and_shops_cannot_read_the_hand_refund_record",
+              "test_contesting_a_return_keeps_the_earnings_held",
+              "test_a_payout_reserved_before_the_return_waits_for_it",
           }
           try:
               cases = list(ET.parse("returns-hand-refund-pg.xml").getroot().iter("testcase"))

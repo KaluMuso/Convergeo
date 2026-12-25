@@ -1913,6 +1913,42 @@ async def test_payout_method_pause_blocks_cleared_hold_send(
 
 
 @pytest.mark.asyncio
+async def test_a_return_opened_after_the_payout_was_reserved_blocks_the_first_send(
+    service_client: FakeServiceClient,
+    fake_client: FakeSupabaseClient,
+    bank_payout_mock: AsyncMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The reserved payout waits, still never sent, and goes out once the return is closed."""
+    monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    row = await _hold_then_clear(service_client, fake_client, bank_payout_mock)
+    momo_payout = _echo_transfer()
+    held = {"value": True}
+    monkeypatch.setattr(
+        "app.services.payouts.retry.reserved_payouts_exceed_unfrozen_balance",
+        lambda _vendor_id: held["value"],
+    )
+
+    async def run() -> str:
+        with patch("app.services.payouts.retry._post_payout_ledger"):
+            return await retry_payout_row(
+                service_client,
+                row,
+                query_transfer_status=MagicMock(),
+                initiate_momo_payout=momo_payout,
+                initiate_bank_payout=bank_payout_mock,
+            )
+
+    assert await run() == "skipped"
+    momo_payout.assert_not_awaited()
+    assert row["resolve_snapshot"]["dispatch"] == {"state": "never_sent"}
+
+    held["value"] = False
+    assert await run() == "completed"
+    assert momo_payout.await_count == 1
+
+
+@pytest.mark.asyncio
 async def test_vendor_row_missing_destination_pins_fails_closed(
     service_client: FakeServiceClient,
     fake_client: FakeSupabaseClient,

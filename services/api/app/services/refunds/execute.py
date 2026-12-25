@@ -940,6 +940,20 @@ def _order_advance_recovered(order_id: str) -> bool:
     return summary.advance_recovered_ngwee > 0
 
 
+COD_REFUND_BY_HAND = "cod_refund_by_hand"
+
+
+def assert_refund_not_by_hand(service_client: ServiceRoleClient, order_id: str) -> None:
+    """Refuse an automatic refund on a cash order before anything else is looked up."""
+    if _order_is_cod_by_id(service_client, order_id):
+        raise AppError(
+            COD_REFUND_BY_HAND,
+            "Cash orders are refunded by hand, never automatically",
+            409,
+            {"order_id": order_id},
+        )
+
+
 def _order_is_cod_by_id(service_client: ServiceRoleClient, order_id: str) -> bool:
     rows = (
         service_client.client.table("orders")
@@ -1056,6 +1070,15 @@ def execute_refund(
         raise AppError(
             "cod_not_collected",
             "COD refunds require confirmed cash collection first",
+            409,
+            {"order_id": order_id},
+        )
+    # Collected cash is refunded by hand only (#1600). ``from_suspense`` pays back Mobile
+    # Money that really arrived late, so it is not cash and may go back automatically.
+    if _order_is_cod(order) and not from_suspense:
+        raise AppError(
+            COD_REFUND_BY_HAND,
+            "Cash orders are refunded by hand, never automatically",
             409,
             {"order_id": order_id},
         )
