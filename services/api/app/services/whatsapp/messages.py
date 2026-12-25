@@ -7,16 +7,24 @@ Regenerate it with ``scripts/sync_whatsapp_messages.py``.
 from __future__ import annotations
 
 import json
+import logging
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final
+
+logger = logging.getLogger(__name__)
 
 _PATH: Final = Path(__file__).resolve().parents[2] / "data" / "whatsapp_messages.json"
 
 
 @lru_cache(maxsize=1)
 def _snapshot() -> dict[str, Any]:
-    data = json.loads(_PATH.read_text("utf-8"))
+    try:
+        data = json.loads(_PATH.read_text("utf-8"))
+    except (OSError, ValueError) as exc:
+        # A lost confirmation must never stop the webhook: STOP itself is already applied.
+        logger.error("whatsapp.messages_unreadable", extra={"error_type": type(exc).__name__})
+        return {}
     return data if isinstance(data, dict) else {}
 
 

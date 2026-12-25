@@ -36,8 +36,23 @@ def test_languages_without_checked_text_get_english(locale: str, kind: Any) -> N
 
 
 def test_a_language_with_checked_text_keeps_it() -> None:
-    french = _resolve_compliance_message("fr", kind="stop")
-    assert french and french != _resolve_compliance_message("en", kind="stop")
+    french, locale = _resolve_compliance_message("fr", kind="stop")
+    assert locale == "fr"
+    assert french and french != _resolve_compliance_message("en", kind="stop")[0]
+
+
+def test_a_broken_snapshot_is_reported_and_never_raises(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    broken = tmp_path / "whatsapp_messages.json"
+    broken.write_text("{", encoding="utf-8")
+    monkeypatch.setattr(messages, "_PATH", broken)
+    messages._snapshot.cache_clear()
+    try:
+        assert messages.load_whatsapp_messages("en") == {}
+    finally:
+        messages._snapshot.cache_clear()
+    assert "whatsapp.messages_unreadable" in caplog.text
 
 
 def test_text_waiting_for_a_language_check_is_never_shipped(tmp_path: Path) -> None:

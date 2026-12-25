@@ -338,7 +338,8 @@ def _resolve_compliance_message(
     locale: str,
     *,
     kind: Literal["stop", "start"],
-) -> str:
+) -> tuple[str, str]:
+    """The confirmation text and the language it is really in (English when we have no other)."""
     key = "stopConfirmation" if kind == "stop" else "startConfirmation"
     for candidate in (locale.strip().lower(), "en"):
         messages = load_whatsapp_messages(candidate)
@@ -346,7 +347,7 @@ def _resolve_compliance_message(
         if isinstance(compliance, dict):
             value = compliance.get(key)
             if isinstance(value, str) and value.strip():
-                return value.strip()
+                return value.strip(), candidate
     msg = f"missing compliance message for {kind}"
     raise KeyError(msg)
 
@@ -372,7 +373,7 @@ def _enqueue_opt_confirmation(
     locale = profile.get("locale")
     locale_str = locale.strip().lower() if isinstance(locale, str) and locale.strip() else "en"
     try:
-        confirmation_body = _resolve_compliance_message(locale_str, kind=kind)
+        confirmation_body, text_locale = _resolve_compliance_message(locale_str, kind=kind)
     except KeyError:
         logger.warning(
             "whatsapp opt confirmation skipped: missing i18n copy",
@@ -391,7 +392,8 @@ def _enqueue_opt_confirmation(
             payload={
                 "recipient_id": profile_id,
                 "to": phone.strip(),
-                "locale": locale_str,
+                # The template must be in the language of the text, not of the profile.
+                "locale": text_locale,
                 "confirmation_body": confirmation_body,
             },
         )

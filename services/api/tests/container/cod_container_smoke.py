@@ -499,7 +499,7 @@ def assert_whatsapp_replies_have_text(name: str) -> None:
     code = (
         "from app.routers.webhooks_whatsapp import _resolve_compliance_message as text;"
         "from app.services.whatsapp.messages import load_whatsapp_messages as load;"
-        "assert all(text(loc, kind=kind) for loc in ('en', 'bem') for kind in ('stop', 'start'));"
+        "assert all(text(at, kind=k)[0] for at in ('en', 'bem') for k in ('stop', 'start'));"
         "assert load('en')['inbound']['noOrders'];"
         "print('__TEXT_OK__')"
     )
