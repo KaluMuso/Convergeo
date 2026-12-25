@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hmac
 import os
+import re
 from datetime import UTC, datetime
 from typing import Annotated, Any, Protocol
 from uuid import UUID
@@ -400,8 +401,12 @@ def _is_site_link(href: str) -> bool:
         return False
     if text == "" or text.startswith("#"):
         return True
+    # "/.//host" and "/%2e//host" turn into "//host", another site, once a browser tidies them.
+    path = re.split(r"[?#]", text.partition("://")[2] or text)[0].lower().replace("%2e", ".")
+    if "//" in path or any(part in {".", ".."} for part in path.split("/")):
+        return False
     if text.startswith("/"):
-        return not text.startswith("//")
+        return True
     return text.lower().startswith("https://") and is_allowed_url(text)
 
 

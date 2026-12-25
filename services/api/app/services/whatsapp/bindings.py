@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 from app.errors import AppError
 from app.services.identity import lookup_confirmed_phone
 from app.services.whatsapp.phones import e164, rows
-from app.supabase_client import SupabaseServiceClient
 
 _TABLE = "whatsapp_vendor_numbers"
 
@@ -20,7 +20,7 @@ def _one(client: Any, table: str, columns: str, row_id: str) -> dict[str, Any] |
 
 def _owner_phone(client: Any, owner_user_id: str) -> str | None:
     """The owner's number as confirmed by SMS code, never the one typed on the profile."""
-    return e164(lookup_confirmed_phone(SupabaseServiceClient(client), user_id=owner_user_id))
+    return e164(lookup_confirmed_phone(SimpleNamespace(client=client), user_id=owner_user_id))
 
 
 def live_binding(client: Any, vendor_id: str) -> dict[str, Any] | None:

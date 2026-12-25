@@ -353,6 +353,10 @@ FOREIGN_LINKS = [
     "//example.com",
     "/\\\\example.com",
     "/\t/example.com",
+    "/.//example.com",
+    "/en/..//example.com",
+    "/%2e//example.com",
+    "https://www.vergeo5.com//example.com",
     "javascript:alert(1)",
     "example.com",
 ]
