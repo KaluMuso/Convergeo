@@ -293,5 +293,17 @@
     "invalidHeading": "This link does not work",
     "invalidBody": "Open the link again from your email. If it still does not work, contact support and we will turn the alert off for you.",
     "failed": "We could not turn off the alert. Check your connection and try again."
+  },
+  "offersUnsubscribe": {
+    "title": "Stop offer emails",
+    "heading": "Stop offer emails?",
+    "body": "You will stop getting offers and weekly picks by email. Emails about your orders and your item alerts stay on.",
+    "button": "Stop offer emails",
+    "working": "Stopping…",
+    "doneHeading": "Offer emails are off",
+    "doneBody": "You will not get offers by email again. You can switch them back on in your account at any time.",
+    "invalidHeading": "This link does not work",
+    "invalidBody": "Open the link again from your email. If it still does not work, switch offers off in your account or contact support.",
+    "failed": "We could not stop the emails. Check your connection and try again."
   }
 }

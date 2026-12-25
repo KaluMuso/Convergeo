@@ -6,7 +6,8 @@ alerts, enqueueing notifications through the existing ``notification_outbox``
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Annotated, Any
+from uuid import UUID
 
 from app.core.internal_token import InternalTokenMisconfigured, resolve_internal_token, tokens_match
 from app.deps import get_supabase_client
@@ -15,7 +16,8 @@ from app.services.listings.availability import is_listing_available
 from app.services.notifications.alert_email import item_facts
 from app.services.notifications.alert_unsubscribe import alert_emails_enabled
 from app.services.notifications.dedupe import enqueue_outbox_row
-from fastapi import APIRouter, Depends, Request
+from app.services.notifications.weekly_picks_tick import WeeklyPicksTickResult, run_weekly_picks
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/internal/retention", tags=["internal-retention"])
@@ -215,3 +217,18 @@ async def alerts_tick() -> TickResult:
     run_listing_alerts(service.client, now=now, result=result)
     run_saved_search_alerts(service.client, now=now, result=result)
     return result
+
+
+@router.post(
+    "/weekly-picks-tick",
+    response_model=WeeklyPicksTickResult,
+    dependencies=[Depends(require_internal_retention_token)],
+)
+def weekly_picks_tick(after: Annotated[UUID | None, Query()] = None) -> WeeklyPicksTickResult:
+    """Queue this week's picks emails, one page of customers per call.
+
+    Call again with ``after=<next_cursor>`` until ``next_cursor`` is null. Repeating a call
+    queues nothing twice. While the emails are switched off it reads and writes nothing.
+    """
+    service = next(get_supabase_client())
+    return run_weekly_picks(service, now=datetime.now(UTC), after=str(after) if after else None)

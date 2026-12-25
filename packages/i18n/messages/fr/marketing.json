@@ -247,5 +247,17 @@
     "invalidHeading": "Ce lien ne fonctionne pas",
     "invalidBody": "Ouvrez à nouveau le lien depuis votre e-mail. S'il ne fonctionne toujours pas, contactez l'assistance et nous désactiverons l'alerte pour vous.",
     "failed": "Nous n'avons pas pu désactiver l'alerte. Vérifiez votre connexion et réessayez."
+  },
+  "offersUnsubscribe": {
+    "title": "Arrêter les e-mails d'offres",
+    "heading": "Arrêter les e-mails d'offres ?",
+    "body": "Vous ne recevrez plus d'offres ni de sélections de la semaine par e-mail. Les e-mails sur vos commandes et vos alertes d'articles restent actifs.",
+    "button": "Arrêter les e-mails d'offres",
+    "working": "Arrêt en cours…",
+    "doneHeading": "Les e-mails d'offres sont désactivés",
+    "doneBody": "Vous ne recevrez plus d'offres par e-mail. Vous pouvez les réactiver dans votre compte à tout moment.",
+    "invalidHeading": "Ce lien ne fonctionne pas",
+    "invalidBody": "Ouvrez à nouveau le lien depuis votre e-mail. S'il ne fonctionne toujours pas, désactivez les offres dans votre compte ou contactez l'assistance.",
+    "failed": "Nous n'avons pas pu arrêter les e-mails. Vérifiez votre connexion et réessayez."
   }
 }

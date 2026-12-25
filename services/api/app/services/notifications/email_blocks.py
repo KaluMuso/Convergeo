@@ -21,6 +21,17 @@ def build_recommendations_html(template: str, payload: dict[str, Any]) -> str:
     picks = payload.get("recommendations")
     if template not in RECOMMENDATION_TEMPLATES or not isinstance(picks, list):
         return ""
+    rows = pick_rows_html(picks)
+    if len(rows) < MIN_PICKS:
+        return ""
+    return (
+        '<h3 style="margin:24px 0 8px">You may also like</h3>'
+        f'<ul style="padding:0;list-style:none">{"".join(rows)}</ul>'
+    )
+
+
+def pick_rows_html(picks: list[Any]) -> list[str]:
+    """One ``<li>`` per valid pick (photo, linked title, price, real discount if any)."""
     rows: list[str] = []
     for pick in picks[:6]:
         if not isinstance(pick, dict) or not isinstance(pick.get("price_ngwee"), int):
@@ -47,9 +58,4 @@ def build_recommendations_html(template: str, payload: dict[str, Any]) -> str:
         rows.append(
             f'<li style="margin:8px 0">{img}<a href="{url}">{title}</a> {price}{discount}</li>'
         )
-    if len(rows) < MIN_PICKS:
-        return ""
-    return (
-        '<h3 style="margin:24px 0 8px">You may also like</h3>'
-        f'<ul style="padding:0;list-style:none">{"".join(rows)}</ul>'
-    )
+    return rows

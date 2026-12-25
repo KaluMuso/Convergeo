@@ -19,12 +19,17 @@ export type UnsubscribeAlertLabels = {
 
 type Status = "ready" | "working" | "failed" | "done" | "invalid";
 
-/** `token` is null when the link has no usable token. Nothing changes until the button is pressed. */
+/**
+ * One-button unsubscribe, shared by item alerts and offer emails (`endpoint` is the API path).
+ * `token` is null when the link has no usable token. Nothing changes until the button is pressed.
+ */
 export function UnsubscribeAlert({
   token: linkToken,
   labels,
+  endpoint = "/alerts/unsubscribe",
 }: {
   token: string | null;
+  endpoint?: "/alerts/unsubscribe" | "/marketing-email/unsubscribe";
   labels: UnsubscribeAlertLabels;
 }) {
   const [token] = useState(linkToken);
@@ -42,7 +47,7 @@ export function UnsubscribeAlert({
     setStatus("working");
     try {
       const response = await fetch(
-        `${getApiBaseUrl().replace(/\/$/, "")}/alerts/unsubscribe?token=${encodeURIComponent(token ?? "")}`,
+        `${getApiBaseUrl().replace(/\/$/, "")}${endpoint}?token=${encodeURIComponent(token ?? "")}`,
         { method: "POST", headers: { Accept: "application/json" } },
       );
       setStatus(response.ok ? "done" : response.status === 404 ? "invalid" : "failed");

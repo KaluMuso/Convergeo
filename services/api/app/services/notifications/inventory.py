@@ -154,6 +154,7 @@ INVENTORY: tuple[Entry, ...] = (
     _e("price_drop_alert", "customer", "Saved item price drop", "n/a", kind=_MKT),
     _e("back_in_stock_alert", "customer", "Saved item restocked", "n/a", kind=_MKT),
     _e("saved_search_alert", "customer", "Saved search match", "n/a", kind=_MKT),
+    _e("weekly_picks", "customer", "Weekly picks (opt-in)", "n/a", kind=_MKT),
     _e("review_request", "customer", "Review nudge", "n/a", kind=_MKT),
     _e("abandoned_cart_recovery", "customer", "Cart nudge", "n/a", kind=_MKT),
     _e("kyc_nudge", "vendor", "Verification nudge", "n/a", kind=_MKT),

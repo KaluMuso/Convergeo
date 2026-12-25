@@ -41,6 +41,7 @@ from app.services.notifications.fallback import (
     resolve_primary_channel,
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
+from app.services.notifications.weekly_picks_email import WEEKLY_PICKS_TEMPLATE, with_live_picks
 from app.services.pickup.notify import (
     PIN_PLACEHOLDER_DETAILS,
     PinResolveTransientError,
@@ -146,6 +147,7 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     "vendor_weekly_digest": TemplateClass.MARKETING,
     "vendor_onboarding_nudge": TemplateClass.MARKETING,
     "stale_listing_alert": TemplateClass.MARKETING,
+    "weekly_picks": TemplateClass.MARKETING,
 }
 
 
@@ -180,7 +182,7 @@ EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "st
 #: one (price drop, back in stock, saved search), review requests (own topic setting) and
 #: vendor emails are not in this set.
 OFFERS_EMAIL_TEMPLATES: frozenset[str] = frozenset(
-    {"birthday_greeting", "abandoned_cart_recovery", "points_earned"}
+    {"birthday_greeting", "abandoned_cart_recovery", "points_earned", WEEKLY_PICKS_TEMPLATE}
 )
 
 
@@ -754,8 +756,13 @@ class NotificationDispatcher:
 
         requested_channel = str(fresh.get("channel", "whatsapp"))
         alert_email = is_alert_email(template_name)
-        # Price-drop / back-in-stock alerts exist only as email.
-        channel = "email" if alert_email else resolve_channel(requested_channel, notif_prefs)
+        weekly_picks = template_name == WEEKLY_PICKS_TEMPLATE
+        # Price-drop / back-in-stock alerts and weekly picks exist only as email.
+        channel = (
+            "email"
+            if alert_email or weekly_picks
+            else resolve_channel(requested_channel, notif_prefs)
+        )
         if (
             channel == "whatsapp"
             and recipient_id is not None
@@ -904,6 +911,11 @@ class NotificationDispatcher:
                 send_payload = with_alert_facts(
                     self.client, template_name, payload_dict, str(recipient_id)
                 )
+            elif weekly_picks:
+                # Live switch, account, price, stock and visibility; None = nothing honest to send.
+                send_payload = with_live_picks(
+                    self.client, payload_dict, str(recipient_id), now=now
+                )
             else:
                 send_payload = resolve_pickup_secrets(self.client, payload_dict)
         except (PinResolveTransientError, AlertFactsUnavailable):
@@ -927,8 +939,14 @@ class NotificationDispatcher:
         if send_payload is None:
             # Token re-issued, order no longer ready, or unresolvable: sending a stale
             # or missing PIN would mislead the customer. Close the row without sending.
-            # Same for an alert that was turned off or is no longer true.
-            reason = "alert_no_longer_valid" if alert_email else "pickup_pin_unavailable"
+            # Same for an alert that was turned off or is no longer true, and stale picks.
+            reason = (
+                "alert_no_longer_valid"
+                if alert_email
+                else "picks_no_longer_valid"
+                if weekly_picks
+                else "pickup_pin_unavailable"
+            )
             self.mark_suppressed(row_id, reason=reason, payload=original_payload)
             return "skipped"
 

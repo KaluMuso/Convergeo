@@ -27,6 +27,10 @@ from app.services.notifications.templates.email_catalog import (
     RICH_ORDER_LABELS,
     RichOrderItem,
 )
+from app.services.notifications.weekly_picks_email import (
+    WEEKLY_PICKS_TEMPLATE,
+    render_weekly_picks_email,
+)
 from app.services.payments.money import ngwee_to_major_str
 
 logger = logging.getLogger(__name__)
@@ -63,6 +67,8 @@ class EmailStream:
 ORDERS_STREAM = EmailStream("Convergeo Orders", "orders", "[Convergeo Order]")
 PAYMENTS_STREAM = EmailStream("Convergeo Payments", "payments", "[Convergeo Payment]")
 VENDORS_STREAM = EmailStream("Convergeo Vendors", "vendors", "[Convergeo Vendor]")
+# Marketing the customer opted in to; never mixed with order mail.
+OFFERS_STREAM = EmailStream("Convergeo Offers", "offers", "[Convergeo Offers]")
 
 EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "payment_receipt": {
@@ -465,6 +471,8 @@ TEMPLATE_STREAMS: dict[str, EmailStream] = {
 
 def email_stream_for(template: str | None) -> EmailStream:
     """Stream for a template (an unknown template never gets sent; see ``send``)."""
+    if template == WEEKLY_PICKS_TEMPLATE:
+        return OFFERS_STREAM
     return TEMPLATE_STREAMS.get(template or "", ORDERS_STREAM)
 
 
@@ -1114,8 +1122,10 @@ class ResendEmailAdapter:
                 message="missing email recipient",
             )
 
-        # Price-drop / back-in-stock alerts; None unless switched on with live facts.
-        alert = render_alert_email(message.template, message.payload)
+        # Item alerts and weekly picks; None unless switched on with live facts.
+        alert = render_alert_email(message.template, message.payload) or render_weekly_picks_email(
+            message.template, message.payload
+        )
         if not message.template or (alert is None and message.template not in EMAIL_TEMPLATES):
             # Never render an unknown template as a payment receipt to a real person.
             return SendResult(
