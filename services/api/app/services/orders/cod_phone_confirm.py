@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from app.errors import AppError
+from app.services.branches.rules import normalize_zm_msisdn
 
 
 class ServiceRoleClient(Protocol):
@@ -58,7 +59,7 @@ def confirm_cod_phone(
             "idempotent_replay": True,
         }
 
-    if "superadmin" not in actor_roles and _owns_shop(service, row.get("vendor_id"), actor_id):
+    if "superadmin" not in actor_roles and _works_for_shop(service, row.get("vendor_id"), actor_id):
         raise AppError(
             code="cod_phone_confirm_own_shop",
             message="Another admin must confirm a cash order from your own shop",
@@ -93,17 +94,40 @@ def confirm_cod_phone(
     }
 
 
-def _owns_shop(service: ServiceRoleClient, vendor_id: object, actor_id: str) -> bool:
+def _one(service: ServiceRoleClient, table: str, columns: str, row_id: str) -> dict[str, Any]:
+    response = service.client.table(table).select(columns).eq("id", row_id).maybe_single().execute()
+    row = response.data if response is not None else None
+    return dict(row) if row else {}
+
+
+def _works_for_shop(service: ServiceRoleClient, vendor_id: object, actor_id: str) -> bool:
+    """True for the shop's owner, its business's owner, and its managers and staff."""
     if not vendor_id:
         return False
+    shop = _one(service, "vendors", "owner_user_id, business_id", str(vendor_id))
+    if str(shop.get("owner_user_id")) == actor_id:
+        return True
+    business_id = shop.get("business_id")
+    if not business_id:
+        return False
+    business = _one(service, "vendor_businesses", "owner_user_id", str(business_id))
+    if str(business.get("owner_user_id")) == actor_id:
+        return True
     response = (
-        service.client.table("vendors")
-        .select("owner_user_id")
-        .eq("id", str(vendor_id))
-        .maybe_single()
+        service.client.table("vendor_business_staff")
+        .select("user_id, invite_msisdn, branch_ids, status")
+        .eq("business_id", str(business_id))
         .execute()
     )
-    row = response.data if response is not None else None
-    if not row:
-        return False
-    return str(row.get("owner_user_id")) == actor_id
+    # Invites are not linked to an account yet, so a seat is also matched by phone.
+    actor = _one(service, "profiles", "phone", actor_id)
+    phone = normalize_zm_msisdn(actor.get("phone"))
+    for seat in response.data or []:
+        branches = [str(branch) for branch in seat.get("branch_ids") or []]
+        if seat.get("status") == "revoked" or (branches and str(vendor_id) not in branches):
+            continue
+        if str(seat.get("user_id")) == actor_id:
+            return True
+        if phone and normalize_zm_msisdn(seat.get("invite_msisdn")) == phone:
+            return True
+    return False
