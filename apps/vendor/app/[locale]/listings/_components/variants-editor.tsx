@@ -70,6 +70,7 @@ function fromResponse(response: ListingVariantsResponse): {
       options: variant.options,
       sku: variant.sku ?? "",
       stock: variant.stock_qty === null ? "" : String(variant.stock_qty),
+      stockSeen: variant.stock_qty === null ? undefined : String(variant.stock_qty),
       price: variant.price_ngwee === null ? "" : ngweeToZmwInput(variant.price_ngwee),
       imagePublicId: variant.image_public_id ?? "",
       active: variant.status === "active",
