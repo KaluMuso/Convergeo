@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import json
 from collections.abc import Generator
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -14,6 +15,7 @@ from app.routers.privacy import (
     anonymize_and_delete_account,
     assemble_export_bundle,
 )
+from app.services.privacy_export import EXPORT_COLUMNS, NOT_EXPORTED
 from app.supabase_client import SupabaseServiceClient
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -35,6 +37,7 @@ class FakeQuery:
         self._delete = False
         self._negate = False
         self._limit: int | None = None
+        self._columns: list[str] = ["*"]
 
     @property
     def not_(self) -> FakeQuery:
@@ -56,7 +59,9 @@ class FakeQuery:
         self._filters.append(("is_null", column, None))
         return self
 
-    def select(self, *_columns: str) -> FakeQuery:
+    def select(self, *columns: str) -> FakeQuery:
+        assert columns != ("*",) or self._table not in EXPORT_COLUMNS
+        self._columns = [name.strip() for name in ",".join(columns).split(",")]
         return self
 
     def eq(self, column: str, value: Any) -> FakeQuery:
@@ -106,6 +111,9 @@ class FakeQuery:
 
         if self._limit is not None:
             rows = rows[: self._limit]
+
+        if self._columns != ["*"]:
+            rows = [{key: row[key] for key in self._columns if key in row} for row in rows]
 
         if self._maybe_single:
             return MagicMock(data=rows[0] if rows else None)
@@ -260,6 +268,43 @@ def test_export_bundle_contains_every_user_linked_table() -> None:
 
     for key in EXPORT_BUNDLE_KEYS:
         assert key in bundle, f"missing export section: {key}"
+
+
+def test_export_leaves_out_values_only_the_server_uses() -> None:
+    store = _sample_store(USER_A)
+    for table, columns in NOT_EXPORTED.items():
+        rows = store.setdefault(table, [{"buyer_id": USER_A, "checkout_group_id": "cg-1"}])
+        for row in rows:
+            row.update({column: f"server-only-{column}" for column in columns})
+
+    bundle = assemble_export_bundle(cast(Any, FakeClient(store)), USER_A)
+
+    assert bundle["orders"] and bundle["gifts_sent"]
+    assert "server-only-" not in json.dumps(bundle, default=str)
+
+
+def test_an_optional_section_that_fails_is_empty_and_logged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = FakeClient(_sample_store(USER_A))
+    tables = client.table
+
+    def table(name: str) -> FakeQuery:
+        if name == "gift_details":
+            raise RuntimeError("column does not exist")
+        return tables(name)
+
+    warning = MagicMock()
+    monkeypatch.setattr(client, "table", table)
+    monkeypatch.setattr("app.routers.privacy.logger.warning", warning)
+
+    bundle = assemble_export_bundle(cast(Any, client), USER_A)
+
+    assert bundle["orders"] and bundle["gifts_sent"] == []
+    warning.assert_called_once_with(
+        "privacy.export_section_failed",
+        extra={"table": "gift_details", "error_type": "RuntimeError"},
+    )
 
 
 def test_export_returns_signed_download_url(
