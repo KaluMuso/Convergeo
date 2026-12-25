@@ -6,6 +6,8 @@ reports the linked ``rfd-*`` transfer successful (payout sweeper / status re-que
 
 from __future__ import annotations
 
+import logging
+import re
 from enum import StrEnum
 from typing import Any, Protocol, cast
 
@@ -19,12 +21,20 @@ from app.services.refunds.constants import (
     LATE_COLLECTION_SOURCE_PREFIX,
 )
 
+logger = logging.getLogger(__name__)
+
 REFUND_AUDIT_ACTION = "refund.transition"
 
 # Ledger kinds execute_refund posts at decision time (refund_lane1/2 pre-release,
 # clawback post-release). A definitive provider failure reverses exactly these.
 REVERSIBLE_REFUND_KINDS = ("refund_lane1", "refund_lane2", "clawback", "late_collection_refund")
 DEFINITIVE_FAILURE_REASON = "provider_failed"
+
+
+#: ``returns/lane2.py`` files a change-of-mind refund under exactly this key.
+_CHANGE_OF_MIND_KEY_RE = re.compile(
+    r"return-([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})", re.IGNORECASE
+)
 
 
 class RefundStatus(StrEnum):
@@ -111,7 +121,7 @@ def _find_refund_by_payout_ref(
 ) -> dict[str, Any] | None:
     response = (
         service_client.client.table("refunds")
-        .select("id, order_id, status, payout_ref, breakdown")
+        .select("id, order_id, status, payout_ref, breakdown, source_key")
         .eq("payout_ref", payout_id)
         .order("created_at", desc=True)
         .limit(1)
@@ -163,6 +173,27 @@ def mark_refund_awaiting_payout(
     )
 
 
+def _close_change_of_mind_return(service_client: ServiceRoleClient, refund: dict[str, Any]) -> None:
+    """The money reached the buyer, so their change-of-mind return is finished.
+
+    Such a return is refunded the moment it is filed and nobody accepts it later, so
+    without this it stays ``requested`` for ever. Its refund key is ``return-{id}``. A
+    faulty-item return (``return-{id}-refund``) is closed when the shop accepts it, after
+    the return trip is charged, and is never touched here. A failed refund never gets
+    here, so its return stays open for an admin.
+    """
+    match = _CHANGE_OF_MIND_KEY_RE.fullmatch(str(refund.get("source_key") or ""))
+    if match is None:
+        return
+    try:
+        service_client.client.table("returns").update({"status": "completed"}).eq(
+            "id", match.group(1)
+        ).eq("lane", 2).eq("status", "requested").execute()
+    except Exception:
+        # The refund itself is done and recorded; closing the return must never undo that.
+        logger.exception("could not close return %s after its refund was paid", match.group(1))
+
+
 def complete_refund_from_provider_payout(
     service_client: ServiceRoleClient,
     *,
@@ -177,6 +208,8 @@ def complete_refund_from_provider_payout(
     refund_id = str(refund["id"])
     current = str(refund.get("status") or "")
     if current == RefundStatus.COMPLETED.value:
+        # Also on a repeat: the first call may have stopped before closing the return.
+        _close_change_of_mind_return(service_client, refund)
         return True
     if current not in AWAITING_PROVIDER_STATUSES:
         return False
@@ -195,6 +228,7 @@ def complete_refund_from_provider_payout(
             "provider_status": provider_status,
         },
     )
+    _close_change_of_mind_return(service_client, refund)
     return True
 
 
