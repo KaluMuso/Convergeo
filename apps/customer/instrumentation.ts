@@ -1,3 +1,5 @@
+import type { Instrumentation } from "next";
+
 /**
  * Server/edge Sentry bootstrap (Prompt 9). Does not use withSentryConfig — keeps the
  * browser SDK off first-load JS (lazy client loader remains the only browser path).
@@ -32,3 +34,16 @@ export async function register(): Promise<void> {
     beforeBreadcrumb: (crumb) => scrubOrDrop(crumb),
   });
 }
+
+/**
+ * Errors thrown while Next renders a page or runs a route handler are caught by Next
+ * itself, so `register()` alone never reports them.
+ */
+export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (!(process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN)) return;
+
+  const Sentry = await import("@sentry/nextjs");
+  const { bareRequest } = await import("@vergeo/observability");
+  Sentry.captureRequestError(error, bareRequest(request), context);
+};

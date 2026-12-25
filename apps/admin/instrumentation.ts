@@ -1,3 +1,5 @@
+import type { Instrumentation } from "next";
+
 /** Server Sentry bootstrap for admin (see customer/instrumentation.ts). */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -34,3 +36,16 @@ export async function register(): Promise<void> {
     },
   });
 }
+
+/**
+ * Errors thrown while Next renders a page or runs a route handler are caught by Next
+ * itself, so `register()` alone never reports them.
+ */
+export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  if (!(process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN)) return;
+
+  const Sentry = await import("@sentry/nextjs");
+  const { bareRequest } = await import("@vergeo/observability");
+  Sentry.captureRequestError(error, bareRequest(request), context);
+};

@@ -13,6 +13,7 @@ export {
   scrubOrDrop,
   scrubText,
 } from "./scrub";
+export { bareRequest } from "./bare-request";
 export {
   reportClientError,
   type ClientErrorApplication,
