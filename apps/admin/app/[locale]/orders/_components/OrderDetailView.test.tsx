@@ -13,9 +13,7 @@ const request = vi.fn();
 
 vi.mock("next-intl", () => {
   const detail = (key: string, values?: Record<string, unknown>) =>
-    values
-      ? `admin.orders.detail.${key}:${JSON.stringify(values)}`
-      : `admin.orders.detail.${key}`;
+    values ? `admin.orders.detail.${key}:${JSON.stringify(values)}` : `admin.orders.detail.${key}`;
   const funding = (key: string) => `services.funding.${key}`;
   return {
     useFormatter: () => ({ dateTime: (value: Date) => value.toISOString() }),
@@ -49,7 +47,10 @@ vi.mock("../../../../lib/roles-api", () => ({
 vi.mock("./api", () => ({
   ordersApi: { request: (...args: unknown[]) => request(...args) },
 }));
-vi.mock("./DeliveryCard", () => ({ DeliveryCard: () => null }));
+vi.mock("./DeliveryCard", () => ({
+  DeliveryCard: () => null,
+  pickDispatch: () => null,
+}));
 vi.mock("./DispatchPanel", () => ({ DispatchPanel: () => null }));
 vi.mock("./EscrowPanel", () => ({ EscrowPanel: () => null }));
 vi.mock("./InterventionPanel", () => ({ InterventionPanel: () => null }));
@@ -120,12 +121,8 @@ describe("OrderDetailView", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(
-      document.body.querySelector("[data-testid='order-detail-view']"),
-    ).toBeTruthy();
-    const back = document.body.querySelector(
-      'a[href="/en/orders"]',
-    ) as HTMLAnchorElement;
+    expect(document.body.querySelector("[data-testid='order-detail-view']")).toBeTruthy();
+    const back = document.body.querySelector('a[href="/en/orders"]') as HTMLAnchorElement;
     expect(back?.className).toContain("min-h-11");
     expect(document.body.textContent).toContain("ord-abc");
   });
@@ -138,8 +135,19 @@ describe("OrderDetailView", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(
-      document.body.querySelector("[data-testid='admin-load-error']"),
-    ).toBeTruthy();
+    expect(document.body.querySelector("[data-testid='admin-load-error']")).toBeTruthy();
+  });
+
+  it("sends a ready delivery order to the dispatch board for the courier steps", async () => {
+    request.mockImplementation(async (path: string) => {
+      if (path.includes("dispatch")) throw new Error("no board");
+      return { ...order, status: "ready" };
+    });
+    await mount();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    const link = document.body.querySelector("[data-testid='courier-steps'] a");
+    expect(link?.getAttribute("href")).toBe("/en/orders/dispatch");
   });
 });
