@@ -35,10 +35,28 @@ class FakeQuery:
         self._delete = False
         self._negate = False
         self._limit: int | None = None
+        self._order: str | None = None
 
     @property
     def not_(self) -> FakeQuery:
         self._negate = True
+        return self
+
+    def contains(self, column: str, value: dict[str, Any]) -> FakeQuery:
+        self._filters.append(("not_contains" if self._negate else "contains", column, value))
+        self._negate = False
+        return self
+
+    def neq(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("neq", column, value))
+        return self
+
+    def gt(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("gt", column, value))
+        return self
+
+    def order(self, column: str) -> FakeQuery:
+        self._order = column
         return self
 
     def like(self, column: str, pattern: str) -> FakeQuery:
@@ -90,9 +108,22 @@ class FakeQuery:
             elif op == "not_prefix":
                 rows = [row for row in rows if not str(row.get(column, "")).startswith(value)]
 
+            elif op == "neq":
+                rows = [row for row in rows if row.get(column) != value]
+            elif op == "gt":
+                rows = [row for row in rows if row[column] > value]
+            elif op in ("contains", "not_contains"):
+                wanted = op == "contains"
+                rows = [r for r in rows if (value.items() <= r[column].items()) is wanted]
+
         for column, values in self._in_filters:
             allowed = set(values)
-            rows = [row for row in rows if row.get(column) in allowed]
+            base, _, key = column.partition("->>")
+            rows = [r for r in rows if (r[base].get(key) if key else r.get(base)) in allowed]
+
+        if self._order is not None:
+            order = self._order
+            rows.sort(key=lambda row: str(row[order]))
 
         if self._delete:
             remaining = [row for row in self._store.get(self._table, []) if row not in rows]

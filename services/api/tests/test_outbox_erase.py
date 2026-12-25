@@ -1,0 +1,195 @@
+"""Account deletion clears the person's details from queued notifications."""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from app.routers.privacy import anonymize_and_delete_account
+from app.services.notifications import erase
+from app.services.notifications.erase import erase_outbox_for_account
+from app.supabase_client import SupabaseServiceClient
+from tests.test_privacy import USER_A, USER_B, FakeClient, _sample_store
+
+PHONE = "+260971234567"
+Rows = dict[str, dict[str, Any]]
+
+
+def _row(
+    row_id: str,
+    payload: dict[str, Any],
+    *,
+    template: str = "order_shipped",
+    status: str = "sent",
+    key: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "id": row_id,
+        "dedupe_key": key or f"{template}:{row_id}:whatsapp",
+        "channel": "whatsapp",
+        "template": template,
+        "status": status,
+        "next_retry_at": "2026-12-25T10:00:00+00:00",
+        "payload": payload,
+    }
+
+
+def _erase(*rows: dict[str, Any], phone: str | None = PHONE, confirmed: bool = True) -> Rows:
+    store: dict[str, list[dict[str, Any]]] = {
+        "notification_outbox": list(rows),
+        "orders": [{"id": "order-1", "customer_id": USER_A}],
+        "checkout_groups": [{"id": "cg-1", "customer_id": USER_A}],
+    }
+    erase_outbox_for_account(
+        FakeClient(store), user_id=USER_A, phone=phone, phone_confirmed=confirmed
+    )
+    return {row["id"]: row for row in store["notification_outbox"]}
+
+
+@pytest.mark.parametrize("key", ["recipient_id", "owner_user_id", "customer_id"])
+def test_a_message_to_the_person_loses_everything_but_its_result(key: str) -> None:
+    payload = {key: USER_A, "to": PHONE, "email": "a@example.com", "body": "Hi Alice"}
+    row = _erase(_row("n1", {**payload, "_suppressed": True, "suppression_reason": "opt_out"}))[
+        "n1"
+    ]
+    assert row["payload"] == {
+        "erased": True,
+        "_suppressed": True,
+        "suppression_reason": "opt_out",
+    }
+    # The key still stops the same notification from being queued a second time.
+    assert (row["status"], row["dedupe_key"]) == ("sent", "order_shipped:n1:whatsapp")
+
+
+@pytest.mark.parametrize("entity", ["wamid.HBgMMjYw", "job-1:+260971234567", "a@example.com"])
+def test_a_key_that_holds_a_number_or_address_is_replaced(entity: str) -> None:
+    row = _row("n1", {"recipient_id": USER_A}, key=f"whatsapp_opt_stop:{entity}:whatsapp")
+    assert _erase(row)["n1"]["dedupe_key"] == "whatsapp_opt_stop:erased-n1:whatsapp"
+
+
+@pytest.mark.parametrize("field", ["to", "phone", "phone_e164"])
+@pytest.mark.parametrize("number", [PHONE, PHONE[1:]])
+def test_a_message_that_holds_only_the_number_is_cleared(field: str, number: str) -> None:
+    rows = _erase(_row("n1", {field: number, "body": "Hi"}, template="wa_session_text"))
+    assert rows["n1"]["payload"] == {"erased": True}
+
+
+def test_a_waiting_message_is_cancelled() -> None:
+    row = _erase(_row("n1", {"recipient_id": USER_A}, status="pending"))["n1"]
+    assert (row["status"], row["next_retry_at"]) == ("failed", None)
+
+
+def test_an_unconfirmed_number_does_not_cancel_a_waiting_message_to_it() -> None:
+    rows = _erase(
+        _row("n1", {"to": PHONE}, template="wa_session_text", status="pending"),
+        _row("n2", {"to": PHONE}, template="wa_session_text"),
+        confirmed=False,
+    )
+    assert (rows["n1"]["status"], rows["n1"]["payload"]) == ("pending", {"to": PHONE})
+    assert rows["n2"]["payload"] == {"erased": True}
+
+
+@pytest.mark.parametrize(
+    ("template", "payload"),
+    [
+        ("order_shipped", {"recipient_id": USER_B, "to": PHONE}),
+        ("order_shipped", {"recipient_id": USER_B, "customer_id": USER_A}),
+        ("vendor_new_order", {"vendor_id": "v1", "customer_id": USER_A, "to": PHONE}),
+        ("order_shipped", {"recipient_id": USER_B, "to": "+260979999999"}),
+        ("order-support-request", {"customer_id": USER_A, "description": "Broken"}),
+        ("lane1-return-intent", {"customer_id": USER_A, "description": "Broken"}),
+    ],
+)
+def test_messages_to_others_and_staff_records_are_left_alone(
+    template: str, payload: dict[str, Any]
+) -> None:
+    before = _row("n1", dict(payload), template=template, status="pending")
+    assert _erase(before)["n1"] == _row("n1", payload, template=template, status="pending")
+
+
+@pytest.mark.parametrize(
+    ("template", "reference"),
+    [
+        ("gift_ready_pickup", {"order_id": "order-1"}),
+        ("courier_dispatch_request", {"order_id": "order-1"}),
+        ("gift_recipient_notice", {"checkout_group_id": "cg-1"}),
+    ],
+)
+def test_details_the_person_entered_for_others_are_cleared_once_sent(
+    template: str, reference: dict[str, str]
+) -> None:
+    payload = {**reference, "to": "+260979999999", "recipient_name": "Bwalya"}
+    other = {**payload, **dict.fromkeys(reference, "another")}
+    rows = _erase(
+        _row("n1", payload, template=template),
+        _row("n2", payload, template=template, status="pending"),
+        _row("n3", other, template=template),
+    )
+    assert rows["n1"]["payload"] == {"erased": True}
+    assert (rows["n2"]["status"], rows["n2"]["payload"]) == ("pending", payload)
+    assert rows["n3"]["payload"] == other
+
+
+def test_every_page_is_read_and_a_second_run_changes_nothing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(erase, "_BATCH", 2)
+    # Rows that stay as they are must not hide the ones after them.
+    kept = [_row(f"n{n}", {"customer_id": USER_A, "recipient_id": USER_B}) for n in range(3)]
+    mine = [_row(f"n{n}", {"customer_id": USER_A, "to": PHONE}) for n in range(3, 8)]
+    once = _erase(*kept, *mine)
+    assert [row["payload"].get("erased") for row in once.values()] == [None] * 3 + [True] * 5
+    before = json.dumps(once)
+    assert json.dumps(_erase(*once.values())) == before
+
+
+def test_no_phone_number_clears_only_rows_that_name_the_account() -> None:
+    rows = _erase(_row("n1", {"recipient_id": USER_A}), _row("n2", {"to": ""}), phone=None)
+    assert rows["n1"]["payload"] == {"erased": True}
+    assert rows["n2"]["payload"] == {"to": ""}
+
+
+@pytest.mark.parametrize(
+    ("auth_phone", "confirmed_at", "status"),
+    [
+        (PHONE[1:], "2026-12-01", "failed"),
+        ("260979999999", "2026-12-01", "pending"),
+        (PHONE[1:], None, "pending"),
+    ],
+)
+def test_deleting_the_account_clears_late_rows_and_trusts_only_a_confirmed_number(
+    auth_phone: str, confirmed_at: str | None, status: str
+) -> None:
+    store = _sample_store(USER_A)
+    store["notification_outbox"] = [
+        _row("n1", {"recipient_id": USER_A, "to": PHONE}),
+        _row("n2", {"to": PHONE}, template="wa_session_text", status="pending"),
+    ]
+
+    class LateRowClient(FakeClient):
+        def table(self, name: str) -> Any:
+            query = super().table(name)
+            original = query.update
+
+            def update(payload: dict[str, Any]) -> Any:
+                if name == "profiles" and payload.get("deleted_at"):
+                    store["notification_outbox"].append(
+                        _row("n9", {"recipient_id": USER_A, "to": PHONE}, status="pending")
+                    )
+                return original(payload)
+
+            query.update = update  # type: ignore[method-assign]
+            return query
+
+    client: Any = LateRowClient(store)
+    client.auth.admin.get_user_by_id.return_value = SimpleNamespace(
+        user=SimpleNamespace(phone=auth_phone, phone_confirmed_at=confirmed_at)
+    )
+    anonymize_and_delete_account(SupabaseServiceClient(client), user_id=USER_A)
+
+    rows = {row["id"]: row for row in store["notification_outbox"]}
+    assert rows["n1"]["payload"] == rows["n9"]["payload"] == {"erased": True}
+    assert rows["n9"]["status"] == "failed"
+    assert rows["n2"]["status"] == status

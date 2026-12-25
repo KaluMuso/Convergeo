@@ -12,7 +12,8 @@ from app.core.ratelimit_policies import enforce_registered_policy
 from app.core.supabase import get_user_client
 from app.deps import get_supabase_client
 from app.errors import AppError
-from app.services.identity import lookup_confirmed_email
+from app.services.identity import lookup_confirmed_email, lookup_confirmed_phone
+from app.services.notifications.erase import erase_outbox_for_account
 from app.services.whatsapp_inbound import erase_inbound_for_account
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends
@@ -445,6 +446,24 @@ def anonymize_and_delete_account(
     )
     erase_inbound_for_account(db, profile_id=user_id, phone=erase_phone)
 
+    # Messages we sent or queued for them, read before the sign-in account is removed.
+    confirmed_phone = lookup_confirmed_phone(service, user_id=user_id) if erase_phone else None
+    phone_confirmed = bool(
+        erase_phone
+        and confirmed_phone
+        and _normalize_phone(confirmed_phone) == _normalize_phone(erase_phone)
+    )
+
+    def erase_outbox() -> None:
+        erase_outbox_for_account(
+            db,
+            user_id=user_id,
+            phone=erase_phone,
+            phone_confirmed=phone_confirmed,
+        )
+
+    erase_outbox()
+
     db.table("profiles").update(
         {
             "display_name": ANONYMOUS_DISPLAY_NAME,
@@ -457,6 +476,7 @@ def anonymize_and_delete_account(
     # A message can land between the first erase and the profile update; run it again so
     # nothing stored with the number survives. It changes nothing when there is nothing new.
     erase_inbound_for_account(db, profile_id=user_id, phone=erase_phone)
+    erase_outbox()
 
     if order_ids:
         db.table("orders").update(

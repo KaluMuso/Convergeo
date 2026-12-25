@@ -1,0 +1,163 @@
+"""Clear personal data from queued notifications when an account is deleted.
+
+A ``notification_outbox`` row can hold the person's phone number or email, the text sent
+to them, and a WhatsApp message id, which encodes the number. The row itself stays, with
+its template, channel and result, because reports count them.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterator
+from typing import Any
+
+from app.services.notifications.dedupe import split_dedupe_key
+from app.services.notifications.inventory import BY_TEMPLATE, RECIPIENT_KEYS
+
+OUTBOX_TABLE = "notification_outbox"
+ERASED_KEY = "erased"
+# Records for staff about the person's order. They hold no number or address, and the case
+# may still be open, so they are kept.
+STAFF_RECORDS = frozenset({"order-support-request", "lane1-return-intent"})
+# Messages to somebody else that repeat details the person entered: a gift recipient's
+# number and name, or the delivery address given to a courier.
+DETAIL_TEMPLATES = (
+    ("orders", "order_id", ("gift_ready_pickup", "courier_dispatch_request")),
+    ("checkout_groups", "checkout_group_id", ("gift_recipient_notice",)),
+)
+
+_BATCH = 500
+_ID_BATCH = 100
+_PHONE_KEYS = ("to", "phone", "phone_e164")
+# How the send ended. These say nothing about the person.
+_KEPT_KEYS = ("_suppressed", "suppression_reason", "delivery_unknown")
+
+
+def _payload(row: dict[str, Any]) -> dict[str, Any]:
+    payload = row.get("payload")
+    return payload if isinstance(payload, dict) else {}
+
+
+def _addressed_user(row: dict[str, Any]) -> str | None:
+    """The user this row was sent to, or None when it names nobody (only a number)."""
+    payload = _payload(row)
+    for key in RECIPIENT_KEYS:
+        value = payload.get(key)
+        if isinstance(value, str) and value:
+            return value
+    entry = BY_TEMPLATE.get(str(row.get("template") or ""))
+    if entry is not None and entry.audience in ("vendor", "auto") and payload.get("vendor_id"):
+        return f"vendor:{payload['vendor_id']}"
+    customer = payload.get("customer_id")
+    return customer if isinstance(customer, str) and customer else None
+
+
+def _safe_dedupe_key(row: dict[str, Any], digits: str) -> str:
+    """Keep the key, which stops a second send, unless it holds a number or an address."""
+    key = str(row.get("dedupe_key") or "")
+    if "wamid" not in key and "@" not in key and not (digits and digits in key):
+        return key
+    event_type, _entity = split_dedupe_key(key)
+    return f"{event_type}:erased-{row['id']}:{row.get('channel')}"
+
+
+def _pages(query: Callable[[str | None], Any]) -> Iterator[list[dict[str, Any]]]:
+    """``query(after_id)`` builds one page, ordered by id, of rows not erased yet."""
+    after: str | None = None
+    while True:
+        found = [row for row in query(after).execute().data or [] if isinstance(row, dict)]
+        if not found:
+            return
+        yield found
+        after = str(found[-1]["id"])
+
+
+def _erase(client: Any, row: dict[str, Any], digits: str) -> None:
+    payload = _payload(row)
+    changes: dict[str, Any] = {
+        "payload": {ERASED_KEY: True, **{k: payload[k] for k in _KEPT_KEYS if k in payload}},
+        "dedupe_key": _safe_dedupe_key(row, digits),
+    }
+    if row.get("status") == "pending":
+        # The account is gone, so there is nobody left to send this to. The update also takes
+        # the row away from a dispatcher that holds it: its later writes no longer match.
+        changes.update(status="failed", next_retry_at=None)
+    client.table(OUTBOX_TABLE).update(changes).eq("id", row["id"]).execute()
+
+
+def erase_outbox_for_account(
+    client: Any,
+    *,
+    user_id: str,
+    phone: str | None,
+    phone_confirmed: bool,
+) -> None:
+    """On account deletion: clear every notification sent to this person.
+
+    Covers rows that name the account, rows that hold only the phone number, and finished
+    messages to others that repeat details the person entered. A row addressed to another account
+    is left alone even if it shares the number, because a profile's number is not proof of
+    ownership. For the same reason a waiting message that holds only the number is cancelled
+    only when the number was confirmed. Running it twice changes nothing.
+    """
+    digits = re.sub(r"\D", "", phone or "")
+
+    def pages(contains: dict[str, str]) -> Iterator[list[dict[str, Any]]]:
+        def query(after: str | None) -> Any:
+            built = _open_rows(client).contains("payload", contains)
+            return _page(built, after)
+
+        return _pages(query)
+
+    for key in (*RECIPIENT_KEYS, "customer_id"):
+        for page in pages({key: user_id}):
+            for row in page:
+                if row.get("template") not in STAFF_RECORDS and _addressed_user(row) == user_id:
+                    _erase(client, row, digits)
+
+    for number in (f"+{digits}", digits) if digits else ():
+        for key in _PHONE_KEYS:
+            for page in pages({key: number}):
+                for row in page:
+                    if _addressed_user(row) is not None:
+                        continue
+                    if row.get("status") != "pending" or phone_confirmed:
+                        _erase(client, row, digits)
+
+    for table, key, templates in DETAIL_TEMPLATES:
+        owned = client.table(table).select("id").eq("customer_id", user_id).execute().data or []
+        ids = [str(row["id"]) for row in owned]
+        for start in range(0, len(ids), _ID_BATCH):
+            for page in _pages(_details(client, key, templates, ids[start : start + _ID_BATCH])):
+                for row in page:
+                    _erase(client, row, digits)
+
+
+def _details(
+    client: Any, key: str, templates: tuple[str, ...], ids: list[str]
+) -> Callable[[str | None], Any]:
+    def query(after: str | None) -> Any:
+        # One still waiting to go out is for someone else, so it is not cancelled.
+        built = (
+            _open_rows(client)
+            .in_("template", list(templates))
+            .in_(f"payload->>{key}", ids)
+            .neq("status", "pending")
+        )
+        return _page(built, after)
+
+    return query
+
+
+def _open_rows(client: Any) -> Any:
+    return (
+        client.table(OUTBOX_TABLE)
+        .select("id, dedupe_key, channel, template, status, payload")
+        .not_.contains("payload", {ERASED_KEY: True})
+    )
+
+
+def _page(query: Any, after: str | None) -> Any:
+    if after is not None:
+        query = query.gt("id", after)
+    return query.order("id").limit(_BATCH)
