@@ -9,8 +9,8 @@
     "recruit": {
       "title": "Vendre sur Convergeo",
       "body": "Pas d'abonnement mensuel. Touchez des acheteurs dans toute la Zambie avec le paiement Mobile Money.",
-      "payout": "Payé sous 24 h lorsque votre solde atteint {threshold}.",
-      "payoutNoThreshold": "Payé sous 24 h lorsque vous êtes éligible au versement."
+      "payout": "Payé d'ici le prochain jour ouvré, du lundi au samedi, lorsque votre solde atteint {threshold}.",
+      "payoutNoThreshold": "Payé d'ici le prochain jour ouvré, du lundi au samedi, lorsque vous êtes éligible au versement."
     },
     "searchPlaceholder": "Rechercher des entreprises",
     "searchLabel": "Rechercher dans l'annuaire",

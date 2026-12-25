@@ -12,8 +12,8 @@
     "recruit": {
       "title": "⚠ Gulitsani pa Convergeo",
       "body": "⚠ No monthly fee. Reach buyers across Zambia with Mobile Money checkout.",
-      "payout": "⚠ Paid within 24 hours once your balance reaches {threshold}.",
-      "payoutNoThreshold": "⚠ Paid within 24 hours once you are eligible for payout."
+      "payout": "⚠ Paid by the next working day, Monday to Saturday, once your balance reaches {threshold}.",
+      "payoutNoThreshold": "⚠ Paid by the next working day, Monday to Saturday, once you are eligible for payout."
     },
     "becomeVendor": "Khalani vendor",
     "heroPitch": "Lembani business yanu, fikitsani makasitomala mu Zambia yonse, ndi kulandira ndalama motetezeka."
