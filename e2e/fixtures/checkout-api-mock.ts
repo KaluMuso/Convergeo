@@ -34,13 +34,17 @@ export type MockCheckoutOptions = {
   /** Override the verdict; default derives from total vs cap. */
   codEligible?: boolean;
   itemTitle?: string;
-  /** When false, the wizard must pass the Contact step (paired with a no-phone mock session). */
-  contactSkipped?: boolean;
-  /** Per-POST /checkout/steps/contact responses; any remaining posts succeed. */
-  contactPostSequence?: Array<{ ok: true } | { status: 422; error: MockContact422 }>;
+  /**
+   * Refusals for POST /checkout/steps/contact, keyed by the posted phone ("" when
+   * none was posted). Keyed on the body because a remounted step posts again.
+   * Any other post succeeds.
+   */
+  contactRefusals?: Record<string, MockContact422>;
 };
 
 export type MockCheckoutCalls = {
+  /** Phone posted by each contact-step call ("" when none). */
+  contacts: string[];
   orders: Array<Record<string, unknown>>;
   paymentSteps: Array<Record<string, unknown>>;
 };
@@ -73,22 +77,20 @@ export async function installMockCheckoutApi(
   page: Page,
   options: MockCheckoutOptions,
 ): Promise<MockCheckoutCalls> {
-  const calls: MockCheckoutCalls = { orders: [], paymentSteps: [] };
+  const calls: MockCheckoutCalls = { orders: [], paymentSteps: [], contacts: [] };
   const delivery = options.deliveryFeeNgwee ?? 0;
   const total = options.subtotalNgwee + delivery;
   const codEligible = options.codEligible ?? total <= COD_CAP_NGWEE;
   const title = options.itemTitle ?? "E2E mock product";
-  const contactSkipped = options.contactSkipped ?? true;
-  let contactPosts = 0;
 
   await mockCartMerge(page);
 
   await page.route("**/checkout/steps/contact", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
-    contactPosts += 1;
-    const step = options.contactPostSequence?.[contactPosts - 1];
-    if (step && "status" in step && step.status === 422) {
-      const err = step.error;
+    const { phone = "" } = (route.request().postDataJSON() ?? {}) as { phone?: string };
+    calls.contacts.push(phone);
+    const err = options.contactRefusals?.[phone];
+    if (err) {
       await json(
         route,
         {
@@ -113,7 +115,7 @@ export async function installMockCheckoutApi(
       expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
       reservation_ttl_min: 15,
       subtotal_ngwee: options.subtotalNgwee,
-      contact_skipped: contactSkipped,
+      contact_skipped: true,
       vendor_groups: [
         {
           vendor_id: MOCK_VENDOR_ID,

@@ -92,16 +92,16 @@ const MOCK_SESSION = {
   },
 };
 
-/**
- * Install a buyer session the customer app's Supabase client will accept locally
- * without contacting a real Auth project. Paired with `page.route` mocks for
- * GoTrue so refresh cannot clear the fixture.
- */
 export type MockBuyerSessionOptions = {
   /** Omit account phone so checkout opens the Contact step. */
   withoutAccountPhone?: boolean;
 };
 
+/**
+ * Install a buyer session the customer app's Supabase client will accept locally
+ * without contacting a real Auth project. Paired with `page.route` mocks for
+ * GoTrue so refresh cannot clear the fixture.
+ */
 export async function installMockBuyerSession(
   page: Page,
   sessionOptions: MockBuyerSessionOptions = {},
