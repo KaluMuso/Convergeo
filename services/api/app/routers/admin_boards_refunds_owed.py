@@ -21,11 +21,12 @@ from pydantic import BaseModel
 boards_router = APIRouter(prefix="/boards", tags=["admin-boards"])
 
 REFUND_PROMISE_HOURS = 24
+ROW_LIMIT = 200
 
-# Cancelled, not cash on delivery, money collected, no completed refund and no release to the
-# shop. Refund ledger rows are written when a refund is decided, not when the buyer is paid, so
-# only a completed refund takes an order off the list.
-# The cancellation time is the latest move to "cancelled" in the order history.
+# Cancelled, not cash on delivery, money collected, no completed refund. An order already
+# released to the shop is still listed (flagged), because a hidden refund is worse. Refund ledger
+# rows are written when a refund is decided, not when the buyer is paid, so only a completed
+# refund takes an order off the list.
 _OWED_SQL = f"""
 SELECT coalesce(json_agg(r ORDER BY r.due_at), '[]'::json)::text FROM (
   SELECT o.id AS order_id,
@@ -34,7 +35,10 @@ SELECT coalesce(json_agg(r ORDER BY r.due_at), '[]'::json)::text FROM (
          c.cancelled_at + interval '{REFUND_PROMISE_HOURS} hours' AS due_at,
          EXISTS (SELECT 1 FROM public.refunds rf
                  WHERE rf.order_id = o.id AND rf.status NOT IN ('completed', 'failed'))
-           AS refund_started
+           AS refund_started,
+         EXISTS (SELECT 1 FROM public.ledger_transactions lt
+                 WHERE lt.order_id = o.id AND lt.kind = 'release_to_vendor')
+           AS released_to_shop
   FROM public.orders o
   JOIN public.vendors v ON v.id = o.vendor_id
   CROSS JOIN LATERAL (
@@ -51,12 +55,8 @@ SELECT coalesce(json_agg(r ORDER BY r.due_at), '[]'::json)::text FROM (
       WHERE p.status = 'success')
     AND NOT EXISTS (
       SELECT 1 FROM public.refunds rf WHERE rf.order_id = o.id AND rf.status = 'completed')
-    AND NOT EXISTS (
-      SELECT 1 FROM public.ledger_transactions lt
-      WHERE lt.order_id = o.id
-        AND lt.kind = 'release_to_vendor')
   ORDER BY due_at
-  LIMIT 200
+  LIMIT {ROW_LIMIT + 1}
 ) r;
 """
 
@@ -69,10 +69,12 @@ class RefundOwedRow(BaseModel):
     hours_left: float
     overdue: bool
     refund_started: bool
+    released_to_shop: bool = False
 
 
 class RefundsOwedBoardOut(BaseModel):
     promise_hours: int
+    has_more: bool = False
     items: list[RefundOwedRow]
 
 
@@ -104,6 +106,7 @@ def _rows_from_script(now: datetime) -> list[RefundOwedRow]:
                 hours_left=hours_left,
                 overdue=due < now,
                 refund_started=bool(row.get("refund_started")),
+                released_to_shop=bool(row.get("released_to_shop")),
             )
         )
     return items
@@ -111,9 +114,11 @@ def _rows_from_script(now: datetime) -> list[RefundOwedRow]:
 
 @boards_router.get("/refunds-owed", response_model=RefundsOwedBoardOut)
 def refunds_owed_board() -> RefundsOwedBoardOut:
+    rows = _rows_from_script(datetime.now(UTC))
     return RefundsOwedBoardOut(
         promise_hours=REFUND_PROMISE_HOURS,
-        items=_rows_from_script(datetime.now(UTC)),
+        has_more=len(rows) > ROW_LIMIT,
+        items=rows[:ROW_LIMIT],
     )
 
 

@@ -67,10 +67,22 @@ describe("RefundsOwedBoard", () => {
     expect(document.body.textContent).toContain("refundStarted");
   });
 
-  it("shows an empty state", async () => {
+  it("flags a cut-off list and a part-released order", async () => {
+    request.mockResolvedValue({
+      promise_hours: 24,
+      has_more: true,
+      items: [{ ...row, released_to_shop: true }],
+    });
+    await mount();
+    expect(document.body.textContent).toContain("cutOff");
+    expect(document.body.textContent).toContain("releasedToShop");
+  });
+
+  it("shows an empty state with the by-hand warning", async () => {
     request.mockResolvedValue({ promise_hours: 24, items: [] });
     await mount();
     expect(document.body.textContent).toContain("empty");
+    expect(document.body.textContent).toContain("byHandNote");
     expect(document.querySelector('[data-testid="refunds-owed-row"]')).toBeNull();
   });
 

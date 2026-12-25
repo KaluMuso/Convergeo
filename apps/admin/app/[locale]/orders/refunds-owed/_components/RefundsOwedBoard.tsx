@@ -20,9 +20,10 @@ type Row = {
   hours_left: number;
   overdue: boolean;
   refund_started: boolean;
+  released_to_shop?: boolean;
 };
 
-type Board = { promise_hours: number; items: Row[] };
+type Board = { promise_hours: number; has_more?: boolean; items: Row[] };
 
 /** Whole hours and minutes left (or late), for example "5 h 30 min". */
 function span(hours: number): { h: number; m: number } {
@@ -68,12 +69,24 @@ export function RefundsOwedBoard({ locale }: { locale: string }) {
     );
   }
   const items = board?.items ?? [];
-  if (items.length === 0) return <EmptyState title={t("empty")} />;
+  if (items.length === 0) {
+    return (
+      <div className="space-y-3">
+        <EmptyState title={t("empty")} />
+        <p className="text-sm text-muted">{t("byHandNote")}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted">{t("promise", { hours: board?.promise_hours ?? 24 })}</p>
       <p className="text-sm text-muted">{t("byHandNote")}</p>
+      {board?.has_more ? (
+        <p role="status" className="text-sm font-medium text-danger">
+          {t("cutOff")}
+        </p>
+      ) : null}
       <ul
         className="divide-y divide-border rounded-lg border border-border bg-surface"
         data-testid="refunds-owed-board"
@@ -96,6 +109,9 @@ export function RefundsOwedBoard({ locale }: { locale: string }) {
                 <p className="text-xs text-muted">
                   {t("dueBy", { at: formatLusakaDateTime(new Date(row.due_at), locale) })}
                 </p>
+                {row.released_to_shop ? (
+                  <p className="text-xs font-medium text-danger">{t("releasedToShop")}</p>
+                ) : null}
                 {row.refund_started ? (
                   <p className="text-xs text-muted">{t("refundStarted")}</p>
                 ) : null}

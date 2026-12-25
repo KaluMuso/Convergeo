@@ -161,10 +161,12 @@ def test_a_failed_refund_with_a_reversal_stays_listed(db: PgConn) -> None:
     assert rows[0]["refund_started"] is False
 
 
-def test_an_order_released_to_the_shop_is_not_listed(db: PgConn) -> None:
+def test_an_order_part_released_to_the_shop_stays_listed_and_is_flagged(db: PgConn) -> None:
     _cancel(db, PAID_ORDER, hours_ago=2)
     _ledger(db, "release_to_vendor", "refunds-owed-released")
-    assert _owed(db) == []
+    rows = _owed(db)
+    assert len(rows) == 1
+    assert rows[0]["released_to_shop"] is True
 
 
 def test_the_deadline_is_24_hours_after_cancelling(db: PgConn) -> None:
