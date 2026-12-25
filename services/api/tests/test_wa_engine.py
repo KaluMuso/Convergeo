@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -12,9 +13,11 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from app.routers import internal_privacy
 from app.routers import webhooks_whatsapp as webhook
 from app.services.whatsapp import engine, inbound
 from app.services.whatsapp.engine import Inbound, Verdict, handle_engine_message
+from postgrest.exceptions import APIError
 
 SENDER = "260970000001"
 PHONE = "+260970000001"
@@ -50,6 +53,8 @@ class _Query:
             on = self.wanted["flag"] in self.db.flags
             return SimpleNamespace(data=[{"enabled": on}])
         assert self.table == "wa_events", self.table
+        if ("update" if self.changes else "select") in self.db.broken:
+            raise RuntimeError(f"row with {PHONE} was refused")
         found = [
             row
             for row in self.db.events
@@ -68,6 +73,8 @@ class FakeDb:
         self.hits: dict[str, int] = {}
         self.rpc_names: list[str] = []
         self.broken: set[str] = set()
+        self.opened: list[dict[str, Any]] = []
+        self.windows: dict[str, str] = {}
 
     def table(self, name: str) -> _Query:
         return _Query(self, name)
@@ -81,11 +88,13 @@ class FakeDb:
             raise RuntimeError(f"row with {PHONE} was refused")
         if name == "bump_rate_counter":
             key = f"{params['p_scope']}:{params['p_key']}"
+            self.windows[params["p_scope"]] = params["p_window"]
             self.hits[key] = self.hits.get(key, 0) + 1
             return [{"allowed": self.hits[key] <= params["p_limit"], "retry_after_seconds": 1}]
         if name == "wa_engine_purge":
             return {"sessions": 1, "confirmations": 2, "handoffs": 0, "events": 3}
         assert name == "wa_open_event"
+        self.opened.append(params)
         if any(row["message_hash"] == params["p_message_hash"] for row in self.events):
             return {"new": False}
         row = {
@@ -145,6 +154,20 @@ def test_a_new_message_reaches_the_route_once() -> None:
     assert len(route.seen) == 1
     seen = route.seen[0]
     assert (seen.phone, seen.text, seen.choice, seen.session["node"]) == (PHONE, "Hi", None, "root")
+    assert db.events[0]["outcome"] == "handled" and db.events[0]["finished_at"]
+
+
+def test_the_database_gets_the_type_and_the_time_of_the_message_but_not_its_text() -> None:
+    db = FakeDb("whatsapp_engine")
+    _run(db, _message(timestamp="1766660000"), Route())
+    assert db.opened == [
+        {
+            "p_message_hash": engine.message_hash("wamid.SECRETabc123"),
+            "p_phone": PHONE,
+            "p_message_type": "text",
+            "p_sent_at": "2025-12-25T10:53:20+00:00",
+        }
+    ]
 
 
 def test_only_a_hash_of_the_message_id_is_stored() -> None:
@@ -194,7 +217,11 @@ def test_the_31st_message_in_a_minute_is_dropped_and_logged_masked(
     with caplog.at_level(logging.INFO):
         for number in range(31):
             assert _run(db, _message(f"wamid.{number}"), route) is Verdict.HANDLED
-    assert len(route.seen) == len(db.events) == 30
+    assert len(route.seen) == 30
+    assert db.windows == {
+        "whatsapp_engine_minute": "60 seconds",
+        "whatsapp_engine_day": "86400 seconds",
+    }
     assert "over_limit to=***0001" in caplog.text
     assert SENDER not in caplog.text
 
@@ -206,15 +233,42 @@ def test_the_201st_message_in_a_day_is_dropped() -> None:
     assert route.seen == []
 
 
-@pytest.mark.parametrize("broken", ["bump_rate_counter", "wa_open_event"])
-def test_when_the_engine_cannot_start_the_earlier_lanes_still_run(
-    broken: str, caplog: pytest.LogCaptureFixture
+def test_a_retry_is_not_dropped_when_the_sender_is_over_the_limit() -> None:
+    db, route = FakeDb("whatsapp_engine"), Route(handled=False)
+    assert _run(db, _message(), route) is Verdict.PASS
+    db.hits[f"whatsapp_engine_day:{PHONE}"] = 200
+    # The earlier lane failed, so Meta sends the message again.
+    assert _run(db, _message(), route) is Verdict.PASS
+    assert db.hits[f"whatsapp_engine_day:{PHONE}"] == 200
+
+
+@pytest.mark.parametrize(
+    ("broken", "verdict"),
+    [("bump_rate_counter", Verdict.PASS), ("wa_open_event", Verdict.STORE)],
+)
+def test_a_new_message_is_kept_when_the_engine_cannot_start(
+    broken: str, verdict: Verdict, caplog: pytest.LogCaptureFixture
 ) -> None:
     db, route = FakeDb("whatsapp_engine"), Route()
     db.broken.add(broken)
-    assert _run(db, _message(), route) is Verdict.PASS
+    assert _run(db, _message(), route) is verdict
     assert route.seen == []
     assert "RuntimeError" in caplog.text and SENDER not in caplog.text
+
+
+@pytest.mark.parametrize("broken", ["select", "wa_open_event"])
+def test_a_repeat_is_not_acted_on_when_its_first_result_cannot_be_read(broken: str) -> None:
+    db, route = FakeDb("whatsapp_engine"), Route()
+    assert _run(db, _message(), route) is Verdict.HANDLED
+    db.broken.add(broken)
+    assert _run(db, _message(), route) is Verdict.STORE
+    assert len(route.seen) == 1
+
+
+def test_a_result_that_cannot_be_saved_does_not_break_the_webhook() -> None:
+    db = FakeDb("whatsapp_engine")
+    db.broken.add("update")
+    assert _run(db, _message(), Route()) is Verdict.HANDLED
 
 
 def test_a_failing_handler_hands_over_to_a_person_and_logs_no_phone(
@@ -258,11 +312,55 @@ def test_the_database_functions_take_the_arguments_we_send() -> None:
     ]
 
 
-def test_purge_counts_rows_and_survives_missing_tables() -> None:
-    db = FakeDb()
-    assert engine.purge_engine_rows(db) == 6
-    db.broken.add("wa_engine_purge")
-    assert engine.purge_engine_rows(db) == 0
+class _PurgeDb:
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+
+    def rpc(self, name: str, _params: dict[str, Any]) -> Any:
+        assert name == "wa_engine_purge"
+
+        def execute() -> SimpleNamespace:
+            if self.error:
+                raise self.error
+            return SimpleNamespace(data={"sessions": 1, "confirmations": 2, "events": 3})
+
+        return SimpleNamespace(execute=execute)
+
+
+def test_purge_counts_rows_and_only_forgives_a_missing_function() -> None:
+    assert engine.purge_engine_rows(_PurgeDb()) == 6
+    assert engine.purge_engine_rows(_PurgeDb(APIError({"code": "PGRST202"}))) == 0
+    with pytest.raises(APIError):
+        engine.purge_engine_rows(_PurgeDb(APIError({"code": "42501"})))
+
+
+def _tick(client: Any) -> dict[str, int]:
+    service: Any = SimpleNamespace(client=client)
+    return asyncio.run(internal_privacy.whatsapp_inbound_purge_tick(service))
+
+
+def test_the_daily_tick_runs_both_tidy_ups(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(internal_privacy, "purge_old_inbound_messages", lambda _client: 4)
+    assert _tick(_PurgeDb()) == {"deleted": 4, "engine_deleted": 6}
+
+
+def test_engine_rows_are_purged_even_when_the_inbox_purge_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    purged: list[bool] = []
+
+    def fail(_client: Any) -> int:
+        raise RuntimeError("inbox purge failed")
+
+    def engine_purge(_client: Any) -> int:
+        purged.append(True)
+        return 0
+
+    monkeypatch.setattr(internal_privacy, "purge_old_inbound_messages", fail)
+    monkeypatch.setattr(internal_privacy, "purge_engine_rows", engine_purge)
+    with pytest.raises(RuntimeError, match="inbox purge failed"):
+        _tick(object())
+    assert purged == [True]
 
 
 # --- inside the webhook -------------------------------------------------------------------
@@ -303,6 +401,16 @@ def test_the_webhook_follows_the_verdict(
     assert calls.get("vendor", False) is vendor_runs
     assert ("auto_reply" in calls) is stored
     assert calls.get("auto_reply") is auto_reply
+
+
+def test_a_message_kept_for_a_person_is_reported_when_the_inbox_is_off(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(engine, "handle_engine_message", lambda *_, **__: Verdict.STORE)
+    monkeypatch.setattr(webhook, "handle_inbound_message", lambda *_, **__: "disabled")
+    monkeypatch.setattr(webhook, "_resolve_unique_profile_by_phone", lambda *_: None)
+    webhook._process_messages(object(), [_message()])
+    assert "engine_message_not_kept" in caplog.text and SENDER not in caplog.text
 
 
 def test_stop_is_applied_before_the_engine_sees_anything(monkeypatch: pytest.MonkeyPatch) -> None:

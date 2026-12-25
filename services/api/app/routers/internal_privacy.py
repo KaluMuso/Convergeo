@@ -66,7 +66,9 @@ async def whatsapp_inbound_purge_tick(
     service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> dict[str, int]:
     """Delete WhatsApp messages older than 90 days and expired engine rows (daily n8n tick)."""
-    return {
-        "deleted": purge_old_inbound_messages(service.client),
-        "engine_deleted": purge_engine_rows(service.client),
-    }
+    try:
+        deleted = purge_old_inbound_messages(service.client)
+    finally:
+        # Each tidy-up runs even when the other one fails; a failure still fails the tick.
+        engine_deleted = purge_engine_rows(service.client)
+    return {"deleted": deleted, "engine_deleted": engine_deleted}

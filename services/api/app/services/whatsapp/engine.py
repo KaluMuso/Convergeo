@@ -1,7 +1,7 @@
 """Front door of the WhatsApp menu engine (flag ``whatsapp_engine``, default off).
 
 The webhook has already checked Meta's signature and applied STOP and START. Every other
-message then passes here, in this order: flag, per-number limit, replay check, age check,
+message then passes here, in this order: flag, replay check, per-number limit, age check,
 route. Whatever the engine does not handle continues to the lanes that were there before it.
 """
 
@@ -20,6 +20,7 @@ from app.services.notifications.whatsapp_guard import mask_recipient
 from app.services.whatsapp.flags import WHATSAPP_ENGINE, flag_enabled
 from app.services.whatsapp.guard import is_stale
 from app.services.whatsapp.phones import e164, rows
+from postgrest.exceptions import APIError
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +29,9 @@ LIMITS = (
     ("whatsapp_engine_minute", timedelta(minutes=1), 30),
     ("whatsapp_engine_day", timedelta(days=1), 200),
 )
+
+
+_FUNCTION_NOT_FOUND = "PGRST202"
 
 
 class Verdict(Enum):
@@ -106,10 +110,21 @@ def _finish(client: Any, event_id: str, outcome: str) -> None:
 
 
 def _repeat(client: Any, hashed: str) -> Verdict:
-    """Meta delivered a message again: never act on it twice, and never lose it."""
-    found = rows(
-        client.table("wa_events").select("outcome").eq("message_hash", hashed).limit(1).execute()
-    )
+    """Meta delivered a message again: never act on it twice, and never lose it.
+
+    A repeat does not count towards the limits, so a retry is never dropped for being late.
+    """
+    try:
+        found = rows(
+            client.table("wa_events")
+            .select("outcome")
+            .eq("message_hash", hashed)
+            .limit(1)
+            .execute()
+        )
+    except Exception as exc:
+        logger.warning("whatsapp.engine_repeat_unknown error_type=%s", type(exc).__name__)
+        return Verdict.STORE
     outcome = found[0].get("outcome") if found else None
     if outcome == Verdict.HANDLED.value:
         return Verdict.HANDLED
@@ -131,14 +146,8 @@ def handle_engine_message(
     if number is None or not isinstance(message_id, str) or not message_id:
         return Verdict.PASS
 
-    event_id: str | None = None
+    hashed = message_hash(message_id)
     try:
-        if _over_limit(client, number):
-            logger.warning(
-                "whatsapp.engine_message_dropped over_limit to=%s", mask_recipient(number)
-            )
-            return Verdict.HANDLED
-        hashed = message_hash(message_id)
         opened = client.rpc(
             "wa_open_event",
             {
@@ -149,9 +158,27 @@ def handle_engine_message(
             },
         ).execute()
         event = opened.data if isinstance(opened.data, dict) else {}
-        if event.get("new") is False:
-            return _repeat(client, hashed)
-        event_id = str(event["event_id"])
+        event_id = None if event.get("new") is False else str(event["event_id"])
+    except Exception as exc:
+        # Type only: a database error can quote the whole row, phone number included.
+        logger.warning("whatsapp.engine_not_opened error_type=%s", type(exc).__name__)
+        # This may be a repeat of something already done, so nobody acts on it again.
+        return Verdict.STORE
+    if event_id is None:
+        return _repeat(client, hashed)
+
+    try:
+        dropped = _over_limit(client, number)
+    except Exception as exc:
+        logger.warning("whatsapp.engine_limit_unknown error_type=%s", type(exc).__name__)
+        _finish(client, event_id, Verdict.PASS.value)
+        return Verdict.PASS
+    if dropped:
+        logger.warning("whatsapp.engine_message_dropped over_limit to=%s", mask_recipient(number))
+        _finish(client, event_id, Verdict.HANDLED.value)
+        return Verdict.HANDLED
+
+    try:
         if is_stale(message):
             _finish(client, event_id, Verdict.STORE.value)
             return Verdict.STORE
@@ -167,10 +194,7 @@ def handle_engine_message(
             )
         )
     except Exception as exc:
-        # Type only: a database error can quote the whole row, phone number included.
         logger.warning("whatsapp.engine_failed error_type=%s", type(exc).__name__)
-        if event_id is None:
-            return Verdict.PASS
         # A handler may have done part of its work, so no other lane may act on this message.
         _finish(client, event_id, "error")
         return Verdict.STORE
@@ -180,11 +204,12 @@ def handle_engine_message(
 
 
 def purge_engine_rows(client: Any) -> int:
-    """Daily tidy-up of old engine rows. 0 when the tables are not there yet."""
+    """Daily tidy-up of old engine rows. 0 when the database does not have the engine yet."""
     try:
         counts = client.rpc("wa_engine_purge", {}).execute().data
-    except Exception as exc:
-        logger.warning("whatsapp.engine_purge_failed error_type=%s", type(exc).__name__)
+    except APIError as exc:
+        if exc.code != _FUNCTION_NOT_FOUND:
+            raise
         return 0
     if not isinstance(counts, dict):
         return 0

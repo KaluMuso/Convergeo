@@ -984,6 +984,8 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
             load_messages=_load_notifications_messages,
         )
         if outcome == "disabled":
+            if verdict is Verdict.STORE:
+                logger.warning("whatsapp.engine_message_not_kept whatsapp_inbound is off")
             _log_unknown_inbound(phone=sender, message=item)
 
 
