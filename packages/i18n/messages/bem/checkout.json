@@ -161,7 +161,7 @@
     "emptyCart": "Cart yenu iyapwa.",
     "error": "Icintu caciluka. Wesheni limbi.",
     "loading": "Iletampa checkout…",
-    "overCodCap": "⚠ Cash on delivery is only for orders up to {cap}. Pay with MTN or Airtel Mobile Money or card for this total, or remove some items to go on.",
+    "overCodCap": "⚠ Cash on delivery is only for orders up to {cap}, including delivery. Pay with MTN or Airtel Mobile Money or card for this total, or remove some items to go on.",
     "pageTitle": "Ukushita",
     "contact": {
       "title": "Amashiwi yenu",
