@@ -159,7 +159,7 @@
       "heading": "Payouts to Mobile Money",
       "promise": "Customers can pay by Mobile Money or card. Cash on delivery is available for eligible orders up to K500.",
       "promiseNoCash": "Customers can pay by Mobile Money or card, held safely in escrow until they confirm delivery.",
-      "body": "We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+      "body": "We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
       "heading": "Frequently asked questions",
@@ -170,7 +170,7 @@
         },
         "payout": {
           "question": "When do I get paid?",
-          "answer": "Online payments count towards your balance once the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+          "answer": "Online payments count towards your balance once the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday. The transfer fee (K8.50) is taken off each payout."
         },
         "whatCanISell": {
           "question": "What can I sell?",
@@ -1854,7 +1854,7 @@
       "escrowHeld": "Waiting for delivery (held in escrow)",
       "released": "Ready to send to you (released)",
       "paidOut": "Sent to you (paid out)",
-      "ledgerNote": "Money from an order is added here after the buyer gets it. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
+      "ledgerNote": "Money from an order is added here after the buyer gets it. When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday."
     },
     "hold": {
       "noticeTitle": "Money sending paused for 24 hours",
@@ -1951,7 +1951,7 @@
         "cta": "Add or change payout number"
       }
     },
-    "feeNote": "When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+    "feeNote": "When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday. The transfer fee (K8.50) is taken off each payout."
   },
   "scan": {
     "meta": {
@@ -3754,7 +3754,7 @@
     "home": {
       "payoutsPilot": {
         "title": "Payouts to your Mobile Money",
-        "body": "When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout. Open Payouts to add your payout number."
+        "body": "When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday. The transfer fee (K8.50) is taken off each payout. Open Payouts to add your payout number."
       }
     },
     "jobs": {

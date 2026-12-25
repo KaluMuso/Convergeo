@@ -158,7 +158,7 @@
     "payout": {
       "promise": "Les clients peuvent payer par Mobile Money, par carte ou, pour les commandes éligibles jusqu’à K500, en espèces à la livraison.",
       "promiseNoCash": "Les clients peuvent payer par Mobile Money ou par carte, avec un paiement conservé en séquestre jusqu’à la confirmation de la livraison.",
-      "body": "Nous libérons les paiements en ligne vers votre solde lorsque l'acheteur confirme la livraison ou 48 heures après que la commande est marquée comme livrée. Si aucune livraison n'est enregistrée, nous libérons les fonds 7 jours après l'expédition. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement.",
+      "body": "Nous libérons les paiements en ligne vers votre solde lorsque l'acheteur confirme la livraison ou 48 heures après que la commande est marquée comme livrée. Si aucune livraison n'est enregistrée, nous libérons les fonds 7 jours après l'expédition. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money d'ici le prochain jour ouvrable, du lundi au samedi. Les frais de transfert (K8.50) sont déduits de chaque versement.",
       "heading": "Versements vers Mobile Money"
     },
     "faq": {
@@ -170,7 +170,7 @@
         },
         "payout": {
           "question": "Quand suis-je payé ?",
-          "answer": "Les paiements en ligne sont ajoutés à votre solde dès que l'acheteur confirme la livraison ou à la fin du délai de libération automatique. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement."
+          "answer": "Les paiements en ligne sont ajoutés à votre solde dès que l'acheteur confirme la livraison ou à la fin du délai de libération automatique. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money d'ici le prochain jour ouvrable, du lundi au samedi. Les frais de transfert (K8.50) sont déduits de chaque versement."
         },
         "whatCanISell": {
           "question": "Que puis-je vendre ?",
@@ -1802,7 +1802,7 @@
       "escrowHeld": "En attente de livraison (en séquestre)",
       "released": "Prêt à vous être envoyé (libéré)",
       "paidOut": "Envoyé (versé)",
-      "ledgerNote": "L'argent d'une commande est ajouté ici après réception par l'acheteur. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures."
+      "ledgerNote": "L'argent d'une commande est ajouté ici après réception par l'acheteur. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money d'ici le prochain jour ouvrable, du lundi au samedi."
     },
     "hold": {
       "noticeTitle": "Envois d'argent suspendus 24 heures",
@@ -1899,7 +1899,7 @@
         "cta": "Ajouter ou modifier le numéro de versement"
       }
     },
-    "feeNote": "Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement."
+    "feeNote": "Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money d'ici le prochain jour ouvrable, du lundi au samedi. Les frais de transfert (K8.50) sont déduits de chaque versement."
   },
   "scan": {
     "meta": {
@@ -3659,7 +3659,7 @@
   "requests": {
     "home": {
       "payoutsPilot": {
-        "body": "Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement. Ouvrez Versements pour ajouter votre numéro.",
+        "body": "Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money d'ici le prochain jour ouvrable, du lundi au samedi. Les frais de transfert (K8.50) sont déduits de chaque versement. Ouvrez Versements pour ajouter votre numéro.",
         "title": "Versements vers votre Mobile Money"
       }
     },
