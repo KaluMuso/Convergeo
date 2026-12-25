@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import { ApiError } from "@vergeo/config";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
 
 import { CodPhoneCallActions } from "./CodPhoneCallActions";
 
@@ -77,6 +79,16 @@ describe("CodPhoneCallActions", () => {
       body: "{}",
     });
     expect(onChanged).toHaveBeenCalledOnce();
+  });
+
+  it("asks to cancel a booked courier before the undo", async () => {
+    await mount("ready", true);
+    await press("cod-phone-undo");
+    request.mockRejectedValueOnce(
+      new ApiError("cod_phone_undo_courier_booked", "A courier is booked", { status: 409 }),
+    );
+    await press("cod-phone-undo-yes");
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("courierBooked");
   });
 
   it("says when the undo failed, and offers nothing once the order was sent", async () => {

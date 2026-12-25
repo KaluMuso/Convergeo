@@ -18,6 +18,7 @@ from tests.test_admin_orders import (
     VALID_TOKEN,
     FakeQuery,
     FakeSupabaseClient,
+    FakeTable,
     _mock_audit_insert,
     _mock_roles,
     _mock_verify,
@@ -31,6 +32,7 @@ CONFIRMED_AT = "2026-01-01T10:00:00+00:00"
 @pytest.fixture
 def fake() -> FakeSupabaseClient:
     client = FakeSupabaseClient()
+    client.tables["dispatch_requests"] = FakeTable()
     client.tables["orders"].rows.append(
         {
             "id": ORDER_ID,
@@ -130,6 +132,21 @@ def test_refusals_change_and_record_nothing(
     assert response.json()["error"]["code"] == code
     assert _order(fake)["cod_phone_confirmed_at"] == CONFIRMED_AT
     assert audit == []
+
+
+def test_undo_waits_until_the_courier_is_cancelled(
+    http: TestClient, fake: FakeSupabaseClient, audit: list[dict[str, Any]]
+) -> None:
+    _order(fake)["cod_phone_confirmed_at"] = CONFIRMED_AT
+    courier = {"order_id": ORDER_ID, "status": "accepted"}
+    fake.tables["dispatch_requests"].rows.append(courier)
+    response = http.post(f"{BASE}/undo-confirm-phone", headers=HEADERS)
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "cod_phone_undo_courier_booked"
+    assert _order(fake)["cod_phone_confirmed_at"] == CONFIRMED_AT
+    assert audit == []
+    courier["status"] = "cancelled"
+    assert http.post(f"{BASE}/undo-confirm-phone", headers=HEADERS).status_code == 200
 
 
 def test_undo_loses_to_an_order_sent_at_the_same_moment(

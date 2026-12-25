@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any, Protocol
 
 from app.errors import AppError
+from app.services.dispatch.state import ACTIVE_STATUSES
 
 NO_ANSWER_ACTION = "admin.cod.phone_no_answer"
 UNDO_ACTION = "admin.cod.undo_confirm_phone"
@@ -77,6 +78,18 @@ def load_no_answer_calls(service: ServiceRoleClient, *, order_id: str) -> tuple[
     return len(rows), str(rows[0]["at"]) if rows else None
 
 
+def _has_active_dispatch(service: ServiceRoleClient, order_id: str) -> bool:
+    response = (
+        service.client.table("dispatch_requests")
+        .select("id")
+        .eq("order_id", order_id)
+        .in_("status", sorted(ACTIVE_STATUSES))
+        .limit(1)
+        .execute()
+    )
+    return bool(response.data)
+
+
 def undo_cod_phone_confirm(service: ServiceRoleClient, *, order_id: str) -> dict[str, Any] | None:
     """Take a confirmation back. Returns what it was, or None when there was none.
 
@@ -87,6 +100,12 @@ def undo_cod_phone_confirm(service: ServiceRoleClient, *, order_id: str) -> dict
     confirmed_at = order.get("cod_phone_confirmed_at")
     if not confirmed_at:
         return None
+    if _has_active_dispatch(service, order_id):
+        raise AppError(
+            code="cod_phone_undo_courier_booked",
+            message="A courier is booked for this order. Cancel the courier first",
+            http_status=409,
+        )
     before = {
         "cod_phone_confirmed_at": confirmed_at,
         "cod_phone_confirmed_by": order.get("cod_phone_confirmed_by"),

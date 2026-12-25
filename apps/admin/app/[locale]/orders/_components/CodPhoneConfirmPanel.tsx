@@ -112,6 +112,7 @@ export function CodPhoneConfirmPanel({ order, onConfirmed }: Props) {
       )}
       {canConfirm ? (
         <CodPhoneCallActions
+          key={confirmedAt ? "confirmed" : "pending"}
           orderId={order.id}
           status={order.status}
           confirmed={Boolean(confirmedAt)}

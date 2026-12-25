@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError } from "@vergeo/config";
 import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -41,7 +42,8 @@ export function CodPhoneCallActions({
     ordersApi
       .request<Calls>(`${base}/phone-calls`)
       .then((loaded) => {
-        if (current) setCalls(loaded);
+        // An answer recorded in the meantime is newer than this first count.
+        if (current) setCalls((known) => known ?? loaded);
       })
       .catch(() => {
         // Only a reminder: the call can still be recorded without it.
@@ -59,6 +61,10 @@ export function CodPhoneCallActions({
     try {
       done(await ordersApi.request<Calls>(`${base}/${path}`, { method: "POST", body: "{}" }));
     } catch (err) {
+      if (err instanceof ApiError && err.code === "cod_phone_undo_courier_booked") {
+        setError(t("courierBooked"));
+        return;
+      }
       const classified = classifyAdminRequestError(err);
       setError(t(classified.kind === "permission" ? "permissionDenied" : "failure"));
     } finally {
@@ -91,7 +97,10 @@ export function CodPhoneCallActions({
                 type="button"
                 className={BUTTON}
                 disabled={busy}
-                onClick={() => setAsking(false)}
+                onClick={() => {
+                  setAsking(false);
+                  setError(null);
+                }}
               >
                 {t("undoNo")}
               </button>

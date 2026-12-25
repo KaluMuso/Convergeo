@@ -1347,6 +1347,7 @@
       "undoQuestion": "Undo the phone confirmation? The order can't be sent until someone confirms it again.",
       "undoYes": "Yes, undo",
       "undoNo": "Keep it",
+      "courierBooked": "A courier is booked for this order. Cancel the courier first, then undo the confirmation.",
       "failure": "Could not save this. Refresh the page and try again.",
       "permissionDenied": "You do not have permission to record this call."
     },
