@@ -37,7 +37,7 @@
   "privacy.sections.retention.heading": "⚠ Inshita ya kusunga",
   "privacy.sections.security.body": "⚠ Tubomfya ukufisa ifishinka mu nshila (encryption), ukucingilila pa mutande wa database, ifisama fya pa server no kutungulula ukungila. Ifikalata ifyacindama (KYC, ama-receipt) fisungwa mu fifulo fya pa lwaiko ifyacingililwa sana.",
   "privacy.sections.security.heading": "⚠ Ukucingililwa",
-  "privacy.sections.sharing.body": "⚠ Twaakana ifishinka na bashitisha (ukufikilisha ama-order), ababomba ukulipila (Lenco), ababomba ubukombe (Resend, ku imelo), na bafwilisha ba kompyuta abasunga no kucingilila icishiba (Hetzner ku ma-server, Supabase ku database, Vercel ku ma-web app, Cloudflare ku DNS no kucingililwa), na ba mwi funde ilyo ifunde lyafwaya. Bonse bakakwa ne cipangano.",
+  "privacy.sections.sharing.body": "⚠ Twaakana ifishinka na bashitisha (ukufikilisha ama-order), ababomba ukulipila (Lenco), ababomba ubukombe (Resend, ku imelo), na bafwilisha ba kompyuta abasunga no kucingilila icishiba (Hetzner ku ma-server, Supabase ku database, Vercel ku ma-web app, Cloudflare ku DNS no kucingililwa), na ba mwi funde ilyo ifunde lyafwaya.",
   "privacy.sections.sharing.heading": "⚠ Ukwaakana ifishinka",
   "privacy.sections.use.body": "⚠ Tubomfya ifishinka fyenu pa kutungulula icishiba, ukubomba ukulipila no kusunga indalama, ukutuma ifishibisho, ukuwamyako ukufwaya, ukukonka amafunde no kupwisha imilandu. Tatushitisha ifishinka fyenu.",
   "privacy.sections.use.heading": "⚠ Ifyo tubomfya ifishinka",
