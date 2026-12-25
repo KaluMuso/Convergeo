@@ -109,14 +109,8 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
     } catch (err) {
       setActionError(adminErrorMessage(err, te, t("dialog.failure")));
       const reference = decisionFailureReference(err);
-      setActionHint(
-        [
-          t("dialog.failureRetryHint"),
-          reference ? t("dialog.failureReference", { id: reference }) : null,
-        ]
-          .filter(Boolean)
-          .join(" "),
-      );
+      // The cause sentence says what to do; "nothing was saved" is not always true here.
+      setActionHint(reference ? t("dialog.failureReference", { id: reference }) : "");
     } finally {
       inFlight.current = false;
       setSubmitting(false);

@@ -174,7 +174,7 @@ export function OrderSearch({ locale }: OrderSearchProps) {
         }
       }
     },
-    [orderId, phone, vendor, status, t],
+    [orderId, phone, vendor, status, t, te],
   );
 
   // Filters live in the URL (?order_id=&phone=&vendor=&status=) so a refresh, a shared link

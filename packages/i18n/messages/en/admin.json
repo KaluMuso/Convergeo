@@ -6,7 +6,7 @@
   "requestErrors": {
     "forbidden": "Your role cannot do this. Ask a super admin if you think it should.",
     "signedOut": "Your session has ended. Sign in again, then retry.",
-    "conflict": "Someone else changed this just now. Reload the page to see the latest, then try again.",
+    "conflict": "This cannot be done in its current state, or someone else changed it. Reload the page to see the latest before you try again.",
     "invalid": "Some details are not accepted. Check what you entered and try again.",
     "rateLimited": "Too many tries in a short time. Wait a minute, then try again.",
     "notFound": "This record is gone or the link is wrong. Go back to the list and open it again.",

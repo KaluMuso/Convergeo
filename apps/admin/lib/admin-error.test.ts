@@ -31,6 +31,11 @@ describe("adminErrorMessage", () => {
   it("never shows the raw API text", () => {
     expect(adminErrorMessage(err(403), t)).toBe("msg:forbidden");
   });
+  it("keeps the action sentence in front of the cause", () => {
+    expect(adminErrorMessage(err(409), t, "Could not record decision.")).toBe(
+      "Could not record decision. msg:conflict",
+    );
+  });
   it("keeps the screen's own wording when the cause is unknown", () => {
     expect(adminErrorMessage(new Error("x"), t, "Could not save")).toBe("Could not save");
   });

@@ -28,8 +28,8 @@ export function classifyAdminError(error: unknown): AdminErrorKind {
 
 /**
  * The sentence for a failure. `t` is bound to `admin.requestErrors`.
- * When the failure is only "unknown", the screen's own `fallback` wins so its
- * specific wording is kept.
+ * `fallback` is the screen's own sentence saying which action failed: it leads, and
+ * the cause follows. When the cause is only "unknown", the fallback stands alone.
  */
 export function adminErrorMessage(
   error: unknown,
@@ -38,5 +38,5 @@ export function adminErrorMessage(
 ): string {
   const kind = classifyAdminError(error);
   if (kind === "unknown" && fallback) return fallback;
-  return t(kind);
+  return fallback ? `${fallback} ${t(kind)}` : t(kind);
 }
