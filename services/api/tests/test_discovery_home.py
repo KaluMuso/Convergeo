@@ -33,8 +33,9 @@ def _empty_directory() -> DirectoryListResponse:
 async def test_home_feed_fans_out_concurrently(monkeypatch: pytest.MonkeyPatch) -> None:
     """All five section reads must be in flight at once, however slow the runner is."""
 
-    # A serial (or partly serial) fan-out never fills the barrier, so it breaks.
-    barrier = threading.Barrier(5, timeout=5)
+    # A serial or partly serial fan-out never fills the barrier, so it breaks.
+    # Keep this below the section timeout, or a parked thread can join a later batch.
+    barrier = threading.Barrier(5, timeout=2)
     met: list[int] = []
 
     def _wait_for_the_others() -> None:
