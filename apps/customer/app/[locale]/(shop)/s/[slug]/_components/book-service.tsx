@@ -5,9 +5,10 @@ import { formatK } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
+import { currentBookingAttempt, newBookingAttempt } from "../../../../../../lib/booking-attempt";
 import { bookingBlockedKey } from "../../../../../../lib/booking-blocked";
 import { useSession } from "../../../../../../lib/customer-session";
 
@@ -18,6 +19,8 @@ type BookResponse = {
   deposit_ngwee: number;
   balance_ngwee: number;
   total_job_ngwee: number;
+  /** False when the repeated attempt was already paid or cancelled. */
+  awaiting_payment: boolean;
 };
 
 type BookServiceProps = {
@@ -49,9 +52,6 @@ export function BookService({
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // One idempotency key per booking attempt, reused across retries so a retried
-  // POST can never create a second booking/order.
-  const idempotencyKeyRef = useRef<string | null>(null);
 
   const depositNgwee = useMemo(
     () => previewDepositNgwee(priceNgwee, depositPct),
@@ -59,10 +59,7 @@ export function BookService({
   );
   const balanceNgwee = priceNgwee - depositNgwee;
 
-  const getToken = useCallback(
-    () => session?.access_token ?? null,
-    [session?.access_token],
-  );
+  const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
 
   const handleBook = useCallback(async () => {
     if (!session) {
@@ -71,18 +68,18 @@ export function BookService({
     }
     setSubmitting(true);
     setError(null);
-    if (!idempotencyKeyRef.current) {
-      idempotencyKeyRef.current = crypto.randomUUID();
-    }
+    const userId = session.user.id;
     try {
       const client = createApiClient({ baseUrl: getApiBaseUrl(), getToken });
-      const result = await client.request<BookResponse>(
-        `/services/${serviceId}/book`,
-        {
+      const book = (attempt: string) =>
+        client.request<BookResponse>(`/services/${serviceId}/book`, {
           method: "POST",
-          body: JSON.stringify({ idempotency_key: idempotencyKeyRef.current }),
-        },
-      );
+          body: JSON.stringify({ idempotency_key: attempt }),
+        });
+      let result = await book(currentBookingAttempt(userId, serviceId));
+      if (result.awaiting_payment === false) {
+        result = await book(newBookingAttempt(userId, serviceId));
+      }
       router.push(
         `/${locale}/checkout?group=${encodeURIComponent(result.checkout_group_id)}&kind=service_deposit`,
       );
@@ -125,15 +122,11 @@ export function BookService({
         </div>
         <div className="flex items-center justify-between">
           <dt className="text-text-2">{t("balanceLabel")}</dt>
-          <dd className="font-mono text-display-ink">
-            {formatK(balanceNgwee)}
-          </dd>
+          <dd className="font-mono text-display-ink">{formatK(balanceNgwee)}</dd>
         </div>
       </dl>
 
-      <p className="rounded bg-bg-2 p-3 text-xs text-text-2">
-        {t("escrowNote")}
-      </p>
+      <p className="rounded bg-bg-2 p-3 text-xs text-text-2">{t("escrowNote")}</p>
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}
 

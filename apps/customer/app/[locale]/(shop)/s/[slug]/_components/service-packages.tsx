@@ -19,8 +19,13 @@ type ServicePackagesProps = {
   packages: ServicePackage[];
   /** `services.packages` translator. */
   t: Translate;
-  /** Shared request-quote modal labels (from `services.detail`). */
-  quoteLabels: RequestQuoteLabels;
+  /**
+   * Request-quote modal labels (from `services.detail`) when a package can be asked for
+   * directly; null shows the packages for comparison only.
+   */
+  quoteLabels: RequestQuoteLabels | null;
+  /** Services are open: say how to ask for a package. */
+  live: boolean;
 };
 
 /**
@@ -28,7 +33,8 @@ type ServicePackagesProps = {
  * request-quote modal per card. 360px-first: one card per package in a horizontal
  * snap row (swipe to compare); two columns from `sm`, three from `lg`.
  *
- * Choosing a package never takes payment (SP-1): it opens the quote request,
+ * Choosing a package never takes payment (SP-1). While direct quotes are closed the cards are
+ * for comparison and the customer posts a job; when open, the button is the quote request,
  * prefilled with the package and carrying its id so the vendor quotes against it.
  */
 export function ServicePackages({
@@ -38,6 +44,7 @@ export function ServicePackages({
   packages,
   t,
   quoteLabels,
+  live,
 }: ServicePackagesProps) {
   if (packages.length === 0) {
     return null;
@@ -53,7 +60,9 @@ export function ServicePackages({
         <h2 id="service-packages-heading" className="font-display text-h2 text-display-ink">
           {t("heading")}
         </h2>
-        <p className="text-sm text-text-2">{t("subheading", { vendor: vendorName })}</p>
+        <p className="text-sm text-text-2">
+          {quoteLabels ? t("subheading", { vendor: vendorName }) : t("compareSubheading")}
+        </p>
         {packages.length > 1 ? (
           <p className="text-xs text-text-3 sm:hidden">{t("compareHint")}</p>
         ) : null}
@@ -116,27 +125,31 @@ export function ServicePackages({
               </ul>
             ) : null}
 
-            <div className="mt-auto">
-              <RequestQuoteButton
-                locale={locale}
-                serviceId={serviceId}
-                packageId={pkg.id}
-                vendorName={vendorName}
-                initialDetails={buildPrefill(pkg, t, formatK)}
-                ctaTestId={`service-package-cta-${pkg.id}`}
-                variant={packages.length === 1 ? "primary" : "secondary"}
-                className="w-full rounded-md text-sm font-semibold"
-                labels={{
-                  ...quoteLabels,
-                  cta: t("cta"),
-                  dialogTitle: t("dialogTitle", { name: pkg.name }),
-                }}
-              />
-            </div>
+            {quoteLabels ? (
+              <div className="mt-auto">
+                <RequestQuoteButton
+                  locale={locale}
+                  serviceId={serviceId}
+                  packageId={pkg.id}
+                  vendorName={vendorName}
+                  initialDetails={buildPrefill(pkg, t, formatK)}
+                  ctaTestId={`service-package-cta-${pkg.id}`}
+                  variant={packages.length === 1 ? "primary" : "secondary"}
+                  className="w-full rounded-md text-sm font-semibold"
+                  labels={{
+                    ...quoteLabels,
+                    cta: t("cta"),
+                    dialogTitle: t("dialogTitle", { name: pkg.name }),
+                  }}
+                />
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>
-      <p className="text-xs text-text-3">{t("noPaymentNote")}</p>
+      {live ? (
+        <p className="text-xs text-text-3">{t(quoteLabels ? "noPaymentNote" : "postJobNote")}</p>
+      ) : null}
     </section>
   );
 }
