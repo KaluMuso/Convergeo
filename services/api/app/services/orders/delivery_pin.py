@@ -11,7 +11,7 @@ Orders created before the PIN existed have no row and are not gated.
 from __future__ import annotations
 
 from app.errors import AppError
-from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.orders.audit import run_sql_script
 from app.services.orders.state import (
     ActorRole,
     OrderEvent,
@@ -65,12 +65,15 @@ def get_buyer_pin(order_id: str, customer_id: str) -> str | None:
 
 def verify_delivery_pin(order_id: str, pin: str, *, via: str = "pin") -> str:
     """Verify under a row lock. Returns ``none``/``already``/``ok`` or raises on a bad try."""
+    # The typed PIN is a bound parameter, never SQL text, so a failed or timed-out statement
+    # cannot write it to the Postgres server log. The error text is not repeated either.
     result = run_sql_script(
         "SELECT public.verify_order_delivery_pin("
-        f"{sql_uuid(order_id, 'order_id')}, {sql_literal(pin)}, {sql_literal(via)});"
+        f"{sql_uuid(order_id, 'order_id')}, %s::text, %s::text);",
+        (pin, via),
     )
     if not result.ok or not result.rows:
-        raise RuntimeError(f"delivery pin verification failed: {result.error}")
+        raise RuntimeError("delivery pin verification failed")
     outcome = result.rows[-1]
     if outcome == "review":
         raise DeliveryPinReviewError()

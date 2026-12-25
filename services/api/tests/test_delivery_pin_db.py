@@ -494,3 +494,39 @@ def test_sentry_never_attaches_local_variables(monkeypatch: pytest.MonkeyPatch) 
 
     assert sentry_mod.init_sentry(_S()) is True  # type: ignore[arg-type]
     assert seen["include_local_variables"] is False
+
+
+def test_typed_pin_is_a_bound_parameter_never_sql_text(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed or timed-out statement is logged by Postgres with its text, so no PIN in it."""
+    order_id = _shipped_order(db)
+    real = delivery_pin.run_sql_script
+    seen: list[tuple[str, object]] = []
+
+    def spy(script: str, params: object = None) -> object:
+        seen.append((script, params))
+        return real(script, params)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(delivery_pin, "run_sql_script", spy)
+    typed = "73'9%s"  # quotes and a placeholder-looking value must stay data
+    with pytest.raises(delivery_pin.DeliveryPinInvalidError):
+        delivery_pin.verify_delivery_pin(order_id, typed)
+    script, params = seen[-1]
+    assert typed not in script and "73" not in script.replace(order_id, "")
+    assert params == (typed, "pin")
+
+
+def test_failed_verification_error_text_has_no_pin(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services.orders.audit import SqlResult
+
+    monkeypatch.setattr(
+        delivery_pin,
+        "run_sql_script",
+        lambda _s, _p=None: SqlResult(ok=False, rows=[], error="statement: ... '4827' ..."),
+    )
+    with pytest.raises(RuntimeError) as err:
+        delivery_pin.verify_delivery_pin(str(uuid.uuid4()), "4827")
+    assert "4827" not in str(err.value)
