@@ -547,3 +547,73 @@ def test_empty_schedule_window_falls_back() -> None:
 
 def test_draft_payload_key_constant() -> None:
     assert DRAFT_PAYLOAD_KEY == "_merch_draft"
+
+
+def test_clearing_the_end_date_really_clears_it(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    response = merch_client.patch(
+        f"/admin/merch/slots/{BANNER_ID}",
+        headers=headers,
+        json={"schedule_from": None, "schedule_to": None},
+    )
+    assert response.status_code == 200
+    assert response.json()["schedule_to"] is None
+    assert response.json()["schedule_from"] is None
+
+
+def test_an_untouched_end_date_is_kept_when_the_field_is_not_sent(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+
+    response = merch_client.patch(
+        f"/admin/merch/slots/{BANNER_ID}",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"position": 4},
+    )
+    assert response.status_code == 200
+    assert response.json()["schedule_to"] is not None
+
+
+def test_a_draft_that_clears_the_end_date_clears_it_when_published(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    saved = merch_client.post(
+        f"/admin/merch/slots/{BANNER_ID}/draft", headers=headers, json={"schedule_to": None}
+    )
+    assert saved.status_code == 200
+    published = merch_client.post(f"/admin/merch/slots/{BANNER_ID}/publish", headers=headers)
+    assert published.status_code == 200
+    assert published.json()["schedule_to"] is None
+
+
+def test_the_preview_shows_a_cleared_end_date() -> None:
+    from app.routers.admin_merch import DRAFT_PAYLOAD_KEY, _merge_preview_overlay
+
+    row = {
+        "payload": {DRAFT_PAYLOAD_KEY: {"schedule_to": None}},
+        "schedule_to": "2026-12-30T00:00:00+00:00",
+    }
+    assert _merge_preview_overlay(row)["schedule_to"] is None

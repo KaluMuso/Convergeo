@@ -238,6 +238,8 @@ def _merge_preview_overlay(row: dict[str, Any]) -> dict[str, Any]:
     for field in ("variant_key", "schedule_from", "schedule_to", "position", "active"):
         if draft.get(field) is not None:
             merged[field] = draft[field]
+        elif field in ("schedule_from", "schedule_to") and field in draft:
+            merged[field] = None
 
     published_payload = _strip_internal_payload_keys(payload)
     draft_payload = draft.get("payload")
@@ -464,10 +466,11 @@ def update_merch_slot(
     update_fields: dict[str, Any] = {}
     if body.variant_key is not None:
         update_fields["variant_key"] = body.variant_key
-    if body.schedule_from is not None:
-        update_fields["schedule_from"] = body.schedule_from.isoformat()
-    if body.schedule_to is not None:
-        update_fields["schedule_to"] = body.schedule_to.isoformat()
+    # An explicit null clears the date; leaving the field out keeps it.
+    for date_field in ("schedule_from", "schedule_to"):
+        if date_field in body.model_fields_set:
+            date_value = getattr(body, date_field)
+            update_fields[date_field] = date_value.isoformat() if date_value else None
     if body.position is not None:
         update_fields["position"] = body.position
     if body.active is not None:
@@ -532,6 +535,8 @@ def save_merch_draft(
                 draft_state[field] = value.isoformat()
             else:
                 draft_state[field] = value
+        elif field in ("schedule_from", "schedule_to") and field in body.model_fields_set:
+            draft_state[field] = None  # cleared on purpose, not left out
 
     if body.payload is not None:
         draft_state["payload"] = body.payload
@@ -585,6 +590,8 @@ def publish_merch_draft(
     for field in ("variant_key", "schedule_from", "schedule_to", "position", "active"):
         if draft_raw.get(field) is not None:
             update_fields[field] = draft_raw[field]
+        elif field in ("schedule_from", "schedule_to") and field in draft_raw:
+            update_fields[field] = None
 
     published_payload = _strip_internal_payload_keys(payload)
     draft_payload = draft_raw.get("payload")
