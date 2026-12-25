@@ -4,6 +4,7 @@ export {
   REDACTED,
   SENSITIVE_KEY_PARTS,
   TOKEN_MASK,
+  browserSentryEnv,
   isSentryTestEndpointEnabled,
   keyIsSensitive,
   resolveEnvironment,
