@@ -8,6 +8,7 @@ import { useAdminPermissions } from "../../../../lib/roles-api";
 import { classifyAdminRequestError } from "../../_components/admin-request";
 
 import { type OrderDetail, ordersApi } from "./api";
+import { CodPhoneCallActions } from "./CodPhoneCallActions";
 
 type Props = {
   order: OrderDetail;
@@ -109,6 +110,17 @@ export function CodPhoneConfirmPanel({ order, onConfirmed }: Props) {
           ) : null}
         </>
       )}
+      {canConfirm ? (
+        <CodPhoneCallActions
+          orderId={order.id}
+          status={order.status}
+          confirmed={Boolean(confirmedAt)}
+          onChanged={() => {
+            setNotice(null);
+            onConfirmed();
+          }}
+        />
+      ) : null}
       {error ? (
         <p className="text-sm text-danger" role="alert">
           {error}

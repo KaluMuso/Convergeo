@@ -1,0 +1,175 @@
+"""Cash order call: nobody answered, and taking a wrong confirmation back."""
+
+from __future__ import annotations
+
+from collections.abc import Generator
+from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
+from app.deps import get_supabase_client
+from app.errors import AppError
+from app.main import create_app
+from app.services.orders.cod_phone_calls import undo_cod_phone_confirm
+from fastapi.testclient import TestClient
+from tests.test_admin_orders import (
+    ADMIN_ID,
+    ORDER_ID,
+    VALID_TOKEN,
+    FakeQuery,
+    FakeSupabaseClient,
+    _mock_audit_insert,
+    _mock_roles,
+    _mock_verify,
+)
+
+HEADERS = {"Authorization": f"Bearer {VALID_TOKEN}"}
+BASE = f"/admin/orders/{ORDER_ID}/cod"
+CONFIRMED_AT = "2026-01-01T10:00:00+00:00"
+
+
+@pytest.fixture
+def fake() -> FakeSupabaseClient:
+    client = FakeSupabaseClient()
+    client.tables["orders"].rows.append(
+        {
+            "id": ORDER_ID,
+            "cod": True,
+            "status": "confirmed",
+            "cod_phone_confirmed_at": None,
+            "cod_phone_confirmed_by": None,
+        }
+    )
+    return client
+
+
+@pytest.fixture
+def audit(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    return _mock_audit_insert(monkeypatch)
+
+
+@pytest.fixture
+def http(
+    fake: FakeSupabaseClient, audit: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> Generator[TestClient, None, None]:
+    app = create_app()
+    service = MagicMock()
+    service.client = fake
+    app.dependency_overrides[get_supabase_client] = lambda: service
+    monkeypatch.setattr("app.core.auth.get_supabase_service_client", lambda: service)
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    with TestClient(app, raise_server_exceptions=False) as client:
+        yield client
+
+
+def _order(fake: FakeSupabaseClient) -> dict[str, Any]:
+    return fake.tables["orders"].rows[0]
+
+
+def test_no_answer_is_recorded_for_staff_only_and_counted(
+    http: TestClient, fake: FakeSupabaseClient, audit: list[dict[str, Any]]
+) -> None:
+    for day in (1, 2):
+        fake.tables["audit_log"].rows.append(
+            {
+                "entity_type": "order",
+                "entity_id": ORDER_ID,
+                "action": "admin.cod.phone_no_answer",
+                "at": f"2026-01-0{day}T10:00:00+00:00",
+            }
+        )
+    response = http.post(f"{BASE}/phone-no-answer", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    assert response.json()["no_answer_count"] == 2
+    assert response.json()["last_no_answer_at"].startswith("2026-01-02T10:00:00")
+    assert [row["action"] for row in audit] == ["admin.cod.phone_no_answer"]
+    # The buyer and the shop can read the order's own history, so nothing goes there.
+    assert fake.tables["order_events"].rows == []
+    assert _order(fake)["cod_phone_confirmed_at"] is None
+    assert http.get(f"{BASE}/phone-calls", headers=HEADERS).json() == response.json()
+
+
+def test_undo_clears_the_confirmation_and_keeps_what_it_was(
+    http: TestClient, fake: FakeSupabaseClient, audit: list[dict[str, Any]]
+) -> None:
+    _order(fake).update(cod_phone_confirmed_at=CONFIRMED_AT, cod_phone_confirmed_by=ADMIN_ID)
+    response = http.post(f"{BASE}/undo-confirm-phone", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    assert response.json()["undone"] is True
+    assert _order(fake)["cod_phone_confirmed_at"] is None
+    assert _order(fake)["cod_phone_confirmed_by"] is None
+    assert audit[0]["before"] == {
+        "cod_phone_confirmed_at": CONFIRMED_AT,
+        "cod_phone_confirmed_by": ADMIN_ID,
+    }
+    # A second press changes nothing.
+    assert http.post(f"{BASE}/undo-confirm-phone", headers=HEADERS).json()["undone"] is False
+
+
+@pytest.mark.parametrize(
+    ("change", "path", "code"),
+    [
+        ({"status": "shipped"}, "phone-no-answer", "cod_phone_call_too_late"),
+        ({"status": "shipped"}, "undo-confirm-phone", "cod_phone_call_too_late"),
+        ({"cod": False}, "undo-confirm-phone", "cod_phone_confirm_not_applicable"),
+        ({}, "phone-no-answer", "cod_phone_already_confirmed"),
+    ],
+)
+def test_refusals_change_and_record_nothing(
+    http: TestClient,
+    fake: FakeSupabaseClient,
+    audit: list[dict[str, Any]],
+    change: dict[str, Any],
+    path: str,
+    code: str,
+) -> None:
+    _order(fake).update({"cod_phone_confirmed_at": CONFIRMED_AT, **change})
+    response = http.post(f"{BASE}/{path}", headers=HEADERS)
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == code
+    assert _order(fake)["cod_phone_confirmed_at"] == CONFIRMED_AT
+    assert audit == []
+
+
+def test_undo_loses_to_an_order_sent_at_the_same_moment(
+    fake: FakeSupabaseClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _order(fake)["cod_phone_confirmed_at"] = CONFIRMED_AT
+    seen: list[tuple[str, str, Any]] = []
+    original = FakeQuery.execute
+
+    def execute(self: FakeQuery) -> MagicMock:
+        if self._pending_op == "update":
+            seen.extend(self._filters)
+            return MagicMock(data=[])  # the database matched no row any more
+        return original(self)
+
+    monkeypatch.setattr(FakeQuery, "execute", execute)
+    service = MagicMock()
+    service.client = fake
+    with pytest.raises(AppError) as refused:
+        undo_cod_phone_confirm(service, order_id=ORDER_ID)
+    assert refused.value.code == "cod_phone_call_too_late"
+    assert ("eq", "cod_phone_confirmed_at", CONFIRMED_AT) in seen
+    assert ("in", "status", ["placed", "confirmed", "processing", "ready"]) in seen
+
+
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("GET", "phone-calls"), ("POST", "phone-no-answer"), ("POST", "undo-confirm-phone")],
+)
+def test_customers_and_staff_without_the_right_are_refused(
+    http: TestClient,
+    audit: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+    method: str,
+    path: str,
+) -> None:
+    for role in ("customer", "rbac_reader"):
+        _mock_roles(monkeypatch, {ADMIN_ID: frozenset({role})})
+        monkeypatch.setattr(
+            "app.core.auth.load_admin_permissions", lambda _u, _s: frozenset({"products.manage"})
+        )
+        assert http.request(method, f"{BASE}/{path}", headers=HEADERS).status_code == 403
+    assert audit == []

@@ -1340,6 +1340,16 @@
       "error": "Could not load the cash orders waiting for a call.",
       "retry": "Try again"
     },
+    "codPhoneCalls": {
+      "noAnswer": "No answer",
+      "noAnswerCount": "{count, plural, one {# call without an answer, at {at}} other {# calls without an answer, last at {at}}}",
+      "undo": "Undo the confirmation",
+      "undoQuestion": "Undo the phone confirmation? The order can't be sent until someone confirms it again.",
+      "undoYes": "Yes, undo",
+      "undoNo": "Keep it",
+      "failure": "Could not save this. Refresh the page and try again.",
+      "permissionDenied": "You do not have permission to record this call."
+    },
     "codPhoneConfirm": {
       "checkoutPhoneLabel": "Phone typed at checkout (not verified)",
       "checkoutPhoneMissing": "No phone number was typed at checkout. Ask the shop or customer another way.",
