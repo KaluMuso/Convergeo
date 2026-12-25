@@ -633,7 +633,7 @@
     "title": "Compare sellers",
     "subtitle": "See prices from different sellers for the same thing.",
     "noProductTitle": "Choose a product to compare",
-    "noProductBody": "Open a product page with more than one seller, then use Compare sellers. This page never invents comparison data.",
+    "noProductBody": "Open a product page with more than one seller, then use Compare sellers. We only show details the shop gave us.",
     "unavailableTitle": "Comparison unavailable",
     "unavailableBody": "We could not load seller comparison for this product. The product page may still work.",
     "singleSellerTitle": "Only one seller right now",
