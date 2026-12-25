@@ -273,6 +273,7 @@ class TestSignedUrl:
         minted = client.get(f"/invoices/{ORDER_A_ID}/signed-url", headers=_headers())
         assert minted.status_code == 200
         download_url = minted.json()["download_url"]
+        assert minted.json()["expires_at"] - time.time() <= 120
         # Public follow (no bearer) must succeed for a valid token.
         resp = client.get(download_url)
         assert resp.status_code == 200

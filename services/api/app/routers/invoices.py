@@ -42,7 +42,8 @@ _KIND_TO_SERIES = {
     "credit_note": "CRN",
 }
 _RATE_LIMIT_PER_HOUR = 40
-_SIGNED_URL_TTL_SECONDS = 600
+# The link works for whoever holds it, so it lasts only long enough to be followed at once.
+_SIGNED_URL_TTL_SECONDS = 120
 _TOKEN_PARTS = 2
 
 
