@@ -19,6 +19,7 @@ from app.services.notifications.dedupe import (
 from app.services.notifications.dispatcher import (
     NotificationDispatcher,
     compute_backoff_seconds,
+    failure_reason,
     resolve_channel,
 )
 from app.supabase_client import SupabaseServiceClient
@@ -1691,3 +1692,42 @@ async def test_points_earned_email_blocked_when_offers_true_has_no_opt_in_time(
     assert stats.skipped == 1
     assert noop.sent == []
     assert store.outbox[str(row["id"])]["payload"]["suppression_reason"] == "marketing_opt_out"
+
+
+@pytest.mark.asyncio
+async def test_failed_row_records_why_without_contact_details(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    dedupe = build_dedupe_key("kyc_rejected", "kyc-why", "email")
+    dispatcher._adapters["email"] = NoopAdapter(
+        failures={
+            dedupe: SendResult(
+                success=False,
+                failure_kind=FailureKind.PERMANENT,
+                message="rejected buyer@example.com +260 970 000 000 see https://x.test/a?t=1",
+            )
+        }
+    )
+    row = _seed_row(store, event_type="kyc_rejected", entity_id="kyc-why", channel="email")
+
+    stats = await dispatcher.run_batch(now=datetime(2026, 7, 8, 8, 0, tzinfo=UTC))
+
+    assert stats.failed == 1
+    updated = store.outbox[row["id"]]
+    assert updated["status"] == "failed"
+    assert updated["payload"]["failure_reason"] == "rejected [email] [number] see [link]"
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    [
+        ("Resend HTTP 422", "Resend HTTP 422"),
+        (None, "unknown"),
+        ("   ", "unknown"),
+        ("to=0970000000 refused", "to=[number] refused"),
+        ("x" * 500, "x" * 200),
+    ],
+)
+def test_failure_reason_is_short_and_safe(message: str | None, expected: str) -> None:
+    assert failure_reason(message) == expected
