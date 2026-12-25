@@ -71,4 +71,5 @@ def test_unconfirmed_alert_lists_goods_orders_only() -> None:
         alerts.list_unconfirmed_vendor_orders()
     sql = rows.call_args.args[0]
     assert "o.order_lane = 'goods'" in sql
-    assert "service_deposit" in sql and "service_balance" in sql
+    for kind in ("ticket", "service_deposit", "service_balance"):
+        assert f"'{kind}'" in sql
