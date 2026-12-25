@@ -73,8 +73,11 @@ async def whatsapp_inbound_purge_tick(
     "/notification-purge-tick",
     dependencies=[Depends(require_internal_privacy_token)],
 )
-async def notification_purge_tick(
+def notification_purge_tick(
     service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> dict[str, int]:
-    """Clear numbers, addresses and text from notifications older than 90 days (daily n8n tick)."""
+    """Clear numbers, addresses and text from notifications older than 90 days (daily n8n tick).
+
+    Not ``async``: it writes row by row and must not hold up other requests.
+    """
     return {"cleared": clear_old_outbox_details(service.client)}

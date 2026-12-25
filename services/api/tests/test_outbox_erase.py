@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -10,6 +11,7 @@ from typing import Any
 import pytest
 from app.deps import get_supabase_client
 from app.main import create_app
+from app.routers.internal_privacy import notification_purge_tick
 from app.routers.privacy import anonymize_and_delete_account
 from app.services.notifications import erase
 from app.services.notifications.erase import erase_outbox_for_account
@@ -142,7 +144,7 @@ def test_details_the_person_entered_for_others_are_cleared_once_sent(
     assert rows["n3"]["payload"] == other
 
 
-def test_feedback_is_cleared_once_it_reached_the_team() -> None:
+def test_feedback_is_cleared_once_it_is_no_longer_waiting() -> None:
     payload = {"user_id": USER_A, "message": "Call me", "screenshot": "data"}
     rows = _erase(
         _row("n1", payload, template="beta_feedback"),
@@ -290,6 +292,7 @@ def test_an_old_finished_message_keeps_only_its_result() -> None:
         ("order-support-request", "sent", OLD),
         ("lane1-return-intent", "failed", OLD),
         ("admin-support-reply", "sent", OLD),
+        ("beta_feedback", "failed", OLD),
     ],
 )
 def test_recent_waiting_and_staff_messages_are_not_cleared_by_age(
@@ -298,6 +301,16 @@ def test_recent_waiting_and_staff_messages_are_not_cleared_by_age(
     row = _row("a", {"to": PHONE}, template=template, status=status)
     cleared, rows = _clear_old(row, updated_at=updated_at)
     assert (cleared, rows["a"]["payload"]) == (0, {"to": PHONE})
+
+
+def test_an_old_message_without_a_template_is_cleared_too() -> None:
+    row = {**_row("a", {"to": PHONE}), "template": None}
+    cleared, rows = _clear_old(row)
+    assert (cleared, rows["a"]["payload"]) == (1, {"erased": True})
+
+
+def test_the_daily_call_does_not_block_other_requests() -> None:
+    assert not inspect.iscoroutinefunction(notification_purge_tick)
 
 
 def test_one_run_is_limited_and_the_next_one_goes_on(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -51,6 +51,13 @@ class FakeQuery:
         self._filters.append(("neq", column, value))
         return self
 
+    def or_(self, expression: str) -> FakeQuery:
+        """Only ``<column>.is.null,<column>.not.in.(a,b)``."""
+        column, _, names = expression.partition(".is.null,")
+        assert names.startswith(f"{column}.not.in.(") and names.endswith(")")
+        self._filters.append(("null_or_not_in", column, names.split("(")[1][:-1].split(",")))
+        return self
+
     def lt(self, column: str, value: Any) -> FakeQuery:
         self._filters.append(("lt", column, value))
         return self
@@ -109,6 +116,8 @@ class FakeQuery:
                 rows = [row for row in rows if row.get(column) == value]
             elif op == "is_null":
                 rows = [row for row in rows if row.get(column) is None]
+            elif op == "null_or_not_in":
+                rows = [row for row in rows if row.get(column) not in value]
             elif op == "lt":
                 rows = [row for row in rows if str(row.get(column)) < str(value)]
             elif op == "not_prefix":

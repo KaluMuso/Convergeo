@@ -73,7 +73,7 @@
   "versionId": "notification-purge-v1",
   "meta": {
     "templateCredsSetupCompleted": false,
-    "note": "Daily DPA sweep: clears the number, email, text and message id of notifications that finished more than 90 days ago (notification_outbox). The row stays for counts. Case records and support conversations are left out. Idempotent + service-role. Auth via X-Internal-Token (INTERNAL_PRIVACY_TOKEN). Imported inactive."
+    "note": "Daily DPA sweep: clears the number, email, text and message id of notifications that finished more than 90 days ago (notification_outbox). The row stays for counts. Case records, support conversations and feedback are left out. Idempotent + service-role. Auth via X-Internal-Token (INTERNAL_PRIVACY_TOKEN). Imported inactive."
   },
   "tags": [
     {

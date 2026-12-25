@@ -32,9 +32,10 @@ FEEDBACK_TEMPLATE = "beta_feedback"
 
 # Same time as the WhatsApp messages customers send us (docs/ops/data-retention.md).
 RETENTION_DAYS = 90
-# Conversations with a customer that staff can reopen. How long to keep them is not decided yet.
-KEPT_WHEN_OLD = STAFF_RECORDS | {"admin-support-reply"}
-_OLD_ROWS_PER_RUN = 2000
+# Conversations with a customer that staff can reopen, and feedback, whose only copy is here.
+# How long to keep them is not decided yet.
+KEPT_WHEN_OLD = STAFF_RECORDS | {"admin-support-reply", FEEDBACK_TEMPLATE}
+_OLD_ROWS_PER_RUN = 500
 
 _BATCH = 500
 _ID_BATCH = 100
@@ -162,14 +163,14 @@ def clear_old_outbox_details(
     cutoff = ((now or datetime.now(UTC)) - timedelta(days=retention_days)).isoformat()
 
     def query(after: str | None) -> Any:
-        built = _open_rows(client).neq("status", "pending").lt("updated_at", cutoff)
+        # A plain "not in" would also drop rows without a template.
+        others = f"template.is.null,template.not.in.({','.join(sorted(KEPT_WHEN_OLD))})"
+        built = _open_rows(client).neq("status", "pending").lt("updated_at", cutoff).or_(others)
         return _page(built, after)
 
     cleared = 0
     for page in _pages(query):
         for row in page:
-            if row.get("template") in KEPT_WHEN_OLD:
-                continue
             payload = _payload(row)
             number = next((str(payload[key]) for key in _PHONE_KEYS if payload.get(key)), "")
             _erase(client, row, re.sub(r"\D", "", number))
