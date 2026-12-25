@@ -27,6 +27,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | ------------------------ | -------- | ------------------------------------------ | -------------- | -------------------- | --------------------- |
 | `payment_received`       | customer | Payment confirmed                          | payments@      | Dispatcher writes it | yes                   |
 | `payment_failed`         | customer | Payment attempt failed                     | payments@      | DB trigger on outbox | yes                   |
+| `order_placed`           | customer | Cash order placed, not yet accepted        | orders@        | DB trigger on table  | no                    |
 | `order_confirmed`        | customer | Order confirmed                            | orders@        | DB trigger on outbox | yes                   |
 | `order_status_changed`   | customer | Vendor moves the order status              | orders@        | DB trigger on outbox | no                    |
 | `order_shipped`          | customer | Order shipped                              | orders@        | DB trigger on outbox | yes                   |
@@ -144,3 +145,5 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
   cart, KYC nudge) have no email copy by design until consent rules for email are agreed.
 - `order_status_changed` and the lifecycle `order_confirmed`/`order_shipped` can both fire
   for one vendor action; customers may see two bell rows (pre-existing).
+  Acceptance sends one message: the dispatcher drops the `confirmed` status row when an
+  `order_confirmed` row exists for the same order.
