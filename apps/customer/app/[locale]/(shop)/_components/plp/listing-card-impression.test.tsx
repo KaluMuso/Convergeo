@@ -83,7 +83,7 @@ describe("ListingCard impression eligibility", () => {
     vi.unstubAllGlobals();
   });
 
-  it("queues only after at least 50% remains visible for one continuous second", () => {
+  it("queues only after at least 50% remains visible for one continuous second", async () => {
     render(
       <ListingCard
         locale="en"
@@ -119,6 +119,7 @@ describe("ListingCard impression eligibility", () => {
     expect(telemetry.queueListingImpression).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
 
+    await vi.dynamicImportSettled();
     expect(telemetry.queueListingImpression).toHaveBeenCalledTimes(1);
     expect(telemetry.queueListingImpression).toHaveBeenCalledWith(LISTING_ID);
     expect(disconnect).toHaveBeenCalled();
