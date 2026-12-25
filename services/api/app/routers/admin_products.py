@@ -652,6 +652,7 @@ class CanonicalQueueItem(BaseModel):
     slug: str
     brand: str | None = None
     category_id: UUID
+    category_name: str | None = None
     status: str
     vendor_id: UUID | None = None
     vendor_display_name: str | None = None
@@ -887,6 +888,20 @@ def transition_canonical_moderation(
     }, False
 
 
+def _category_names(service_client: ServiceRoleClient, ids: set[str]) -> dict[str, str]:
+    """Names for the categories a pending product asks to sit in (empty on any failure)."""
+    if not ids:
+        return {}
+    try:
+        response = (
+            _table(service_client, "categories").select("id, name").in_("id", sorted(ids)).execute()
+        )
+    except Exception:  # the name is only a hint for the reviewer
+        logger.warning("category name lookup failed", exc_info=True)
+        return {}
+    return {str(r["id"]): str(r["name"]) for r in _rows(response) if r.get("name")}
+
+
 @canonical_router.get("", response_model=list[CanonicalQueueItem])
 def list_pending_canonical_products(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
@@ -906,8 +921,12 @@ def list_pending_canonical_products(
         .order("updated_at", desc=False)
         .execute()
     )
+    rows = _rows(response)
+    category_names = _category_names(
+        service_client, {str(row["category_id"]) for row in rows if row.get("category_id")}
+    )
     items: list[CanonicalQueueItem] = []
-    for row in _rows(response):
+    for row in rows:
         product_id = str(row["id"])
         vendor_id, vendor_name, listing_id, price_ngwee = _load_submitter_context(
             service_client, product_id
@@ -931,6 +950,7 @@ def list_pending_canonical_products(
                 slug=str(row["slug"]),
                 brand=str(brand) if isinstance(brand, str) else None,
                 category_id=UUID(str(row["category_id"])),
+                category_name=category_names.get(str(row["category_id"])),
                 status=str(row["status"]),
                 vendor_id=vendor_id,
                 vendor_display_name=vendor_name,

@@ -126,6 +126,7 @@ class FakeSupabaseClient:
             "vendor_listings": FakeTable(),
             "listing_images": FakeTable(),
             "audit_log": FakeTable(),
+            "categories": FakeTable(),
         }
 
     def table(self, name: str) -> FakeTable:
@@ -191,6 +192,7 @@ def _mock_audit_insert(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _seed_pending_product(fake: FakeSupabaseClient) -> None:
     now = datetime.now(UTC).isoformat()
+    fake.tables["categories"].rows.append({"id": CATEGORY_ID, "name": "Phones"})
     fake.tables["products"].rows.append(
         {
             "id": PRODUCT_ID,
@@ -244,6 +246,7 @@ def test_list_pending_canonical_products(
     assert len(body) == 1
     assert body[0]["id"] == PRODUCT_ID
     assert body[0]["image_urls"]
+    assert body[0]["category_name"] == "Phones"
 
 
 def test_patch_canonical_approve_activates_product(
