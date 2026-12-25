@@ -405,9 +405,10 @@ class TestClaimMigration:
         / "supabase/migrations/20261226110000_claim_payment_after_cancelled_attempt.sql"
     ).read_text()
 
-    def test_cancelled_attempt_no_longer_blocks_a_new_claim(self) -> None:
-        assert "p.status not in ('failed','cancelled')" in self.SQL
-        assert "p.status<>'cancelled'" in self.SQL
+    def test_only_the_flag_lets_a_cancelled_attempt_stop_blocking(self) -> None:
+        # Behaviour, flag on / off / missing: tests/test_pay_later_claim_pg.py.
+        assert "not (v_pay_later and p.status='cancelled')" in self.SQL
+        assert "flag='pay_later' and enabled" in self.SQL
 
     def test_success_live_expired_and_exception_guards_are_kept(self) -> None:
         assert "p.status='success' or" in self.SQL  # a paid checkout is never claimable again

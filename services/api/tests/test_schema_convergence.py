@@ -249,7 +249,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261222180000",
     "20261223220000",
     "20261223221000",
-    # Pay-later claim after a closed attempt (additive, documented down).
+    # A cancelled attempt no longer blocks pay-now, behind pay_later (additive, documented down).
     "20261226110000",
 ]
 
@@ -394,7 +394,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     tpin_unique = ["20261222180000"]
     marketing_email_evidence = ["20261223220000"]
     qa_flags = ["20261223221000"]
-    pay_later_claim = ["20261226110000"]
+    claim_payment_after_cancelled_attempt = ["20261226110000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
@@ -478,7 +478,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + tpin_unique
         + marketing_email_evidence
         + qa_flags
-        + pay_later_claim
+        + claim_payment_after_cancelled_attempt
     )
     assert all(path.stat().st_size > 0 for path in sql_files)
 

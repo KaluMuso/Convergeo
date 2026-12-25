@@ -3,14 +3,16 @@
 -- The API closes an unanswered attempt as `cancelled` only after Lenco confirmed nothing was
 -- collected, and keeps the order `placed` ("Awaiting payment"). claim_payable_payment used to
 -- refuse any new attempt while another attempt on the checkout was not `failed`, so a
--- cancelled attempt blocked "Pay now" for good. A `cancelled` attempt no longer blocks.
+-- cancelled attempt blocked "Pay now" for good. With `pay_later` on, a `cancelled` attempt no
+-- longer blocks.
 -- Everything else is unchanged: a success, a live attempt (initiated/ussd_pushed/pay_offline),
 -- an expired attempt (still reconcilable) or a failed attempt without a terminal provider
 -- verdict still blocks, and an exception row from a late collection of the closed prompt
 -- still returns `collection_exception` (money is resolved first, by the refund path).
 --
 -- The whole pay-later behaviour sits behind the `pay_later` flag, created OFF here. While it is
--- off the API cancels the order together with the attempt, so this change has no effect.
+-- off or missing this function refuses exactly as before: every other attempt that is not a
+-- confirmed failure blocks, including a cancelled one.
 --
 -- Reversible: delete from public.feature_flags where flag = 'pay_later'; and re-apply the definition from 20260929120000_service_payment_obligations_and_claims.sql.
 
@@ -26,6 +28,8 @@ create or replace function public.claim_payable_payment(
 declare
  c public.checkout_groups%rowtype; o record; attempt public.payments%rowtype;
  obligation public.service_payment_obligations%rowtype;
+ v_pay_later boolean := exists(
+   select 1 from public.feature_flags where flag='pay_later' and enabled);
 begin
  perform public.lock_payment_checkout_scope(p_checkout_id);
  select * into c from public.checkout_groups where id=p_checkout_id for update;
@@ -68,9 +72,9 @@ begin
  ) then return jsonb_build_object('result','obligation_not_payable'); end if;
  if exists(select 1 from public.payments p where p.checkout_group_id=c.id and (
      p.status='success' or
-     (p.id<>p_payment_id and p.status not in ('failed','cancelled')) or
-     (p.id<>p_payment_id and p.status<>'cancelled'
-       and coalesce(p.raw->>'terminal_provider_failure','false')<>'true')
+     (p.id<>p_payment_id and not (v_pay_later and p.status='cancelled')
+       and (p.status<>'failed'
+            or coalesce(p.raw->>'terminal_provider_failure','false')<>'true'))
  )) then return jsonb_build_object('result','unresolved_attempt'); end if;
  if exists(select 1 from public.payment_collection_exceptions e join public.payments p on p.id=e.payment_id
            where p.checkout_group_id=c.id) then

@@ -239,7 +239,7 @@ PENDING_REPAIR_VERSIONS = {
     "20261223220000",
     # One flag per person per Q&A item (additive, documented down).
     "20261223221000",
-    # Pay-later claim after a closed attempt (additive, documented down).
+    # A cancelled attempt no longer blocks pay-now, behind pay_later (additive, documented down).
     "20261226110000",
 }
 

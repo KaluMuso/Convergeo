@@ -203,7 +203,7 @@ POST_REPAIR_ORDER = [
     "20261222180000",
     "20261223220000",
     "20261223221000",
-    # Pay-later claim after a closed attempt.
+    # A cancelled attempt no longer blocks pay-now, behind pay_later.
     "20261226110000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER
