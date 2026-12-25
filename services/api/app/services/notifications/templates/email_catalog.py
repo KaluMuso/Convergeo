@@ -291,6 +291,16 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p><strong>Reason:</strong> {reason}</p>",
     ),
     # --- Pilot nudges (email only while WhatsApp/SMS are off; marketing consent applies) --
+    # Ops: sent to the admins who may confirm a cash order's phone (never the phone itself).
+    "admin_cod_confirm_call": (
+        ORDERS,
+        "Cash order {order_id} needs a confirmation call",
+        "<p>A new cash-on-delivery order <strong>{order_id}</strong> "
+        "(<strong>K{amount}</strong>) needs a confirmation call before the shop can send it.</p>"
+        "<p>Open the admin app, go to Orders, and look under "
+        "\u201cCash orders waiting for a call\u201d. Call the customer, then press "
+        "\u201cConfirmed by phone\u201d on the order.</p>",
+    ),
     "review_request": (
         ORDERS,
         "How was your order from {shop_name}?",

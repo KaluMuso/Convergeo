@@ -103,6 +103,8 @@ class OrderDetailResponse(StrictModel):
     customer_id: str
     #: Cash orders only: the number the shop or rider calls before dispatch (own shop only).
     customer_phone: str | None = None
+    #: Cash order whose phone confirmation is not recorded yet: it cannot be marked sent.
+    cash_phone_confirm_pending: bool = False
     items: list[OrderItemSummary]
     timeline: list[OrderEventSummary]
     available_actions: list[VendorActionName]
@@ -241,7 +243,7 @@ def _load_order_row(service_client: _ServiceRoleClient, order_id: str) -> dict[s
         service_client.client.table("orders")
         .select(
             "id, checkout_group_id, vendor_id, customer_id, status, fulfilment, "
-            "cod, delivery_fee_ngwee, created_at"
+            "cod, cod_phone_confirmed_at, delivery_fee_ngwee, created_at"
         )
         .eq("id", order_id)
         .maybe_single()
@@ -564,6 +566,7 @@ def _build_order_detail(
         created_at=str(order_row["created_at"]),
         customer_id=str(order_row["customer_id"]),
         customer_phone=_load_cod_customer_phone(service_client, order_row),
+        cash_phone_confirm_pending=cod and not order_row.get("cod_phone_confirmed_at"),
         items=_load_order_items(service_client, order_id),
         timeline=_load_order_timeline(service_client, order_id),
         available_actions=_available_vendor_actions(

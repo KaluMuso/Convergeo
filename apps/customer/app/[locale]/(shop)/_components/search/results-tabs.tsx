@@ -490,7 +490,7 @@ export function ResultsTabs({
     [activeKind, apiBaseUrl, filterState, hiddenKinds, query, response.page_size, userLat, userLng],
   );
 
-  const { items, status, hasMore, lastAppendedCount, loadMore, sentinelRef } =
+  const { items, status, hasMore, lastAppendedCount, hasLoadedMore, loadMore, sentinelRef } =
     useProgressiveLoad<SearchHit>({
       initialItems: response.results,
       initialCursor: nextPageCursor(response),
@@ -554,6 +554,7 @@ export function ResultsTabs({
             labels={controlLabels}
             onLoadMore={loadMore}
             sentinelRef={sentinelRef}
+            hasLoadedMore={hasLoadedMore}
             testIdPrefix="search"
           />
         </div>
@@ -562,6 +563,7 @@ export function ResultsTabs({
   }, [
     activeKind,
     controlLabels,
+    hasLoadedMore,
     hasMore,
     items,
     labels,

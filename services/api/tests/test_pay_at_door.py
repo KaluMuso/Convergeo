@@ -658,7 +658,10 @@ class TestDoorFailures:
         self, db: PgConn, lenco: FakeLenco
     ) -> None:
         _order_id, dispatch_id = _at_door(db)
-        lenco.init_error = PaymentProviderError("12", "invalid mobile number")
+        # Only a positively-identified provider refusal fails the attempt (T54, #923).
+        lenco.init_error = PaymentProviderError(
+            "12", "invalid mobile number", definitive_rejection=True
+        )
         status = await _request(dispatch_id, lenco, role="admin", phone="0962222222")
         assert status.state == "failed" and status.latest_failure_reason == "12"
         assert status.can_request is True
@@ -668,6 +671,18 @@ class TestDoorFailures:
         assert status.state == "pending"
         assert lenco.initiated[-1].operator == "airtel"
         assert [a.status for a in _attempts(dispatch_id)] == ["failed", "pushed"]
+
+    async def test_an_unclassified_provider_error_leaves_the_prompt_to_poll_or_webhook(
+        self, db: PgConn, lenco: FakeLenco
+    ) -> None:
+        """A refusal that is not definitive must not fail the attempt: the reference is
+        durable and the poll or webhook decides, so a retry can never double-charge."""
+        _order_id, dispatch_id = _at_door(db)
+        lenco.init_error = PaymentProviderError("12", "gateway hiccup")
+        status = await _request(dispatch_id, lenco, role="admin", phone="0962222222")
+        assert status.state == "pending"
+        assert status.can_request is False
+        assert [a.status for a in _attempts(dispatch_id)] == ["initiated"]
 
     async def test_unanswered_prompt_expires_then_retry_then_cap(
         self, db: PgConn, lenco: FakeLenco

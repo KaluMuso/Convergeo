@@ -1009,9 +1009,15 @@ def flag_qa(
     )
     if not rows or rows[0].get("status") == "pending":
         raise AppError(code="not_found", message="Item not found", http_status=404)
-    count = int(rows[0].get("flag_count") or 0) + 1
-    fields: dict[str, Any] = {"flag_count": count}
-    if count >= AUTO_HIDE_FLAGS:
-        fields["status"] = "hidden"
-    supabase.client.table(table).update(fields).eq("id", item_id).execute()
+    # One flag per person per item (#1526): saved and counted in one database step, so a
+    # repeat does nothing and a failed count never leaves a saved flag behind.
+    supabase.client.rpc(
+        "flag_qa_item",
+        {
+            "p_kind": kind,
+            "p_item_id": item_id,
+            "p_user_id": user.id,
+            "p_hide_at": AUTO_HIDE_FLAGS,
+        },
+    ).execute()
     return Response(status_code=204)

@@ -260,6 +260,7 @@ def test_storefront_config_returns_platform_config_values(
         "services_live": False,
         "events_live": False,
         "pilot_max_order_ngwee": None,
+        "cod_cap_ngwee": 50_000,
         "product_questions_enabled": False,
     }
     assert "s-maxage" in response.headers.get("cache-control", "")
@@ -274,6 +275,20 @@ def test_storefront_config_exposes_pilot_order_cap_when_set(
     )
     body = client.get("/public/config/storefront").json()
     assert body["pilot_max_order_ngwee"] == 100_000
+
+
+def test_storefront_config_exposes_the_cash_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _storefront_client(monkeypatch, {"cod_cap_ngwee": 30_000})
+    assert client.get("/public/config/storefront").json()["cod_cap_ngwee"] == 30_000
+
+
+def test_storefront_config_cash_limit_defaults_to_checkout_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.routers.checkout_payment import DEFAULT_COD_CAP_NGEWEE
+
+    client = _storefront_client(monkeypatch, {})
+    assert client.get("/public/config/storefront").json()["cod_cap_ngwee"] == DEFAULT_COD_CAP_NGEWEE
 
 
 def test_storefront_config_defaults_match_server_enforcement(
@@ -307,5 +322,6 @@ def test_storefront_config_ignores_malformed_values(monkeypatch: pytest.MonkeyPa
         "services_live": False,
         "events_live": False,
         "pilot_max_order_ngwee": None,
+        "cod_cap_ngwee": 50_000,
         "product_questions_enabled": False,
     }

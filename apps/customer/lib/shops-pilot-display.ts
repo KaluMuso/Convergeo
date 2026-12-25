@@ -2,6 +2,7 @@ import { createServerClient } from "@vergeo/auth/server-client";
 import { cookies } from "next/headers";
 
 import { absoluteApiUrl } from "./api-base-url";
+import { fetchRead } from "./fetch-read";
 
 export type ShopsPilotDisplay = {
   showPilotBanner: boolean;
@@ -44,7 +45,7 @@ async function fetchPublicPilotAmounts(): Promise<{
     return { codCapNgwee: null, payoutThresholdNgwee: null };
   }
   try {
-    const response = await fetch(url, { next: { revalidate: 60 } });
+    const response = await fetchRead(url, { next: { revalidate: 60 } });
     if (!response.ok) {
       return { codCapNgwee: null, payoutThresholdNgwee: null };
     }

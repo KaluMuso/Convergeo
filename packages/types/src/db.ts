@@ -7796,6 +7796,27 @@ export type Database = {
         }
         Relationships: []
       }
+      qa_flags: {
+        Row: {
+          created_at: string
+          item_id: string
+          kind: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          item_id: string
+          kind: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       rate_counters: {
         Row: {
           count: number
@@ -11710,6 +11731,15 @@ export type Database = {
           month_total_usd_micros: number
           success: boolean
         }[]
+      }
+      flag_qa_item: {
+        Args: {
+          p_hide_at: number
+          p_item_id: string
+          p_kind: string
+          p_user_id: string
+        }
+        Returns: boolean
       }
       geo_distance_m: {
         Args: { p_lat1: number; p_lat2: number; p_lng1: number; p_lng2: number }

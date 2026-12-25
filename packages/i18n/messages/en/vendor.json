@@ -1163,6 +1163,22 @@
       "safeZone": "Safe zone",
       "safeZoneHelp": "Keep text and faces inside the dashed centre box (the middle 60%). The edges are cropped on small screens."
     },
+    "crop": {
+      "coverTitle": "Adjust your cover",
+      "logoTitle": "Adjust your logo",
+      "help": "Drag the picture to move it and use the slider to zoom. What you see in the frame is what gets saved.",
+      "frameLabel": "Crop area. Use the arrow keys to move the picture, plus and minus to zoom.",
+      "zoom": "Zoom",
+      "preview": "How it will look",
+      "previewPhone": "On a phone",
+      "previewDesktop": "On a computer",
+      "previewLogo": "Your logo",
+      "reset": "Reset",
+      "cancel": "Cancel",
+      "confirm": "Use this crop",
+      "saving": "Saving…",
+      "loadFailed": "We could not open that picture. Try another one."
+    },
     "badge": {
       "preferred": "Convergeo Preferred badge earned",
       "hint": "Earn the Preferred badge with great service — ≥20 orders, ≥4.5★, low disputes."
@@ -1357,6 +1373,7 @@
       "invalidTransition": "You can't do that now. Pull down to see the latest order status.",
       "reasonRequired": "Write a reason first.",
       "trackingRequired": "Write who is bringing it first.",
+      "cashPhoneUnconfirmed": "Don't send this order yet. It's cash on delivery and Convergeo hasn't confirmed the customer's phone number. We'll call the customer; once that's done, mark it sent here.",
       "retryHint": "Check your connection, then try again."
     },
     "courier": {
@@ -1383,7 +1400,9 @@
       "cod": {
         "body": "The customer pays the rider in cash when the order arrives. You don't collect any money yourself.",
         "settlement": "Convergeo settles the order money with you — you don't need to chase the rider or the customer.",
-        "callFirst": "Before you send this order out, the shop or rider must call the customer's number to confirm they are ready to pay cash on delivery."
+        "callFirst": "Before you send this order out, the shop or rider must call the customer's number to confirm they are ready to pay cash on delivery.",
+        "waitForConfirm": "Don't send this order yet. Convergeo must call the customer to confirm their phone number first. After that, you can send it and mark it sent here.",
+        "phoneConfirmed": "The customer's phone is confirmed, so this order can be sent."
       },
       "steps": {
         "confirm": {

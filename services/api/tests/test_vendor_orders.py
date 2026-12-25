@@ -822,6 +822,28 @@ def test_ship_passes_tracking_note_to_transition(
     assert mock_transition.call_args.kwargs["note"] == "Yango driver John 0977123456"
 
 
+@pytest.mark.parametrize(
+    ("cod", "confirmed_at", "pending"),
+    [(True, None, True), (True, "2026-12-24T08:00:00+00:00", False), (False, None, False)],
+)
+def test_order_detail_flags_cash_orders_awaiting_phone_confirmation(
+    cod: bool,
+    confirmed_at: str | None,
+    pending: bool,
+    orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    for row in fake_client.tables["orders"].rows:
+        if row["id"] == ORDER_A_ID:
+            row["cod"] = cod
+            row["cod_phone_confirmed_at"] = confirmed_at
+
+    response = orders_client.get(f"/vendor/orders/{ORDER_A_ID}", headers=_auth_headers())
+
+    assert response.status_code == 200, response.text
+    assert response.json()["cash_phone_confirm_pending"] is pending
+
+
 def test_available_actions_hide_ship_when_courier_dispatch_ships() -> None:
     actions = _available_vendor_actions(
         status="processing", fulfilment="delivery", courier_dispatch=True

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from types import SimpleNamespace
 from typing import Any, Final, Literal
 from uuid import uuid4
 
@@ -253,6 +254,20 @@ def cod_placed_fixture() -> CodPlacedFixture:
         address_id=COD_ADDRESS_ID,
         idempotency_key=COD_IDEMPOTENCY_KEY,
     )
+
+
+def confirm_cod_fixture_phone(client: Any, order_ids: list[str]) -> None:
+    """Record the phone confirmation a cash order needs before it can be sent.
+
+    Goes through the same guarded service as the admin button, as the synthetic
+    admin. Separate from ``apply_cod_placed`` so a refusal test can leave it out.
+    """
+    from app.services.orders.cod_phone_confirm import confirm_cod_phone
+
+    service = SimpleNamespace(client=client)
+    actor_id = persona_by_key("ADMIN_KYC_REVIEWER").user_id
+    for order_id in order_ids:
+        confirm_cod_phone(service, order_id=order_id, actor_id=actor_id)
 
 
 def apply_cod_placed(

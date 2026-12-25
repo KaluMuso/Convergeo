@@ -186,6 +186,26 @@ class RefundPathRequiredError(AppError):
         )
 
 
+class CodPhoneUnconfirmedError(OrderTransitionError):
+    """Raised when a cash order is marked sent before its phone confirmation."""
+
+    def __init__(self, *, from_status: str, event: str, actor_role: str) -> None:
+        message_key = (
+            "vendor.orders.errors.cashPhoneUnconfirmed"
+            if actor_role == ActorRole.VENDOR.value
+            else "admin.orders.codPhoneConfirm.required"
+        )
+        super().__init__(
+            "Confirm this COD order by phone before it is sent",
+            from_status=from_status,
+            event=event,
+            actor_role=actor_role,
+            code="cod_phone_confirm_required",
+            http_status=409,
+            extra_details={"message_key": message_key},
+        )
+
+
 class PaymentInFlightError(OrderTransitionError):
     """Raised when a customer/system cancel races a live Mobile Money attempt.
 
@@ -500,7 +520,21 @@ def check_order_transition(
             event=event.value,
             actor_role=actor_role.value,
         )
+    if event == OrderEvent.SHIP and snapshot.cod and not _cod_phone_confirmed(order_id):
+        raise CodPhoneUnconfirmedError(
+            from_status=snapshot.status.value,
+            event=event.value,
+            actor_role=actor_role.value,
+        )
     return snapshot, to_status
+
+
+def _cod_phone_confirmed(order_id: str) -> bool:
+    result = run_sql_script(
+        "SELECT (cod_phone_confirmed_at IS NOT NULL)::text FROM public.orders "
+        f"WHERE id = {sql_uuid(order_id, 'order_id')};"
+    )
+    return bool(result.ok and result.rows and result.rows[0] in {"t", "true"})
 
 
 def _validate_snapshot_transition(
@@ -621,6 +655,16 @@ def transition_order(
         ActorRole.SYSTEM,
     }
     refund_authority = _has_refund_authority(refund_path, actor_role, event)
+    # A cash order may not be marked sent until its phone confirmation is on record,
+    # whoever sends it (shop, admin or courier). Checked on the locked row.
+    cod_phone_gate_sql = (
+        """  IF o.cod AND o.cod_phone_confirmed_at IS NULL THEN
+    RAISE EXCEPTION 'ORDER_COD_PHONE_UNCONFIRMED';
+  END IF;
+"""
+        if event == OrderEvent.SHIP
+        else ""
+    )
     update_script = f"""
 BEGIN;
 SELECT set_config('app.order_actor', {sql_literal(actor_id)}, true);
@@ -641,7 +685,7 @@ BEGIN
   IF o.status <> '{from_status}' THEN
     RAISE EXCEPTION 'ORDER_TRANSITION_CONFLICT';
   END IF;
-  has_money := public.order_has_collected_money(o.id);
+{cod_phone_gate_sql}  has_money := public.order_has_collected_money(o.id);
   has_uncertain_attempt := EXISTS (
     SELECT 1 FROM public.order_payment_checkouts(o.id) scope
     JOIN public.payments p ON p.checkout_group_id=scope.checkout_group_id
@@ -733,6 +777,12 @@ COMMIT;
             )
         if "ORDER_REFUND_AUTHORITY_REQUIRED" in error:
             raise RefundPathRequiredError()
+        if "ORDER_COD_PHONE_UNCONFIRMED" in error:
+            raise CodPhoneUnconfirmedError(
+                from_status=from_status,
+                event=event.value,
+                actor_role=actor_role.value,
+            )
         if "ORDER_OFFER_SERVICE_IN_USE" in error:
             raise AppError(
                 code="offers.service_booking_in_use",

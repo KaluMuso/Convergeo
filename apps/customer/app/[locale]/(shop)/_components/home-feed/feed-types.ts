@@ -138,6 +138,8 @@ export type FeedLabels = {
   eventCapacity: string;
   visitStore: string;
   vendorListings: string;
+  vendorProductOne: string;
+  vendorProductOther: string;
   vendorPreferred: string;
   vendorVerified: string;
   /** home.feed.sections.* → resolved text (for title_key lookups client-side). */

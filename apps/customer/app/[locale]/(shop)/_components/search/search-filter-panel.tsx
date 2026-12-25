@@ -4,7 +4,7 @@ import { Button } from "@vergeo/ui/src/button";
 import { Input } from "@vergeo/ui/src/input";
 import { Select } from "@vergeo/ui/src/select";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useId, useState, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 
 import { encodeSearchFilters, type SearchFilterState } from "./search-filters";
 
@@ -35,6 +35,8 @@ type SearchFilterPanelProps = {
   onApplied?: () => void;
   /** Hide price inputs for non-commerce tabs (services/events). */
   showPriceFilters?: boolean;
+  /** Prefix for field ids. Give each copy on a page its own prefix. */
+  idPrefix?: string;
 };
 
 function mergeSearchParams(current: URLSearchParams, filters: SearchFilterState): URLSearchParams {
@@ -60,6 +62,7 @@ export function SearchFilterPanel({
   className,
   onApplied,
   showPriceFilters = true,
+  idPrefix = "search-filters",
 }: SearchFilterPanelProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -67,7 +70,9 @@ export function SearchFilterPanel({
   const [isPending, startTransition] = useTransition();
   const [state, setState] = useState<SearchFilterState>(initialState);
   const [priceError, setPriceError] = useState<string | null>(null);
-  const priceGroupId = useId();
+  // Fixed, not useId(): this panel loads in a lazy boundary and a generated id differs
+  // between the server HTML and the client, which logs a hydration warning in development.
+  const priceGroupId = `${idPrefix}-price`;
   const minPriceId = `${priceGroupId}-min`;
   const maxPriceId = `${priceGroupId}-max`;
   const priceErrorId = `${priceGroupId}-error`;

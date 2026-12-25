@@ -296,4 +296,23 @@ describe("HeroCarousel", () => {
     expect(screen.getByText(long)).toHaveClass("v-hero__title--long");
     expect(screen.getByText(slides[1]!.title as string)).not.toHaveClass("v-hero__title--long");
   });
+
+  it("preloads the next slide's media on phones", () => {
+    mockMatchMedia({ "(max-width: 47.99rem)": true });
+    render(<HeroCarousel slides={slides} labels={labels} />);
+    expect(screen.getByTestId("slide-media-1")).toBeInTheDocument();
+    expect(screen.queryByTestId("slide-media-2")).not.toBeInTheDocument();
+  });
+
+  it("does not preload the next slide on phones with data saver", () => {
+    mockMatchMedia({ "(max-width: 47.99rem)": true, "(prefers-reduced-data: reduce)": true });
+    render(<HeroCarousel slides={slides} labels={labels} />);
+    expect(screen.queryByTestId("slide-media-1")).not.toBeInTheDocument();
+  });
+
+  it("does not preload the next slide on wide screens", () => {
+    mockMatchMedia({});
+    render(<HeroCarousel slides={slides} labels={labels} />);
+    expect(screen.queryByTestId("slide-media-1")).not.toBeInTheDocument();
+  });
 });

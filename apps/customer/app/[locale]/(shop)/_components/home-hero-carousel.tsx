@@ -149,16 +149,21 @@ export function HomeHeroCarousel({
         ) : (
           <HeroIllustration priority={priority} />
         ),
-        cta: isPrimary ? (
-          <>
-            <Link href={`/${locale}/search`} className={HERO_PRIMARY_CTA}>
-              {t("home.hero.primaryCta")}
+        cta:
+          def.ctaPath && def.ctaLabelKey ? (
+            <Link href={`/${locale}${def.ctaPath}`} className={HERO_PRIMARY_CTA}>
+              {t(def.ctaLabelKey)}
             </Link>
-            <Link href={`/${locale}/sell`} className={HERO_SECONDARY_CTA}>
-              {t("home.hero.secondaryCta")}
-            </Link>
-          </>
-        ) : undefined,
+          ) : isPrimary ? (
+            <>
+              <Link href={`/${locale}/search`} className={HERO_PRIMARY_CTA}>
+                {t("home.hero.primaryCta")}
+              </Link>
+              <Link href={`/${locale}/sell`} className={HERO_SECONDARY_CTA}>
+                {t("home.hero.secondaryCta")}
+              </Link>
+            </>
+          ) : undefined,
       };
     });
     const sponsoredLabel = t("home.feed.sponsored");
