@@ -15,6 +15,7 @@ not cover. A pickup PIN is never copied into an in-app row or an email.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -73,6 +74,34 @@ INVENTORY: tuple[Entry, ...] = (
     _e("rfq_quoted", "customer", "Provider sends a quote", "db_trigger"),
     _e("rfq_reply", "auto", "Counterparty replies on a request", "python"),
     _e("rfq_expired", "customer", "Request expired with no quote", "python"),
+    _e(
+        "service_price_received",
+        "customer",
+        "Provider sends a price on a posted job",
+        "python",
+        "/account/jobs/{job_id}",
+    ),
+    _e(
+        "service_job_done",
+        "customer",
+        "Provider marks the job done",
+        "python",
+        "/account/jobs/{job_id}",
+    ),
+    _e(
+        "free_booking_accepted",
+        "customer",
+        "Provider accepts a free booking",
+        "python",
+        "/account/jobs",
+    ),
+    _e(
+        "free_booking_declined",
+        "customer",
+        "Provider declines a free booking",
+        "python",
+        "/account/jobs",
+    ),
     _e("enquiry_reply", "customer", "Seller replies to a question", "python"),
     _e("event_cancelled", "customer", "Event cancelled", "python", "/account/tickets"),
     _e(
@@ -86,7 +115,17 @@ INVENTORY: tuple[Entry, ...] = (
     _e("flag_dismissed", "customer", "Admin dismisses the user's report", "python"),
     # --- Vendor: orders and money -----------------------------------------------------
     _e("vendor_new_order", "vendor", "New order placed", "db_trigger"),
-    _e("service_quote_accepted", "vendor", "Customer accepts a quote", "db_trigger"),
+    _e("service_quote_accepted", "vendor", "Customer pays for an accepted price", "db_trigger"),
+    _e("service_price_not_chosen", "vendor", "Customer chose another price", "python", "/jobs"),
+    _e(
+        "service_job_confirmed",
+        "vendor",
+        "Customer confirms the job is done",
+        "python",
+        "/jobs/{job_id}",
+    ),
+    _e("free_booking_requested", "vendor", "Customer asks for a free service", "python", "/jobs"),
+    _e("free_booking_cancelled", "vendor", "Customer cancels a free booking", "python", "/jobs"),
     _e("rfq_opened", "vendor", "Customer opens a request", "db_trigger"),
     _e("rfq_job_broadcast", "vendor", "Job matches the vendor's category", "db_trigger"),
     _e("enquiry_opened", "vendor", "Customer asks a question", "python"),
@@ -215,6 +254,15 @@ def _type_for(template: str) -> str:
     return template.replace("-", "_")
 
 
+def _link(path: str | None, payload: dict[str, Any]) -> str | None:
+    """Fill ``{job_id}``; without a usable id the link opens the list above it."""
+    if path is None or not path.endswith("/{job_id}"):
+        return path
+    base = path.removesuffix("/{job_id}")
+    job_id = str(payload.get("job_id") or "")
+    return f"{base}/{job_id}" if re.fullmatch(r"[0-9a-fA-F-]{36}", job_id) else base
+
+
 def in_app_spec(
     template: str | None, payload: dict[str, Any], recipient_id: str
 ) -> dict[str, Any] | None:
@@ -232,7 +280,7 @@ def in_app_spec(
     title = payload.get("event_title")
     if isinstance(title, str) and title:
         params["title"] = title[:120]
-    link = entry.link_path
+    link = _link(entry.link_path, payload)
     if template in ("order_refund_required",) and isinstance(order_id, str) and order_id:
         link = f"/account/orders/{order_id}"
     return {

@@ -253,7 +253,11 @@
       "order_refund_required": "⚠ The seller could not complete your order, so we are arranging your refund.",
       "payment_received": "⚠ We received your payment. It is held safely by Convergeo until delivery.",
       "rfq_expired": "⚠ Your service request expired without a quote. You can post it again.",
-      "rfq_reply": "⚠ You have a new reply on your request."
+      "rfq_reply": "⚠ You have a new reply on your request.",
+      "service_price_received": "⚠ You have a new price for your job. Open it to compare.",
+      "service_job_done": "⚠ Your provider says the job is done. Check it, then confirm.",
+      "free_booking_accepted": "⚠ Your request for a free service was accepted.",
+      "free_booking_declined": "⚠ The provider can't take your request for a free service."
     },
     "vendor": {
       "order_placed": "Order iipya {ref}. Isuminisheni pa kutampa.",
@@ -267,7 +271,7 @@
       "vendor_weekly_digest": "⚠ Your week: {orders} orders, {sales} in sales, {followers} new followers.",
       "payout_sent": "⚠ We sent your payout to your Mobile Money number.",
       "payout_failed": "⚠ Your payout could not be sent. Check your payout number.",
-      "quote_accepted": "⚠ A customer accepted your quote. Open it to start the job.",
+      "quote_accepted": "⚠ A customer paid for a job you priced. Open it to start.",
       "extras_quoted": "⚠ We sent you a quote for {name}.",
       "extras_approved": "⚠ Your request for {name} is approved.",
       "extras_fulfilled": "⚠ {name} is done.",
@@ -295,7 +299,11 @@
       "review_removed": "⚠ A review on your shop was removed.",
       "rfq_reply": "⚠ A customer replied on a request.",
       "vendor_suspended": "⚠ Your shop was suspended.",
-      "vendor_warned": "⚠ You received a warning about your shop."
+      "vendor_warned": "⚠ You received a warning about your shop.",
+      "service_price_not_chosen": "⚠ The customer chose another provider for a job you priced.",
+      "service_job_confirmed": "⚠ The customer confirmed that your job is done.",
+      "free_booking_requested": "⚠ A customer asked for your free service. Accept or decline it.",
+      "free_booking_cancelled": "⚠ A customer cancelled a request for your free service."
     },
     "admin": {
       "ask_answer_flagged": "⚠ Ask Vergeo gave a suspicious answer. Open it to investigate.",

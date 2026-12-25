@@ -57,6 +57,7 @@ SAMPLE: dict[str, Any] = {
     "reason": "Photo too dark",
     "note": "Please fix the title",
     "category": "Plumbing",
+    "provider_name": "Chanda Repairs",
     "event_title": "Lusaka Jazz Night",
     "event_date": "12 Dec 2026",
     "venue": "Mulungushi",

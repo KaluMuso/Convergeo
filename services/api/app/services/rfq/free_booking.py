@@ -9,6 +9,7 @@ Idempotent per (customer, service, idempotency_key).
 from __future__ import annotations
 
 import json
+import uuid
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal
@@ -16,6 +17,11 @@ from typing import Any, Literal
 from app.errors import AppError
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.rfq.engagement import provider_unavailable
+from app.services.rfq.notices import (
+    FREE_REQUESTED_TEMPLATE,
+    free_booking_step_notice_sql,
+    notice_sql,
+)
 from app.services.stock.claim import sql_uuid
 
 FreeBookingStatus = Literal["requested", "accepted", "declined", "cancelled"]
@@ -125,13 +131,27 @@ WHERE s.id = {svc};
     note_clean = (note or "").strip()[:MAX_NOTE_LEN] or None
     note_sql = sql_literal(note_clean) if note_clean else "NULL"
     date_sql = sql_literal(preferred_date.isoformat()) + "::date" if preferred_date else "NULL"
+    booking_id = str(uuid.uuid4())
+    new_id = sql_uuid(booking_id, "booking_id")
+    notice = (
+        notice_sql(
+            FREE_REQUESTED_TEMPLATE,
+            entity_id=booking_id,
+            payload={"booking_id": booking_id, "vendor_id": vendor_id, "recipient_id": owner},
+            only_if=f"EXISTS (SELECT 1 FROM public.service_free_bookings WHERE id = {new_id})",
+        )
+        if owner
+        else ""
+    )
     inserted = run_sql_script(
         f"""
 INSERT INTO public.service_free_bookings
-  (service_id, vendor_id, customer_id, idempotency_key, note, preferred_date)
-VALUES ({svc}, {sql_uuid(vendor_id, "vendor_id")}, {cust}, {key}, {note_sql}, {date_sql})
+  (id, service_id, vendor_id, customer_id, idempotency_key, note, preferred_date)
+VALUES ({new_id}, {svc}, {sql_uuid(vendor_id, "vendor_id")}, {cust}, {key}, {note_sql},
+  {date_sql})
 ON CONFLICT DO NOTHING
 RETURNING id::text;
+{notice}
 """
     )
     if not inserted.ok:
@@ -169,7 +189,7 @@ def transition_free_booking(
     bid = sql_uuid(booking_id, "booking_id")
     result = run_sql_script(
         f"SELECT public.transition_service_free_booking({bid}, {sql_literal(to)}, "
-        f"{sql_uuid(actor_id, 'actor_id')});"
+        f"{sql_uuid(actor_id, 'actor_id')});" + free_booking_step_notice_sql(bid, to)
     )
     if not result.ok:
         err = str(result.error or "")

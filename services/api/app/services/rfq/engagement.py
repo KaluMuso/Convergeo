@@ -28,6 +28,7 @@ from app.errors import AppError
 from app.services.commissions.engine import compute_order_commission
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.payments.gate import payments_enabled
+from app.services.rfq.notices import close_other_prices_sql
 from app.services.stock.claim import sql_uuid
 
 if TYPE_CHECKING:
@@ -504,6 +505,7 @@ def accept_quote(
             f", {int(offer.list_total_ngwee)}, {int(offer.discount_ngwee)}"
         )
 
+    close_other_prices = close_other_prices_sql(job_sql=job_sql, chosen_quote_sql=quote_sql)
     script = f"""
 BEGIN;
 DO $accept$
@@ -548,6 +550,7 @@ INSERT INTO public.order_item_services (order_item_id, job_id, quote_id)
 VALUES ({item_sql}, {job_sql}, {quote_sql});
 UPDATE public.job_quotes SET status = 'accepted'
   WHERE id = {quote_sql} AND status = 'submitted';
+{close_other_prices}
 UPDATE public.jobs SET status = 'accepted'
   WHERE id = {job_sql} AND status IN ('open', 'quoted');
 -- The obligation function validates the accepted quote. These updates and

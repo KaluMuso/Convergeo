@@ -40,6 +40,10 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `business_rejected`      | customer | Business buyer rejected                    | vendors@       | Dispatcher writes it | no                    |
 | `rfq_quoted`             | customer | Provider sends a quote                     | orders@        | DB trigger on outbox | yes                   |
 | `rfq_expired`            | customer | Request expired with no quote              | orders@        | Dispatcher writes it | no                    |
+| `service_price_received` | customer | Provider sends a price on a posted job     | orders@        | Dispatcher writes it | no                    |
+| `service_job_done`       | customer | Provider marks the job done                | orders@        | Dispatcher writes it | no                    |
+| `free_booking_accepted`  | customer | Provider accepts a free booking            | orders@        | Dispatcher writes it | no                    |
+| `free_booking_declined`  | customer | Provider declines a free booking           | orders@        | Dispatcher writes it | no                    |
 | `enquiry_reply`          | customer | Seller replies to a question               | orders@        | Dispatcher writes it | no                    |
 | `event_cancelled`        | customer | Event cancelled                            | orders@        | Dispatcher writes it | yes                   |
 | `event_schedule_changed` | customer | Event date/venue changed                   | orders@        | Dispatcher writes it | yes                   |
@@ -51,7 +55,11 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | Template                        | Who    | When                                     | Email (stream) | In-app               | WhatsApp/SMS template |
 | ------------------------------- | ------ | ---------------------------------------- | -------------- | -------------------- | --------------------- |
 | `vendor_new_order`              | vendor | New order placed                         | orders@        | DB trigger on outbox | yes                   |
-| `service_quote_accepted`        | vendor | Customer accepts a quote                 | orders@        | DB trigger on outbox | yes                   |
+| `service_quote_accepted`        | vendor | Customer pays for an accepted price      | orders@        | DB trigger on outbox | yes                   |
+| `service_price_not_chosen`      | vendor | Customer chose another price             | orders@        | Dispatcher writes it | no                    |
+| `service_job_confirmed`         | vendor | Customer confirms the job is done        | orders@        | Dispatcher writes it | no                    |
+| `free_booking_requested`        | vendor | Customer asks for a free service         | orders@        | Dispatcher writes it | no                    |
+| `free_booking_cancelled`        | vendor | Customer cancels a free booking          | orders@        | Dispatcher writes it | no                    |
 | `rfq_opened`                    | vendor | Customer opens a request                 | orders@        | DB trigger on outbox | yes                   |
 | `rfq_job_broadcast`             | vendor | Job matches the vendor's category        | orders@        | DB trigger on outbox | yes                   |
 | `enquiry_opened`                | vendor | Customer asks a question                 | orders@        | Dispatcher writes it | no                    |
