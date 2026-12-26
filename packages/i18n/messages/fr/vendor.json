@@ -1413,7 +1413,7 @@
       "label": "Code PIN à 4 chiffres",
       "submit": "Marquer comme livrée",
       "submitting": "Vérification du code PIN…",
-      "help": "L'acheteur trouve le code PIN sur la page de cette commande dans son compte Convergeo. Si votre livreur livre, demandez-lui de vous envoyer le code PIN.",
+      "help": "L'acheteur trouve le code PIN sur la page de cette commande dans son compte Convergeo. Si votre livreur livre, il demande le code PIN à l'acheteur et vous l'envoie.",
       "incomplete": "Entrez les 4 chiffres.",
       "wrong": "Ce code PIN ne correspond pas. Demandez à l'acheteur de le relire. {count, plural, one {Il vous reste # essai avant une attente de 15 minutes.} other {Il vous reste # essais avant une attente de 15 minutes.}}",
       "locked": "Trop d'essais. Réessayez dans {minutes, plural, one {# minute} other {# minutes}}.",

@@ -563,6 +563,7 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
           orderId={order.id}
           state={pinState}
           onDelivered={handleDeliveredWithPin}
+          onStale={() => void loadOrder()}
         />
       )}
 

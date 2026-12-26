@@ -24,7 +24,7 @@ from typing import Annotated, Any
 from app.core.auth import CurrentUser, get_current_user, require_role
 from app.core.ratelimit_policies import enforce_registered_policy
 from app.errors import AppError
-from app.routers.vendor_orders import courier_dispatch_owns_shipping
+from app.routers.vendor_orders import courier_delivers_order
 from app.schemas.base import StrictModel
 from app.services.dispatch import service as dispatch_service
 from app.services.dispatch.state import DispatchRow, fetch_latest_dispatch_for_order
@@ -166,11 +166,17 @@ def get_buyer_delivery_pin(
     response: Response,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
 ) -> DeliveryPinOut:
-    """The buyer's own PIN. ``pin`` is null for an order that has none (made before PINs)."""
+    """The buyer's own PIN. ``pin`` is null when there is none to give.
+
+    That is an order made before PINs, one already delivered, or one a Convergeo courier
+    carries (the buyer gives the courier's handover code instead).
+    """
     owners = dispatch_service.order_owner_and_vendor(_validated_order_id(order_id))
     if owners is None or owners[0] != current_user.id:
         raise _not_found()
     response.headers["Cache-Control"] = "private, no-store"
+    if courier_delivers_order(order_id):
+        return DeliveryPinOut(pin=None)
     return DeliveryPinOut(pin=delivery_pin.get_buyer_pin(order_id, current_user.id))
 
 
@@ -188,7 +194,7 @@ def vendor_mark_delivered_with_pin(
     owners = dispatch_service.order_owner_and_vendor(_validated_order_id(order_id))
     if owners is None or not owners[2] or owners[2] != current_user.id:
         raise _not_found()
-    if courier_dispatch_owns_shipping(order_id):
+    if courier_delivers_order(order_id):
         raise AppError(
             code="delivery_by_courier",
             message="A Convergeo courier delivers this order",

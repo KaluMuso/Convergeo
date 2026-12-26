@@ -172,11 +172,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
     }
   }
 
-  // Delivery PIN (flag delivery_pin): only for a delivery the shop makes itself; a Convergeo
-  // courier uses the handover code instead. Only "has one" is kept here, so the PIN never
-  // becomes part of the page; the buyer taps to see it.
+  // Delivery PIN (flag delivery_pin). The API alone decides whether this order has one to
+  // give (none when a Convergeo courier carries it). Only "has one" is kept here, so the PIN
+  // never becomes part of the page; the buyer taps to see it.
   let hasDeliveryPin = false;
-  if (order.status === "shipped" && order.fulfilment === "delivery" && !courierDelivery) {
+  if (order.status === "shipped" && order.fulfilment === "delivery") {
     try {
       hasDeliveryPin = Boolean((await api.getDeliveryPin(order.id)).pin);
     } catch {

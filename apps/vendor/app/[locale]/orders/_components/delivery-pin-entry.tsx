@@ -17,6 +17,8 @@ type DeliveryPinEntryProps = {
   orderId: string;
   state: Exclude<DeliveryPinState, "none">;
   onDelivered: () => void;
+  /** The order moved on without us (e.g. an earlier try did arrive): load it again. */
+  onStale: () => void;
 };
 
 function numberDetail(error: ApiError, key: string): number | null {
@@ -26,7 +28,7 @@ function numberDetail(error: ApiError, key: string): number | null {
 }
 
 /** A shop that delivers its own order enters the buyer's PIN to mark it delivered (#1811). */
-export function DeliveryPinEntry({ orderId, state, onDelivered }: DeliveryPinEntryProps) {
+export function DeliveryPinEntry({ orderId, state, onDelivered, onStale }: DeliveryPinEntryProps) {
   const t = useTranslations("vendor");
   const { session } = useSession();
   const [pin, setPin] = useState("");
@@ -86,6 +88,9 @@ export function DeliveryPinEntry({ orderId, state, onDelivered }: DeliveryPinEnt
         setPin("");
       }
       setError(messageFor(caught));
+      if (caught instanceof ApiError && caught.status === 409) {
+        onStale();
+      }
     } finally {
       setSubmitting(false);
     }

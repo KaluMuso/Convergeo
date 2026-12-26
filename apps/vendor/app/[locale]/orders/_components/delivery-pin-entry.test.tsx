@@ -52,7 +52,14 @@ describe("DeliveryPinEntry", () => {
   it("sends the PIN and reports the delivery", async () => {
     request.mockResolvedValue({ order_id: ORDER_ID, status: "delivered" });
     const onDelivered = vi.fn();
-    wrap(<DeliveryPinEntry orderId={ORDER_ID} state="open" onDelivered={onDelivered} />);
+    wrap(
+      <DeliveryPinEntry
+        orderId={ORDER_ID}
+        state="open"
+        onDelivered={onDelivered}
+        onStale={vi.fn()}
+      />,
+    );
     enter("48 21x9");
     await waitFor(() => expect(onDelivered).toHaveBeenCalledOnce());
     expect(request).toHaveBeenCalledWith(`/vendor/orders/${ORDER_ID}/delivered`, {
@@ -62,7 +69,9 @@ describe("DeliveryPinEntry", () => {
   });
 
   it("never spends a try on a PIN that is too short", () => {
-    wrap(<DeliveryPinEntry orderId={ORDER_ID} state="open" onDelivered={vi.fn()} />);
+    wrap(
+      <DeliveryPinEntry orderId={ORDER_ID} state="open" onDelivered={vi.fn()} onStale={vi.fn()} />,
+    );
     enter("48");
     expect(screen.getByText("Enter all 4 digits.")).toBeInTheDocument();
     expect(request).not.toHaveBeenCalled();
@@ -79,7 +88,14 @@ describe("DeliveryPinEntry", () => {
   ])("explains %s in plain words and stays usable", async (error, text) => {
     request.mockRejectedValue(error);
     const onDelivered = vi.fn();
-    wrap(<DeliveryPinEntry orderId={ORDER_ID} state="open" onDelivered={onDelivered} />);
+    wrap(
+      <DeliveryPinEntry
+        orderId={ORDER_ID}
+        state="open"
+        onDelivered={onDelivered}
+        onStale={vi.fn()}
+      />,
+    );
     enter("1234");
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.queryByText(/server text/)).toBeNull();
@@ -89,7 +105,9 @@ describe("DeliveryPinEntry", () => {
 
   it("stops asking once Convergeo has to settle the order", async () => {
     request.mockRejectedValue(apiError("delivery_pin_admin_review", 409));
-    wrap(<DeliveryPinEntry orderId={ORDER_ID} state="open" onDelivered={vi.fn()} />);
+    wrap(
+      <DeliveryPinEntry orderId={ORDER_ID} state="open" onDelivered={vi.fn()} onStale={vi.fn()} />,
+    );
     enter("1234");
     expect(await screen.findByTestId("vendor-delivery-pin-review")).toBeInTheDocument();
     expect(screen.queryByTestId("vendor-delivery-pin-input")).toBeNull();
@@ -138,5 +156,24 @@ describe("order page", () => {
     expect(await screen.findByText("Delivered. The PIN matched.")).toBeInTheDocument();
     expect(screen.getByTestId("vendor-order-status")).toHaveAttribute("data-status", "delivered");
     expect(screen.queryByTestId("vendor-delivery-pin")).toBeNull();
+  });
+
+  it("catches up when an earlier try did arrive but its answer was lost", async () => {
+    let tries = 0;
+    request.mockImplementation(async (path: string) => {
+      if (path.endsWith("/delivery")) return { enabled: false, dispatch: null };
+      if (path.endsWith("/delivered")) {
+        tries += 1;
+        throw tries === 1 ? new Error("offline") : apiError("order_invalid_transition", 409);
+      }
+      return tries > 0 ? order("delivered", "none") : order("shipped", "open");
+    });
+    wrap(<OrderDetailView orderId={ORDER_ID} />);
+    await screen.findByTestId("vendor-delivery-pin");
+    enter("4821");
+    expect(await screen.findByText(/Check your internet/)).toBeInTheDocument();
+    enter("4821");
+    await waitFor(() => expect(screen.queryByTestId("vendor-delivery-pin")).toBeNull());
+    expect(screen.getByTestId("vendor-order-status")).toHaveAttribute("data-status", "delivered");
   });
 });

@@ -709,3 +709,82 @@ def test_buyer_pin_answer_is_never_stored_and_is_a_404_for_anyone_else(db: PgCon
     with pytest.raises(AppError) as excinfo:
         ask("99999999-9999-9999-9999-999999999999")
     assert excinfo.value.http_status == 404
+
+
+@pytest.mark.parametrize("courier_flag", [True, False])
+@pytest.mark.parametrize(
+    ("dispatch", "shop_delivers"),
+    [
+        (None, True),
+        ("cancelled", True),
+        ("accepted", False),
+        ("picked_up", False),
+        ("failed", False),
+    ],
+)
+def test_buyer_and_shop_always_agree_on_who_delivers(
+    db: PgConn, dispatch: str | None, shop_delivers: bool, courier_flag: bool
+) -> None:
+    """The buyer sees a PIN exactly when the shop can use it, however the courier flag moves."""
+    from app.core.auth import CurrentUser
+    from app.routers.order_delivery import (
+        DeliveryPinIn,
+        get_buyer_delivery_pin,
+        vendor_mark_delivered_with_pin,
+    )
+    from app.routers.vendor_orders import courier_delivers_order
+    from fastapi import Response
+
+    order_id = _shipped_order(db)
+    pin = _pin(db, order_id)
+    if dispatch is not None:
+        partner_id = str(uuid.uuid4())
+        made = db.run(
+            "INSERT INTO public.courier_partners (id, name, contact_email) "
+            f"VALUES ('{partner_id}', 'Rider {partner_id[:8]}', 'riders@example.com'); "
+            "INSERT INTO public.privacy_consents (user_id, purpose, version, granted, source) "
+            f"VALUES ('{CUSTOMER_ID}', 'delivery_partner_share', '2026-11-13', true, 'checkout'); "
+            "INSERT INTO public.dispatch_requests (order_id, courier_partner_id, status) "
+            f"VALUES ('{order_id}', '{partner_id}', '{dispatch}');"
+        )
+        assert made.ok, made.error
+    before = db.run("SELECT enabled FROM public.feature_flags WHERE flag = 'courier_dispatch';")
+    db.run(
+        f"UPDATE public.feature_flags SET enabled = {str(courier_flag).lower()} "
+        "WHERE flag = 'courier_dispatch';"
+    )
+    try:
+        buyer = CurrentUser(id=CUSTOMER_ID, roles=frozenset({"customer"}), token="t")
+        owner = db.run(
+            "SELECT v.owner_user_id FROM public.vendors v JOIN public.orders o "
+            f"ON o.vendor_id = v.id WHERE o.id = '{order_id}';"
+        ).rows[0]
+        shop = CurrentUser(id=owner, roles=frozenset({"vendor"}), token="t")
+        assert courier_delivers_order(order_id) is not shop_delivers
+        seen = get_buyer_delivery_pin(order_id, Response(), buyer).pin
+        assert seen == (pin if shop_delivers else None)
+        if shop_delivers:
+            out = vendor_mark_delivered_with_pin(order_id, DeliveryPinIn(pin=pin), shop)
+            assert out.status == "delivered"
+        else:
+            with pytest.raises(AppError) as excinfo:
+                vendor_mark_delivered_with_pin(order_id, DeliveryPinIn(pin=pin), shop)
+            assert excinfo.value.code == "delivery_by_courier"
+            assert _order_status(db, order_id) == "shipped"
+    finally:
+        old = "true" if before.rows and before.rows[0] in {"t", "true"} else "false"
+        db.run(f"UPDATE public.feature_flags SET enabled = {old} WHERE flag = 'courier_dispatch';")
+
+
+def test_a_failed_courier_lookup_gives_nobody_a_pin(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.routers import vendor_orders
+    from app.services.orders.audit import SqlResult
+
+    order_id = _shipped_order(db)
+    assert vendor_orders.courier_delivers_order(order_id) is False
+    monkeypatch.setattr(
+        vendor_orders, "run_sql_script", lambda _s: SqlResult(ok=False, rows=[], error="down")
+    )
+    assert vendor_orders.courier_delivers_order(order_id) is True

@@ -906,9 +906,7 @@ def test_order_page_asks_for_the_delivery_pin_only_when_the_shop_can_use_it(
     by_courier: bool,
     expected: str,
 ) -> None:
-    monkeypatch.setattr(
-        vendor_orders, "courier_dispatch_owns_shipping", lambda _id=None: by_courier
-    )
+    monkeypatch.setattr(vendor_orders, "courier_delivers_order", lambda _id: by_courier)
     monkeypatch.setattr(delivery_pin, "shop_pin_state", lambda _id: "open")
     _seed_vendors(fake_client)
     _seed_order(
@@ -928,7 +926,7 @@ def test_order_page_asks_for_the_delivery_pin_only_when_the_shop_can_use_it(
 def test_order_page_still_opens_when_the_pin_lookup_fails(
     monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
 ) -> None:
-    monkeypatch.setattr(vendor_orders, "courier_dispatch_owns_shipping", lambda _id=None: False)
+    monkeypatch.setattr(vendor_orders, "courier_delivers_order", lambda _id: False)
     monkeypatch.setattr(
         delivery_pin,
         "run_sql_script",

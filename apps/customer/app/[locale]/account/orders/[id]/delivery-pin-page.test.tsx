@@ -82,10 +82,12 @@ it.each([
   expect(api.getDeliveryPin).not.toHaveBeenCalled();
 });
 
-it("leaves the courier's own code alone", async () => {
+it("shows only the courier's own code when the API says a courier delivers", async () => {
   api.dispatch = { status: "picked_up", courier_name: "R", timeline: [], cod_amount_ngwee: 0 };
-  expect(await html()).not.toContain('data-testid="delivery-pin"');
-  expect(api.getDeliveryPin).not.toHaveBeenCalled();
+  api.getDeliveryPin.mockResolvedValue({ pin: null });
+  const page = await html();
+  expect(page).toContain('data-testid="courier-delivery"');
+  expect(page).not.toContain('data-testid="delivery-pin"');
 });
 
 it("shows the order as before when it has no PIN or the PIN check fails", async () => {

@@ -325,6 +325,24 @@ def courier_dispatch_owns_shipping(order_id: str | None = None) -> bool:
     return bool(result.ok and result.rows and result.rows[0] != "0")
 
 
+def courier_delivers_order(order_id: str) -> bool:
+    """True when a Convergeo courier carries (or tried to carry) this order.
+
+    The buyer's PIN, the shop's PIN entry and the shop's delivered route all use this one rule,
+    so the buyer never gets a PIN the shop cannot use. It looks at the order's own dispatch and
+    not at the ``courier_dispatch`` flag: switching that flag must not strand an order that is
+    already on its way. A failed lookup counts as a courier, so nobody is handed a wrong code.
+    """
+    result = run_sql_script(
+        "SELECT count(*)::text FROM public.dispatch_requests "
+        f"WHERE order_id = {sql_literal(order_id)}::uuid AND status <> 'cancelled';"
+    )
+    if not result.ok or not result.rows:
+        logger.warning("courier_delivers_order_lookup_failed", extra={"order_id": order_id})
+        return True
+    return result.rows[0] != "0"
+
+
 def _available_vendor_actions(
     *,
     status: str,
@@ -561,7 +579,9 @@ def _build_order_detail(
     cod = bool(order_row.get("cod"))
     by_courier = fulfilment == "delivery" and courier_dispatch_owns_shipping(order_id)
     # A Convergeo courier proves the handover with the courier code, so the shop enters nothing.
-    needs_pin_check = status == "shipped" and fulfilment == "delivery" and not by_courier
+    needs_pin_check = (
+        status == "shipped" and fulfilment == "delivery" and not courier_delivers_order(order_id)
+    )
     return OrderDetailResponse(
         id=order_id,
         status=status,

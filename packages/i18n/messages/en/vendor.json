@@ -1465,7 +1465,7 @@
       "label": "4-digit PIN",
       "submit": "Mark as delivered",
       "submitting": "Checking the PIN…",
-      "help": "The buyer finds the PIN on this order's page in their Convergeo account. If your rider delivers, ask them to send you the PIN.",
+      "help": "The buyer finds the PIN on this order's page in their Convergeo account. If your rider delivers, the rider asks the buyer for the PIN and sends it to you.",
       "incomplete": "Enter all 4 digits.",
       "wrong": "That PIN doesn't match. Ask the buyer to read it again. {count, plural, one {You have # try left before a 15-minute wait.} other {You have # tries left before a 15-minute wait.}}",
       "locked": "Too many tries. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
