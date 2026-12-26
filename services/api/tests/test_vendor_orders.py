@@ -18,6 +18,7 @@ from app.routers.vendor_orders import (
 from app.services.branches.context import reset_acting_branch_id, set_acting_branch_id
 from app.services.orders.state import ActorRole, OrderEvent, OrderStatus, TransitionOutcome
 from fastapi.testclient import TestClient
+from postgrest.exceptions import APIError
 
 USER_A_ID = "11111111-1111-1111-1111-111111111111"
 USER_B_ID = "22222222-2222-2222-2222-222222222222"
@@ -729,6 +730,44 @@ def test_reject_paid_order_creates_refund_to_paying_number_only(
     assert kwargs["customer_momo"] == "260971234567"
     assert kwargs["customer_rail"] == "mtn"
     assert kwargs["idempotency_key"] == f"vendor-reject-{ORDER_A_ID}"
+
+
+@pytest.mark.parametrize("broken", ["_enqueue_status_notification", "_enqueue_refund_notification"])
+@patch("app.routers.vendor_orders.resolve_operator_refund_destination")
+@patch("app.routers.vendor_orders.execute_refund")
+@patch("app.routers.vendor_orders.transition_order")
+def test_reject_paid_order_starts_the_refund_when_a_notice_cannot_be_queued(
+    mock_transition: MagicMock,
+    mock_refund: MagicMock,
+    mock_dest: MagicMock,
+    orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    caplog: pytest.LogCaptureFixture,
+    broken: str,
+) -> None:
+    mock_transition.return_value = _transition_outcome(
+        order_id=ORDER_A_ID, from_status="placed", to_status="cancelled", event=OrderEvent.REJECT
+    )
+    mock_dest.return_value = ("260971234567", "mtn")
+
+    error = APIError({"code": "57014", "message": "timeout for a buyer row"})
+    with (
+        patch(f"app.routers.vendor_orders.{broken}", side_effect=error),
+        caplog.at_level("ERROR"),
+    ):
+        response = _reject_paid(orders_client, fake_client)
+
+    # The cancel is saved and cannot be repeated, so the shop must not see an error and the
+    # buyer's money must be on its way back.
+    assert response.status_code == 200
+    assert response.json()["to_status"] == "cancelled"
+    mock_refund.assert_called_once()
+    alerts = [r for r in caplog.records if getattr(r, "alert", None)]
+    assert [r.alert for r in alerts] == ["vendor_order_notice_not_queued"]  # type: ignore[attr-defined]
+    assert "buyer row" not in caplog.text
+    # The other message still goes out.
+    templates = [row["template"] for row in fake_client.tables["notification_outbox"].rows]
+    assert len(templates) == 1
 
 
 @patch("app.routers.vendor_orders.resolve_operator_refund_destination")
