@@ -227,6 +227,8 @@
       "eventTicketsRate": "5%",
       "suppliesWholesale": "供应与批发",
       "suppliesWholesaleRate": "3%",
+      "officeStationery": "办公与文具",
+      "officeStationeryRate": "3%",
       "groceriesStaples": "生活用品与日常食品",
       "groceriesStaplesRate": "5%",
       "defaultCategory": "所有其他商品",

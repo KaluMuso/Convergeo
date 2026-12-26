@@ -227,6 +227,8 @@
       "eventTicketsRate": "5 %",
       "suppliesWholesale": "Fournitures et gros",
       "suppliesWholesaleRate": "3 %",
+      "officeStationery": "Bureau et papeterie",
+      "officeStationeryRate": "3 %",
       "groceriesStaples": "Épicerie et produits de base",
       "groceriesStaplesRate": "5 %",
       "defaultCategory": "Tous les autres produits",
