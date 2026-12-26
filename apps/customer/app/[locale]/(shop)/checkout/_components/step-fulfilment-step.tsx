@@ -312,9 +312,12 @@ export function StepFulfilment({
     errorMessage === labels.outsideZone ||
     (totals?.groups ?? []).some((group) => group.fulfilment === "delivery" && !group.delivery_zone);
   const showDispatchCutoff = Boolean(guide) && deliverySelected && !outsideZone;
+  // The buyer is promised the next working day, never today. An API that still answers "today"
+  // (an older release) must not put a same-day promise next to that sentence.
+  const usableServerPromise = serverPromise && serverPromise.day !== "today" ? serverPromise : null;
   const promise = shopConfirmsDay(openDays)
     ? null
-    : (serverPromise ?? deliveryPromise(new Date(), addressType, false, openDays));
+    : (usableServerPromise ?? deliveryPromise(new Date(), addressType, false, openDays));
   // No day can be promised (no shared open day, Sunday only, hours unreadable): the shop confirms.
   const needsShop = deliverySelected && (serverNeedsShop || promise === null);
   const promiseLine =

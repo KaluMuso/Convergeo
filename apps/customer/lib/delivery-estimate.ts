@@ -110,6 +110,19 @@ export function workingDayOffset(
   return null;
 }
 
+const SHOP_WEEK = ["mon", "tue", "wed", "thu", "fri"] as const;
+
+/**
+ * Days until a stocked delivery to a work address arrives: the next working day with no
+ * Saturday (checkout never delivers to offices on a Saturday). Null when the hours leave no
+ * such day, which checkout does not promise either.
+ */
+function workAddressOffset(now: Date, openDays?: readonly string[] | null): number | null {
+  const weekdays = (openDays ?? SHOP_WEEK).filter((day) => day !== "sat");
+  if (shopConfirmsDay(weekdays)) return null;
+  return workingDayOffset(now, 1, weekdays);
+}
+
 export function estimateDelivery(
   input: DeliveryEstimateInput,
   now: Date = new Date(),
@@ -136,6 +149,13 @@ export function estimateDelivery(
       min: first,
       max: last,
     };
+  }
+  if (kind === "delivery") {
+    // The page does not know the address type. Work addresses get no Saturday delivery, so on
+    // a Friday a home buyer is promised Saturday and an office Monday: show both ends rather
+    // than "tomorrow", which checkout would then contradict for an office.
+    const work = workAddressOffset(now, input.openDays);
+    if (work !== null && work > first) return { kind, when: "days", min: first, max: work };
   }
   if (first === 0) return { kind, when: "today" };
   if (first === 1) return { kind, when: "tomorrow" };
