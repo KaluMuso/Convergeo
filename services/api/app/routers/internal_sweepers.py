@@ -129,13 +129,30 @@ async def daily_summary_tick() -> dict[str, int | str | bool]:
     "/expired-licences",
     dependencies=[Depends(require_internal_sweepers_token)],
 )
-async def expired_licences_sweeper_tick() -> dict[str, int]:
-    """Suspend vendors with expired regulator licences and hide their listings."""
+async def expired_licences_sweeper_tick(dry_run: bool = True) -> dict[str, Any]:
+    """Suspend vendors with expired regulator licences and hide their listings.
+
+    Dry run is the default: it lists the shops a real run would change and
+    changes nothing. Send ``?dry_run=false`` to really suspend. This sweep
+    sends no messages in either mode.
+    """
     service = next(get_supabase_client())
-    stats: ExpiredLicenceSweepResult = sweep_expired_licenses(service)
+    stats: ExpiredLicenceSweepResult = sweep_expired_licenses(service, dry_run=dry_run)
     return {
+        "dry_run": stats.dry_run,
         "scanned": stats.scanned,
         "vendors_suspended": stats.vendors_suspended,
         "listings_removed": stats.listings_removed,
         "audit_rows": stats.audit_rows,
+        "would_suspend": [
+            {
+                "vendor_id": item.vendor_id,
+                "shop_name": item.shop_name,
+                "regulated_class": item.regulated_class,
+                "expiry_date": item.expiry_date,
+                "listings_to_remove": item.listings_to_remove,
+            }
+            for item in stats.would_suspend
+        ],
+        "messages_sent": 0,
     }

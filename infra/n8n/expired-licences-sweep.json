@@ -25,7 +25,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{$env.API_URL}}/internal/sweepers/expired-licences",
+        "url": "={{$env.API_URL}}/internal/sweepers/expired-licences?dry_run=true",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -42,7 +42,7 @@
         }
       },
       "id": "task-expired-licence-sweep-call",
-      "name": "Suspend Vendors With Expired Licences",
+      "name": "List Vendors With Expired Licences (dry run)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -62,7 +62,7 @@
       "main": [
         [
           {
-            "node": "Suspend Vendors With Expired Licences",
+            "node": "List Vendors With Expired Licences (dry run)",
             "type": "main",
             "index": 0
           }
@@ -78,7 +78,7 @@
   "versionId": "task-expired-licence-sweep",
   "meta": {
     "templateCredsSetupCompleted": false,
-    "note": "INACTIVE draft. Daily: suspends vendors whose regulator licence has expired and hides their listings (POST /internal/sweepers/expired-licences). This changes real shops, so King activates it after a dry run on staging. Auth via X-Internal-Token (INTERNAL_SWEEPERS_TOKEN)."
+    "note": "INACTIVE draft. Daily DRY RUN: lists the vendors whose regulator licence has expired and what a real run would change; it changes nothing and sends no messages (POST /internal/sweepers/expired-licences?dry_run=true). A real run needs ?dry_run=false and is King's decision after reading a dry-run result. Auth via X-Internal-Token (INTERNAL_SWEEPERS_TOKEN)."
   },
   "tags": [
     {
