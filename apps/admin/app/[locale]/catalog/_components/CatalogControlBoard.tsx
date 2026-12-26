@@ -243,6 +243,8 @@ export function CatalogControlBoard({ locale }: { locale: string }) {
                       <p className="text-xs text-text-2">
                         {t("heldBy", { action: entity.hold.action, reason: entity.hold.reason })}
                       </p>
+                    ) : entity.demo_media ? (
+                      <p className="text-xs text-text-2">{t("demoMediaNote")}</p>
                     ) : !entity.visible && entity.status === "active" && tab !== "vendors" ? (
                       <p className="text-xs text-text-2">{t("vendorSuspendedNote")}</p>
                     ) : null}

@@ -270,3 +270,84 @@ def test_vendor_write_refused_by_moderation_hold_maps_to_409() -> None:
     assert b"catalog.moderation_hold" in response.body
     other = unhandled_exception_handler(request, APIError({"code": "42501", "message": "nope"}))
     assert other.status_code == 500
+
+
+def test_demo_photo_items_are_not_reported_visible_to_customers(
+    http: TestClient, catalog: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The public pages 404 demo and placeholder-photo inventory, so the admin must not say
+    "visible" (and offer "Open on site") for it."""
+    headers = _admin(monkeypatch)
+    catalog.table("services").rows[0]["portfolio_images"] = ["demo/plumber-1"]
+    catalog.table("listing_images").rows = [
+        {"listing_id": LISTING, "cloudinary_public_id": "demo/phone-1"}
+    ]
+    services = http.get("/admin/catalog/services", headers=headers).json()
+    assert services[0]["status"] == "active" and services[0]["visible"] is False
+    assert services[0]["demo_media"] is True
+    listings = http.get("/admin/catalog/listings", headers=headers).json()
+    assert listings[0]["status"] == "active" and listings[0]["visible"] is False
+
+
+def test_genuine_photo_items_stay_visible_to_customers(
+    http: TestClient, catalog: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    headers = _admin(monkeypatch)
+    catalog.table("services").rows[0]["portfolio_images"] = ["listings/abc/plumber-1"]
+    catalog.table("listing_images").rows = [
+        {"listing_id": LISTING, "cloudinary_public_id": "listings/abc/phone-1"}
+    ]
+    assert http.get("/admin/catalog/services", headers=headers).json()[0]["visible"] is True
+    assert http.get("/admin/catalog/services", headers=headers).json()[0]["demo_media"] is False
+    assert http.get("/admin/catalog/listings", headers=headers).json()[0]["visible"] is True
+
+
+def test_event_visibility_follows_the_public_event_page(
+    http: TestClient, catalog: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Public event pages refuse placeholder photos and staging-only slugs."""
+    monkeypatch.setenv("ENV", "production")
+    headers = _admin(monkeypatch)
+    catalog.table("events").rows = [
+        {
+            "id": "e0000000-0000-0000-0000-000000000001",
+            "status": "published",
+            "organiser_vendor_id": VENDOR,
+            "title": "Expo",
+            "slug": "stg-rv-launch-expo",
+            "images": [],
+        },
+        {
+            "id": "e0000000-0000-0000-0000-000000000002",
+            "status": "published",
+            "organiser_vendor_id": VENDOR,
+            "title": "Fair",
+            "slug": "fair",
+            "images": ["demo/fair-1"],
+        },
+        {
+            "id": "e0000000-0000-0000-0000-000000000003",
+            "status": "published",
+            "organiser_vendor_id": VENDOR,
+            "title": "Show",
+            "slug": "show",
+            "images": ["events/real-1"],
+        },
+    ]
+    body = http.get("/admin/catalog/events", headers=headers).json()
+    by_label = {row["label"]: row for row in body}
+    assert by_label["Expo"]["visible"] is False and by_label["Expo"]["demo_media"] is True
+    assert by_label["Fair"]["visible"] is False and by_label["Fair"]["demo_media"] is True
+    assert by_label["Show"]["visible"] is True and by_label["Show"]["demo_media"] is False
+
+
+def test_shop_with_demo_listings_stays_visible_by_status(
+    http: TestClient, catalog: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A shop page also depends on its services and events, so the admin keeps the status answer."""
+    headers = _admin(monkeypatch)
+    catalog.table("listing_images").rows = [
+        {"listing_id": LISTING, "cloudinary_public_id": "demo/phone-1"}
+    ]
+    vendors = http.get("/admin/catalog/vendors", headers=headers).json()
+    assert vendors[0]["visible"] is True and vendors[0]["demo_media"] is False

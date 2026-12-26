@@ -13,6 +13,13 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any, Literal
 
+from app.services.listings.demo import (
+    fetch_demo_event_ids,
+    fetch_demo_listing_ids,
+    fetch_demo_service_ids,
+    is_staging_synthetic_slug,
+)
+
 TargetKind = Literal["listing", "product", "service", "event", "vendor"]
 TARGET_KINDS: tuple[TargetKind, ...] = ("listing", "product", "service", "event", "vendor")
 
@@ -85,6 +92,30 @@ def search_targets(client: Any, kind: str, query: str, *, limit: int = 20) -> li
     return _annotate(client, kind, rows)
 
 
+def _non_genuine_ids(
+    client: Any, kind: str, rows: list[dict[str, Any]], ids: list[str]
+) -> set[str]:
+    """Ids whose public page is refused for demo or placeholder inventory.
+
+    Only the kinds whose public page applies exactly this rule are covered: listing, service and
+    event. A product or shop page also depends on other listings, services and events (and on
+    wholesale and vendor status), so those stay answered by status alone rather than guessing.
+    """
+    if not ids:
+        return set()
+    if kind == "listing":
+        return fetch_demo_listing_ids(client, ids)
+    if kind == "service":
+        return fetch_demo_service_ids(client, ids)
+    if kind == "event":
+        # Same two checks as events_public: placeholder photos, or a staging-only slug
+        # (is_staging_synthetic_slug is false on the staging plane itself).
+        by_media = fetch_demo_event_ids(client, ids)
+        by_slug = {str(row["id"]) for row in rows if is_staging_synthetic_slug(row.get("slug"))}
+        return by_media | by_slug
+    return set()
+
+
 def _annotate(client: Any, kind: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     _table, public_status, vendor_column, slug_column = _SPEC[kind]
     vendors = (
@@ -92,11 +123,16 @@ def _annotate(client: Any, kind: str, rows: list[dict[str, Any]]) -> list[dict[s
         if vendor_column
         else set()
     )
+    hidden_as_demo = _non_genuine_ids(client, kind, rows, [str(row["id"]) for row in rows])
     out: list[dict[str, Any]] = []
     for row in rows:
         visible = row.get("status") == public_status
         if vendor_column:
             visible = visible and str(row.get(vendor_column)) in vendors
+        # The customer pages refuse demo and placeholder-photo inventory with a 404, so it
+        # is not "visible to customers" even when its own status is public.
+        demo_media = str(row["id"]) in hidden_as_demo
+        visible = visible and not demo_media
         key = str(row.get(slug_column) if slug_column else row["id"])
         out.append(
             {
@@ -108,6 +144,7 @@ def _annotate(client: Any, kind: str, rows: list[dict[str, Any]]) -> list[dict[s
                 if vendor_column and row.get(vendor_column)
                 else None,
                 "visible": visible,
+                "demo_media": demo_media,
                 "href": f"{_HREF_PREFIX[kind]}{key}",
             }
         )

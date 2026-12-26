@@ -34,6 +34,7 @@ export type CatalogEntity = {
   price_ngwee?: number | null;
   thumbnail_url?: string | null;
   visible: boolean;
+  demo_media?: boolean;
   href: string;
   hold: CatalogHold | null;
 };
