@@ -196,7 +196,7 @@
     "back": "Retour à la commande",
     "lane1": {
       "title": "Article cassé ou incorrect",
-      "body": "Vous êtes remboursé en entier, livraison comprise. Le vendeur paie le retour."
+      "body": "Vous êtes remboursé en entier, livraison comprise. Convergeo prend en charge le trajet retour."
     },
     "lane2": {
       "title": "J'ai changé d'avis",
