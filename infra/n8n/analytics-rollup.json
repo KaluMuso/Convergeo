@@ -8,7 +8,7 @@
             {
               "field": "days",
               "daysInterval": 1,
-              "triggerAtHour": 2,
+              "triggerAtHour": 4,
               "triggerAtMinute": 15
             }
           ]
@@ -69,7 +69,7 @@
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "timezone": "UTC"
+    "timezone": "Africa/Lusaka"
   },
   "versionId": "intel-1b-01-analytics-rollup",
   "meta": {

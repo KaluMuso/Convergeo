@@ -136,14 +136,14 @@ def test_tick_is_single_flight(monkeypatch: pytest.MonkeyPatch) -> None:
         rollup._tick_lock.release()
 
 
-def test_n8n_rollup_workflow_targets_tick_daily_utc() -> None:
+def test_n8n_rollup_workflow_targets_tick_at_0215_utc() -> None:
     workflow = json.loads(WORKFLOW.read_text())
-    assert workflow["settings"]["timezone"] == "UTC"
+    assert workflow["settings"]["timezone"] == "Africa/Lusaka"
     assert workflow["active"] is False
     urls = [n["parameters"].get("url", "") for n in workflow["nodes"]]
     assert any(u.endswith("/internal/analytics/rollup-tick") for u in urls)
     trigger = workflow["nodes"][0]["parameters"]["rule"]["interval"][0]
-    assert trigger["triggerAtHour"] == 2 and trigger["triggerAtMinute"] == 15
+    assert trigger["triggerAtHour"] == 4 and trigger["triggerAtMinute"] == 15
 
 
 def test_commercial_daily_parses_rows_and_bounds_range(monkeypatch: pytest.MonkeyPatch) -> None:

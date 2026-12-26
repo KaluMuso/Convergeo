@@ -7,7 +7,7 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "5 6 * * *"
+              "expression": "5 8 * * *"
             }
           ]
         }
@@ -65,6 +65,7 @@
   },
   "active": false,
   "settings": {
+    "timezone": "Africa/Lusaka",
     "executionOrder": "v1"
   },
   "versionId": "daily-summary-dispatch-v1",

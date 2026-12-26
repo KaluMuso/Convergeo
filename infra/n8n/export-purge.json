@@ -8,7 +8,7 @@
             {
               "field": "days",
               "daysInterval": 1,
-              "triggerAtHour": 4
+              "triggerAtHour": 6
             }
           ]
         }
@@ -67,7 +67,7 @@
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "timezone": "UTC"
+    "timezone": "Africa/Lusaka"
   },
   "versionId": "task-data-export-purge",
   "meta": {
