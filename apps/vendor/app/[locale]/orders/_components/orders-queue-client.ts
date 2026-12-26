@@ -72,6 +72,18 @@ export function createOrdersQueueClient(getToken: () => string | null | Promise<
   };
 }
 
+/** Forget the saved copy of the orders list (sign-out on a shared phone). */
+export function clearQueueCache(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  try {
+    window.localStorage.removeItem(CACHE_KEY);
+  } catch {
+    // Storage blocked: nothing to forget.
+  }
+}
+
 export function readQueueCache(): QueueCache | null {
   if (typeof window === "undefined") {
     return null;

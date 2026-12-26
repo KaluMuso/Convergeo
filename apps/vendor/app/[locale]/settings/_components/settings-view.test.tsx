@@ -18,7 +18,9 @@ vi.mock("@vergeo/auth/use-session", () => ({
     loading: false,
   }),
 }));
-const signOutMock = vi.hoisted(() => vi.fn(async () => ({ error: null })));
+const signOutMock = vi.hoisted(() =>
+  vi.fn(async (): Promise<{ error: Error | null }> => ({ error: null })),
+);
 vi.mock("@vergeo/auth/browser-client", () => ({
   createBrowserClient: () => ({ auth: { signOut: signOutMock } }),
 }));
@@ -86,6 +88,7 @@ it("offers zh and sw once NEXT_PUBLIC_EXTRA_LOCALES enables them", () => {
 
 it("forgets the chosen shop when the owner signs out, so a shared phone starts clean", async () => {
   document.cookie = "cv_branch=0b6f1c1e-3c1a-4d7e-9a53-2f6d2a9f4c11; Path=/";
+  window.localStorage.setItem("vergeo5.vendor.orders.queue.v1", "{}");
   render(
     <NextIntlClientProvider locale="en" messages={{ vendor, common }}>
       <ThemeProvider>
@@ -97,4 +100,22 @@ it("forgets the chosen shop when the owner signs out, so a shared phone starts c
   fireEvent.click(screen.getByTestId("settings-sign-out"));
   await waitFor(() => expect(signOutMock).toHaveBeenCalled());
   await waitFor(() => expect(document.cookie).not.toContain("cv_branch=0b6f1c1e"));
+  expect(window.localStorage.getItem("vergeo5.vendor.orders.queue.v1")).toBeNull();
+});
+
+it("keeps the chosen shop and the saved orders when sign-out fails", async () => {
+  document.cookie = "cv_branch=0b6f1c1e-3c1a-4d7e-9a53-2f6d2a9f4c11; Path=/";
+  window.localStorage.setItem("vergeo5.vendor.orders.queue.v1", "{}");
+  signOutMock.mockResolvedValueOnce({ error: new Error("offline") });
+  render(
+    <NextIntlClientProvider locale="en" messages={{ vendor, common }}>
+      <ThemeProvider>
+        <SettingsView locale="en" />
+      </ThemeProvider>
+    </NextIntlClientProvider>,
+  );
+  fireEvent.click(screen.getByTestId("settings-sign-out"));
+  await waitFor(() => expect(screen.getByText(vendor.settings.account.signOutFailed)).toBeTruthy());
+  expect(document.cookie).toContain("cv_branch=0b6f1c1e");
+  expect(window.localStorage.getItem("vergeo5.vendor.orders.queue.v1")).toBe("{}");
 });

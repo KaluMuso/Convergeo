@@ -16,6 +16,7 @@ import {
   type CollabFlagStatus,
 } from "../../events/collaborate/_lib/collab-client";
 import { Button, FormField, Select, Switch } from "../../listings/new/_lib/ui";
+import { clearQueueCache } from "../../orders/_components/orders-queue-client";
 import { createPayoutsClient } from "../../payouts/_lib/payouts-client";
 
 import { DeliveryTermsCard } from "./delivery-terms-card";
@@ -131,9 +132,13 @@ export function SettingsView({ locale }: Props) {
     setSignOutFailed(false);
     try {
       const { createBrowserClient } = await import("@vergeo/auth/browser-client");
-      await createBrowserClient().auth.signOut();
-      // The next person on a shared phone must not inherit this owner's shop choice.
+      const { error } = await createBrowserClient().auth.signOut();
+      if (error) {
+        throw error;
+      }
+      // The next person on a shared phone must not inherit this owner's shop choice or orders.
       writeActingBranch(null);
+      clearQueueCache();
       router.replace(`/${locale}/login`);
       router.refresh();
     } catch {
