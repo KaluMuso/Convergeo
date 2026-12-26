@@ -1,10 +1,7 @@
 import { ApiError } from "@vergeo/config";
 import { describe, expect, it } from "vitest";
 
-import {
-  describeListingError,
-  listingCreateErrorMessage,
-} from "./listing-errors";
+import { describeListingError, listingCreateErrorMessage } from "./listing-errors";
 
 const messages = {
   standaloneRequired: "standalone",
@@ -91,9 +88,7 @@ describe("listingCreateErrorMessage", () => {
         upgrade_available: true,
       },
     });
-    expect(listingCreateErrorMessage(error, limitMessages)).toBe(
-      limitMessages.listingLimit,
-    );
+    expect(listingCreateErrorMessage(error, limitMessages)).toBe(limitMessages.listingLimit);
   });
 
   it("falls back when no limit copy is supplied", () => {
@@ -104,5 +99,27 @@ describe("listingCreateErrorMessage", () => {
         fallback: "f",
       }),
     ).toBe("f");
+  });
+});
+
+describe("listingCreateErrorMessage known server reasons", () => {
+  const withReasons = {
+    ...messages,
+    byCode: {
+      prohibited_listing: "This item can't be sold on Convergeo.",
+      category_unavailable: "That category is closed.",
+    },
+  };
+
+  it("says a banned item or closed category is the reason, not the internet", () => {
+    for (const [code, text] of Object.entries(withReasons.byCode)) {
+      const error = new ApiError(code, "refused", { status: 422 });
+      expect(listingCreateErrorMessage(error, withReasons)).toBe(text);
+    }
+  });
+
+  it("still falls back for an unknown code", () => {
+    const error = new ApiError("something_else", "x", { status: 500 });
+    expect(listingCreateErrorMessage(error, withReasons)).toBe("fallback");
   });
 });

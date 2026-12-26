@@ -42,6 +42,8 @@ type AttachFormProps = {
     fieldErrors?: Record<string, string>;
     /** Listing cap reached (plan or KYC) — friendly upgrade copy. */
     listingLimit?: string;
+    /** Server reasons with their own wording (banned item, closed category, …). */
+    errorsByCode?: Record<string, string>;
   };
 };
 
@@ -140,6 +142,7 @@ export function AttachForm({
           publishBlocked: labels.publishBlocked,
           fieldErrors: labels.fieldErrors,
           listingLimit: labels.listingLimit,
+          byCode: labels.errorsByCode,
           fallback: labels.submitError,
         },
         requiresListingEvidence(fields) ? "draft" : "publish",

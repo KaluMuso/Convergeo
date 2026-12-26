@@ -86,6 +86,17 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
 
   const showProductClassSelect = useCanPickListingProductClass(session);
 
+  // Real reasons for refusals that used to read "check your internet".
+  const errorsByCode = useMemo(
+    () => ({
+      prohibited_listing: t("listings.errors.prohibitedListing"),
+      category_unavailable: t("listings.errors.categoryUnavailable"),
+      product_not_attachable: t("listings.errors.product_not_active"),
+      product_not_found: t("listings.errors.product_not_found"),
+    }),
+    [t],
+  );
+
   const commissionLabels = useMemo(
     () => ({
       heading: t("listings.commission.heading"),
@@ -189,6 +200,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
                 placeholder: t("listings.attach.searchPlaceholder"),
                 searching: t("listings.attach.searching"),
                 empty: t("listings.attach.empty"),
+                failed: t("listings.errors.searchFailed"),
                 hint: t("listings.attach.hint"),
               }}
             />
@@ -222,6 +234,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
                   publishBlocked: t("listings.errors.publishBlocked"),
                   fieldErrors: fieldErrorMessages,
                   listingLimit: t("plans.limitReachedShort"),
+                  errorsByCode,
                 }}
               />
             </>
@@ -288,6 +301,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
             draftInvalid: t("listings.errors.draftInvalid"),
             fieldErrors: fieldErrorMessages,
             listingLimit: t("plans.limitReachedShort"),
+            errorsByCode,
             required: t("listings.errors.required"),
             photoDraft: {
               button: t("listings.newCanonical.photoDraft.button"),
@@ -346,6 +360,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
             draftInvalid: t("listings.errors.draftInvalid"),
             fieldErrors: fieldErrorMessages,
             listingLimit: t("plans.limitReachedShort"),
+            errorsByCode,
             required: t("listings.errors.required"),
             moreDetails: t("listings.quickList.moreDetails"),
           }}
@@ -411,15 +426,19 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
         onChange={(event) => setWantsOptions(event.target.checked)}
       />
 
-      <Tabs
-        ariaLabel={t("listings.tabs.ariaLabel")}
-        items={tabs}
-        value={activeTab}
-        onValueChange={(key) => {
-          setActiveTab(key as FlowTab);
-          setError(null);
-        }}
-      />
+      {/* After a product is created the page moves on in a moment: lock everything so a
+          second press cannot create a second product. */}
+      <fieldset disabled={Boolean(successMessage)} className="contents min-w-0 border-0 p-0 m-0">
+        <Tabs
+          ariaLabel={t("listings.tabs.ariaLabel")}
+          items={tabs}
+          value={activeTab}
+          onValueChange={(key) => {
+            setActiveTab(key as FlowTab);
+            setError(null);
+          }}
+        />
+      </fieldset>
     </div>
   );
 }

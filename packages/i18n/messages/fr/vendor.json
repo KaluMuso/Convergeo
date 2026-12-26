@@ -660,7 +660,9 @@
       "policyBlocked": "Cette annonce ne peut pas être publiée selon les règles actuelles de catégorie ou de lancement. Votre brouillon est conservé. Contactez le support si besoin.",
       "draftInvalid": "Impossible d'enregistrer ce brouillon. Corrigez les champs signalés et réessayez.",
       "publishBlocked": "Cette annonce ne peut pas encore être publiée. Corrigez les champs signalés. Vous pouvez toujours l'enregistrer en brouillon.",
-      "categoryUnavailable": "Cette catégorie n'est pas disponible pour le moment. Choisissez-en une autre."
+      "categoryUnavailable": "Cette catégorie n'est pas disponible pour le moment. Choisissez-en une autre.",
+      "prohibitedListing": "Cet article ou cette catégorie ne peut pas être vendu sur Convergeo. Modifiez le nom ou la description, ou choisissez une autre catégorie.",
+      "searchFailed": "Impossible de lancer la recherche pour le moment. Vérifiez votre connexion et réessayez."
     },
     "import": {
       "meta": {
