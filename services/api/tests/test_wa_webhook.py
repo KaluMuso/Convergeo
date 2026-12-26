@@ -8,13 +8,14 @@ import time
 import uuid
 from collections.abc import Generator
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
 from app.deps import get_supabase_client
 from app.main import create_app
-from app.routers.webhooks_whatsapp import verify_hub_signature
+from app.routers.webhooks_whatsapp import _apply_status_update, verify_hub_signature
 from app.services import whatsapp_consent as consent
 from app.services.notifications.dedupe import build_dedupe_key
 from app.services.whatsapp.guard import is_stale
@@ -97,6 +98,10 @@ class _FakeQuery:
                 return MagicMock(data=[])
             if self._operation == "update":
                 assert self._payload is not None
+                if self._contains and not self._store.select_outbox(
+                    filters=self._filters, contains=self._contains, limit=None, single=False
+                ):
+                    return MagicMock(data=[])
                 updated = self._store.update_outbox(self._filters, self._payload)
                 return MagicMock(data=updated)
             rows = self._store.select_outbox(
@@ -1843,3 +1848,14 @@ def test_inbound_without_a_phone_number_changes_nothing(
     assert store.inbound == {}
     rendered = " ".join(f"{r.getMessage()} {r.__dict__}" for r in caplog.records)
     assert "US.13491208655302741918" not in rendered
+
+
+@pytest.mark.parametrize("report", ["delivered", "failed"])
+def test_a_late_delivery_report_does_not_bring_cleared_details_back(report: str) -> None:
+    store = InMemoryStore()
+    read_before = store.seed_outbox(whatsapp_message_id=WAMID)
+    row = store.outbox[read_before["id"]]
+    row["payload"] = {"erased": True}  # the account was deleted in between
+    client = SimpleNamespace(table=lambda name: _FakeQuery(store, name))
+    assert _apply_status_update(client, read_before, report) is False
+    assert (row["payload"], row["status"]) == ({"erased": True}, "sent")

@@ -5,6 +5,7 @@ from typing import Annotated
 from app.core.internal_token import InternalTokenMisconfigured, resolve_internal_token, tokens_match
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.services.notifications.erase import clear_old_outbox_details
 from app.services.privacy.export_purge import (
     ExportPurgeResult,
     ServiceRoleClient,
@@ -66,3 +67,17 @@ async def whatsapp_inbound_purge_tick(
 ) -> dict[str, int]:
     """Delete WhatsApp inbound messages older than 90 days (daily n8n tick)."""
     return {"deleted": purge_old_inbound_messages(service.client)}
+
+
+@router.post(
+    "/notification-purge-tick",
+    dependencies=[Depends(require_internal_privacy_token)],
+)
+def notification_purge_tick(
+    service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> dict[str, int]:
+    """Clear numbers, addresses and text from notifications older than 90 days (daily n8n tick).
+
+    Not ``async``: it writes row by row and must not hold up other requests.
+    """
+    return {"cleared": clear_old_outbox_details(service.client)}
