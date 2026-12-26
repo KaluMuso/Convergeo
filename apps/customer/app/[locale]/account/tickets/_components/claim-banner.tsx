@@ -118,6 +118,7 @@ export function TicketTransferClaimBanner() {
                 ? new Date(transfer.starts_at).toLocaleString(locale, {
                     dateStyle: "medium",
                     timeStyle: "short",
+                    timeZone: "Africa/Lusaka",
                   })
                 : "",
             })}

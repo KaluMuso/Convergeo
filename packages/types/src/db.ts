@@ -3264,6 +3264,44 @@ export type Database = {
           },
         ]
       }
+      event_approvals: {
+        Row: {
+          decided_at: string | null
+          decided_by: string | null
+          event_id: string
+          reason: string | null
+          state: string
+          submitted_at: string
+          was_live: boolean
+        }
+        Insert: {
+          decided_at?: string | null
+          decided_by?: string | null
+          event_id: string
+          reason?: string | null
+          state: string
+          submitted_at?: string
+          was_live?: boolean
+        }
+        Update: {
+          decided_at?: string | null
+          decided_by?: string | null
+          event_id?: string
+          reason?: string | null
+          state?: string
+          submitted_at?: string
+          was_live?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_approvals_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: true
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_campaigns: {
         Row: {
           audience: string

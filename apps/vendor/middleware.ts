@@ -17,6 +17,7 @@ import { THEME_SCRIPT } from "@vergeo/ui/src/theme-script";
 import { type NextRequest } from "next/server";
 import createMiddleware from "next-intl/middleware";
 
+import { isEventDoorPath } from "./lib/event-door-path";
 import { isVendorAuthSetupPath } from "./lib/password-recovery-path";
 
 const intlMiddleware = createMiddleware({
@@ -100,7 +101,7 @@ export default async function middleware(request: NextRequest) {
           session.roles,
         );
 
-  if (gate) {
+  if (gate && !(gate === "onboarding" && isEventDoorPath(request.nextUrl.pathname))) {
     return applyReportOnlyCspNonce(
       request,
       createPortalRedirect(gate, request, locale, session.response),

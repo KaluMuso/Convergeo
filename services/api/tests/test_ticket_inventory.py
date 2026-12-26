@@ -89,7 +89,7 @@ def _insert_event_with_instance(
         ON CONFLICT (id) DO NOTHING;
         INSERT INTO public.event_instances (id, event_id, starts_at, capacity)
         VALUES (
-          '{instance_id}', '{event_id}', '2026-12-01T18:00:00Z', {capacity}
+          '{instance_id}', '{event_id}', now() + interval '30 days', {capacity}
         )
         ON CONFLICT (id) DO UPDATE SET capacity = EXCLUDED.capacity;
         COMMIT;
@@ -739,9 +739,7 @@ class TestAllocationBoundary:
         ticket_type_id = str(uuid.uuid4())
         _insert_event_with_instance(db, event_id=event_id, instance_id=instance_id, capacity=10)
         _insert_ticket_type(db, ticket_type_id=ticket_type_id, event_id=event_id)
-        _insert_allocation(
-            db, ticket_type_id=ticket_type_id, instance_id=instance_id, allocation=1
-        )
+        _insert_allocation(db, ticket_type_id=ticket_type_id, instance_id=instance_id, allocation=1)
 
         first = claim_ticket(
             None,
@@ -783,9 +781,7 @@ class TestAllocationBoundary:
         ticket_type_id = str(uuid.uuid4())
         _insert_event_with_instance(db, event_id=event_id, instance_id=instance_id, capacity=10)
         _insert_ticket_type(db, ticket_type_id=ticket_type_id, event_id=event_id)
-        _insert_allocation(
-            db, ticket_type_id=ticket_type_id, instance_id=instance_id, allocation=2
-        )
+        _insert_allocation(db, ticket_type_id=ticket_type_id, instance_id=instance_id, allocation=2)
 
         first = claim_ticket(
             None,
@@ -815,9 +811,7 @@ class TestConcurrentAllocationClaim:
         ticket_type_id = str(uuid.uuid4())
         _insert_event_with_instance(db, event_id=event_id, instance_id=instance_id, capacity=10)
         _insert_ticket_type(db, ticket_type_id=ticket_type_id, event_id=event_id)
-        _insert_allocation(
-            db, ticket_type_id=ticket_type_id, instance_id=instance_id, allocation=1
-        )
+        _insert_allocation(db, ticket_type_id=ticket_type_id, instance_id=instance_id, allocation=1)
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
             future_a = executor.submit(
@@ -913,9 +907,7 @@ class TestAllocationApi:
         capped = {row["instance_id"] for row in fake.tables["ticket_type_instances"].rows}
         assert capped == {INSTANCE_2}  # the omitted INSTANCE_1 cap was removed
 
-    def test_put_rejects_allocation_below_sold(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_put_rejects_allocation_below_sold(self, monkeypatch: pytest.MonkeyPatch) -> None:
         fake = _FakeSupabaseClient()
         seeded = self._seed(fake)
         fake.tables["tickets"].rows.append(

@@ -3,9 +3,26 @@ import { createApiClient } from "@vergeo/config";
 import { getApiBaseUrl } from "../../../../lib/api-base-url";
 
 export type EventCategory = string;
-export type EventCategoryOption = { slug: string; parent_slug: string | null; label_key: string };
+export type EventCategoryOption = {
+  slug: string;
+  parent_slug: string | null;
+  label_key: string;
+};
 
 export type EventStatus = "draft" | "published" | "cancelled" | "completed";
+/** Where a draft stands with the admins; null when it was never sent or is live. */
+export type EventApproval = "pending" | "changes_requested";
+
+/** Message key under `vendor` for the event's status line. */
+export function eventStatusKey(status: EventStatus, approval: EventApproval | null) {
+  if (status === "draft" && approval) {
+    return approval === "pending"
+      ? ("events.approval.statusPending" as const)
+      : ("events.approval.statusSentBack" as const);
+  }
+  return `events.status.${status}` as const;
+}
+
 export type EventType = "standard" | "single" | "multi_day" | "recurring" | "free_rsvp" | "private";
 export type EventVisibility = "public" | "unlisted" | "private";
 export type PlatformFeePayer = "organiser" | "buyer";
@@ -23,6 +40,8 @@ export type EventSummary = {
   title: string;
   slug: string;
   status: EventStatus;
+  approval?: EventApproval | null;
+  approval_reason?: string | null;
   category: EventCategory | null;
   event_type: EventType;
   visibility: EventVisibility;
@@ -43,6 +62,10 @@ export type EventDetail = {
   title: string;
   slug: string;
   status: EventStatus;
+  approval?: EventApproval | null;
+  approval_reason?: string | null;
+  /** It was on sale before it went back for approval, so guests may hold tickets. */
+  was_live?: boolean;
   category: EventCategory | null;
   event_type: EventType;
   visibility: EventVisibility;
@@ -62,6 +85,12 @@ export type EventDetail = {
   images: string[];
   instances: EventInstance[];
   tickets_sold: number;
+};
+
+export type EventReadResponse = {
+  event: EventDetail;
+  approval_required?: boolean;
+  paid_tickets_live?: boolean;
 };
 
 export type EventInstanceInput = {
@@ -106,8 +135,8 @@ export function createEventsClient(getToken: () => string | null | Promise<strin
       return client.request<{ items: EventSummary[] }>("/organiser/events");
     },
 
-    getEvent(eventId: string): Promise<{ event: EventDetail }> {
-      return client.request<{ event: EventDetail }>(`/organiser/events/${eventId}`);
+    getEvent(eventId: string): Promise<EventReadResponse> {
+      return client.request<EventReadResponse>(`/organiser/events/${eventId}`);
     },
 
     createEvent(payload: EventCreatePayload): Promise<{ event: EventDetail }> {

@@ -20,6 +20,7 @@ ROW = {
     "unit_price_ngwee": 10_000,
     "customer_id": "c",
     "platform_fee_ngwee": 0,
+    "is_free": False,
 }
 T = "11111111-1111-1111-1111-111111111111"
 

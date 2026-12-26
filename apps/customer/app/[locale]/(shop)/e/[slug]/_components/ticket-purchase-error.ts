@@ -10,7 +10,9 @@ export type TicketPurchaseErrorKey =
   | "rsvpCap"
   | "rsvpInProgress"
   | "rateLimited"
-  | "oneEvent";
+  | "oneEvent"
+  | "dateEnded"
+  | "comingSoon";
 
 const KEY_BY_CODE: Record<string, TicketPurchaseErrorKey> = {
   "tickets.oversell": "oversell",
@@ -20,6 +22,8 @@ const KEY_BY_CODE: Record<string, TicketPurchaseErrorKey> = {
   "tickets.attendee_names_mismatch": "attendeeNamesMismatch",
   "tickets.rsvp_cap": "rsvpCap",
   "tickets.rsvp_in_progress": "rsvpInProgress",
+  "tickets.date_ended": "dateEnded",
+  "pilot.coming_soon": "comingSoon",
   rate_limited: "rateLimited",
   promo_not_found: "promoInvalid",
   promo_inactive: "promoInvalid",
@@ -35,8 +39,6 @@ const KEY_BY_CODE: Record<string, TicketPurchaseErrorKey> = {
  * `message` is developer English, so an unmapped code falls back to the generic
  * translated line rather than being printed to the buyer.
  */
-export function ticketPurchaseErrorKey(
-  code: string | null | undefined,
-): TicketPurchaseErrorKey {
+export function ticketPurchaseErrorKey(code: string | null | undefined): TicketPurchaseErrorKey {
   return (code && KEY_BY_CODE[code]) || "generic";
 }

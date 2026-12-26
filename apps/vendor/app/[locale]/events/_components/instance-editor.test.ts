@@ -52,8 +52,8 @@ describe("event instance times", () => {
   it("always serializes an explicit end timestamp", () => {
     expect(draftToPayload([BASE_DRAFT])).toEqual([
       {
-        starts_at: new Date(BASE_DRAFT.startsAt).toISOString(),
-        ends_at: new Date(BASE_DRAFT.endsAt).toISOString(),
+        starts_at: "2026-09-12T16:00:00.000Z",
+        ends_at: "2026-09-12T18:00:00.000Z",
         capacity: 50,
       },
     ]);

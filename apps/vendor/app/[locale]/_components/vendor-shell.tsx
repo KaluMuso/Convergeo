@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 
+import { isEventDoorPath } from "../../../lib/event-door-path";
 import { isVendorAuthSetupPath } from "../../../lib/password-recovery-path";
 import { VENDOR_MAIN_CONTENT_ID } from "../../../lib/vendor-chrome";
 
@@ -47,7 +48,8 @@ export function VendorShell({
 
   const isOnboarding = rest === "/onboarding" || rest.startsWith("/onboarding/");
 
-  if (isOnboarding) {
+  // Door staff may have no shop, so the scanner leaves out the shop menu and its requests.
+  if (isOnboarding || isEventDoorPath(pathname)) {
     return (
       <div className="flex min-h-dvh flex-col">
         <header

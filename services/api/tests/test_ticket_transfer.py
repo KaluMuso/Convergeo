@@ -101,7 +101,17 @@ def db() -> Generator[PgConn, None, None]:
     # pebble's phone-match logic depends on them.
     _insert_user_with_phone(conn, user_id=CUSTOMER_A, phone="+260971000001")
     _insert_user_with_phone(conn, user_id=CUSTOMER_B, phone="+260971000002")
+    _set_sending(conn, live=True)
     yield conn
+    _set_sending(conn, live=False)
+
+
+def _set_sending(conn: PgConn, *, live: bool) -> None:
+    result = conn.run(
+        f"UPDATE public.feature_flags SET enabled = {str(live).lower()} "
+        "WHERE flag = 'event_ticket_sending_live' RETURNING flag;"
+    )
+    assert result.ok and result.rows[0] == "event_ticket_sending_live", result.error
 
 
 @pytest.fixture(autouse=True)
@@ -564,6 +574,36 @@ class TestTransferCutoff:
             )
         assert exc.value.code == "ticket_transfer_cutoff_passed"
         assert exc.value.http_status == 409
+
+
+@pytest.mark.usefixtures("db", "db_url_env")
+async def test_sending_and_claiming_are_closed_until_switched_on(db: PgConn) -> None:
+    graph = _insert_event_instance(db, starts_at=datetime.now(UTC) + timedelta(hours=30))
+    ticket_id = str(uuid.uuid4())
+    _insert_ticket(
+        db,
+        ticket_id=ticket_id,
+        instance_id=graph["instance_id"],
+        ticket_type_id=graph["ticket_type_id"],
+    )
+    sender, friend, service = _user(CUSTOMER_A), _user(CUSTOMER_B), _ServiceWrapper(db)
+    body = InitiateTransferRequest(to_phone="+260971000002")
+    sent = await initiate_transfer(ticket_id, body, _fake_request(), sender, service)
+    _set_sending(db, live=False)
+    try:
+        with pytest.raises(AppError) as claim:
+            await claim_transfer(sent.transfer.id, _fake_request(), friend, service)
+        assert claim.value.code == "pilot.coming_soon"
+        assert (await list_inbound_transfers(friend, service)).transfers == []
+        # The sender can still take it back, but not send it again.
+        await cancel_transfer(sent.transfer.id, _fake_request(), sender, service)
+        with pytest.raises(AppError) as again:
+            await initiate_transfer(ticket_id, body, _fake_request(), sender, service)
+        assert again.value.code == "pilot.coming_soon"
+        assert _transfer_status(db, sent.transfer.id) == "cancelled"
+        assert _ticket_row(db, ticket_id)["holder_user_id"] == CUSTOMER_A
+    finally:
+        _set_sending(db, live=True)
 
 
 # ---------------------------------------------------------------------------

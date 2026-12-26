@@ -40,3 +40,28 @@ def chunked_in_query(
     for chunk in chunk_ids(ids, size=chunk_size):
         merged.extend(_rows_from_response(run(chunk)))
     return merged
+
+
+def fetch_all_rows(
+    build_query: Callable[[], Any],
+    *,
+    key: str = "id",
+    max_pages: int = 100,
+) -> list[dict[str, Any]]:
+    """Read every row of a query, past PostgREST's silent ``max_rows`` cap.
+
+    ``build_query`` returns a fresh select with its filters but no order or range.
+    ``key`` must be unique and selected. Each page starts after the last key read,
+    so rows that leave the filter while reading never push another row out.
+    Raises rather than return a partial list.
+    """
+    merged: list[dict[str, Any]] = []
+    for _ in range(max_pages):
+        query = build_query()
+        if merged:
+            query = query.gt(key, merged[-1][key])
+        batch = _rows_from_response(query.order(key).limit(POSTGREST_PAGE_SIZE).execute())
+        merged.extend(batch)
+        if len(batch) < POSTGREST_PAGE_SIZE:
+            return merged
+    raise RuntimeError(f"query returned more than {max_pages * POSTGREST_PAGE_SIZE} rows")

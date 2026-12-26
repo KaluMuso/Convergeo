@@ -19,6 +19,7 @@ export function EventEditView({ locale, eventId }: EventEditViewProps) {
   const t = useTranslations("vendor");
   const { session, loading: sessionLoading } = useSession();
   const [event, setEvent] = useState<EventDetail | null>(null);
+  const [approvalRequired, setApprovalRequired] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notOrganiser, setNotOrganiser] = useState(false);
@@ -42,6 +43,7 @@ export function EventEditView({ locale, eventId }: EventEditViewProps) {
       .then((response) => {
         if (!cancelled) {
           setEvent(response.event);
+          setApprovalRequired(response.approval_required ?? true);
           setError(null);
         }
       })
@@ -87,5 +89,13 @@ export function EventEditView({ locale, eventId }: EventEditViewProps) {
     return null;
   }
 
-  return <EventForm locale={locale} mode="edit" eventId={eventId} initialEvent={event} />;
+  return (
+    <EventForm
+      locale={locale}
+      mode="edit"
+      eventId={eventId}
+      initialEvent={event}
+      approvalRequired={approvalRequired}
+    />
+  );
 }

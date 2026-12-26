@@ -1999,7 +1999,8 @@
         "success": "{count} billets synchronisés",
         "error": "Échec de la synchronisation — vérifiez votre connexion",
         "lastSynced": "Dernière synchronisation {time}",
-        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes"
+        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes",
+        "tooEarly": "La liste des billets pour scanner sans connexion s'ouvre 12 heures avant le début. Vous pouvez déjà scanner avec une connexion."
       },
       "offline": {
         "title": "Vous êtes hors ligne",
@@ -2082,7 +2083,11 @@
         "holder": "Titulaire : {name}",
         "tier": "Billet : {name}",
         "idCheck": "Contrôle d'identité requis pour ce billet",
-        "scanAnother": "Scanner un autre"
+        "scanAnother": "Scanner un autre",
+        "wrongSession": {
+          "title": "Autre date ou autre événement",
+          "body": "Le billet {ticketId} n'est pas pour la séance que vous contrôlez. Vérifiez la séance en haut de la page."
+        }
       },
       "override": {
         "cta": "Admettre avec une dérogation organisateur",
@@ -2224,7 +2229,13 @@
       "cancelSuccess": "Événement annulé.",
       "end": "Marquer comme terminé",
       "ending": "Clôture…",
-      "endSuccess": "Événement marqué comme terminé."
+      "endSuccess": "Événement marqué comme terminé.",
+      "keep": "Garder l’événement",
+      "confirmCancelTitle": "Annuler cet événement ?",
+      "confirmCancelBody": "Il disparaît du site immédiatement et ne peut pas être rétabli.",
+      "confirmCancelGuests": "{count, plural, one {# billet est déjà réservé. L’invité est prévenu, le billet ne fonctionne plus et un billet payé part en file de remboursement.} other {# billets sont déjà réservés. Chaque invité est prévenu, les billets ne fonctionnent plus et les billets payés partent en file de remboursement.}}",
+      "confirmEndTitle": "Marquer cet événement comme terminé ?",
+      "confirmEndBody": "Faites-le seulement après l’entrée du dernier invité. Les billets ne fonctionnent plus à l’entrée et vous ne pouvez pas rouvrir l’événement."
     },
     "errors": {
       "authRequired": "Connectez-vous pour gérer les événements.",
@@ -2240,7 +2251,19 @@
       "not_editable": "Cet événement ne peut plus être modifié.",
       "invalid_transition": "Cette action n'est pas disponible pour cet événement.",
       "recurrenceRuleRequired": "Les événements récurrents nécessitent une règle de répétition et un fuseau horaire.",
-      "recurrenceSeedRequired": "Une série récurrente nécessite une date de départ. Les dates suivantes sont créées automatiquement."
+      "recurrenceSeedRequired": "Une série récurrente nécessite une date de départ. Les dates suivantes sont créées automatiquement.",
+      "disputeSuspended": "Vous ne pouvez pas publier d’événements tant que votre compte est suspendu pour litiges. Contactez l’assistance.",
+      "highValueVerificationRequired": "Les grands événements nécessitent une vérification supplémentaire. Contactez l’assistance.",
+      "instance_has_sales": "Vous ne pouvez pas supprimer une date dont des billets sont vendus.",
+      "invalidArchetypeDetails": "Vérifiez les détails de l’événement et réessayez.",
+      "invalidCategory": "Choisissez une autre catégorie.",
+      "no_instances": "Ajoutez d’abord au moins une date.",
+      "not_found": "Événement introuvable.",
+      "accessCodeRequired": "Ajoutez d’abord un code d’accès. Les événements privés en ont besoin.",
+      "event_not_over": "Des invités ont des billets pour une date à venir. Attendez qu’elle soit passée, ou annulez l’événement.",
+      "checkUnavailable": "Impossible de vérifier cet événement pour le moment. Réessayez dans un instant.",
+      "forbidden": "Vous n’avez pas accès à cet événement.",
+      "event_dates_over": "Toutes les dates de cet événement sont passées. Marquez-le comme terminé ou ajoutez d’abord une nouvelle date."
     },
     "gate": {
       "title": "Les événements sont réservés aux organisateurs vérifiés",
@@ -2434,8 +2457,23 @@
         "disputeSuspended": "La publication d'événements payants est suspendue après des litiges confirmés.",
         "highValue": "Cet événement nécessite un appel de vérification avant publication. Contactez le support Convergeo.",
         "generic": "Un problème est survenu. Réessayez.",
-        "pickOrganiser": "Choisissez d'abord un organisateur."
+        "pickOrganiser": "Choisissez d'abord un organisateur.",
+        "notEditable": "Cette demande ne peut plus être modifiée.",
+        "proposerNotActive": "Votre boutique ne peut pas proposer d’événements pour le moment.",
+        "selfOrganiser": "Choisissez un autre organisateur. Vous ne pouvez pas inviter votre propre boutique."
       }
+    },
+    "approval": {
+      "statusPending": "En attente d’approbation",
+      "statusSentBack": "Modifications demandées",
+      "hint": "Nous vérifions chaque événement avant sa mise en ligne. Envoyez-le quand il est prêt.",
+      "waiting": "Nous vérifions cet événement. Il sera en ligne dès notre approbation. Vous pouvez encore le modifier.",
+      "sentBackTitle": "Cet événement doit être modifié avant sa mise en ligne",
+      "sentBackNext": "Faites la modification, enregistrez, puis renvoyez-le pour approbation.",
+      "liveHint": "Cet événement est en ligne. Si vous changez la date, le lieu ou un prix, il n’est plus en vente jusqu’à notre nouvelle approbation. Les billets déjà vendus restent valables.",
+      "sendCta": "Envoyer pour approbation",
+      "sent": "Envoyé. Nous le vérifierons avant la mise en ligne.",
+      "savedAndWaiting": "Enregistré. La date, le lieu ou le prix a changé : l’événement n’est plus en vente jusqu’à notre nouvelle approbation."
     }
   },
   "tickets": {
@@ -2467,7 +2505,8 @@
         "loadFailed": "Impossible de charger les limites par date.",
         "saveFailed": "Impossible d'enregistrer les limites par date.",
         "belowSold": "Une limite est inférieure au nombre de billets déjà vendus pour cette date.",
-        "invalid": "Saisissez un nombre entier de billets (0 ou plus), ou laissez une date vide."
+        "invalid": "Saisissez un nombre entier de billets (0 ou plus), ou laissez une date vide.",
+        "exceedsCapacity": "Les limites pour cette date dépassent le nombre de places. Réduisez l’une d’elles."
       }
     },
     "pricing": {
@@ -2525,7 +2564,7 @@
       "priceFreeHelp": "Le RSVP gratuit est toujours à K0.00.",
       "qtyCapLabel": "Limite de quantité (facultatif)",
       "qtyCapPlaceholder": "Illimité",
-      "qtyCapHelp": "Nombre maximal de billets de ce type sur l'ensemble des ventes.",
+      "qtyCapHelp": "Nombre maximal de billets de ce type pour chaque date.",
       "perCustomerCapLabel": "Limite par client (facultatif)",
       "perCustomerCapPlaceholder": "Illimité",
       "perCustomerCapHelp": "Nombre maximal de billets qu'un acheteur peut détenir pour ce type.",
@@ -2557,8 +2596,14 @@
       "duplicateTier": "Un palier portant ce nom existe déjà",
       "duplicateFixed": "Cet événement a déjà un type à prix fixe",
       "oversell": "Épuisé — plus de billets disponibles à cette limite",
-      "unauthorized": "Connectez-vous pour gérer les types de billets"
-    }
+      "unauthorized": "Connectez-vous pour gérer les types de billets",
+      "capBelowSold": "La limite ne peut pas être inférieure au nombre de billets déjà réservés pour une date.",
+      "belowDiscount": "Ce prix n’est pas supérieur à votre tarif anticipé ou de groupe. Modifiez ou supprimez d’abord ces réductions.",
+      "hasSales": "Des personnes ont déjà ce type de billet, il ne peut donc pas être supprimé.",
+      "hasHistory": "Quelqu’un a déjà réservé ce type de billet, il ne peut donc pas être supprimé. Pour arrêter les réservations, mettez sa limite à 0 pour chaque date.",
+      "limitInvalid": "Saisissez des limites en nombres entiers à partir de 1, ou laissez vide pour aucune limite."
+    },
+    "paidNotOpen": "Les billets payants ne sont pas encore en vente sur Convergeo. Vous pouvez les préparer ; seuls les billets gratuits sont réservables."
   },
   "disputes": {
     "meta": {
@@ -2878,7 +2923,23 @@
       "affiliateNote": "Les codes sont enregistrés sur les commandes payées. Il n'y a pas de paiement affilié dans cette version.",
       "affiliatePlaceholder": "PARTNER",
       "affiliateCta": "Créer un code",
-      "affiliateFailed": "Impossible de créer ce code de suivi."
+      "affiliateFailed": "Impossible de créer ce code de suivi.",
+      "gateRule": {
+        "title": "À l’entrée",
+        "onePhone": "Un seul téléphone par entrée. Un deuxième téléphone à la même entrée peut laisser passer deux fois le même billet hors connexion.",
+        "badSignal": "Si le réseau est mauvais sur place, n’ouvrez qu’une seule entrée. Sans internet, les téléphones ne peuvent pas s’avertir entre eux.",
+        "sync": "Synchronisez chaque téléphone avec une bonne connexion avant de partir sur place."
+      },
+      "revokeFailed": "Impossible de retirer cette personne. Réessayez.",
+      "roleOwner": "Propriétaire",
+      "promoPercentInvalid": "Une réduction ne peut pas dépasser 100 %.",
+      "promoDatesInvalid": "Vérifiez les dates. Le code doit se terminer dans le futur et après son début.",
+      "codeTaken": "Cet événement a déjà ce code. Choisissez-en un autre.",
+      "promoStop": "Arrêter",
+      "promoStopLabel": "Arrêter le code {code}",
+      "promoStopConfirm": "Arrêter {code} ? Personne ne pourra plus l’utiliser. Les réservations déjà faites gardent leur prix.",
+      "promoStopped": "Arrêté",
+      "promoStopFailed": "Impossible d’arrêter le code. Réessayez."
     }
   },
   "eventRoster": {

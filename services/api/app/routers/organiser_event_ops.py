@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from app.core.auth import CurrentUser, require_role
 from app.core.ratelimit_policies import enforce_registered_policy
@@ -23,6 +25,7 @@ from app.services.events.teams import (
 )
 from app.services.kyc.state_machine import ServiceRoleClient
 from fastapi import APIRouter, Depends
+from postgrest.exceptions import APIError
 from pydantic import Field, model_validator
 
 router = APIRouter(
@@ -324,6 +327,40 @@ def revoke_event_team_member(
     return {"status": "revoked"}
 
 
+def _promo_dates_invalid() -> AppError:
+    return AppError(
+        code="promo_dates_invalid",
+        message="Use valid times, with the end in the future and after the start",
+        http_status=422,
+        details={"message_key": "vendor.eventDashboard.ops.promoDatesInvalid"},
+    )
+
+
+def _promo_time(raw: str | None) -> datetime | None:
+    if raw is None:
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise _promo_dates_invalid() from None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+@contextmanager
+def _refuse_repeated_code() -> Iterator[None]:
+    try:
+        yield
+    except APIError as exc:
+        if exc.code != "23505":
+            raise
+        raise AppError(
+            code="code_taken",
+            message="This event already has this code",
+            http_status=409,
+            details={"message_key": "vendor.eventDashboard.ops.codeTaken"},
+        ) from exc
+
+
 def _promo_out(row: dict[str, Any]) -> PromoOut:
     starts = row.get("starts_at")
     ends = row.get("ends_at")
@@ -377,21 +414,50 @@ def create_event_promo(
             code="promo_percent_invalid",
             message="Percent discounts cannot exceed 100",
             http_status=422,
+            details={"message_key": "vendor.eventDashboard.ops.promoPercentInvalid"},
         )
+    starts_at, ends_at = _promo_time(body.starts_at), _promo_time(body.ends_at)
+    if ends_at is not None and ends_at <= (starts_at or datetime.now(UTC)):
+        raise _promo_dates_invalid()
     payload: dict[str, Any] = {
         "event_id": event_id,
         "code": body.code.strip().upper(),
         "discount_kind": body.discount_kind,
         "discount_value": body.discount_value,
         "max_redemptions": body.max_redemptions,
-        "starts_at": body.starts_at,
-        "ends_at": body.ends_at,
+        "starts_at": starts_at.isoformat() if starts_at else None,
+        "ends_at": ends_at.isoformat() if ends_at else None,
         "active": True,
     }
-    response = service_client.client.table("event_promo_codes").insert(payload).execute()
+    with _refuse_repeated_code():
+        response = service_client.client.table("event_promo_codes").insert(payload).execute()
     row = _single_row(response)
     if row is None:
         raise AppError(code="internal_error", message="Could not create promo", http_status=500)
+    return _promo_out(row)
+
+
+@router.post("/{event_id}/promos/{promo_id}/stop", response_model=PromoOut)
+def stop_event_promo(
+    event_id: str,
+    promo_id: UUID,
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> PromoOut:
+    """Nobody can use the code from now on; bookings already made keep their price."""
+    vendor = _load_vendor_for_owner(service_client, current_user.id)
+    _require_owner(
+        service_client, event_id=event_id, user_id=current_user.id, vendor_id=str(vendor["id"])
+    )
+    row = _single_row(
+        service_client.client.table("event_promo_codes")
+        .update({"active": False})
+        .eq("id", str(promo_id))
+        .eq("event_id", event_id)
+        .execute()
+    )
+    if row is None:
+        raise AppError(code="not_found", message="Promo code not found", http_status=404)
     return _promo_out(row)
 
 
@@ -439,7 +505,8 @@ def create_event_affiliate(
         "commission_bps": 0,
         "active": True,
     }
-    response = service_client.client.table("event_affiliates").insert(payload).execute()
+    with _refuse_repeated_code():
+        response = service_client.client.table("event_affiliates").insert(payload).execute()
     row = _single_row(response)
     if row is None:
         raise AppError(

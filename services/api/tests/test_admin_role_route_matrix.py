@@ -468,6 +468,10 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "POST /admin/dispatch/requests/{dispatch_id}/door-payment/request",
         # Organiser advance debts (#796): unrestricted roles only, never delegated.
         "GET /admin/event-advance-debts",
+        # Events go live on a full admin's word only (King, 25 Dec 2026).
+        "GET /admin/event-approvals",
+        "POST /admin/event-approvals/{event_id}/approve",
+        "POST /admin/event-approvals/{event_id}/send-back",
         "GET /admin/flags",
         "GET /admin/health",
         "GET /admin/translations/overrides",

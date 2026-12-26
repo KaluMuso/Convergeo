@@ -1,19 +1,22 @@
 "use client";
 
 import { useSession } from "@vergeo/auth/use-session";
-import { ApiError } from "@vergeo/config";
 import {
   CategorySelection,
   categoryPath,
   eventCategoryNodes,
 } from "@vergeo/ui/src/category-selection";
+import { Modal } from "@vergeo/ui/src/modal";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { eventErrorText } from "../_lib/event-errors";
+import { fromLusakaInput, toLusakaInput } from "../_lib/event-time";
 import {
   createEventsClient,
+  eventStatusKey,
   type EventCategory,
   type EventCategoryOption,
   type EventCreatePayload,
@@ -25,6 +28,7 @@ import {
 import { isNotOrganiserError } from "../_lib/organiser-gate";
 import { Button, FormField, Input, Select, Spinner } from "../_lib/ui";
 
+import { EventApprovalNote } from "./event-approval-note";
 import { EventToolLinks } from "./event-tool-links";
 import { EventImagePicker } from "./image-picker";
 import {
@@ -43,9 +47,16 @@ type EventFormProps = {
   mode: "create" | "edit";
   eventId?: string;
   initialEvent?: EventDetail;
+  approvalRequired?: boolean;
 };
 
-export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProps) {
+export function EventForm({
+  locale,
+  mode,
+  eventId,
+  initialEvent,
+  approvalRequired = true,
+}: EventFormProps) {
   const t = useTranslations("vendor");
   const te = useTranslations("events");
   const taxonomyText = useTranslations("common.categorySelection");
@@ -75,7 +86,7 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
     initialEvent?.recurrence_timezone ?? "Africa/Lusaka",
   );
   const [recurrenceUntil, setRecurrenceUntil] = useState(
-    initialEvent?.recurrence_until ? initialEvent.recurrence_until.slice(0, 16) : "",
+    toLusakaInput(initialEvent?.recurrence_until),
   );
   const [recurrenceHorizonDays, setRecurrenceHorizonDays] = useState(
     String(initialEvent?.recurrence_horizon_days ?? 90),
@@ -91,8 +102,12 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
       : [toInstanceDraft()],
   );
   const [status, setStatus] = useState(initialEvent?.status ?? "draft");
+  const [approval, setApproval] = useState(initialEvent?.approval ?? null);
+  const [approvalReason, setApprovalReason] = useState(initialEvent?.approval_reason ?? null);
+  const [wasLive, setWasLive] = useState(initialEvent?.was_live ?? false);
   const [ticketsSold, setTicketsSold] = useState(initialEvent?.tickets_sold ?? 0);
   const [saving, setSaving] = useState(false);
+  const [confirming, setConfirming] = useState<"cancel" | "end" | null>(null);
   const [actionLoading, setActionLoading] = useState<"publish" | "cancel" | "end" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notOrganiser, setNotOrganiser] = useState(false);
@@ -143,17 +158,22 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
     setAccessCode("");
     setRecurrenceRule(initialEvent.recurrence_rule ?? "");
     setRecurrenceTimezone(initialEvent.recurrence_timezone ?? "Africa/Lusaka");
-    setRecurrenceUntil(
-      initialEvent.recurrence_until ? initialEvent.recurrence_until.slice(0, 16) : "",
-    );
+    setRecurrenceUntil(toLusakaInput(initialEvent.recurrence_until));
     setRecurrenceHorizonDays(String(initialEvent.recurrence_horizon_days ?? 90));
     setPlatformFeePayer(initialEvent.platform_fee_payer ?? "organiser");
     setCity(initialEvent.city ?? "");
     setIdCheckEnabled(initialEvent.id_check_enabled ?? false);
     setInstances(initialEvent.instances.map((row) => toInstanceDraft(row)));
-    setStatus(initialEvent.status);
+    showStanding(initialEvent);
     setTicketsSold(initialEvent.tickets_sold);
   }, [initialEvent]);
+
+  const showStanding = (event: EventDetail) => {
+    setStatus(event.status);
+    setApproval(event.approval ?? null);
+    setApprovalReason(event.approval_reason ?? null);
+    setWasLive(event.was_live ?? false);
+  };
 
   const buildPayload = (): EventCreatePayload => ({
     title: title.trim(),
@@ -171,7 +191,7 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
       ? {
           recurrence_rule: recurrenceRule.trim() || null,
           recurrence_timezone: recurrenceTimezone.trim() || null,
-          recurrence_until: recurrenceUntil ? new Date(recurrenceUntil).toISOString() : null,
+          recurrence_until: recurrenceUntil ? fromLusakaInput(recurrenceUntil) : null,
           recurrence_horizon_days: Number.parseInt(recurrenceHorizonDays, 10) || 90,
         }
       : {}),
@@ -222,28 +242,17 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
         return;
       }
       const updated = await eventsClient.updateEvent(eventId, payload);
-      setStatus(updated.event.status);
+      const wentBack = status === "published" && updated.event.status === "draft";
+      showStanding(updated.event);
       setTicketsSold(updated.event.tickets_sold);
       setInstances(updated.event.instances.map((row) => toInstanceDraft(row)));
-      setNotice(t("events.form.saved"));
+      setNotice(t(wentBack ? "events.approval.savedAndWaiting" : "events.form.saved"));
     } catch (caught) {
       if (isNotOrganiserError(caught)) {
         setNotOrganiser(true);
         return;
       }
-      if (caught instanceof ApiError) {
-        const messageKey = caught.details.message_key;
-        if (typeof messageKey === "string" && messageKey.startsWith("vendor.events.errors.")) {
-          const key = messageKey.replace("vendor.events.", "") as
-            | "errors.required"
-            | "errors.capacity_below_sold"
-            | "errors.past_instance"
-            | "errors.ends_before_starts";
-          setError(t(`events.${key}`));
-          return;
-        }
-      }
-      setError(t("events.errors.saveFailed"));
+      setError(eventErrorText(caught, t, "events.errors.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -263,10 +272,14 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
           : action === "cancel"
             ? await eventsClient.cancelEvent(eventId)
             : await eventsClient.endEvent(eventId);
-      setStatus(response.event.status);
-      setNotice(t(`events.actions.${action}Success`));
-    } catch {
-      setError(t("events.errors.actionFailed"));
+      showStanding(response.event);
+      setNotice(
+        action === "publish" && response.event.status === "draft"
+          ? t("events.approval.sent")
+          : t(`events.actions.${action}Success`),
+      );
+    } catch (caught) {
+      setError(eventErrorText(caught, t, "events.errors.actionFailed"));
     } finally {
       setActionLoading(null);
     }
@@ -288,6 +301,7 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
     return <OrganiserGate locale={locale} />;
   }
 
+  const ticketsBooked = initialEvent?.tickets_sold ?? 0;
   const readOnly = status === "cancelled" || status === "completed";
 
   return (
@@ -299,12 +313,20 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
         </h1>
         {mode === "edit" ? (
           <p className="text-sm text-text-2">
-            {t(`events.status.${status}`)}
+            {t(eventStatusKey(status, approval))}
             {ticketsSold > 0 ? ` · ${t("events.form.ticketsSold", { count: ticketsSold })}` : ""}
           </p>
         ) : null}
         {mode === "edit" && eventId ? (
           <EventToolLinks locale={locale} eventId={eventId} t={t} />
+        ) : null}
+        {mode === "edit" ? (
+          <EventApprovalNote
+            status={status}
+            approval={approval}
+            reason={approvalReason}
+            approvalRequired={approvalRequired}
+          />
         ) : null}
       </header>
 
@@ -544,7 +566,7 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
           </Button>
         ) : null}
 
-        {mode === "edit" && status === "draft" ? (
+        {mode === "edit" && status === "draft" && !(approvalRequired && approval === "pending") ? (
           <Button
             type="button"
             variant="secondary"
@@ -553,40 +575,28 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
             loading={actionLoading === "publish"}
             loadingLabel={t("events.actions.publishing")}
           >
-            {t("events.actions.publish")}
+            {t(approvalRequired ? "events.approval.sendCta" : "events.actions.publish")}
           </Button>
         ) : null}
 
-        {mode === "edit" && status === "published" ? (
-          <>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => void runAction("end")}
-              disabled={saving || actionLoading !== null}
-              loading={actionLoading === "end"}
-              loadingLabel={t("events.actions.ending")}
-            >
-              {t("events.actions.end")}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => void runAction("cancel")}
-              disabled={saving || actionLoading !== null}
-              loading={actionLoading === "cancel"}
-              loadingLabel={t("events.actions.cancelling")}
-            >
-              {t("events.actions.cancel")}
-            </Button>
-          </>
+        {mode === "edit" && (status === "published" || (status === "draft" && wasLive)) ? (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => setConfirming("end")}
+            disabled={saving || actionLoading !== null}
+            loading={actionLoading === "end"}
+            loadingLabel={t("events.actions.ending")}
+          >
+            {t("events.actions.end")}
+          </Button>
         ) : null}
 
-        {mode === "edit" && status === "draft" ? (
+        {mode === "edit" && !readOnly ? (
           <Button
             type="button"
             variant="ghost"
-            onClick={() => void runAction("cancel")}
+            onClick={() => setConfirming("cancel")}
             disabled={saving || actionLoading !== null}
             loading={actionLoading === "cancel"}
             loadingLabel={t("events.actions.cancelling")}
@@ -599,6 +609,53 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
           {t("events.form.backToList")}
         </Link>
       </div>
+
+      {confirming ? (
+        <Modal
+          open
+          onClose={() => setConfirming(null)}
+          title={t(
+            confirming === "end"
+              ? "events.actions.confirmEndTitle"
+              : "events.actions.confirmCancelTitle",
+          )}
+        >
+          <div className="space-y-4">
+            <p className="text-sm text-text-2">
+              {t(
+                confirming === "end"
+                  ? "events.actions.confirmEndBody"
+                  : "events.actions.confirmCancelBody",
+              )}
+            </p>
+            {confirming === "cancel" && ticketsBooked > 0 ? (
+              <p className="text-sm font-medium text-text">
+                {t("events.actions.confirmCancelGuests", { count: ticketsBooked })}
+              </p>
+            ) : null}
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="secondary"
+                loadingLabel={t("events.list.loading")}
+                onClick={() => setConfirming(null)}
+              >
+                {t("events.actions.keep")}
+              </Button>
+              <Button
+                type="button"
+                loadingLabel={t("events.list.loading")}
+                onClick={() => {
+                  setConfirming(null);
+                  void runAction(confirming);
+                }}
+              >
+                {t(confirming === "end" ? "events.actions.end" : "events.actions.cancel")}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
     </div>
   );
 }
