@@ -230,6 +230,34 @@ async def test_vendor_status_change_to_delivered_is_not_a_second_email(
 
 
 @pytest.mark.asyncio
+async def test_fallback_email_row_for_a_status_change_is_not_a_second_email() -> None:
+    fallback = _row("email", "order_status_changed")
+    fallback["id"] = "row-fallback"
+    fallback["dedupe_key"] = f"order-status-changed:{ORDER_ID}:delivered:email"
+    fallback["payload"] = {**fallback["payload"], "to_status": "delivered"}
+    _, email, _ = await _dispatch([_row("email", TEMPLATE), fallback], frozenset({"email"}))
+    assert email == [TEMPLATE]
+
+
+@pytest.mark.parametrize(
+    "status, payload, counts",
+    [
+        ("pending", {}, True),
+        ("sent", {}, True),
+        ("sent", {"_suppressed": True}, False),
+        ("failed", {}, False),
+    ],
+)
+def test_only_an_email_that_can_reach_the_buyer_replaces_the_generic_one(
+    status: str, payload: dict[str, Any], counts: bool
+) -> None:
+    client = _Client()
+    row = {**_row("email", TEMPLATE), "status": status, "payload": payload}
+    client.tables["notification_outbox"].append(row)
+    assert delivered_email.delivered_email_queued(client, ORDER_ID) is counts
+
+
+@pytest.mark.asyncio
 async def test_whatsapp_live_keeps_its_own_message() -> None:
     _, email, whatsapp = await _dispatch(
         [_row("email", TEMPLATE), _row("whatsapp", "order_delivered")],

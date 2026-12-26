@@ -160,11 +160,14 @@ def generic_delivered_order_id(
 
 
 def delivered_email_queued(client: Any, order_id: str) -> bool:
-    """Whether this order already has the email above (any status). False on a read error."""
+    """Whether this order's email above is waiting to go or has gone. False on a read error.
+
+    One that failed or was held back for consent does not count: the buyer would get nothing.
+    """
     try:
         rows = _rows(
             client.table("notification_outbox")
-            .select("id, template")
+            .select("id, template, status, payload")
             .eq("dedupe_key", build_dedupe_key(ORDER_DELIVERED_EVENT, order_id, "email"))
             .limit(1)
             .execute()
@@ -172,4 +175,9 @@ def delivered_email_queued(client: Any, order_id: str) -> bool:
     except Exception:
         logger.warning("delivered email lookup failed", exc_info=True)
         return False
-    return any(row.get("template") == DELIVERED_REPORT_TEMPLATE for row in rows)
+    return any(
+        row.get("template") == DELIVERED_REPORT_TEMPLATE
+        and row.get("status") in ("pending", "sent")
+        and not (row.get("payload") or {}).get("_suppressed")
+        for row in rows
+    )

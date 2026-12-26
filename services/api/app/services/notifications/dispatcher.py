@@ -889,9 +889,9 @@ class NotificationDispatcher:
                     return "skipped"
                 channel = consented
 
-        if channel == "email" and requested_channel != "email":
+        if channel == "email":
             # A generic "delivered" row that ends up as an email (WhatsApp off, or not
-            # chosen) would be a second delivered email next to the one with the deadline.
+            # chosen, or a fallback row) would be a second email next to the one with the deadline.
             covered = generic_delivered_order_id(
                 str(fresh.get("dedupe_key", "")), template_name, original_payload
             )
