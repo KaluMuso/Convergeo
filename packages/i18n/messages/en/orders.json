@@ -224,7 +224,8 @@
     "error": "We couldn't send your return. Check your internet and try again.",
     "errors": {
       "rateLimited": "Too many tries. Wait a minute, then try again."
-    }
+    },
+    "chooseItem": "Which item do you want to return?"
   },
   "reviewPrompt": {
     "title": "How was your order?",

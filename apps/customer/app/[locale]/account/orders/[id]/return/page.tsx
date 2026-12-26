@@ -68,6 +68,32 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
     throw error;
   }
 
+  if (!itemQuery && order.items.length > 1) {
+    return (
+      <section className="mx-auto w-full max-w-lg space-y-4 overflow-x-clip p-4 sm:max-w-xl">
+        <Link
+          href={`/${locale}/account/orders/${id}`}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-primary"
+        >
+          {t("return.back")}
+        </Link>
+        <h1 className="text-xl font-semibold">{t("return.chooseItem")}</h1>
+        <ul className="space-y-2" data-testid="return-item-picker">
+          {order.items.map((item: OrderItem) => (
+            <li key={item.id}>
+              <Link
+                href={`/${locale}/account/orders/${id}/return?item=${encodeURIComponent(item.id)}`}
+                className="flex min-h-11 items-center rounded-lg border border-border p-3 text-sm font-medium"
+              >
+                {item.title ?? t("detail.untitledItem")}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
   const orderItemId = itemQuery ?? order.items[0]?.id;
   const orderItem = order.items.find((item: OrderItem) => item.id === orderItemId);
   if (!orderItem) {
