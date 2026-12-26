@@ -144,12 +144,12 @@ def _live_facts(
 
 
 def record_announced_price(client: Any, send_payload: Mapping[str, Any]) -> None:
-    """After a price-drop email: a price that fell again before sending is now the baseline."""
+    """After a price-drop email: the price it announced is the new baseline."""
     facts = send_payload.get(FACTS_KEY)
     queued = _ngwee(send_payload.get("price_ngwee"))
     if not isinstance(facts, dict) or "previous_price_ngwee" not in facts or queued is None:
         return
-    if facts["price_ngwee"] < queued:
+    if facts["price_ngwee"] != queued:
         # Only while the baseline is still the queued price: never undo a newer update.
         client.table("listing_alert_subscriptions").update(
             {"baseline_price_ngwee": facts["price_ngwee"]}

@@ -520,3 +520,20 @@ async def test_a_second_drop_before_sending_is_announced_only_once(world: World,
     assert len(world.sent) == 1
     assert "K300" in world.sent[0]["subject"]
     assert sub["baseline_price_ngwee"] == 30_000
+
+
+@pytest.mark.asyncio
+async def test_after_a_partial_rebound_the_next_drop_is_still_announced(
+    world: World, on: None
+) -> None:
+    sub = world.only(DROP)
+    world.tick()
+    world.listing("l-drop")["price_ngwee"] = 45_000
+    await world.dispatch()
+    assert sub["baseline_price_ngwee"] == 45_000
+
+    world.listing("l-drop")["price_ngwee"] = 42_000
+    world.tick()
+    await world.dispatch()
+    assert len(world.sent) == 2
+    assert "K420" in world.sent[1]["subject"]
