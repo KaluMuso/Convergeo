@@ -40,8 +40,7 @@ def _orders(*kinds: str, delivered_at: str | None = "2026-12-25T21:30:59+00:00")
         {"id": ORDER_ID, "customer_id": CUSTOMER_ID, "fulfilment": "delivery"}
     )
     client.tables["order_items"].rows.extend(
-        {"id": f"item-{n}", "order_id": ORDER_ID, "item_kind": kind}
-        for n, kind in enumerate(kinds)
+        {"id": f"item-{n}", "order_id": ORDER_ID, "item_kind": kind} for n, kind in enumerate(kinds)
     )
     if delivered_at:
         client.tables["order_events"].rows.append(
@@ -216,6 +215,18 @@ async def test_whatsapp_off_sends_one_email_not_two() -> None:
     generic = client.tables["notification_outbox"][1]
     assert generic["payload"]["suppression_reason"] == "delivered_email_already_queued"
     assert client.tables["in_app_notifications"] == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("to_status, expected", [("delivered", []), ("shipped", ["shipped"])])
+async def test_vendor_status_change_to_delivered_is_not_a_second_email(
+    to_status: str, expected: list[str]
+) -> None:
+    status_row = _row("whatsapp", "order_status_changed")
+    status_row["dedupe_key"] = f"order-status-changed:{ORDER_ID}:{to_status}:whatsapp"
+    status_row["payload"] = {**status_row["payload"], "to_status": to_status}
+    _, email, _ = await _dispatch([_row("email", TEMPLATE), status_row], frozenset({"email"}))
+    assert email == [TEMPLATE, *["order_status_changed"] * len(expected)]
 
 
 @pytest.mark.asyncio

@@ -39,8 +39,8 @@ from app.services.notifications.fallback import (
 from app.services.notifications.inventory import recipient_user_id, write_in_app
 from app.services.orders.delivered_email import (
     DELIVERED_REPORT_TEMPLATE,
-    ORDER_DELIVERED_EVENT,
     delivered_email_queued,
+    generic_delivered_order_id,
 )
 from app.services.pickup.notify import (
     PIN_PLACEHOLDER_DETAILS,
@@ -890,14 +890,12 @@ class NotificationDispatcher:
                 channel = consented
 
         if channel == "email" and requested_channel != "email":
-            # A WhatsApp "delivered" row that ends up as an email (WhatsApp off, or not
+            # A generic "delivered" row that ends up as an email (WhatsApp off, or not
             # chosen) would be a second delivered email next to the one with the deadline.
-            event_type, entity_id = split_dedupe_key(str(fresh.get("dedupe_key", "")))
-            if (
-                event_type == ORDER_DELIVERED_EVENT
-                and template_name == ORDER_DELIVERED_EVENT
-                and delivered_email_queued(self.client, entity_id)
-            ):
+            covered = generic_delivered_order_id(
+                str(fresh.get("dedupe_key", "")), template_name, original_payload
+            )
+            if covered and delivered_email_queued(self.client, covered):
                 self.mark_suppressed(
                     row_id, reason="delivered_email_already_queued", payload=original_payload
                 )

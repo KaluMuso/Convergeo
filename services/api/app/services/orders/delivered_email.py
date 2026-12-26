@@ -16,7 +16,7 @@ import os
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from app.services.notifications.dedupe import build_dedupe_key, enqueue_outbox_row
+from app.services.notifications.dedupe import build_dedupe_key, enqueue_outbox_row, split_dedupe_key
 from app.services.orders.email_context import order_links
 
 logger = logging.getLogger(__name__)
@@ -141,6 +141,22 @@ def enqueue_delivered_email(client: Any, order_id: str) -> dict[str, Any] | None
             "report_url": f"{order_url}#{REPORT_FORM_ANCHOR}",
         },
     )
+
+
+def generic_delivered_order_id(
+    dedupe_key: str, template: str | None, payload: dict[str, Any]
+) -> str:
+    """Order id when a row is a generic "delivered" message this email covers, else "".
+
+    Two producers: the SLA watch (``order_delivered``) and a vendor's own status change
+    (``order_status_changed`` to ``delivered``, entity id ``{order_id}:delivered``).
+    """
+    event_type, entity_id = split_dedupe_key(dedupe_key)
+    if event_type == ORDER_DELIVERED_EVENT and template == ORDER_DELIVERED_EVENT:
+        return entity_id
+    if template == "order_status_changed" and payload.get("to_status") == "delivered":
+        return str(payload.get("order_id") or "")
+    return ""
 
 
 def delivered_email_queued(client: Any, order_id: str) -> bool:
