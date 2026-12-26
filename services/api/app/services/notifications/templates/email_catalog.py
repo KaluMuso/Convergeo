@@ -118,6 +118,57 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p>Nobody sent a quote for your {category} request before it closed.</p>"
         "<p>You can post it again from the Convergeo app at any time.</p>",
     ),
+    # --- Services: posted, booked and free jobs -------------------------------------
+    "service_price_received": (
+        ORDERS,
+        "{provider_name} sent a price for your job",
+        "<p>{provider_name} sent you a price for the job you posted.</p>"
+        "<p>Open Convergeo and go to My jobs to compare prices and choose one.</p>",
+    ),
+    "service_job_done": (
+        ORDERS,
+        "Your provider says the job is done",
+        "<p>Your provider marked your job as done.</p>"
+        "<p>Please check the work. If you are happy, open Convergeo, go to My jobs and confirm. "
+        "Your provider is paid after you confirm.</p>"
+        "<p>If something is wrong, contact support before you confirm.</p>",
+    ),
+    "free_booking_accepted": (
+        ORDERS,
+        "{provider_name} accepted your request",
+        "<p>{provider_name} accepted your request for a free service.</p>"
+        "<p>Open Convergeo and go to My jobs to see it.</p>",
+    ),
+    "free_booking_declined": (
+        ORDERS,
+        "{provider_name} can't take your request",
+        "<p>{provider_name} can't take your request for a free service.</p>"
+        "<p>You can look for another provider on Convergeo.</p>",
+    ),
+    "service_price_not_chosen": (
+        ORDERS,
+        "The customer chose another provider",
+        "<p>A customer you sent a price to chose another provider.</p>"
+        "<p>Open the Convergeo vendor app and go to Jobs to find new jobs.</p>",
+    ),
+    "service_job_confirmed": (
+        ORDERS,
+        "The customer confirmed your job",
+        "<p>The customer confirmed that your job is done.</p>"
+        "<p>Open the Convergeo vendor app and go to Jobs to see it.</p>",
+    ),
+    "free_booking_requested": (
+        ORDERS,
+        "A customer asked for your free service",
+        "<p>A customer asked for one of your free services.</p>"
+        "<p>Open the Convergeo vendor app and go to Jobs to accept or decline.</p>",
+    ),
+    "free_booking_cancelled": (
+        ORDERS,
+        "A customer cancelled a free booking",
+        "<p>A customer cancelled their request for one of your free services.</p>"
+        "<p>You do not need to do anything.</p>",
+    ),
     "enquiry_reply": (
         ORDERS,
         "The seller replied to your question on Convergeo",

@@ -891,6 +891,7 @@ def render_email_html(
             str(payload.get("refund_detail") or "If you already paid, we will handle your refund.")
         ),
         "retry_url": html.escape(str(payload.get("retry_url") or "open the Convergeo app")),
+        "provider_name": html.escape(str(payload.get("provider_name") or "A provider")),
         "event_title": html.escape(str(payload.get("event_title") or "your event")),
         "resolution_summary": html.escape(
             str(payload.get("resolution_summary") or "Open the app to see the outcome.")
@@ -954,7 +955,8 @@ def render_email_html(
         }
     )
     stream = email_stream_for(template_name)
-    subject = f"{stream.subject_prefix} {strings['subject'].format(**vars_map)}"
+    # Fields are escaped for the HTML body; a subject is plain text.
+    subject = html.unescape(f"{stream.subject_prefix} {strings['subject'].format(**vars_map)}")
     amount_major = _format_amount(payload)
     display_order_id = vars_map["order_id"]
     use_rich = _payload_supports_rich_order(template_name, payload)

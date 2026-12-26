@@ -273,7 +273,11 @@
       "order_refund_required": "卖家无法完成您的订单，我们正在为您安排退款。",
       "payment_received": "我们已收到您的付款，Convergeo 会在送达前妥善保管。",
       "rfq_expired": "您的服务请求已过期且无报价，可重新发布。",
-      "rfq_reply": "您的询价有新的回复。"
+      "rfq_reply": "您的询价有新的回复。",
+      "service_price_received": "您发布的工作收到了新的报价。打开即可比较。",
+      "service_job_done": "服务商表示工作已完成。请检查后确认。",
+      "free_booking_accepted": "您的免费服务请求已被接受。",
+      "free_booking_declined": "服务商无法接受您的免费服务请求。"
     },
     "vendor": {
       "order_placed": "新订单 {ref}。请确认后开始处理。",
@@ -285,7 +289,7 @@
       "dispute_opened": "顾客对订单 {ref} 发起了争议，请及时回复。",
       "vendor_weekly_digest": "本周：{orders} 笔订单，销售额 {sales}，新增 {followers} 位关注者。",
       "payout_failed": "您的提现款项发送失败。请检查收款号码。",
-      "quote_accepted": "有顾客接受了您的报价。打开即可开始工作。",
+      "quote_accepted": "有客户已为您报价的工作付款。打开即可开始。",
       "extras_quoted": "我们已为 {name} 向您报价。",
       "extras_approved": "您对 {name} 的申请已获批准。",
       "extras_fulfilled": "{name} 已完成。",
@@ -315,7 +319,11 @@
       "vendor_suspended": "您的店铺已被暂停。",
       "vendor_warned": "您的店铺收到一条警告。",
       "kyc_approved": "您的店铺已通过身份审核，现在可以在 Convergeo 开售了。",
-      "payout_sent": "我们已将您的货款打入您的 Mobile Money 移动支付号码。"
+      "payout_sent": "我们已将您的货款打入您的 Mobile Money 移动支付号码。",
+      "service_price_not_chosen": "您报价的一项工作，客户选择了其他服务商。",
+      "service_job_confirmed": "客户已确认您的工作已完成。",
+      "free_booking_requested": "有客户申请您的免费服务。请接受或拒绝。",
+      "free_booking_cancelled": "有客户取消了对您免费服务的请求。"
     },
     "admin": {
       "ask_answer_flagged": "Ask Vergeo 给出了可疑的回答，请打开查看。",

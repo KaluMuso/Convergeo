@@ -273,7 +273,11 @@
       "order_refund_required": "Le vendeur n'a pas pu honorer votre commande ; nous organisons votre remboursement.",
       "payment_received": "Nous avons reçu votre paiement. Il est conservé en sécurité par Convergeo jusqu'à la livraison.",
       "rfq_expired": "Votre demande de service a expiré sans devis. Vous pouvez la republier.",
-      "rfq_reply": "Vous avez une nouvelle réponse à votre demande."
+      "rfq_reply": "Vous avez une nouvelle réponse à votre demande.",
+      "service_price_received": "Vous avez un nouveau prix pour votre mission. Ouvrez-la pour comparer.",
+      "service_job_done": "Votre prestataire indique que la mission est terminée. Vérifiez-la, puis confirmez.",
+      "free_booking_accepted": "Votre demande de service gratuit a été acceptée.",
+      "free_booking_declined": "Le prestataire ne peut pas accepter votre demande de service gratuit."
     },
     "vendor": {
       "order_placed": "Nouvelle commande {ref}. Confirmez-la pour commencer.",
@@ -285,7 +289,7 @@
       "dispute_opened": "Un client a ouvert un litige sur la commande {ref}. Merci de répondre.",
       "vendor_weekly_digest": "Votre semaine : {orders} commandes, {sales} de ventes, {followers} nouveaux abonnés.",
       "payout_failed": "Votre versement n'a pas pu être envoyé. Vérifiez votre numéro de versement.",
-      "quote_accepted": "Un client a accepté votre devis. Ouvrez-le pour démarrer le travail.",
+      "quote_accepted": "Un client a payé une mission que vous aviez chiffrée. Ouvrez-la pour commencer.",
       "extras_quoted": "Nous vous avons envoyé un devis pour {name}.",
       "extras_approved": "Votre demande pour {name} est approuvée.",
       "extras_fulfilled": "{name} est terminé.",
@@ -315,7 +319,11 @@
       "vendor_suspended": "Votre boutique a été suspendue.",
       "vendor_warned": "Vous avez reçu un avertissement concernant votre boutique.",
       "kyc_approved": "Votre boutique a réussi la vérification d'identité. Vous pouvez désormais vendre sur Convergeo.",
-      "payout_sent": "Nous avons envoyé votre versement sur votre numéro Mobile Money."
+      "payout_sent": "Nous avons envoyé votre versement sur votre numéro Mobile Money.",
+      "service_price_not_chosen": "Le client a choisi un autre prestataire pour une mission que vous aviez chiffrée.",
+      "service_job_confirmed": "Le client a confirmé que votre mission est terminée.",
+      "free_booking_requested": "Un client a demandé votre service gratuit. Acceptez ou refusez.",
+      "free_booking_cancelled": "Un client a annulé sa demande pour votre service gratuit."
     },
     "admin": {
       "ask_answer_flagged": "Ask Vergeo a donné une réponse suspecte. Ouvrez-la pour vérifier.",

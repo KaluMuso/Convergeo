@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal, Protocol
 
@@ -9,11 +10,12 @@ from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.logging import error_fields
 from app.routers.services_listings import ResponseTimeTier, _fetch_response_tiers
 from app.routers.vendor_orders import _load_vendor_for_owner
 from app.schemas.base import NgweeInt, StrictModel
 from app.services.moderation.contact_strip import strip_contacts
-from app.services.notifications.dedupe import build_dedupe_key
+from app.services.notifications.dedupe import build_dedupe_key, enqueue_outbox_row
 from app.services.reviews.service_ratings import fetch_service_ratings
 from app.services.rfq.broadcast import RFQ_MATCH_EVENT
 from app.services.rfq.matching import (
@@ -23,9 +25,13 @@ from app.services.rfq.matching import (
     load_vendor_services,
     services_cover_job,
 )
+from app.services.rfq.notices import CHANNEL as NOTICE_CHANNEL
+from app.services.rfq.notices import PRICE_RECEIVED_TEMPLATE
 from app.services.rfq.quote_expiry import quote_effective_status
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["quotes"])
 
@@ -319,6 +325,31 @@ def _maybe_mark_job_quoted(client: Any, job_id: str) -> None:
     client.table("jobs").update({"status": "quoted"}).eq("id", job_id).eq(
         "status", "open"
     ).execute()
+
+
+def _tell_customer_about_price(
+    client: Any, *, job: dict[str, Any], vendor: dict[str, Any], quote_id: str, expires_at: datetime
+) -> None:
+    """The price is saved by now, so a failed message is logged and does not fail the request."""
+    customer_id = str(job.get("customer_id") or "")
+    if not customer_id:
+        return
+    try:
+        enqueue_outbox_row(
+            client,
+            event_type=PRICE_RECEIVED_TEMPLATE,
+            # A new price on the same job replaces the row, so the expiry tells them apart.
+            entity_id=f"{quote_id}-{int(expires_at.timestamp())}",
+            channel=NOTICE_CHANNEL,
+            template=PRICE_RECEIVED_TEMPLATE,
+            payload={
+                "job_id": str(job["id"]),
+                "provider_name": str(vendor.get("display_name") or "A provider"),
+                "recipient_id": customer_id,
+            },
+        )
+    except Exception:
+        logger.warning("price received message was not queued", extra=error_fields())
 
 
 def _count_contact_evasions(client: Any, vendor_id: str) -> int:
@@ -617,6 +648,13 @@ def submit_quote(
         ).execute()
 
     _maybe_mark_job_quoted(service_client.client, job_id)
+    _tell_customer_about_price(
+        service_client.client,
+        job=job,
+        vendor=vendor,
+        quote_id=str(row["id"]),
+        expires_at=expires_at,
+    )
     return SubmitQuoteResponse(quote=_serialize_quote_row(row))
 
 

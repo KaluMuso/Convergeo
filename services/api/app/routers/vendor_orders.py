@@ -150,7 +150,7 @@ def _load_vendor_for_owner(
     """
     response = scope_owner_vendor_query(
         service_client.client.table("vendors")
-        .select("id, owner_user_id, status, archetype, business_archetype")
+        .select("id, owner_user_id, status, archetype, business_archetype, display_name")
         .eq("owner_user_id", owner_user_id)
     ).execute()
     rows = _rows(response)

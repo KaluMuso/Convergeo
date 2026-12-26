@@ -8,6 +8,7 @@ completion. Work acknowledgement alone never creates a collection or cash entry.
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Protocol
@@ -37,10 +38,17 @@ from app.services.orders.audit import (
 from app.services.rfq.booked_jobs import (
     PROVIDER_COMPLETE_ACTION as PROVIDER_COMPLETE_ACTION,  # tests read it from here
 )
+from app.services.rfq.notices import (
+    JOB_CONFIRMED_TEMPLATE,
+    JOB_DONE_TEMPLATE,
+    notice_sql,
+)
 from app.services.rfq.payment_obligations import ServiceObligationOut, list_service_obligations
 from app.services.stock.claim import sql_uuid
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     tags=["job-completion"],
@@ -234,15 +242,23 @@ WHERE al.entity_type = 'job'
 # ---------------------------------------------------------------------------
 
 
-def _record_audit(*, actor_id: str | None, action: str, job_id: str, after: str) -> None:
+def _record_audit(
+    *, actor_id: str | None, action: str, job_id: str, after: str, notice: str = ""
+) -> None:
+    """Record a step; ``notice`` is the message that goes out with it, in one transaction."""
     actor_sql = sql_uuid(actor_id, "actor") if actor_id else "NULL"
     job_sql = sql_uuid(job_id, "job_id")
-    run_sql_script(
+    result = run_sql_script(
         f"""
+BEGIN;
 INSERT INTO public.audit_log (actor, action, entity_type, entity_id, after)
 VALUES ({actor_sql}, {sql_literal(action)}, 'job', {job_sql}, {sql_literal(after)}::jsonb);
+{notice}
+COMMIT;
 """
     )
+    if not result.ok:
+        raise RuntimeError(f"job step was not saved: {result.error}")
 
 
 def _complete_order(order_id: str, *, actor_id: str, is_system: bool) -> None:
@@ -436,8 +452,38 @@ def mark_job_complete(job_id: str, provider_user_id: str) -> MarkCompleteResult:
         action=PROVIDER_COMPLETE_ACTION,
         job_id=job_id,
         after='{"status":"provider_completed"}',
+        notice=notice_sql(
+            JOB_DONE_TEMPLATE,
+            entity_id=job_id,
+            payload={
+                "job_id": job_id,
+                "order_id": order.order_id,
+                "recipient_id": order.customer_id,
+            },
+        ),
     )
     return MarkCompleteResult(job_id=job_id, order_id=order.order_id, marked=True)
+
+
+def _tell_provider_confirmed(job_id: str, order: _ServiceOrder) -> None:
+    """The money step is done by now, so a failed message is logged and never undoes it."""
+    owner = _vendor_owner_user_id(order.vendor_id)
+    if owner is None:
+        return
+    result = run_sql_script(
+        notice_sql(
+            JOB_CONFIRMED_TEMPLATE,
+            entity_id=job_id,
+            payload={
+                "job_id": job_id,
+                "order_id": order.order_id,
+                "vendor_id": order.vendor_id,
+                "recipient_id": owner,
+            },
+        )
+    )
+    if not result.ok:
+        logger.warning("job confirmed message was not queued")
 
 
 def confirm_job_completion(
@@ -505,6 +551,8 @@ def confirm_job_completion(
             http_status=409,
         )
     data = json.loads(result.rows[-1])
+    if data["status"] == COMPLETED_ORDER_STATUS and not data.get("already_confirmed"):
+        _tell_provider_confirmed(job_id, order)
     return ConfirmResult(
         job_id=job_id,
         order_id=order.order_id,
