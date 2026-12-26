@@ -301,6 +301,17 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "\u201cCash orders waiting for a call\u201d. Call the customer, then press "
         "\u201cConfirmed by phone\u201d on the order.</p>",
     ),
+    # Ops: a paid order was cancelled and its refund did not start; money is owed by hand.
+    "admin_refund_owed": (
+        ORDERS,
+        "Refund owed: order {order_id} (K{amount})",
+        "<p>A paid order was cancelled and its refund may not have started by itself.</p>"
+        "<p>Order <strong>{order_id}</strong>: up to <strong>K{amount}</strong> may be owed "
+        "back to the buyer. We promised the money back within 24 hours.</p>"
+        "<p>Open the admin app, find the order, and check its refund and payout status "
+        "first. Pay by hand only if no refund or payout exists for it. "
+        "This email is sent once per order.</p>",
+    ),
     "review_request": (
         ORDERS,
         "How was your order from {shop_name}?",
