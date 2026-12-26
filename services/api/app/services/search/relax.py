@@ -23,23 +23,16 @@ from collections.abc import Callable
 
 from app.services.search.relevance import tokenize
 
-# A price phrase: a word like "under" plus an amount of 3+ digits (spaces or commas inside are
-# allowed), or a currency mark plus an amount. Model names and sizes look like prices
-# ("air max 270", "logitech k380", "budget 32 inch tv", "5 kw 48 volt"), so small numbers, a
-# number followed by a unit, "max"/"over"/"around" without a currency mark, and a bare "k380"
-# are never read as prices.
-_AMOUNT = r"\d{1,3}(?:[ ,]\d{3})+|\d{3,}"
-_UNITS = (
-    "inch|inches|in|litres?|liters?|l|kg|g|gb|tb|mb|w|kw|watts?|v|volts?|plates?|burners?"
-    "|ml|cm|mm|m"
-)
-_NOT_A_UNIT = rf"(?!\s*(?:{_UNITS})\b)"
+# A price phrase is removed only when it is clearly money: a price word ("under", "below",
+# "up to", ...) followed by a currency mark (k, zmw) and an amount, or by an amount of 3+
+# digits that is not followed by a word. Capacities and model names look like prices
+# ("battery above 100 ah", "router up to 1200mbps", "inverter kw 5", "air max 270",
+# "logitech k380"), so those are never removed: the retry then simply does not run.
+_PRICE_WORD = r"(?:under|below|above|less than|more than|upto|up to|over|around|max|min)"
+_AMOUNT = r"(?:\d{1,3}(?:[ ,]\d{3})+|\d{3,})(?!\d)"
 _PRICE_PHRASE_RE = re.compile(
-    rf"\b(?:under|below|above|less than|more than|upto|up to)\s*(?:k|zmw|kw)?\s*"
-    rf"(?:{_AMOUNT}){_NOT_A_UNIT}"
-    rf"|\b(?:over|around|max|min)\s*(?:k|zmw|kw)\s*\d[\d,]*\b"
-    rf"|(?<!\d)(?<!\d\s)\b(?:zmw|kw)\s*\d[\d,]*\b"
-    rf"|\bk\s*\d{{1,3}}(?:,\d{{3}})+\b",
+    rf"\b{_PRICE_WORD}\s*(?:k|zmw)\s*\d[\d,]*(?!\d)"
+    rf"|\b(?:under|below|above|less than|more than|upto|up to)\s*{_AMOUNT}(?![a-z]|\s*[a-z])",
     re.IGNORECASE,
 )
 # Phrases about the shopper, not the item. "a", "i" and "can" are product words too
@@ -62,8 +55,8 @@ FILLER_WORDS = frozenset(
         "me", "my", "we", "you", "is", "are", "do", "does", "where", "what",
         "which", "how", "buy", "get", "find", "need", "want", "looking", "sell", "selling",
         "near", "nearby", "around", "best", "good", "cheap", "cheapest", "affordable",
-        "price", "prices", "sale", "new", "please", "pls", "any", "some",
-        "lusaka", "kitwe", "ndola", "livingstone", "kabwe", "chipata", "zambia",
+        "price", "prices", "sale", "please", "pls", "any", "some",
+        "lusaka", "kitwe", "ndola", "livingstone", "kabwe", "chipata",
     }
 )  # fmt: skip
 
