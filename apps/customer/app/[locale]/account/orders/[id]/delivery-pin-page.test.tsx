@@ -98,3 +98,12 @@ it("shows the order as before when it has no PIN or the PIN check fails", async 
   expect(page).not.toContain('data-testid="delivery-pin"');
   expect(page).toContain("detail.vendor");
 });
+
+it("explains, without a tap, that the PIN stopped working after too many wrong tries", async () => {
+  api.getDeliveryPin.mockResolvedValue({ pin: null, needs_review: true });
+  const page = await html();
+  expect(page).toContain("deliveryPin.needsReview");
+  expect(page).not.toContain("deliveryPin.body");
+  expect(page).not.toContain("deliveryPin.someoneElse");
+  expect(page).not.toContain("deliveryPin.show");
+});

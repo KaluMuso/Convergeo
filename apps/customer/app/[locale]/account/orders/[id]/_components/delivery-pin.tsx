@@ -28,6 +28,8 @@ export type DeliveryPinLabels = {
 type DeliveryPinBlockProps = {
   orderId: string;
   labels: DeliveryPinLabels;
+  /** The PIN had already stopped working when the page was built. */
+  needsReview?: boolean;
 };
 
 type PinView =
@@ -44,9 +46,13 @@ type PinView =
  * The PIN is fetched only when the buyer taps, with the live session. It is never part of the
  * server-rendered page, so a page kept by the browser cannot show it to the next person.
  */
-export function DeliveryPinBlock({ orderId, labels }: DeliveryPinBlockProps) {
+export function DeliveryPinBlock({
+  orderId,
+  labels,
+  needsReview: startsInReview = false,
+}: DeliveryPinBlockProps) {
   const { session, loading: sessionLoading } = useSession();
-  const [view, setView] = useState<PinView>({ kind: "hidden" });
+  const [view, setView] = useState<PinView>({ kind: startsInReview ? "needsReview" : "hidden" });
   const token = session?.access_token ?? null;
 
   const showPin = useCallback(async () => {
@@ -65,7 +71,8 @@ export function DeliveryPinBlock({ orderId, labels }: DeliveryPinBlockProps) {
 
   // Leaving the page hides the PIN again, so the browser's Back button cannot bring it up.
   useEffect(() => {
-    const hide = () => setView({ kind: "hidden" });
+    const hide = () =>
+      setView((current) => (current.kind === "needsReview" ? current : { kind: "hidden" }));
     window.addEventListener("pagehide", hide);
     return () => window.removeEventListener("pagehide", hide);
   }, []);
@@ -79,7 +86,8 @@ export function DeliveryPinBlock({ orderId, labels }: DeliveryPinBlockProps) {
       <h3 id="delivery-pin-heading" className="font-display text-h3 text-display-ink">
         {labels.title}
       </h3>
-      <p className="text-sm text-text-2">{labels.body}</p>
+      {/* Once the PIN is dead, nothing here may still tell the buyer to give it. */}
+      {view.kind === "needsReview" ? null : <p className="text-sm text-text-2">{labels.body}</p>}
 
       <div aria-live="polite">
         {view.kind === "shown" && token ? (
@@ -123,7 +131,9 @@ export function DeliveryPinBlock({ orderId, labels }: DeliveryPinBlockProps) {
         </Button>
       )}
 
-      <p className="text-sm text-text-2">{labels.someoneElse}</p>
+      {view.kind === "needsReview" ? null : (
+        <p className="text-sm text-text-2">{labels.someoneElse}</p>
+      )}
       <p className="text-xs text-text-2">{labels.keepSafe}</p>
     </section>
   );

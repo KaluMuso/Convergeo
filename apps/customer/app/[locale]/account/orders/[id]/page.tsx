@@ -176,9 +176,12 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
   // give (none when a Convergeo courier carries it). Only "has one" is kept here, so the PIN
   // never becomes part of the page; the buyer taps to see it.
   let hasDeliveryPin = false;
+  let pinNeedsReview = false;
   if (order.status === "shipped" && order.fulfilment === "delivery") {
     try {
-      hasDeliveryPin = Boolean((await api.getDeliveryPin(order.id)).pin);
+      const deliveryPin = await api.getDeliveryPin(order.id);
+      pinNeedsReview = !deliveryPin.pin && deliveryPin.needs_review === true;
+      hasDeliveryPin = Boolean(deliveryPin.pin) || pinNeedsReview;
     } catch {
       hasDeliveryPin = false;
     }
@@ -259,6 +262,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {hasDeliveryPin ? (
           <div className="min-w-0 order-1">
             <DeliveryPinBlock
+              needsReview={pinNeedsReview}
               orderId={order.id}
               labels={{
                 title: t("deliveryPin.title"),
