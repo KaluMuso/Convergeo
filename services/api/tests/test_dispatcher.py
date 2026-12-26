@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from app.main import create_app
+from app.services.notifications import dispatcher as dispatcher_module
 from app.services.notifications.adapters.base import FailureKind, NoopAdapter, SendResult
 from app.services.notifications.dedupe import (
     build_dedupe_key,
@@ -875,6 +876,45 @@ async def test_email_only_nudges_skip_whatsapp_even_when_configured(
 
     assert stats.sent == 1
     assert [m.channel for m in noop.sent] == ["email"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("email_on", [True, False])
+async def test_an_email_only_order_message_respects_email_switched_off(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+    email_on: bool,
+) -> None:
+    """It has no WhatsApp version, so with email off there is nowhere to send it."""
+    only = frozenset({"order_confirmed"})
+    monkeypatch.setattr(dispatcher_module, "EMAIL_ONLY_TEMPLATES", only)
+    monkeypatch.setattr(dispatcher_module, "EMAIL_WHEN_WHATSAPP_UNAVAILABLE", only)
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    store.user_emails["buyer-1"] = "buyer@example.com"
+    store.profiles["buyer-1"] = {
+        "id": "buyer-1",
+        "phone": "+260970000001",
+        "locale": "en",
+        "notif_prefs": {"whatsapp": True, "email": email_on},
+    }
+    enqueue_outbox_row(
+        store,
+        event_type="order_confirmed",
+        entity_id="ord-email-only",
+        channel="email",
+        template="order_confirmed",
+        payload={"recipient_id": "buyer-1"},
+    )
+
+    await dispatcher.run_batch(now=datetime(2026, 11, 30, 10, 0, tzinfo=UTC))
+
+    assert [m.channel for m in noop.sent] == (["email"] if email_on else [])
+    if not email_on:
+        row = next(iter(store.outbox.values()))
+        assert row["payload"]["suppression_reason"] == "whatsapp_unavailable_email_opt_out"
 
 
 async def test_sent_whatsapp_row_stores_provider_message_id_for_delivery_webhook(

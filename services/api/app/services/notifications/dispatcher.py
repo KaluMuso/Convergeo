@@ -780,9 +780,14 @@ class NotificationDispatcher:
         channel = (
             # A sign-in code or the answer to STOP goes where the person is waiting for it, and
             # an order email never turns into the WhatsApp message that has just failed.
+            # A message that only exists as email still follows the person's email setting below.
             requested_channel
             if (requested_channel == "whatsapp" and answers_the_person)
-            or (requested_channel == "email" and not is_marketing_template(template_name))
+            or (
+                requested_channel == "email"
+                and template_name not in EMAIL_ONLY_TEMPLATES
+                and not is_marketing_template(template_name)
+            )
             else resolve_channel(requested_channel, notif_prefs)
         )
         if (
