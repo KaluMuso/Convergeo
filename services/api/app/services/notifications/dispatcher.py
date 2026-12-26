@@ -22,6 +22,7 @@ from app.services.notifications.adapters.whatsapp import whatsapp_configured
 from app.services.notifications.alert_email import (
     AlertFactsUnavailable,
     alert_email_allowed,
+    record_announced_price,
     with_alert_facts,
 )
 from app.services.notifications.alert_unsubscribe import is_alert_email
@@ -1001,6 +1002,15 @@ class NotificationDispatcher:
                 payload=original_payload,
                 provider_message_id=result.provider_message_id,
             ):
+                if alert_email:
+                    try:
+                        record_announced_price(self.client, send_payload)
+                    except Exception:
+                        # The email is already out: worst case is one repeat next tick.
+                        logger.warning(
+                            "Could not record the announced price",
+                            extra={"event": "alert_baseline_update_failed", "row_id": row_id},
+                        )
                 return "sent"
             return "skipped"
 

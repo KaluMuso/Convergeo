@@ -506,3 +506,17 @@ def test_failed_delete_is_reported_not_hidden(http: TestClient, world: World) ->
     world.broken = SUBS
     url = f"/alerts/unsubscribe?token={make_unsubscribe_token(DROP)}"
     assert http.post(url).status_code == 500
+
+
+@pytest.mark.asyncio
+async def test_a_second_drop_before_sending_is_announced_only_once(world: World, on: None) -> None:
+    sub = world.only(DROP)
+    world.tick()
+    world.listing("l-drop")["price_ngwee"] = 30_000
+    await world.dispatch()
+    world.tick()
+    await world.dispatch()
+
+    assert len(world.sent) == 1
+    assert "K300" in world.sent[0]["subject"]
+    assert sub["baseline_price_ngwee"] == 30_000
