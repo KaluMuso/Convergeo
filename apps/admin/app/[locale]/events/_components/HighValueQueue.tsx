@@ -19,8 +19,11 @@ export function HighValueQueue() {
     setError(null);
     try {
       const payload = await listHighValueQueue();
+      if (!Array.isArray(payload.items)) {
+        throw new Error("high-value queue response has no items list");
+      }
       setItems(payload.items);
-      setThreshold(payload.threshold_ngwee);
+      setThreshold(Number.isInteger(payload.threshold_ngwee) ? payload.threshold_ngwee : null);
     } catch {
       setError(t("error"));
     } finally {
@@ -62,7 +65,7 @@ export function HighValueQueue() {
           {error}
         </p>
       ) : null}
-      {items.length === 0 ? (
+      {items.length === 0 && !error ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
         <ul className="space-y-3">
@@ -74,9 +77,11 @@ export function HighValueQueue() {
               <div>
                 <p className="font-medium">{item.title}</p>
                 <p className="text-sm text-muted">{t("status", { status: item.status })}</p>
-                <p className="text-sm text-muted">
-                  {t("projected", { amount: formatK(item.projected_gmv_ngwee) })}
-                </p>
+                {Number.isInteger(item.projected_gmv_ngwee) ? (
+                  <p className="text-sm text-muted">
+                    {t("projected", { amount: formatK(item.projected_gmv_ngwee) })}
+                  </p>
+                ) : null}
               </div>
               <button
                 type="button"
