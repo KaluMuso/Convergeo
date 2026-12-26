@@ -3391,6 +3391,7 @@
     "statusLabel": "Status: {status}",
     "heldBy": "{action, select, hide {Hidden} block {Blocked} other {Held}} by admin: {reason}",
     "vendorSuspendedNote": "Vendor not active — hidden everywhere until the vendor is restored.",
+    "demoMediaNote": "Not shown to customers: it uses demo or placeholder photos. Real photos are needed before it appears.",
     "open": "Open on site",
     "copyId": "Copy ID",
     "productLine": "Product: {name}",

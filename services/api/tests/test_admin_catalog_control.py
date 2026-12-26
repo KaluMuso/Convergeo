@@ -270,3 +270,33 @@ def test_vendor_write_refused_by_moderation_hold_maps_to_409() -> None:
     assert b"catalog.moderation_hold" in response.body
     other = unhandled_exception_handler(request, APIError({"code": "42501", "message": "nope"}))
     assert other.status_code == 500
+
+
+def test_demo_photo_items_are_not_reported_visible_to_customers(
+    http: TestClient, catalog: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The public pages 404 demo and placeholder-photo inventory, so the admin must not say
+    "visible" (and offer "Open on site") for it."""
+    headers = _admin(monkeypatch)
+    catalog.table("services").rows[0]["portfolio_images"] = ["demo/plumber-1"]
+    catalog.table("listing_images").rows = [
+        {"listing_id": LISTING, "cloudinary_public_id": "demo/phone-1"}
+    ]
+    services = http.get("/admin/catalog/services", headers=headers).json()
+    assert services[0]["status"] == "active" and services[0]["visible"] is False
+    assert services[0]["demo_media"] is True
+    listings = http.get("/admin/catalog/listings", headers=headers).json()
+    assert listings[0]["status"] == "active" and listings[0]["visible"] is False
+
+
+def test_genuine_photo_items_stay_visible_to_customers(
+    http: TestClient, catalog: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    headers = _admin(monkeypatch)
+    catalog.table("services").rows[0]["portfolio_images"] = ["listings/abc/plumber-1"]
+    catalog.table("listing_images").rows = [
+        {"listing_id": LISTING, "cloudinary_public_id": "listings/abc/phone-1"}
+    ]
+    assert http.get("/admin/catalog/services", headers=headers).json()[0]["visible"] is True
+    assert http.get("/admin/catalog/services", headers=headers).json()[0]["demo_media"] is False
+    assert http.get("/admin/catalog/listings", headers=headers).json()[0]["visible"] is True

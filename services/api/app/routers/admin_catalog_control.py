@@ -122,6 +122,8 @@ class CatalogEntityOut(BaseModel):
     price_ngwee: int | None = None
     thumbnail_url: str | None = None
     visible: bool
+    # True when the public pages refuse it for demo or placeholder photos.
+    demo_media: bool = False
     href: str
     hold: HoldOut | None = None
 
