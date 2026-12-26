@@ -28,7 +28,7 @@ from app.services.search.relevance import tokenize
 # digits that is not followed by a word. Capacities and model names look like prices
 # ("battery above 100 ah", "router up to 1200mbps", "inverter kw 5", "air max 270",
 # "logitech k380"), so those are never removed: the retry then simply does not run.
-_PRICE_WORD = r"(?:under|below|above|less than|more than|upto|up to|over|around|max|min)"
+_PRICE_WORD = r"(?:under|below|above|less than|more than|upto|up to|over|around)"
 _AMOUNT = r"(?:\d{1,3}(?:[ ,]\d{3})+|\d{3,})(?!\d)"
 _PRICE_PHRASE_RE = re.compile(
     rf"\b{_PRICE_WORD}\b\s*(?:k|zmw)\s*\d[\d,]*(?!\d)"
