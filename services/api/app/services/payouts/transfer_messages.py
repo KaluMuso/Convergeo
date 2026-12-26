@@ -255,9 +255,10 @@ async def settle_transfer_messages(
         .limit(MESSAGE_SCAN_LIMIT)
         .execute()
     )
-    if len(messages) > LENCO_CALLS_PER_TICK:
-        # Start further along each minute, so messages that keep failing cannot use every call.
-        start = int(clock.timestamp() // 60) * LENCO_CALLS_PER_TICK % len(messages)
+    if messages:
+        # Start one further along each minute, so slow or failing messages at the front cannot
+        # use up every tick.
+        start = int(clock.timestamp() // 60) % len(messages)
         messages = messages[start:] + messages[:start]
     calls_left = LENCO_CALLS_PER_TICK
     started = time.monotonic()

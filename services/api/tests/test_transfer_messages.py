@@ -368,6 +368,38 @@ async def test_slow_lenco_is_cut_off(
     lenco.query_transfer_status.assert_not_awaited()
 
 
+@pytest.mark.parametrize(("total", "slow"), [(3, {0, 1}), (20, {0, 1, 10, 11})])
+async def test_slow_messages_do_not_starve_the_others(
+    service: FakeServiceClient,
+    ledger: MagicMock,
+    shop_told: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    total: int,
+    slow: set[int],
+) -> None:
+    """Two cut-off calls use up a tick, and a cut-off writes no pause."""
+    seconds = 0.0
+    monkeypatch.setattr(transfer_messages, "time", MagicMock(monotonic=lambda: seconds))
+    payouts = [_payout(service, f"pay-slow-{n}") for n in range(total)]
+    for n in range(total):
+        _message(service, f"pay-slow-{n}", age=timedelta(minutes=60 - n))
+
+    async def answer(reference: str) -> ProviderResult:
+        nonlocal seconds
+        if int(reference.rsplit("-", 1)[1]) in slow:
+            seconds += transfer_messages.LENCO_ANSWER_SECONDS
+            raise TimeoutError
+        result: ProviderResult = _lenco(reference=reference).query_transfer_status.return_value
+        return result
+
+    for minute in range(30):
+        await _tick(
+            service, MagicMock(query_transfer_status=answer), NOW + timedelta(minutes=minute)
+        )
+    unpaid = {n for n, payout in enumerate(payouts) if payout["status"] != "paid"}
+    assert unpaid == slow
+
+
 async def test_message_waits_while_the_send_is_still_running(
     service: FakeServiceClient, ledger: MagicMock, shop_told: MagicMock
 ) -> None:
