@@ -22,6 +22,7 @@ from app.services.payments.lenco.reconciliation import LencoReconciliationAdapte
 from app.services.payouts.batching import list_vendors_with_released_balance
 from app.services.payouts.eligibility import check_velocity_deferred, compute_eligibility
 from app.services.payouts.gate import payouts_enabled
+from app.services.payouts.transfer_messages import TRANSFER_EVENTS, transfer_messages_enabled
 from fastapi import APIRouter, Depends
 
 logger = logging.getLogger(__name__)
@@ -233,6 +234,25 @@ def build_ops_money(client: Any, *, lenco_balance_ngwee: int | None) -> dict[str
         .execute()
     )
 
+    # Lenco's transfer messages may wait for its answer on purpose, and close themselves with
+    # their own staff alert. They are not a customer payment that is stuck.
+    waiting_transfers = (
+        (
+            _table(client, "webhook_events")
+            .select("id", count="exact")
+            .eq("provider", "lenco")
+            .eq("signature_valid", True)
+            .in_("raw->>event", list(TRANSFER_EVENTS))
+            .is_("processed_at", "null")
+            .gte("created_at", iso(timedelta(hours=24)))
+            .lt("created_at", iso(timedelta(minutes=10)))
+            .limit(0)
+            .execute()
+        )
+        if transfer_messages_enabled()
+        else None
+    )
+
     def _n(response: Any) -> int:
         count = getattr(response, "count", None)
         return count if isinstance(count, int) else len(_rows(response))
@@ -251,7 +271,9 @@ def build_ops_money(client: Any, *, lenco_balance_ngwee: int | None) -> dict[str
     return {
         "generated_at": now.isoformat(),
         "lenco_webhook_bad_signature_15m": _n(bad_signature),
-        "lenco_webhook_unprocessed_10m": _n(unprocessed),
+        "lenco_webhook_unprocessed_10m": max(
+            0, _n(unprocessed) - (_n(waiting_transfers) if waiting_transfers else 0)
+        ),
         "payments_stuck_30m": _count(
             client,
             "payments",
