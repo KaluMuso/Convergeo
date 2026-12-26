@@ -23,6 +23,7 @@ from app.services.notifications.alert_email import (
     AlertFactsUnavailable,
     alert_email_allowed,
     record_announced_price,
+    reopen_alert,
     with_alert_facts,
 )
 from app.services.notifications.alert_unsubscribe import is_alert_email
@@ -855,9 +856,10 @@ class NotificationDispatcher:
             if not recipient:
                 attempts = int(fresh.get("attempts", 0)) + 1
                 if attempts >= self._max_attempts:
-                    self.mark_suppressed(
+                    if self.mark_suppressed(
                         row_id, reason="marketing_consent_unknown", payload=original_payload
-                    )
+                    ):
+                        self._reopen_alert(row_id, template_name, original_payload)
                     return "skipped"
                 self.schedule_retry(
                     row_id,
@@ -929,25 +931,7 @@ class NotificationDispatcher:
         except (PinResolveTransientError, AlertFactsUnavailable):
             # Temporary DB/network error: keep the row pending and retry with backoff
             # (terminal `failed` once attempts are exhausted), never silently drop it.
-            attempts = int(fresh.get("attempts", 0)) + 1
-            if attempts >= self._max_attempts:
-                self.mark_failed(
-                    row_id,
-                    attempts=attempts,
-                    payload={**original_payload, FAILURE_REASON_KEY: "pickup_pin_lookup_failed"},
-                )
-                return "failed"
-            self.schedule_retry(
-                row_id,
-                attempts=attempts,
-                next_retry_at=now
-                + timedelta(
-                    seconds=compute_backoff_seconds(
-                        attempts, base_seconds=self._backoff_base_seconds
-                    )
-                ),
-            )
-            return "retried"
+            return self._retry_unavailable(row_id, fresh, original_payload, now=now)
         if send_payload is None:
             # Token re-issued, order no longer ready, or unresolvable: sending a stale
             # or missing PIN would mislead the customer. Close the row without sending.
@@ -970,9 +954,13 @@ class NotificationDispatcher:
             payload=send_payload,
         )
 
-        if is_marketing_template(template_name) and not self._marketing_consent_still_valid(
-            channel, template_name, recipient_id
-        ):
+        try:
+            consent_lost = is_marketing_template(
+                template_name
+            ) and not self._marketing_consent_still_valid(channel, template_name, recipient_id)
+        except AlertFactsUnavailable:
+            return self._retry_unavailable(row_id, fresh, original_payload, now=now)
+        if consent_lost:
             # A STOP (or a revoke) can land while we waited on pacing or resolved secrets.
             # Re-read consent as the last step before the provider call: no send, no fallback.
             self.mark_suppressed(
@@ -1039,6 +1027,8 @@ class NotificationDispatcher:
             }
             if not self.mark_failed(row_id, attempts=attempts, payload=failed_payload):
                 return "skipped"
+            if failure_kind is not FailureKind.PERMANENT:
+                self._reopen_alert(row_id, template_name, original_payload)
             return "failed"
 
         delay_seconds = compute_backoff_seconds(
@@ -1054,6 +1044,38 @@ class NotificationDispatcher:
             return "skipped"
         return "retried"
 
+    def _reopen_alert(self, row_id: str, template: str | None, payload: dict[str, Any]) -> None:
+        if template is None or not is_alert_email(template):
+            return
+        try:
+            reopen_alert(self.client, template, payload)
+        except Exception:
+            logger.warning(
+                "Could not reopen the alert",
+                extra={"event": "alert_reopen_failed", "row_id": row_id},
+            )
+
+    def _retry_unavailable(
+        self, row_id: str, fresh: dict[str, Any], payload: dict[str, Any], *, now: datetime
+    ) -> str:
+        """A temporary read failure before sending: back off, then close the row as failed."""
+        attempts = int(fresh.get("attempts", 0)) + 1
+        template = fresh.get("template") if isinstance(fresh.get("template"), str) else None
+        if attempts >= self._max_attempts:
+            reason = (
+                "alert_lookup_failed" if is_alert_email(template) else "pickup_pin_lookup_failed"
+            )
+            if self.mark_failed(
+                row_id, attempts=attempts, payload={**payload, FAILURE_REASON_KEY: reason}
+            ):
+                self._reopen_alert(row_id, template, payload)
+            return "failed"
+        delay = compute_backoff_seconds(attempts, base_seconds=self._backoff_base_seconds)
+        self.schedule_retry(
+            row_id, attempts=attempts, next_retry_at=now + timedelta(seconds=delay)
+        )
+        return "retried"
+
     def _marketing_consent_still_valid(
         self, channel: str, template_name: str | None, recipient_id: Any
     ) -> bool:
@@ -1066,6 +1088,8 @@ class NotificationDispatcher:
             logger.warning("consent re-check failed; not sending", extra=error_fields())
             return False
         if not fresh_recipient:
+            if is_alert_email(template_name):
+                raise AlertFactsUnavailable  # a failed read, not a STOP: retry the alert
             return False
         raw = fresh_recipient.get("notif_prefs")
         prefs = raw if isinstance(raw, dict) else {}

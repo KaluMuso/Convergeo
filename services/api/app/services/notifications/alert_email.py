@@ -88,9 +88,18 @@ def with_alert_facts(
         return None
     try:
         facts = _live_facts(client, template, payload, alert_id, recipient_id)
+        if facts is None:
+            return None
+        ready = {**payload, FACTS_KEY: {**facts, "alert_id": alert_id}}
+        if not ready.get("email"):
+            # A failed lookup must retry, not count as "this customer has no email".
+            user = getattr(client.auth.admin.get_user_by_id(recipient_id), "user", None)
+            address = getattr(user, "email", None)
+            if address:
+                ready["email"] = address
     except Exception as exc:
         raise AlertFactsUnavailable from exc
-    return None if facts is None else {**payload, FACTS_KEY: {**facts, "alert_id": alert_id}}
+    return ready
 
 
 def _live_facts(
@@ -154,6 +163,21 @@ def record_announced_price(client: Any, send_payload: Mapping[str, Any]) -> None
         client.table("listing_alert_subscriptions").update(
             {"baseline_price_ngwee": facts["price_ngwee"]}
         ).eq("id", facts["alert_id"]).eq("baseline_price_ngwee", queued).execute()
+
+
+def reopen_alert(client: Any, template: str, payload: Mapping[str, Any]) -> None:
+    """The email could not be sent for a passing reason: let a later tick try again."""
+    table = client.table("listing_alert_subscriptions")
+    alert_id = str(payload.get("alert_id"))
+    if template == "back_in_stock_alert":
+        table.update({"active": True}).eq("id", alert_id).execute()
+        return
+    previous = _ngwee(payload.get("previous_price_ngwee"))
+    queued = _ngwee(payload.get("price_ngwee"))
+    if previous is not None and queued is not None:
+        table.update({"baseline_price_ngwee": previous}).eq("id", alert_id).eq(
+            "baseline_price_ngwee", queued
+        ).execute()
 
 
 def item_facts(client: Any, listing: dict[str, Any]) -> dict[str, Any] | None:

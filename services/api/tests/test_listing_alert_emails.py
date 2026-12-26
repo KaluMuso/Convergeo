@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Generator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock
 from uuid import UUID
@@ -92,10 +92,10 @@ class World(InMemoryOutboxStore):
     def tick(self) -> None:
         run_listing_alerts(self, now=DAY, result=TickResult())
 
-    async def dispatch(self, now: datetime = DAY) -> Any:
+    async def dispatch(self, now: datetime = DAY, status: int = 200) -> Any:
         def handler(request: httpx.Request) -> httpx.Response:
             self.sent.append(json.loads(request.content))
-            return httpx.Response(200, json={"id": "e1"})
+            return httpx.Response(status, json={"id": "e1"})
 
         service = SupabaseServiceClient(MagicMock())
         service._client = self  # type: ignore[assignment]
@@ -295,14 +295,15 @@ async def test_price_above_the_wanted_price_is_not_sent(world: World, on: None) 
 
 @pytest.mark.asyncio
 async def test_two_drops_in_one_night_send_one_email(world: World, on: None) -> None:
-    world.only(DROP)
+    sub = world.only(DROP)
     world.tick()
     world.listing("l-drop")["price_ngwee"] = 30_000
     world.tick()
-    assert len(world.outbox) == 2
+    assert len(world.outbox) == 1
     await world.dispatch()
     (mail,) = world.sent
-    assert "K300.00" in mail["html"] and "<s>K400.00</s>" in mail["html"]
+    assert "K300.00" in mail["html"] and "<s>K500.00</s>" in mail["html"]
+    assert sub["baseline_price_ngwee"] == 30_000
 
 
 @pytest.mark.asyncio
@@ -537,3 +538,75 @@ async def test_after_a_partial_rebound_the_next_drop_is_still_announced(
     await world.dispatch()
     assert len(world.sent) == 2
     assert "K420" in world.sent[1]["subject"]
+
+
+@pytest.mark.asyncio
+async def test_two_queued_drops_then_a_bounce_keep_the_original_price(
+    world: World, on: None
+) -> None:
+    sub = world.only(DROP)
+    world.tick()
+    world.listing("l-drop")["price_ngwee"] = 30_000
+    world.tick()
+    world.listing("l-drop")["price_ngwee"] = 50_000
+    await world.dispatch()
+    assert world.sent == [] and sub["baseline_price_ngwee"] == 50_000
+
+    world.listing("l-drop")["price_ngwee"] = 42_000
+    world.tick()
+    await world.dispatch()
+    assert len(world.sent) == 1 and "K420" in world.sent[0]["subject"]
+
+
+@pytest.mark.asyncio
+async def test_subscribing_again_while_queued_sends_one_restock_email(
+    world: World, on: None
+) -> None:
+    sub = world.only(STOCK)
+    world.tick()
+    sub["active"] = True
+    world.tick()
+    assert sub["active"] is False and len(world.outbox) == 1
+    await world.dispatch()
+    assert len(world.sent) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("sid", "status"), [(DROP, 500), (STOCK, 429), (DROP, 422)])
+async def test_an_email_that_never_left_only_reopens_the_alert_for_passing_errors(
+    world: World, on: None, sid: str, status: int
+) -> None:
+    sub = world.only(sid)
+    world.tick()
+    for attempt in range(6):
+        await world.dispatch(DAY + timedelta(hours=attempt), status=status)
+    assert world.row()["status"] == "failed"
+
+    world.tick()
+    await world.dispatch(DAY + timedelta(hours=7))
+    delivered = [r for r in world.outbox.values() if r["status"] == "sent"]
+    assert len(delivered) == (0 if status == 422 else 1)
+    if status != 422:
+        assert sub["baseline_price_ngwee"] == 40_000 if sid == DROP else not sub["active"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("broken", ["address", "consent"])
+async def test_a_failed_lookup_retries_the_alert(world: World, on: None, broken: str) -> None:
+    world.only(STOCK)
+    world.tick()
+    real_auth, real_profile = world.auth.admin.get_user_by_id, world.profiles["u1"]
+
+    def address(user_id: str) -> Any:
+        if broken == "address":
+            raise RuntimeError("auth down")
+        world.profiles.pop("u1", None)  # the consent re-read comes after the address lookup
+        return real_auth(user_id)
+
+    world.auth.admin.get_user_by_id = address
+    await world.dispatch()
+    assert world.sent == [] and world.row()["status"] == "pending"
+
+    world.auth.admin.get_user_by_id, world.profiles["u1"] = real_auth, real_profile
+    await world.dispatch(DAY + timedelta(hours=1))
+    assert len(world.sent) == 1

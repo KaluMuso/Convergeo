@@ -144,6 +144,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 - Price drop and back in stock emails (#1389) are off by default (`LISTING_ALERT_EMAILS`).
   The per-item subscription is the consent; email switched off in the profile still wins.
   Before switching it on or off, let queued alert rows drain: a row queued in one mode is
-  not sent correctly in the other.
+  not sent correctly in the other. The tick uses up alerts while emails are off, so a
+  restock alert that fired then does not email later.
 - `order_status_changed` and the lifecycle `order_confirmed`/`order_shipped` can both fire
   for one vendor action; customers may see two bell rows (pre-existing).

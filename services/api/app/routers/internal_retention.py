@@ -69,6 +69,21 @@ def _in_stock(row: dict[str, Any]) -> bool:
     )
 
 
+def _email_waiting(client: Any, template: str, alert_id: str) -> bool:
+    """Is an email for this alert still queued? It reads the live facts when it goes."""
+    return bool(
+        _rows(
+            client.table("notification_outbox")
+            .select("id")
+            .eq("status", "pending")
+            .eq("template", template)
+            .eq("payload->>alert_id", alert_id)
+            .limit(1)
+            .execute()
+        )
+    )
+
+
 def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> None:
     subs = _rows(
         client.table("listing_alert_subscriptions")
@@ -116,6 +131,8 @@ def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> Non
                 continue
             if by_email and item_facts(client, listing) is None:
                 continue  # hidden shop or product: it could not be sent, so wait
+            if by_email and _email_waiting(client, "price_drop_alert", str(sub["id"])):
+                continue  # one waiting email keeps the price the customer last knew
             enqueue_outbox_row(
                 client,
                 event_type="price_drop",
@@ -131,19 +148,21 @@ def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> Non
         elif sub["kind"] == "back_in_stock" and _in_stock(listing):
             if by_email and item_facts(client, listing) is None:
                 continue
-            enqueue_outbox_row(
-                client,
-                event_type="back_in_stock",
-                entity_id=f"{sub['id']}:{now.date().isoformat()}{repeat}",
-                channel=channel,
-                template="back_in_stock_alert",
-                payload=payload,
-            )
+            waiting = by_email and _email_waiting(client, "back_in_stock_alert", str(sub["id"]))
+            if not waiting:
+                enqueue_outbox_row(
+                    client,
+                    event_type="back_in_stock",
+                    entity_id=f"{sub['id']}:{now.date().isoformat()}{repeat}",
+                    channel=channel,
+                    template="back_in_stock_alert",
+                    payload=payload,
+                )
             # One-shot: the shopper re-subscribes if it sells out again.
             client.table("listing_alert_subscriptions").update(
                 {"active": False, "last_notified_at": now.isoformat()}
             ).eq("id", sub["id"]).execute()
-            result.back_in_stock_enqueued += 1
+            result.back_in_stock_enqueued += 0 if waiting else 1
 
 
 def run_saved_search_alerts(client: Any, *, now: datetime, result: TickResult) -> None:
