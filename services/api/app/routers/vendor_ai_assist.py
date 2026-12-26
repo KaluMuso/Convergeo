@@ -10,6 +10,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from app.core.auth import CurrentUser, require_role
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.vendor_listings import _load_vendor_for_owner
@@ -21,7 +22,11 @@ from app.services.listings.variants import load_variant_sets
 from fastapi import APIRouter, Depends
 from pydantic import Field
 
-router = APIRouter(prefix="/vendor/ai-assist", tags=["vendor-ai-assist"])
+router = APIRouter(
+    prefix="/vendor/ai-assist",
+    tags=["vendor-ai-assist"],
+    dependencies=[Depends(enforce_registered_policy)],
+)
 
 SubjectKind = Literal["product", "service", "event"]
 
