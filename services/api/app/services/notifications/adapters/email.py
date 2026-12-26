@@ -935,6 +935,8 @@ def render_email_html(
             "stale_titles": html.escape(str(payload.get("stale_titles") or "your listings")),
         }
     )
+    if template_name == "product_not_accepted":
+        vars_map["product_title"] = html.escape(str(payload.get("title") or "your product"))
     if template_name == "low_stock_alert":
         vars_map["product_title"] = html.escape(str(payload.get("title") or "your listing"))
     next_payout = payload.get("next_payout_ngwee")

@@ -299,6 +299,117 @@ def test_transition_canonical_reject_deletes_product(fake_client: FakeSupabaseCl
     assert fake_client.tables["vendor_listings"].rows[0]["status"] == "removed"
 
 
+def test_reject_tells_each_shop_whose_listing_was_removed(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _mock_audit_insert(monkeypatch)
+    _seed_pending_product(fake_client)
+    sent: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        "app.routers.admin_products.enqueue_outbox_row",
+        lambda client, **kwargs: sent.append(kwargs),
+    )
+
+    response = api_client.patch(
+        f"/admin/products/canonical/{PRODUCT_ID}/status",
+        headers=_auth_headers(),
+        json={"status": "rejected", "reason": "Duplicate of an existing product"},
+    )
+
+    assert response.status_code == 200
+    assert len(sent) == 1
+    assert sent[0]["template"] == "product_not_accepted"
+    assert sent[0]["payload"]["vendor_id"] == VENDOR_ID
+    assert sent[0]["payload"]["title"] == "Test Phone"
+    assert sent[0]["payload"]["note"] == "Duplicate of an existing product"
+
+
+def test_reject_tells_two_shops_once_each(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _mock_audit_insert(monkeypatch)
+    _seed_pending_product(fake_client)
+    other_shop = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"
+    now = datetime.now(UTC).isoformat()
+    for listing_id, vendor_id, status in (
+        ("ffffffff-ffff-ffff-ffff-ffffffffff01", other_shop, "active"),
+        ("ffffffff-ffff-ffff-ffff-ffffffffff02", VENDOR_ID, "paused"),
+        ("ffffffff-ffff-ffff-ffff-ffffffffff03", "99999999-9999-9999-9999-999999999999", "removed"),
+    ):
+        fake_client.tables["vendor_listings"].rows.append(
+            {
+                "id": listing_id,
+                "vendor_id": vendor_id,
+                "product_id": PRODUCT_ID,
+                "status": status,
+                "created_at": now,
+            }
+        )
+    sent: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        "app.routers.admin_products.enqueue_outbox_row",
+        lambda client, **kwargs: sent.append(kwargs),
+    )
+    response = api_client.patch(
+        f"/admin/products/canonical/{PRODUCT_ID}/status",
+        headers=_auth_headers(),
+        json={"status": "rejected", "reason": "Not a real product"},
+    )
+    assert response.status_code == 200
+    assert sorted(item["payload"]["vendor_id"] for item in sent) == sorted([VENDOR_ID, other_shop])
+    assert len({item["entity_id"] for item in sent}) == 2
+
+
+def test_approve_sends_no_not_accepted_message(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _mock_audit_insert(monkeypatch)
+    _seed_pending_product(fake_client)
+    sent: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        "app.routers.admin_products.enqueue_outbox_row",
+        lambda client, **kwargs: sent.append(kwargs),
+    )
+    response = api_client.patch(
+        f"/admin/products/canonical/{PRODUCT_ID}/status",
+        headers=_auth_headers(),
+        json={"status": "active"},
+    )
+    assert response.status_code == 200
+    assert sent == []
+
+
+def test_a_failed_message_does_not_undo_the_rejection(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    _mock_audit_insert(monkeypatch)
+    _seed_pending_product(fake_client)
+
+    def boom(client: Any, **kwargs: Any) -> None:
+        raise RuntimeError("outbox down")
+
+    monkeypatch.setattr("app.routers.admin_products.enqueue_outbox_row", boom)
+    response = api_client.patch(
+        f"/admin/products/canonical/{PRODUCT_ID}/status",
+        headers=_auth_headers(),
+        json={"status": "rejected", "reason": "Not a real product"},
+    )
+    assert response.status_code == 200
+    assert fake_client.tables["products"].rows == []
+
+
 def test_canonical_endpoints_forbid_vendor(
     api_client: TestClient,
     fake_client: FakeSupabaseClient,

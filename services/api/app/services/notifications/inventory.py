@@ -115,6 +115,13 @@ INVENTORY: tuple[Entry, ...] = (
     _e("kyc_revoked", "vendor", "KYC revoked", "python", "/onboarding/status"),
     _e("listing_unpublished", "vendor", "Moderation: listing unpublished", "python"),
     _e("listing_removed", "vendor", "Moderation: listing removed", "python"),
+    _e(
+        "product_not_accepted",
+        "vendor",
+        "Moderation: new product not accepted",
+        "python",
+        "/listings",
+    ),
     _e("review_removed", "vendor", "Moderation: review removed", "python"),
     _e("vendor_warned", "vendor", "Moderation: warning", "python"),
     _e("vendor_suspended", "vendor", "Moderation: suspension", "python"),

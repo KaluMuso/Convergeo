@@ -305,6 +305,7 @@
       "kyc_suspended": "您的商家验证已被暂停。",
       "kyc_under_review": "您的验证正在审核中。",
       "listing_removed": "您的一个商品已被移除。",
+      "product_not_accepted": "您添加的商品未被接受，相关商品已被移除。",
       "listing_unpublished": "您的一个商品因举报被下架。",
       "low_stock_alert": "您的某个商品库存不足。",
       "payout_held": "我们正在核对您的收款信息，付款暂时搁置。",
