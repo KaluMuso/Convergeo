@@ -246,7 +246,7 @@ export default async function StandaloneListingPage({ params }: PageProps) {
   ]);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 motion-rise md:py-4">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 md:py-4">
       <JsonLdScript data={breadcrumbJsonLd} />
 
       <nav aria-label={t("pdp.breadcrumbAria")} className="text-sm text-text-2">
