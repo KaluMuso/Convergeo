@@ -158,6 +158,17 @@ describe("checkout lets the buyer choose delivery", () => {
     expect(screen.getByLabelText(new RegExp(catalogue.landmarkLabel.slice(0, 12)))).toBeVisible();
   });
 
+  it("a buyer who skips the choice and presses Continue is asked for a landmark, no order is sent", async () => {
+    const user = userEvent.setup();
+    renderFulfilment(buildSession([group("v1", "Shop", {})]));
+
+    await user.click(screen.getByTestId("checkout-fulfilment-continue"));
+
+    expect(await screen.findByText(catalogue.guide.landmarkRequired)).toBeVisible();
+    expect(sent.filter((call) => call.url.includes("/checkout/"))).toHaveLength(0);
+    expect(sent.filter((call) => call.url.includes("/account/addresses"))).toHaveLength(0);
+  });
+
   it("delivery only: chosen and enabled, pickup unavailable", () => {
     renderFulfilment(buildSession([group("v1", "Shop", { pickup_offered: false })]));
     expect(deliveryRadio()).toBeEnabled();
