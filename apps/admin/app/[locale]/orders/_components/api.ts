@@ -88,6 +88,16 @@ export type OrderDetail = {
   items: OrderItem[];
   payments: Payment[];
   ledger: LedgerTransaction[];
+  /**
+   * Cash booking of a delivered cash order. ``incomplete``: the admin can finish it.
+   * ``none``: not booked yet; ``blocked_reason`` says why it cannot be booked now.
+   */
+  cod_booking?: {
+    state: string;
+    missing: string[];
+    collected_by?: string | null;
+    blocked_reason?: string | null;
+  } | null;
   timeline: TimelineEvent[];
   service_obligations?: ServiceObligation[];
 };

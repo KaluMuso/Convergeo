@@ -9,6 +9,7 @@ import pytest
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.main import create_app
+from app.routers import vendor_orders
 from app.routers.vendor_orders import (
     ACTION_EVENT_MAP,
     _assert_vendor_owns_order,
@@ -17,6 +18,7 @@ from app.routers.vendor_orders import (
 )
 from app.services.branches.context import reset_acting_branch_id, set_acting_branch_id
 from app.services.orders.state import ActorRole, OrderEvent, OrderStatus, TransitionOutcome
+from app.services.payments.cod_cash_holder import CashCustody
 from fastapi.testclient import TestClient
 
 USER_A_ID = "11111111-1111-1111-1111-111111111111"
@@ -290,6 +292,47 @@ def test_get_order_returns_available_actions(orders_client: TestClient) -> None:
     assert payload["paid"] is True
     assert "confirm" in payload["available_actions"]
     assert "reject" in payload["available_actions"]
+
+
+@pytest.mark.parametrize(
+    ("status", "fulfilment", "courier_dispatch", "holder", "expected"),
+    [
+        ("ready", "pickup", False, None, True),
+        ("processing", "delivery", False, None, True),
+        ("processing", "delivery", True, None, False),
+        # Once sent, the booking evidence decides, whatever the dispatch switch says now.
+        ("shipped", "delivery", True, "vendor", True),
+        ("delivered", "delivery", False, "platform_courier", False),
+        ("completed", "delivery", False, "lookup_failed", None),
+    ],
+)
+def test_shop_collects_cash_matches_who_really_takes_it(
+    monkeypatch: pytest.MonkeyPatch,
+    status: str,
+    fulfilment: str,
+    courier_dispatch: bool,
+    holder: str | None,
+    expected: bool | None,
+) -> None:
+    def custody(_order_id: str) -> CashCustody:
+        assert holder is not None, "no lookup before the order is sent"
+        if holder == "lookup_failed":
+            raise AppError(code="cod_custody_lookup_failed", message="x", http_status=503)
+        return CashCustody(holder)
+
+    monkeypatch.setattr(vendor_orders, "load_cash_custody", custody)
+    assert (
+        vendor_orders._shop_collects_cash(
+            ORDER_A_ID, status=status, fulfilment=fulfilment, courier_dispatch=courier_dispatch
+        )
+        is expected
+    )
+
+
+def test_a_prepaid_order_never_says_the_shop_collects_cash(orders_client: TestClient) -> None:
+    payload = orders_client.get(f"/vendor/orders/{ORDER_A_ID}", headers=_auth_headers()).json()
+    assert payload["cod"] is False
+    assert payload["shop_collects_cash"] is False
 
 
 def test_unpaid_prepaid_order_hides_fulfilment_actions(

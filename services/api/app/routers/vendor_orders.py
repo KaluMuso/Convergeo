@@ -23,6 +23,7 @@ from app.services.orders.state import (
     resolve_transition,
     transition_order,
 )
+from app.services.payments.cod_cash_holder import COLLECTED_BY_VENDOR, load_cash_custody
 from app.services.pickup import issue_pickup_tokens
 from app.services.pickup.notify import PIN_PLACEHOLDER_DETAILS, PIN_REF_KEY, build_pin_ref
 from app.services.refunds.destination import resolve_operator_refund_destination
@@ -105,6 +106,9 @@ class OrderDetailResponse(StrictModel):
     customer_phone: str | None = None
     #: Cash order whose phone confirmation is not recorded yet: it cannot be marked sent.
     cash_phone_confirm_pending: bool = False
+    #: Cash order whose cash the shop takes and keeps (pickup, or its own delivery).
+    # None: it could not be looked up, so the page claims neither.
+    shop_collects_cash: bool | None = False
     items: list[OrderItemSummary]
     timeline: list[OrderEventSummary]
     available_actions: list[VendorActionName]
@@ -547,6 +551,25 @@ def _load_cod_customer_phone(
     return None
 
 
+def _shop_collects_cash(
+    order_id: str, *, status: str, fulfilment: str, courier_dispatch: bool
+) -> bool | None:
+    """Whether the shop, not a Convergeo rider, takes this cash order's money.
+
+    ``None`` when that can't be looked up.
+    """
+    if fulfilment == "pickup":
+        return True
+    if status not in {"shipped", "delivered", "completed"}:
+        return not courier_dispatch
+    try:
+        # Once sent, use the same evidence that decides how the cash is booked.
+        return load_cash_custody(order_id).collected_by == COLLECTED_BY_VENDOR
+    except AppError:
+        logger.warning("vendor_orders.cash_holder_lookup_failed", extra={"order_id": order_id})
+        return None
+
+
 def _build_order_detail(
     service_client: _ServiceRoleClient,
     order_row: dict[str, Any],
@@ -556,6 +579,7 @@ def _build_order_detail(
     fulfilment = str(order_row["fulfilment"])
     paid = _is_paid_order(service_client, order_row)
     cod = bool(order_row.get("cod"))
+    courier_dispatch = fulfilment == "delivery" and courier_dispatch_owns_shipping(order_id)
     return OrderDetailResponse(
         id=order_id,
         status=status,
@@ -567,6 +591,10 @@ def _build_order_detail(
         customer_id=str(order_row["customer_id"]),
         customer_phone=_load_cod_customer_phone(service_client, order_row),
         cash_phone_confirm_pending=cod and not order_row.get("cod_phone_confirmed_at"),
+        shop_collects_cash=cod
+        and _shop_collects_cash(
+            order_id, status=status, fulfilment=fulfilment, courier_dispatch=courier_dispatch
+        ),
         items=_load_order_items(service_client, order_id),
         timeline=_load_order_timeline(service_client, order_id),
         available_actions=_available_vendor_actions(
@@ -574,7 +602,7 @@ def _build_order_detail(
             fulfilment=fulfilment,
             paid=paid,
             cod=cod,
-            courier_dispatch=fulfilment == "delivery" and courier_dispatch_owns_shipping(order_id),
+            courier_dispatch=courier_dispatch,
         ),
     )
 

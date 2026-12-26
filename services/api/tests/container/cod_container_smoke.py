@@ -91,6 +91,8 @@ DELIVERY_REVENUE_ID = "c7000000-0000-0000-0000-000000000007"
 CHECKOUT_GROUP_ID = "c0000000-0000-0000-0000-0000000000c0"
 ORDER_ID = "0d000000-0000-0000-0000-00000000000d"
 ORDER_ITEM_ID = "01000000-0000-0000-0000-000000000001"
+COURIER_ID = "0c000000-0000-0000-0000-00000000000c"
+REMITTANCE_ID = "0e000000-0000-0000-0000-00000000000e"
 SNAPSHOT_LISTING_ID = "11110000-0000-0000-0000-000000000011"
 
 # System actor the COD state-machine transition stamps into the audit row. Imported
@@ -203,7 +205,9 @@ def seed_cod_scenario(dsn: str) -> None:
     * one ``active`` vendor owned by the vendor owner;
     * the six ledger accounts the COD collection posts against;
     * a ``completed`` checkout group and a ``delivered`` COD order (+ one item) with an
-      immutable commission snapshot at ``RATE_BPS``.
+      immutable commission snapshot at ``RATE_BPS``;
+    * the Convergeo rider's delivery and the full hand-in of its cash: without both, the
+      booking is refused (``cod_remittance_required``).
 
     Everything runs as the ``postgres`` superuser, which bypasses RLS — exactly how the
     container's ``SUPABASE_DB_URL`` connection behaves.
@@ -266,6 +270,20 @@ INSERT INTO public.orders (
 INSERT INTO public.order_items (id, order_id, item_kind, qty, unit_price_ngwee, title_snapshot)
 VALUES ('{ORDER_ITEM_ID}', '{ORDER_ID}', 'product', 1, {SUBTOTAL_NGWEE}, 'COD smoke item')
 ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.privacy_consents (user_id, purpose, version, granted, source)
+VALUES ('{CUSTOMER_ID}', 'delivery_partner_share', '2026-11-13', true, 'checkout');
+INSERT INTO public.courier_partners (id, name, contact_email)
+VALUES ('{COURIER_ID}', 'COD smoke rider', 'rider@example.test');
+INSERT INTO public.courier_remittances (id, courier_partner_id, amount_ngwee, method, reference)
+VALUES ('{REMITTANCE_ID}', '{COURIER_ID}', {COLLECTABLE_NGWEE}, 'cash_deposit', 'cod-smoke');
+INSERT INTO public.dispatch_requests (
+  order_id, courier_partner_id, status, delivered_via, delivered_at,
+  cod_amount_ngwee, cod_collected_ngwee, cod_collected_method, cod_collected_at, remittance_id
+) VALUES (
+  '{ORDER_ID}', '{COURIER_ID}', 'delivered', 'handover_code', now(),
+  {COLLECTABLE_NGWEE}, {COLLECTABLE_NGWEE}, 'cash', now(), '{REMITTANCE_ID}'
+);
 
 COMMIT;
 """

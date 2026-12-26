@@ -57,6 +57,8 @@ export type OrderDetail = {
   customer_phone?: string | null;
   /** Cash orders only: phone confirmation not recorded yet, so it cannot be marked sent. */
   cash_phone_confirm_pending?: boolean;
+  /** The shop takes this order's cash itself and keeps it. */
+  shop_collects_cash?: boolean | null;
   items: OrderItemSummary[];
   timeline: OrderEventSummary[];
   available_actions: VendorActionName[];
@@ -501,6 +503,8 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
       : t("orders.payment.unpaid");
 
   const cashDueNgwee = cashToCollectNgwee(order);
+  // Nobody collects anything on a cancelled cash order.
+  const cashCancelled = order.cod && order.status === "cancelled";
 
   const fulfilmentLabel =
     order.fulfilment === "pickup" ? t("orders.fulfilment.pickup") : t("orders.fulfilment.delivery");
@@ -544,17 +548,20 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
       <section className="flex flex-col gap-2 rounded-lg border border-border p-3">
         <h2 className="text-sm font-semibold text-text">{t("orders.payment.heading")}</h2>
         <p className="text-sm font-medium text-text">{paymentLabel}</p>
-        <OrderPaymentExplainer
-          cod={order.cod}
-          paid={order.paid}
-          customerPhone={order.customer_phone}
-          awaitingSend={
-            order.fulfilment === "delivery" &&
-            ["placed", "confirmed", "processing", "ready"].includes(order.status)
-          }
-          phoneConfirmPending={order.cash_phone_confirm_pending !== false}
-        />
-        {order.cod ? (
+        {cashCancelled ? null : (
+          <OrderPaymentExplainer
+            cod={order.cod}
+            paid={order.paid}
+            customerPhone={order.customer_phone}
+            awaitingSend={
+              order.fulfilment === "delivery" &&
+              ["placed", "confirmed", "processing", "ready"].includes(order.status)
+            }
+            phoneConfirmPending={order.cash_phone_confirm_pending !== false}
+            shopCollects={order.shop_collects_cash}
+          />
+        )}
+        {cashCancelled ? null : order.cod ? (
           // The rider (or the shop at its counter) collects items + delivery fee, so lead with
           // that total; the fee alone looked like the amount due.
           <div className="flex flex-col gap-1" data-testid="vendor-order-cash-to-collect">
