@@ -239,6 +239,14 @@ def in_app_spec(
     title = payload.get("event_title")
     if isinstance(title, str) and title:
         params["title"] = title[:120]
+    if template == "product_not_accepted":
+        # The bell must say which product and why: the listing is gone, so the link alone
+        # cannot show it.
+        product = payload.get("title")
+        if isinstance(product, str) and product:
+            params["title"] = product[:120]
+        note = payload.get("note")
+        params["note"] = note[:300] if isinstance(note, str) else ""
     link = entry.link_path
     if template in ("order_refund_required",) and isinstance(order_id, str) and order_id:
         link = f"/account/orders/{order_id}"
