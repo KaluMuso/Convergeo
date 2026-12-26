@@ -174,13 +174,19 @@ def export_vendor_orders_csv(
 ) -> Response:
     vendor = _load_vendor_for_owner(service_client, current_user.id)
     vendor_id = str(vendor["id"])
-    allowed, retry_after = bump_rate_counter(
-        scope="vendor_orders_export",
-        key=vendor_id,
-        window=timedelta(seconds=60),
-        limit=EXPORT_LIMIT_PER_MINUTE,
-        client=service_client.client,
-    )
+    try:
+        allowed, retry_after = bump_rate_counter(
+            scope="vendor_orders_export",
+            key=vendor_id,
+            window=timedelta(seconds=60),
+            limit=EXPORT_LIMIT_PER_MINUTE,
+            client=service_client.client,
+        )
+    except Exception:
+        # Same stance as the other rate limits: an unavailable or not-yet-registered
+        # limiter must not take the download away from the shop.
+        logger.warning("vendor_orders_export_rate_limiter_unavailable")
+        allowed, retry_after = True, 0
     if not allowed:
         raise_rate_limited(
             retry_after=retry_after,

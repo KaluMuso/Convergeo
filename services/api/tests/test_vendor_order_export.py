@@ -394,3 +394,14 @@ def test_ticket_and_service_orders_stay_out_of_the_accounts_file(client: TestCli
     assert resp.status_code == 200
     assert {r["order_id"] for r in _parse(resp)} == {ORDER_1, ORDER_2}
     assert "ticket line" not in resp.text and "service_deposit line" not in resp.text
+
+
+def test_export_still_downloads_when_the_limiter_scope_is_not_registered_yet(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(**_k: Any) -> tuple[bool, int]:
+        raise RuntimeError("invalid rate counter scope")
+
+    monkeypatch.setattr("app.routers.vendor_order_export.bump_rate_counter", boom)
+    resp = client.get("/vendor/orders/export.csv", headers=AUTH)
+    assert resp.status_code == 200
