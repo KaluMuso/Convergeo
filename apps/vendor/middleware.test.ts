@@ -43,6 +43,7 @@ vi.mock("@vergeo/auth/middleware", async (importOriginal) => {
   };
 });
 
+import { isEventDoorPath } from "./lib/event-door-path";
 import { isVendorAuthSetupPath, isVendorPasswordRecoveryPath } from "./lib/password-recovery-path";
 import middleware, { config } from "./middleware";
 
@@ -162,7 +163,8 @@ describe("vendor password recovery gate", () => {
         "/en/listings",
         "/en/services",
         "/en/orders",
-        "/en/events/synthetic/scan",
+        "/en/events/synthetic/edit",
+        "/en/events/synthetic/scan/other",
       ]) {
         const response = await middleware(new NextRequest(`https://vendor.example.test${path}`));
         expect(response.status, path).toBe(role === "vendor" ? 200 : 307);
@@ -172,6 +174,32 @@ describe("vendor password recovery gate", () => {
         expectNonceReportOnlyCsp(response);
       }
     },
+  );
+
+  it("lets a signed-in door helper without a shop open an event's scanner", async () => {
+    const path = "https://vendor.example.test/en/events/synthetic/scan";
+    const signedOut = await middleware(new NextRequest(path));
+    expect(signedOut.headers.get("location")).toBe("https://vendor.example.test/en/login");
+
+    vi.mocked(updateSession).mockResolvedValue({
+      response: NextResponse.next(),
+      user: {
+        id: "synthetic",
+        app_metadata: {},
+        user_metadata: {},
+        aud: "authenticated",
+        created_at: "2026-01-01",
+      },
+      roles: ["customer"],
+    });
+    const helper = await middleware(new NextRequest(path));
+    expect(helper.status).toBe(200);
+    expectNonceReportOnlyCsp(helper);
+  });
+
+  it.each(["/xx/events/a/scan", "/en/events//scan", "/en/events/scan", "/en/x/events/a/scan"])(
+    "does not treat %s as an event scanner",
+    (path) => expect(isEventDoorPath(path)).toBe(false),
   );
 
   it("preserves refreshed session cookies on recovery responses", async () => {

@@ -283,7 +283,9 @@
     "submitting": "Acceptation…",
     "success": "Vous faites maintenant partie de l'équipe d'entrée de cet événement.",
     "failed": "Cette invitation est invalide, expirée, ou a été envoyée à un autre numéro.",
-    "loginRequired": "Connectez-vous pour accepter cette invitation."
+    "loginRequired": "Connectez-vous pour accepter cette invitation.",
+    "openScanner": "Ouvrir le lecteur de billets",
+    "scannerHint": "Il faudra peut-être vous y reconnecter avec le même numéro de téléphone. Enregistrez la page pour l'ouvrir le jour de l'événement."
   },
   "access": {
     "title": "Accès à l'événement",

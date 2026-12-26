@@ -250,8 +250,9 @@ Tap targets ≥ 44px. Errors always say what to do next.
   onboarding, home, listings, orders, queue, payouts and menu copy. Keys unchanged; FR and ZH
   updated to match; Bemba/Nyanja drafts appended to `PHASE1_NATIVE_REVIEW.md` for native
   review (bem/nya JSON untouched).
-- Product page pickup branch: **not** pre-selected. `use-pickup-location-selection.test.tsx`
-  locks "never auto-selects" as a contract, so this needs a product decision first.
+- Product page pickup branch: **not** pre-selected in that pass, pending a product decision.
+  Decided 25 Dec 2026 (#1617): a listing with exactly one branch arrives selected; with two or
+  more the buyer still picks.
 - Phone header: theme, account and cart each show a word under the icon (see founder
   correction below; nothing is hidden).
 - No API, money, state-machine or business-rule changes.

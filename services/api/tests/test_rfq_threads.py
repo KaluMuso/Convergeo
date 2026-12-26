@@ -140,6 +140,7 @@ class FakeClient:
             "vendors": FakeTable("vendors"),
             "rfq_threads": FakeTable("rfq_threads"),
             "rfq_messages": FakeTable("rfq_messages"),
+            "audit_log": FakeTable("audit_log"),
             "feature_flags": FakeTable("feature_flags"),
         }
         self.tables["feature_flags"].rows.append({"flag": "services_live", "enabled": True})

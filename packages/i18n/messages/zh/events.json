@@ -301,6 +301,8 @@
     "submitting": "正在接受…",
     "success": "您已加入该活动的检票团队。",
     "failed": "该邀请无效、已过期，或发给了其他手机号。",
-    "loginRequired": "请登录以接受此邀请。"
+    "loginRequired": "请登录以接受此邀请。",
+    "openScanner": "打开验票扫描器",
+    "scannerHint": "您可能需要在那里用同一手机号再次登录。请保存该页面，以便活动当天打开。"
   }
 }

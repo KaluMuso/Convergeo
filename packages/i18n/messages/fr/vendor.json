@@ -82,7 +82,7 @@
       },
       "supplies": {
         "title": "Fournitures",
-        "description": "Tarification de gros par paliers pour les entreprises vérifiées (niveau 2 et plus)."
+        "description": "Tarification de gros par paliers pour les entreprises vérifiées."
       },
       "directory": {
         "title": "Annuaire",
@@ -131,20 +131,20 @@
     },
     "kyc": {
       "heading": "Niveaux de vérification",
-      "intro": "Aucune annonce non vérifiée n'est publiée. Commencez au niveau T1 et évoluez à mesure que vous grandissez.",
+      "intro": "Aucune annonce non vérifiée n'est publiée. Commencez comme vendeur et évoluez à mesure que vous grandissez.",
       "tiers": {
         "t1": {
-          "badge": "T1 · Vendeur",
+          "badge": "Vendeur",
           "description": "Photo du NRC + selfie. 30 produits le premier mois, puis 20 ; les 5 premières commandes sont plafonnées à K500 chacune.",
           "title": "Commencer à vendre"
         },
         "t2": {
-          "badge": "T2 · Entreprise vérifiée",
+          "badge": "Entreprise vérifiée",
           "title": "Augmentez vos plafonds",
           "description": "Certificat PACRA + TPIN de l'entreprise. Badge vérifié, onglet fournitures et limites plus élevées."
         },
         "t3": {
-          "badge": "T3 · Premium",
+          "badge": "Premium",
           "title": "Partenaires sur invitation",
           "description": "Outils supplémentaires et éligibilité à l'affichage de bannières pour les vendeurs à fort volume."
         },
@@ -156,7 +156,7 @@
       }
     },
     "payout": {
-      "promise": "Les clients peuvent payer par Mobile Money, par carte ou, pour les commandes éligibles jusqu’à K500, en espèces à la livraison.",
+      "promise": "Les clients peuvent payer par Mobile Money, par carte ou, pour les commandes jusqu’à K500 livraison comprise, en espèces à la livraison.",
       "promiseNoCash": "Les clients peuvent payer par Mobile Money ou par carte, avec un paiement conservé en séquestre jusqu’à la confirmation de la livraison.",
       "body": "Nous libérons les paiements en ligne vers votre solde lorsque l'acheteur confirme la livraison ou 48 heures après que la commande est marquée comme livrée. Si aucune livraison n'est enregistrée, nous libérons les fonds 7 jours après l'expédition. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement.",
       "heading": "Versements vers Mobile Money"
@@ -1999,7 +1999,8 @@
         "success": "{count} billets synchronisés",
         "error": "Échec de la synchronisation — vérifiez votre connexion",
         "lastSynced": "Dernière synchronisation {time}",
-        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes"
+        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes",
+        "tooEarly": "La liste des billets pour scanner sans connexion s'ouvre 12 heures avant le début. Vous pouvez déjà scanner avec une connexion."
       },
       "offline": {
         "title": "Vous êtes hors ligne",
@@ -2082,7 +2083,11 @@
         "holder": "Titulaire : {name}",
         "tier": "Billet : {name}",
         "idCheck": "Contrôle d'identité requis pour ce billet",
-        "scanAnother": "Scanner un autre"
+        "scanAnother": "Scanner un autre",
+        "wrongSession": {
+          "title": "Autre date ou autre événement",
+          "body": "Le billet {ticketId} n'est pas pour la séance que vous contrôlez. Vérifiez la séance en haut de la page."
+        }
       },
       "override": {
         "cta": "Admettre avec une dérogation organisateur",

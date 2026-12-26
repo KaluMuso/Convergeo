@@ -44,10 +44,50 @@ export function setApiDefaultHeaders(provider: ApiDefaultHeadersProvider | null)
   defaultHeadersProvider = provider;
 }
 
+/**
+ * How long a read may take before it counts as a network error. Writes have no
+ * limit on purpose: giving up on a POST the server may still finish would invite
+ * the user to send it twice.
+ */
+export const API_READ_TIMEOUT_MS = 30_000;
+
 export type ApiClientOptions = {
   baseUrl: string;
   getToken?: () => string | null | Promise<string | null>;
 };
+
+export type ApiRequestInit = RequestInit & {
+  /** For a read that is a large download and may rightly run longer than the limit. */
+  noTimeout?: boolean;
+};
+
+function isRead(method: string | undefined): boolean {
+  const verb = (method ?? "GET").toUpperCase();
+  return verb === "GET" || verb === "HEAD";
+}
+
+/** Aborts on the deadline or when the caller's own signal aborts. */
+function readDeadline(caller: AbortSignal | null | undefined) {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, API_READ_TIMEOUT_MS);
+  if (caller?.aborted) {
+    abort();
+  }
+  caller?.addEventListener("abort", abort, { once: true });
+
+  return {
+    signal: controller.signal,
+    clear() {
+      clearTimeout(timer);
+      caller?.removeEventListener("abort", abort);
+    },
+  };
+}
+
+function networkError(): ApiError {
+  return new ApiError("network_error", "Network request failed", { status: 0 });
+}
 
 function isApiErrorEnvelope(value: unknown): value is ApiErrorEnvelope {
   if (!value || typeof value !== "object") {
@@ -68,7 +108,8 @@ export function createApiClient(options: ApiClientOptions) {
   const { baseUrl, getToken } = options;
   const normalizedBaseUrl = baseUrl.replace(/\/$/, "");
 
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  async function request<T>(path: string, options: ApiRequestInit = {}): Promise<T> {
+    const { noTimeout = false, ...init } = options;
     const headers = new Headers(init.headers);
 
     const defaults = defaultHeadersProvider?.();
@@ -91,27 +132,39 @@ export function createApiClient(options: ApiClientOptions) {
       }
     }
 
-    let response: Response;
-    try {
-      response = await fetch(`${normalizedBaseUrl}${path}`, {
-        ...init,
-        headers,
-      });
-    } catch {
-      throw new ApiError("network_error", "Network request failed", { status: 0 });
-    }
+    const deadline = !noTimeout && isRead(init.method) ? readDeadline(init.signal) : null;
+    const signal = deadline?.signal ?? init.signal;
 
-    const contentType = response.headers.get("content-type") ?? "";
-    const isJson = contentType.includes("application/json");
-    // 204/205 (e.g. DELETE) have no body: calling .json() throws "Unexpected end of JSON input".
-    const hasBody = response.status !== 204 && response.status !== 205;
+    let response: Response;
     let payload: unknown = null;
-    if (isJson && hasBody) {
+    try {
       try {
-        payload = await response.json();
+        response = await fetch(`${normalizedBaseUrl}${path}`, {
+          ...init,
+          headers,
+          signal,
+        });
       } catch {
-        payload = null; // empty or malformed body
+        throw networkError();
       }
+
+      const contentType = response.headers.get("content-type") ?? "";
+      const isJson = contentType.includes("application/json");
+      // 204/205 (e.g. DELETE) have no body: calling .json() throws "Unexpected end of JSON input".
+      const hasBody = response.status !== 204 && response.status !== 205;
+      if (isJson && hasBody) {
+        try {
+          payload = await response.json();
+        } catch {
+          // A body cut off by the deadline is a failed read, not an empty one.
+          if (deadline?.signal.aborted) {
+            throw networkError();
+          }
+          payload = null; // empty or malformed body
+        }
+      }
+    } finally {
+      deadline?.clear();
     }
 
     if (!response.ok) {

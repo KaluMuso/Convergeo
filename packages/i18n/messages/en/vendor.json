@@ -82,7 +82,7 @@
       },
       "supplies": {
         "title": "Supplies",
-        "description": "Wholesale price tiers for verified businesses (Tier 2 and above)."
+        "description": "Wholesale price tiers for verified businesses."
       },
       "directory": {
         "title": "Directory",
@@ -131,20 +131,20 @@
     },
     "kyc": {
       "heading": "Verification tiers",
-      "intro": "No unverified listings go public. Start at T1 and upgrade as you grow.",
+      "intro": "No unverified listings go public. Start as a seller and upgrade as you grow.",
       "tiers": {
         "t1": {
-          "badge": "T1 · Seller",
+          "badge": "Seller",
           "title": "Start selling",
           "description": "NRC photo + selfie. 30 products in your first month, then 20; first 5 orders capped at K500 each."
         },
         "t2": {
-          "badge": "T2 · Verified business",
+          "badge": "Verified business",
           "title": "Lift your caps",
           "description": "PACRA certificate + company TPIN. Verified badge, supplies tab, and higher limits."
         },
         "t3": {
-          "badge": "T3 · Premium",
+          "badge": "Premium",
           "title": "Invited partners",
           "description": "Extra tools and banner placement eligibility for high-volume sellers."
         },
@@ -157,7 +157,7 @@
     },
     "payout": {
       "heading": "Payouts to Mobile Money",
-      "promise": "Customers can pay by Mobile Money or card. Cash on delivery is available for eligible orders up to K500.",
+      "promise": "Customers can pay by Mobile Money or card. Cash on delivery is available for orders up to K500, including delivery.",
       "promiseNoCash": "Customers can pay by Mobile Money or card, held safely in escrow until they confirm delivery.",
       "body": "We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
     },
@@ -2051,7 +2051,8 @@
         "success": "Synced {count} tickets",
         "error": "Sync failed — check your connection",
         "lastSynced": "Last synced {time}",
-        "neverSynced": "Not synced yet — connect and sync before doors open"
+        "neverSynced": "Not synced yet — connect and sync before doors open",
+        "tooEarly": "The ticket list for scanning without a connection opens 12 hours before the start. You can already scan with a connection."
       },
       "offline": {
         "title": "You're offline",
@@ -2134,7 +2135,11 @@
         "holder": "Holder: {name}",
         "tier": "Ticket: {name}",
         "idCheck": "ID check required for this ticket",
-        "scanAnother": "Scan another"
+        "scanAnother": "Scan another",
+        "wrongSession": {
+          "title": "Different date or event",
+          "body": "Ticket {ticketId} is not for the session you are checking in. Check the session at the top of the page."
+        }
       },
       "override": {
         "cta": "Admit with organiser override",

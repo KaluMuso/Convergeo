@@ -302,6 +302,8 @@
     "submitting": "Ikulandira…",
     "success": "Tsopano muli pa door team ya event iyi.",
     "failed": "Invite iyi si valid, yaexpired, kapena inatumizidwa ku nambala ina.",
-    "loginRequired": "Lowani kuti mulandire invite iyi."
+    "loginRequired": "Lowani kuti mulandire invite iyi.",
+    "openScanner": "⚠ Open the ticket scanner",
+    "scannerHint": "⚠ You may need to sign in again there with the same phone number. Save the page so you can open it on the day."
   }
 }

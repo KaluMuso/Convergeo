@@ -302,6 +302,8 @@
     "submitting": "Ilepoka…",
     "success": "Nomba muli pa door team ya iyi event.",
     "failed": "Iyi invite tauli valid, yaexpira, nangu yatumiwa ku nomba imbi.",
-    "loginRequired": "Ingileni ukupoka iyi invite."
+    "loginRequired": "Ingileni ukupoka iyi invite.",
+    "openScanner": "⚠ Open the ticket scanner",
+    "scannerHint": "⚠ You may need to sign in again there with the same phone number. Save the page so you can open it on the day."
   }
 }

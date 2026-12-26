@@ -302,6 +302,8 @@
     "submitting": "Accepting…",
     "success": "You are now on this event's door team.",
     "failed": "That invite is invalid, expired, or was issued to a different phone number.",
-    "loginRequired": "Sign in to accept this invite."
+    "loginRequired": "Sign in to accept this invite.",
+    "openScanner": "Open the ticket scanner",
+    "scannerHint": "You may need to sign in again there with the same phone number. Save the page so you can open it on the day."
   }
 }

@@ -20,7 +20,7 @@ vi.mock("@vergeo/ui/src/theme-toggle", () => ({
 }));
 vi.mock("./business-switcher", () => ({ BusinessSwitcher: () => null }));
 vi.mock("./trial-banner", () => ({ TrialBanner: () => null }));
-vi.mock("./vendor-nav", () => ({ VendorNav: () => null }));
+vi.mock("./vendor-nav", () => ({ VendorNav: () => <nav data-testid="vendor-nav" /> }));
 vi.mock("./vendor-notification-bell", () => ({ VendorNotificationBell: () => null }));
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -77,6 +77,20 @@ describe("VendorShell chrome", () => {
     const skip = container!.querySelector('a[href="#vendor-main-content"]');
     expect(skip?.textContent).toBe("shell.skipToContent");
     expect(container!.querySelector("#vendor-main-content")).not.toBeNull();
+    expect(container!.querySelector("[data-testid='vendor-nav']")).not.toBeNull();
+  });
+
+  it("shows the door scanner without the shop menu", async () => {
+    pathname = "/en/events/evt-1/scan";
+    await act(async () => {
+      root!.render(
+        <VendorShell locale="en" capabilities={capabilities}>
+          <p>scanner</p>
+        </VendorShell>,
+      );
+    });
+    expect(container!.textContent).toContain("scanner");
+    expect(container!.querySelector("[data-testid='vendor-nav']")).toBeNull();
   });
 
   it("hides the theme toggle below lg via responsive utility", async () => {

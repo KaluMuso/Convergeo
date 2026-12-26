@@ -27,6 +27,11 @@ _NOT_SENT_ERRORS: tuple[type[Exception], ...] = (
 )
 
 
+def transport_reason(exc: Exception) -> str:
+    """The error class only: an exception's text can echo headers or the request."""
+    return f"transport_{type(exc).__name__}"
+
+
 def transport_failure_kind(exc: Exception) -> FailureKind:
     """RETRYABLE only when the request provably never left; anything else is UNCERTAIN."""
     if isinstance(exc, _NOT_SENT_ERRORS):
@@ -49,6 +54,8 @@ class SendResult:
     failure_kind: FailureKind | None = None
     message: str | None = None
     provider_message_id: str | None = None
+    #: Short fixed code for why a send failed, safe to store. Never provider text.
+    reason: str | None = None
 
 
 @runtime_checkable
