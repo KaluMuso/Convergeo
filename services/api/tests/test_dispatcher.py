@@ -10,6 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from app.main import create_app
+from app.services.notifications import dispatcher as dispatcher_module
 from app.services.notifications.adapters.base import FailureKind, NoopAdapter, SendResult
 from app.services.notifications.dedupe import (
     build_dedupe_key,
@@ -520,6 +521,7 @@ def test_resolve_channel_honors_prefs_and_defaults() -> None:
     # A row queued as SMS before SMS was parked goes out by email, never back to WhatsApp.
     assert resolve_channel("sms", None) == "email"
     assert resolve_channel("email", {"whatsapp": False, "sms": False, "email": False}) == "email"
+    assert resolve_channel("whatsapp", {"whatsapp": False, "sms": False, "email": False}) == "email"
 
 
 @pytest.mark.asyncio
@@ -586,6 +588,38 @@ async def test_transactional_row_still_sends_when_all_channels_disabled(
 
     assert stats.sent == 1
     assert len(noop.sent) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("template", "channel"),
+    [("order_shipped", "email"), ("compliance_confirmation", "whatsapp")],
+)
+async def test_after_stop_order_updates_go_by_email_and_the_answer_to_stop_does_not(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    template: str,
+    channel: str,
+) -> None:
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {"whatsapp": False, "sms": False, "email": False},
+    }
+    enqueue_outbox_row(
+        store,
+        event_type=template,
+        entity_id="ord-9",
+        channel="whatsapp",
+        template=template,
+        payload={"recipient_id": "user-1"},
+    )
+
+    await dispatcher.run_batch()
+
+    assert [message.channel for message in noop.sent] == [channel]
 
 
 @pytest.mark.asyncio
@@ -842,6 +876,45 @@ async def test_email_only_nudges_skip_whatsapp_even_when_configured(
 
     assert stats.sent == 1
     assert [m.channel for m in noop.sent] == ["email"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("email_on", [True, False])
+async def test_an_email_only_order_message_respects_email_switched_off(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+    email_on: bool,
+) -> None:
+    """It has no WhatsApp version, so with email off there is nowhere to send it."""
+    only = frozenset({"order_confirmed"})
+    monkeypatch.setattr(dispatcher_module, "EMAIL_ONLY_TEMPLATES", only)
+    monkeypatch.setattr(dispatcher_module, "EMAIL_WHEN_WHATSAPP_UNAVAILABLE", only)
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    store.user_emails["buyer-1"] = "buyer@example.com"
+    store.profiles["buyer-1"] = {
+        "id": "buyer-1",
+        "phone": "+260970000001",
+        "locale": "en",
+        "notif_prefs": {"whatsapp": True, "email": email_on},
+    }
+    enqueue_outbox_row(
+        store,
+        event_type="order_confirmed",
+        entity_id="ord-email-only",
+        channel="email",
+        template="order_confirmed",
+        payload={"recipient_id": "buyer-1"},
+    )
+
+    await dispatcher.run_batch(now=datetime(2026, 11, 30, 10, 0, tzinfo=UTC))
+
+    assert [m.channel for m in noop.sent] == (["email"] if email_on else [])
+    if not email_on:
+        row = next(iter(store.outbox.values()))
+        assert row["payload"]["suppression_reason"] == "whatsapp_unavailable_email_opt_out"
 
 
 async def test_sent_whatsapp_row_stores_provider_message_id_for_delivery_webhook(
@@ -1692,6 +1765,43 @@ async def test_points_earned_email_blocked_when_offers_true_has_no_opt_in_time(
     assert stats.skipped == 1
     assert noop.sent == []
     assert store.outbox[str(row["id"])]["payload"]["suppression_reason"] == "marketing_opt_out"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("readable", [True, False])
+@pytest.mark.parametrize("prefs", [{}, {"whatsapp": True, "email": False}, {"email": False}])
+async def test_without_a_recorded_opt_in_an_order_message_never_uses_whatsapp(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+    prefs: dict[str, Any],
+    readable: bool,
+) -> None:
+    store.flags["whatsapp_opt_in_required"] = True
+    store.profiles["user-1"] = {
+        "id": "user-1",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": prefs,
+    }
+    _seed_row(
+        store,
+        event_type="order_confirmed",
+        entity_id="ord-unreadable",
+        payload={"recipient_id": "user-1"},
+    )
+    real = store.table
+
+    def table(name: str) -> Any:
+        if name == "feature_flags" and not readable:
+            raise ConnectionError("database is away")
+        return real(name)
+
+    monkeypatch.setattr(store, "table", table)
+    await dispatcher.run_batch()
+
+    assert [m.channel for m in noop.sent] == ["email"]
 
 
 @pytest.mark.asyncio

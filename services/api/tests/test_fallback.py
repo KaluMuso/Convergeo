@@ -510,6 +510,31 @@ async def test_email_adapter_sends_resend_payload() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(("to", "sent"), [("+260970000000", 0), ("buyer@example.com", 1)])
+async def test_email_adapter_never_writes_to_a_phone_number(to: str, sent: int) -> None:
+    calls: list[httpx.Request] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json={"id": "email-1"})
+
+    adapter = ResendEmailAdapter(
+        api_key="re_test", client=httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    )
+    result = await adapter.send(
+        OutboxMessage(
+            id="msg-to",
+            dedupe_key="payment:pay-2:email",
+            channel=CHANNEL_EMAIL,
+            template="payment_receipt",
+            payload={"to": to, "order_id": "ord-99", "amount_ngwee": 50000},
+        )
+    )
+
+    assert (result.success, len(calls)) == (bool(sent), sent)
+
+
+@pytest.mark.asyncio
 async def test_email_adapter_tag_values_are_resend_safe_for_every_template() -> None:
     """Regression: dotted i18n keys in tags made Resend answer 422 validation_error."""
     import json
@@ -870,3 +895,64 @@ def test_service_quote_accepted_renders_on_sms_and_email_fallback() -> None:
     assert "accepted" in subject.lower()
     assert "K1250.00" in html_body
     assert "K2500.00" in html_body
+
+
+@pytest.mark.parametrize(
+    "prefs",
+    [
+        {"whatsapp": False, "sms": False, "email": False},
+        {"whatsapp": True, "sms": False, "email": False},
+    ],
+)
+def test_a_failed_order_message_ends_at_email_whatever_is_switched_off(
+    prefs: dict[str, Any],
+) -> None:
+    for context in (
+        DeliveryContext(
+            channel=CHANNEL_WHATSAPP, send_failed=True, failure_kind=FailureKind.PERMANENT
+        ),
+        DeliveryContext(channel=CHANNEL_WHATSAPP, delivery_status="failed"),
+    ):
+        order_update = evaluate_lifecycle_fallback(context, prefs, email_floor=True)
+        assert order_update.next_channel == CHANNEL_EMAIL
+        assert evaluate_lifecycle_fallback(context, prefs).next_channel is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("template", "wanted"),
+    [("order_confirmed", ["email"]), ("price_drop_alert", []), ("compliance_confirmation", [])],
+)
+async def test_whatsapp_on_again_after_stop_still_leaves_email_for_a_failed_order_message(
+    store: InMemoryOutboxStore, noop: NoopAdapter, template: str, wanted: list[str]
+) -> None:
+    store.profiles["user-9"] = {
+        "id": "user-9",
+        "phone": "+260970000000",
+        "locale": "en",
+        "notif_prefs": {"whatsapp": True, "sms": False, "email": False},
+        "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
+    }
+    enqueue_outbox_row(
+        store,
+        event_type=template,
+        entity_id="ord-9",
+        channel=CHANNEL_WHATSAPP,
+        template=template,
+        payload={"recipient_id": "user-9"},
+    )
+    service = SupabaseServiceClient(MagicMock())
+    service._client = store  # type: ignore[assignment]
+    failing = _AlwaysFailAdapter(FailureKind.PERMANENT)
+    dispatcher = NotificationDispatcher(
+        service,
+        {"whatsapp": failing, "sms": noop, "email": noop},
+        channel_pace_seconds={"whatsapp": 0, "sms": 0, "email": 0},
+    )
+    noon = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)
+
+    await dispatcher.run_batch(now=noon)
+    await dispatcher.run_batch(now=noon)
+
+    assert failing.calls == 1
+    assert [message.channel for message in noop.sent] == wanted

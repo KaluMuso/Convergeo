@@ -262,7 +262,7 @@ class InMemoryStore:
         profile_id: str = PROFILE_ID,
         phone: str = PHONE_E164,
         locale: str = "en",
-        notif_prefs: dict[str, bool] | None = None,
+        notif_prefs: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         row = {
             "id": profile_id,
@@ -516,6 +516,88 @@ def test_stop_disables_all_channels(
     prefs = store.profiles[PROFILE_ID]["notif_prefs"]
     assert prefs == {"whatsapp": False, "sms": False, "email": False}
     assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
+
+
+SAVED: dict[str, Any] = {
+    "whatsapp": True,
+    "sms": True,
+    "email": True,
+    "marketing_email": True,
+    "marketing_email_opt_in_at": "2026-12-01T08:00:00+00:00",
+    "marketing_email_opt_in_source": "account_preferences",
+}
+
+
+def test_stop_then_start_keeps_the_other_saved_settings(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs=dict(SAVED))
+    now = int(time.time())
+    assert (
+        _post_opt(webhook_client, body="Stop!", message_id="wamid.keep-1", timestamp=now - 60)
+        == 200
+    )
+    stopped = {**SAVED, "whatsapp": False, "sms": False, "email": False, "marketing_email": False}
+    assert store.profiles[PROFILE_ID]["notif_prefs"] == stopped
+
+    assert _post_opt(webhook_client, body="START", message_id="wamid.keep-2", timestamp=now) == 200
+    # Only WhatsApp comes back: agreeing to emails is a separate choice.
+    assert store.profiles[PROFILE_ID]["notif_prefs"] == {**stopped, "whatsapp": True}
+
+
+def test_start_changes_nothing_but_whatsapp(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs={**SAVED, "whatsapp": False})
+    now = int(time.time())
+    assert _post_opt(webhook_client, body="START", message_id="wamid.keep-3", timestamp=now) == 200
+    assert store.profiles[PROFILE_ID]["notif_prefs"] == SAVED
+
+
+def test_cancel_alone_does_not_opt_out(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs=dict(SAVED))
+    now = int(time.time())
+    assert _post_opt(webhook_client, body="cancel", message_id="wamid.keep-4", timestamp=now) == 200
+    assert store.profiles[PROFILE_ID]["notif_prefs"] == SAVED
+
+
+def test_a_number_on_two_accounts_stops_both_and_starts_none(
+    webhook_client: TestClient, store: InMemoryStore
+) -> None:
+    store.seed_profile()
+    store.seed_profile(profile_id="second-account")
+
+    assert _post_opt(webhook_client, body="STOP") == 200
+    prefs = [row["notif_prefs"] for row in store.profiles.values()]
+    assert prefs == [{"whatsapp": False, "sms": False, "email": False}] * 2
+    assert len(store.outbox) == 1
+
+    assert _post_opt(webhook_client, body="START", message_id="wamid.start-both") == 200
+    assert [row["notif_prefs"]["whatsapp"] for row in store.profiles.values()] == [False, False]
+
+
+def test_a_tap_on_a_stop_button_opts_out(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    store.seed_profile(notif_prefs=dict(SAVED))
+    payload = _inbound_payload(body="", message_id="wamid.keep-5")
+    message = payload["entry"][0]["changes"][0]["value"]["messages"][0]
+    del message["text"]
+    message.update(type="button", button={"text": "Stop promotions", "payload": "x"})
+    body = json.dumps(payload).encode("utf-8")
+    response = webhook_client.post(
+        "/webhooks/whatsapp",
+        content=body,
+        headers={"Content-Type": "application/json", "X-Hub-Signature-256": _sign_body(body)},
+    )
+    assert response.status_code == 200
+    assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
 
 
 def test_a_stale_stop_still_opts_out(
@@ -1141,6 +1223,27 @@ def test_stop_still_applies_when_replayed(
     }
 
 
+def test_a_new_stop_after_switching_back_on_still_applies(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    """A second STOP with its own id and a later time is a new choice, not a replay."""
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": True, "email": True})
+    sent_at = int(time.time()) - 60
+
+    stop = {"body": "STOP", "message_id": "wamid.stop-7", "timestamp": sent_at}
+    assert _post_opt(webhook_client, **stop) == 200
+    store.profiles[PROFILE_ID]["notif_prefs"] = {"whatsapp": True, "sms": True, "email": True}
+    again = {"body": "STOP", "message_id": "wamid.stop-8", "timestamp": sent_at + 1}
+    assert _post_opt(webhook_client, **again) == 200
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"] == {
+        "whatsapp": False,
+        "sms": False,
+        "email": False,
+    }
+
+
 def test_replayed_stop_does_not_undo_a_later_choice_to_switch_back_on(
     webhook_client: TestClient,
     store: InMemoryStore,
@@ -1518,6 +1621,23 @@ def test_failed_digest_with_email_off_enqueues_nothing(
     _post_failed_status(webhook_client)
 
     assert [row for row in store.outbox.values() if row["channel"] != "whatsapp"] == []
+
+
+@pytest.mark.parametrize(
+    ("template", "wanted"), [("order_confirmed", ["email"]), ("review_request", [])]
+)
+def test_a_failure_reported_later_leaves_email_for_order_messages_only(
+    webhook_client: TestClient, store: InMemoryStore, template: str, wanted: list[str]
+) -> None:
+    store.seed_outbox(
+        whatsapp_message_id=WAMID, event_type=template, entity_id="ord-test-1", template=template
+    )
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": False, "email": False})
+
+    _post_failed_status(webhook_client)
+
+    others = [row["channel"] for row in store.outbox.values() if row["channel"] != "whatsapp"]
+    assert others == wanted
 
 
 def test_failed_marketing_message_after_stop_enqueues_no_fallback(

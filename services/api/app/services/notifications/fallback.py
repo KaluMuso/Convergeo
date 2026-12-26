@@ -134,6 +134,8 @@ def resolve_primary_channel(
                 )
 
     for channel in DEFAULT_CHANNEL_ORDER:
+        if channel == CHANNEL_WHATSAPP and not whatsapp_opt_in:
+            continue
         if channel_enabled(channel, prefs):
             reason = (
                 FallbackReason.PRIMARY
@@ -169,9 +171,16 @@ def resolve_fallback_channel(
     notif_prefs: dict[str, Any] | None,
     *,
     now: datetime | None = None,
+    email_floor: bool = False,
 ) -> FallbackDecision:
-    """Resolve the next channel after WhatsApp/SMS failure or undelivered SLA."""
+    """Resolve the next channel after WhatsApp/SMS failure or undelivered SLA.
+
+    ``email_floor`` is for messages that are not a choice (an order update): email is then
+    used even when the person switched it off, for example after a STOP.
+    """
     prefs = notif_prefs or {}
+    if email_floor:
+        prefs = {**prefs, CHANNEL_EMAIL: True}
     current = now or datetime.now(UTC)
 
     if context.channel == CHANNEL_WHATSAPP:
@@ -389,13 +398,14 @@ def evaluate_lifecycle_fallback(
     notif_prefs: dict[str, Any] | None,
     *,
     now: datetime | None = None,
+    email_floor: bool = False,
 ) -> FallbackDecision:
     """Entry point: primary channel for new messages or fallback for in-flight."""
     if context.send_failed or context.delivery_status not in {None, "", "pending", "sent"}:
-        return resolve_fallback_channel(context, notif_prefs, now=now)
+        return resolve_fallback_channel(context, notif_prefs, now=now, email_floor=email_floor)
 
     if context.channel == CHANNEL_WHATSAPP and context.sent_at is not None:
-        return resolve_fallback_channel(context, notif_prefs, now=now)
+        return resolve_fallback_channel(context, notif_prefs, now=now, email_floor=email_floor)
 
     if context.channel == CHANNEL_WHATSAPP and not whatsapp_attempt_allowed(
         notif_prefs or {},
