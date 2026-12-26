@@ -107,11 +107,11 @@ def preview_expired_licence_targets(
     script = f"""
 SELECT
   v.id::text,
-  coalesce(v.display_name, ''),
   (
     SELECT count(*)::text FROM public.vendor_listings vl
     WHERE vl.vendor_id = v.id AND vl.status IN ({statuses_sql})
-  )
+  ),
+  coalesce(v.display_name, '')
 FROM public.vendors v
 WHERE v.id IN ({ids_sql})
   AND v.status = 'active';
@@ -123,10 +123,12 @@ WHERE v.id IN ({ids_sql})
     previews: list[ExpiredLicencePreview] = []
     by_vendor: dict[str, tuple[str, int]] = {}
     for row in result.rows:
-        parts = row.split("|")
+        # The shop name is vendor-edited text and may contain "|", so it is the
+        # last column and only the first two separators split the row.
+        parts = row.split("|", 2)
         if len(parts) < 3:
             continue
-        by_vendor[parts[0]] = (parts[1], int(parts[2] or 0))
+        by_vendor[parts[0]] = (parts[2], int(parts[1] or 0))
     for vendor_id, target in first.items():
         if vendor_id not in by_vendor:
             continue

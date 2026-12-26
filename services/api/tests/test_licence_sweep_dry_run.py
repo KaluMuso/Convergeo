@@ -42,7 +42,7 @@ def test_preview_reads_only_and_dedupes_vendors() -> None:
     with patch("app.services.vendors.license_enforcement.run_sql_script") as run_mock:
         run_mock.return_value.ok = True
         run_mock.return_value.error = None
-        run_mock.return_value.rows = ["vendor-a|Test Pharmacy|3"]
+        run_mock.return_value.rows = ["vendor-a|3|Test Pharmacy"]
         previews = preview_expired_licence_targets([_TARGET, second])
 
     assert len(previews) == 1
@@ -132,3 +132,15 @@ def test_endpoint_real_run_needs_dry_run_false() -> None:
 def test_endpoint_rejects_missing_token() -> None:
     response = TestClient(app).post("/internal/sweepers/expired-licences")
     assert response.status_code in (401, 403)
+
+
+def test_preview_survives_a_pipe_in_the_shop_name() -> None:
+    with patch("app.services.vendors.license_enforcement.run_sql_script") as run_mock:
+        run_mock.return_value.ok = True
+        run_mock.return_value.error = None
+        run_mock.return_value.rows = ["vendor-a|3|A | B|5|C Pharmacy"]
+        previews = preview_expired_licence_targets([_TARGET])
+
+    assert len(previews) == 1
+    assert previews[0].shop_name == "A | B|5|C Pharmacy"
+    assert previews[0].listings_to_remove == 3
