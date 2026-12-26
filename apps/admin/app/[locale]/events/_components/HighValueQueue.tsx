@@ -19,8 +19,8 @@ export function HighValueQueue() {
     setError(null);
     try {
       const payload = await listHighValueQueue();
-      setItems(payload.items);
-      setThreshold(payload.threshold_ngwee);
+      setItems(Array.isArray(payload.items) ? payload.items : []);
+      setThreshold(Number.isInteger(payload.threshold_ngwee) ? payload.threshold_ngwee : null);
     } catch {
       setError(t("error"));
     } finally {
@@ -74,9 +74,11 @@ export function HighValueQueue() {
               <div>
                 <p className="font-medium">{item.title}</p>
                 <p className="text-sm text-muted">{t("status", { status: item.status })}</p>
-                <p className="text-sm text-muted">
-                  {t("projected", { amount: formatK(item.projected_gmv_ngwee) })}
-                </p>
+                {Number.isInteger(item.projected_gmv_ngwee) ? (
+                  <p className="text-sm text-muted">
+                    {t("projected", { amount: formatK(item.projected_gmv_ngwee) })}
+                  </p>
+                ) : null}
               </div>
               <button
                 type="button"
