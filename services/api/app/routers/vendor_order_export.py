@@ -25,6 +25,10 @@ from app.services.orders.export_csv import build_rows, render_csv
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 logger = logging.getLogger(__name__)
+
+# Text of the database error for a scope missing from the manifest
+# (public.bump_rate_counter, P0001).
+UNREGISTERED_SCOPE_MESSAGE: Final = "invalid rate counter scope"
 router = APIRouter(prefix="/vendor/orders", tags=["vendor-orders"])
 
 MAX_RANGE_DAYS: Final = 366
@@ -182,10 +186,13 @@ def export_vendor_orders_csv(
             limit=EXPORT_LIMIT_PER_MINUTE,
             client=service_client.client,
         )
-    except Exception:
-        # Same stance as the other rate limits: an unavailable or not-yet-registered
-        # limiter must not take the download away from the shop.
-        logger.warning("vendor_orders_export_rate_limiter_unavailable")
+    except Exception as exc:
+        # Only the one expected case lets the download through: the database
+        # rejecting this scope because its migration has not been pushed yet.
+        # A limiter that is down, or any other error, is NOT waved through.
+        if UNREGISTERED_SCOPE_MESSAGE not in str(exc).lower():
+            raise
+        logger.warning("vendor_orders_export_rate_scope_not_registered")
         allowed, retry_after = True, 0
     if not allowed:
         raise_rate_limited(

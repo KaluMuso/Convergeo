@@ -396,6 +396,17 @@ def test_ticket_and_service_orders_stay_out_of_the_accounts_file(client: TestCli
     assert "ticket line" not in resp.text and "service_deposit line" not in resp.text
 
 
+def test_export_does_not_wave_through_other_limiter_errors(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(**_k: Any) -> tuple[bool, int]:
+        raise RuntimeError("connection refused")
+
+    monkeypatch.setattr("app.routers.vendor_order_export.bump_rate_counter", boom)
+    with pytest.raises(RuntimeError, match="connection refused"):
+        client.get("/vendor/orders/export.csv", headers=AUTH)
+
+
 def test_export_still_downloads_when_the_limiter_scope_is_not_registered_yet(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
