@@ -350,6 +350,16 @@ def transition_product_merge(
         )
 
     idempotent = _guard_product_merge_transition(loser=loser, survivor_id=survivor_id)
+    survivor_status = str(survivor.get("status") or "")
+    if not idempotent and survivor_status != "active":
+        # Listings move onto the survivor. A survivor that is not approved (or already merged
+        # away) is hidden from shoppers, so the merge would take live listings off sale.
+        raise ProductMergeError(
+            "Merge into an approved product only",
+            code="product_survivor_not_active",
+            http_status=409,
+            details={"status": survivor_status},
+        )
     before = {
         "survivor": {
             "id": survivor["id"],
