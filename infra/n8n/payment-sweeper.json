@@ -163,6 +163,7 @@
   },
   "active": false,
   "settings": {
+    "timezone": "Africa/Lusaka",
     "executionOrder": "v1"
   },
   "versionId": "vd-p06-payment-sweeper",

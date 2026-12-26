@@ -107,6 +107,7 @@
   },
   "active": false,
   "settings": {
+    "timezone": "Africa/Lusaka",
     "executionOrder": "v1"
   },
   "versionId": "m09-p10-order-jobs",

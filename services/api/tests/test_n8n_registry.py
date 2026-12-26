@@ -67,3 +67,10 @@ def test_every_internal_endpoint_is_documented(workflow: Path) -> None:
         f"{workflow.name} calls internal endpoint(s) absent from "
         f"docs/ops/n8n-workflows.md: {missing} — update its Endpoint column"
     )
+
+
+@pytest.mark.parametrize("workflow", _workflow_files(), ids=lambda path: path.name)
+def test_every_workflow_names_its_timezone(workflow: Path) -> None:
+    """Cron hours must not depend on the n8n instance default (#1354)."""
+    document = json.loads(workflow.read_text(encoding="utf-8"))
+    assert document.get("settings", {}).get("timezone") == "Africa/Lusaka"
