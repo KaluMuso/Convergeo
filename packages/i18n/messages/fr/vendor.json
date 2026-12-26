@@ -1335,6 +1335,7 @@
         "failed": "Non livrée",
         "cancelled": "Annulé"
       },
+      "returning": "L'acheteur n'a pas reçu ce colis. Le livreur vous le rapporte.",
       "codDue": "Le livreur encaisse {amount} en espèces auprès de l'acheteur",
       "handoverNote": "L'acheteur donne un code au livreur pour confirmer la réception."
     },

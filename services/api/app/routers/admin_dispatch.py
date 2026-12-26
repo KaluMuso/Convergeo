@@ -199,6 +199,7 @@ class ReadyOrderOut(StrictModel):
     vendor_name: str
     delivery_zone: str | None
     cod: bool
+    cod_phone_confirmed_at: str | None = None
     cod_amount_ngwee: int
     subtotal_ngwee: int
     delivery_fee_ngwee: int
@@ -420,6 +421,7 @@ def get_board(
                 vendor_name=str(row.get("vendor_name") or ""),
                 delivery_zone=row.get("delivery_zone"),
                 cod=bool(row.get("cod")),
+                cod_phone_confirmed_at=_opt(row.get("cod_phone_confirmed_at")),
                 cod_amount_ngwee=int(row["cod_amount_ngwee"]),
                 subtotal_ngwee=int(row.get("subtotal_ngwee") or 0),
                 delivery_fee_ngwee=int(row.get("delivery_fee_ngwee") or 0),

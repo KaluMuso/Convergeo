@@ -7,7 +7,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import vendorMessages from "../../../../../../packages/i18n/messages/en/vendor.json";
 
-import { CourierStatusCard, type VendorCourierDispatch } from "./courier-status";
+import {
+  CourierStatusCard,
+  type VendorCourierDispatch,
+} from "./courier-status";
 
 afterEach(() => {
   cleanup();
@@ -36,7 +39,10 @@ describe("CourierStatusCard", () => {
   it("shows the assigned courier, status and COD amount", () => {
     renderCard(base);
     expect(screen.getByText("TownStar")).toBeInTheDocument();
-    expect(screen.getByTestId("vendor-courier-status")).toHaveAttribute("data-status", "accepted");
+    expect(screen.getByTestId("vendor-courier-status")).toHaveAttribute(
+      "data-status",
+      "accepted",
+    );
     expect(screen.getByText("Courier reference: TS-1042")).toBeInTheDocument();
     expect(
       screen.getByText("The rider collects K1,050.50 cash from the buyer"),
@@ -50,5 +56,13 @@ describe("CourierStatusCard", () => {
       .map((item) => item.querySelector("span")?.textContent);
     expect(steps).toEqual(["Looking for a rider", "Rider found"]);
     expect(screen.queryByText(/^[0-9]{6}$/)).not.toBeInTheDocument();
+  });
+
+  it("says the parcel is coming back and no longer asks for cash", () => {
+    renderCard({ ...base, status: "failed", returning_to_shop: true });
+    expect(
+      screen.getByText(/The rider is bringing it back to you/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/The rider collects/)).not.toBeInTheDocument();
   });
 });

@@ -259,7 +259,8 @@
     "handoverTitle": "Your delivery code",
     "handoverBody": "Check your items first. Then give this code to the rider. This tells us you got it, and we pay the seller.",
     "handoverAria": "Handover code {code}",
-    "failedBody": "We will try to deliver again and tell you here."
+    "failedBody": "We will try to deliver again and tell you here.",
+    "returningBody": "Your parcel is going back to the shop."
   },
   "help": {
     "title": "Need help with this order?",

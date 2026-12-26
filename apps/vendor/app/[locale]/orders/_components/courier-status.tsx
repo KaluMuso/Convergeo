@@ -13,7 +13,16 @@ export type VendorCourierDispatch = {
   courier_reference: string | null;
   cod_amount_ngwee: number;
   timeline: Array<{ status: VendorCourierStatus; at: string }>;
+  /** The rider couldn't deliver and is bringing the parcel back to this shop. */
+  returning_to_shop?: boolean;
 };
+
+/** Cash is only still to be collected while the parcel is on its way to the buyer. */
+const IN_FLIGHT: ReadonlySet<VendorCourierStatus> = new Set([
+  "requested",
+  "accepted",
+  "picked_up",
+]);
 
 export type VendorDeliveryResponse = {
   enabled: boolean;
@@ -38,7 +47,10 @@ export function CourierStatusCard({ dispatch }: CourierStatusCardProps) {
       data-testid="vendor-courier-status"
       data-status={dispatch.status}
     >
-      <h2 id="vendor-courier-heading" className="text-sm font-semibold text-text">
+      <h2
+        id="vendor-courier-heading"
+        className="text-sm font-semibold text-text"
+      >
         {t("heading")}
       </h2>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -52,16 +64,24 @@ export function CourierStatusCard({ dispatch }: CourierStatusCardProps) {
         </span>
       </div>
       {dispatch.courier_reference ? (
-        <p className="text-xs text-text-2">{t("reference", { ref: dispatch.courier_reference })}</p>
+        <p className="text-xs text-text-2">
+          {t("reference", { ref: dispatch.courier_reference })}
+        </p>
       ) : null}
-      {dispatch.cod_amount_ngwee > 0 ? (
+      {dispatch.returning_to_shop ? (
+        <p className="text-sm text-text">{t("returning")}</p>
+      ) : null}
+      {dispatch.cod_amount_ngwee > 0 && IN_FLIGHT.has(dispatch.status) ? (
         <p className="text-sm text-text-2">
           {t("codDue", { amount: formatK(dispatch.cod_amount_ngwee) })}
         </p>
       ) : null}
       <ol className="flex flex-col gap-1">
         {steps.map((step) => (
-          <li key={`${step.status}-${step.at}`} className="flex justify-between gap-2 text-xs">
+          <li
+            key={`${step.status}-${step.at}`}
+            className="flex justify-between gap-2 text-xs"
+          >
             <span className="text-text">{t(`statuses.${step.status}`)}</span>
             <time className="font-mono text-text-2" dateTime={step.at}>
               {formatLusakaDateTime(new Date(step.at), locale)}

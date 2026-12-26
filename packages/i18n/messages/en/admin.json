@@ -1342,7 +1342,7 @@
     },
     "codPhoneConfirm": {
       "checkoutPhoneLabel": "Phone typed at checkout (not verified)",
-      "checkoutPhoneMissing": "No phone number was typed at checkout. Ask the shop or customer another way.",
+      "checkoutPhoneMissing": "The customer didn't type a phone number at checkout. Call the number on their account, or ask the shop.",
       "title": "COD phone confirmation",
       "pending": "Call the customer to confirm this cash-on-delivery order before you dispatch.",
       "confirmed": "Confirmed by phone {at}",
@@ -2366,6 +2366,7 @@
       "rateLimited": "Too many attempts. Wait a moment and try again.",
       "codeFormat": "Enter the 6-digit code.",
       "podFormat": "Enter a Cloudinary public_id, not a URL.",
+      "proofRequired": "Enter the customer's 6-digit code, or add a delivery photo.",
       "reasonRequired": "Add a reason.",
       "disabled": "Courier dispatch is switched off.",
       "zoneNotServed": "This courier does not serve the order's delivery zone.",
@@ -2385,7 +2386,8 @@
       "attemptsExhausted": "Two attempts failed. Return the parcel to the shop.",
       "returnNotAllowed": "A return is only possible after a failed delivery.",
       "vendorSelfDelivery": "The shop delivers this order itself.",
-      "codPhoneConfirmRequired": "Confirm this COD order by phone on the order detail page before dispatch."
+      "codPhoneConfirmRequired": "Confirm this COD order by phone on the order detail page before dispatch.",
+      "consentRequired": "The customer hasn't agreed to share their address with a courier. Ask them to turn it on in the shop under Account, Data & privacy."
     },
     "couriers": {
       "title": "Couriers",

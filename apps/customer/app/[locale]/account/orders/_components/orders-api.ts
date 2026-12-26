@@ -107,6 +107,8 @@ export type CourierDelivery = {
   timeline: Array<{ status: CourierDeliveryStatus; at: string }>;
   /** Only ever returned to the order owner, and only while the dispatch is in flight. */
   handover_code: string | null;
+  /** The rider couldn't deliver and is taking the parcel back to the shop. */
+  returning_to_shop?: boolean;
 };
 
 /** Pay at the door (flag `pay_at_door`). Never carries phone numbers or Lenco references. */
@@ -137,16 +139,22 @@ export type OrderDeliveryResponse = {
   dispatch: CourierDelivery | null;
 };
 
-export function createOrdersApiClient(getToken: () => string | null | Promise<string | null>) {
+export function createOrdersApiClient(
+  getToken: () => string | null | Promise<string | null>,
+) {
   const client = createApiClient({ baseUrl: getApiBaseUrl(), getToken });
 
   return {
-    listOrders: () => client.request<{ groups: CheckoutGroup[] }>("/account/orders"),
-    getOrder: (orderId: string) => client.request<OrderDetail>(`/account/orders/${orderId}`),
+    listOrders: () =>
+      client.request<{ groups: CheckoutGroup[] }>("/account/orders"),
+    getOrder: (orderId: string) =>
+      client.request<OrderDetail>(`/account/orders/${orderId}`),
     getGiftReceipt: (orderId: string) =>
       client.request<GiftReceipt>(`/account/orders/${orderId}/gift-receipt`),
     getDelivery: (orderId: string) =>
-      client.request<OrderDeliveryResponse>(`/account/orders/${orderId}/delivery`),
+      client.request<OrderDeliveryResponse>(
+        `/account/orders/${orderId}/delivery`,
+      ),
     getDoorPayment: (orderId: string) =>
       client.request<DoorPayment>(`/account/orders/${orderId}/door-payment`),
   };

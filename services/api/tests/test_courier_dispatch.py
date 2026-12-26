@@ -1014,7 +1014,13 @@ class TestDeliveryAuthzHttp:
 
         board = client.get("/admin/dispatch/board", headers=AUTH)
         assert board.status_code == 200
-        assert any(row["order_id"] == order_id for row in board.json()["ready_orders"])
+        ready = {row["order_id"]: row for row in board.json()["ready_orders"]}
+        # The page refuses to assign a cash order without this time.
+        assert ready[order_id]["cod_phone_confirmed_at"] is not None
+        unconfirmed = _make_order(db, phone_confirmed=False)
+        board = client.get("/admin/dispatch/board", headers=AUTH)
+        ready = {row["order_id"]: row for row in board.json()["ready_orders"]}
+        assert ready[unconfirmed]["cod_phone_confirmed_at"] is None
 
         dispatch = client.post(
             "/admin/dispatch/requests",

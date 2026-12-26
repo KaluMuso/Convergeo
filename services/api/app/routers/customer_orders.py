@@ -417,12 +417,8 @@ def build_customer_timeline(
         else:
             rank = STATUS_RANK.get(path_key, 0)
             if status == "cancelled":
-                if rank < current_rank:
-                    step_state = "completed"
-                elif rank == current_rank:
-                    step_state = "current"
-                else:
-                    step_state = "skipped"
+                # The order stopped here: no step is still "now".
+                step_state = "completed" if rank <= current_rank else "skipped"
             elif rank < current_rank:
                 step_state = "completed"
             elif rank == current_rank:

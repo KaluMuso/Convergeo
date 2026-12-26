@@ -56,7 +56,9 @@ export function DispatchCard({
 }: DispatchCardProps) {
   const t = useTranslations("admin.dispatch");
   const [openAction, setOpenAction] = useState<DispatchAction | null>(null);
-  const [courierRef, setCourierRef] = useState(dispatch.courier_reference ?? "");
+  const [courierRef, setCourierRef] = useState(
+    dispatch.courier_reference ?? "",
+  );
   const [reason, setReason] = useState("");
   const [podId, setPodId] = useState("");
   const [code, setCode] = useState("");
@@ -64,12 +66,16 @@ export function DispatchCard({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [message, setMessage] = useState<MessageState>(null);
-  const [failureCode, setFailureCode] = useState<FailureCode>("customer_unavailable");
+  const [failureCode, setFailureCode] = useState<FailureCode>(
+    "customer_unavailable",
+  );
   const cashDue = riderCashDueNgwee(dispatch);
   const paidAtDoor = dispatch.cod_amount_ngwee > 0 && cashDue === 0;
   const [cashText, setCashText] = useState(ngweeToKwachaText(cashDue || null));
   const [cashMethod, setCashMethod] = useState<"cash" | "mobile_money">("cash");
-  const [costText, setCostText] = useState(ngweeToKwachaText(dispatch.actual_cost_ngwee ?? null));
+  const [costText, setCostText] = useState(
+    ngweeToKwachaText(dispatch.actual_cost_ngwee ?? null),
+  );
 
   const actions = flagEnabled ? actionsFor(dispatch) : [];
   const stale = isStale(dispatch);
@@ -101,10 +107,18 @@ export function DispatchCard({
       return;
     }
     const classified = classifyAdminRequestError(err);
-    setError(classified.kind === "permission" ? t("errors.permissionDenied") : t("errors.generic"));
+    setError(
+      classified.kind === "permission"
+        ? t("errors.permissionDenied")
+        : t("errors.generic"),
+    );
   };
 
-  const run = async (path: string, body: Record<string, unknown>, success?: string) => {
+  const run = async (
+    path: string,
+    body: Record<string, unknown>,
+    success?: string,
+  ) => {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -116,8 +130,10 @@ export function DispatchCard({
       setOpenAction(null);
       if (success) setNotice(success);
       onChanged();
+      return true;
     } catch (err) {
       fail(err);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -130,6 +146,10 @@ export function DispatchCard({
         setError(t("errors.codeFormat"));
         return;
       }
+      if (!proofIsCode && !podId.trim()) {
+        setError(t("errors.proofRequired"));
+        return;
+      }
       if (!proofIsCode && !isPodPublicIdWellFormed(podId)) {
         setError(t("errors.podFormat"));
         return;
@@ -139,7 +159,7 @@ export function DispatchCard({
         setError(t("errors.codRequired"));
         return;
       }
-      await run(
+      const saved = await run(
         `/admin/dispatch/requests/${dispatch.id}/complete`,
         {
           handover_code: proofIsCode ? code.trim() : null,
@@ -149,7 +169,8 @@ export function DispatchCard({
         },
         t("complete.success"),
       );
-      setCode("");
+      // Keep the code after a refusal, so the admin only corrects the cash and tries again.
+      if (saved) setCode("");
       return;
     }
     if (action === "returned") {
@@ -169,10 +190,13 @@ export function DispatchCard({
       setBusy(true);
       setError(null);
       try {
-        await ordersApi.request(`/admin/dispatch/requests/${dispatch.id}/cost`, {
-          method: "PATCH",
-          body: JSON.stringify({ actual_cost_ngwee: cost }),
-        });
+        await ordersApi.request(
+          `/admin/dispatch/requests/${dispatch.id}/cost`,
+          {
+            method: "PATCH",
+            body: JSON.stringify({ actual_cost_ngwee: cost }),
+          },
+        );
         setOpenAction(null);
         setNotice(t("cost.success"));
         onChanged();
@@ -191,10 +215,13 @@ export function DispatchCard({
       setBusy(true);
       setError(null);
       try {
-        await ordersApi.request(`/admin/dispatch/requests/${dispatch.id}/handover`, {
-          method: "POST",
-          body: JSON.stringify({ code: code.trim() }),
-        });
+        await ordersApi.request(
+          `/admin/dispatch/requests/${dispatch.id}/handover`,
+          {
+            method: "POST",
+            body: JSON.stringify({ code: code.trim() }),
+          },
+        );
         setCode("");
         setOpenAction(null);
         setNotice(t("handover.success"));
@@ -211,7 +238,10 @@ export function DispatchCard({
             return;
           }
           if (handover.kind === "locked") {
-            const minutes = Math.max(1, Math.ceil((handover.retryAfter ?? 60) / 60));
+            const minutes = Math.max(
+              1,
+              Math.ceil((handover.retryAfter ?? 60) / 60),
+            );
             setError(t("errors.handoverLocked", { minutes }));
             return;
           }
@@ -258,7 +288,11 @@ export function DispatchCard({
         method: "POST",
         body: JSON.stringify({ channel }),
       });
-      setNotice(result.enqueued ? t("notify.queued", { channel }) : t("notify.duplicate"));
+      setNotice(
+        result.enqueued
+          ? t("notify.queued", { channel })
+          : t("notify.duplicate"),
+      );
       onChanged();
     } catch (err) {
       fail(err);
@@ -287,7 +321,9 @@ export function DispatchCard({
     }
   };
 
-  const shareUrl = message ? whatsAppShareUrl(message.whatsappTo, message.text) : null;
+  const shareUrl = message
+    ? whatsAppShareUrl(message.whatsappTo, message.text)
+    : null;
 
   return (
     <li
@@ -297,7 +333,9 @@ export function DispatchCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1">
-          <p className="font-mono text-sm text-text">{dispatch.order_reference}</p>
+          <p className="font-mono text-sm text-text">
+            {dispatch.order_reference}
+          </p>
           <p className="text-xs text-muted">
             {t("active.meta", {
               courier: dispatch.courier_name,
@@ -342,15 +380,17 @@ export function DispatchCard({
             </p>
           </div>
         ) : null}
-        <div>
-          <p className="text-text">
-            {cashDue > 0
-              ? t("active.codDue", { amount: formatK(cashDue) })
-              : paidAtDoor
-                ? t("doorPayment.states.paid")
-                : t("active.prepaid")}
-          </p>
-        </div>
+        {dispatch.direction === "return" ? null : (
+          <div>
+            <p className="text-text">
+              {cashDue > 0
+                ? t("active.codDue", { amount: formatK(cashDue) })
+                : paidAtDoor
+                  ? t("doorPayment.states.paid")
+                  : t("active.prepaid")}
+            </p>
+          </div>
+        )}
         {dispatch.quoted_price_ngwee !== null ? (
           <div>
             <p className="text-muted">
@@ -380,7 +420,9 @@ export function DispatchCard({
         ) : null}
         {dispatch.notify_count > 0 ? (
           <div>
-            <p className="text-muted">{t("active.notified", { count: dispatch.notify_count })}</p>
+            <p className="text-muted">
+              {t("active.notified", { count: dispatch.notify_count })}
+            </p>
           </div>
         ) : null}
         {dispatch.failure_reason ? (
@@ -408,7 +450,8 @@ export function DispatchCard({
           <div>
             <p
               className={
-                dispatch.door_payment_state === "paid" || dispatch.door_payment_state === "cash"
+                dispatch.door_payment_state === "paid" ||
+                dispatch.door_payment_state === "cash"
                   ? "text-success"
                   : dispatch.door_payment_state === "exception" ||
                       dispatch.door_payment_state === "failed"
@@ -423,8 +466,13 @@ export function DispatchCard({
         ) : null}
       </div>
 
-      {flagEnabled && doorPaymentEnabled && doorPaymentActions(dispatch).length > 0 ? (
-        <div className="flex flex-wrap gap-2" aria-label={t("doorPayment.title")}>
+      {flagEnabled &&
+      doorPaymentEnabled &&
+      doorPaymentActions(dispatch).length > 0 ? (
+        <div
+          className="flex flex-wrap gap-2"
+          aria-label={t("doorPayment.title")}
+        >
           {doorPaymentActions(dispatch).map((action) => (
             <button
               key={action}
@@ -475,7 +523,9 @@ export function DispatchCard({
 
       {message ? (
         <div className="space-y-2">
-          <p className="text-xs font-medium text-muted">{t("notify.messageTitle")}</p>
+          <p className="text-xs font-medium text-muted">
+            {t("notify.messageTitle")}
+          </p>
           <textarea
             readOnly
             className="min-h-32 w-full rounded-md border border-border px-3 py-2 font-mono text-xs"
@@ -502,7 +552,9 @@ export function DispatchCard({
               key={action}
               type="button"
               className={`inline-flex min-h-11 items-center rounded-md border px-3 text-sm ${
-                openAction === action ? "border-primary text-primary" : "border-border text-text"
+                openAction === action
+                  ? "border-primary text-primary"
+                  : "border-border text-text"
               }`}
               onClick={() => {
                 setError(null);
@@ -535,9 +587,13 @@ export function DispatchCard({
                   maxLength={6}
                   value={code}
                   placeholder={t("handover.placeholder")}
-                  onChange={(change) => setCode(change.target.value.replace(/[^0-9]/g, ""))}
+                  onChange={(change) =>
+                    setCode(change.target.value.replace(/[^0-9]/g, ""))
+                  }
                 />
-                <span className="block text-xs text-muted">{t("complete.proofHelp")}</span>
+                <span className="block text-xs text-muted">
+                  {t("complete.proofHelp")}
+                </span>
               </label>
               {code.trim().length === 0 ? (
                 <label className="block space-y-1 text-sm">
@@ -565,24 +621,32 @@ export function DispatchCard({
                     />
                   </label>
                   <label className="block space-y-1 text-sm">
-                    <span className="text-muted">{t("complete.methodLabel")}</span>
+                    <span className="text-muted">
+                      {t("complete.methodLabel")}
+                    </span>
                     <select
                       className="min-h-11 w-full rounded-md border border-border px-3"
                       value={cashMethod}
                       onChange={(change) =>
                         setCashMethod(
-                          change.target.value === "mobile_money" ? "mobile_money" : "cash",
+                          change.target.value === "mobile_money"
+                            ? "mobile_money"
+                            : "cash",
                         )
                       }
                     >
                       <option value="cash">{t("complete.methodCash")}</option>
-                      <option value="mobile_money">{t("complete.methodMobileMoney")}</option>
+                      <option value="mobile_money">
+                        {t("complete.methodMobileMoney")}
+                      </option>
                     </select>
                   </label>
                 </div>
               ) : (
                 <p className="text-xs text-muted">
-                  {paidAtDoor ? t("doorPayment.states.paid") : t("complete.prepaidHelp")}
+                  {paidAtDoor
+                    ? t("doorPayment.states.paid")
+                    : t("complete.prepaidHelp")}
                 </p>
               )}
             </div>
@@ -597,7 +661,9 @@ export function DispatchCard({
                 placeholder={t("returned.notePlaceholder")}
                 onChange={(change) => setReason(change.target.value)}
               />
-              <span className="block text-xs text-muted">{t("returned.help")}</span>
+              <span className="block text-xs text-muted">
+                {t("returned.help")}
+              </span>
             </label>
           ) : null}
           {openAction === "recordCost" ? (
@@ -622,9 +688,13 @@ export function DispatchCard({
                 maxLength={6}
                 value={code}
                 placeholder={t("handover.placeholder")}
-                onChange={(change) => setCode(change.target.value.replace(/[^0-9]/g, ""))}
+                onChange={(change) =>
+                  setCode(change.target.value.replace(/[^0-9]/g, ""))
+                }
               />
-              <span className="block text-xs text-muted">{t("handover.help")}</span>
+              <span className="block text-xs text-muted">
+                {t("handover.help")}
+              </span>
             </label>
           ) : null}
           {openAction === "accept" || openAction === "pickUp" ? (
@@ -646,7 +716,9 @@ export function DispatchCard({
                 className="min-h-11 w-full rounded-md border border-border px-3"
                 value={failureCode}
                 onChange={(change) => {
-                  const next = FAILURE_CODES.find((value) => value === change.target.value);
+                  const next = FAILURE_CODES.find(
+                    (value) => value === change.target.value,
+                  );
                   if (next) setFailureCode(next);
                 }}
               >

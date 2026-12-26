@@ -49,6 +49,7 @@ class CustomerDispatchOut(StrictModel):
     cod_amount_ngwee: int
     timeline: list[DeliveryStepOut]
     handover_code: str | None
+    returning_to_shop: bool = False
 
 
 class VendorDispatchOut(StrictModel):
@@ -57,6 +58,7 @@ class VendorDispatchOut(StrictModel):
     courier_reference: str | None
     cod_amount_ngwee: int
     timeline: list[DeliveryStepOut]
+    returning_to_shop: bool = False
 
 
 class CustomerDeliveryResponse(StrictModel):
@@ -110,6 +112,7 @@ def get_customer_order_delivery(
             courier_reference=view.get("courier_reference"),
             cod_amount_ngwee=int(view.get("cod_amount_ngwee") or 0),
             timeline=_timeline(view),
+            returning_to_shop=bool(view.get("returning_to_shop")),
             handover_code=view.get("handover_code"),
         ),
     )
@@ -136,6 +139,7 @@ def get_vendor_order_delivery(
             courier_reference=view.get("courier_reference"),
             cod_amount_ngwee=int(view.get("cod_amount_ngwee") or 0),
             timeline=_timeline(view),
+            returning_to_shop=bool(view.get("returning_to_shop")),
         ),
     )
 
