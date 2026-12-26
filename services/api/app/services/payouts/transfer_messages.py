@@ -37,6 +37,7 @@ from app.services.payouts.retry import (
     _notify_customer_refund_paid,
     retry_payout_row,
 )
+from app.services.refunds.state import complete_refund_from_provider_payout
 
 logger = logging.getLogger(__name__)
 
@@ -160,6 +161,9 @@ def _finish_paid(service_client: Any, event: str, payout: dict[str, Any]) -> str
         _notify_customer_refund_paid(
             service_client, payout_id=str(payout["id"]), provider_status="successful"
         )
+        # True when the refund is completed. It is not when no refund in progress is linked.
+        if not complete_refund_from_provider_payout(service_client, payout_id=str(payout["id"])):
+            return "person"
     return "settled"
 
 
@@ -179,15 +183,16 @@ def _answer_without_lenco(payout: dict[str, Any], now: datetime) -> str | None:
 
 
 @dataclass
-class _QuickAnswers:
-    """Lenco's status call, cut off early. A cut-off call pauses the payout like any error."""
+class _GivenAnswer:
+    """Hands an answer Lenco already gave (or its error) to the retry path."""
 
-    querier: TransferStatusQuerier
+    answer: Any = None
+    error: Exception | None = None
 
-    async def query_transfer_status(self, reference: str) -> Any:
-        return await asyncio.wait_for(
-            self.querier.query_transfer_status(reference), LENCO_ANSWER_SECONDS
-        )
+    async def query_transfer_status(self, _reference: str) -> Any:
+        if self.error is not None:
+            raise self.error
+        return self.answer
 
 
 async def _ask_lenco(
@@ -197,18 +202,33 @@ async def _ask_lenco(
     now: datetime,
 ) -> str:
     """Same three answers. May raise when Lenco cannot be asked."""
+    lenco = querier or _lenco_status_client()
+    try:
+        answer = _GivenAnswer(
+            await asyncio.wait_for(
+                lenco.query_transfer_status(str(payout["lenco_reference"])), LENCO_ANSWER_SECONDS
+            )
+        )
+    except TimeoutError:
+        # Our own short limit. Write nothing: a pause on the payout would also stop the retry
+        # job, which waits longer for the same answer.
+        raise
+    except Exception as exc:
+        answer = _GivenAnswer(error=exc)
     try:
         outcome = await retry_payout_row(
             service_client,
             payout,
-            query_transfer_status=_QuickAnswers(querier or _lenco_status_client()),
+            query_transfer_status=answer,
             initiate_momo_payout=_never_send,
             initiate_bank_payout=_never_send,
             now=now,
         )
     except PayoutObservationMismatch:
         return "person"  # already held by the retry path
-    return {"completed": "settled", "manual": "person"}.get(outcome, "waiting")
+    if outcome == "completed":
+        return _finish_paid(service_client, "transfer.successful", payout)
+    return "person" if outcome == "manual" else "waiting"
 
 
 async def settle_transfer_messages(

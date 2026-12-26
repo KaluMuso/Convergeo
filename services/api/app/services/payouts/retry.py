@@ -280,7 +280,8 @@ def _update_if_unchanged(
     Two runs can ask Lenco about one payout at the same time (the retry job and a transfer
     message). The slower answer must not turn a payout the other run marked paid back into a
     waiting one, or take off a hold: a held payout is also ``processing``, but its dispatch
-    state differs. ``False`` means the other run was first and nothing was written.
+    state differs. ``False`` means the other run was first and nothing was written. A confirmed
+    success is still written whatever the state: the money has left.
     """
     query = (
         service_client.client.table("payouts")

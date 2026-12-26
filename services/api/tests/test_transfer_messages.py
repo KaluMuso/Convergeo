@@ -254,18 +254,24 @@ async def test_untrusted_message_is_ignored(
     assert message["quarantine_reason"] == "untrusted_webhook_evidence"
 
 
-async def test_refund_payout_completes_without_the_shop_ledger(
+async def test_refund_payout_completes_its_refund_without_the_shop_ledger(
     service: FakeServiceClient, ledger: MagicMock, shop_told: MagicMock
 ) -> None:
     payout = _payout(service, "rfd-msg-1")
     payout["resolve_snapshot"]["kind"] = "customer_refund"
+    refund = {
+        "id": str(uuid.uuid4()),
+        "order_id": str(uuid.uuid4()),
+        "status": "awaiting_payout",
+        "payout_ref": payout["id"],
+    }
+    service.client.table("refunds").rows.append(refund)
     _message(service, "rfd-msg-1")
 
-    with patch("app.services.payouts.retry._notify_customer_refund_paid") as refund_done:
-        assert (await _tick(service, _lenco(reference="rfd-msg-1"))).settled == 1
+    assert (await _tick(service, _lenco(reference="rfd-msg-1"))).settled == 1
 
     assert payout["status"] == "paid"
-    refund_done.assert_called_once()
+    assert refund["status"] == "completed"
     ledger.assert_not_called()
     shop_told.assert_not_called()
 
@@ -274,7 +280,7 @@ async def test_lenco_unreachable_keeps_the_message_then_gives_up_after_a_day(
     service: FakeServiceClient, ledger: MagicMock
 ) -> None:
     payout, message = _payout(service), _message(service)
-    lenco = MagicMock(query_transfer_status=AsyncMock(side_effect=TimeoutError()))
+    lenco = MagicMock(query_transfer_status=AsyncMock(side_effect=ConnectionError()))
 
     stats = await _tick(service, lenco)
     assert (stats.waiting, stats.errors) == (1, 1)
@@ -294,7 +300,7 @@ async def test_calls_to_lenco_are_limited_per_tick(
     for number in range(LENCO_CALLS_PER_TICK + 2):
         _payout(service, f"pay-many-{number}")
         _message(service, f"pay-many-{number}")
-    lenco = MagicMock(query_transfer_status=AsyncMock(side_effect=TimeoutError()))
+    lenco = MagicMock(query_transfer_status=AsyncMock(side_effect=ConnectionError()))
 
     await _tick(service, lenco)
     assert lenco.query_transfer_status.await_count == LENCO_CALLS_PER_TICK
@@ -353,7 +359,8 @@ async def test_slow_lenco_is_cut_off(
 
     stats = await _tick(service, MagicMock(query_transfer_status=hang))
     assert (stats.waiting, stats.errors) == (1, 1)
-    assert payout["resolve_snapshot"]["next_retry_at"]
+    # No pause on the payout: the retry job waits longer and must not be held back.
+    assert "next_retry_at" not in payout["resolve_snapshot"]
 
     monkeypatch.setattr(transfer_messages, "START_NO_CALL_AFTER_SECONDS", 0.0)
     lenco = _lenco()
@@ -385,9 +392,12 @@ async def test_paid_refund_payout_still_finishes_its_refund(service: FakeService
     payout["resolve_snapshot"]["kind"] = "customer_refund"
     message = _message(service, "rfd-msg-2")
 
-    with patch.object(
-        transfer_messages, "_notify_customer_refund_paid", side_effect=[RuntimeError(), None]
-    ) as finish:
+    with (
+        patch.object(
+            transfer_messages, "_notify_customer_refund_paid", side_effect=[RuntimeError(), None]
+        ) as finish,
+        patch.object(transfer_messages, "complete_refund_from_provider_payout", return_value=True),
+    ):
         assert (await _tick(service, _lenco())).waiting == 1
         assert message["processed_at"] is None
         assert (await _tick(service, _lenco())).settled == 1
@@ -484,6 +494,17 @@ async def test_slower_answer_cannot_take_off_a_hold(
     except TimeoutError:
         assert outcome is None
     assert payout["resolve_snapshot"] == held
+
+
+async def test_paid_refund_payout_without_its_refund_goes_to_a_person(
+    service: FakeServiceClient,
+) -> None:
+    payout = _payout(service, "rfd-msg-3", status="paid")
+    payout["resolve_snapshot"]["kind"] = "customer_refund"
+    message = _message(service, "rfd-msg-3")
+
+    assert (await _tick(service, _lenco())).needs_a_person == 1
+    assert message["processed_at"]
 
 
 def _drain_tick(client: Any) -> Any:
