@@ -10,6 +10,8 @@ const request = vi.fn();
 const translate = (key: string, values?: Record<string, unknown>) =>
   values ? `${key}:${JSON.stringify(values)}` : key;
 vi.mock("next-intl", () => ({ useTranslations: () => translate }));
+const permissions = vi.hoisted(() => ({ unrestricted: true }));
+vi.mock("../../../../lib/roles-api", () => ({ useAdminPermissions: () => permissions }));
 vi.mock("./api", () => ({
   ordersApi: { request: (...args: unknown[]) => request(...args) },
 }));
@@ -43,6 +45,7 @@ async function mount() {
 describe("PinQueuePanel", () => {
   beforeEach(() => {
     request.mockReset();
+    permissions.unrestricted = true;
     document.body.innerHTML = "";
   });
 
@@ -79,6 +82,13 @@ describe("PinQueuePanel", () => {
   ])("shows nothing when %s", async (_name, arrange) => {
     arrange();
     const host = await mount();
+    expect(host.innerHTML).toBe("");
+  });
+
+  it("asks the API for nothing when the login is not a full admin", async () => {
+    permissions.unrestricted = false;
+    const host = await mount();
+    expect(request).not.toHaveBeenCalled();
     expect(host.innerHTML).toBe("");
   });
 

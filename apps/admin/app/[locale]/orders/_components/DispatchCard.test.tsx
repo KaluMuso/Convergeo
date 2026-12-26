@@ -14,6 +14,8 @@ vi.mock("next-intl", () => ({
   useTranslations: () => translate,
   useLocale: () => "en",
 }));
+const permissions = vi.hoisted(() => ({ unrestricted: true }));
+vi.mock("../../../../lib/roles-api", () => ({ useAdminPermissions: () => permissions }));
 vi.mock("./api", () => ({
   ordersApi: { request: (...args: unknown[]) => request(...args) },
 }));
@@ -65,6 +67,7 @@ describe.each([
 ])("DispatchCard %s without the buyer's delivery PIN", (action, path) => {
   beforeEach(async () => {
     request.mockReset();
+    permissions.unrestricted = true;
     onChanged.mockReset();
     document.body.innerHTML = "";
     host = document.createElement("div");
@@ -104,5 +107,28 @@ describe.each([
     await submit();
     expect(body(1).pin_override_reason).toBe("Buyer confirmed by phone");
     expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not ask a limited login for a reason it may not give", async () => {
+    permissions.unrestricted = false;
+    const inputs = host.querySelectorAll<HTMLInputElement>("form input");
+    await type(inputs[inputs.length - 1] as HTMLInputElement, "proof/photo_2");
+    request.mockRejectedValueOnce(new ApiError("delivery_pin_required", "PIN", { status: 409 }));
+    await submit();
+    expect(host.textContent).toContain("forbidden");
+    expect(reasonField()).toBeNull();
+  });
+
+  it("leaves the reason out when the customer's handover code is entered instead", async () => {
+    if (action !== "complete") return;
+    request.mockRejectedValueOnce(new ApiError("delivery_pin_required", "PIN", { status: 409 }));
+    await submit();
+    await type(reasonField() as HTMLTextAreaElement, "Buyer confirmed by phone");
+    await type(host.querySelector("form input") as HTMLInputElement, "123456");
+    expect(reasonField()).toBeNull();
+    request.mockResolvedValueOnce({});
+    await submit();
+    expect(body(1).handover_code).toBe("123456");
+    expect(body(1)).not.toHaveProperty("pin_override_reason");
   });
 });

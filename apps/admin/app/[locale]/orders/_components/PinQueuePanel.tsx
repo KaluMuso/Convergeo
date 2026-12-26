@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { useAdminPermissions } from "../../../../lib/roles-api";
 import { classifyAdminRequestError } from "../../_components/admin-request";
 import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
 
@@ -31,6 +32,8 @@ type Props = { locale: string };
  */
 export function PinQueuePanel({ locale }: Props) {
   const t = useTranslations("admin.orders.pinQueue");
+  // The API refuses everyone else and writes the refusal to the audit log, so don't ask.
+  const isFullAdmin = useAdminPermissions()?.unrestricted === true;
   const [rows, setRows] = useState<Row[]>([]);
   const [failed, setFailed] = useState(false);
 
@@ -48,9 +51,10 @@ export function PinQueuePanel({ locale }: Props) {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (isFullAdmin) void load();
+  }, [isFullAdmin, load]);
 
+  if (!isFullAdmin) return null;
   if (failed) {
     return (
       <AdminLoadFailure

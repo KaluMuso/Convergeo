@@ -11,6 +11,8 @@ import type { OrderDetail } from "./api";
 const request = vi.fn();
 const translate = (key: string) => key;
 vi.mock("next-intl", () => ({ useTranslations: () => translate }));
+const permissions = vi.hoisted(() => ({ unrestricted: true }));
+vi.mock("../../../../lib/roles-api", () => ({ useAdminPermissions: () => permissions }));
 vi.mock("./api", () => ({
   ordersApi: { request: (...args: unknown[]) => request(...args) },
 }));
@@ -56,6 +58,7 @@ function body(call: number): Record<string, unknown> {
 describe("DispatchPanel without the buyer's delivery PIN", () => {
   beforeEach(async () => {
     request.mockReset();
+    permissions.unrestricted = true;
     onSuccess.mockReset();
     document.body.innerHTML = "";
     await mount();
@@ -98,5 +101,13 @@ describe("DispatchPanel without the buyer's delivery PIN", () => {
     );
     await tickAndSubmit();
     expect(host.textContent).toContain("forbidden");
+  });
+
+  it("does not ask a limited login for a reason it may not give", async () => {
+    permissions.unrestricted = false;
+    request.mockRejectedValueOnce(new ApiError("delivery_pin_required", "PIN", { status: 409 }));
+    await tickAndSubmit();
+    expect(host.textContent).toContain("forbidden");
+    expect(reasonField()).toBeNull();
   });
 });

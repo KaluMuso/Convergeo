@@ -5,6 +5,7 @@ import { formatK } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { useAdminPermissions } from "../../../../lib/roles-api";
 import { classifyAdminRequestError } from "../../_components/admin-request";
 
 import { ordersApi } from "./api";
@@ -57,6 +58,8 @@ export function DispatchCard({
 }: DispatchCardProps) {
   const t = useTranslations("admin.dispatch");
   const tPin = useTranslations("admin.orders.pinReason");
+  const permissions = useAdminPermissions();
+  const mayFinishWithoutPin = !permissions || permissions.unrestricted;
   const [openAction, setOpenAction] = useState<DispatchAction | null>(null);
   const [courierRef, setCourierRef] = useState(dispatch.courier_reference ?? "");
   const [reason, setReason] = useState("");
@@ -95,12 +98,15 @@ export function DispatchCard({
       setError(t(known[err.code] as string));
       return;
     }
-    if (err instanceof ApiError && err.code === "delivery_pin_required") {
+    if (err instanceof ApiError && err.code === "delivery_pin_required" && mayFinishWithoutPin) {
       setPinReasonAsked(true);
       setError(tPin("required"));
       return;
     }
-    if (err instanceof ApiError && err.code === "delivery_pin_override_forbidden") {
+    if (
+      err instanceof ApiError &&
+      (err.code === "delivery_pin_override_forbidden" || err.code === "delivery_pin_required")
+    ) {
       setError(tPin("forbidden"));
       return;
     }
