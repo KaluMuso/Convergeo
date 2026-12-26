@@ -68,4 +68,50 @@ describe("order return page", () => {
     expect(getOrder).toHaveBeenCalledWith("ord-1");
     expect(JSON.stringify(tree)).toContain(orders.return.title);
   });
+
+  it("asks which item when the order has several and none is chosen", async () => {
+    getOrder.mockResolvedValueOnce({
+      id: "ord-2",
+      items: [
+        { id: "item-1", title: "Lamp" },
+        { id: "item-2", title: "Kettle" },
+      ],
+    });
+    const tree = JSON.stringify(
+      await OrderReturnPage({
+        params: Promise.resolve({ locale: "en", id: "ord-2" }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+    expect(tree).toContain(orders.return.chooseItem);
+    expect(tree).toContain("Kettle");
+    expect(tree).toContain("return?item=item-2");
+    expect(tree).not.toContain(orders.return.title);
+  });
+
+  it("goes straight to the form when an item is chosen", async () => {
+    getOrder.mockResolvedValueOnce({
+      id: "ord-2",
+      items: [
+        { id: "item-1", title: "Lamp" },
+        { id: "item-2", title: "Kettle" },
+      ],
+    });
+    const tree = await OrderReturnPage({
+      params: Promise.resolve({ locale: "en", id: "ord-2" }),
+      searchParams: Promise.resolve({ item: "item-2" }),
+    });
+    expect(JSON.stringify(tree)).toContain(orders.return.title);
+    expect(JSON.stringify(tree)).toContain("item-2");
+    expect(JSON.stringify(tree)).not.toContain("item-1");
+  });
+
+  it("shows not found for an item that is not on the order", async () => {
+    await expect(
+      OrderReturnPage({
+        params: Promise.resolve({ locale: "en", id: "ord-1" }),
+        searchParams: Promise.resolve({ item: "other" }),
+      }),
+    ).rejects.toThrow();
+  });
 });

@@ -196,7 +196,7 @@
     "back": "Retour à la commande",
     "lane1": {
       "title": "Article cassé ou incorrect",
-      "body": "Vous êtes remboursé en entier, livraison comprise. Le vendeur paie le retour."
+      "body": "Vous êtes remboursé en entier, livraison comprise. Convergeo prend en charge le trajet retour."
     },
     "lane2": {
       "title": "J'ai changé d'avis",
@@ -224,7 +224,8 @@
     "error": "Impossible d'envoyer votre retour. Vérifiez votre connexion et réessayez.",
     "errors": {
       "rateLimited": "Trop d'essais. Attendez une minute, puis réessayez."
-    }
+    },
+    "chooseItem": "Quel article voulez-vous retourner ?"
   },
   "reviewPrompt": {
     "title": "Comment s'est passée votre commande ?",
