@@ -80,6 +80,9 @@ describe("FlagEditor confirm toggles", () => {
     await act(async () => toggle("checkout_unverified_contact_phone").click());
     expect(request).toHaveBeenCalledTimes(1);
     expect(document.body.querySelector('[data-testid="confirm-dangerous-hint"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="confirm-subject"]')?.textContent).toBe(
+      "checkout_unverified_contact_phone",
+    );
     expect(toggle("checkout_unverified_contact_phone").checked).toBe(false);
     await act(async () => confirmButton().click());
     expect(request).toHaveBeenCalledWith("/admin/config/flags/checkout_unverified_contact_phone", {

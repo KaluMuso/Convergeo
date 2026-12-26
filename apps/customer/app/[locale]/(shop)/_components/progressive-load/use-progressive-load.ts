@@ -111,6 +111,18 @@ export function useProgressiveLoad<T extends { id: string }>(
   const autoLoadsRef = useRef(0);
   const pendingScrollRef = useRef<{ y: number; items: T[] } | null>(null);
   const restoringRef = useRef(false);
+  // Pending "scroll again" timers of a restore; cancelled when the list goes away.
+  const restoreTimersRef = useRef<{ frame: number | null; timeout: number | null }>({
+    frame: null,
+    timeout: null,
+  });
+  const cancelRestoreTimers = () => {
+    const timers = restoreTimersRef.current;
+    if (timers.frame !== null) window.cancelAnimationFrame(timers.frame);
+    if (timers.timeout !== null) window.clearTimeout(timers.timeout);
+    timers.frame = null;
+    timers.timeout = null;
+  };
   const entryIdRef = useRef<string | null>(null);
   const placeSavedRef = useRef(false);
   const itemsRef = useRef(items);
@@ -124,6 +136,7 @@ export function useProgressiveLoad<T extends { id: string }>(
 
   // Reset when filters / sort / query / locale change (new SSR page props).
   useLayoutEffect(() => {
+    cancelRestoreTimers();
     abortRef.current?.abort();
     abortRef.current = null;
     requestIdRef.current += 1;
@@ -173,12 +186,20 @@ export function useProgressiveLoad<T extends { id: string }>(
     }
     window.scrollTo(0, y);
     // The router or browser may scroll after us; apply again on the next frames.
-    window.requestAnimationFrame(() => window.scrollTo(0, y));
-    window.setTimeout(() => {
+    cancelRestoreTimers();
+    restoreTimersRef.current.frame = window.requestAnimationFrame(() => {
+      restoreTimersRef.current.frame = null;
+      window.scrollTo(0, y);
+    });
+    restoreTimersRef.current.timeout = window.setTimeout(() => {
+      restoreTimersRef.current.timeout = null;
       window.scrollTo(0, y);
       restoringRef.current = false;
     }, 150);
   }, [items]);
+
+  // Leaving the list must not leave a timer that scrolls the next page the shopper opens.
+  useEffect(() => cancelRestoreTimers, []);
 
   useEffect(() => {
     if (!restore) return;

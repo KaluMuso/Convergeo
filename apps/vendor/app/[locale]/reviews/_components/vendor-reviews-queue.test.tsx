@@ -12,7 +12,7 @@ vi.mock("@vergeo/auth/use-session", () => ({
 }));
 vi.mock("@vergeo/config", () => ({ createApiClient: () => ({ request }) }));
 vi.mock("@vergeo/ui/src/media/cloudinary-image", () => ({
-  CloudinaryImage: () => null,
+  CloudinaryImage: ({ publicId }: { publicId: string }) => <span data-testid={publicId} />,
 }));
 vi.mock("next-intl", () => ({
   useTranslations: (ns?: string) => (key: string) => (ns ? `${ns}.${key}` : key),
@@ -50,6 +50,26 @@ describe("VendorReviewsQueue", () => {
     render(<VendorReviewsQueue />);
     expect(screen.queryByTestId("reviews-empty-state")).toBeNull();
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it("sizes review photos by their wrapper, so each stays a thumbnail", async () => {
+    request.mockResolvedValueOnce([
+      {
+        id: "r1",
+        order_item_id: "i1",
+        rating: 5,
+        body: "Great",
+        photos: ["reviews/one"],
+        vendor_reply: null,
+        vendor_reply_at: null,
+        reply_editable_until: null,
+        item_title: "Phone",
+        created_at: "2026-12-16T10:00:00Z",
+      },
+    ]);
+    render(<VendorReviewsQueue locale="en" />);
+    const box = (await screen.findByTestId("reviews/one")).parentElement;
+    expect(box?.className).toContain("size-16 shrink-0");
   });
 
   it("shows the stored masked reply, not the typed text, after saving (#1604)", async () => {

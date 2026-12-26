@@ -113,6 +113,12 @@ export const SPEC_CLASSIFICATION: readonly SpecEntry[] = [
       "price/content integrity scan on browse surfaces; independent of viewport and network profile.",
   },
   {
+    file: "e2e-checkout-contact.spec.ts",
+    class: "BEHAVIORAL_ONCE",
+    rationale:
+      "mock-API contact step for a buyer with no account phone: 422 refusals then continue; pins 360×800.",
+  },
+  {
     file: "event-ticket.spec.ts",
     class: "BEHAVIORAL_ONCE",
     rationale:
