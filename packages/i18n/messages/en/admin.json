@@ -3,6 +3,17 @@
     "name": "Convergeo Admin"
   },
   "title": "Admin console",
+  "requestErrors": {
+    "forbidden": "Your role cannot do this. Ask a super admin if you think it should.",
+    "signedOut": "Your session has ended. Sign in again, then retry.",
+    "conflict": "This cannot be done in its current state, or someone else changed it. Reload the page to see the latest before you try again.",
+    "invalid": "Some details are not accepted. Check what you entered and try again.",
+    "rateLimited": "Too many tries in a short time. Wait a minute, then try again.",
+    "notFound": "This record is gone or the link is wrong. Go back to the list and open it again.",
+    "network": "Could not reach the server. Check your connection, reload to see the latest, then try again.",
+    "server": "The server had a problem. Reload to see whether it went through before you try again, and tell the tech team if it keeps happening.",
+    "unknown": "Something went wrong. Try again."
+  },
   "listKit": {
     "toolbar": {
       "search": "Search",
@@ -372,9 +383,15 @@
     },
     "deliveryZones": {
       "title": "Delivery zones",
-      "subtitle": "Lusaka delivery bands and fees (ngwee).",
+      "subtitle": "Lusaka delivery bands and fees (kwacha).",
       "zoneKey": "Zone",
       "feeNgwee": "Fee (ngwee)",
+      "feeKwacha": "Fee (K)",
+      "feeRequired": "Enter a fee for {zone}. Type 0 if delivery there is free.",
+      "feeInvalid": "The fee for {zone} is not an amount. Use kwacha, for example 25 or 25.50.",
+      "confirmTitle": "Change {zone}?",
+      "confirmOff": "Switching {zone} off changes what buyers in that area are offered. Place a test order there afterwards to check the delivery fee.",
+      "confirmFree": "This makes delivery in {zone} free for buyers. Confirm only if that is what you want.",
       "active": "Active",
       "empty": "No delivery zones configured yet."
     },
@@ -1270,6 +1287,8 @@
       "stepUpcoming": "Upcoming:",
       "copyOrderId": "Copy order ID",
       "advancedEscrow": "Advanced: manual escrow hold / release",
+      "courierSteps": "Courier accepted, picked up and the handover code are recorded on the dispatch board.",
+      "openDispatchBoard": "Open dispatch board",
       "untitledItem": "Unnamed item"
     },
     "dispatch": {
@@ -1395,7 +1414,8 @@
       "failure": "Could not save phone confirmation.",
       "permissionDenied": "You do not have permission to record phone confirmation.",
       "requiredForDispatch": "Confirm this COD order by phone before dispatch.",
-      "notApplicable": "Not a cash-on-delivery order."
+      "notApplicable": "Not a cash-on-delivery order.",
+      "ownShop": "This order is from your own shop. Ask another admin to call and confirm it."
     },
     "delivery": {
       "title": "Delivery and cash",
@@ -1407,6 +1427,7 @@
       "copyPhone": "Copy customer phone number",
       "whatsapp": "WhatsApp",
       "noPhone": "No phone number on file.",
+      "phoneFromCheckout": "Typed at checkout, not verified.",
       "dropoff": "Drop-off (landmark and GPS)",
       "copyAddress": "Copy drop-off address",
       "openMap": "Open map",

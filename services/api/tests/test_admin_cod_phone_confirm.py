@@ -40,9 +40,7 @@ def cod_phone_client(
     service_wrapper = MagicMock()
     service_wrapper.client = fake_client
     app.dependency_overrides[get_supabase_client] = lambda: service_wrapper
-    monkeypatch.setattr(
-        "app.core.auth.get_supabase_service_client", lambda: service_wrapper
-    )
+    monkeypatch.setattr("app.core.auth.get_supabase_service_client", lambda: service_wrapper)
     _mock_audit_insert(monkeypatch)
     with TestClient(app, raise_server_exceptions=False) as client:
         yield client
@@ -153,3 +151,27 @@ def test_finance_read_cannot_confirm_phone(
         json={},
     )
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("actor_roles", "refused"),
+    [(frozenset({"admin"}), True), (frozenset({"admin", "superadmin"}), False)],
+)
+def test_owner_cannot_confirm_own_shop_order_unless_superadmin(
+    fake_client: FakeSupabaseClient, actor_roles: frozenset[str], refused: bool
+) -> None:
+    shop_id = "aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa"
+    fake_client.tables["vendors"].rows.append({"id": shop_id, "owner_user_id": ADMIN_ID})
+    fake_client.tables["orders"].rows.append({"id": ORDER_ID, "cod": True, "vendor_id": shop_id})
+    service = MagicMock()
+    service.client = fake_client
+
+    if not refused:
+        confirm_cod_phone(service, order_id=ORDER_ID, actor_id=ADMIN_ID, actor_roles=actor_roles)
+        assert fake_client.tables["orders"].rows[-1]["cod_phone_confirmed_by"] == ADMIN_ID
+        return
+
+    with pytest.raises(AppError) as exc:
+        confirm_cod_phone(service, order_id=ORDER_ID, actor_id=ADMIN_ID, actor_roles=actor_roles)
+    assert exc.value.code == "cod_phone_confirm_own_shop"
+    assert not fake_client.tables["orders"].rows[-1].get("cod_phone_confirmed_at")

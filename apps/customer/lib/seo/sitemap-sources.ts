@@ -57,7 +57,10 @@ export async function fetchCategorySitemapEntries(): Promise<CategorySitemapRow[
         .select("category_path, updated_at")
         .eq("entity_kind", "product")
         .eq("is_public", true)
-        .not("category_path", "is", null),
+        .not("category_path", "is", null)
+        // A catalogue product with no live listing has no price; it must not make its
+        // category look stocked.
+        .not("price_min_ngwee", "is", null),
     ]);
 
     if (categoriesResult.error || !Array.isArray(categoriesResult.data)) {

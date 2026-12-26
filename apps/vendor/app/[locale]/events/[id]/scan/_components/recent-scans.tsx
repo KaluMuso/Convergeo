@@ -19,6 +19,7 @@ function formatTime(iso: string): string {
     return new Intl.DateTimeFormat(undefined, {
       hour: "numeric",
       minute: "2-digit",
+      timeZone: "Africa/Lusaka",
     }).format(new Date(iso));
   } catch {
     return iso;
@@ -49,7 +50,13 @@ export function RecentScans({ items }: RecentScansProps) {
         {t("scan.eventCheckIn.recent.heading")}
       </h2>
       {items.length === 0 ? (
-        <p style={{ margin: 0, fontSize: "var(--fs-small)", color: "var(--text-3)" }}>
+        <p
+          style={{
+            margin: 0,
+            fontSize: "var(--fs-small)",
+            color: "var(--text-3)",
+          }}
+        >
           {t("scan.eventCheckIn.recent.empty")}
         </p>
       ) : (
@@ -80,7 +87,9 @@ export function RecentScans({ items }: RecentScansProps) {
               }}
             >
               <span>
-                {t("scan.eventCheckIn.recent.ticket", { ticketId: item.ticketId.slice(0, 8) })}
+                {t("scan.eventCheckIn.recent.ticket", {
+                  ticketId: item.ticketId.slice(0, 8),
+                })}
               </span>
               <span style={{ color: "var(--text-3)" }}>{formatTime(item.scannedAt)}</span>
             </li>

@@ -164,6 +164,31 @@ describe("VendorVerifyResultCard", () => {
   });
 });
 
+describe("VendorVerifyResultCard logo", () => {
+  it("is sized by its wrapper so it cannot push the shop name off the card", () => {
+    render(
+      <VendorVerifyResultCard
+        locale="en"
+        vendor={{
+          slug: "demo-shop",
+          displayName: "Demo Shop",
+          logoUrl: "shops/demo",
+          verified: true,
+          kycTier: 2,
+          joinedAt: "2026-01-15T10:00:00Z",
+        }}
+        labels={
+          { verified: "Verified", kycLevels: { tier2: "Tier 2" } } as React.ComponentProps<
+            typeof VendorVerifyResultCard
+          >["labels"]
+        }
+      />,
+    );
+    const box = document.querySelector("[data-image-stage]");
+    expect(box?.parentElement).toHaveClass("size-14", "shrink-0");
+  });
+});
+
 describe("VendorVerifyBadge", () => {
   const labels = {
     verified: "Verified",
