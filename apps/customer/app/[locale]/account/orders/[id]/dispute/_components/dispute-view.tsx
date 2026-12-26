@@ -168,14 +168,35 @@ export function DisputePageView({
         baseUrl: getApiBaseUrl(),
         getToken: () => accessToken,
       });
-      const response = await client.request<DisputeResponse>(`/disputes/orders/${orderId}`, {
+      const opened = await client.request<{
+        dispute_id: string;
+        order_id: string;
+        status: string;
+      }>(`/disputes/orders/${orderId}`, {
         method: "POST",
         body: JSON.stringify({
           description,
           evidence_paths: evidencePaths,
         }),
       });
-      setDispute(response);
+      // The open call only returns the new id and status, not the history. Load the full
+      // dispute so the page has everything it shows. If that read fails the dispute is
+      // still saved, so show what we know instead of an error.
+      let loaded: DisputeResponse;
+      try {
+        loaded = await client.request<DisputeResponse>(`/disputes/orders/${orderId}`);
+      } catch {
+        loaded = {
+          id: opened.dispute_id,
+          order_id: opened.order_id,
+          status: opened.status,
+          evidence_paths: evidencePaths,
+          vendor_response: null,
+          admin_decision: null,
+          timeline: [],
+        };
+      }
+      setDispute(loaded);
       setSuccess(true);
       router.refresh();
     } catch (caught) {
@@ -213,16 +234,18 @@ export function DisputePageView({
       {dispute ? (
         <section className="space-y-4 rounded border border-border bg-surface p-4">
           <p className="text-sm font-medium text-display-ink">
-            {t("statusDisplay", { status: statusLabel(dispute.status, labels) })}
+            {t("statusDisplay", {
+              status: statusLabel(dispute.status, labels),
+            })}
           </p>
           {dispute.vendor_response ? (
             <p className="text-sm text-text-2">{dispute.vendor_response}</p>
           ) : null}
-          {dispute.timeline.length > 0 ? (
+          {(dispute.timeline ?? []).length > 0 ? (
             <div className="space-y-2">
               <h3 className="font-display text-h3 text-display-ink">{labels.timelineTitle}</h3>
               <ol className="space-y-2 text-sm text-text-2">
-                {dispute.timeline.map((entry) => (
+                {(dispute.timeline ?? []).map((entry) => (
                   <li key={`${entry.at}-${entry.to_status}`}>
                     {statusLabel(entry.to_status, labels)}
                     {entry.note ? t("timelineNote", { note: entry.note }) : null}
