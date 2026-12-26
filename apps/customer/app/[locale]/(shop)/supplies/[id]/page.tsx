@@ -157,7 +157,7 @@ export default async function SupplyDetailPage({ params }: PageProps) {
         : t("gate.bodyBlocked");
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 motion-rise md:py-4">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 md:py-4">
       <nav aria-label={t("breadcrumbAria")} className="text-sm">
         <Link
           href={`/${locale}/supplies`}
