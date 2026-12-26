@@ -294,9 +294,16 @@ def test_a_waiting_order_does_not_block_the_next_cash_order_in_the_transaction(
     db.run("UPDATE public.orders SET cod = false WHERE cod;")
     order_id = _shipped_order(db)
     db.run(f"UPDATE public.orders SET cod = true WHERE id = '{order_id}';")
-    guard = (
-        "BEGIN;\n" + cod_open_order_guard_sql(f"'{CUSTOMER_ID}'", "gen_random_uuid()") + "ROLLBACK;"
+    # The next checkout is a real, saved one: the guard may read its total.
+    group_id = str(uuid.uuid4())
+    saved = db.run(
+        f"""INSERT INTO public.checkout_groups (id, customer_id, idempotency_key,
+              subtotal_ngwee, delivery_fee_ngwee, total_ngwee, status, contact_phone)
+            VALUES ('{group_id}', '{CUSTOMER_ID}', 'chk-{group_id}', 100, 0, 100,
+              'pending', '+260970000001');"""
     )
+    assert saved.ok, saved.error
+    guard = "BEGIN;\n" + cod_open_order_guard_sql(f"'{CUSTOMER_ID}'", f"'{group_id}'") + "ROLLBACK;"
     assert COD_OPEN_ORDER_MARKER in str(db.run(guard).error)
     db.run(
         "UPDATE public.order_delivery_pins SET admin_review_at = now() "
