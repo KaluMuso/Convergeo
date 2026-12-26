@@ -30,6 +30,7 @@
         "payment_received": "⚠ We received your payment. It is held safely by Convergeo until delivery.",
         "points_earned": "⚠ You earned {points} points. You now have {balance}.",
         "quote_received": "Mwapokelela quote iipya. Linganyeni no kusuminisha mu app.",
+        "refund_sent": "⚠ Your refund was sent to your Mobile Money number.",
         "rfq_expired": "⚠ Your service request expired without a quote. You can post it again.",
         "rfq_reply": "⚠ You have a new reply on your request.",
         "ticket_issued": "Tiketi yenu naipwa. Langisheni QR code pa mwinshi."
@@ -111,6 +112,7 @@
         "payment_received": "We received your payment. It is held safely by Convergeo until delivery.",
         "points_earned": "You earned {points} points. You now have {balance}.",
         "quote_received": "You received a new quote. Compare and accept it in the app.",
+        "refund_sent": "Your refund was sent to your Mobile Money number.",
         "rfq_expired": "Your service request expired without a quote. You can post it again.",
         "rfq_reply": "You have a new reply on your request.",
         "ticket_issued": "Your ticket is ready. Open it to show the QR code at the gate."
@@ -192,6 +194,7 @@
         "payment_received": "Nous avons reçu votre paiement. Il est conservé en sécurité par Convergeo jusqu'à la livraison.",
         "points_earned": "Vous avez gagné {points} points. Vous en avez maintenant {balance}.",
         "quote_received": "Vous avez reçu un nouveau devis. Comparez-le et acceptez-le dans l'application.",
+        "refund_sent": "Votre remboursement a été envoyé sur votre numéro Mobile Money.",
         "rfq_expired": "Votre demande de service a expiré sans devis. Vous pouvez la republier.",
         "rfq_reply": "Vous avez une nouvelle réponse à votre demande.",
         "ticket_issued": "Votre billet est prêt. Ouvrez-le pour présenter le QR code à l'entrée."
@@ -273,6 +276,7 @@
         "payment_received": "⚠ We received your payment. It is held safely by Convergeo until delivery.",
         "points_earned": "⚠ You earned {points} points. You now have {balance}.",
         "quote_received": "Mwalandira quote yatsopano. Yerekezerani ndi kuvomereza mu app.",
+        "refund_sent": "⚠ Your refund was sent to your Mobile Money number.",
         "rfq_expired": "⚠ Your service request expired without a quote. You can post it again.",
         "rfq_reply": "⚠ You have a new reply on your request.",
         "ticket_issued": "Tikiti yanu yakonzeka. Onetsani QR code pa geti."
@@ -354,6 +358,7 @@
         "payment_received": "我们已收到您的付款，Convergeo 会在送达前妥善保管。",
         "points_earned": "您获得了 {points} 积分，现在共有 {balance} 积分。",
         "quote_received": "您收到了新的报价。请在应用中比较并接受。",
+        "refund_sent": "您的退款已发送到您的 Mobile Money 号码。",
         "rfq_expired": "您的服务请求已过期且无报价，可重新发布。",
         "rfq_reply": "您的询价有新的回复。",
         "ticket_issued": "您的门票已就绪。入场时请出示二维码。"

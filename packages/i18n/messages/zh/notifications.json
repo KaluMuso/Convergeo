@@ -273,7 +273,8 @@
       "order_refund_required": "卖家无法完成您的订单，我们正在为您安排退款。",
       "payment_received": "我们已收到您的付款，Convergeo 会在送达前妥善保管。",
       "rfq_expired": "您的服务请求已过期且无报价，可重新发布。",
-      "rfq_reply": "您的询价有新的回复。"
+      "rfq_reply": "您的询价有新的回复。",
+      "refund_sent": "您的退款已发送到您的 Mobile Money 号码。"
     },
     "vendor": {
       "order_placed": "新订单 {ref}。请确认后开始处理。",

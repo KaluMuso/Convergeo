@@ -169,6 +169,13 @@ def _payout_sent(p: Mapping[str, Any]) -> str:
     return f"Convergeo: your payout of K{amount} is on its way to your {dest}."
 
 
+def _refund_sent(p: Mapping[str, Any]) -> str:
+    amount = _amount(p, "amount_ngwee")
+    ref = _text(p, "order_reference", "your order")
+    dest = _text(p, "destination_label", "your Mobile Money number")
+    return f"Convergeo: your refund of K{amount} for order {ref} was sent to {dest}."
+
+
 def _payout_failed(p: Mapping[str, Any]) -> str:
     amount = _amount(p, "amount_ngwee")
     return (
@@ -235,6 +242,7 @@ SMS_TEMPLATES: dict[str, Callable[[Mapping[str, Any]], str]] = {
     "dispute_opened": _dispute_opened,
     "dispute_resolved": _dispute_resolved,
     "payout_sent": _payout_sent,
+    "refund_sent": _refund_sent,
     "payout_failed": _payout_failed,
     "vendor_order_unconfirmed_alert": _vendor_order_unconfirmed_alert,
     "gift_recipient_notice": _gift_recipient_notice,

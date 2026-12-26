@@ -36,6 +36,7 @@ WhatsAppTemplateId = Literal[
     "dispute_resolved",
     "payout_sent",
     "payout_failed",
+    "refund_sent",
     "points_earned",
     "vendor_weekly_digest",
     "vendor_order_unconfirmed_alert",
@@ -341,6 +342,15 @@ def _map_order_cancelled(payload: Mapping[str, Any]) -> tuple[str, ...]:
     )
 
 
+def _map_refund_sent(payload: Mapping[str, Any]) -> tuple[str, ...]:
+    """{{1}} refund amount, {{2}} order reference, {{3}} destination label."""
+    return (
+        format_k(_require_int(payload, "amount_ngwee")),
+        _require_str(payload, "order_reference"),
+        _optional_str(payload, "destination_label", fallback="your Mobile Money number"),
+    )
+
+
 def _map_payment_failed(payload: Mapping[str, Any]) -> tuple[str, ...]:
     return (
         format_k(_require_int(payload, "amount_ngwee")),
@@ -604,6 +614,11 @@ WHATSAPP_TEMPLATES: dict[WhatsAppTemplateId, WhatsAppTemplateDefinition] = {
         template_id="payout_sent",
         meta_template_name="payout_sent",
         map_variables=_map_payout_sent,
+    ),
+    "refund_sent": WhatsAppTemplateDefinition(
+        template_id="refund_sent",
+        meta_template_name="refund_sent",
+        map_variables=_map_refund_sent,
     ),
     "payout_failed": WhatsAppTemplateDefinition(
         template_id="payout_failed",
