@@ -88,10 +88,14 @@ class FakeQuery:
             return MagicMock(data=[row])
         if self._pending_op == "update":
             assert self._payload is not None
-            for row in self._parent.rows:
-                if all(row.get(col) == val for op, col, val in self._filters if op == "eq"):
-                    row.update(self._payload)
-            return MagicMock(data=[])
+            updated = [
+                row
+                for row in self._parent.rows
+                if all(row.get(col) == val for op, col, val in self._filters if op == "eq")
+            ]
+            for row in updated:
+                row.update(self._payload)
+            return MagicMock(data=[dict(row) for row in updated])  # like PostgREST
         rows = self._parent._filter_rows(self._filters)
         if self._order is not None:
             col, desc = self._order

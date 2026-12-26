@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -28,6 +29,7 @@ from tests.test_refunds import (
     _seed_order,
 )
 
+_LONG_AGO = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
 # _seed_order defaults: 100_000 items + 5_000 delivery = 105_000 paid.
 PAID = 105_000
 
@@ -251,6 +253,7 @@ class TestCapFailureMarkingIsNotLoadBearing:
                     "amount_ngwee": PAID,
                     "status": "processing",
                     "breakdown": {"phase": "pre_release", "idempotency_key": "dispute-1"},
+                    "created_at": _LONG_AGO,
                 }
             )
             with pytest.raises(AppError) as exc:
@@ -295,3 +298,101 @@ class TestCapFailureMarkingIsNotLoadBearing:
         # The marking was lost, so the row is still 'processing' - the retry test
         # above proves the next same-key call re-checks the cap.
         assert [r["status"] for r in refunds.rows] == ["processing"]
+
+
+class TestCapRejectionNeverHidesALivePayout:
+    """#1932: the ``failed`` marking must not overwrite a refund that already moved on."""
+
+    def _run(self, moved_to: str) -> tuple[dict[str, Any], FakeSupabaseClient]:
+        """A same-key call moves the row to ``moved_to`` just before the cap rejects it."""
+        fake = FakeSupabaseClient()
+        _seed_order(fake)
+        service = FakeServiceClient(fake)
+        fake.tables["refunds"].rows.append(
+            {
+                "id": "shared-refund",
+                "order_id": ORDER_ID,
+                "source_key": execute_mod._refund_source_key("dispute-1", ORDER_ID),
+                "lane": 1,
+                "amount_ngwee": PAID,
+                "status": "processing",
+                "breakdown": {"phase": "pre_release", "idempotency_key": "dispute-1"},
+                "created_at": _LONG_AGO,
+            }
+        )
+
+        def other_call_wins(*_: Any, **__: Any) -> None:
+            row = next(r for r in fake.tables["refunds"].rows if r["id"] == "shared-refund")
+            row.update(status=moved_to, payout_ref="payout-live", breakdown={"live": True})
+            raise AppError("refund_exceeds_paid", "over cap", 409, {})
+
+        with (
+            _env(fake, _summary(charge=PAID)) as post,
+            patch.object(execute_mod, "_assert_within_paid_cap", other_call_wins),
+            pytest.raises(AppError) as exc,
+        ):
+            _refund(service, "dispute-1")
+        assert exc.value.code == "refund_exceeds_paid"
+        post.assert_not_called()
+        return next(r for r in fake.tables["refunds"].rows if r["id"] == "shared-refund"), fake
+
+    @pytest.mark.parametrize(
+        "moved_to", ["awaiting_payout", "needs_destination", "manual_review", "completed"]
+    )
+    def test_a_refund_that_moved_on_is_left_alone(self, moved_to: str) -> None:
+        row, fake = self._run(moved_to)
+        assert row["status"] == moved_to
+        assert row["payout_ref"] == "payout-live"
+        assert row["breakdown"] == {"live": True}
+        # Still counted, so the paid-amount cap keeps seeing the live payout.
+        assert execute_mod._refunded_total_ngwee(FakeServiceClient(fake), ORDER_ID) == PAID
+
+    def test_a_refund_still_processing_is_marked_failed_with_its_reason(self) -> None:
+        row, _ = self._run("processing")
+        assert row["status"] == "failed"
+        assert row["breakdown"]["rejected_reason"] == "refund_exceeds_paid"
+
+    @pytest.mark.parametrize("behind", ["recent", "no_date", "ledger", "clawback", "payout"])
+    def test_a_refund_another_call_may_still_be_paying_is_not_marked_failed(
+        self, behind: str
+    ) -> None:
+        """The first call posts and queues the payout while the row is still processing."""
+        from app.services.payments.references import make_refund_reference
+
+        fake = FakeSupabaseClient()
+        _seed_order(fake)
+        base = execute_mod._stable_ledger_key_base("dispute-1", ORDER_ID)
+        created_at = {"recent": datetime.now(UTC).isoformat(), "no_date": None}
+        fake.tables["refunds"].rows.append(
+            {
+                "id": "shared-refund",
+                "order_id": ORDER_ID,
+                "source_key": execute_mod._refund_source_key("dispute-1", ORDER_ID),
+                "lane": 1,
+                "amount_ngwee": PAID,
+                "status": "processing",
+                "breakdown": {"phase": "pre_release", "idempotency_key": "dispute-1"},
+                "created_at": created_at.get(behind, _LONG_AGO),
+            }
+        )
+        if behind in {"ledger", "clawback"}:
+            fake.tables["ledger_transactions"].rows.append(
+                {"id": "t1", "idempotency_key": f"{base}-{behind}"}
+            )
+        if behind == "payout":
+            fake.tables["payouts"].rows.append(
+                {"id": "p1", "lenco_reference": make_refund_reference(base)}
+            )
+
+        def over_cap(*_: Any, **__: Any) -> None:
+            raise AppError("refund_exceeds_paid", "over cap", 409, {})
+
+        with (
+            _env(fake, _summary(charge=PAID)),
+            patch.object(execute_mod, "_assert_within_paid_cap", over_cap),
+            pytest.raises(AppError) as exc,
+        ):
+            _refund(FakeServiceClient(fake), "dispute-1")
+        assert exc.value.code == "refund_exceeds_paid"
+        assert fake.tables["refunds"].rows[0]["status"] == "processing"
+        assert execute_mod._refunded_total_ngwee(FakeServiceClient(fake), ORDER_ID) == PAID

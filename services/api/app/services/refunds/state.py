@@ -163,6 +163,27 @@ def mark_refund_awaiting_payout(
     )
 
 
+def mark_processing_refund_failed(
+    service_client: ServiceRoleClient,
+    *,
+    refund_id: str,
+    breakdown: dict[str, Any],
+) -> bool:
+    """Compare-and-swap ``processing`` → ``failed``; ``False`` when the row had moved on.
+
+    The status is part of the UPDATE's own filter, so a payout queued by a concurrent call
+    between the caller's read and this write is never overwritten.
+    """
+    response = (
+        service_client.client.table("refunds")
+        .update({"status": RefundStatus.FAILED.value, "breakdown": breakdown})
+        .eq("id", refund_id)
+        .eq("status", RefundStatus.PROCESSING.value)
+        .execute()
+    )
+    return bool(_rows(response))
+
+
 def complete_refund_from_provider_payout(
     service_client: ServiceRoleClient,
     *,
