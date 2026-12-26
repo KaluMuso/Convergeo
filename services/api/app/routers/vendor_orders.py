@@ -15,7 +15,9 @@ from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.events import emit_order_lifecycle
 from app.services.orders.state import (
+    AUTO_CONFIRM_NOTE,
     PREPAID_PAYMENT_REQUIRED_EVENTS,
+    SYSTEM_ACTOR_ID,
     ActorRole,
     OrderEvent,
     OrderStatus,
@@ -51,6 +53,8 @@ ACTION_EVENT_MAP: dict[VendorActionName, OrderEvent] = {
 }
 
 STATUS_NOTIFICATION_TEMPLATE = "order_status_changed"
+# Written by the admin dispatch action (admin_orders._build_dispatch_note).
+DISPATCH_NOTE_PREFIX = "[dispatch] "
 REFUND_NOTIFICATION_TEMPLATE = "order_refund_required"
 
 
@@ -384,10 +388,32 @@ def _load_order_items(service_client: _ServiceRoleClient, order_id: str) -> list
     return items
 
 
+def _visible_note(
+    *, actor: str | None, to_status: str, note: str | None, participants: set[str]
+) -> str | None:
+    """The part of an event note the shop may read; anything unrecognised is hidden."""
+    if note is None or actor in participants or note.startswith(DISPATCH_NOTE_PREFIX):
+        return note
+    if actor != SYSTEM_ACTOR_ID:
+        return None
+    # On completion the shop only needs the automatic note.
+    if to_status == "completed" and note != AUTO_CONFIRM_NOTE:
+        return None
+    return note
+
+
 def _load_order_timeline(
     service_client: _ServiceRoleClient,
     order_id: str,
+    *,
+    viewer_id: str,
+    customer_id: str,
 ) -> list[OrderEventSummary]:
+    """The shop's order history.
+
+    The shop sees its own notes, the customer's and automatic ones, plus the courier and
+    tracking note. Other people's notes are for staff, and other people are not identified.
+    """
     response = (
         service_client.client.table("order_events")
         .select("id, from_status, to_status, note, created_at, actor")
@@ -395,16 +421,24 @@ def _load_order_timeline(
         .order("created_at", desc=False)
         .execute()
     )
+    rows = _rows(response)
+    participants = {viewer_id, customer_id}
     timeline: list[OrderEventSummary] = []
-    for row in _rows(response):
+    for row in rows:
+        actor = str(row["actor"]) if row.get("actor") else None
         timeline.append(
             OrderEventSummary(
                 id=str(row["id"]),
                 from_status=str(row["from_status"]) if row.get("from_status") else None,
                 to_status=str(row["to_status"]),
-                note=str(row["note"]) if row.get("note") else None,
+                note=_visible_note(
+                    actor=actor,
+                    to_status=str(row["to_status"]),
+                    note=str(row["note"]) if row.get("note") else None,
+                    participants=participants,
+                ),
                 created_at=str(row["created_at"]),
-                actor=str(row["actor"]) if row.get("actor") else None,
+                actor=actor if actor in participants | {SYSTEM_ACTOR_ID} else None,
             )
         )
     return timeline
@@ -550,6 +584,8 @@ def _load_cod_customer_phone(
 def _build_order_detail(
     service_client: _ServiceRoleClient,
     order_row: dict[str, Any],
+    *,
+    viewer_id: str,
 ) -> OrderDetailResponse:
     order_id = str(order_row["id"])
     status = str(order_row["status"])
@@ -568,7 +604,12 @@ def _build_order_detail(
         customer_phone=_load_cod_customer_phone(service_client, order_row),
         cash_phone_confirm_pending=cod and not order_row.get("cod_phone_confirmed_at"),
         items=_load_order_items(service_client, order_id),
-        timeline=_load_order_timeline(service_client, order_id),
+        timeline=_load_order_timeline(
+            service_client,
+            order_id,
+            viewer_id=viewer_id,
+            customer_id=str(order_row["customer_id"]),
+        ),
         available_actions=_available_vendor_actions(
             status=status,
             fulfilment=fulfilment,
@@ -709,7 +750,7 @@ def get_vendor_order(
         service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
     )
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
-    return _build_order_detail(service_client, order_row)
+    return _build_order_detail(service_client, order_row, viewer_id=current_user.id)
 
 
 @router.post("/{order_id}/confirm", response_model=OrderActionResponse)

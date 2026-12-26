@@ -395,6 +395,25 @@ class TestVendorApply:
         again = client.post("/vendor/licences", headers=AUTH, json=_apply_body())
         assert again.status_code == 409
 
+    @pytest.mark.parametrize("status", ["pending", "verified"])
+    def test_live_licence_details_change_only_by_a_new_review(
+        self,
+        client: TestClient,
+        monkeypatch: pytest.MonkeyPatch,
+        fake_client: FakeSupabaseClient,
+        status: str,
+    ) -> None:
+        _as_vendor(monkeypatch)
+        _seed_vendor(fake_client)
+        before = dict(_seed_licence(fake_client, status=status))
+        body = _apply_body(licence_number="CHANGED", expires_on="2099-01-01")
+        assert client.post("/vendor/licences", headers=AUTH, json=body).status_code == 409
+        for method in ("PUT", "PATCH"):
+            for path in ("/vendor/licences", f"/vendor/licences/{LICENCE_ID}"):
+                response = client.request(method, path, headers=AUTH, json=body)
+                assert response.status_code in (404, 405)
+        assert fake_client.tables["vendor_licences"].rows == [before]
+
     def test_reapply_allowed_after_rejection(
         self,
         client: TestClient,
@@ -548,6 +567,38 @@ class TestAdminDecisions:
         assert audit["after"]["status"] == "verified"
         # Audit rows are log-adjacent: the licence number must never appear.
         assert SECRET_LICENCE_NUMBER not in str(audit)
+
+    @pytest.mark.parametrize("status", ["pending", "verified", "rejected", "revoked"])
+    def test_vendor_sees_notes_only_as_a_rejection_reason(
+        self,
+        client: TestClient,
+        monkeypatch: pytest.MonkeyPatch,
+        fake_client: FakeSupabaseClient,
+        status: str,
+    ) -> None:
+        _as_vendor(monkeypatch)
+        _seed_vendor(fake_client)
+        row = _seed_licence(fake_client, status=status)
+        row["reviewer_notes"] = "Number does not match"
+        row["verified_by"] = ADMIN_USER_ID
+        response = client.get("/vendor/licences", headers=AUTH)
+        assert response.status_code == 200
+        item = response.json()["items"][0]
+        assert item["status"] == status
+        assert item["reviewer_notes"] == ("Number does not match" if status == "rejected" else None)
+        assert item["verified_by"] is None
+
+    def test_admin_queue_keeps_the_notes(
+        self,
+        client: TestClient,
+        monkeypatch: pytest.MonkeyPatch,
+        fake_client: FakeSupabaseClient,
+    ) -> None:
+        _as_admin(monkeypatch)
+        _seed_vendor(fake_client)
+        _seed_licence(fake_client, status="pending")["reviewer_notes"] = "Asked for page 2"
+        response = client.get("/admin/licences", headers=AUTH)
+        assert response.json()["items"][0]["reviewer_notes"] == "Asked for page 2"
 
     def test_verify_already_revoked_409(
         self,
