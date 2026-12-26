@@ -782,6 +782,11 @@
       "stockLabel": "Stock",
       "stockValue": "{qty}",
       "stockAlways": "Always available",
+      "wholesaleFilter": {
+        "active": "⚠ Wholesale listings only",
+        "empty": "⚠ You have no wholesale listings.",
+        "showAll": "⚠ Show all listings"
+      },
       "decreaseSymbol": "−",
       "increaseSymbol": "+",
       "decreaseStock": "Decrease stock",

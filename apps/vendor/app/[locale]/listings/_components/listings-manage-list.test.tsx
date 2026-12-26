@@ -8,6 +8,7 @@ import { ListingsManageList } from "./listings-manage-list";
 
 const mocks = vi.hoisted(() => ({
   session: { access_token: "token" },
+  query: "",
   listings: [
     {
       id: "with-photo",
@@ -19,6 +20,7 @@ const mocks = vi.hoisted(() => ({
       stock_qty: 3,
       status: "active",
       product_id: "p1",
+      wholesale: false,
       images: [{ id: "img-1", cloudinary_public_id: "listings/cover", position: 1 }],
     },
     {
@@ -31,9 +33,14 @@ const mocks = vi.hoisted(() => ({
       stock_qty: null,
       status: "draft",
       product_id: "p2",
+      wholesale: false,
       images: [],
     },
   ],
+}));
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(mocks.query),
 }));
 
 vi.mock("next-intl", () => ({
@@ -65,12 +72,16 @@ vi.mock("@vergeo/ui/src/media/cloudinary-image", () => ({
 
 afterEach(() => {
   cleanup();
+  mocks.query = "";
 });
 
 describe("ListingsManageList", () => {
   it("shows a cover thumbnail or an add-photo link", async () => {
     render(<ListingsManageList locale="en" />);
     expect(await screen.findByTestId("listing-cover")).toHaveAttribute("src", "listings/cover");
+    // The image box sets its own width to 100%, so the thumbnail size has to come from
+    // the wrapper, or the photo pushes the title and price off the card.
+    expect(screen.getByTestId("listing-cover").parentElement).toHaveClass("size-16", "shrink-0");
     const addPhoto = screen.getByRole("link", {
       name: "listings.manage.addPhotoLink",
     });
@@ -90,5 +101,30 @@ describe("ListingsManageList", () => {
       expect(row.closest(".items-start")).toBeNull();
       expect(row.className).toContain("flex-col");
     }
+  });
+
+  it("shows only wholesale listings with ?wholesale=1 and offers the full list back", async () => {
+    mocks.query = "wholesale=1";
+    mocks.listings[0]!.wholesale = true;
+    try {
+      render(<ListingsManageList locale="en" />);
+      expect(await screen.findByText("With cover")).toBeInTheDocument();
+      expect(screen.queryByText("Missing cover")).not.toBeInTheDocument();
+      expect(screen.getByText("listings.manage.wholesaleFilter.active")).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", {
+          name: "listings.manage.wholesaleFilter.showAll",
+        }),
+      ).toHaveAttribute("href", "/en/listings");
+    } finally {
+      mocks.listings[0]!.wholesale = false;
+    }
+  });
+
+  it("says so when the filter matches nothing", async () => {
+    mocks.query = "wholesale=1";
+    render(<ListingsManageList locale="en" />);
+    expect(await screen.findByText("listings.manage.wholesaleFilter.empty")).toBeInTheDocument();
+    expect(screen.queryByText("With cover")).not.toBeInTheDocument();
   });
 });
