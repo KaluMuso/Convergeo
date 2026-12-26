@@ -231,6 +231,7 @@ export function MerchBoard({ locale }: MerchBoardProps) {
 
       {editingId ? (
         <SlotEditor
+          key={editingId}
           slot={orderedSlots.find((slot) => slot.id === editingId)!}
           variants={variants}
           onSaved={handleSaved}
