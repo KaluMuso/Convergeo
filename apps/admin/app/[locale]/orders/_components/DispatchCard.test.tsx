@@ -55,34 +55,24 @@ async function mount(dispatch: Dispatch) {
   await act(async () => {
     root!.render(
       <NextIntlClientProvider locale="en" messages={{ admin: adminMessages }}>
-        <DispatchCard
-          dispatch={dispatch}
-          flagEnabled
-          onChanged={() => undefined}
-        />
+        <DispatchCard dispatch={dispatch} flagEnabled onChanged={() => undefined} />
       </NextIntlClientProvider>,
     );
   });
 }
 
-const codeInput = () =>
-  container.querySelector<HTMLInputElement>("input[maxlength='6']")!;
+const codeInput = () => container.querySelector<HTMLInputElement>("input[maxlength='6']")!;
 
 async function type(input: HTMLInputElement, value: string) {
   await act(async () => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value",
-    )!.set!.call(input, value);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 
 async function openComplete() {
   await act(async () => {
-    container
-      .querySelector<HTMLElement>("[data-testid='dispatch-action-complete']")!
-      .click();
+    container.querySelector<HTMLElement>("[data-testid='dispatch-action-complete']")!.click();
   });
 }
 
@@ -120,9 +110,7 @@ describe("DispatchCard", () => {
     request.mockResolvedValueOnce({});
     await submit();
     expect(request).toHaveBeenCalledTimes(2);
-    expect(container.textContent).toContain(
-      adminMessages.dispatch.complete.success,
-    );
+    expect(container.textContent).toContain(adminMessages.dispatch.complete.success);
     await openComplete();
     expect(codeInput().value).toBe("");
   });
@@ -139,14 +127,8 @@ describe("DispatchCard", () => {
 
   it("shows a return as a return, with no word about payment", async () => {
     await mount({ ...picked, direction: "return", cod_amount_ngwee: 0 });
-    expect(container.textContent).toContain(
-      adminMessages.dispatch.active.returnJob,
-    );
-    expect(container.textContent).not.toContain(
-      adminMessages.dispatch.active.prepaid,
-    );
-    expect(
-      container.querySelector("[data-testid='dispatch-action-returned']"),
-    ).not.toBeNull();
+    expect(container.textContent).toContain(adminMessages.dispatch.active.returnJob);
+    expect(container.textContent).not.toContain(adminMessages.dispatch.active.prepaid);
+    expect(container.querySelector("[data-testid='dispatch-action-returned']")).not.toBeNull();
   });
 });

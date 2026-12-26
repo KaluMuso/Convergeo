@@ -628,6 +628,8 @@ def _emit_shipped_best_effort(service_client: Any, dispatch_id: str) -> None:
     """Tell the customer the rider has the parcel + their handover code."""
     try:
         dispatch = fetch_dispatch(dispatch_id)
+        if dispatch.direction == "return":
+            return  # going back to the shop: nothing is on its way to the customer
         view = dispatch_service.party_dispatch_view(dispatch.order_id, include_handover_code=True)
         owners = dispatch_service.order_owner_and_vendor(dispatch.order_id)
         if view is None or owners is None:

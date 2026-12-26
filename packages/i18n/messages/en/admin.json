@@ -2387,7 +2387,7 @@
       "returnNotAllowed": "A return is only possible after a failed delivery.",
       "vendorSelfDelivery": "The shop delivers this order itself.",
       "codPhoneConfirmRequired": "Confirm this COD order by phone on the order detail page before dispatch.",
-      "consentRequired": "The customer hasn't agreed to share their address with a courier. Ask them to turn it on in the shop under Account, Data & privacy."
+      "consentRequired": "The customer hasn't agreed to share their address with a courier. Ask them to turn it on in their Convergeo account, under Data & privacy."
     },
     "couriers": {
       "title": "Couriers",

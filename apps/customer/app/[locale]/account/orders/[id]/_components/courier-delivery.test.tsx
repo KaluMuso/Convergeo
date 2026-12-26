@@ -4,10 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  CourierDeliveryBlock,
-  type CourierDeliveryLabels,
-} from "./courier-delivery";
+import { CourierDeliveryBlock, type CourierDeliveryLabels } from "./courier-delivery";
 
 import type { CourierDelivery } from "../../_components/orders-api";
 
@@ -53,13 +50,7 @@ function delivery(overrides: Partial<CourierDelivery> = {}): CourierDelivery {
 
 describe("CourierDeliveryBlock", () => {
   it("renders the courier status timeline in chronological order", () => {
-    render(
-      <CourierDeliveryBlock
-        delivery={delivery()}
-        labels={labels}
-        locale="en"
-      />,
-    );
+    render(<CourierDeliveryBlock delivery={delivery()} labels={labels} locale="en" />);
     const timeline = screen.getByRole("list", { name: "Courier delivery" });
     const items = within(timeline).getAllByRole("listitem");
     expect(items.map((item) => item.querySelector("p")?.textContent)).toEqual([
@@ -72,30 +63,14 @@ describe("CourierDeliveryBlock", () => {
   });
 
   it("shows the handover code while the courier is on the way", () => {
-    render(
-      <CourierDeliveryBlock
-        delivery={delivery()}
-        labels={labels}
-        locale="en"
-      />,
-    );
-    expect(screen.getByLabelText("Handover code 004211")).toHaveTextContent(
-      "004211",
-    );
+    render(<CourierDeliveryBlock delivery={delivery()} labels={labels} locale="en" />);
+    expect(screen.getByLabelText("Handover code 004211")).toHaveTextContent("004211");
     expect(screen.getByText("Your handover code")).toBeInTheDocument();
   });
 
   it("shows the COD amount via formatK from integer ngwee", () => {
-    render(
-      <CourierDeliveryBlock
-        delivery={delivery()}
-        labels={labels}
-        locale="en"
-      />,
-    );
-    expect(
-      screen.getByText("Pay the rider K1,050.50 in cash"),
-    ).toBeInTheDocument();
+    render(<CourierDeliveryBlock delivery={delivery()} labels={labels} locale="en" />);
+    expect(screen.getByText("Pay the rider K1,050.50 in cash")).toBeInTheDocument();
   });
 
   it("hides the COD line for prepaid deliveries", () => {
@@ -137,9 +112,7 @@ describe("CourierDeliveryBlock", () => {
         locale="en"
       />,
     );
-    expect(
-      screen.getByText("We will arrange another delivery."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("We will arrange another delivery.")).toBeInTheDocument();
     expect(screen.queryByTestId("handover-code")).not.toBeInTheDocument();
   });
 
@@ -155,12 +128,8 @@ describe("CourierDeliveryBlock", () => {
         locale="en"
       />,
     );
-    expect(
-      screen.getByText("Your parcel is going back to the shop."),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText("We will arrange another delivery."),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText("Your parcel is going back to the shop.")).toBeInTheDocument();
+    expect(screen.queryByText("We will arrange another delivery.")).not.toBeInTheDocument();
   });
 
   it("does not promise another delivery on a cancelled order", () => {
@@ -172,8 +141,6 @@ describe("CourierDeliveryBlock", () => {
         orderCancelled
       />,
     );
-    expect(
-      screen.queryByText("We will arrange another delivery."),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("We will arrange another delivery.")).not.toBeInTheDocument();
   });
 });

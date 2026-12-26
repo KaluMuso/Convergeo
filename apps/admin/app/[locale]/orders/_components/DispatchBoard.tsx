@@ -36,11 +36,7 @@ export function DispatchBoard() {
       setError(null);
     } catch (err) {
       const classified = classifyAdminRequestError(err);
-      setError(
-        classified.kind === "permission"
-          ? t("errors.permissionDenied")
-          : t("error"),
-      );
+      setError(classified.kind === "permission" ? t("errors.permissionDenied") : t("error"));
     } finally {
       setLoading(false);
     }
@@ -107,11 +103,7 @@ export function DispatchBoard() {
         ) : (
           <div className="space-y-4">
             {groupReadyOrders(board.ready_orders).map((group) => (
-              <div
-                key={group.key}
-                className="space-y-2"
-                data-testid={`ready-group-${group.key}`}
-              >
+              <div key={group.key} className="space-y-2" data-testid={`ready-group-${group.key}`}>
                 {group.orders.length > 1 ? (
                   <p className="text-sm font-medium text-text">
                     {t("ready.groupTitle", {
@@ -158,10 +150,7 @@ export function DispatchBoard() {
       </section>
 
       {closed.length > 0 ? (
-        <section
-          className="space-y-3"
-          aria-labelledby="dispatch-closed-heading"
-        >
+        <section className="space-y-3" aria-labelledby="dispatch-closed-heading">
           <h2 id="dispatch-closed-heading" className="font-medium text-text">
             {t("active.closedTitle")}
           </h2>
@@ -179,11 +168,7 @@ export function DispatchBoard() {
         </section>
       ) : null}
 
-      <CourierManager
-        couriers={board.couriers}
-        zones={board.zones}
-        onChanged={reload}
-      />
+      <CourierManager couriers={board.couriers} zones={board.zones} onChanged={reload} />
     </div>
   );
 }
@@ -216,8 +201,7 @@ function ReadyOrderRow({ order, board, onAssigned }: ReadyOrderRowProps) {
   const [error, setError] = useState<string | null>(null);
 
   const kind = nextJobKind(order);
-  const needsCodPhone =
-    order.cod && !order.cod_phone_confirmed_at && kind !== "returnOnly";
+  const needsCodPhone = order.cod && !order.cod_phone_confirmed_at && kind !== "returnOnly";
   const assign = async (direction: "delivery" | "return" = "delivery") => {
     if (!courierId) return;
     setBusy(true);
@@ -238,8 +222,7 @@ function ReadyOrderRow({ order, board, onAssigned }: ReadyOrderRowProps) {
       } else if (classifyAdminRequestError(err).kind === "permission") {
         setError(t("errors.permissionDenied"));
       } else {
-        const known =
-          err instanceof ApiError ? ASSIGN_ERROR_KEYS[err.code] : undefined;
+        const known = err instanceof ApiError ? ASSIGN_ERROR_KEYS[err.code] : undefined;
         setError(t(known ?? "errors.generic"));
       }
     } finally {
@@ -265,9 +248,7 @@ function ReadyOrderRow({ order, board, onAssigned }: ReadyOrderRowProps) {
           {order.pickup_label || order.pickup_area ? (
             <p className="text-xs text-muted">
               {t("ready.pickupFrom", {
-                branch: [order.pickup_label, order.pickup_area]
-                  .filter(Boolean)
-                  .join(" · "),
+                branch: [order.pickup_label, order.pickup_area].filter(Boolean).join(" · "),
               })}
             </p>
           ) : null}
@@ -279,9 +260,7 @@ function ReadyOrderRow({ order, board, onAssigned }: ReadyOrderRowProps) {
           {order.dropoff_area || order.address_type === "work" ? (
             <p className="text-xs text-muted">
               {[
-                order.dropoff_area
-                  ? t("ready.area", { area: order.dropoff_area })
-                  : null,
+                order.dropoff_area ? t("ready.area", { area: order.dropoff_area }) : null,
                 order.address_type === "work" ? t("ready.workAddress") : null,
               ]
                 .filter(Boolean)
@@ -298,13 +277,7 @@ function ReadyOrderRow({ order, board, onAssigned }: ReadyOrderRowProps) {
               {t("ready.openMaps")}
             </a>
           ) : null}
-          <p
-            className={
-              order.status === "ready"
-                ? "text-xs text-success"
-                : "text-xs text-muted"
-            }
-          >
+          <p className={order.status === "ready" ? "text-xs text-success" : "text-xs text-muted"}>
             {order.status === "ready"
               ? t("ready.parcelReady")
               : order.status === "shipped"
@@ -364,9 +337,7 @@ function ReadyOrderRow({ order, board, onAssigned }: ReadyOrderRowProps) {
             <button
               type="button"
               className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 text-sm font-medium text-[var(--primary-btn-fg)] disabled:opacity-60"
-              disabled={
-                busy || !courierId || !board.flag_enabled || needsCodPhone
-              }
+              disabled={busy || !courierId || !board.flag_enabled || needsCodPhone}
               onClick={() => void assign("delivery")}
             >
               {busy
@@ -420,22 +391,17 @@ function RainSwitch() {
   }, []);
 
   if (!switches) {
-    return failed ? (
-      <p className="text-xs text-muted">{t("rain.unavailable")}</p>
-    ) : null;
+    return failed ? <p className="text-xs text-muted">{t("rain.unavailable")}</p> : null;
   }
 
   const toggle = async () => {
     setBusy(true);
     setFailed(false);
     try {
-      const next = await ordersApi.request<PricingSwitches>(
-        "/admin/logistics/rain-mode",
-        {
-          method: "PATCH",
-          body: JSON.stringify({ enabled: !switches.rain_mode }),
-        },
-      );
+      const next = await ordersApi.request<PricingSwitches>("/admin/logistics/rain-mode", {
+        method: "PATCH",
+        body: JSON.stringify({ enabled: !switches.rain_mode }),
+      });
       setSwitches(next);
     } catch {
       setFailed(true);
@@ -460,9 +426,7 @@ function RainSwitch() {
               ? t("rain.pricingShadow")
               : t("rain.pricingOff")}
         </p>
-        {failed ? (
-          <p className="text-xs text-danger">{t("rain.failed")}</p>
-        ) : null}
+        {failed ? <p className="text-xs text-danger">{t("rain.failed")}</p> : null}
       </div>
       <button
         type="button"

@@ -18,6 +18,7 @@ import pytest
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.main import create_app
+from app.routers import admin_dispatch
 from app.services.dispatch import service as dispatch_service
 from app.services.dispatch.message import (
     CourierMessageContext,
@@ -1135,3 +1136,26 @@ class TestFlagOffHttp:
         who["user"] = CUSTOMER_ID
         body = client.get(f"/account/orders/{order_id}/delivery", headers=AUTH).json()
         assert body == {"enabled": False, "dispatch": None}
+
+
+@pytest.mark.parametrize(("direction", "expected"), [("delivery", 1), ("return", 0)])
+def test_only_a_parcel_going_to_the_customer_sends_the_on_its_way_message(
+    monkeypatch: pytest.MonkeyPatch, direction: str, expected: int
+) -> None:
+    sent: list[str] = []
+    monkeypatch.setattr(
+        admin_dispatch, "fetch_dispatch", lambda _id: MagicMock(direction=direction, order_id="o")
+    )
+    monkeypatch.setattr(
+        dispatch_service,
+        "party_dispatch_view",
+        lambda _id, *, include_handover_code: {"courier_name": "Rider", "handover_code": None},
+    )
+    monkeypatch.setattr(
+        dispatch_service, "order_owner_and_vendor", lambda _id: ("buyer", "shop", "owner")
+    )
+    monkeypatch.setattr(
+        admin_dispatch, "emit_order_lifecycle", lambda *_a, **kw: sent.append(kw["event"])
+    )
+    admin_dispatch._emit_shipped_best_effort(MagicMock(), "d")
+    assert len(sent) == expected
