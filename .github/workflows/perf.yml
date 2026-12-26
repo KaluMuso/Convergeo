@@ -7,11 +7,16 @@ on:
   push:
     branches:
       - master
+      # A release is cut from an exact master commit, whose own run may have been
+      # superseded, so the release branch gets its own result (same as ci.yml).
+      - "release/pilot-*"
 
-# Supersede a pull request's older run when it is pushed again; master pushes get a
-# run-unique group so they are never cancelled.
+# Supersede a pull request's older run when it is pushed again. Pushes to one branch
+# share a group without cancel-in-progress (same as ci.yml): the running run always
+# finishes, and only the newest pushed commit waits behind it. A superseded master
+# commit therefore gets no performance result of its own.
 concurrency:
-  group: perf-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: perf-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -64,6 +69,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (needs.changes.result != 'success' || needs.changes.outputs.run_perf == 'true') }}
     runs-on: ubuntu-24.04
+    # A stuck run would hold up every later master run. Successful runs take up to 27 minutes.
+    timeout-minutes: 60
     permissions:
       contents: read
       packages: read
