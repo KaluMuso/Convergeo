@@ -16,9 +16,6 @@ export function classifyVerifyError(code: string, source: "qr" | "pin"): VerifyE
   if (code === "pickup_invalid_pin") {
     return "invalid_pin";
   }
-  if (source === "pin" && code === "not_found") {
-    return "order_not_found";
-  }
   if (code === "pickup_pin_locked") {
     return "pin_locked";
   }
