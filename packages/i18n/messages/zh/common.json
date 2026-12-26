@@ -14,7 +14,8 @@
     "retry": "重试",
     "servicesComingSoon": "服务即将上线，准备就绪后即可预订。",
     "eventsComingSoon": "活动即将上线，准备就绪后即可购票。",
-    "featureUnavailable": "此功能当前暂不可用。"
+    "featureUnavailable": "此功能当前暂不可用。",
+    "paidTicketsComingSoon": "付费门票即将推出。"
   },
   "theme": {
     "label": "主题",

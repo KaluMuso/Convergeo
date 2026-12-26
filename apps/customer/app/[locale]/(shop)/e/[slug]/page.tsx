@@ -16,6 +16,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { eventAccessCookieName } from "../../../../../lib/event-access";
+import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
 import { fetchEventDetail } from "../../_components/detail-fetch/fetch-event";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
@@ -176,7 +177,11 @@ function eventImageUrls(images: string[]): string[] {
   return resolveCloudinaryImageUrls(images);
 }
 
-function toEventJsonLdInput(event: EventDetail, locale: string): EventJsonLdInput {
+function toEventJsonLdInput(
+  event: EventDetail,
+  locale: string,
+  ticketTypesOnOffer: TicketType[],
+): EventJsonLdInput {
   return {
     name: event.title,
     slug: event.slug,
@@ -191,7 +196,7 @@ function toEventJsonLdInput(event: EventDetail, locale: string): EventJsonLdInpu
       startsAt: instance.starts_at,
       endsAt: instance.ends_at,
     })),
-    ticketTypes: event.ticket_types.map((ticket) => ({
+    ticketTypes: ticketTypesOnOffer.map((ticket) => ({
       name: ticket.name,
       priceNgwee: ticket.price_ngwee,
       isFree: ticket.is_free,
@@ -323,19 +328,24 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
       ? t("detail.fromPrice", { price: formatK(event.min_price_ngwee) })
       : t("detail.getTickets");
 
+  const { paidTicketsLive } = await fetchStorefrontConfig();
+  const ticketTypesOnOffer = event.ticket_types.filter(
+    (ticket) => ticket.is_free || paidTicketsLive,
+  );
+
   const heroImage = event.images[0];
   const featuredInstance =
     event.instances.find((instance) => !isPastEventInstance(instance)) ??
     event.instances[event.instances.length - 1];
   const showStickyTicketCta = shouldShowEventStickyTicketCta(
-    event.ticket_types.length,
+    ticketTypesOnOffer.length,
     event.is_sold_out,
     event.instances,
   );
 
   return (
     <article className="mx-auto flex w-full max-w-[1400px] flex-col gap-8 pb-28 lg:pb-10">
-      <EventJsonLd event={toEventJsonLdInput(event, locale)} />
+      <EventJsonLd event={toEventJsonLdInput(event, locale, ticketTypesOnOffer)} />
 
       <Link
         href={`/${locale}/events`}
@@ -502,6 +512,7 @@ export default async function EventDetailPage({ params, searchParams }: PageProp
             instances={event.instances}
             ticketTypes={event.ticket_types}
             isSoldOut={event.is_sold_out}
+            paidTicketsLive={paidTicketsLive}
             eventAccessProof={eventAccessProof}
             platformFeePayer={event.platform_fee_payer === "buyer" ? "buyer" : "organiser"}
             platformFeeBps={event.platform_fee_bps ?? null}

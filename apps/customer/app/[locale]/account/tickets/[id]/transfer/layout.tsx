@@ -1,8 +1,10 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
+import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 
 import { buildPageMetadata } from "../../../../../../lib/page-title";
+import { fetchStorefrontConfig } from "../../../../../../lib/storefront-config";
 
 import type { Metadata } from "next";
 
@@ -28,6 +30,9 @@ export default async function TicketTransferLayout({ children, params }: LayoutP
     return null;
   }
   setRequestLocale(locale);
+  if (!(await fetchStorefrontConfig()).ticketSendingLive) {
+    notFound();
+  }
   const events = await loadNamespace(locale as Locale, "events");
   return (
     <NextIntlClientProvider locale={locale} messages={{ events }}>

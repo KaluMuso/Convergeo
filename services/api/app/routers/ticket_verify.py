@@ -28,8 +28,15 @@ from pydantic import Field, StringConstraints, field_validator, model_validator
 router = APIRouter(prefix="/tickets", tags=["ticket-verify"])
 
 _PIN_RE = re.compile(r"^\d{6}$")
+_UUID_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE
+)
 _SIG_TRUNCATE_LEN = 16
 _WINDOW_TOLERANCE = 1
+# Offline scans are judged at the minute they were scanned, not the minute the
+# device reconnected. The device clock is trusted only inside these bounds.
+_OFFLINE_SCAN_MAX_AGE = timedelta(hours=48)
+_OFFLINE_SCAN_MAX_FUTURE = timedelta(minutes=2)
 
 
 class _ServiceRoleClient(Protocol):
@@ -181,6 +188,10 @@ def _id_check_required(ticket: TicketRow) -> bool:
     return bool(ticket.id_check_enabled) and ticket.ticket_price_ngwee >= ID_CHECK_THRESHOLD_NGWEE
 
 
+def is_uuid(value: str) -> bool:
+    return _UUID_RE.match(value) is not None
+
+
 def _single_row(response: Any) -> dict[str, Any] | None:
     data = getattr(response, "data", None)
     if isinstance(data, dict):
@@ -191,6 +202,8 @@ def _single_row(response: Any) -> dict[str, Any] | None:
 
 
 def _load_event_organiser(service_client: _ServiceRoleClient, event_id: str) -> dict[str, Any]:
+    if not is_uuid(event_id):
+        raise AppError(code="not_found", message="Event not found", http_status=404)
     response = (
         service_client.client.table("events")
         .select("id, organiser_vendor_id, title")
@@ -239,6 +252,13 @@ def _require_scanner_access(
 
 
 def _fetch_ticket_row(ticket_id: str) -> TicketRow:
+    if not is_uuid(ticket_id):
+        raise AppError(
+            code="not_found",
+            message="Ticket not found",
+            http_status=404,
+            details={"ticket_id": ticket_id},
+        )
     ticket_sql = sql_uuid(ticket_id, "ticket_id")
     script = f"""
 SELECT json_build_object(
@@ -699,25 +719,48 @@ class BatchVerifyResponse(StrictModel):
     results: list[BatchScanResult]
 
 
+def _duplicate_scan_result(item: BatchScanItem) -> BatchScanResult:
+    return BatchScanResult(
+        ticket_id=item.ticket_id,
+        scanned_at=item.scanned_at,
+        outcome="duplicate",
+        error_code="ticket_duplicate_scan",
+    )
+
+
+def _assert_scan_time_plausible(scanned_at: datetime, *, now: datetime | None) -> None:
+    synced_at = now or datetime.now(UTC)
+    if (
+        scanned_at > synced_at + _OFFLINE_SCAN_MAX_FUTURE
+        or scanned_at < synced_at - _OFFLINE_SCAN_MAX_AGE
+    ):
+        raise AppError(
+            code="ticket_scan_time_invalid",
+            message="Scan time is too old or in the future",
+            http_status=422,
+        )
+
+
 def _process_batch_scan(
     *,
     item: BatchScanItem,
     vendor_id: str,
-    is_primary: bool,
     now: datetime | None = None,
     expected_event_id: str | None = None,
     expected_instance_id: str | None = None,
 ) -> BatchScanResult:
-    if not is_primary:
+    # One unknown or foreign ticket must not fail the whole batch: the device
+    # would keep resubmitting it and none of the good scans would ever sync.
+    try:
+        ticket = _fetch_ticket_row(item.ticket_id)
+        _assert_organiser_scope(ticket=ticket, vendor_id=vendor_id)
+    except AppError as exc:
         return BatchScanResult(
             ticket_id=item.ticket_id,
             scanned_at=item.scanned_at,
-            outcome="duplicate",
-            error_code="ticket_duplicate_scan",
+            outcome="rejected",
+            error_code=exc.code,
         )
-
-    ticket = _fetch_ticket_row(item.ticket_id)
-    _assert_organiser_scope(ticket=ticket, vendor_id=vendor_id)
 
     try:
         _assert_event_admits_tickets(ticket)
@@ -757,7 +800,8 @@ def _process_batch_scan(
         _assert_paid_ticket(ticket)
         _assert_checkinable_status(ticket)
         if item.code is not None:
-            _validate_qr_credentials(ticket=ticket, code=item.code, now=now)
+            _assert_scan_time_plausible(item.scanned_at, now=now)
+            _validate_qr_credentials(ticket=ticket, code=item.code, now=item.scanned_at)
         else:
             assert item.pin is not None
             _validate_pin_credentials(ticket=ticket, pin=item.pin)
@@ -846,23 +890,29 @@ def verify_batch_scans(
 ) -> list[BatchScanResult]:
     grouped: dict[str, list[tuple[int, BatchScanItem]]] = defaultdict(list)
     for index, item in enumerate(scans):
-        grouped[item.ticket_id].append((index, item))
+        # The database ignores letter case in ids, so grouping must as well.
+        grouped[item.ticket_id.strip().lower()].append((index, item))
 
-    primary_indexes: set[int] = set()
+    # Earliest scan of a ticket wins. A rejected QR scan does not use up the
+    # ticket, so a later good scan still counts. A rejected PIN ends the group:
+    # one batch may test only one PIN per ticket.
+    results: list[BatchScanResult | None] = [None] * len(scans)
     for entries in grouped.values():
         entries.sort(key=lambda pair: (pair[1].scanned_at, pair[0]))
-        primary_indexes.add(entries[0][0])
-
-    results: list[BatchScanResult | None] = [None] * len(scans)
-    for index, item in enumerate(scans):
-        results[index] = _process_batch_scan(
-            item=item,
-            vendor_id=vendor_id,
-            is_primary=index in primary_indexes,
-            now=now,
-            expected_event_id=expected_event_id,
-            expected_instance_id=expected_instance_id,
-        )
+        settled = False
+        for index, item in entries:
+            if settled:
+                results[index] = _duplicate_scan_result(item)
+                continue
+            result = _process_batch_scan(
+                item=item,
+                vendor_id=vendor_id,
+                now=now,
+                expected_event_id=expected_event_id,
+                expected_instance_id=expected_instance_id,
+            )
+            results[index] = result
+            settled = result.outcome != "rejected" or item.code is None
     return [result for result in results if result is not None]
 
 

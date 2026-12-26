@@ -17,6 +17,7 @@ export type ScanResultKind =
   | "invalid_format"
   | "invalid_pin"
   | "unauthorized"
+  | "wrong_session"
   | "manual_offline";
 
 export type ScanTicketContext = {
@@ -27,7 +28,12 @@ export type ScanTicketContext = {
 };
 
 export type ScanResultState =
-  { kind: "idle" } | { kind: ScanResultKind; ticketId: string | null; context?: ScanTicketContext };
+  | { kind: "idle" }
+  | {
+      kind: ScanResultKind;
+      ticketId: string | null;
+      context?: ScanTicketContext;
+    };
 
 const SUCCESS_KINDS = new Set<ScanResultKind>(["valid", "queued"]);
 
@@ -43,6 +49,7 @@ const MESSAGE_KEY_BY_KIND: Record<ScanResultKind, string> = {
   invalid_format: "invalidFormat",
   invalid_pin: "invalidPin",
   unauthorized: "unauthorized",
+  wrong_session: "wrongSession",
   manual_offline: "manualOffline",
 };
 
@@ -123,7 +130,9 @@ export function ScanResultFlash({
         </p>
       ) : null}
       <p style={{ margin: "var(--sp-2) 0 var(--sp-4)", color: "var(--text-2)" }}>
-        {t(`${messageKey}.body`, { ticketId: state.ticketId ? state.ticketId.slice(0, 8) : "" })}
+        {t(`${messageKey}.body`, {
+          ticketId: state.ticketId ? state.ticketId.slice(0, 8) : "",
+        })}
       </p>
       {state.kind === "rejected" && state.ticketId && onOverride ? (
         <form

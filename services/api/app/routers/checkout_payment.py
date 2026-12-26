@@ -14,7 +14,7 @@ from app.services.identity import lookup_confirmed_phone
 from app.services.orders.events import emit_payment_start_funnel
 from app.services.payments.gate import PaymentsDisabledError, payments_enabled
 from app.services.payments.network import network_for_msisdn, rail_matches_number
-from app.services.pilot_gate import require_events_live_for_group
+from app.services.pilot_gate import require_paid_tickets_live_for_group
 from app.services.pilot_limits import enforce_one_open_cod_order
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -414,7 +414,7 @@ async def validate_payment_method(
             service.client, customer_id=current_user.id, checkout_group_id=body.session_id
         )
 
-    require_events_live_for_group(service, body.session_id)
+    require_paid_tickets_live_for_group(service, body.session_id)
     has_tickets = _session_has_tickets(service, body.session_id)
     if has_tickets:
         _reject_cod_for_tickets(body.method)
