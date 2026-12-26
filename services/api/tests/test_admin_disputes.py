@@ -700,6 +700,61 @@ def test_decide_blocked_by_release_state_is_audited_and_returns_409(
 
 
 @pytest.mark.parametrize(
+    ("role", "decision", "status"),
+    [
+        ("rbac_finance", "release", 403),
+        ("rbac_finance", "full_refund", 200),
+        ("admin", "release", 200),
+    ],
+)
+def test_paying_the_shop_without_the_buyers_pin_needs_a_full_admin(
+    admin_disputes_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    role: str,
+    decision: str,
+    status: int,
+) -> None:
+    _seed_order_bundle(fake_client, order_id=ORDER_ID, checkout_group_id=CHECKOUT_GROUP_ID)
+    _seed_dispute(fake_client, dispute_id=DISPUTE_ID, order_id=ORDER_ID)
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({role})})
+    monkeypatch.setattr(
+        "app.core.auth.load_admin_permissions",
+        lambda *_a, **_k: frozenset({"finance.operate"}),
+    )
+    audit_inserts = _mock_audit_insert(monkeypatch)
+    monkeypatch.setattr("app.routers.admin_disputes.delivery_pin_unverified", lambda _id: True)
+    calls: list[str] = []
+
+    def fake_resolve(_client: Any, **kwargs: Any) -> MagicMock:
+        calls.append(kwargs["decision"])
+        return MagicMock(
+            id=DISPUTE_ID,
+            order_id=ORDER_ID,
+            status="resolved_release",
+            admin_decision=kwargs["admin_decision"],
+        )
+
+    monkeypatch.setattr("app.routers.admin_disputes.resolve", fake_resolve)
+
+    response = admin_disputes_client.post(
+        f"/admin/disputes/{DISPUTE_ID}/decide",
+        headers=_auth_headers(),
+        json={
+            "decision": decision,
+            "customer_momo": CUSTOMER_MOMO,
+            "note": "Admin reviewed evidence and decided.",
+        },
+    )
+    assert response.status_code == status, response.text
+    assert len(calls) == (1 if status == 200 else 0)
+    if status == 403:
+        assert response.json()["error"]["code"] == "dispute_release_without_pin_forbidden"
+        assert [r["action"] for r in audit_inserts] == ["admin.disputes.decide_blocked"]
+
+
+@pytest.mark.parametrize(
     ("permissions", "expected"),
     [
         (frozenset({"finance.operate"}), CUSTOMER_MOMO),

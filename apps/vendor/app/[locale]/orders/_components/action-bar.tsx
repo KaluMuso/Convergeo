@@ -19,6 +19,7 @@ import {
   type VendorCourierDispatch,
   type VendorDeliveryResponse,
 } from "./courier-status";
+import { DeliveryPinEntry, type DeliveryPinState } from "./delivery-pin-entry";
 import { OrderNextStepCard, OrderPaymentExplainer, OrderStatusTimeline } from "./order-guidance";
 import { SmartInvoiceField } from "./smart-invoice-field";
 
@@ -57,6 +58,8 @@ export type OrderDetail = {
   customer_phone?: string | null;
   /** Cash orders only: phone confirmation not recorded yet, so it cannot be marked sent. */
   cash_phone_confirm_pending?: boolean;
+  /** Whether this shop must enter the buyer's delivery PIN (the PIN itself is never sent). */
+  delivery_pin_state?: DeliveryPinState;
   items: OrderItemSummary[];
   timeline: OrderEventSummary[];
   available_actions: VendorActionName[];
@@ -467,6 +470,16 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
     void loadOrder();
   };
 
+  const handleDeliveredWithPin = () => {
+    setOrder((current) =>
+      current ? { ...current, status: "delivered", delivery_pin_state: "none" } : current,
+    );
+    setSuccess(t("orders.deliveryPin.success"));
+    notify.success(t("orders.deliveryPin.success"));
+    setError(null);
+    void loadOrder();
+  };
+
   if (sessionLoading || (loading && !order)) {
     return <OrderDetailSkeleton label={t("orders.loading")} />;
   }
@@ -499,6 +512,9 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
     : order.paid
       ? t("orders.payment.paid")
       : t("orders.payment.unpaid");
+
+  // While a PIN is needed, its card is the next step ("nothing to do now" would be wrong).
+  const pinState = order.delivery_pin_state ?? "none";
 
   const cashDueNgwee = cashToCollectNgwee(order);
 
@@ -539,7 +555,17 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
         ) : null}
       </div>
 
-      <OrderNextStepCard locale={locale} order={order} courierDispatchEnabled={courierEnabled} />
+      {pinState === "none" ? (
+        <OrderNextStepCard locale={locale} order={order} courierDispatchEnabled={courierEnabled} />
+      ) : (
+        <DeliveryPinEntry
+          key={pinState}
+          orderId={order.id}
+          state={pinState}
+          onDelivered={handleDeliveredWithPin}
+          onStale={() => void loadOrder()}
+        />
+      )}
 
       <section className="flex flex-col gap-2 rounded-lg border border-border p-3">
         <h2 className="text-sm font-semibold text-text">{t("orders.payment.heading")}</h2>

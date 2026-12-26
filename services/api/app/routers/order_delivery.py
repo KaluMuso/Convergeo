@@ -24,14 +24,16 @@ from typing import Annotated, Any
 from app.core.auth import CurrentUser, get_current_user, require_role
 from app.core.ratelimit_policies import enforce_registered_policy
 from app.errors import AppError
+from app.routers.vendor_orders import courier_delivers_order
 from app.schemas.base import StrictModel
 from app.services.dispatch import service as dispatch_service
 from app.services.dispatch.state import DispatchRow, fetch_latest_dispatch_for_order
-from app.services.orders.state import sql_uuid
+from app.services.orders import delivery_pin
+from app.services.orders.state import ActorRole, sql_uuid
 from app.services.payments import door as door_payments
 from app.services.payments.registry import LENCO_PROVIDER
 from app.services.payments.registry import get as get_payment_strategy
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import Field
 
 router = APIRouter(tags=["order-delivery"], dependencies=[Depends(enforce_registered_policy)])
@@ -138,6 +140,78 @@ def get_vendor_order_delivery(
             timeline=_timeline(view),
         ),
     )
+
+
+# ---------------------------------------------------------------------------
+# Buyer delivery PIN (#1811)
+# ---------------------------------------------------------------------------
+
+
+class DeliveryPinOut(StrictModel):
+    pin: str | None
+    #: Too many wrong tries: the PIN no longer works and Convergeo settles the delivery.
+    needs_review: bool = False
+
+
+class DeliveryPinIn(StrictModel):
+    pin: str = Field(pattern=r"^[0-9]{4}$")
+
+
+class DeliveredOut(StrictModel):
+    order_id: str
+    status: str
+
+
+@router.get("/account/orders/{order_id}/delivery-pin", response_model=DeliveryPinOut)
+def get_buyer_delivery_pin(
+    order_id: str,
+    response: Response,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> DeliveryPinOut:
+    """The buyer's own PIN. ``pin`` is null when there is none to give.
+
+    That is an order made before PINs, one already delivered, one a Convergeo courier
+    carries (the buyer gives the courier's handover code instead), or one whose PIN stopped
+    working after too many wrong tries (``needs_review``: only an admin can settle it).
+    """
+    owners = dispatch_service.order_owner_and_vendor(_validated_order_id(order_id))
+    if owners is None or owners[0] != current_user.id:
+        raise _not_found()
+    response.headers["Cache-Control"] = "private, no-store"
+    if courier_delivers_order(order_id):
+        return DeliveryPinOut(pin=None)
+    pin = delivery_pin.get_buyer_pin(order_id, current_user.id)
+    return DeliveryPinOut(pin=pin, needs_review=pin is None and delivery_pin.awaits_admin(order_id))
+
+
+@router.post("/vendor/orders/{order_id}/delivered", response_model=DeliveredOut)
+def vendor_mark_delivered_with_pin(
+    order_id: str,
+    body: DeliveryPinIn,
+    current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
+) -> DeliveredOut:
+    """Self-delivering shop: enter the PIN the buyer reads out to mark the order delivered.
+
+    Refused while Convergeo's courier owns the delivery (the courier's handover code does
+    that). The PIN is never returned to the shop.
+    """
+    owners = dispatch_service.order_owner_and_vendor(_validated_order_id(order_id))
+    if owners is None or not owners[2] or owners[2] != current_user.id:
+        raise _not_found()
+    if courier_delivers_order(order_id):
+        raise AppError(
+            code="delivery_by_courier",
+            message="A Convergeo courier delivers this order",
+            http_status=409,
+        )
+    outcome = delivery_pin.deliver_with_pin(
+        order_id=order_id,
+        pin=body.pin,
+        actor_role=ActorRole.VENDOR,
+        actor_id=current_user.id,
+        note="[delivery-pin] buyer PIN verified by the shop",
+    )
+    return DeliveredOut(order_id=order_id, status=outcome.to_status.value)
 
 
 # ---------------------------------------------------------------------------
