@@ -23,15 +23,17 @@ from collections.abc import Callable
 
 from app.services.search.relevance import tokenize
 
-# A price phrase: a word like "under" plus an amount, or a currency mark plus an amount. Words
-# such as "max" and "over" also appear in product names ("air max 90"), so for them the amount
-# must look like money: a currency mark, or 3+ digits (spaces or commas inside are allowed).
+# A price phrase: a word like "under" plus an amount, or a currency mark plus an amount.
+# Model names look like prices ("air max 270", "logitech k380", "redmi k50"), so only clear
+# price words or a currency mark with a comma-grouped amount are removed: after "over",
+# "around", "max" or "min" a currency mark is required, and a bare "k380" is never a price.
 _AMOUNT = r"\d{1,3}(?:[ ,]\d{3})+|\d{3,}"
 _PRICE_PHRASE_RE = re.compile(
     rf"\b(?:under|below|above|less than|more than|upto|up to|budget)\s*(?:k|zmw|kw)?"
     rf"\s*(?:(?:{_AMOUNT})|\d{{1,3}})\b"
-    rf"|\b(?:over|around|max|min)\s*(?:(?:k|zmw|kw)\s*\d[\d,]*|(?:{_AMOUNT}))\b"
-    rf"|\b(?:k|zmw|kw)\s*\d[\d,]*\b",
+    rf"|\b(?:over|around|max|min)\s*(?:k|zmw|kw)\s*\d[\d,]*\b"
+    rf"|\b(?:zmw|kw)\s*\d[\d,]*\b"
+    rf"|\bk\s*\d{{1,3}}(?:,\d{{3}})+\b",
     re.IGNORECASE,
 )
 logger = logging.getLogger(__name__)
@@ -98,7 +100,7 @@ def relaxed_queries(query: str) -> list[str]:
     """Ordered fallback queries, most faithful first. Empty when nothing would differ."""
     original = _normalise(query)
     cleaned = _PRICE_PHRASE_RE.sub(" ", query.lower())
-    tokens = [t for t in tokenize(cleaned) if t not in FILLER_WORDS and len(t) >= 2]
+    tokens = [t for t in tokenize(cleaned) if t not in FILLER_WORDS]
     variants: list[str] = []
 
     def add(parts: list[str]) -> None:

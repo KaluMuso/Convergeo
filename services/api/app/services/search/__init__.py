@@ -497,7 +497,7 @@ async def run_search(
     used_fallback = False
     if not hits and trimmed:
         # Strict AND-matching found nothing (natural phrases carry words no listing has):
-        # retry with filler removed / modifiers dropped, keyword lanes only.
+        # retry with filler words removed / spelling swapped, keyword lanes only.
         hits = retry_relaxed(
             trimmed,
             lambda variant: call_search_rrf(
