@@ -1,4 +1,5 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
+import { JsonLdScript } from "@vergeo/ui/src/seo/json-ld";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
@@ -92,10 +93,7 @@ export default async function SellPage({ params }: PageProps) {
 
   return (
     <>
-      <script
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
-        type="application/ld+json"
-      />
+      <JsonLdScript data={faqSchema} />
       <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} overflow-x-hidden`}>
         <Hero locale={locale} t={t} />
         <CommissionTable locale={locale} rates={commissionRates} t={t} />
