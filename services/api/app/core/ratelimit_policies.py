@@ -466,7 +466,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /orders/{order_id}/escrow": PAYMENT_WRITE,
     "POST /orders/{order_id}/evidence/sign": SENSITIVE_WRITE,
     "POST /orders/{order_id}/intervene": ADMIN_WRITE,
-    "POST /orders/{order_id}/report-problem": STANDARD_WRITE,
+    "POST /orders/{order_id}/report-problem": SENSITIVE_WRITE,
     "POST /organiser/events": STANDARD_WRITE,
     "POST /organiser/events/{event_id}/cancel": STANDARD_WRITE,
     "POST /organiser/advance/undertaking": STANDARD_WRITE,

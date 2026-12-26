@@ -142,6 +142,7 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     # Logistics phase 1 (order_cancelled is classified above)
     "vendor_order_unconfirmed_alert": TemplateClass.TRANSACTIONAL,
     "admin_cod_confirm_call": TemplateClass.TRANSACTIONAL,
+    "admin_order_support_request": TemplateClass.TRANSACTIONAL,
     # Engagement / nudge — quiet hours apply
     "review_request": TemplateClass.MARKETING,
     "abandoned_cart_recovery": TemplateClass.MARKETING,

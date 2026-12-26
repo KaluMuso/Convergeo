@@ -5,10 +5,13 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
+import pytest
 from app.core.auth import CurrentUser, get_current_user
 from app.deps import get_supabase_client
 from app.main import create_app
+from app.services.db import SqlResult
 from app.services.orders.state import OrderEvent, OrderStatus, TransitionOutcome
+from app.services.orders.support_request_alert import support_request_alert_sql
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -117,6 +120,7 @@ class FakeSupabaseClient:
             "disputes": FakeTable(),
             "audit_log": FakeTable(),
             "notification_outbox": FakeTable(),
+            "order_items": FakeTable(),
         }
         self._storage_recorder = recorder if recorder is not None else {}
         self.storage = _FakeStorage(self._storage_recorder)
@@ -246,28 +250,104 @@ def test_confirm_calls_real_release_with_client_and_order_id(
     assert calls[0][1] == ORDER_A_ID  # order_id passed positionally as the 2nd arg
 
 
+def _seed_items(fake: FakeSupabaseClient, *item_ids: str) -> None:
+    for item_id in item_ids:
+        fake.tables["order_items"].rows.append({"id": item_id, "order_id": ORDER_A_ID})
+
+
+ITEM_1 = "e1111111-1111-1111-1111-111111111111"
+ITEM_2 = "e2222222-2222-2222-2222-222222222222"
+EVIDENCE = f"orders/{CUSTOMER_A_ID}/{ORDER_A_ID}/photo-1.jpg"
+
+
+def _faulty_body(**extra: Any) -> dict[str, Any]:
+    return {
+        "category": "faulty",
+        "description": "Screen cracked",
+        "evidence_paths": [EVIDENCE],
+        **extra,
+    }
+
+
 @patch("app.routers.order_confirmation._within_report_window", return_value=True)
-def test_faulty_within_window_routes_lane1(_mock_window: MagicMock) -> None:
+@pytest.mark.parametrize("category", ["faulty", "wrong"])
+def test_faulty_or_wrong_within_window_makes_a_real_return(
+    _mock_window: MagicMock, category: str
+) -> None:
     fake = FakeSupabaseClient()
     _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
-    _seed_delivered_event(
-        fake,
-        order_id=ORDER_A_ID,
-        delivered_at=datetime.now(tz=UTC) - timedelta(hours=12),
-    )
+    _seed_items(fake, ITEM_1)
     client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
 
-    response = client.post(
-        f"/orders/{ORDER_A_ID}/report-problem",
-        json={"category": "faulty", "description": "Screen cracked", "evidence_paths": []},
-    )
+    with patch(
+        "app.routers.order_confirmation.lane1_service.create_lane1_return",
+        return_value={"id": "ret-1"},
+    ) as create:
+        response = client.post(
+            f"/orders/{ORDER_A_ID}/report-problem",
+            json=_faulty_body(category=category),
+        )
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["route"] == "lane1"
-    assert body["within_window"] is True
-    outbox = fake.tables["notification_outbox"].rows
-    assert len(outbox) == 1
-    assert outbox[0]["template"] == "lane1-return-intent"
+    assert body["return_id"] == "ret-1"
+    kwargs = create.call_args.kwargs
+    assert kwargs["order_item_id"] == ITEM_1
+    assert kwargs["customer_id"] == CUSTOMER_A_ID
+    assert kwargs["evidence_paths"] == [EVIDENCE]
+    assert fake.tables["notification_outbox"].rows == []
+
+
+@patch("app.routers.order_confirmation._within_report_window", return_value=True)
+def test_with_several_items_the_chosen_one_is_returned(_mock_window: MagicMock) -> None:
+    fake = FakeSupabaseClient()
+    _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
+    _seed_items(fake, ITEM_1, ITEM_2)
+    client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
+
+    with patch(
+        "app.routers.order_confirmation.lane1_service.create_lane1_return",
+        return_value={"id": "ret-2"},
+    ) as create:
+        response = client.post(
+            f"/orders/{ORDER_A_ID}/report-problem", json=_faulty_body(order_item_id=ITEM_2)
+        )
+    assert response.status_code == 200, response.text
+    assert create.call_args.kwargs["order_item_id"] == ITEM_2
+
+
+@patch("app.routers.order_confirmation._within_report_window", return_value=True)
+def test_an_item_from_another_order_is_refused(_mock_window: MagicMock) -> None:
+    fake = FakeSupabaseClient()
+    _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
+    _seed_items(fake, ITEM_1)
+    client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
+
+    with patch("app.routers.order_confirmation.lane1_service.create_lane1_return") as create:
+        response = client.post(
+            f"/orders/{ORDER_A_ID}/report-problem",
+            json=_faulty_body(order_item_id="e9999999-9999-9999-9999-999999999999"),
+        )
+    assert response.status_code == 404
+    create.assert_not_called()
+
+
+@patch("app.routers.order_confirmation._within_report_window", return_value=True)
+def test_several_items_and_none_chosen_goes_to_support_not_lost(_mock_window: MagicMock) -> None:
+    fake = FakeSupabaseClient()
+    _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
+    _seed_items(fake, ITEM_1, ITEM_2)
+    client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
+
+    with (
+        patch("app.routers.order_confirmation.lane1_service.create_lane1_return") as create,
+        patch("app.routers.order_confirmation.queue_support_request", return_value=1) as support,
+    ):
+        response = client.post(f"/orders/{ORDER_A_ID}/report-problem", json=_faulty_body())
+    assert response.status_code == 200, response.text
+    assert response.json()["route"] == "support"
+    create.assert_not_called()
+    assert support.call_args.kwargs["category_label"] == "Item is faulty"
 
 
 @patch("app.routers.order_confirmation._within_report_window", return_value=False)
@@ -318,20 +398,53 @@ def test_not_delivered_creates_dispute_row() -> None:
     assert body["dispute_id"] == disputes[0]["id"]
 
 
-def test_other_routes_support() -> None:
+def test_other_reaches_support_by_email_to_the_support_admins() -> None:
     fake = FakeSupabaseClient()
     _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
     client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
 
-    response = client.post(
-        f"/orders/{ORDER_A_ID}/report-problem",
-        json={"category": "other", "description": "Need help", "evidence_paths": []},
-    )
+    with patch("app.routers.order_confirmation.queue_support_request", return_value=2) as support:
+        response = client.post(
+            f"/orders/{ORDER_A_ID}/report-problem",
+            json={"category": "other", "description": "Need help", "evidence_paths": []},
+        )
     assert response.status_code == 200, response.text
     assert response.json()["route"] == "support"
-    outbox = fake.tables["notification_outbox"].rows
-    assert len(outbox) == 1
-    assert outbox[0]["template"] == "order-support-request"
+    kwargs = support.call_args.kwargs
+    assert kwargs["order_id"] == ORDER_A_ID
+    assert kwargs["description"] == "Need help"
+    assert kwargs["category_label"] == "Something else"
+
+
+def test_support_is_told_the_shopper_if_nobody_can_be_emailed() -> None:
+    fake = FakeSupabaseClient()
+    _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
+    client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
+
+    with patch(
+        "app.services.orders.support_request_alert.run_sql_script",
+        return_value=SqlResult(ok=True, rows=["0"]),
+    ):
+        response = client.post(
+            f"/orders/{ORDER_A_ID}/report-problem",
+            json={"category": "other", "description": "Need help", "evidence_paths": []},
+        )
+    assert response.status_code == 503  # an honest error, not a silent drop
+
+
+def test_support_alert_sql_goes_to_support_admins_only_and_leaves_phone_out() -> None:
+    sql = support_request_alert_sql(
+        request_id=ORDER_A_ID,
+        order_id=ORDER_A_ID,
+        order_reference="DDDDDDDD",
+        category_label="Something else",
+        description='it\'s "broken"; DROP TABLE x;--',
+        evidence_count=2,
+    )
+    assert "support.manage" in sql
+    assert "ON CONFLICT (dedupe_key) DO NOTHING" in sql
+    assert "''s broken" not in sql and "it''s" in sql  # quotes are escaped
+    assert "phone" not in sql and "evidence_paths" not in sql
 
 
 def test_48h_window_boundary_within() -> None:
@@ -373,3 +486,95 @@ def test_other_customer_gets_404() -> None:
 
     response = client.post(f"/orders/{ORDER_A_ID}/confirm-received")
     assert response.status_code == 404
+
+
+def test_support_email_renders_with_the_shoppers_words_escaped() -> None:
+    from app.services.notifications.adapters.email import render_email_html
+
+    subject, html_body, _, _ = render_email_html(
+        "admin_order_support_request",
+        payload={
+            "order_reference": "DDDDDDDD",
+            "category": "Something else",
+            "description_preview": "<script>alert(1)</script> hello",
+        },
+    )
+    assert "DDDDDDDD" in subject
+    assert "Something else" in html_body
+    assert "<script>" not in html_body and "&lt;script&gt;" in html_body
+
+
+@patch("app.routers.order_confirmation._within_report_window", return_value=True)
+def test_faulty_without_a_photo_reaches_support_instead_of_failing(
+    _mock_window: MagicMock,
+) -> None:
+    fake = FakeSupabaseClient()
+    _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
+    _seed_items(fake, ITEM_1)
+    client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
+
+    with (
+        patch("app.routers.order_confirmation.lane1_service.create_lane1_return") as create,
+        patch("app.routers.order_confirmation.queue_support_request", return_value=1) as support,
+    ):
+        response = client.post(
+            f"/orders/{ORDER_A_ID}/report-problem",
+            json={"category": "faulty", "description": "Cracked", "evidence_paths": []},
+        )
+    assert response.status_code == 200, response.text
+    assert response.json()["route"] == "support"
+    create.assert_not_called()
+    support.assert_called_once()
+
+
+@patch("app.routers.order_confirmation._within_report_window", return_value=True)
+def test_a_free_gift_line_cannot_be_returned_through_report_problem(
+    _mock_window: MagicMock,
+) -> None:
+    from app.errors import AppError
+
+    fake = FakeSupabaseClient()
+    _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
+    _seed_items(fake, ITEM_1)
+    client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
+
+    def refuse(*_a: Any, **_k: Any) -> None:
+        raise AppError(code="conflict", message="gift", http_status=409)
+
+    with (
+        patch("app.routers.order_confirmation.assert_not_offer_gift", side_effect=refuse),
+        patch("app.routers.order_confirmation.lane1_service.create_lane1_return") as create,
+    ):
+        response = client.post(f"/orders/{ORDER_A_ID}/report-problem", json=_faulty_body())
+    assert response.status_code == 409
+    create.assert_not_called()
+
+
+def test_the_same_report_twice_is_one_support_request() -> None:
+    from app.routers.order_confirmation import ProblemCategory  # noqa: F401
+    from app.services.orders import support_request_alert as mod
+
+    keys: list[str] = []
+
+    def fake_queue(**kwargs: Any) -> int:
+        keys.append(kwargs["request_id"])
+        return 1
+
+    fake = FakeSupabaseClient()
+    _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
+    client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
+    body = {"category": "other", "description": "Need help", "evidence_paths": []}
+    with patch("app.routers.order_confirmation.queue_support_request", side_effect=fake_queue):
+        client.post(f"/orders/{ORDER_A_ID}/report-problem", json=body)
+        client.post(f"/orders/{ORDER_A_ID}/report-problem", json=body)
+        client.post(
+            f"/orders/{ORDER_A_ID}/report-problem", json={**body, "description": "Another thing"}
+        )
+    assert keys[0] == keys[1] != keys[2]
+    assert mod.MAX_DESCRIPTION_CHARS == 2000
+
+
+def test_report_problem_uses_the_stricter_write_limit() -> None:
+    from app.core.ratelimit_policies import POLICIES, SENSITIVE_WRITE
+
+    assert POLICIES["POST /orders/{order_id}/report-problem"] is SENSITIVE_WRITE
