@@ -2434,6 +2434,7 @@
       "order": "订单 {orderId}",
       "statusLabel": "状态",
       "statusDisplay": "状态：{status}",
+      "buyerComplaint": "买家的说明",
       "customerEvidence": "客户证据",
       "evidenceCount": "{count, plural, one {# 个文件} other {# 个文件}}",
       "yourResponse": "您的回应",

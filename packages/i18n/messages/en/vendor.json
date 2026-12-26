@@ -2629,6 +2629,7 @@
       "order": "Order {orderId}",
       "statusLabel": "Status",
       "statusDisplay": "Status: {status}",
+      "buyerComplaint": "What the buyer wrote",
       "customerEvidence": "Customer evidence",
       "evidenceCount": "{count, plural, one {# file} other {# files}}",
       "yourResponse": "Your response",

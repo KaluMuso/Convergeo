@@ -2577,6 +2577,7 @@
       "order": "Commande {orderId}",
       "statusLabel": "Statut",
       "statusDisplay": "Statut : {status}",
+      "buyerComplaint": "Ce que l'acheteur a écrit",
       "customerEvidence": "Preuves du client",
       "evidenceCount": "{count, plural, one {# fichier} other {# fichiers}}",
       "yourResponse": "Votre réponse",
