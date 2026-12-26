@@ -460,6 +460,9 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       railRequired: messages.payment.railRequired,
       codRejected: messages.payment.codRejected,
       codOpenOrderLimit: messages.payment.codOpenOrderLimit,
+      codOpenCap: messages.payment.codOpenCap,
+      codStrikesBlocked: messages.payment.codStrikesBlocked,
+      codPhoneRequired: messages.payment.codPhoneRequired,
       railRejected: messages.payment.railRejected,
       railMismatch: messages.payment.railMismatch,
       railZamtel: messages.payment.railZamtel,
@@ -1105,13 +1108,15 @@ function IdentityCheckoutShell({
                 );
                 throw new Error(message ?? labels.review.placeOrderUnavailable);
               }
-              throw new Error(
-                failure.kind === "cod_ineligible"
-                  ? labels.payment.codRejected
-                  : failure.kind === "cod_open_order"
-                    ? (labels.payment.codOpenOrderLimit ?? labels.payment.codRejected)
-                    : labels.review.placeOrderUnavailable,
-              );
+              const { payment, review } = labels;
+              const cashRefusal: Partial<Record<typeof failure.kind, string | undefined>> = {
+                cod_ineligible: payment.codRejected,
+                cod_open_order: payment.codOpenOrderLimit ?? payment.codRejected,
+                cod_open_cap: payment.codOpenCap ?? payment.codRejected,
+                cod_strikes: payment.codStrikesBlocked ?? payment.codRejected,
+                cod_phone_required: payment.codPhoneRequired ?? payment.codRejected,
+              };
+              throw new Error(cashRefusal[failure.kind] ?? review.placeOrderUnavailable);
             }
             if (paymentSelection.method === "cod") {
               // The order took its lines out of the cart; refresh the shared

@@ -22,6 +22,7 @@ from app.services.orders.state import OrderStatus
 from app.services.payments.state import expire_checkout_group_if_unpaid
 from app.services.pilot_limits import (
     COD_OPEN_ORDER_MARKER,
+    cod_cash_error_for_marker,
     cod_open_order_error,
     cod_open_order_guard_sql,
     enforce_one_open_cod_order,
@@ -1789,6 +1790,9 @@ WHERE id = {session_sql};
             raise coupon_error
         if COD_OPEN_ORDER_MARKER in error:
             raise cod_open_order_error()
+        cash_error = cod_cash_error_for_marker(error)
+        if cash_error is not None:
+            raise cash_error
         if _ADDRESS_NOT_OWNED_MARKER in error:
             raise AppError(
                 code="checkout.address_invalid",

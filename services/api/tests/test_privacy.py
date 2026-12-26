@@ -364,6 +364,33 @@ def test_deletion_cascade_per_table(
     fake_service.auth.admin.delete_user.assert_called_once_with(USER_A)
 
 
+def test_deletion_clears_typed_contact_phone_even_with_no_orders(
+    privacy_app: FastAPI,
+    privacy_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    store = _sample_store(USER_A)
+    store["orders"] = []  # never ordered: only a checkout with a typed number
+    store["checkout_groups"] = [
+        {"id": "cg-typed", "customer_id": USER_A, "contact_phone": "+260971234567"},
+        {"id": "cg-other", "customer_id": "someone-else", "contact_phone": "+260979999999"},
+    ]
+    _override_current_user(privacy_app, USER_A, VALID_TOKEN)
+    _override_service(privacy_app, store)
+    monkeypatch.setattr("app.routers.privacy.verify_reauth_otp", lambda **kwargs: None)
+
+    response = privacy_client.post(
+        "/account/delete",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"confirmation_phrase": DELETE_CONFIRMATION_PHRASE, "otp": "123456"},
+    )
+
+    assert response.status_code == 200
+    groups = {row["id"]: row for row in store["checkout_groups"]}
+    assert groups["cg-typed"]["contact_phone"] is None
+    assert groups["cg-other"]["contact_phone"] == "+260979999999"
+
+
 def test_deletion_requires_valid_otp(
     privacy_app: FastAPI,
     privacy_client: TestClient,

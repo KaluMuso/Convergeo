@@ -40,8 +40,12 @@ def test_second_open_cod_checkout_is_refused_and_leaves_no_orders(
     pg_service: SupabaseServiceClient,  # noqa: F811
 ) -> None:
     release_cod_slot(db)
+    # Cash needs a known phone (#1810): the guard refuses a buyer with none.
+    assert db.run(
+        f"UPDATE public.profiles SET phone = '+260971234567' WHERE id = '{CUSTOMER_ID}';"
+    ).ok
     ids = _load_ids()
-    price = 120_000
+    price = 20_000  # under the K500 cash cap (#1810) so the one-open rule is what refuses
     listing_id = str(uuid.uuid4())
     _insert_tracked_listing(
         db,

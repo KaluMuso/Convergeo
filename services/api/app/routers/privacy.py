@@ -513,6 +513,10 @@ def anonymize_and_delete_account(
                 redacted_raw = _redact_json_value(raw if isinstance(raw, dict) else {})
                 db.table("payments").update({"raw": redacted_raw}).eq("id", payment_id).execute()
 
+    # Typed contact numbers go with the account even when nothing was ever ordered; the cash
+    # cap and strikes keep only salted one-way codes (#1810, option A).
+    db.table("checkout_groups").update({"contact_phone": None}).eq("customer_id", user_id).execute()
+
     try:
         db.auth.admin.delete_user(user_id)
     except Exception:
