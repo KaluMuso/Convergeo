@@ -8,6 +8,7 @@ as a receipt, and a pickup PIN never reaches an email.
 from __future__ import annotations
 
 import copy
+import json
 import re
 import uuid
 from pathlib import Path
@@ -508,3 +509,26 @@ def test_write_in_app_ignores_trigger_covered_templates() -> None:
         is False
     )
     assert client.tables["in_app_notifications"] == []
+
+
+def test_not_accepted_bell_names_the_product_and_the_reason() -> None:
+    spec = in_app_spec(
+        "product_not_accepted",
+        {"vendor_id": "ven-1", "title": "Blue kettle", "note": "Duplicate of an existing product"},
+        "owner-1",
+    )
+    assert spec is not None
+    assert spec["params"]["title"] == "Blue kettle"
+    assert spec["params"]["note"] == "Duplicate of an existing product"
+
+
+def test_not_accepted_bell_stays_under_the_params_size_limit_and_never_lacks_a_title() -> None:
+    long_cn = "原" * 500
+    spec = in_app_spec(
+        "product_not_accepted", {"vendor_id": "v", "title": long_cn, "note": long_cn}, "owner-1"
+    )
+    assert spec is not None
+    assert len(json.dumps(spec["params"], ensure_ascii=False).encode()) < 1024
+    blank = in_app_spec("product_not_accepted", {"vendor_id": "v", "title": ""}, "owner-1")
+    assert blank is not None
+    assert blank["params"]["title"]

@@ -287,6 +287,7 @@
       "kyc_suspended": "⚠ Your vendor verification was suspended.",
       "kyc_under_review": "⚠ Your verification is being reviewed.",
       "listing_removed": "⚠ One of your listings was removed.",
+      "product_not_accepted": "⚠ Your product {title} was not accepted, so your listing for it was removed. Reason: {note}",
       "listing_unpublished": "⚠ One of your listings was unpublished after a report.",
       "low_stock_alert": "⚠ One of your listings is running low on stock.",
       "payout_held": "⚠ A payout is on hold while we check your payout details.",

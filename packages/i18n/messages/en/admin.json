@@ -882,7 +882,7 @@
       "review": "Review",
       "approve": "Approve",
       "reject": "Reject",
-      "rejectReasonShort": "Reason (min 3 characters)",
+      "rejectReasonShort": "Reason (min 3 characters). The shop will see it.",
       "dialog": {
         "title": "Review canonical product",
         "images": "Listing images",
@@ -890,7 +890,7 @@
         "approve": "Approve",
         "reject": "Reject",
         "rejectReason": "Rejection reason",
-        "rejectReasonPlaceholder": "Explain why this product was rejected",
+        "rejectReasonPlaceholder": "Explain why this product was rejected. The shop will see it.",
         "cancel": "Cancel",
         "submitting": "Saving…",
         "success": "Decision recorded.",

@@ -237,6 +237,15 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p>We removed one of your listings because it broke our marketplace rules.</p>"
         "<p>{note}</p>",
     ),
+    "product_not_accepted": (
+        VENDORS,
+        "A product you added was not accepted on Convergeo",
+        "<p>We did not accept the product <strong>{product_title}</strong> for the Convergeo "
+        "catalogue, so your listing for it was removed. Customers can no longer see it.</p>"
+        "<p>Reason: {note}</p>"
+        "<p>If you can fix this, you can add the product again. If you are not sure, "
+        "contact support.</p>",
+    ),
     "review_removed": (
         VENDORS,
         "A review on your Convergeo shop was removed",

@@ -305,6 +305,7 @@
       "kyc_suspended": "Votre vérification vendeur a été suspendue.",
       "kyc_under_review": "Votre vérification est en cours d'examen.",
       "listing_removed": "Une de vos annonces a été supprimée.",
+      "product_not_accepted": "Votre produit {title} n'a pas été accepté ; votre annonce a donc été supprimée. Motif : {note}",
       "listing_unpublished": "Une de vos annonces a été dépubliée après un signalement.",
       "low_stock_alert": "Le stock de l'une de vos annonces est bas.",
       "payout_held": "Un versement est suspendu pendant la vérification de vos informations.",
