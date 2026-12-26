@@ -34,3 +34,37 @@ export function checkoutTotalNgwee(parts: {
   const discount = parts.discountNgwee ?? 0;
   return parts.subtotalNgwee + delivery + platform - discount;
 }
+
+export type PilotLimitTemplates = {
+  /** `checkout.payment.pilotOrderLimit` ({limit}). */
+  order?: string;
+  /** `checkout.payment.pilotDailyLimit` ({limit}, {remaining}). */
+  dailyCustomer?: string;
+  /** `checkout.payment.pilotPlatformLimit` (no amounts). */
+  dailyPlatform?: string;
+};
+
+/**
+ * The shopper sentence for a server-side pilot limit refusal, or null when the
+ * template or an amount it needs is missing (the caller keeps its fallback).
+ */
+export function pilotLimitRefusalMessage(
+  templates: PilotLimitTemplates,
+  refusal: {
+    limit: "order" | "daily_customer" | "daily_platform";
+    limitNgwee?: number;
+    remainingNgwee?: number;
+  },
+): string | null {
+  const { limit, limitNgwee, remainingNgwee } = refusal;
+  if (limit === "daily_platform") return templates.dailyPlatform ?? null;
+  if (limitNgwee === undefined) return null;
+  if (limit === "order") {
+    return templates.order ? pilotOrderLimitMessage(templates.order, limitNgwee) : null;
+  }
+  if (!templates.dailyCustomer || remainingNgwee === undefined) return null;
+  return pilotOrderLimitMessage(templates.dailyCustomer, limitNgwee).replace(
+    "{remaining}",
+    formatK(remainingNgwee),
+  );
+}

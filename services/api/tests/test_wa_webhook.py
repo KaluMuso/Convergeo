@@ -540,11 +540,13 @@ def test_a_stale_stop_still_opts_out(
     assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
 
 
+@pytest.mark.parametrize("locale", ["en", "bem"])
 def test_stop_inbound_enqueues_stop_confirmation(
     webhook_client: TestClient,
     store: InMemoryStore,
+    locale: str,
 ) -> None:
-    store.seed_profile()
+    store.seed_profile(locale=locale)
     inbound_id = "wamid.stop-ack-1"
     body = json.dumps(_inbound_payload(body="STOP", message_id=inbound_id)).encode("utf-8")
     headers = {
@@ -562,6 +564,8 @@ def test_stop_inbound_enqueues_stop_confirmation(
     ack = ack_rows[0]
     assert ack["dedupe_key"] == build_dedupe_key("whatsapp_opt_stop", inbound_id, "whatsapp")
     assert "unsubscribed" in ack["payload"]["confirmation_body"].lower()
+    # English text goes in the English template, whatever language the person uses.
+    assert ack["payload"]["locale"] == "en"
     assert ack["payload"]["recipient_id"] == PROFILE_ID
 
 

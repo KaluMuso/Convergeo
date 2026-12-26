@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
@@ -747,13 +749,43 @@ async def _rate_limit_actor_key(request: Request) -> str:
     return trusted_client_key(request)
 
 
+#: At most one outage report per process in this window, so a limiter outage is
+#: visible in error tracking without one event per request.
+LIMITER_OUTAGE_REPORT_SECONDS = 300.0
+
+_outage_lock = threading.Lock()
+_outage_last_report: float | None = None
+_outage_unreported = 0
+
+
+def _report_limiter_outage(rid: str) -> None:
+    """Log a fail-open limiter error, at most once per reporting window."""
+    global _outage_last_report, _outage_unreported
+    now = time.monotonic()
+    with _outage_lock:
+        _outage_unreported += 1
+        last = _outage_last_report
+        if last is not None and now - last < LIMITER_OUTAGE_REPORT_SECONDS:
+            return
+        count, _outage_unreported = _outage_unreported, 0
+        _outage_last_report = now
+    logger.error(
+        "rate limiter unavailable, requests allowed without a limit "
+        "(route=%s, failures_since_last_report=%d)",
+        rid,
+        count,
+        exc_info=True,
+    )
+
+
 async def enforce_registered_policy(request: Request) -> None:
     """Enforce the :data:`POLICIES` entry for the matched mutating route.
 
     Mounted as ``APIRouter(dependencies=[Depends(enforce_registered_policy)])`` on
     routers that declare policies in the registry but do not bump inline. Limits
     are keyed per user id (when a bearer token verifies) else per IP. Fail-open when
-    the limiter backend is unavailable so a DB outage does not block writes.
+    the limiter backend is unavailable so a DB outage does not block writes; the
+    outage is reported through :func:`_report_limiter_outage`.
     """
     if request.method not in MUTATING_METHODS:
         return
@@ -780,11 +812,7 @@ async def enforce_registered_policy(request: Request) -> None:
             limit=policy.limit,
         )
     except Exception:  # noqa: BLE001 — fail-open on limiter outage.
-        logger.debug(
-            "registered policy rate-limit check failed for %s (allowing)",
-            rid,
-            exc_info=True,
-        )
+        _report_limiter_outage(rid)
         return
 
     if not allowed:

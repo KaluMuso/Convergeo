@@ -2,16 +2,16 @@
   "about": {
     "meta": {
       "title": "À propos de Convergeo",
-      "description": "Convergeo est la place de marché mobile de la Zambie pour produits, services et événements — payez avec Mobile Money ou par carte."
+      "description": "Convergeo est la place de marché mobile de la Zambie pour les produits des boutiques de Lusaka — payez avec Mobile Money ou par carte."
     },
     "hero": {
       "eyebrow": "À propos",
       "headline": "La place de marché de la Zambie, conçue pour la confiance",
-      "subhead": "Convergeo réunit produits, services et événements au même endroit — avec séquestre sur les paiements en ligne."
+      "subhead": "Convergeo réunit au même endroit les produits des boutiques de Lusaka — avec séquestre sur les paiements en ligne."
     },
     "mission": {
       "heading": "Notre mission",
-      "body": "Rendre l'achat et la vente en ligne en Zambie sûrs, simples et rapides — même avec une connexion lente. Chaque conversation peut se faire sur WhatsApp, et le paiement en ligne avec protection acheteur arrive bientôt."
+      "body": "Rendre l'achat et la vente en ligne en Zambie sûrs, simples et rapides — même avec une connexion lente. Vous pouvez écrire aux vendeurs sur WhatsApp lorsqu'ils partagent un numéro, et les paiements en ligne restent en séquestre jusqu'à votre satisfaction."
     },
     "values": {
       "heading": "Nos engagements",
@@ -21,11 +21,11 @@
       },
       "local": {
         "title": "Conçu pour la Zambie",
-        "body": "Adresses par repères et livraison à Lusaka, prix en Kwacha."
+        "body": "Indiquez-nous un repère près de chez vous, pas besoin d'adresse postale. Livraison à Lusaka, prix en Kwacha."
       },
       "fast": {
         "title": "Rapide sur tous les réseaux",
-        "body": "Conçu pour les écrans de 360px et la 3G. Des pages légères, de petites images, aucune donnée gaspillée."
+        "body": "Fonctionne bien sur les petits téléphones et avec une connexion lente. Des pages légères, de petites images, aucune donnée gaspillée."
       },
       "fair": {
         "title": "Équitable pour les vendeurs",
