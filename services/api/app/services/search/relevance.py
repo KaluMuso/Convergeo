@@ -65,6 +65,16 @@ def is_short_query(query: str) -> bool:
     return 0 < len(tokens) <= SHORT_QUERY_MAX_TOKENS
 
 
+def _shares_long_start(token: str, word: str) -> bool:
+    """A long shared start covers slang and short typos ("charga" / "charger")."""
+    shared = 0
+    for left, right in zip(token, word, strict=False):
+        if left != right:
+            break
+        shared += 1
+    return shared >= max(MIN_FUZZY_TOKEN_LENGTH + 1, len(token) - 1)
+
+
 def _hit_text(hit: SearchHit) -> str:
     parts = [hit.title, hit.body or "", hit.category_path or ""]
     parts.extend(hit.locale_terms or [])
@@ -87,6 +97,7 @@ def hit_matches_lexically(hit: SearchHit, tokens: list[str]) -> bool:
             for word in words:
                 if abs(len(word) - len(token)) <= 2 and (
                     SequenceMatcher(None, token, word).ratio() >= FUZZY_TOKEN_RATIO
+                    or _shares_long_start(token, word)
                 ):
                     return True
     return False
