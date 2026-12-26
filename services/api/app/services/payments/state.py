@@ -1100,7 +1100,7 @@ def process_webhook_event(
         # it has to ask Lenco first. Left unprocessed on purpose.
         from app.services.payouts.transfer_messages import is_waiting_payout_message
 
-        if is_waiting_payout_message(service_client, reference):
+        if is_waiting_payout_message(service_client, event_name, reference):
             return None
     if payment is None:
         service_client.client.table("webhook_events").update(

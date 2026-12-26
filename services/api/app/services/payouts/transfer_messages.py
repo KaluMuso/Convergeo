@@ -16,8 +16,10 @@ money that already left must still be recorded after payouts are switched off ag
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Final, NoReturn
@@ -32,6 +34,7 @@ from app.services.payouts.retry import (
     TransferStatusQuerier,
     _has_never_sent_provenance,
     _next_retry_at,
+    _notify_customer_refund_paid,
     retry_payout_row,
 )
 
@@ -43,6 +46,11 @@ TRANSFER_EVENTS: Final = ("transfer.successful", "transfer.failed")
 # and each one asked about is a call to Lenco, so a tick stays short.
 MESSAGE_SCAN_LIMIT: Final = 200
 LENCO_CALLS_PER_TICK: Final = 10
+# The caller stops waiting after 30 seconds, and this runs after the customer payments.
+LENCO_ANSWER_SECONDS: Final = 8.0
+START_NO_CALL_AFTER_SECONDS: Final = 12.0
+# While our own send is still running, its result is the sender's to write.
+SEND_IN_PROGRESS: Final = timedelta(minutes=10)
 # A message still unanswered after this long is closed and staff are alerted. The payout
 # itself stays open, so the retry job can still finish it.
 GIVE_UP_AFTER: Final = timedelta(hours=24)
@@ -82,10 +90,12 @@ def _payout_by_reference(service_client: Any, reference: str) -> dict[str, Any] 
     return rows[0] if rows else None
 
 
-def is_waiting_payout_message(service_client: Any, reference: str) -> bool:
+def is_waiting_payout_message(service_client: Any, event: str, reference: str) -> bool:
     """True when ``settle_transfer_messages`` will take this message."""
     return (
-        transfer_messages_enabled() and _payout_by_reference(service_client, reference) is not None
+        transfer_messages_enabled()
+        and event in TRANSFER_EVENTS
+        and _payout_by_reference(service_client, reference) is not None
     )
 
 
@@ -105,14 +115,22 @@ def _reference_if_trusted(row: dict[str, Any]) -> str | None:
     return reference if isinstance(reference, str) and reference else None
 
 
-def _too_old(row: dict[str, Any], now: datetime) -> bool:
+def _older_than(value: Any, age: timedelta, now: datetime) -> bool:
     try:
-        created = datetime.fromisoformat(str(row.get("created_at")).replace("Z", "+00:00"))
+        moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
     except ValueError:
         return False
-    if created.tzinfo is None:
-        created = created.replace(tzinfo=UTC)
-    return now - created > GIVE_UP_AFTER
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return now - moment > age
+
+
+def _send_in_progress(snapshot: dict[str, Any], now: datetime) -> bool:
+    dispatch = snapshot.get("dispatch")
+    if not isinstance(dispatch, dict) or dispatch.get("state") != "claimed":
+        return False
+    claimed_at = dispatch.get("claimed_at")
+    return isinstance(claimed_at, str) and not _older_than(claimed_at, SEND_IN_PROGRESS, now)
 
 
 def _close(service_client: Any, row: dict[str, Any], now: datetime) -> None:
@@ -132,11 +150,21 @@ def _lenco_status_client() -> TransferStatusQuerier:
     return client
 
 
-def _answer_without_lenco(event: str, payout: dict[str, Any], now: datetime) -> str | None:
-    """``settled`` | ``waiting`` | ``person``, or ``None`` when Lenco has to be asked."""
-    if payout.get("status") == "paid":
+def _finish_paid(service_client: Any, event: str, payout: dict[str, Any]) -> str:
+    if event == "transfer.failed":
         # We recorded this money as sent. "Failed" now means it may have come back.
-        return "person" if event == "transfer.failed" else "settled"
+        return "person"
+    snapshot = payout.get("resolve_snapshot")
+    if isinstance(snapshot, dict) and snapshot.get("kind") == "customer_refund":
+        # An earlier run may have stopped between the payout and its refund. Repeating is safe.
+        _notify_customer_refund_paid(
+            service_client, payout_id=str(payout["id"]), provider_status="successful"
+        )
+    return "settled"
+
+
+def _answer_without_lenco(payout: dict[str, Any], now: datetime) -> str | None:
+    """``settled`` | ``waiting`` | ``person``, or ``None`` when Lenco has to be asked."""
     snapshot = payout.get("resolve_snapshot")
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     if (
@@ -146,7 +174,20 @@ def _answer_without_lenco(event: str, payout: dict[str, Any], now: datetime) -> 
     ):
         return "person"
     next_retry = _next_retry_at(snapshot)
-    return "waiting" if next_retry is not None and now < next_retry else None
+    paused = next_retry is not None and now < next_retry
+    return "waiting" if paused or _send_in_progress(snapshot, now) else None
+
+
+@dataclass
+class _QuickAnswers:
+    """Lenco's status call, cut off early. A cut-off call pauses the payout like any error."""
+
+    querier: TransferStatusQuerier
+
+    async def query_transfer_status(self, reference: str) -> Any:
+        return await asyncio.wait_for(
+            self.querier.query_transfer_status(reference), LENCO_ANSWER_SECONDS
+        )
 
 
 async def _ask_lenco(
@@ -160,7 +201,7 @@ async def _ask_lenco(
         outcome = await retry_payout_row(
             service_client,
             payout,
-            query_transfer_status=querier or _lenco_status_client(),
+            query_transfer_status=_QuickAnswers(querier or _lenco_status_client()),
             initiate_momo_payout=_never_send,
             initiate_bank_payout=_never_send,
             now=now,
@@ -176,7 +217,7 @@ async def settle_transfer_messages(
     query_transfer_status: TransferStatusQuerier | None = None,
     now: datetime | None = None,
 ) -> TransferMessageStats:
-    """Take the waiting transfer messages, oldest first, and finish their payouts."""
+    """Take the waiting transfer messages and finish their payouts."""
     stats = TransferMessageStats()
     if not transfer_messages_enabled():
         return stats
@@ -194,7 +235,12 @@ async def settle_transfer_messages(
         .limit(MESSAGE_SCAN_LIMIT)
         .execute()
     )
+    if len(messages) > LENCO_CALLS_PER_TICK:
+        # Start further along each minute, so messages that keep failing cannot use every call.
+        start = int(clock.timestamp() // 60) * LENCO_CALLS_PER_TICK % len(messages)
+        messages = messages[start:] + messages[:start]
     calls_left = LENCO_CALLS_PER_TICK
+    started = time.monotonic()
     for row in messages:
         # Untrusted rows and unknown references belong to the ordinary drain.
         reference = _reference_if_trusted(row)
@@ -202,21 +248,33 @@ async def settle_transfer_messages(
         if payout is None:
             continue
         details = {"payout_id": str(payout["id"]), "webhook_event_id": str(row["id"])}
-        result = _answer_without_lenco(str(row["raw"].get("event")), payout, clock)
-        if result is None and calls_left == 0:
+        event = str(row["raw"].get("event"))
+        attempted = False
+        try:
+            if payout.get("status") == "paid":
+                attempted = True
+                result = _finish_paid(service_client, event, payout)
+            else:
+                result = _answer_without_lenco(payout, clock) or ""
+            if not result:
+                time_left = time.monotonic() - started < START_NO_CALL_AFTER_SECONDS
+                if calls_left and time_left:
+                    calls_left -= 1
+                    attempted = True
+                    result = await _ask_lenco(service_client, payout, query_transfer_status, clock)
+                else:
+                    result = "waiting"
+        except Exception as exc:
+            stats.errors += 1
+            logger.warning(
+                "transfer message: the payout could not be finished yet",
+                extra={**details, "error_type": type(exc).__name__},
+            )
             result = "waiting"
-        if result is None:
-            calls_left -= 1
-            try:
-                result = await _ask_lenco(service_client, payout, query_transfer_status, clock)
-            except Exception as exc:
-                stats.errors += 1
-                logger.warning(
-                    "transfer message: Lenco could not confirm the payout",
-                    extra={**details, "error_type": type(exc).__name__},
-                )
-                result = "waiting"
-        if result == "waiting" and not _too_old(row, clock):
+        # Never give up on a message in a tick that did not try it.
+        if result == "waiting" and not (
+            attempted and _older_than(row.get("created_at"), GIVE_UP_AFTER, clock)
+        ):
             stats.waiting += 1
             continue
         if result == "settled":

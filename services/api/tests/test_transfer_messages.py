@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from collections.abc import Iterator
@@ -21,7 +22,7 @@ from app.services.payouts.transfer_messages import (
     settle_transfer_messages,
 )
 from tests.test_payouts import _processing_payout_row
-from tests.test_reconcile import FakeServiceClient, _seed_webhook
+from tests.test_reconcile import FakeQuery, FakeServiceClient, _seed_webhook
 
 NOW = datetime(2026, 12, 26, 8, 0, tzinfo=UTC)
 REFERENCE = "pay-msg-1"
@@ -55,6 +56,26 @@ def service() -> FakeServiceClient:
     return FakeServiceClient()
 
 
+@pytest.fixture(autouse=True)
+def _json_paths() -> Iterator[None]:
+    """The shared fake has no JSON-path lookup; model the two paths used here."""
+    plain = FakeQuery._row_matches
+
+    def matches(self: FakeQuery, row: dict[str, Any]) -> bool:
+        dispatch = (row.get("resolve_snapshot") or {}).get("dispatch") or {}
+        return plain(
+            self,
+            {
+                **row,
+                "raw->>event": (row.get("raw") or {}).get("event"),
+                "resolve_snapshot->dispatch->>state": dispatch.get("state"),
+            },
+        )
+
+    with patch.object(FakeQuery, "_row_matches", matches):
+        yield
+
+
 def _payout(
     service: FakeServiceClient, reference: str = REFERENCE, **changes: Any
 ) -> dict[str, Any]:
@@ -77,9 +98,7 @@ def _message(
         status=event.removeprefix("transfer."),
         created_at=(NOW - age).isoformat(),
     )
-    row = next(r for r in service.client.table("webhook_events").rows if r["id"] == row_id)
-    row["raw->>event"] = event  # the fake has no JSON-path lookup
-    return row
+    return next(r for r in service.client.table("webhook_events").rows if r["id"] == row_id)
 
 
 def _lenco(
@@ -280,8 +299,100 @@ async def test_calls_to_lenco_are_limited_per_tick(
     await _tick(service, lenco)
     assert lenco.query_transfer_status.await_count == LENCO_CALLS_PER_TICK
     # The ones already asked are paused, so the rest get their turn.
-    await _tick(service, lenco, NOW + timedelta(seconds=1))
+    await _tick(service, lenco, NOW + timedelta(minutes=1))
     assert lenco.query_transfer_status.await_count == LENCO_CALLS_PER_TICK + 2
+
+
+async def test_messages_that_keep_failing_do_not_starve_a_newer_one(
+    service: FakeServiceClient, ledger: MagicMock, shop_told: MagicMock
+) -> None:
+    """A ledger error writes no pause, so the failing ones come back every tick."""
+    for number in range(LENCO_CALLS_PER_TICK + 1):
+        _payout(service, f"pay-bad-{number}")
+        _message(service, f"pay-bad-{number}", age=timedelta(minutes=5))
+    good = _payout(service)
+    _message(service)
+    ledger.side_effect = lambda **kw: (
+        "txn" if kw["lenco_reference"] == REFERENCE else (_ for _ in ()).throw(RuntimeError())
+    )
+
+    async def answer(reference: str) -> ProviderResult:
+        result: ProviderResult = _lenco(reference=reference).query_transfer_status.return_value
+        return result
+
+    lenco = MagicMock(query_transfer_status=answer)
+    for minute in range(6):
+        await _tick(service, lenco, NOW + timedelta(minutes=minute))
+    assert good["status"] == "paid"
+
+
+async def test_old_messages_are_not_closed_without_asking(
+    service: FakeServiceClient, ledger: MagicMock, shop_told: MagicMock
+) -> None:
+    for number in range(LENCO_CALLS_PER_TICK + 2):
+        _payout(service, f"pay-old-{number}")
+        _message(service, f"pay-old-{number}", age=timedelta(hours=30))
+
+    async def answer(reference: str) -> ProviderResult:
+        result: ProviderResult = _lenco(reference=reference).query_transfer_status.return_value
+        return result
+
+    stats = await _tick(service, MagicMock(query_transfer_status=answer))
+    assert (stats.settled, stats.waiting, stats.needs_a_person) == (LENCO_CALLS_PER_TICK, 2, 0)
+
+
+async def test_slow_lenco_is_cut_off(
+    service: FakeServiceClient, ledger: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(transfer_messages, "LENCO_ANSWER_SECONDS", 0.01)
+    payout = _payout(service)
+    _message(service)
+
+    async def hang(_reference: str) -> None:
+        await asyncio.sleep(30)
+
+    stats = await _tick(service, MagicMock(query_transfer_status=hang))
+    assert (stats.waiting, stats.errors) == (1, 1)
+    assert payout["resolve_snapshot"]["next_retry_at"]
+
+    monkeypatch.setattr(transfer_messages, "START_NO_CALL_AFTER_SECONDS", 0.0)
+    lenco = _lenco()
+    assert (await _tick(service, lenco, NOW + timedelta(hours=1))).waiting == 1
+    lenco.query_transfer_status.assert_not_awaited()
+
+
+async def test_message_waits_while_the_send_is_still_running(
+    service: FakeServiceClient, ledger: MagicMock, shop_told: MagicMock
+) -> None:
+    payout = _payout(service)
+    payout["resolve_snapshot"]["dispatch"] = {
+        "state": "claimed",
+        "owner": "sender",
+        "claimed_at": (NOW - timedelta(minutes=1)).isoformat(),
+    }
+    _message(service)
+    lenco = _lenco()
+
+    assert (await _tick(service, lenco)).waiting == 1
+    lenco.query_transfer_status.assert_not_awaited()
+    # A sender that died leaves the claim behind. Then Lenco is asked.
+    assert (await _tick(service, lenco, NOW + timedelta(minutes=11))).settled == 1
+    assert payout["status"] == "paid"
+
+
+async def test_paid_refund_payout_still_finishes_its_refund(service: FakeServiceClient) -> None:
+    payout = _payout(service, "rfd-msg-2", status="paid")
+    payout["resolve_snapshot"]["kind"] = "customer_refund"
+    message = _message(service, "rfd-msg-2")
+
+    with patch.object(
+        transfer_messages, "_notify_customer_refund_paid", side_effect=[RuntimeError(), None]
+    ) as finish:
+        assert (await _tick(service, _lenco())).waiting == 1
+        assert message["processed_at"] is None
+        assert (await _tick(service, _lenco())).settled == 1
+    assert finish.call_count == 2
+    assert message["processed_at"]
 
 
 async def test_drain_leaves_a_payout_message_and_closes_an_unknown_one(
@@ -344,6 +455,35 @@ async def test_slower_answer_cannot_undo_a_paid_payout(
     assert payout["status"] == "paid"
     assert payout["resolve_snapshot"].get("held") is not True
     shop_told.assert_not_called()
+
+
+@pytest.mark.parametrize("outcome", [ProviderOutcome.PENDING, None])
+async def test_slower_answer_cannot_take_off_a_hold(
+    service: FakeServiceClient, shop_told: MagicMock, outcome: ProviderOutcome | None
+) -> None:
+    payout = _payout(service)
+    seen = dict(payout)
+    held = {**payout["resolve_snapshot"], "held": True, "dispatch": {"state": "manual_review"}}
+
+    async def held_meanwhile(_reference: str) -> ProviderResult:
+        payout["resolve_snapshot"] = held
+        if outcome is None:
+            raise TimeoutError
+        result: ProviderResult = _lenco(outcome).query_transfer_status.return_value
+        return result
+
+    try:
+        await retry_payout_row(
+            service,
+            seen,
+            query_transfer_status=MagicMock(query_transfer_status=held_meanwhile),
+            initiate_momo_payout=AsyncMock(),
+            initiate_bank_payout=AsyncMock(),
+            now=NOW,
+        )
+    except TimeoutError:
+        assert outcome is None
+    assert payout["resolve_snapshot"] == held
 
 
 def _drain_tick(client: Any) -> Any:

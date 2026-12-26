@@ -6,7 +6,7 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 
 from app.errors import AppError
 from app.services.payments.base import ProviderOutcome, ProviderResult
@@ -256,31 +256,48 @@ def _claim_first_dispatch(
     return updated if isinstance(updated, dict) else claimed
 
 
-def _update_if_status_unchanged(
+class SeenPayout(NamedTuple):
+    """What a run read before it asked Lenco."""
+
+    status: str
+    dispatch_state: str | None
+
+
+def _seen_payout(status: str, snapshot: dict[str, Any]) -> SeenPayout:
+    state = _dispatch_snapshot(snapshot).get("state")
+    return SeenPayout(status, state if isinstance(state, str) else None)
+
+
+def _update_if_unchanged(
     service_client: ServiceRoleClient,
     payout_id: str,
     *,
-    seen_status: str,
+    seen: SeenPayout,
     payload: dict[str, Any],
 ) -> bool:
-    """Write only while the payout still has the status this run read.
+    """Write only while the payout is still as this run read it.
 
     Two runs can ask Lenco about one payout at the same time (the retry job and a transfer
     message). The slower answer must not turn a payout the other run marked paid back into a
-    waiting or held one. ``False`` means the other run was first and nothing was written.
+    waiting one, or take off a hold: a held payout is also ``processing``, but its dispatch
+    state differs. ``False`` means the other run was first and nothing was written.
     """
-    response = (
+    query = (
         service_client.client.table("payouts")
         .update(payload)
         .eq("id", payout_id)
-        .eq("status", seen_status)
-        .execute()
+        .eq("status", seen.status)
     )
-    if _rows(response):
+    state_column = "resolve_snapshot->dispatch->>state"
+    if seen.dispatch_state is None:
+        query = query.is_(state_column, "null")
+    else:
+        query = query.eq(state_column, seen.dispatch_state)
+    if _rows(query.execute()):
         return True
     logger.warning(
         "payout changed while its status was being checked; answer dropped",
-        extra={"payout_id": payout_id, "seen_status": seen_status},
+        extra={"payout_id": payout_id, "seen_status": seen.status},
     )
     return False
 
@@ -292,9 +309,9 @@ def _manual_hold(
     snapshot: dict[str, Any],
     reason: str,
     provider_status: str | None = None,
-    seen_status: str | None = None,
+    seen: SeenPayout | None = None,
 ) -> bool:
-    """Park the payout for a person. ``seen_status`` makes the write conditional."""
+    """Park the payout for a person. ``seen`` makes the write conditional."""
     dispatch = snapshot.get("dispatch")
     if not isinstance(dispatch, dict):
         dispatch = {}
@@ -307,10 +324,8 @@ def _manual_hold(
     if provider_status is not None:
         merged["provider_status"] = provider_status
     payload = {"status": "processing", "resolve_snapshot": merged}
-    if seen_status is not None:
-        return _update_if_status_unchanged(
-            service_client, payout_id, seen_status=seen_status, payload=payload
-        )
+    if seen is not None:
+        return _update_if_unchanged(service_client, payout_id, seen=seen, payload=payload)
     _update_payout_row(service_client, payout_id, payload)
     return True
 
@@ -549,6 +564,7 @@ async def retry_payout_row(
         )
         return "retried"
 
+    seen = _seen_payout(status, snapshot)
     # Unmarked historical pending is possibly sent, not a new-send opportunity.
     # Query the original reference; missing immutable evidence will hold completion.
     if status not in {"pending", "processing"}:
@@ -558,10 +574,10 @@ async def retry_payout_row(
         result = await query_transfer_status.query_transfer_status(lenco_reference)
     except Exception as exc:
         dispatch = snapshot.get("dispatch")
-        _update_if_status_unchanged(
+        _update_if_unchanged(
             service_client,
             payout_id,
-            seen_status=status,
+            seen=seen,
             payload={
                 "status": "processing",
                 "resolve_snapshot": {
@@ -595,7 +611,7 @@ async def retry_payout_row(
                 snapshot=snapshot,
                 reason=str(exc.details["reason"]),
                 provider_status=result.status,
-                seen_status=status,
+                seen=seen,
             )
             raise
 
@@ -612,10 +628,10 @@ async def retry_payout_row(
                 "state": "pending",
             },
         }
-        if not _update_if_status_unchanged(
+        if not _update_if_unchanged(
             service_client,
             payout_id,
-            seen_status=status,
+            seen=seen,
             payload={"status": "processing", "resolve_snapshot": merged},
         ):
             return "skipped"
@@ -632,7 +648,7 @@ async def retry_payout_row(
         snapshot=snapshot,
         reason=reason,
         provider_status=result.status,
-        seen_status=status,
+        seen=seen,
     ):
         return "skipped"
     if result.outcome == ProviderOutcome.FAILED:

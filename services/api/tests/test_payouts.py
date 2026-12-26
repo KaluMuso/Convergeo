@@ -133,6 +133,11 @@ class FakeQuery:
         self._filters.append(("in", column, values))
         return self
 
+    def is_(self, column: str, value: str) -> FakeQuery:
+        assert value == "null"
+        self._filters.append(("eq", column, None))
+        return self
+
     def gte(self, column: str, value: Any) -> FakeQuery:
         self._filters.append(("gte", column, value))
         return self
