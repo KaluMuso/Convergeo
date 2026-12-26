@@ -8,6 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { writeActingBranch } from "../../../../lib/acting-branch";
 import { maskMsisdn, swapLocaleInPath } from "../../../../lib/locale-path";
 import { isVendorPayoutsEnabled } from "../../../../lib/payouts-availability";
 import {
@@ -131,6 +132,8 @@ export function SettingsView({ locale }: Props) {
     try {
       const { createBrowserClient } = await import("@vergeo/auth/browser-client");
       await createBrowserClient().auth.signOut();
+      // The next person on a shared phone must not inherit this owner's shop choice.
+      writeActingBranch(null);
       router.replace(`/${locale}/login`);
       router.refresh();
     } catch {
