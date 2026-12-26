@@ -23,19 +23,33 @@ from collections.abc import Callable
 
 from app.services.search.relevance import tokenize
 
-# A price phrase: a word like "under" plus an amount, or a currency mark plus an amount.
-# Model names look like prices ("air max 270", "logitech k380", "redmi k50"), so only clear
-# price words or a currency mark with a comma-grouped amount are removed: after "over",
-# "around", "max" or "min" a currency mark is required, and a bare "k380" is never a price.
+# A price phrase: a word like "under" plus an amount of 3+ digits (spaces or commas inside are
+# allowed), or a currency mark plus an amount. Model names and sizes look like prices
+# ("air max 270", "logitech k380", "budget 32 inch tv", "5 kw 48 volt"), so small numbers, a
+# number followed by a unit, "max"/"over"/"around" without a currency mark, and a bare "k380"
+# are never read as prices.
 _AMOUNT = r"\d{1,3}(?:[ ,]\d{3})+|\d{3,}"
+_UNITS = (
+    "inch|inches|in|litres?|liters?|l|kg|g|gb|tb|mb|w|kw|watts?|v|volts?|plates?|burners?"
+    "|ml|cm|mm|m"
+)
+_NOT_A_UNIT = rf"(?!\s*(?:{_UNITS})\b)"
 _PRICE_PHRASE_RE = re.compile(
-    rf"\b(?:under|below|above|less than|more than|upto|up to|budget)\s*(?:k|zmw|kw)?"
-    rf"\s*(?:(?:{_AMOUNT})|\d{{1,3}})\b"
+    rf"\b(?:under|below|above|less than|more than|upto|up to)\s*(?:k|zmw|kw)?\s*"
+    rf"(?:{_AMOUNT}){_NOT_A_UNIT}"
     rf"|\b(?:over|around|max|min)\s*(?:k|zmw|kw)\s*\d[\d,]*\b"
-    rf"|\b(?:zmw|kw)\s*\d[\d,]*\b"
+    rf"|(?<!\d)(?<!\d\s)\b(?:zmw|kw)\s*\d[\d,]*\b"
     rf"|\bk\s*\d{{1,3}}(?:,\d{{3}})+\b",
     re.IGNORECASE,
 )
+# Phrases about the shopper, not the item. "a", "i" and "can" are product words too
+# ("vitamin a", "jerry can"), so they are only removed inside these phrases.
+_PHRASE_RE = re.compile(
+    r"\b(?:where can i|can i|do you sell|i am looking for|i'm looking for|i need|i want"
+    r"|looking for)\b(?:\s+(?:a|an)\b)?",
+    re.IGNORECASE,
+)
+_ARTICLE_RE = re.compile(r"\b(buy|get|find|need|want|sell|selling|for)\s+(?:a|an)\b", re.IGNORECASE)
 logger = logging.getLogger(__name__)
 
 MAX_VARIANTS = 4
@@ -44,8 +58,8 @@ MAX_VARIANTS = 4
 # product titles do not carry them ("cement in lusaka").
 FILLER_WORDS = frozenset(
     {
-        "a", "an", "the", "of", "for", "in", "at", "on", "to", "from", "with", "and", "or",
-        "i", "me", "my", "we", "you", "is", "are", "can", "do", "does", "where", "what",
+        "the", "of", "for", "in", "at", "on", "to", "from", "with", "and", "or",
+        "me", "my", "we", "you", "is", "are", "do", "does", "where", "what",
         "which", "how", "buy", "get", "find", "need", "want", "looking", "sell", "selling",
         "near", "nearby", "around", "best", "good", "cheap", "cheapest", "affordable",
         "price", "prices", "sale", "new", "please", "pls", "any", "some",
@@ -99,7 +113,8 @@ def _normalise(query: str) -> str:
 def relaxed_queries(query: str) -> list[str]:
     """Ordered fallback queries, most faithful first. Empty when nothing would differ."""
     original = _normalise(query)
-    cleaned = _PRICE_PHRASE_RE.sub(" ", query.lower())
+    cleaned = _ARTICLE_RE.sub(r"\1", _PHRASE_RE.sub(" ", query.lower()))
+    cleaned = _PRICE_PHRASE_RE.sub(" ", cleaned)
     tokens = [t for t in tokenize(cleaned) if t not in FILLER_WORDS]
     variants: list[str] = []
 
