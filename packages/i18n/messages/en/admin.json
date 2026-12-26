@@ -1391,7 +1391,7 @@
     },
     "pinQueue": {
       "title": "{count, plural, one {# delivery without a PIN} other {# deliveries without a PIN}}",
-      "intro": "The buyer’s delivery PIN was never entered, so the shop has not been paid. Call the buyer. If they have it, open the order, mark it delivered and write why, or finish it on the dispatch board if a courier job is still open. If they don’t have it, cancel or refund it from the order page.",
+      "intro": "The buyer’s delivery PIN was never entered, so the shop has not been paid. Call the buyer and ask if the order arrived. If it did, open the order, mark it delivered and write why, or finish it on the dispatch board if a courier job is still open. If it did not arrive, cancel or refund it from the order page.",
       "wrongTries": "{count, plural, one {# wrong PIN try} other {# wrong PIN tries}}, no more allowed",
       "shippedSevenDays": "Sent more than 7 days ago",
       "waitingSince": "Waiting since {at}",
