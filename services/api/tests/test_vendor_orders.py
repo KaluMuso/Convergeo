@@ -303,7 +303,7 @@ def test_get_order_returns_available_actions(orders_client: TestClient) -> None:
         # Once sent, the booking evidence decides, whatever the dispatch switch says now.
         ("shipped", "delivery", True, "vendor", True),
         ("delivered", "delivery", False, "platform_courier", False),
-        ("completed", "delivery", False, "lookup_failed", False),
+        ("completed", "delivery", False, "lookup_failed", None),
     ],
 )
 def test_shop_collects_cash_matches_who_really_takes_it(
@@ -312,7 +312,7 @@ def test_shop_collects_cash_matches_who_really_takes_it(
     fulfilment: str,
     courier_dispatch: bool,
     holder: str | None,
-    expected: bool,
+    expected: bool | None,
 ) -> None:
     def custody(_order_id: str) -> CashCustody:
         assert holder is not None, "no lookup before the order is sent"

@@ -58,7 +58,7 @@ export type OrderDetail = {
   /** Cash orders only: phone confirmation not recorded yet, so it cannot be marked sent. */
   cash_phone_confirm_pending?: boolean;
   /** The shop takes this order's cash itself and keeps it. */
-  shop_collects_cash?: boolean;
+  shop_collects_cash?: boolean | null;
   items: OrderItemSummary[];
   timeline: OrderEventSummary[];
   available_actions: VendorActionName[];

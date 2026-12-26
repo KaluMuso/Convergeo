@@ -158,19 +158,26 @@ export function OrderPaymentExplainer({
   awaitingSend?: boolean;
   /** Convergeo has not yet confirmed the customer's phone for this cash order. */
   phoneConfirmPending?: boolean;
-  /** The shop takes the cash itself (pickup, or its own delivery) and keeps it. */
-  shopCollects?: boolean;
+  /**
+   * The shop takes the cash itself (pickup, or its own delivery) and keeps it.
+   * `null` when the API could not tell: then say neither.
+   */
+  shopCollects?: boolean | null;
 }) {
   const t = useTranslations("vendor");
   if (cod) {
     return (
       <div className="flex flex-col gap-1 text-sm" data-testid="vendor-order-cod-explainer">
-        <p className="text-text">
-          {t(shopCollects ? "orders.guide.cod.shopBody" : "orders.guide.cod.body")}
-        </p>
-        <p className="text-text-2">
-          {t(shopCollects ? "orders.guide.cod.shopSettlement" : "orders.guide.cod.settlement")}
-        </p>
+        {shopCollects === null ? null : (
+          <>
+            <p className="text-text">
+              {t(shopCollects ? "orders.guide.cod.shopBody" : "orders.guide.cod.body")}
+            </p>
+            <p className="text-text-2">
+              {t(shopCollects ? "orders.guide.cod.shopSettlement" : "orders.guide.cod.settlement")}
+            </p>
+          </>
+        )}
         {awaitingSend ? (
           <p className="font-medium text-text" data-testid="vendor-order-cod-call-first">
             {phoneConfirmPending

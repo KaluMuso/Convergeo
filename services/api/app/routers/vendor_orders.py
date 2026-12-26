@@ -107,7 +107,8 @@ class OrderDetailResponse(StrictModel):
     #: Cash order whose phone confirmation is not recorded yet: it cannot be marked sent.
     cash_phone_confirm_pending: bool = False
     #: Cash order whose cash the shop takes and keeps (pickup, or its own delivery).
-    shop_collects_cash: bool = False
+    # None: it could not be looked up, so the page claims neither.
+    shop_collects_cash: bool | None = False
     items: list[OrderItemSummary]
     timeline: list[OrderEventSummary]
     available_actions: list[VendorActionName]
@@ -552,8 +553,11 @@ def _load_cod_customer_phone(
 
 def _shop_collects_cash(
     order_id: str, *, status: str, fulfilment: str, courier_dispatch: bool
-) -> bool:
-    """Whether the shop, not a Convergeo rider, takes this cash order's money."""
+) -> bool | None:
+    """Whether the shop, not a Convergeo rider, takes this cash order's money.
+
+    ``None`` when that can't be looked up.
+    """
     if fulfilment == "pickup":
         return True
     if status not in {"shipped", "delivered", "completed"}:
@@ -563,7 +567,7 @@ def _shop_collects_cash(
         return load_cash_custody(order_id).collected_by == COLLECTED_BY_VENDOR
     except AppError:
         logger.warning("vendor_orders.cash_holder_lookup_failed", extra={"order_id": order_id})
-        return False
+        return None
 
 
 def _build_order_detail(

@@ -123,6 +123,14 @@ describe("OrderDetailView cash orders", () => {
     expect(screen.getByTestId("vendor-order-cash-to-collect")).toHaveTextContent("K105.00");
   });
 
+  it("claims nothing about who takes the cash when the API could not tell", async () => {
+    request.mockResolvedValue({ ...cashOrder, shop_collects_cash: null });
+    wrap(<OrderDetailView orderId={ORDER_UUID} locale="en" />);
+    await screen.findByTestId("vendor-order-cod-explainer");
+    expect(screen.queryByText(/You keep that cash/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/pays the rider/)).not.toBeInTheDocument();
+  });
+
   it("asks nobody to collect cash on a cancelled order", async () => {
     request.mockResolvedValue({ ...cashOrder, status: "cancelled" });
     wrap(<OrderDetailView orderId={ORDER_UUID} locale="en" />);
