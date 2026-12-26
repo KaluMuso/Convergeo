@@ -3,20 +3,102 @@
 The payout row is marked ``paid`` first and the refund ``completed`` second. When the
 second step fails, or the payout is confirmed before the refund says it is waiting, the
 buyer has the money but the refund waits for ever: a paid payout is never looked at again.
+
+
+A refund can also lose sight of its payout: the payout row is saved, then the process dies
+before the refund notes which payout is its own. The payout is sent all the same, but its
+result finds no refund to finish. The payout does note its refund, so the link is put back
+from there, and the refund goes on the normal way, paid or failed.
+
 Nothing here sends money, posts to the ledger or asks the provider.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
 from app.services.db import run_sql_script
+from app.services.orders.audit import sql_literal
 from app.services.payouts.retry import _notify_customer_refund_paid
+from app.services.refunds.state import REVERSIBLE_REFUND_KINDS, mark_refund_awaiting_payout
 
 logger = logging.getLogger(__name__)
 
 FINISH_LIMIT = 50
+# Far longer than a request runs, so nobody is still working on the refund.
+RELINK_AFTER_MINUTES = 15
+
+
+def refunds_with_a_lost_payout(limit: int = FINISH_LIMIT) -> list[dict[str, Any]]:
+    """Refunds with no payout noted, whose one payout notes them, oldest first.
+
+    Left for a person: a payout that failed (its result was already handled without the
+    refund, so nothing would act on it again), one for another amount or shop, more than one
+    payout for the refund, and a refund with no ledger entry.
+    """
+    kinds = ", ".join(sql_literal(kind) for kind in REVERSIBLE_REFUND_KINDS)
+    result = run_sql_script(
+        f"""
+SELECT json_build_object(
+  'refund_id', r.id, 'payout_id', p.id, 'lenco_reference', p.lenco_reference,
+  'breakdown', r.breakdown, 'ledger_transaction_ids', booked.ids
+)::text
+FROM public.refunds r
+JOIN public.orders o ON o.id = r.order_id
+JOIN public.payouts p ON p.resolve_snapshot->>'refund_id' = r.id::text
+CROSS JOIN LATERAL (
+  SELECT json_agg(t.id ORDER BY t.created_at, t.id) AS ids
+  FROM public.ledger_transactions t
+  WHERE t.refund_id = r.id AND t.kind IN ({kinds})
+) booked
+WHERE r.status = 'processing'
+  AND r.payout_ref IS NULL
+  AND r.updated_at < now() - interval '{RELINK_AFTER_MINUTES} minutes'
+  AND p.resolve_snapshot->>'kind' = 'customer_refund'
+  AND p.status IN ('pending', 'processing', 'paid')
+  AND p.amount_ngwee = r.amount_ngwee
+  AND p.vendor_id = o.vendor_id
+  AND booked.ids IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM public.payouts other
+    WHERE other.resolve_snapshot->>'refund_id' = r.id::text AND other.id <> p.id
+  )
+  AND NOT EXISTS (SELECT 1 FROM public.refunds taken WHERE taken.payout_ref = p.id)
+ORDER BY r.created_at, r.id
+LIMIT {int(limit)};
+"""
+    )
+    if not result.ok:
+        logger.error("lookup of refunds that lost their payout failed")
+        return []
+    return [json.loads(row) for row in result.rows if row]
+
+
+def relink_lost_payouts(service_client: Any, *, limit: int = FINISH_LIMIT) -> int:
+    """Put back each lost link. One failure never stops the others."""
+    relinked = 0
+    for found in refunds_with_a_lost_payout(limit):
+        try:
+            mark_refund_awaiting_payout(
+                service_client,
+                refund_id=found["refund_id"],
+                payout_ref=found["payout_id"],
+                breakdown={
+                    **(found["breakdown"] or {}),
+                    "ledger_transaction_ids": found["ledger_transaction_ids"],
+                    "lenco_reference": found["lenco_reference"],
+                },
+            )
+        except Exception:
+            logger.exception(
+                "could not link a refund to its payout",
+                extra={"refund_id": found["refund_id"], "payout_id": found["payout_id"]},
+            )
+            continue
+        relinked += 1
+    return relinked
 
 
 def payouts_paid_with_refund_waiting(limit: int = FINISH_LIMIT) -> list[str]:
