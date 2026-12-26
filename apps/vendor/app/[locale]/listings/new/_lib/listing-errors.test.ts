@@ -122,4 +122,21 @@ describe("listingCreateErrorMessage known server reasons", () => {
     const error = new ApiError("something_else", "x", { status: 500 });
     expect(listingCreateErrorMessage(error, withReasons)).toBe("fallback");
   });
+
+  it("tells a missing product from a missing category by the message key", () => {
+    const reasons = {
+      ...messages,
+      byCode: { product_not_found: "No such product.", category_not_found: "No such category." },
+    };
+    const product = new ApiError("not_found", "x", {
+      status: 404,
+      details: { message_key: "vendor.listings.errors.product_not_found" },
+    });
+    const category = new ApiError("not_found", "x", {
+      status: 404,
+      details: { message_key: "vendor.listings.errors.category_not_found" },
+    });
+    expect(listingCreateErrorMessage(product, reasons)).toBe("No such product.");
+    expect(listingCreateErrorMessage(category, reasons)).toBe("No such category.");
+  });
 });

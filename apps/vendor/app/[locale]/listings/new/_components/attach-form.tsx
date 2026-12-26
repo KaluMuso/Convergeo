@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { formatSpecValue } from "../../../../../lib/spec-value";
-import { describeListingError } from "../_lib/listing-errors";
+import { describeListingError, listingCreateErrorMessage } from "../_lib/listing-errors";
 import { Button, Spinner } from "../_lib/ui";
 
 import { CommissionBanner } from "./commission-banner";
@@ -80,9 +80,15 @@ export function AttachForm({
           }
         }
       })
-      .catch(() => {
+      .catch((caught: unknown) => {
         if (!cancelled) {
-          onError(labels.submitError);
+          onError(
+            listingCreateErrorMessage(caught, {
+              standaloneRequired: labels.standaloneRequired,
+              byCode: labels.errorsByCode,
+              fallback: labels.submitError,
+            }),
+          );
         }
       })
       .finally(() => {

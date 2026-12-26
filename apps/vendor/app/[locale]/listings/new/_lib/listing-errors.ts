@@ -102,6 +102,13 @@ export function listingCreateErrorMessage(
     if (error.code === "listing_cap_exceeded") return messages.listingLimit ?? messages.fallback;
     const known = messages.byCode?.[error.code];
     if (known) return known;
+    // The API sends one `not_found` code for a missing product and a missing category and
+    // tells them apart by the end of details.message_key.
+    const messageKey = error.details?.message_key;
+    if (error.code === "not_found" && typeof messageKey === "string") {
+      const byKey = messages.byCode?.[messageKey.split(".").pop() ?? ""];
+      if (byKey) return byKey;
+    }
     // Pydantic field errors (422 validation_error) and strategy-rule failures.
     if (
       (error.code === "validation_error" || error.code === "listing_strategy_invalid") &&

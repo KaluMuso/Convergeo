@@ -93,6 +93,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
       category_unavailable: t("listings.errors.categoryUnavailable"),
       product_not_attachable: t("listings.errors.product_not_active"),
       product_not_found: t("listings.errors.product_not_found"),
+      category_not_found: t("listings.errors.category_not_found"),
     }),
     [t],
   );
