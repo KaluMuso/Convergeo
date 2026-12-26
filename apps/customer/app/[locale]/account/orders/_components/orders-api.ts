@@ -132,6 +132,9 @@ export type DoorPayment = {
   can_request: boolean;
 };
 
+/** The buyer's delivery PIN; null when the order has none or no longer needs one. */
+export type BuyerDeliveryPin = { pin: string | null };
+
 export type OrderDeliveryResponse = {
   enabled: boolean;
   dispatch: CourierDelivery | null;
@@ -147,6 +150,10 @@ export function createOrdersApiClient(getToken: () => string | null | Promise<st
       client.request<GiftReceipt>(`/account/orders/${orderId}/gift-receipt`),
     getDelivery: (orderId: string) =>
       client.request<OrderDeliveryResponse>(`/account/orders/${orderId}/delivery`),
+    getDeliveryPin: (orderId: string) =>
+      client.request<BuyerDeliveryPin>(`/account/orders/${orderId}/delivery-pin`, {
+        cache: "no-store",
+      }),
     getDoorPayment: (orderId: string) =>
       client.request<DoorPayment>(`/account/orders/${orderId}/door-payment`),
   };

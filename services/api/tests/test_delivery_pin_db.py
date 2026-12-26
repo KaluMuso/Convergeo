@@ -655,3 +655,57 @@ def test_failed_verification_error_text_has_no_pin(
     with pytest.raises(RuntimeError) as err:
         delivery_pin.verify_delivery_pin(str(uuid.uuid4()), "4827")
     assert "4827" not in str(err.value)
+
+
+# ---- What the shop's order page is told (#1811 screens) ----
+
+
+def test_shop_pin_state_follows_the_pin_row_and_never_reads_the_pin(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    legacy = _shipped_order(db, legacy=True)
+    assert delivery_pin.shop_pin_state(legacy) == "none"
+    order_id = _shipped_order(db)
+    seen: list[str] = []
+
+    def spy(script: str, params: object = None) -> object:
+        seen.append(script)
+        return run_sql_script(script)
+
+    monkeypatch.setattr(delivery_pin, "run_sql_script", spy)
+    assert delivery_pin.shop_pin_state(order_id) == "open"
+    assert "pin," not in seen[0] and "p.pin" not in seen[0] and "*" not in seen[0]
+    monkeypatch.undo()
+
+    db.run(
+        "UPDATE public.order_delivery_pins SET admin_review_at = now() "
+        f"WHERE order_id = '{order_id}';"
+    )
+    assert delivery_pin.shop_pin_state(order_id) == "review"
+    # The PIN matched but the delivery step failed: the shop must still be able to finish.
+    db.run(
+        "UPDATE public.order_delivery_pins SET verified_at = now(), verified_via = 'pin', "
+        f"admin_review_at = NULL WHERE order_id = '{order_id}';"
+    )
+    assert delivery_pin.shop_pin_state(order_id) == "open"
+    db.run(f"UPDATE public.orders SET status = 'delivered' WHERE id = '{order_id}';")
+    assert delivery_pin.shop_pin_state(order_id) == "none"
+
+
+def test_buyer_pin_answer_is_never_stored_and_is_a_404_for_anyone_else(db: PgConn) -> None:
+    from app.core.auth import CurrentUser
+    from app.routers.order_delivery import get_buyer_delivery_pin
+    from fastapi import Response
+
+    order_id = _shipped_order(db)
+
+    def ask(user_id: str) -> tuple[str | None, str | None]:
+        response = Response()
+        user = CurrentUser(id=user_id, roles=frozenset({"customer"}), token="t")
+        out = get_buyer_delivery_pin(order_id, response, user)
+        return out.pin, response.headers.get("cache-control")
+
+    assert ask(CUSTOMER_ID) == (_pin(db, order_id), "private, no-store")
+    with pytest.raises(AppError) as excinfo:
+        ask("99999999-9999-9999-9999-999999999999")
+    assert excinfo.value.http_status == 404

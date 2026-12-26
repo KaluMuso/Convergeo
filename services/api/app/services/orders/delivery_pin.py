@@ -10,6 +10,9 @@ Orders placed while the ``delivery_pin`` flag was off have no row and are not ga
 
 from __future__ import annotations
 
+import logging
+from typing import Literal
+
 from app.errors import AppError
 from app.services.orders.audit import run_sql_script
 from app.services.orders.state import (
@@ -21,6 +24,11 @@ from app.services.orders.state import (
     sql_uuid,
     transition_order,
 )
+
+logger = logging.getLogger(__name__)
+
+#: What the shop's order page shows: nothing, the PIN entry, or "Convergeo will confirm it".
+ShopPinState = Literal["none", "open", "review"]
 
 
 class DeliveryPinLockedError(AppError):
@@ -72,6 +80,26 @@ def get_buyer_pin(order_id: str, customer_id: str) -> str | None:
         f"AND o.customer_id = {sql_uuid(customer_id, 'customer_id')};"
     )
     return result.rows[0] if result.ok and result.rows else None
+
+
+def shop_pin_state(order_id: str) -> ShopPinState:
+    """Whether the shop still has to enter the buyer's PIN. Never reads the PIN itself.
+
+    A verified PIN on an order that is still ``shipped`` (the delivery step failed after the PIN
+    matched) stays ``open`` so the shop can finish it. A failed lookup is logged and shown as
+    ``none``: the order page must still open, and the PIN gate itself is in the transition.
+    """
+    result = run_sql_script(
+        "SELECT CASE WHEN admin_review_at IS NOT NULL AND verified_at IS NULL "
+        "THEN 'review' ELSE 'open' END FROM public.order_delivery_pins "
+        f"WHERE order_id = {sql_uuid(order_id, 'order_id')};"
+    )
+    if not result.ok:
+        logger.warning("delivery_pin_state_lookup_failed", extra={"order_id": order_id})
+        return "none"
+    if not result.rows:
+        return "none"
+    return "review" if result.rows[-1] == "review" else "open"
 
 
 def verify_delivery_pin(order_id: str, pin: str, *, via: str = "pin") -> str:

@@ -331,5 +331,17 @@
     "previous": "上一页",
     "next": "下一页",
     "page": "第 {page} 页，共 {total} 页"
+  },
+  "deliveryPin": {
+    "title": "您的收货 PIN 码",
+    "body": "拿到商品后，再提供此 PIN 码。这用于确认订单已送达。",
+    "someoneElse": "由他人代收？请把 PIN 码发给对方，并请对方在收到商品后再提供。",
+    "keepSafe": "Convergeo 绝不会通过电话或消息向您索要此 PIN 码。",
+    "show": "显示我的 PIN 码",
+    "loading": "正在获取 PIN 码…",
+    "hide": "隐藏 PIN 码",
+    "gone": "此订单不再需要 PIN 码。",
+    "error": "无法获取 PIN 码。请检查网络后重试。",
+    "pinAria": "您的收货 PIN 码是 {pin}"
   }
 }

@@ -9,6 +9,7 @@ import pytest
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.main import create_app
+from app.routers import vendor_orders
 from app.routers.vendor_orders import (
     ACTION_EVENT_MAP,
     _assert_vendor_owns_order,
@@ -16,6 +17,8 @@ from app.routers.vendor_orders import (
     _load_vendor_for_owner,
 )
 from app.services.branches.context import reset_acting_branch_id, set_acting_branch_id
+from app.services.orders import delivery_pin
+from app.services.orders.audit import SqlResult
 from app.services.orders.state import ActorRole, OrderEvent, OrderStatus, TransitionOutcome
 from fastapi.testclient import TestClient
 
@@ -883,3 +886,69 @@ def test_action_event_map_covers_all_vendor_actions() -> None:
         "ready_for_pickup",
         "ready_for_collection",
     }
+
+
+@pytest.mark.parametrize(
+    ("status", "fulfilment", "by_courier", "expected"),
+    [
+        ("shipped", "delivery", False, "open"),
+        ("shipped", "delivery", True, "none"),  # the courier code proves the handover
+        ("processing", "delivery", False, "none"),
+        ("delivered", "delivery", False, "none"),
+        ("ready", "pickup", False, "none"),
+    ],
+)
+def test_order_page_asks_for_the_delivery_pin_only_when_the_shop_can_use_it(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+    status: str,
+    fulfilment: str,
+    by_courier: bool,
+    expected: str,
+) -> None:
+    monkeypatch.setattr(
+        vendor_orders, "courier_dispatch_owns_shipping", lambda _id=None: by_courier
+    )
+    monkeypatch.setattr(delivery_pin, "shop_pin_state", lambda _id: "open")
+    _seed_vendors(fake_client)
+    _seed_order(
+        fake_client,
+        order_id=ORDER_A_ID,
+        vendor_id=VENDOR_A_ID,
+        status=status,
+        fulfilment=fulfilment,
+    )
+    _seed_payment(fake_client, status="success")
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.status_code == 200
+    assert response.json()["delivery_pin_state"] == expected
+    assert "pin" not in response.json()
+
+
+def test_order_page_still_opens_when_the_pin_lookup_fails(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    monkeypatch.setattr(vendor_orders, "courier_dispatch_owns_shipping", lambda _id=None: False)
+    monkeypatch.setattr(
+        delivery_pin,
+        "run_sql_script",
+        lambda _script: SqlResult(ok=False, rows=[], error="table missing"),
+    )
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, status="shipped")
+    _seed_payment(fake_client, status="success")
+    response = _get_order_as(monkeypatch, fake_client, USER_A_ID, TOKEN_A)
+    assert response.status_code == 200
+    assert response.json()["delivery_pin_state"] == "none"
+
+
+def test_another_shop_never_learns_the_delivery_pin_state(
+    monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+) -> None:
+    asked: list[str] = []
+    monkeypatch.setattr(delivery_pin, "shop_pin_state", asked.append)
+    _seed_vendors(fake_client)
+    _seed_order(fake_client, order_id=ORDER_A_ID, vendor_id=VENDOR_A_ID, status="shipped")
+    response = _get_order_as(monkeypatch, fake_client, USER_B_ID, TOKEN_B)
+    assert response.status_code in (403, 404)
+    assert "delivery_pin_state" not in response.text and asked == []

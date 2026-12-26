@@ -33,7 +33,7 @@ from app.services.orders.state import ActorRole, sql_uuid
 from app.services.payments import door as door_payments
 from app.services.payments.registry import LENCO_PROVIDER
 from app.services.payments.registry import get as get_payment_strategy
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from pydantic import Field
 
 router = APIRouter(tags=["order-delivery"], dependencies=[Depends(enforce_registered_policy)])
@@ -163,12 +163,14 @@ class DeliveredOut(StrictModel):
 @router.get("/account/orders/{order_id}/delivery-pin", response_model=DeliveryPinOut)
 def get_buyer_delivery_pin(
     order_id: str,
+    response: Response,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
 ) -> DeliveryPinOut:
     """The buyer's own PIN. ``pin`` is null for an order that has none (made before PINs)."""
     owners = dispatch_service.order_owner_and_vendor(_validated_order_id(order_id))
     if owners is None or owners[0] != current_user.id:
         raise _not_found()
+    response.headers["Cache-Control"] = "private, no-store"
     return DeliveryPinOut(pin=delivery_pin.get_buyer_pin(order_id, current_user.id))
 
 

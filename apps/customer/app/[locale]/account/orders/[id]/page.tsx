@@ -29,6 +29,7 @@ import { readyStageCopy } from "../_components/ready-stage";
 import { ConfirmReceivedBlock } from "./_components/confirm-received";
 import { CourierDeliveryBlock } from "./_components/courier-delivery";
 import { isDeliveryFinished } from "./_components/delivery-finished";
+import { DeliveryPinBlock } from "./_components/delivery-pin";
 import {
   buildDispatchStatusUpdates,
   DispatchTimeline,
@@ -171,6 +172,18 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
     }
   }
 
+  // Delivery PIN (flag delivery_pin): only for a delivery the shop makes itself; a Convergeo
+  // courier uses the handover code instead. Only "has one" is kept here, so the PIN never
+  // becomes part of the page; the buyer taps to see it.
+  let hasDeliveryPin = false;
+  if (order.status === "shipped" && order.fulfilment === "delivery" && !courierDelivery) {
+    try {
+      hasDeliveryPin = Boolean((await api.getDeliveryPin(order.id)).pin);
+    } catch {
+      hasDeliveryPin = false;
+    }
+  }
+
   // Pay at the door (flag pay_at_door) — COD delivery only; failures degrade to
   // the existing cash wording.
   let doorPayment: DoorPayment | null = null;
@@ -240,6 +253,26 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {isCod ? (
           <div className="min-w-0 order-1">
             <CodTrustLine text={codTrustLine(locale, messages)} testId="order-cod-trust" />
+          </div>
+        ) : null}
+
+        {hasDeliveryPin ? (
+          <div className="min-w-0 order-1">
+            <DeliveryPinBlock
+              orderId={order.id}
+              labels={{
+                title: t("deliveryPin.title"),
+                body: t("deliveryPin.body"),
+                someoneElse: t("deliveryPin.someoneElse"),
+                keepSafe: t("deliveryPin.keepSafe"),
+                show: t("deliveryPin.show"),
+                loading: t("deliveryPin.loading"),
+                hide: t("deliveryPin.hide"),
+                gone: t("deliveryPin.gone"),
+                error: t("deliveryPin.error"),
+                pinAria: String(t.raw("deliveryPin.pinAria")),
+              }}
+            />
           </div>
         ) : null}
 

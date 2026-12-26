@@ -331,5 +331,17 @@
     "previous": "Précédent",
     "next": "Suivant",
     "page": "Page {page} sur {total}"
+  },
+  "deliveryPin": {
+    "title": "Votre code PIN de livraison",
+    "body": "Donnez ce code PIN seulement quand vous avez la commande en main. Il nous confirme qu'elle est arrivée.",
+    "someoneElse": "Quelqu'un d'autre reçoit la commande pour vous ? Envoyez-lui le code PIN et demandez-lui de ne le donner qu'à l'arrivée de la commande.",
+    "keepSafe": "Convergeo ne vous demandera jamais ce code PIN par appel ou par message.",
+    "show": "Afficher mon code PIN",
+    "loading": "Récupération de votre code PIN…",
+    "hide": "Masquer le code PIN",
+    "gone": "Cette commande n'a plus besoin de code PIN.",
+    "error": "Impossible d'obtenir votre code PIN. Vérifiez votre connexion et réessayez.",
+    "pinAria": "Votre code PIN de livraison est {pin}"
   }
 }

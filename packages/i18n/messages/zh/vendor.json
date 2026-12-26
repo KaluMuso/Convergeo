@@ -1316,6 +1316,20 @@
           "body": "包裹已备好等待取货。骑手取走后,点击“标记为已发出”,并填写骑手姓名或电话。"
         }
       }
+    },
+    "deliveryPin": {
+      "title": "输入买家的收货 PIN 码",
+      "body": "买家拿到商品后，请向其索取 4 位 PIN 码并在此输入。订单随即标记为已送达。",
+      "label": "4 位 PIN 码",
+      "submit": "标记为已送达",
+      "submitting": "正在核对 PIN 码…",
+      "help": "买家可在其 Convergeo 账户的此订单页面找到 PIN 码。如由您的骑手送货，请让骑手把 PIN 码发给您。",
+      "incomplete": "请输入全部 4 位数字。",
+      "wrong": "PIN 码不正确。请让买家再念一遍。{count, plural, other {还可尝试 # 次，之后需等待 15 分钟。}}",
+      "locked": "尝试次数过多。请在 {minutes, plural, other {# 分钟}}后重试。",
+      "reviewTitle": "Convergeo 将处理此次送货",
+      "reviewBody": "PIN 码输错次数过多，已不能再使用。您无需在此操作。我们会向买家核实订单是否已送达。",
+      "success": "已送达。PIN 码正确。"
     }
   },
   "home": {
