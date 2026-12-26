@@ -78,6 +78,73 @@ ORDER BY l.expiry_date ASC, l.vendor_id ASC;
     return targets
 
 
+@dataclass(frozen=True, slots=True)
+class ExpiredLicencePreview:
+    """What a real run would change for one vendor (read-only, nothing is written)."""
+
+    vendor_id: str
+    shop_name: str
+    regulated_class: str
+    expiry_date: str
+    listings_to_remove: int
+
+
+def preview_expired_licence_targets(
+    targets: list[ExpiredLicenceTarget],
+) -> list[ExpiredLicencePreview]:
+    """Read-only: shop name and live listing count for each vendor a run would suspend.
+
+    One row per vendor (the first target wins, like the real run). Nothing is
+    updated, no audit row is written and nobody is messaged.
+    """
+    first: dict[str, ExpiredLicenceTarget] = {}
+    for target in targets:
+        first.setdefault(target.vendor_id, target)
+    if not first:
+        return []
+    ids_sql = ", ".join(f"{sql_literal(vendor_id)}::uuid" for vendor_id in first)
+    statuses_sql = ", ".join(sql_literal(status) for status in LISTING_ACTIVE_STATUSES)
+    script = f"""
+SELECT
+  v.id::text,
+  (
+    SELECT count(*)::text FROM public.vendor_listings vl
+    WHERE vl.vendor_id = v.id AND vl.status IN ({statuses_sql})
+  ),
+  coalesce(v.display_name, '')
+FROM public.vendors v
+WHERE v.id IN ({ids_sql})
+  AND v.status = 'active';
+"""
+    result = run_sql_script(script)
+    if not result.ok:
+        raise RuntimeError(f"preview expired licence targets failed: {result.error}")
+
+    previews: list[ExpiredLicencePreview] = []
+    by_vendor: dict[str, tuple[str, int]] = {}
+    for row in result.rows:
+        # The shop name is vendor-edited text and may contain "|", so it is the
+        # last column and only the first two separators split the row.
+        parts = row.split("|", 2)
+        if len(parts) < 3:
+            continue
+        by_vendor[parts[0]] = (parts[2], int(parts[1] or 0))
+    for vendor_id, target in first.items():
+        if vendor_id not in by_vendor:
+            continue
+        shop_name, listings = by_vendor[vendor_id]
+        previews.append(
+            ExpiredLicencePreview(
+                vendor_id=vendor_id,
+                shop_name=shop_name,
+                regulated_class=target.regulated_class,
+                expiry_date=target.expiry_date,
+                listings_to_remove=listings,
+            )
+        )
+    return previews
+
+
 def enforce_expired_licence(
     target: ExpiredLicenceTarget,
     *,

@@ -523,7 +523,7 @@ class TestExpiredLicenceSweep:
                 return_value=enforcement,
             ) as enforce_mock,
         ):
-            result = sweep_expired_licenses(_SERVICE, today=date(2026, 8, 6))
+            result = sweep_expired_licenses(_SERVICE, today=date(2026, 8, 6), dry_run=False)
 
         enforce_mock.assert_called_once_with(target, today=date(2026, 8, 6))
         assert result.scanned == 1
@@ -581,7 +581,7 @@ class TestExpiredLicenceSweep:
             """
         )
 
-        result = sweep_expired_licenses(_SERVICE, today=today)
+        result = sweep_expired_licenses(_SERVICE, today=today, dry_run=False)
 
         assert result.scanned >= 1
         assert result.vendors_suspended >= 1
