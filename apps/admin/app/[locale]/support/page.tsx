@@ -28,6 +28,7 @@ export default async function SupportPage({ params }: PageProps) {
   setRequestLocale(locale);
   const t = await getAdminTranslator(locale, "admin.support");
   const tReturns = await getAdminTranslator(locale, "admin.boards.views.returnsInProgress");
+  const tOutbox = await getAdminTranslator(locale, "admin.boards.views.whatsappOutbox");
 
   return (
     <AdminPage title={t("title")} subtitle={t("subtitle")}>
@@ -38,6 +39,13 @@ export default async function SupportPage({ params }: PageProps) {
             label: tReturns("title"),
             anyOf: ["support.manage"],
           },
+          {
+            href: `/${locale}/support/whatsapp-outbox`,
+            label: tOutbox("title"),
+            anyOf: ["support.manage"],
+          },
+          // Full admins only: no single permission opens the shop numbers.
+          { href: `/${locale}/support/whatsapp-shops`, label: t("whatsappShops.title"), anyOf: [] },
         ]}
       />
       <SupportInbox locale={locale} />
