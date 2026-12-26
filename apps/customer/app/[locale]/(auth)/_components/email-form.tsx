@@ -19,6 +19,8 @@ import type { AuthPortal } from "@vergeo/auth/portal";
 type EmailFormLabels = {
   emailLabel: string;
   passwordLabel: string;
+  /** Shown under the password box when creating an account. */
+  passwordHelp?: string;
   submit: string;
   loading: string;
   required: string;
@@ -209,6 +211,7 @@ export function EmailForm({
         label={labels.passwordLabel}
         required
         requiredMarker="*"
+        helpText={mode === "signup" ? labels.passwordHelp : undefined}
         errorMessage={passwordError}
       >
         <Input

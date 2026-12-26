@@ -425,6 +425,57 @@ describe("AuthLoginShell and AuthSignupShell — deep links cannot open phone wh
     expect(screen.queryByTestId("phone-signin-toggle")).not.toBeInTheDocument();
   });
 
+  it("signup: shows the password rule under the box and links the terms and privacy lines", () => {
+    window.history.replaceState({}, "", "/en/signup");
+
+    render(
+      <AuthSignupShell
+        locale="en"
+        labels={{
+          ...labels,
+          email: { ...labels.email, passwordHelp: "Use 8 or more letters or numbers." },
+          loginPrompt: "Have an account?",
+          loginLink: "Sign in",
+          termsNotice: "By creating an account you agree to the {terms} and the {privacy}.",
+          termsLabel: "Terms of service",
+          privacyLabel: "Privacy policy",
+        }}
+        defaultNextPath="/en"
+        phoneOtpEnabled={false}
+      />,
+    );
+
+    expect(screen.getByText("Use 8 or more letters or numbers.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
+      "href",
+      "/en/legal/terms",
+    );
+    expect(screen.getByRole("link", { name: "Privacy policy" })).toHaveAttribute(
+      "href",
+      "/en/legal/privacy",
+    );
+    expect(screen.getByTestId("signup-terms-notice")).toHaveTextContent(
+      "By creating an account you agree to the Terms of service and the Privacy policy.",
+    );
+  });
+
+  it("login: does not show the password rule or the terms line", () => {
+    render(
+      <AuthLoginShell
+        locale="en"
+        variant="customer"
+        labels={{
+          ...labels,
+          email: { ...labels.email, passwordHelp: "Use 8 or more letters or numbers." },
+        }}
+        defaultNextPath="/en"
+        phoneOtpEnabled={false}
+      />,
+    );
+    expect(screen.queryByText("Use 8 or more letters or numbers.")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("signup-terms-notice")).not.toBeInTheDocument();
+  });
+
   it("login: with OTP on, ?method=email opens the email form", async () => {
     window.history.replaceState({}, "", "/en/login?method=email");
 

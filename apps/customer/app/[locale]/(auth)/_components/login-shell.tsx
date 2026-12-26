@@ -42,6 +42,7 @@ export type AuthLoginLabels = {
   email: {
     emailLabel: string;
     passwordLabel: string;
+    passwordHelp?: string;
     submit: string;
     loading: string;
     required: string;
@@ -314,6 +315,10 @@ export type AuthSignupLabels = {
   googleLoading: string;
   loginPrompt: string;
   loginLink: string;
+  /** "By creating an account you agree to the {terms} and the {privacy}." */
+  termsNotice?: string;
+  termsLabel?: string;
+  privacyLabel?: string;
   genericError: string;
 };
 
@@ -429,6 +434,36 @@ export function AuthSignupShell({
       {oauthError ? (
         <p role="alert" className="text-center font-body text-sm text-danger">
           {oauthError}
+        </p>
+      ) : null}
+
+      {labels.termsNotice && labels.termsLabel && labels.privacyLabel ? (
+        <p className="text-center font-body text-xs text-text-2" data-testid="signup-terms-notice">
+          {labels.termsNotice.split(/(\{terms\}|\{privacy\})/).map((part, index) => {
+            if (part === "{terms}") {
+              return (
+                <Link
+                  key={index}
+                  href={`/${locale}/legal/terms`}
+                  className="font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  {labels.termsLabel}
+                </Link>
+              );
+            }
+            if (part === "{privacy}") {
+              return (
+                <Link
+                  key={index}
+                  href={`/${locale}/legal/privacy`}
+                  className="font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  {labels.privacyLabel}
+                </Link>
+              );
+            }
+            return <span key={index}>{part}</span>;
+          })}
         </p>
       ) : null}
 
