@@ -433,7 +433,7 @@ describe("AuthLoginShell and AuthSignupShell — deep links cannot open phone wh
         locale="en"
         labels={{
           ...labels,
-          email: { ...labels.email, passwordHelp: "Use 8 or more letters or numbers." },
+          email: { ...labels.email, passwordHelp: "Use at least 8 characters." },
           loginPrompt: "Have an account?",
           loginLink: "Sign in",
           termsNotice: "By creating an account you agree to the {terms} and the {privacy}.",
@@ -445,7 +445,7 @@ describe("AuthLoginShell and AuthSignupShell — deep links cannot open phone wh
       />,
     );
 
-    expect(screen.getByText("Use 8 or more letters or numbers.")).toBeInTheDocument();
+    expect(screen.getByText("Use at least 8 characters.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Terms of service" })).toHaveAttribute(
       "href",
       "/en/legal/terms",
@@ -466,13 +466,13 @@ describe("AuthLoginShell and AuthSignupShell — deep links cannot open phone wh
         variant="customer"
         labels={{
           ...labels,
-          email: { ...labels.email, passwordHelp: "Use 8 or more letters or numbers." },
+          email: { ...labels.email, passwordHelp: "Use at least 8 characters." },
         }}
         defaultNextPath="/en"
         phoneOtpEnabled={false}
       />,
     );
-    expect(screen.queryByText("Use 8 or more letters or numbers.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Use at least 8 characters.")).not.toBeInTheDocument();
     expect(screen.queryByTestId("signup-terms-notice")).not.toBeInTheDocument();
   });
 

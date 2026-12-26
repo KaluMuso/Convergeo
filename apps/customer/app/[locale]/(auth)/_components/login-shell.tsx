@@ -445,7 +445,7 @@ export function AuthSignupShell({
                 <Link
                   key={index}
                   href={`/${locale}/legal/terms`}
-                  className="font-medium text-primary underline-offset-2 hover:underline"
+                  className="font-medium text-primary underline underline-offset-2"
                 >
                   {labels.termsLabel}
                 </Link>
@@ -456,7 +456,7 @@ export function AuthSignupShell({
                 <Link
                   key={index}
                   href={`/${locale}/legal/privacy`}
-                  className="font-medium text-primary underline-offset-2 hover:underline"
+                  className="font-medium text-primary underline underline-offset-2"
                 >
                   {labels.privacyLabel}
                 </Link>

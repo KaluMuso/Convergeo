@@ -82,7 +82,8 @@ export default async function SignupPage({ params, searchParams }: PageProps) {
     googleLoading: t("google.loading"),
     loginPrompt: t("signup.hasAccount"),
     loginLink: t("signup.loginLink"),
-    termsNotice: t("signup.termsNotice"),
+    // Raw: the {terms} and {privacy} placeholders are filled in by the shell, as links.
+    termsNotice: String(t.raw("signup.termsNotice")),
     termsLabel: t("signup.termsLabel"),
     privacyLabel: t("signup.privacyLabel"),
     genericError: t("errors.generic"),
