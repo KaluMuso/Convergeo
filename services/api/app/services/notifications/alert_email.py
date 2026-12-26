@@ -204,7 +204,7 @@ def item_facts(client: Any, listing: dict[str, Any]) -> dict[str, Any] | None:
         if product is None or not product.get("slug"):
             return None
         title = title or str(product.get("name") or "")
-        path = f"p/{product['slug']}"
+        path = f"p/{product['slug']}?listing={listing['id']}"  # that shop's offer
     title = " ".join(title.split())
     if not title:
         return None
