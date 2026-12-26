@@ -66,7 +66,7 @@ export async function probeApiRoute(path: string, env: EnvBag = process.env): Pr
  * feature that is switched off or unreachable never shows in the nav (#1605).
  */
 export async function readStorefrontFlag(
-  flag: "services_live" | "events_live",
+  flag: "services_live" | "events_live" | "services_direct_quotes",
   env: EnvBag = process.env,
 ): Promise<boolean> {
   const url = absoluteApiUrl("/public/config/storefront", env);

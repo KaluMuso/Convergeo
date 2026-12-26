@@ -14,7 +14,11 @@ from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
 from app.deps import get_supabase_client
 from app.schemas.base import StrictModel
-from app.services.pilot_gate import require_services_live
+from app.services.pilot_gate import (
+    SERVICES_BOOK_NOW_FLAG,
+    SERVICES_FREE_REQUESTS_FLAG,
+    require_service_way,
+)
 from app.services.rfq.booking import booking_awaits_payment, create_booking
 from app.services.rfq.engagement import require_online_payment
 from app.services.rfq.free_booking import (
@@ -101,7 +105,7 @@ async def book_service(
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> BookingResponse:
     """Book a bookable service at its fixed price → deposit money spine + checkout."""
-    require_services_live(service_client)
+    require_service_way(service_client, SERVICES_BOOK_NOW_FLAG)
     require_online_payment()
     _rate_limit_book(request, current_user.id, service_client)
     result = create_booking(
@@ -193,7 +197,7 @@ async def request_free_service(
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> FreeBookingResponse:
     """Request a free service: straight to a booking request (no quote, no payment)."""
-    require_services_live(service_client)
+    require_service_way(service_client, SERVICES_FREE_REQUESTS_FLAG)
     _rate_limit_book(request, current_user.id, service_client)
     return _free_out(
         request_free_booking(

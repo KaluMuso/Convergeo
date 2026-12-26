@@ -142,7 +142,9 @@ class FakeClient:
             "rfq_messages": FakeTable("rfq_messages"),
             "feature_flags": FakeTable("feature_flags"),
         }
-        self.tables["feature_flags"].rows.append({"flag": "services_live", "enabled": True})
+        self.tables["feature_flags"].rows.extend(
+            {"flag": flag, "enabled": True} for flag in ("services_live", "services_direct_quotes")
+        )
 
     def table(self, name: str) -> FakeTable:
         return self.tables[name]

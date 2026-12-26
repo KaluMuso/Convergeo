@@ -723,7 +723,7 @@
     "services/api/tests/test_prohibited.py": "a1b708a5c8be267ad6435430525b4cf569ccf59a4fdac74020fb94c84367dac9",
     "services/api/tests/test_review_aggregate.py": "552c6e4dbde3c21b7635db758a0ef87f83d0a175cd20adcefb8aef273a777743",
     "services/api/tests/test_search_analytics.py": "e8c7a206b9803a58c70a1b1d5f656e1210ebdfe443f0c943d633b31a7ae2afba",
-    "services/api/tests/test_service_booking.py": "8ae45ca4ab7a66fbcb418d5a96cb38294ab6105f308da97e961fd938c3183b5d",
+    "services/api/tests/test_service_booking.py": "f3f9eacdd72f68b8d870fffb3bba25d7924853f563963a267af982cc52bbd6e1",
     "services/api/tests/test_service_escrow.py": "b21168c9380052c0bebedf03f075eb50c7922133ac750093ca83182efb621213",
     "services/api/tests/test_ticket_purchase.py": "f9ca1746109f26216eb666e992194ff21283dcff831cb8bf9e05742b2df7a8a1",
     "services/api/tests/test_ticket_scan_sync.py": "65e9e9c5394efcf3c4b04d3a049b944b61f05b9bd5bfc50afadf761b59bb5c00",

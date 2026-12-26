@@ -51,7 +51,12 @@ const GROUP_SPECS: { key: string; flags: readonly string[] }[] = [
   },
   {
     key: "services",
-    flags: ["services_live"],
+    flags: [
+      "services_live",
+      "services_book_now",
+      "services_free_requests",
+      "services_direct_quotes",
+    ],
   },
   {
     key: "vendor",

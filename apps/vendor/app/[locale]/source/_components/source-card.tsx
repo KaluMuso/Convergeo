@@ -12,7 +12,14 @@ import { sortedTiers, whatsappLink, type SourcingItem } from "../_lib/source";
 import { sourceErrorKey, useSourceApi } from "../_lib/use-source-api";
 
 /** One supplier listing, supplier shop or business service. */
-export function SourceCard({ item }: { item: SourcingItem }) {
+export function SourceCard({
+  item,
+  canAskPrice = false,
+}: {
+  item: SourcingItem;
+  /** Asking one provider for a price has its own switch; the API refuses while it is off. */
+  canAskPrice?: boolean;
+}) {
   const t = useTranslations("vendor.source");
   const locale = useLocale();
   const tiers = sortedTiers(item.price_tiers);
@@ -94,7 +101,7 @@ export function SourceCard({ item }: { item: SourcingItem }) {
             {t("card.whatsapp")}
           </a>
         ) : null}
-        {item.kind === "service" ? <ServiceQuote serviceId={item.id} /> : null}
+        {item.kind === "service" && canAskPrice ? <ServiceQuote serviceId={item.id} /> : null}
       </div>
     </li>
   );

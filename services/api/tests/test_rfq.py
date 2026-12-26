@@ -195,7 +195,9 @@ class FakeSupabaseClient:
             "service_payment_obligations": FakeTable(),
             "feature_flags": FakeTable(),
         }
-        self.tables["feature_flags"].rows.append({"flag": "services_live", "enabled": True})
+        self.tables["feature_flags"].rows.extend(
+            {"flag": flag, "enabled": True} for flag in ("services_live", "services_direct_quotes")
+        )
 
     @property
     def client(self) -> FakeSupabaseClient:
