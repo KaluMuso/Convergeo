@@ -208,6 +208,9 @@ describe("mounted mini-cart identity barrier", () => {
     // cart.session_changed (by design) before ever reaching /cart/items, which
     // is not the late-response race this test is about.
     await waitFor(() => expect(screen.getByTestId("cart-name")).toHaveTextContent("account-a"));
+    // The name shows before that refresh has finished its change check. An add
+    // started in between can fail closed before it reaches /cart/items.
+    await mini.refreshCart();
     const add = mini.addCartItem("listing-a", 1);
     await waitFor(() =>
       expect(mocks.fetch.mock.calls.some(([url]) => String(url).endsWith("/cart/items"))).toBe(
