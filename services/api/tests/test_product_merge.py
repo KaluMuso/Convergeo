@@ -288,8 +288,8 @@ def _mock_audit_insert(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
             return AuditFakeQuery(row)
 
     service_client = MagicMock()
-    service_client.client.table.side_effect = (
-        lambda name: AuditFakeTable() if name == "audit_log" else MagicMock()
+    service_client.client.table.side_effect = lambda name: (
+        AuditFakeTable() if name == "audit_log" else MagicMock()
     )
     monkeypatch.setattr(
         "app.core.admin_audit.get_supabase_service_client",
@@ -479,6 +479,35 @@ def test_merge_guardrails_cross_category(fake_client: FakeSupabaseClient) -> Non
             service_client=cast(ServiceRoleClient, fake_client),
         )
     assert exc.value.http_status == 409
+
+
+@pytest.mark.parametrize("survivor_status", ["pending_moderation", "merged"])
+def test_merge_refuses_a_survivor_that_is_not_approved(
+    fake_client: FakeSupabaseClient, survivor_status: str
+) -> None:
+    fake_client.tables["products"].rows.extend(
+        [
+            _product_row(product_id=SURVIVOR_ID, name="Itel A70", slug="itel-a70"),
+            _product_row(product_id=LOSER_ID, name="Itel A70 Alt", slug="itel-a70-alt"),
+        ]
+    )
+    fake_client.tables["products"].rows[0]["status"] = survivor_status
+    fake_client.tables["vendor_listings"].rows.append(
+        _listing_row(listing_id="ffffffff-0000-0000-0000-000000000001", product_id=LOSER_ID)
+    )
+
+    with pytest.raises(ProductMergeError) as exc:
+        transition_product_merge(
+            actor_id=USER_ID,
+            survivor_id=SURVIVOR_ID,
+            loser_id=LOSER_ID,
+            service_client=cast(ServiceRoleClient, fake_client),
+        )
+    assert exc.value.http_status == 409
+    assert exc.value.code == "product_survivor_not_active"
+    # Nothing moved: the live listing still points at the live product.
+    assert fake_client.tables["vendor_listings"].rows[0]["product_id"] == LOSER_ID
+    assert fake_client.tables["products"].rows[1]["status"] == "active"
 
 
 def test_merge_guardrails_already_merged_into_other(fake_client: FakeSupabaseClient) -> None:
