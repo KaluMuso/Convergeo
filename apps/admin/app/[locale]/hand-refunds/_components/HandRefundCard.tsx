@@ -2,7 +2,8 @@
 
 import { ApiError } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
-import { useTranslations } from "next-intl";
+import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { kwachaToNgwee } from "../../../../lib/kwacha-input";
@@ -33,6 +34,7 @@ type HandRefundCardProps = {
 
 export function HandRefundCard({ item, onRecorded, onCancelled }: HandRefundCardProps) {
   const t = useTranslations("admin.handRefunds");
+  const locale = useLocale();
   const [today] = useState(todayIso);
   const [amount, setAmount] = useState(() => ngweeToKwachaInput(item.refund_ngwee));
   const [date, setDate] = useState(today);
@@ -115,9 +117,13 @@ export function HandRefundCard({ item, onRecorded, onCancelled }: HandRefundCard
         <h2 className="text-sm font-semibold text-text">
           {item.item_title ?? t("itemFallback")} · {t("qty", { qty: item.item_qty })}
         </h2>
-        <p className="text-xs text-text-2">
+        {/* The order page shows who the buyer is and how to reach them. */}
+        <Link
+          href={`/${locale}/orders/${item.order_id}`}
+          className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline"
+        >
           {t("order", { id: item.order_id.slice(0, 8).toUpperCase() })}
-        </p>
+        </Link>
         <p className="text-sm text-text">
           {t("amountToPay")}{" "}
           <span className="font-mono font-semibold" data-testid="hand-refund-amount">

@@ -12,7 +12,10 @@ const notifySuccess = vi.fn();
 // Stable translator identity: the board reloads when `t` changes.
 const translate = (key: string, values?: Record<string, unknown>) =>
   values ? `${key}:${JSON.stringify(values)}` : key;
-vi.mock("next-intl", () => ({ useTranslations: () => translate }));
+vi.mock("next-intl", () => ({
+  useTranslations: () => translate,
+  useLocale: () => "en",
+}));
 vi.mock("./api", () => ({
   handRefundsApi: { request: (...args: unknown[]) => request(...args) },
 }));
@@ -63,6 +66,8 @@ async function mountAndFill(host: HTMLElement) {
     root.render(<HandRefundBoard />);
   });
   const inputs = host.querySelectorAll("input");
+  // The buyer's name and number are on the order page.
+  expect(host.querySelector("a")?.getAttribute("href")).toBe(`/en/orders/${ROW.order_id}`);
   // amount, date, momo, reference
   expect((inputs[0] as HTMLInputElement).value).toBe("125.50");
   await act(async () => {
