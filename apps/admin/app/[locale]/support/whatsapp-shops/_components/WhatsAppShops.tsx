@@ -26,6 +26,7 @@ export function WhatsAppShops({ locale }: { locale: string }) {
   const [failure, setFailure] = useState<"permission" | "other" | null>(null);
   const [typed, setTyped] = useState("");
   const [view, setView] = useState({ q: "", page: 1 });
+  const [reloads, setReloads] = useState(0);
   const [done, setDone] = useState<string | null>(null);
   const newest = useRef(0);
 
@@ -42,9 +43,10 @@ export function WhatsAppShops({ locale }: { locale: string }) {
     }
   }, [view]);
 
+  // A change asks for a reload of whatever is on screen by then, not of the page it began on.
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, reloads]);
 
   /** Returns the message to show, or null when it worked. */
   const change = async (shop: Shop, phone: string | null): Promise<string | null> => {
@@ -55,11 +57,11 @@ export function WhatsAppShops({ locale }: { locale: string }) {
         ...(phone === null ? {} : { body: JSON.stringify({ phone }) }),
       });
       setDone(t(phone === null ? "removed" : "saved", { shop: shop.name }));
-      await load();
+      setReloads((count) => count + 1);
       return null;
     } catch (err) {
       const code = err instanceof ApiError && KNOWN.includes(err.code) ? err.code : "generic";
-      if (code === "not_found") await load();
+      if (code === "not_found") setReloads((count) => count + 1);
       if (classifyAdminRequestError(err).kind === "permission") return t("permissionDenied");
       return t(`errors.${code}`);
     }

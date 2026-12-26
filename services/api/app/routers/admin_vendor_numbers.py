@@ -41,6 +41,9 @@ class WhatsAppNumberOut(BaseModel):
 class WhatsAppShopOut(BaseModel):
     vendor_id: UUID
     name: str
+    # Only an open, approved shop can use WhatsApp. A closed one is listed so that its number
+    # can be freed for another shop.
+    open: bool
     owner_phone_last4: str | None = None
     bound: bool
     phone_last4: str | None = None
@@ -137,16 +140,15 @@ def list_whatsapp_shops(
     q: Annotated[str, Query(max_length=80)] = "",
     page: Annotated[int, Query(ge=1, le=1000)] = 1,
 ) -> WhatsAppShopsOut:
-    """Approved, open shops with the WhatsApp number each one may use. Last four digits only."""
+    """Shops past the ID check, with the WhatsApp number each may use. Last four digits only."""
     client = service_client.client
     query = (
         client.table("vendors")
-        .select("id, display_name, owner_user_id")
-        .eq("status", "active")
-        .gte("kyc_tier", 1)
+        .select("id, display_name, owner_user_id, status, kyc_tier")
+        .neq("status", "pending_kyc")
     )
-    # Characters with a meaning in the search pattern are left out.
-    if words := re.sub(r"[%_*\\]", " ", q).strip():
+    # Characters with a meaning in the search pattern stand for any one character.
+    if words := re.sub(r"[%*\\]", "_", q.strip()):
         query = query.ilike("display_name", f"%{words}%")
     start = (page - 1) * SHOPS_PER_PAGE
     ordered = query.order("display_name").order("id")
@@ -170,6 +172,7 @@ def list_whatsapp_shops(
             WhatsAppShopOut(
                 **_out(UUID(str(row["id"])), bound).model_dump(),
                 name=str(row.get("display_name") or ""),
+                open=row.get("status") == "active" and int(row.get("kyc_tier") or 0) >= 1,
                 owner_phone_last4=owner_phone[-4:] if owner_phone else None,
                 matches_owner=bound is not None and str(bound.get("phone")) == owner_phone,
             )

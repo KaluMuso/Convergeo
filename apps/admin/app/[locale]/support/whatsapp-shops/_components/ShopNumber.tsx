@@ -8,6 +8,7 @@ import { adminPrimaryButtonClass } from "../../../_components/admin-primary-butt
 export type Shop = {
   vendor_id: string;
   name: string;
+  open: boolean;
   owner_phone_last4: string | null;
   bound: boolean;
   phone_last4: string | null;
@@ -31,7 +32,7 @@ export function ShopNumber({ shop, since, onChange }: ShopNumberProps) {
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const working = shop.bound && shop.matches_owner;
+  const working = shop.open && shop.bound && shop.matches_owner;
 
   const toggle = (next: "connect" | "remove" | null) => {
     setError(null);
@@ -51,9 +52,11 @@ export function ShopNumber({ shop, since, onChange }: ShopNumberProps) {
   const last4 = shop.phone_last4 ?? "";
   const state = working
     ? t("connected", { last4, date: since })
-    : shop.bound
-      ? t("changed", { last4 })
-      : t("notConnected");
+    : shop.bound && !shop.open
+      ? t("closedConnected", { last4 })
+      : shop.bound
+        ? t("changed", { last4 })
+        : t("notConnected");
 
   return (
     <li className="space-y-3 p-4 text-sm">
@@ -63,7 +66,9 @@ export function ShopNumber({ shop, since, onChange }: ShopNumberProps) {
           <p className={working ? "text-success" : shop.bound ? "text-warning" : "text-muted"}>
             {state}
           </p>
-          {working ? null : (
+          {working ? null : !shop.open ? (
+            <p className="text-muted">{t("closed")}</p>
+          ) : (
             <p className="text-muted">
               {shop.owner_phone_last4
                 ? t("ownerPhone", { last4: shop.owner_phone_last4 })
@@ -72,7 +77,7 @@ export function ShopNumber({ shop, since, onChange }: ShopNumberProps) {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {!working && shop.owner_phone_last4 && open !== "connect" ? (
+          {shop.open && !working && shop.owner_phone_last4 && open !== "connect" ? (
             <button
               type="button"
               className={BUTTON}

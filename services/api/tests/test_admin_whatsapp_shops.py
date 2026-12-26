@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Generator
 from types import SimpleNamespace
 from typing import Any
@@ -12,7 +13,7 @@ from fastapi.testclient import TestClient
 from tests.test_csv_import import _auth_headers
 from tests.test_wa_safeguards import _client
 
-SHOP, MOVED, NEW, CLOSED = (str(UUID(int=n)) for n in range(1, 5))
+SHOP, MOVED, NEW, CLOSED, WAITING = (str(UUID(int=n)) for n in range(1, 6))
 
 
 class _Query:
@@ -30,8 +31,8 @@ class _Query:
         self.found = [row for row in self.found if row.get(column) == value]
         return self
 
-    def gte(self, column: str, value: int) -> _Query:
-        self.found = [row for row in self.found if row[column] >= value]
+    def neq(self, column: str, value: Any) -> _Query:
+        self.found = [row for row in self.found if row.get(column) != value]
         return self
 
     def in_(self, column: str, values: list[str]) -> _Query:
@@ -44,8 +45,8 @@ class _Query:
 
     def ilike(self, column: str, pattern: str) -> _Query:
         self.log.append(pattern)
-        wanted = pattern.strip("%").lower()
-        self.found = [row for row in self.found if wanted in row[column].lower()]
+        wanted = re.escape(pattern.strip("%")).replace("_", ".")
+        self.found = [row for row in self.found if re.search(wanted, row[column], re.I)]
         return self
 
     def range(self, start: int, end: int) -> _Query:
@@ -64,16 +65,19 @@ class _Db:
                 _vendor(SHOP, "Banda Hardware"),
                 _vendor(MOVED, "Phiri Shoes"),
                 _vendor(NEW, "Zulu Books"),
-                _vendor(CLOSED, "Closed Shop", status="suspended"),
+                _vendor(CLOSED, "100% Cotton", status="suspended"),
+                _vendor(WAITING, "Not Checked Yet", status="pending_kyc"),
             ],
             "profiles": [
                 {"id": f"owner-{SHOP}", "phone": "+260970000001"},
                 {"id": f"owner-{MOVED}", "phone": "+260970000009"},
                 {"id": f"owner-{NEW}", "phone": None},
+                {"id": f"owner-{CLOSED}", "phone": "+260970000004"},
             ],
             "whatsapp_vendor_numbers": [
                 _number(SHOP, "+260970000001"),
                 _number(MOVED, "+260970000002"),
+                _number(CLOSED, "+260970000004"),
                 _number(NEW, "+260970000003", revoked_at="2026-12-20T10:00:00+00:00"),
             ],
         }
@@ -118,7 +122,7 @@ def _shops(client: TestClient, query: str = "") -> dict[str, Any]:
     return found
 
 
-def test_open_shops_show_the_last_digits_and_whether_the_number_still_works(
+def test_shops_show_the_last_digits_and_whether_the_number_still_works(
     admin: TestClient,
 ) -> None:
     body = _shops(admin)
@@ -130,15 +134,18 @@ def test_open_shops_show_the_last_digits_and_whether_the_number_still_works(
         ("Banda Hardware", "0001", "0001", True),
         ("Phiri Shoes", "0009", "0002", False),
         ("Zulu Books", None, None, False),
+        ("100% Cotton", "0004", "0004", True),
     ]
+    # A closed shop stays on the list: its number may be needed for another shop.
+    assert [shop["open"] for shop in body["shops"]] == [True, True, True, False]
     assert body["more"] is False
     assert "+260" not in str(body)
 
 
-def test_the_search_treats_special_characters_as_plain_text(admin: TestClient, db: _Db) -> None:
-    assert [shop["name"] for shop in _shops(admin, "?q=%25phiri_")["shops"]] == ["Phiri Shoes"]
-    assert db.patterns == ["%phiri%"]
-    assert len(_shops(admin, "?q=%25%25")["shops"]) == 3
+def test_the_search_finds_names_with_special_characters(admin: TestClient, db: _Db) -> None:
+    assert [shop["name"] for shop in _shops(admin, "?q=phiri%20")["shops"]] == ["Phiri Shoes"]
+    assert [shop["name"] for shop in _shops(admin, "?q=100%25%20c")["shops"]] == ["100% Cotton"]
+    assert db.patterns == ["%phiri%", "%100_ c%"]
 
 
 def test_a_long_list_comes_in_pages(admin: TestClient, db: _Db) -> None:

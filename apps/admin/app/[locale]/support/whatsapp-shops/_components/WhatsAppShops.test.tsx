@@ -17,6 +17,7 @@ vi.mock("../../../../../lib/roles-api", () => ({ rolesApi: { request } }));
 const shop = {
   vendor_id: "v1",
   name: "Banda Hardware",
+  open: true,
   owner_phone_last4: "0001",
   bound: false,
   phone_last4: null as string | null,
@@ -137,6 +138,31 @@ describe("WhatsAppShops", () => {
     await show();
     expect(text()).toContain("the number ending in 0001 no longer works");
     expect(text()).toContain("Connect number");
+  });
+
+  it("lets the number of a closed shop go, but connects none", async () => {
+    request.mockResolvedValueOnce({ shops: [{ ...connected, open: false }], more: false });
+    await show();
+    expect(text()).toContain("This shop is closed");
+    expect(text()).toContain("The number ending in 0001 is still kept for this shop.");
+    expect(text()).toContain("Disconnect");
+    expect(text()).not.toContain("Connect number");
+  });
+
+  it("reloads the page on screen when the admin moved on while it was saving", async () => {
+    let saved: (value: unknown) => void = () => undefined;
+    request
+      .mockResolvedValueOnce({ shops: [connected], more: true })
+      .mockReturnValueOnce(new Promise((resolve) => (saved = resolve)))
+      .mockResolvedValue({ shops: [{ ...shop, vendor_id: "v2", name: "Page two" }], more: false });
+    await show();
+    await press("Disconnect");
+    await press("Yes, disconnect");
+    await press("Next");
+    await act(async () => saved({}));
+    const lists = request.mock.calls.map(([path]) => path).filter((path) => path.includes("page="));
+    expect(lists.at(-1)).toBe("/admin/whatsapp-shops?q=&page=2");
+    expect(text()).toContain("Page two");
   });
 
   it("offers no form when the owner has no confirmed phone", async () => {
