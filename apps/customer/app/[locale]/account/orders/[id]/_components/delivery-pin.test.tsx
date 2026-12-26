@@ -83,4 +83,14 @@ describe("DeliveryPinBlock", () => {
     view.rerender(<DeliveryPinBlock orderId="order-1" labels={labels} />);
     await waitFor(() => expect(screen.queryByText("4821")).toBeNull());
   });
+
+  it("hides the PIN again when the buyer leaves the page", async () => {
+    mocks.request.mockResolvedValue({ pin: "4821" });
+    render(<DeliveryPinBlock orderId="order-1" labels={labels} />);
+    show();
+    await screen.findByText("4821");
+    fireEvent(window, new Event("pagehide"));
+    expect(screen.queryByText("4821")).toBeNull();
+    expect(screen.getByRole("button", { name: labels.show })).toBeInTheDocument();
+  });
 });

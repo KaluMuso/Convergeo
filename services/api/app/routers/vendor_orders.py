@@ -331,11 +331,14 @@ def courier_delivers_order(order_id: str) -> bool:
     The buyer's PIN, the shop's PIN entry and the shop's delivered route all use this one rule,
     so the buyer never gets a PIN the shop cannot use. It looks at the order's own dispatch and
     not at the ``courier_dispatch`` flag: switching that flag must not strand an order that is
-    already on its way. A failed lookup counts as a courier, so nobody is handed a wrong code.
+    already on its way. An attempt that failed before pickup does not count: the parcel never
+    left the shop, so the shop may still deliver it. A failed lookup counts as a courier, so
+    nobody is handed a wrong code.
     """
     result = run_sql_script(
         "SELECT count(*)::text FROM public.dispatch_requests "
-        f"WHERE order_id = {sql_literal(order_id)}::uuid AND status <> 'cancelled';"
+        f"WHERE order_id = {sql_literal(order_id)}::uuid AND (picked_up_at IS NOT NULL "
+        "OR status IN ('requested', 'accepted', 'picked_up', 'delivered'));"
     )
     if not result.ok or not result.rows:
         logger.warning("courier_delivers_order_lookup_failed", extra={"order_id": order_id})

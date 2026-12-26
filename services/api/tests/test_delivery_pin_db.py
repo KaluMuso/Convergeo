@@ -713,17 +713,18 @@ def test_buyer_pin_answer_is_never_stored_and_is_a_404_for_anyone_else(db: PgCon
 
 @pytest.mark.parametrize("courier_flag", [True, False])
 @pytest.mark.parametrize(
-    ("dispatch", "shop_delivers"),
+    ("dispatch", "picked_up", "shop_delivers"),
     [
-        (None, True),
-        ("cancelled", True),
-        ("accepted", False),
-        ("picked_up", False),
-        ("failed", False),
+        (None, False, True),
+        ("cancelled", False, True),
+        ("failed", False, True),  # no rider came: the parcel never left the shop
+        ("accepted", False, False),
+        ("picked_up", True, False),
+        ("failed", True, False),  # a rider had it: re-sent or returned by Convergeo
     ],
 )
 def test_buyer_and_shop_always_agree_on_who_delivers(
-    db: PgConn, dispatch: str | None, shop_delivers: bool, courier_flag: bool
+    db: PgConn, dispatch: str | None, picked_up: bool, shop_delivers: bool, courier_flag: bool
 ) -> None:
     """The buyer sees a PIN exactly when the shop can use it, however the courier flag moves."""
     from app.core.auth import CurrentUser
@@ -744,8 +745,10 @@ def test_buyer_and_shop_always_agree_on_who_delivers(
             f"VALUES ('{partner_id}', 'Rider {partner_id[:8]}', 'riders@example.com'); "
             "INSERT INTO public.privacy_consents (user_id, purpose, version, granted, source) "
             f"VALUES ('{CUSTOMER_ID}', 'delivery_partner_share', '2026-11-13', true, 'checkout'); "
-            "INSERT INTO public.dispatch_requests (order_id, courier_partner_id, status) "
-            f"VALUES ('{order_id}', '{partner_id}', '{dispatch}');"
+            "INSERT INTO public.dispatch_requests "
+            "(order_id, courier_partner_id, status, picked_up_at) "
+            f"VALUES ('{order_id}', '{partner_id}', '{dispatch}', "
+            f"{'now()' if picked_up else 'NULL'});"
         )
         assert made.ok, made.error
     before = db.run("SELECT enabled FROM public.feature_flags WHERE flag = 'courier_dispatch';")

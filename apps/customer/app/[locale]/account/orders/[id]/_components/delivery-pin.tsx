@@ -2,7 +2,7 @@
 
 import { createApiClient } from "@vergeo/config";
 import { Button } from "@vergeo/ui/src/button";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
 import { useSession } from "../../../../../../lib/customer-session";
@@ -59,6 +59,13 @@ export function DeliveryPinBlock({ orderId, labels }: DeliveryPinBlockProps) {
       setView({ kind: "error" });
     }
   }, [orderId, token]);
+
+  // Leaving the page hides the PIN again, so the browser's Back button cannot bring it up.
+  useEffect(() => {
+    const hide = () => setView({ kind: "hidden" });
+    window.addEventListener("pagehide", hide);
+    return () => window.removeEventListener("pagehide", hide);
+  }, []);
 
   return (
     <section
