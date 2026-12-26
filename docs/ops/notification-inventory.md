@@ -32,6 +32,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `order_shipped`          | customer | Order shipped                              | orders@        | DB trigger on outbox | yes                   |
 | `order_ready_pickup`     | customer | Order ready for pickup (PIN on order page) | orders@        | DB trigger on outbox | yes                   |
 | `order_delivered`        | customer | Order delivered                            | orders@        | DB trigger on outbox | yes                   |
+| `order_delivered_report` | customer | Goods delivered, report deadline (off)     | orders@        | From row above       | no                    |
 | `order_completed`        | customer | Order completed                            | orders@        | DB trigger on outbox | yes                   |
 | `order_cancelled`        | customer | Order cancelled                            | orders@        | DB trigger on outbox | yes                   |
 | `order_refund_required`  | customer | Vendor cancels a paid order                | orders@        | Dispatcher writes it | no                    |
@@ -45,6 +46,10 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `event_schedule_changed` | customer | Event date/venue changed                   | orders@        | Dispatcher writes it | yes                   |
 | `ticket_issued`          | customer | Tickets issued                             | orders@        | DB trigger on table  | yes                   |
 | `flag_dismissed`         | customer | Admin dismisses the user's report          | orders@        | Dispatcher writes it | no                    |
+
+`order_delivered_report` is email only, once per goods order, and is off unless
+`ORDER_DELIVERED_EMAIL_ENABLED=true`. If the `order_delivered` WhatsApp row would also turn into
+an email for that order, the dispatcher closes it without sending.
 
 ## Vendor, transactional
 

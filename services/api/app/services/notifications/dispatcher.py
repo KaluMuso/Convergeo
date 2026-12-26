@@ -37,6 +37,11 @@ from app.services.notifications.fallback import (
     resolve_primary_channel,
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
+from app.services.orders.delivered_email import (
+    DELIVERED_REPORT_TEMPLATE,
+    delivered_email_queued,
+    generic_delivered_order_id,
+)
 from app.services.pickup.notify import (
     PIN_PLACEHOLDER_DETAILS,
     PinResolveTransientError,
@@ -169,6 +174,7 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
         "kyc_nudge",
         "vendor_onboarding_nudge",
         "stale_listing_alert",
+        DELIVERED_REPORT_TEMPLATE,
     }
 )
 
@@ -180,7 +186,9 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
 #: Missing, null, false or any other value (e.g. a revoked subscription) means no send.
 TOPIC_OPT_OUT_TEMPLATES: frozenset[str] = frozenset({"review_request"})
 
-EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
+EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset(
+    {"vendor_onboarding_nudge", "stale_listing_alert", DELIVERED_REPORT_TEMPLATE}
+)
 
 
 #: Customer promotional emails: sent by email only when the customer switched "Send me
@@ -880,6 +888,18 @@ class NotificationDispatcher:
                     )
                     return "skipped"
                 channel = consented
+
+        if channel == "email":
+            # A generic "delivered" row that ends up as an email (WhatsApp off, or not
+            # chosen, or a fallback row) would be a second email next to the one with the deadline.
+            covered = generic_delivered_order_id(
+                str(fresh.get("dedupe_key", "")), template_name, original_payload
+            )
+            if covered and delivered_email_queued(self.client, covered):
+                self.mark_suppressed(
+                    row_id, reason="delivered_email_already_queued", payload=original_payload
+                )
+                return "skipped"
 
         adapter = self._adapters.get(channel)
         if adapter is None:

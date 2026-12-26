@@ -15,6 +15,10 @@ from typing import Any
 from app.core.site_url import public_site_url
 from app.logging import error_fields
 from app.services.notifications.events import emit_event
+from app.services.orders.delivered_email import (
+    enqueue_delivered_email,
+    order_delivered_email_enabled,
+)
 from app.services.orders.email_context import order_links
 from app.services.orders.events import emit_order_lifecycle
 
@@ -146,7 +150,7 @@ def _rows_of(response: Any) -> list[dict[str, Any]]:
 
 
 def notify_order_transition(order_id: str, to_status: str, *, client: Any | None = None) -> None:
-    """Customer order_confirmed / cancelled / completed, after the guarded transition committed."""
+    """Customer order_confirmed / delivered / cancelled / completed, after the commit."""
     if to_status == "confirmed":
         # The vendor accepted: tell the customer on WhatsApp ("order_accepted" when the V2
         # templates are on). Cash-on-delivery orders reach this too, so a COD customer hears
@@ -165,6 +169,15 @@ def notify_order_transition(order_id: str, to_status: str, *, client: Any | None
             )
             return
         _emit_order_event("order_confirmed", order_id, client=client, extra=extras)
+    elif to_status == "delivered":
+        # Email only, behind ORDER_DELIVERED_EMAIL_ENABLED (default off). The WhatsApp message
+        # and the bell for this event stay with the SLA watch (logistics/alerts.py).
+        if not order_delivered_email_enabled():
+            return
+        try:
+            enqueue_delivered_email(_service_client(client), order_id)
+        except Exception:
+            logger.warning("delivered email failed for order %s", order_id, extra=error_fields())
     elif to_status == "cancelled":
         _emit_order_event("order_cancelled", order_id, client=client)
     elif to_status == "completed":

@@ -1,0 +1,183 @@
+"""Buyer email when a goods order is marked delivered: what to do, and by when.
+
+Queued from the one place every order transition ends (``state.transition_order`` ->
+``lifecycle.notify_order_transition``), so each path that can mark an order delivered is
+covered. Default OFF: with ``ORDER_DELIVERED_EMAIL_ENABLED`` unset nothing is read or queued.
+
+The row uses the ``order_delivered`` event on the ``email`` channel (one per order by
+``UNIQUE(dedupe_key)``) but its own template. The ``order_delivered`` template also writes
+the bell rows and goes to WhatsApp; this email must not add to or change either.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from app.services.notifications.dedupe import build_dedupe_key, enqueue_outbox_row, split_dedupe_key
+from app.services.orders.email_context import order_links
+
+logger = logging.getLogger(__name__)
+
+ORDER_DELIVERED_EMAIL_ENV = "ORDER_DELIVERED_EMAIL_ENABLED"
+ORDER_DELIVERED_EVENT = "order_delivered"
+DELIVERED_REPORT_TEMPLATE = "order_delivered_report"
+# Faulty or wrong items go to the return page: it is the form that opens a return. The
+# "Report a problem" form is only for an order that never arrived.
+# Heading of that form on the customer order page.
+REPORT_FORM_ANCHOR = "report-problem-heading"
+
+
+def order_delivered_email_enabled() -> bool:
+    """Exact string ``true`` turns the delivered email on; default OFF."""
+    return os.environ.get(ORDER_DELIVERED_EMAIL_ENV, "").strip().lower() == "true"
+
+
+def _rows(response: Any) -> list[dict[str, Any]]:
+    data = getattr(response, "data", None)
+    if isinstance(data, list):
+        return [row for row in data if isinstance(row, dict)]
+    return [data] if isinstance(data, dict) else []
+
+
+def report_window_hours() -> int:
+    """Hours after delivery in which a report is both accepted and ahead of the release.
+
+    Two clocks start at delivery: the window in which faulty/wrong reports are accepted
+    (``REPORT_WINDOW_HOURS``) and the escrow release timer (``platform_config``, editable by
+    admins). The earlier of the two is the only deadline that is true for both.
+    """
+    from app.services.escrow.release import (
+        DEFAULT_RELEASE_AFTER_DELIVERED_HOURS,
+        _read_config_int,
+    )
+    from app.services.returns.lane1 import REPORT_WINDOW_HOURS
+
+    release_hours = _read_config_int(
+        "release_after_delivered_hours", DEFAULT_RELEASE_AFTER_DELIVERED_HOURS
+    )
+    return min(REPORT_WINDOW_HOURS, release_hours)
+
+
+def _delivered_at(client: Any, order_id: str) -> datetime | None:
+    """First ``delivered`` audit event: the timestamp the release and report windows use."""
+    rows = _rows(
+        client.table("order_events")
+        .select("created_at")
+        .eq("order_id", order_id)
+        .eq("to_status", "delivered")
+        .execute()
+    )
+    times: list[datetime] = []
+    for row in rows:
+        parsed = datetime.fromisoformat(str(row.get("created_at") or "").replace("Z", "+00:00"))
+        times.append(parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC))
+    return min(times) if times else None
+
+
+def _goods(client: Any, order_id: str) -> list[dict[str, Any]]:
+    """Product lines a buyer can return: a free gift goes back with the item it came with."""
+    items = _rows(
+        client.table("order_items")
+        .select("id, item_kind, title_snapshot, is_offer_gift")
+        .eq("order_id", order_id)
+        .execute()
+    )
+    return [
+        item
+        for item in items
+        if item.get("item_kind") == "product" and item.get("is_offer_gift") is not True
+    ]
+
+
+def enqueue_delivered_email(client: Any, order_id: str) -> dict[str, Any] | None:
+    """Queue the email once; ``None`` when off, not goods, or already queued.
+
+    Raises when the facts cannot be read (the caller logs): an email without a true
+    deadline is never queued.
+    """
+    if not order_delivered_email_enabled():
+        return None
+    goods = _goods(client, order_id)
+    if not goods:
+        return None
+    orders = _rows(
+        client.table("orders")
+        .select("customer_id, fulfilment")
+        .eq("id", order_id)
+        .limit(1)
+        .execute()
+    )
+    customer_id = orders[0].get("customer_id") if orders else None
+    if not customer_id:
+        return None
+    delivered_at = _delivered_at(client, order_id)
+    if delivered_at is None:
+        raise ValueError("order has no delivered event")
+    deadline = delivered_at + timedelta(hours=report_window_hours())
+    order_url = order_links(order_id)["order_url"]
+    return enqueue_outbox_row(
+        client,
+        event_type=ORDER_DELIVERED_EVENT,
+        entity_id=order_id,
+        channel="email",
+        template=DELIVERED_REPORT_TEMPLATE,
+        payload={
+            "order_id": order_id,
+            "order_reference": order_id.replace("-", "")[:8].upper(),
+            "recipient_id": str(customer_id),
+            "fulfilment": str(orders[0].get("fulfilment") or ""),
+            "report_deadline": deadline.astimezone(UTC).isoformat(),
+            # One link per item: the return page files against the item named in the link.
+            "return_items": [
+                {
+                    "title": " ".join(str(item.get("title_snapshot") or "").split())[:80],
+                    "url": f"{order_url}/return?item={item['id']}",
+                }
+                for item in goods
+            ],
+            "report_url": f"{order_url}#{REPORT_FORM_ANCHOR}",
+        },
+    )
+
+
+def generic_delivered_order_id(
+    dedupe_key: str, template: str | None, payload: dict[str, Any]
+) -> str:
+    """Order id when a row is a generic "delivered" message this email covers, else "".
+
+    Two producers: the SLA watch (``order_delivered``) and a vendor's own status change
+    (``order_status_changed`` to ``delivered``, entity id ``{order_id}:delivered``).
+    """
+    event_type, entity_id = split_dedupe_key(dedupe_key)
+    if event_type == ORDER_DELIVERED_EVENT and template == ORDER_DELIVERED_EVENT:
+        return entity_id
+    if template == "order_status_changed" and payload.get("to_status") == "delivered":
+        return str(payload.get("order_id") or "")
+    return ""
+
+
+def delivered_email_queued(client: Any, order_id: str) -> bool:
+    """Whether this order's email above is waiting to go or has gone. False on a read error.
+
+    One that failed or was held back for consent does not count: the buyer would get nothing.
+    """
+    try:
+        rows = _rows(
+            client.table("notification_outbox")
+            .select("id, template, status, payload")
+            .eq("dedupe_key", build_dedupe_key(ORDER_DELIVERED_EVENT, order_id, "email"))
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        logger.warning("delivered email lookup failed", exc_info=True)
+        return False
+    return any(
+        row.get("template") == DELIVERED_REPORT_TEMPLATE
+        and row.get("status") in ("pending", "sent")
+        and not (row.get("payload") or {}).get("_suppressed")
+        for row in rows
+    )
