@@ -8,7 +8,13 @@ from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.core.admin_pii import can_view_full_phone, mask_phone_last4, phone_ilike_pattern
-from app.core.auth import CurrentUser, get_current_user, require_role
+from app.core.auth import (
+    CurrentUser,
+    get_current_user,
+    is_full_admin,
+    require_full_admin_for_pin_override,
+    require_role,
+)
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
@@ -142,6 +148,8 @@ class DispatchRequest(BaseModel):
     courier_other: str | None = Field(default=None, max_length=80)
     tracking_note: str = Field(min_length=1, max_length=500)
     event: OrderEvent
+    # Needed only to mark a delivery order delivered without the buyer's PIN (#1811).
+    pin_override_reason: str | None = Field(default=None, min_length=10, max_length=500)
 
     @model_validator(mode="after")
     def require_other_label(self) -> DispatchRequest:
@@ -901,6 +909,7 @@ async def manual_dispatch(
     require_cod_phone_confirmed_for_dispatch(before_row)
     before = {"status": before_row["status"]}
     note = _build_dispatch_note(body)
+    require_full_admin_for_pin_override(current_user, body.pin_override_reason)
 
     outcome = transition_order(
         order_id=order_key,
@@ -908,6 +917,9 @@ async def manual_dispatch(
         actor_role=ActorRole.ADMIN,
         actor_id=current_user.id,
         note=note,
+        delivery_pin_override_reason=(
+            body.pin_override_reason if body.event == OrderEvent.MARK_DELIVERED else None
+        ),
     )
 
     from app.services.orders.state import fetch_latest_audit_event  # noqa: PLC0415
@@ -954,6 +966,14 @@ async def intervene_order(
             actor_id=current_user.id,
             note=body.reason.strip(),
             refund_path=body.refund_path,
+            # The mandatory written reason doubles as the audited PIN override (#1811).
+            delivery_pin_override_reason=(
+                body.reason.strip()
+                if body.event == OrderEvent.MARK_DELIVERED
+                and len(body.reason.strip()) >= 10
+                and is_full_admin(current_user)
+                else None
+            ),
         )
     except OrderTransitionError as exc:
         raise exc

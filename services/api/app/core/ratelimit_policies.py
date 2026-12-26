@@ -244,6 +244,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /dispatch/requests/{dispatch_id}/door-payment/poll": ADMIN_WRITE,
     "POST /dispatch/requests/{dispatch_id}/door-payment/cash": SENSITIVE_WRITE,
     "POST /dispatch/door-payment/exceptions/{exception_id}/resolve": SENSITIVE_WRITE,
+    "POST /vendor/orders/{order_id}/delivered": SENSITIVE_WRITE,
     "POST /account/orders/{order_id}/door-payment": PAYMENT_WRITE,
     "POST /account/orders/{order_id}/door-payment/poll": PAYMENT_WRITE,
     "PATCH /logistics/rain-mode": ADMIN_WRITE,
