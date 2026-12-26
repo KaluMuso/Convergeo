@@ -1677,6 +1677,10 @@
           "title": "{count, plural, one {# order is waiting for you} other {# orders are waiting for you}}",
           "body": "Today's 14:00 cut-off has passed. Get them ready now so they leave first on the next run."
         },
+        "ordersWaitingClosed": {
+          "title": "{count, plural, one {# order is waiting for you} other {# orders are waiting for you}}",
+          "body": "No deliveries go out today. Get them ready now so they leave on the next working day."
+        },
         "productsInReview": {
           "title": "{count, plural, one {# product waiting for review} other {# products waiting for review}}",
           "body": "These listings are Live on your side, but buyers can't see them until Convergeo approves the product."
@@ -1777,6 +1781,7 @@
     "refreshing": "Refreshing…",
     "pullToRefresh": "Release to refresh",
     "offlineNotice": "No internet — showing your last saved orders.",
+    "staleNotice": "We couldn't refresh just now — showing your last saved orders.",
     "empty": "No orders here right now.",
     "emptyCta": "Back to home",
     "filters": {
@@ -1836,7 +1841,9 @@
       "beforeBody": "Delivery orders accepted, packed and handed to the rider before 14:00 (Lusaka time) go out with today's riders.",
       "urgentBody": "Less than an hour left — finish packing now to make today's riders.",
       "after": "Today's 14:00 dispatch cut-off has passed",
-      "afterBody": "Delivery orders you prepare now go out on the next dispatch run. Pickup orders aren't affected."
+      "afterBody": "Delivery orders you prepare now go out on the next dispatch run. Pickup orders aren't affected.",
+      "closed": "No deliveries go out today",
+      "closedBody": "Delivery orders you prepare now go out on the next working day. Pickup orders aren't affected."
     }
   },
   "payouts": {
@@ -2000,7 +2007,7 @@
       "retry": "Try again",
       "wrongQr": {
         "title": "Not a pickup code",
-        "body": "This looks like an event ticket or another QR — not an order pickup code. Ask the customer to open their order pickup QR from WhatsApp or the Convergeo app."
+        "body": "This looks like an event ticket or another QR — not an order pickup code. Ask the customer to open My orders on vergeo5.com and show the pickup QR from there."
       },
       "offline": {
         "title": "Cannot verify offline",
@@ -2012,7 +2019,11 @@
       },
       "invalidPin": {
         "title": "Invalid PIN",
-        "body": "The PIN does not match this order. Ask the customer to check their WhatsApp message."
+        "body": "The PIN does not match this order. Ask the customer to open My orders on vergeo5.com and read the PIN again."
+      },
+      "orderNotFound": {
+        "title": "Order not found",
+        "body": "We couldn't find an order with that code. Check the order code and try again."
       },
       "alreadyClaimed": {
         "title": "Already collected",
@@ -2020,7 +2031,7 @@
       },
       "staleToken": {
         "title": "Code expired",
-        "body": "The customer may have a newer pickup code. Ask them to refresh their order page or WhatsApp message."
+        "body": "The customer may have a newer pickup code. Ask them to open My orders on vergeo5.com again."
       },
       "pinLocked": {
         "title": "Too many wrong PINs",

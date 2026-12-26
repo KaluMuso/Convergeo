@@ -2,6 +2,7 @@ export type VerifyErrorKind =
   | "offline"
   | "wrong_qr"
   | "invalid_pin"
+  | "order_not_found"
   | "already_claimed"
   | "stale_token"
   | "pin_locked"
@@ -47,6 +48,8 @@ export function verifyErrorMessageKey(kind: VerifyErrorKind): string {
       return "scan.errors.wrongQr";
     case "invalid_pin":
       return "scan.errors.invalidPin";
+    case "order_not_found":
+      return "scan.errors.orderNotFound";
     case "already_claimed":
       return "scan.errors.alreadyClaimed";
     case "pin_locked":

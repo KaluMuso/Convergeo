@@ -1625,6 +1625,10 @@
           "title": "{count, plural, one {# commande vous attend} other {# commandes vous attendent}}",
           "body": "La limite de 14 h est passée. Préparez-les maintenant pour qu'elles partent en premier à la prochaine tournée."
         },
+        "ordersWaitingClosed": {
+          "title": "{count, plural, one {# commande vous attend} other {# commandes vous attendent}}",
+          "body": "Aucune livraison ne part aujourd'hui. Préparez-les maintenant pour qu'elles partent le prochain jour ouvrable."
+        },
         "productsInReview": {
           "title": "{count, plural, one {# produit en attente de vérification} other {# produits en attente de vérification}}",
           "body": "Ces annonces sont actives de votre côté, mais les acheteurs ne les verront pas tant que Convergeo n'aura pas approuvé le produit."
@@ -1725,6 +1729,7 @@
     "refreshing": "Actualisation…",
     "pullToRefresh": "Relâchez pour actualiser",
     "offlineNotice": "Pas de connexion — dernières commandes enregistrées.",
+    "staleNotice": "Impossible d'actualiser pour le moment — voici vos dernières commandes enregistrées.",
     "empty": "Aucune commande ici pour le moment.",
     "emptyCta": "Retour à l'accueil",
     "filters": {
@@ -1784,7 +1789,9 @@
       "beforeBody": "Les livraisons acceptées, emballées et remises au coursier avant 14 h (heure de Lusaka) partent avec les coursiers du jour.",
       "urgentBody": "Moins d'une heure — terminez l'emballage maintenant pour les coursiers du jour.",
       "after": "La limite d'expédition de 14 h est passée",
-      "afterBody": "Les livraisons préparées maintenant partiront à la prochaine tournée. Les retraits ne sont pas concernés."
+      "afterBody": "Les livraisons préparées maintenant partiront à la prochaine tournée. Les retraits ne sont pas concernés.",
+      "closed": "Aucune livraison ne part aujourd'hui",
+      "closedBody": "Les commandes en livraison que vous préparez maintenant partent le prochain jour ouvrable. Les retraits ne sont pas concernés."
     }
   },
   "payouts": {
@@ -1948,7 +1955,7 @@
       "retry": "Réessayer",
       "wrongQr": {
         "title": "Pas un code de retrait",
-        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir le QR de retrait de sa commande depuis WhatsApp ou l'application Convergeo."
+        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir Mes commandes sur vergeo5.com et de montrer le QR de retrait depuis cette page."
       },
       "offline": {
         "title": "Vérification impossible hors ligne",
@@ -1960,7 +1967,11 @@
       },
       "invalidPin": {
         "title": "PIN invalide",
-        "body": "Le PIN ne correspond pas à cette commande. Demandez au client de vérifier son message WhatsApp."
+        "body": "Le PIN ne correspond pas à cette commande. Demandez au client d'ouvrir Mes commandes sur vergeo5.com et de relire le PIN."
+      },
+      "orderNotFound": {
+        "title": "Commande introuvable",
+        "body": "Aucune commande ne correspond à ce code. Vérifiez le code de commande et réessayez."
       },
       "alreadyClaimed": {
         "title": "Déjà récupérée",
@@ -1968,7 +1979,7 @@
       },
       "staleToken": {
         "title": "Code expiré",
-        "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'actualiser sa page de commande ou son message WhatsApp."
+        "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'ouvrir de nouveau Mes commandes sur vergeo5.com."
       },
       "pinLocked": {
         "title": "Trop de PIN incorrects",

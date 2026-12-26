@@ -135,7 +135,8 @@ export function ScanView(_props: ScanViewProps) {
           recent.map((row) => ({ id: row.orderId })),
         );
       if (!resolved) {
-        setResultState({ kind: "error", errorKind: "invalid_pin" });
+        // The order code did not match any order: say so, not "wrong PIN".
+        setResultState({ kind: "error", errorKind: "order_not_found" });
         return;
       }
       void runVerify(() => client.verifyPin(resolved, pin), "pin");
