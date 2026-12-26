@@ -60,11 +60,12 @@
       "eyebrow": "⚠ Sell on Convergeo",
       "headline": "Ukulandika kwabula ukulipila.",
       "headlineEmphasis": "Lipileni fye nga mwashita.",
-      "subheadline": "Fikeni abakashita mu Zambia yonse with products, services, events, supplies, and your business profile — all from one vendor app.",
+      "subheadline": "⚠ Reach buyers in Lusaka with products, services, events, supplies, and your business profile — all from one vendor app.",
       "primaryCta": "⚠ Book a visit",
       "secondaryCta": "⚠ Lolesheni commissions",
       "existingSellerCta": "Mwalishita kale? Isuleni vendor portal",
-      "freeTierNote": "⚠ Once your ID is verified and approved, you get 30 products in your first month, then 20."
+      "freeTierNote": "⚠ Once your ID is verified and approved, you get 30 products in your first month, then 20.",
+      "subheadlineNow": "⚠ Reach buyers in Lusaka with your products and your business profile — all from one vendor app."
     },
     "valueProps": {
       "heading": "Inshila shitano sha kukula",
@@ -87,7 +88,8 @@
       "directory": {
         "title": "Malo a basellers",
         "description": "Get discovered with your storefront, hours, and location on the map."
-      }
+      },
+      "headingNow": "⚠ Ways to grow"
     },
     "commission": {
       "heading": "⚠ Commissions shabula ukubisa",
@@ -106,7 +108,8 @@
         "default": "All other categories",
         "free_events": "Free RSVP events"
       },
-      "rate": "{rate}%"
+      "rate": "{rate}%",
+      "footnoteNow": "⚠ Rates may be reviewed quarterly."
     },
     "howItWorks": {
       "heading": "How it works",
@@ -141,12 +144,13 @@
         "t2": {
           "badge": "Verified business",
           "title": "Lift your caps",
-          "description": "PACRA certificate + company TPIN. Verified badge, supplies tab, and higher limits."
+          "description": "PACRA certificate + company TPIN. Verified badge, supplies tab, and higher limits.",
+          "descriptionNow": "⚠ PACRA certificate + company TPIN. Verified badge and higher limits."
         },
         "t3": {
           "badge": "Premium",
           "title": "Invited partners",
-          "description": "⚠ Extra tools and banner placement eligibility for high-volume sellers."
+          "description": "⚠ For high-volume sellers, by invitation."
         },
         "preferred": {
           "badge": "⚠ Convergeo Preferred",
@@ -174,7 +178,8 @@
         },
         "whatCanISell": {
           "question": "What can I sell?",
-          "answer": "Ifintu, services, event tickets, wholesale supplies, and directory listings across our launch categories — groceries, beauty, fashion, electronics, home goods, and more. Prohibited items (used phones, alcohol, pharma, etc.) are blocked."
+          "answer": "Ifintu, services, event tickets, wholesale supplies, and directory listings across our launch categories — groceries, beauty, fashion, electronics, home goods, and more. Prohibited items (used phones, alcohol, pharma, etc.) are blocked.",
+          "answerNow": "⚠ Products across our launch categories — groceries, beauty, fashion, electronics, home goods, and more — plus a directory listing for your shop. Prohibited items (used phones, alcohol, pharma, etc.) are blocked."
         },
         "kyc": {
           "question": "How long does verification take?",

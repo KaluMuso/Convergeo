@@ -60,11 +60,12 @@
       "eyebrow": "Vendre sur Convergeo",
       "headline": "Publication gratuite.",
       "headlineEmphasis": "Payez seulement quand vous vendez.",
-      "subheadline": "Touchez des acheteurs dans toute la Zambie avec des produits, services, événements, fournitures et votre profil professionnel — le tout depuis une seule application vendeur.",
+      "subheadline": "Touchez des acheteurs à Lusaka avec des produits, services, événements, fournitures et votre profil professionnel — le tout depuis une seule application vendeur.",
       "secondaryCta": "Voir les commissions",
       "existingSellerCta": "Vous vendez déjà ? Ouvrir le portail vendeur",
       "freeTierNote": "Une fois votre identité vérifiée et approuvée, vous pouvez publier 30 produits le premier mois, puis 20.",
-      "primaryCta": "Planifier une visite"
+      "primaryCta": "Planifier une visite",
+      "subheadlineNow": "Touchez des acheteurs à Lusaka avec vos produits et votre profil professionnel — le tout depuis une seule application vendeur."
     },
     "valueProps": {
       "heading": "Cinq façons de vous développer",
@@ -87,7 +88,8 @@
       "directory": {
         "title": "Annuaire",
         "description": "Faites-vous connaître avec votre vitrine, vos horaires et votre emplacement sur la carte."
-      }
+      },
+      "headingNow": "Des façons de vous développer"
     },
     "commission": {
       "heading": "Commissions transparentes",
@@ -106,7 +108,8 @@
         "default": "Toutes les autres catégories",
         "free_events": "Événements gratuits sur inscription"
       },
-      "rate": "{rate} %"
+      "rate": "{rate} %",
+      "footnoteNow": "Les taux peuvent être révisés chaque trimestre."
     },
     "howItWorks": {
       "heading": "Comment ça marche",
@@ -141,12 +144,13 @@
         "t2": {
           "badge": "Entreprise vérifiée",
           "title": "Augmentez vos plafonds",
-          "description": "Certificat PACRA + TPIN de l'entreprise. Badge vérifié, onglet fournitures et limites plus élevées."
+          "description": "Certificat PACRA + TPIN de l'entreprise. Badge vérifié, onglet fournitures et limites plus élevées.",
+          "descriptionNow": "Certificat PACRA + TPIN de l’entreprise. Badge vérifié et limites plus élevées."
         },
         "t3": {
           "badge": "Premium",
           "title": "Partenaires sur invitation",
-          "description": "Outils supplémentaires et éligibilité à l'affichage de bannières pour les vendeurs à fort volume."
+          "description": "Pour les vendeurs à fort volume, sur invitation."
         },
         "preferred": {
           "badge": "Convergeo Preferred",
@@ -174,7 +178,8 @@
         },
         "whatCanISell": {
           "question": "Que puis-je vendre ?",
-          "answer": "Des produits, services, billets d'événement, fournitures en gros et annonces d'annuaire dans nos catégories de lancement — épicerie, beauté, mode, électronique, articles pour la maison et plus encore. Les articles interdits (téléphones d'occasion, alcool, produits pharmaceutiques, etc.) sont bloqués."
+          "answer": "Des produits, services, billets d'événement, fournitures en gros et annonces d'annuaire dans nos catégories de lancement — épicerie, beauté, mode, électronique, articles pour la maison et plus encore. Les articles interdits (téléphones d'occasion, alcool, produits pharmaceutiques, etc.) sont bloqués.",
+          "answerNow": "Des produits dans nos catégories de lancement — épicerie, beauté, mode, électronique, articles pour la maison et plus encore — ainsi qu’une fiche annuaire pour votre boutique. Les articles interdits (téléphones d’occasion, alcool, produits pharmaceutiques, etc.) sont bloqués."
         },
         "kyc": {
           "question": "Combien de temps prend la vérification ?",
