@@ -15,7 +15,7 @@
         }
       },
       "id": "schedule-trigger",
-      "name": "Daily 02:15 UTC",
+      "name": "Daily 04:15 Lusaka",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [260, 300]
@@ -54,7 +54,7 @@
     }
   ],
   "connections": {
-    "Daily 02:15 UTC": {
+    "Daily 04:15 Lusaka": {
       "main": [
         [
           {
