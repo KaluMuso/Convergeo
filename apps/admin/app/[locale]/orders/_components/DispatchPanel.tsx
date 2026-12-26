@@ -4,6 +4,7 @@ import { ApiError } from "@vergeo/config";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { useAdminPermissions } from "../../../../lib/roles-api";
 import { classifyAdminRequestError } from "../../_components/admin-request";
 
 import { type OrderDetail, type OrderEvent, ordersApi } from "./api";
@@ -14,6 +15,7 @@ import {
   isDispatchFormReady,
   requiresCourierOtherName,
 } from "./dispatch-model";
+import { isPinReasonReady, PinReasonField } from "./PinReasonField";
 
 type DispatchPanelProps = {
   order: OrderDetail;
@@ -25,6 +27,9 @@ type DispatchPanelProps = {
 export function DispatchPanel({ order, events: DISPATCH_EVENTS, onSuccess }: DispatchPanelProps) {
   const t = useTranslations("admin.orders.dispatch");
   const tCod = useTranslations("admin.orders.codPhoneConfirm");
+  const tPin = useTranslations("admin.orders.pinReason");
+  const permissions = useAdminPermissions();
+  const mayFinishWithoutPin = !permissions || permissions.unrestricted;
   const [courier, setCourier] = useState<DispatchCourier>(DEFAULT_DISPATCH_COURIER);
   const [courierOther, setCourierOther] = useState("");
   const [trackingNote, setTrackingNote] = useState("");
@@ -34,16 +39,22 @@ export function DispatchPanel({ order, events: DISPATCH_EVENTS, onSuccess }: Dis
   const [error, setError] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [success, setSuccess] = useState(false);
+  // Asked for only after the API says the buyer's delivery PIN was never entered.
+  const [pinReasonAsked, setPinReasonAsked] = useState(false);
+  const [pinReason, setPinReason] = useState("");
+  const needsPinReason = pinReasonAsked && event === "mark_delivered";
 
   const codPhoneConfirmed = !order.cod || Boolean(order.cod_phone_confirmed_at);
 
-  const ready = isDispatchFormReady({
-    courier,
-    courierOther,
-    trackingNote,
-    confirmedManual,
-    codPhoneConfirmed,
-  });
+  const ready =
+    isDispatchFormReady({
+      courier,
+      courierOther,
+      trackingNote,
+      confirmedManual,
+      codPhoneConfirmed,
+    }) &&
+    (!needsPinReason || isPinReasonReady(pinReason));
 
   const submit = async () => {
     if (!ready) return;
@@ -59,14 +70,31 @@ export function DispatchPanel({ order, events: DISPATCH_EVENTS, onSuccess }: Dis
           courier_other: requiresCourierOtherName(courier) ? courierOther.trim() : null,
           tracking_note: trackingNote.trim(),
           event,
+          ...(needsPinReason ? { pin_override_reason: pinReason.trim() } : {}),
         }),
       });
       setSuccess(true);
       setConfirmedManual(false);
+      setPinReasonAsked(false);
+      setPinReason("");
       onSuccess();
     } catch (err) {
       if (err instanceof ApiError && err.code === "cod_phone_confirm_required") {
         setError(tCod("requiredForDispatch"));
+        return;
+      }
+      if (err instanceof ApiError && err.code === "delivery_pin_required" && mayFinishWithoutPin) {
+        setPinReasonAsked(true);
+        setConfirmedManual(false);
+        setError(tPin("required"));
+        return;
+      }
+      if (
+        err instanceof ApiError &&
+        (err.code === "delivery_pin_override_forbidden" || err.code === "delivery_pin_required")
+      ) {
+        setPermissionDenied(true);
+        setError(tPin("forbidden"));
         return;
       }
       const classified = classifyAdminRequestError(err);
@@ -139,6 +167,10 @@ export function DispatchPanel({ order, events: DISPATCH_EVENTS, onSuccess }: Dis
           ))}
         </select>
       </label>
+
+      {needsPinReason ? (
+        <PinReasonField id={`order-${order.id}`} value={pinReason} onChange={setPinReason} />
+      ) : null}
 
       <label className="flex min-h-11 items-start gap-3 text-sm">
         <input

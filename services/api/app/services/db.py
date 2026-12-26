@@ -33,7 +33,7 @@ import json
 import os
 import re
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -219,7 +219,7 @@ def _format_error(exc: Exception) -> str:
     return message or exc.__class__.__name__
 
 
-def run_sql_script(script: str) -> SqlResult:
+def run_sql_script(script: str, params: Sequence[Any] | None = None) -> SqlResult:
     """Execute ``script`` as one transaction on one pooled connection.
 
     Mirrors the historical psql ``-At`` / ``ON_ERROR_STOP=1`` contract: on success,
@@ -233,7 +233,7 @@ def run_sql_script(script: str) -> SqlResult:
         with pool.connection() as conn:
             try:
                 with conn.cursor() as cursor:
-                    cursor.execute(script)
+                    cursor.execute(script, params)
                     rows = _gather_rows(cursor)
                 return SqlResult(ok=True, rows=rows)
             except psycopg.Error as exc:

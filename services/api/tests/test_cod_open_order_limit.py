@@ -37,6 +37,9 @@ class _Query:
     def neq(self, col: str, value: Any) -> _Query:
         return _Query([r for r in self.rows if r.get(col) != value])
 
+    def in_(self, col: str, values: list[Any]) -> _Query:
+        return _Query([r for r in self.rows if r.get(col) in values])
+
     def limit(self, n: int) -> _Query:
         return _Query(self.rows[:n])
 
@@ -45,12 +48,14 @@ class _Query:
 
 
 class _Client:
-    def __init__(self, orders: list[dict[str, Any]]) -> None:
-        self.orders = orders
+    def __init__(self, orders: list[dict[str, Any]], pin_queue: tuple[str, ...] = ()) -> None:
+        self.tables = {
+            "orders": orders,
+            "delivery_pin_admin_queue": [{"order_id": order_id} for order_id in pin_queue],
+        }
 
     def table(self, name: str) -> _Query:
-        assert name == "orders"
-        return _Query(self.orders)
+        return _Query(self.tables[name])
 
 
 def _order(
@@ -90,6 +95,20 @@ def test_other_customer_and_non_cod_orders_do_not_block() -> None:
 def test_retry_of_same_checkout_is_not_blocked_by_itself() -> None:
     client = _Client([_order(group=NEW_GROUP)])
     enforce_one_open_cod_order(client, customer_id=ME, checkout_group_id=NEW_GROUP)
+
+
+def test_order_waiting_for_an_admin_over_a_missing_pin_does_not_block() -> None:
+    held = _order("shipped", group="g1")
+    client = _Client([held], pin_queue=(held["id"],))
+    enforce_one_open_cod_order(client, customer_id=ME, checkout_group_id=NEW_GROUP)
+
+
+def test_another_open_order_still_blocks_beside_a_waiting_one() -> None:
+    held, open_order = _order("shipped", group="g1"), _order("placed", group="g2")
+    client = _Client([held, open_order], pin_queue=(held["id"],))
+    with pytest.raises(AppError) as exc:
+        enforce_one_open_cod_order(client, customer_id=ME, checkout_group_id=NEW_GROUP)
+    assert exc.value.code == "checkout.cod_open_order_limit"
 
 
 class _Stop(Exception):
