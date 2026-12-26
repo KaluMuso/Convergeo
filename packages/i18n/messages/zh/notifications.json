@@ -254,6 +254,7 @@
       "order_rejected": "卖家已拒绝订单 {ref}。已付款项将退还给您。",
       "order_packed": "订单 {ref} 正在打包。",
       "order_shipped": "订单 {ref} 已发出。",
+      "order_ready_delivery": "订单 {ref} 已打包好，正在等待骑手取件。",
       "order_ready_pickup": "订单 {ref} 可以自提了。打开查看您的取货码。",
       "order_delivered": "订单 {ref} 已送达。体验如何？",
       "quote_received": "您收到了新的报价。请在应用中比较并接受。",
