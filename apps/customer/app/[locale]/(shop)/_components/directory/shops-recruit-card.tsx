@@ -18,7 +18,7 @@ export function ShopsRecruitCard({ locale, title, body, feeNote, cta }: ShopsRec
       <p className="mt-2 text-sm leading-relaxed text-text-2">{body}</p>
       <p className="mt-2 text-sm text-text-2">{feeNote}</p>
       <Link
-        href={`/${locale}/sell`}
+        href={`/${locale}/book-a-visit`}
         className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-pill bg-primary px-5 text-sm font-semibold text-[var(--primary-btn-fg)] no-underline hover:bg-[var(--primary-btn-hover)] sm:w-auto"
       >
         {cta}

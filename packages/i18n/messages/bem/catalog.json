@@ -80,7 +80,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Amashiwi ya delivery no pickup",
-      "message": "⚠ Mobile Money and card payments held in escrow · Lusaka delivery"
+      "message": "⚠ Online payments are held by Convergeo until you confirm delivery · Lusaka delivery"
     },
     "rails": {
       "departmentTitle": "Ifyapya mu {category}",
