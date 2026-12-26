@@ -38,6 +38,7 @@ from app.services.payouts.obligation import (
 from app.services.payouts.ops_alerts import alert_destination_changed_after_hold
 from app.services.payouts.policy import sent_amount_ngwee, snapshot_fee_ngwee
 from app.services.payouts.resolve_check import VendorPayoutProfile, load_vendor_payout_profile
+from app.services.payouts.return_freeze import reserved_payouts_exceed_unfrozen_balance
 from app.services.refunds.state import complete_refund_from_provider_payout
 
 logger = logging.getLogger(__name__)
@@ -414,6 +415,15 @@ async def retry_payout_row(
                 if exc.code == "payout.zamtel_unavailable":
                     return "skipped"
                 raise
+            # A return or dispute opened after this payout was reserved holds the money, and
+            # its refund takes the money away: never send more than the shop still has. The
+            # row stays never_sent, so it goes out if the shop wins; otherwise ops cancels it.
+            if reserved_payouts_exceed_unfrozen_balance(str(payout_row["vendor_id"])):
+                logger.warning(
+                    "payout waits: no longer covered by the shop's free balance",
+                    extra={"alert": "payout_not_covered", "payout_id": payout_id},
+                )
+                return "skipped"
         claimed = _claim_first_dispatch(
             service_client,
             payout_row=payout_row,

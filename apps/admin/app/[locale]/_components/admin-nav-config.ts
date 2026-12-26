@@ -11,6 +11,7 @@ export type AdminNavItemKey =
   | "support"
   | "intake"
   | "orders"
+  | "handRefunds"
   | "dispatch"
   | "codHandover"
   | "business"
@@ -74,6 +75,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     key: "commerce",
     items: [
       { key: "orders", href: "orders" },
+      { key: "handRefunds", href: "hand-refunds" },
       { key: "dispatch", href: "orders/dispatch" },
       { key: "codHandover", href: "orders/cod-handover" },
       { key: "business", href: "business" },

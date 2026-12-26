@@ -39,6 +39,7 @@ export const ROUTE_SPEC = {
   disputes: { admin: ["common", "disputes"] },
   events: { admin: ["boards", "common", "events"] },
   extras: { admin: ["extras"] },
+  "hand-refunds": { admin: ["common", "handRefunds"] },
   "home-feed": { admin: ["homeFeed"] },
   "import-requests": { admin: ["importRequests"] },
   "vendor-listing-pack": { admin: ["vendorListingPack"] },

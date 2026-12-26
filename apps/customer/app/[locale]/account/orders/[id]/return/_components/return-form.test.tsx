@@ -47,6 +47,10 @@ const labels: ReturnFormLabels = {
   error: "Failed",
   evidenceRequired: "Add a photo first",
   openReturn: "Already open",
+  statusWaiting: "Waiting for the shop",
+  statusAccepted: "Accepted",
+  statusRefunded: "Refunded",
+  statusNotAccepted: "Not accepted",
   loadingPreview: "Loading return form…",
 };
 
@@ -94,4 +98,40 @@ describe("return form states", () => {
       expect(screen.getByRole("alert")).toHaveTextContent(labels.error);
     });
   });
+});
+
+describe("return form with an existing return", () => {
+  function mount(existingStatus: string) {
+    request.mockResolvedValue({
+      lane: 1,
+      order_item_id: "item-1",
+      order_id: "ord-1",
+      within_window: true,
+      fee_breakdown: { item_ngwee: 100, delivery_ngwee: 0, total_ngwee: 100 },
+    });
+    return render(
+      <ReturnForm
+        orderId="ord-1"
+        orderItemId="item-1"
+        accessToken="token"
+        existingStatus={existingStatus}
+        labels={labels}
+      />,
+    );
+  }
+
+  it("keeps the form available after a rejected return so the buyer can try again", async () => {
+    const { container } = mount("rejected");
+    expect(await screen.findByTestId("return-status")).toHaveTextContent(labels.statusNotAccepted);
+    expect(container.querySelector("form")).not.toBeNull();
+  });
+
+  it.each(["requested", "awaiting_hand_refund", "completed"])(
+    "replaces the form while a %s return is on the item",
+    async (status) => {
+      const { container } = mount(status);
+      expect(await screen.findByTestId("return-status")).toBeInTheDocument();
+      expect(container.querySelector("form")).toBeNull();
+    },
+  );
 });
