@@ -19,7 +19,10 @@ export function HighValueQueue() {
     setError(null);
     try {
       const payload = await listHighValueQueue();
-      setItems(Array.isArray(payload.items) ? payload.items : []);
+      if (!Array.isArray(payload.items)) {
+        throw new Error("high-value queue response has no items list");
+      }
+      setItems(payload.items);
       setThreshold(Number.isInteger(payload.threshold_ngwee) ? payload.threshold_ngwee : null);
     } catch {
       setError(t("error"));
@@ -62,7 +65,7 @@ export function HighValueQueue() {
           {error}
         </p>
       ) : null}
-      {items.length === 0 ? (
+      {items.length === 0 && !error ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
         <ul className="space-y-3">

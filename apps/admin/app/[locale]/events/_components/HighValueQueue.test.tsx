@@ -36,10 +36,28 @@ afterEach(() => {
 });
 
 describe("HighValueQueue with missing figures", () => {
-  it("shows the page instead of crashing when the threshold is missing", async () => {
+  it("shows the empty message and no threshold line when the threshold is missing", async () => {
     listHighValueQueue.mockResolvedValue({ items: [] });
     const host = await renderQueue();
     expect(host.textContent).toContain(admin.events.queue.empty);
+    expect(host.textContent).not.toContain("K");
+  });
+
+  it("shows the load error, not an all-clear, when the items list is missing", async () => {
+    listHighValueQueue.mockResolvedValue({ threshold_ngwee: 500000 });
+    const host = await renderQueue();
+    expect(host.textContent).toContain(admin.events.queue.error);
+    expect(host.textContent).not.toContain(admin.events.queue.empty);
+  });
+
+  it("still shows real figures, including a projected figure of zero", async () => {
+    listHighValueQueue.mockResolvedValue({
+      threshold_ngwee: 500000,
+      items: [{ event_id: "e1", title: "Launch night", status: "pending", projected_gmv_ngwee: 0 }],
+    });
+    const host = await renderQueue();
+    expect(host.textContent).toContain("K5,000.00");
+    expect(host.textContent).toContain("K0.00");
   });
 
   it("leaves the projected line blank when an event has no projected figure", async () => {
@@ -50,5 +68,6 @@ describe("HighValueQueue with missing figures", () => {
     const host = await renderQueue();
     expect(host.textContent).toContain("Launch night");
     expect(host.textContent).not.toContain("NaN");
+    expect(host.textContent).not.toContain("K0.00");
   });
 });
