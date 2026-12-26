@@ -1725,6 +1725,7 @@
     "refreshing": "Actualisation…",
     "pullToRefresh": "Relâchez pour actualiser",
     "offlineNotice": "Pas de connexion — dernières commandes enregistrées.",
+    "staleNotice": "Impossible d'actualiser pour le moment — voici vos dernières commandes enregistrées.",
     "empty": "Aucune commande ici pour le moment.",
     "emptyCta": "Retour à l'accueil",
     "filters": {

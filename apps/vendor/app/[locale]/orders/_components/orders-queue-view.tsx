@@ -1,6 +1,7 @@
 "use client";
 
 import { useSession } from "@vergeo/auth/use-session";
+import { ApiError } from "@vergeo/config";
 import { useVisiblePolling } from "@vergeo/ui/src/use-visible-polling";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -88,7 +89,8 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [offline, setOffline] = useState(false);
+  // Why the list on screen is the saved copy: no connection, or the server refused.
+  const [offline, setOffline] = useState<false | "network" | "server">(false);
   const [newOrderCount, setNewOrderCount] = useState(0);
   const seenPlacedRef = useRef<Set<string> | null>(null);
 
@@ -133,13 +135,15 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
           dashboard,
           queue: visible,
         });
-      } catch {
+      } catch (caught: unknown) {
+        const noConnection =
+          !(caught instanceof ApiError) || caught.code === "network_error" || caught.status === 0;
         const cached = readQueueCache();
         if (cached?.queue) {
           const visible = visibleVendorQueueOrders(cached.queue);
           setOrders(filterVendorQueueByStatus(visible, statusFilter));
           setCounts(vendorQueueCounts(visible));
-          setOffline(true);
+          setOffline(noConnection ? "network" : "server");
           setError(null);
         } else {
           setError(t("queue.errors.loadFailed"));
@@ -216,7 +220,7 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
 
         {offline ? (
           <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-text" role="status">
-            {t("queue.offlineNotice")}
+            {t(offline === "server" ? "queue.staleNotice" : "queue.offlineNotice")}
           </p>
         ) : null}
         {error ? (

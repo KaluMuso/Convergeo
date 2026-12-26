@@ -1777,6 +1777,7 @@
     "refreshing": "Refreshing…",
     "pullToRefresh": "Release to refresh",
     "offlineNotice": "No internet — showing your last saved orders.",
+    "staleNotice": "⚠ We couldn't refresh just now — showing your last saved orders.",
     "empty": "No orders here right now.",
     "emptyCta": "Bwererani to home",
     "filters": {
