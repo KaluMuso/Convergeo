@@ -184,6 +184,7 @@ const ASSIGN_ERROR_KEYS: Record<string, string> = {
   dispatch_return_not_allowed: "errors.returnNotAllowed",
   dispatch_vendor_self_delivery: "errors.vendorSelfDelivery",
   cod_phone_confirm_required: "errors.codPhoneConfirmRequired",
+  delivery_consent_required: "errors.consentRequired",
 };
 
 type ReadyOrderRowProps = {
@@ -280,7 +281,9 @@ function ReadyOrderRow({ order, board, onAssigned }: ReadyOrderRowProps) {
             {order.status === "ready"
               ? t("ready.parcelReady")
               : order.status === "shipped"
-                ? t("ready.failedAttempts", { count: order.delivery_attempts ?? 0 })
+                ? t("ready.failedAttempts", {
+                    count: order.delivery_attempts ?? 0,
+                  })
                 : t("ready.notYetReady")}
           </p>
           {order.multi_branch ? (

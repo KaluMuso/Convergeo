@@ -1388,6 +1388,7 @@
         "failed": "Not delivered",
         "cancelled": "Cancelled"
       },
+      "returning": "The buyer didn't get this parcel. It is coming back to your shop.",
       "codDue": "The rider collects {amount} cash from the buyer",
       "handoverNote": "The buyer gives the rider a code to show they got it."
     },

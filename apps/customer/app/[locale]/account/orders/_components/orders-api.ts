@@ -107,6 +107,8 @@ export type CourierDelivery = {
   timeline: Array<{ status: CourierDeliveryStatus; at: string }>;
   /** Only ever returned to the order owner, and only while the dispatch is in flight. */
   handover_code: string | null;
+  /** The rider couldn't deliver and is taking the parcel back to the shop. */
+  returning_to_shop?: boolean;
 };
 
 /** Pay at the door (flag `pay_at_door`). Never carries phone numbers or Lenco references. */

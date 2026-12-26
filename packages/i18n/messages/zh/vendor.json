@@ -1248,6 +1248,7 @@
         "failed": "Not delivered",
         "cancelled": "Cancelled"
       },
+      "returning": "买家没有收到此包裹。包裹将退回您的店铺。",
       "codDue": "The rider collects {amount} cash from the buyer",
       "handoverNote": "The buyer gives the rider a code to show they got it."
     },

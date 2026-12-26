@@ -320,7 +320,8 @@
     "handoverTitle": "您的收货验证码",
     "handoverBody": "请先查验商品，再将此验证码交给骑手。这用于确认您已收到商品，随后我们会向商家放款。",
     "handoverAria": "交接验证码 {code}",
-    "failedBody": "我们会重新安排配送，并在此通知您。"
+    "failedBody": "我们会重新安排配送，并在此通知您。",
+    "returningBody": "您的包裹正在退回商家。"
   },
   "error": {
     "title": "无法加载订单",

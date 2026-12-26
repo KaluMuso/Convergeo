@@ -33,6 +33,7 @@ from app.services.dispatch.message import (
 )
 from app.services.dispatch.state import (
     ACTIVE_STATUSES,
+    DISPATCH_JSON,
     FAILURE_CODES,
     DispatchRow,
     DispatchStatus,
@@ -1135,14 +1136,22 @@ def _timeline_from_row(dispatch: DispatchRow) -> list[dict[str, str]]:
     return [{"status": key, "at": at} for key, at in steps if at]
 
 
+def _is_returning_to_shop(order_id: str) -> bool:
+    latest = fetch_latest_dispatch_for_order(order_id)
+    return latest is not None and latest.direction == "return" and latest.status in ACTIVE_STATUSES
+
+
 def party_dispatch_view(order_id: str, *, include_handover_code: bool) -> dict[str, Any] | None:
-    """Latest dispatch for an order as the customer/vendor may see it.
+    """Latest delivery to the buyer, as the customer/vendor may see it.
+
+    The trip that takes a refused parcel back to the shop is left out: once the shop
+    has it, that trip is "delivered", which would tell the buyer they got the parcel.
 
     Callers MUST have already proven the requester is the order's customer
     (``include_handover_code=True`` is only ever passed on that path) or its
     vendor. Courier contacts, COD internals and POD ids are never projected.
     """
-    dispatch = fetch_latest_dispatch_for_order(order_id)
+    dispatch = fetch_latest_dispatch_for_order(order_id, direction="delivery")
     if dispatch is None:
         return None
     view: dict[str, Any] = {
@@ -1153,6 +1162,7 @@ def party_dispatch_view(order_id: str, *, include_handover_code: bool) -> dict[s
         "cod_amount_ngwee": dispatch.cod_amount_ngwee,
         "timeline": _timeline_from_row(dispatch),
         "handover_code": None,
+        "returning_to_shop": _is_returning_to_shop(order_id),
     }
     # The order owner always sees their own code, whatever ``pay_at_door`` says
     # (cash orders must show cash + code). The door gate still stops ops from
@@ -1284,16 +1294,7 @@ LIMIT {int(limit)};
     dispatches = json_rows(
         f"""
 SELECT json_build_object(
-  'dispatch', json_build_object(
-    'id', d.id, 'order_id', d.order_id, 'courier_partner_id', d.courier_partner_id,
-    'status', d.status, 'courier_reference', d.courier_reference,
-    'cod_amount_ngwee', d.cod_amount_ngwee, 'quoted_price_ngwee', d.quoted_price_ngwee,
-    'pod_photo_public_id', d.pod_photo_public_id, 'delivered_via', d.delivered_via,
-    'failure_reason', d.failure_reason, 'notify_count', d.notify_count,
-    'last_notified_at', d.last_notified_at, 'requested_at', d.requested_at,
-    'accepted_at', d.accepted_at, 'picked_up_at', d.picked_up_at,
-    'delivered_at', d.delivered_at, 'failed_at', d.failed_at, 'cancelled_at', d.cancelled_at
-  ),
+  'dispatch', {DISPATCH_JSON},
   'courier_name', c.name,
   'vendor_name', v.display_name,
   'order_status', o.status,
