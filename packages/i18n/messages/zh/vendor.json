@@ -464,7 +464,7 @@
     },
     "meta": {
       "title": "添加商品 — Convergeo 卖家",
-      "description": "添加商品：在列表中查找、新建，或添加单件商品。"
+      "description": "添加商品：在列表中查找或新建。"
     },
     "title": "创建商品",
     "intro": "选择您的上架方式。发布前将显示佣金。",
@@ -1206,7 +1206,7 @@
       "shipPrompt": "告诉买家由谁送货。",
       "shipLabel": "配送说明",
       "shipPlaceholder": "例如：骑手 John 0977…",
-      "submitReject": "提交原因",
+      "submitReject": "是，取消订单",
       "submitShip": "标记为已发出（已发货）",
       "cancel": "取消",
       "ready_for_collection": "可交给骑手",

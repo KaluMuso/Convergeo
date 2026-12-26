@@ -355,7 +355,9 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
   ];
   // One-off items are closed for shops during the pilot (King, 6 Dec): only admins who can
   // pick a product class see the tab, so nobody sees a form that cannot be used.
-  const tabs = allTabs.filter((tab) => tab.key !== "quick_list" || showProductClassSelect);
+  const tabs = allTabs.filter(
+    (tab) => tab.key !== "quick_list" || showProductClassSelect || activeTab === "quick_list",
+  );
 
   return (
     <div className="flex flex-col gap-4">

@@ -485,7 +485,7 @@
     },
     "meta": {
       "title": "Ajouter un produit — Convergeo Vendeur",
-      "description": "Ajoutez un produit : trouvez-le dans notre liste, créez-en un ou ajoutez un article unique."
+      "description": "Ajoutez un produit : trouvez-le dans notre liste, ou créez-en un."
     },
     "title": "Créer une annonce",
     "intro": "Choisissez votre mode de mise en vente. La commission est affichée avant publication.",
@@ -1293,7 +1293,7 @@
       "shipPrompt": "Dites à l'acheteur qui livre.",
       "shipLabel": "Note de livraison",
       "shipPlaceholder": "ex. Livreur John 0977…",
-      "submitReject": "Envoyer la raison",
+      "submitReject": "Oui, annuler la commande",
       "submitShip": "Marquer comme envoyée (expédiée)",
       "cancel": "Annuler",
       "ready_for_collection": "Prêt pour le livreur",
