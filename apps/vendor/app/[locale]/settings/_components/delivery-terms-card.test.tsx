@@ -80,7 +80,7 @@ it("turning free delivery off saves straight away (the cost moves back to the cu
   await waitFor(() => expect(client.update).toHaveBeenCalledWith({ free_delivery_all: false }));
 });
 
-it("switching to a courier confirms; switching to own delivery saves directly", async () => {
+it("a shop already on its own delivery can switch to a courier, and then no longer sees own delivery", async () => {
   const client = setup({ ...OFF, free_delivery_method: "self_delivery" });
   fireEvent.click(await screen.findByTestId("delivery-method-platform_courier"));
   expect(client.update).not.toHaveBeenCalled();
@@ -93,12 +93,13 @@ it("switching to a courier confirms; switching to own delivery saves directly", 
       free_delivery_method: "platform_courier",
     }),
   );
-  fireEvent.click(await screen.findByTestId("delivery-method-self_delivery"));
-  await waitFor(() =>
-    expect(client.update).toHaveBeenLastCalledWith({
-      free_delivery_method: "self_delivery",
-    }),
-  );
+  await waitFor(() => expect(screen.queryByTestId("delivery-method-self_delivery")).toBeNull());
+});
+
+it("does not offer own delivery to a shop that is not already using it", async () => {
+  setup(OFF);
+  expect(await screen.findByTestId("delivery-method-platform_courier")).toBeTruthy();
+  expect(screen.queryByTestId("delivery-method-self_delivery")).toBeNull();
 });
 
 it("shows an error and keeps the old terms when saving fails", async () => {

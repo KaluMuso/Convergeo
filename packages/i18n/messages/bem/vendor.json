@@ -485,7 +485,7 @@
     },
     "meta": {
       "title": "⚠ Add a product — Convergeo Seller",
-      "description": "Add a product: find it in our list, add a new one, or add a one-off item."
+      "description": "Add a product: find it in our list or add a new one."
     },
     "title": "Create listing",
     "intro": "⚠ Choose how you want to list. Commission is shown before you publish.",
@@ -1339,8 +1339,8 @@
       "packing": "Packing…",
       "shipping": "Saving…",
       "markingReady": "Updating…",
-      "rejectPrompt": "Tell the buyer why you can't do this order.",
-      "rejectLabel": "Reason (the buyer sees this)",
+      "rejectPrompt": "Write why you can't do this order. We keep it in our records. The customer is told the order was cancelled and gets their money back. You cannot undo this.",
+      "rejectLabel": "Reason (kept in our records)",
       "rejectPlaceholder": "e.g. Sold out — sorry",
       "shipPrompt": "Tell the buyer who is bringing it.",
       "shipLabel": "Delivery note",
@@ -1351,7 +1351,7 @@
       "ready_for_collection": "Naipekanya kuli rider",
       "after": {
         "confirm": "The customer is told you accepted. Next you'll pack it.",
-        "reject": "⚠ The order is cancelled and the customer is told why. Convergeo handles any refund.",
+        "reject": "⚠ The order is cancelled and the customer is told it was cancelled. Convergeo handles any refund.",
         "pack": "The customer sees that you're preparing their order.",
         "ship": "Tap when the rider has the parcel. Add the rider's name or phone.",
         "ready_for_pickup": "The customer is told to come and collect it from you.",
@@ -2629,6 +2629,7 @@
       "order": "Order {orderId}",
       "statusLabel": "Status",
       "statusDisplay": "Status: {status}",
+      "buyerComplaint": "⚠ What the buyer wrote",
       "customerEvidence": "Customer evidence",
       "evidenceCount": "{count, plural, one {# file} other {# files}}",
       "yourResponse": "Your response",
