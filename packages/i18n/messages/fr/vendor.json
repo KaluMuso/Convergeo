@@ -1955,7 +1955,7 @@
       "retry": "Réessayer",
       "wrongQr": {
         "title": "Pas un code de retrait",
-        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir le QR de retrait de sa commande depuis WhatsApp ou l'application Convergeo."
+        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir Mes commandes sur vergeo5.com et de montrer le QR de retrait depuis cette page."
       },
       "offline": {
         "title": "Vérification impossible hors ligne",
@@ -1967,7 +1967,11 @@
       },
       "invalidPin": {
         "title": "PIN invalide",
-        "body": "Le PIN ne correspond pas à cette commande. Demandez au client de vérifier son message WhatsApp."
+        "body": "Le PIN ne correspond pas à cette commande. Demandez au client d'ouvrir Mes commandes sur vergeo5.com et de relire le PIN."
+      },
+      "orderNotFound": {
+        "title": "Commande introuvable",
+        "body": "Aucune commande ne correspond à ce code. Vérifiez le code de commande et réessayez."
       },
       "alreadyClaimed": {
         "title": "Déjà récupérée",
@@ -1975,7 +1979,7 @@
       },
       "staleToken": {
         "title": "Code expiré",
-        "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'actualiser sa page de commande ou son message WhatsApp."
+        "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'ouvrir de nouveau Mes commandes sur vergeo5.com."
       },
       "pinLocked": {
         "title": "Trop de PIN incorrects",

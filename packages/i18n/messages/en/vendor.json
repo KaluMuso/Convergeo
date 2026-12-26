@@ -2007,7 +2007,7 @@
       "retry": "Try again",
       "wrongQr": {
         "title": "Not a pickup code",
-        "body": "This looks like an event ticket or another QR — not an order pickup code. Ask the customer to open their order pickup QR from WhatsApp or the Convergeo app."
+        "body": "This looks like an event ticket or another QR — not an order pickup code. Ask the customer to open My orders on vergeo5.com and show the pickup QR from there."
       },
       "offline": {
         "title": "Cannot verify offline",
@@ -2019,7 +2019,11 @@
       },
       "invalidPin": {
         "title": "Invalid PIN",
-        "body": "The PIN does not match this order. Ask the customer to check their WhatsApp message."
+        "body": "The PIN does not match this order. Ask the customer to open My orders on vergeo5.com and read the PIN again."
+      },
+      "orderNotFound": {
+        "title": "Order not found",
+        "body": "We couldn't find an order with that code. Check the order code and try again."
       },
       "alreadyClaimed": {
         "title": "Already collected",
@@ -2027,7 +2031,7 @@
       },
       "staleToken": {
         "title": "Code expired",
-        "body": "The customer may have a newer pickup code. Ask them to refresh their order page or WhatsApp message."
+        "body": "The customer may have a newer pickup code. Ask them to open My orders on vergeo5.com again."
       },
       "pinLocked": {
         "title": "Too many wrong PINs",
