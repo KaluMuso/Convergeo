@@ -118,6 +118,13 @@ describe("HomeHero fallback", () => {
     expect(screen.getByText("Shop products from trusted Lusaka sellers")).toBeInTheDocument();
   });
 
+  it("shows the default hero for a slot saved as a carousel", () => {
+    render(
+      <HomeHero locale="en" t={t} slot={makeSlot({ variant_key: "carousel", payload: {} })} />,
+    );
+    expect(screen.getByTestId("hero-default")).toBeInTheDocument();
+  });
+
   it("renders buyer fallback copy instead of operational placeholder strings", () => {
     render(
       <HomeHero
