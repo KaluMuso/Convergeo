@@ -25,6 +25,7 @@ from app.services.events.archetypes import (
     validate_details,
 )
 from app.services.events.cancellation import process_event_cancellation
+from app.services.events.date_windows import format_lusaka_datetime
 from app.services.events.recurrence import RecurrenceError, materialize_recurrence_instances
 from app.services.events.type_policy import (
     VISIBILITIES,
@@ -813,7 +814,7 @@ def _schedule_event_date_label(client: Any, event_id: str) -> str:
     if not starts_at_values:
         return ""
     earliest = min(starts_at_values)
-    return earliest.astimezone(UTC).strftime("%d %b %Y, %H:%M UTC")
+    return format_lusaka_datetime(earliest)
 
 
 def _record_event_reschedule(

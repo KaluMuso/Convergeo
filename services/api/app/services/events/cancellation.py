@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from app.services.escrow.event_release import MASS_REFUND_FLAG_ACTION
+from app.services.events.date_windows import format_lusaka_datetime
 from app.services.events.refund_jobs import (
     enqueue_organiser_cancel_refund_job,
     organiser_cancel_refund_amount_ngwee,
@@ -67,7 +68,7 @@ def _format_event_date(raw: Any) -> str:
         return raw.strip()
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC).strftime("%d %b %Y, %H:%M UTC")
+    return format_lusaka_datetime(parsed)
 
 
 def _earliest_event_date(client: Any, instance_ids: list[str]) -> str:

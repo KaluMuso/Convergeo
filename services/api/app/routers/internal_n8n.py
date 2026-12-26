@@ -546,7 +546,7 @@ def fetch_onboarding_nudges(client: Any) -> list[dict[str, Any]]:
         client, {str(row["owner_user_id"]) for row in vendor_rows if row.get("owner_user_id")}
     )
     steps = {
-        "kyc": "submit your ID and business details under Verification",
+        "kyc": "submit your ID and business details under Your ID check",
         "payout": "add your Mobile Money payout number under Payouts",
         "listing": "publish your first listing",
     }

@@ -97,3 +97,8 @@ def instance_in_bounds(starts_at: datetime, bounds: tuple[datetime, datetime]) -
     local_start = starts_at.astimezone(LUSAKA_TZ)
     win_start, win_end = bounds
     return win_start <= local_start <= win_end
+
+
+def format_lusaka_datetime(value: datetime) -> str:
+    """A time people read in messages, e.g. ``15 Aug 2026, 20:00 Lusaka time``."""
+    return value.astimezone(LUSAKA_TZ).strftime("%d %b %Y, %H:%M Lusaka time")
