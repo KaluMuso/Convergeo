@@ -69,9 +69,11 @@ type ListingGridProps = {
 
 const LISTING_MEDIA_SIZES = "(max-width: 360px) 50vw, (max-width: 720px) 33vw, 25vw";
 
+// No entrance fade on the grid or rail: the first cards are the page's main image, and
+// fading them in from opacity 0 held back the largest paint until hydration.
 const GRID_CLASS = {
-  plp: `motion-fade ${browseProductGridClass}`,
-  account: "motion-fade grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4",
+  plp: browseProductGridClass,
+  account: "grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-4",
 } as const;
 
 function GridWrapper({
@@ -95,7 +97,7 @@ function RailWrapper({ children }: { children: ReactNode }) {
       snap
       data-testid="listing-grid"
       data-layout="rail"
-      className="motion-fade m-0 flex list-none gap-2 p-0 pb-1 pt-1 [&>li]:w-[8.75rem] [&>li]:shrink-0 [&>li]:snap-start sm:[&>li]:w-40 lg:[&>li]:w-44"
+      className="m-0 flex list-none gap-2 p-0 pb-1 pt-1 [&>li]:w-[8.75rem] [&>li]:shrink-0 [&>li]:snap-start sm:[&>li]:w-40 lg:[&>li]:w-44"
     >
       {children}
     </Rail>
