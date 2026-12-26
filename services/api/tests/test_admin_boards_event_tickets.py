@@ -67,7 +67,7 @@ def db() -> Generator[PgConn, None, None]:
         conn.run("CREATE SCHEMA public")
         conn.run("CREATE EXTENSION IF NOT EXISTS pgcrypto")
         apply_migrations(conn)
-        seed_matrix_fixtures(conn)
+    seed_matrix_fixtures(conn)
     yield conn
 
 
@@ -75,6 +75,7 @@ def _seed_event_catalog(db: PgConn) -> None:
     slug = f"evt-board-{EVENT_ID[:8]}"
     script = f"""
 BEGIN;
+SET LOCAL "request.jwt.claims" = '{{"role":"service_role"}}';
 INSERT INTO public.events (
   id, organiser_vendor_id, title, slug, venue, lat, lng, status, visibility
 ) VALUES (
