@@ -31,18 +31,20 @@ from app.services.search.relevance import tokenize
 _PRICE_WORD = r"(?:under|below|above|less than|more than|upto|up to|over|around|max|min)"
 _AMOUNT = r"(?:\d{1,3}(?:[ ,]\d{3})+|\d{3,})(?!\d)"
 _PRICE_PHRASE_RE = re.compile(
-    rf"\b{_PRICE_WORD}\s*(?:k|zmw)\s*\d[\d,]*(?!\d)"
-    rf"|\b(?:under|below|above|less than|more than|upto|up to)\s*{_AMOUNT}(?![a-z]|\s*[a-z])",
+    rf"\b{_PRICE_WORD}\b\s*(?:k|zmw)\s*\d[\d,]*(?!\d)"
+    rf"|\b(?:under|below|above|less than|more than|upto|up to)\b\s*{_AMOUNT}(?![a-z]|\s*[a-z])",
     re.IGNORECASE,
 )
 # Phrases about the shopper, not the item. "a", "i" and "can" are product words too
 # ("vitamin a", "jerry can"), so they are only removed inside these phrases.
-_PHRASE_RE = re.compile(
-    r"\b(?:where can i|can i|do you sell|i am looking for|i'm looking for|i need|i want"
-    r"|looking for)\b(?:\s+(?:a|an)\b)?",
+_SHOPPER_PHRASE_RE = re.compile(
+    r"\b(?:where can i|where do i|how do i|can i|do you sell|do you have|i am looking for"
+    r"|i'm looking for|i need|i want|looking for)\b"
+    r"(?:\s+(?:buy|get|find))?(?:\s+(?:a|an)\b(?!\s*\d))?",
     re.IGNORECASE,
 )
-_ARTICLE_RE = re.compile(r"\b(buy|get|find|need|want|sell|selling|for)\s+(?:a|an)\b", re.IGNORECASE)
+# "buy a tyre", "for a sofa": the article goes, but never before a number ("a 15", "a 4 paper").
+_ARTICLE_RE = re.compile(r"\b(buy|for)\s+(?:a|an)\b(?!\s*\d)", re.IGNORECASE)
 logger = logging.getLogger(__name__)
 
 MAX_VARIANTS = 4
@@ -53,9 +55,9 @@ FILLER_WORDS = frozenset(
     {
         "the", "of", "for", "in", "at", "on", "to", "from", "with", "and", "or",
         "me", "my", "we", "you", "is", "are", "do", "does", "where", "what",
-        "which", "how", "buy", "get", "find", "need", "want", "looking", "sell", "selling",
-        "near", "nearby", "around", "best", "good", "cheap", "cheapest", "affordable",
-        "price", "prices", "sale", "please", "pls", "any", "some",
+        "which", "how", "buy",
+        "near", "nearby", "around", "cheap", "cheapest", "affordable",
+        "please", "pls", "any", "some",
         "lusaka", "kitwe", "ndola", "livingstone", "kabwe", "chipata",
     }
 )  # fmt: skip
@@ -77,7 +79,6 @@ EQUIVALENT_WORDS: dict[str, str] = {
     "chargers": "charger",
     "cellphone": "phone",
     "cellphones": "phone",
-    "mobile": "phone",
     "smartphone": "phone",
     "smartphones": "phone",
     "telly": "tv",
@@ -106,7 +107,7 @@ def _normalise(query: str) -> str:
 def relaxed_queries(query: str) -> list[str]:
     """Ordered fallback queries, most faithful first. Empty when nothing would differ."""
     original = _normalise(query)
-    cleaned = _ARTICLE_RE.sub(r"\1", _PHRASE_RE.sub(" ", query.lower()))
+    cleaned = _ARTICLE_RE.sub(r"\1", _SHOPPER_PHRASE_RE.sub(" ", query.lower()))
     cleaned = _PRICE_PHRASE_RE.sub(" ", cleaned)
     tokens = [t for t in tokenize(cleaned) if t not in FILLER_WORDS]
     variants: list[str] = []
