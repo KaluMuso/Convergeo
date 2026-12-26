@@ -1837,7 +1837,9 @@
       "beforeBody": "Delivery orders accepted, packed and handed to the rider before 14:00 (Lusaka time) go out with today's riders.",
       "urgentBody": "Less than an hour left — finish packing now to make today's riders.",
       "after": "Today's 14:00 dispatch cut-off has passed",
-      "afterBody": "Delivery orders you prepare now go out on the next dispatch run. Pickup orders aren't affected."
+      "afterBody": "Delivery orders you prepare now go out on the next dispatch run. Pickup orders aren't affected.",
+      "closed": "No deliveries go out today",
+      "closedBody": "Delivery orders you prepare now go out on the next working day. Pickup orders aren't affected."
     }
   },
   "payouts": {

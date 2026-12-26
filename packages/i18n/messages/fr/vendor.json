@@ -1785,7 +1785,9 @@
       "beforeBody": "Les livraisons acceptées, emballées et remises au coursier avant 14 h (heure de Lusaka) partent avec les coursiers du jour.",
       "urgentBody": "Moins d'une heure — terminez l'emballage maintenant pour les coursiers du jour.",
       "after": "La limite d'expédition de 14 h est passée",
-      "afterBody": "Les livraisons préparées maintenant partiront à la prochaine tournée. Les retraits ne sont pas concernés."
+      "afterBody": "Les livraisons préparées maintenant partiront à la prochaine tournée. Les retraits ne sont pas concernés.",
+      "closed": "Aucune livraison ne part aujourd'hui",
+      "closedBody": "Les commandes en livraison que vous préparez maintenant partent le prochain jour ouvrable. Les retraits ne sont pas concernés."
     }
   },
   "payouts": {

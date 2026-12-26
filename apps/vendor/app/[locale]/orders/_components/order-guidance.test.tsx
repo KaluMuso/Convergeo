@@ -7,7 +7,12 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import vendorMessages from "../../../../../../packages/i18n/messages/en/vendor.json";
 
-import { OrderNextStepCard, OrderPaymentExplainer, OrderStatusTimeline } from "./order-guidance";
+import {
+  DispatchCutoffBanner,
+  OrderNextStepCard,
+  OrderPaymentExplainer,
+  OrderStatusTimeline,
+} from "./order-guidance";
 
 afterEach(() => {
   cleanup();
@@ -178,5 +183,15 @@ describe("order guidance", () => {
     }
     expect(orders.status.readyForRider).toBeTruthy();
     expect(orders.success.readyForRider).toBeTruthy();
+  });
+});
+
+describe("dispatch cut-off banner on a closed day", () => {
+  it("says nothing goes out today instead of counting down", () => {
+    wrap(<DispatchCutoffBanner cutoff={{ phase: "closed" }} />);
+    const banner = screen.getByTestId("vendor-dispatch-cutoff");
+    expect(banner).toHaveAttribute("data-phase", "closed");
+    expect(within(banner).getByText("No deliveries go out today")).toBeInTheDocument();
+    expect(banner.textContent ?? "").not.toMatch(/14:00|left/);
   });
 });
