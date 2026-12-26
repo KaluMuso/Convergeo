@@ -13,6 +13,7 @@ from app.services.ledger.engine import post_transaction
 from app.services.ledger.templates import LedgerTemplate
 from app.services.payouts.retry import RetryStats
 from app.services.refunds import finish_paid
+from app.services.refunds import state as refund_state
 from app.services.refunds.state import complete_refund_from_provider_payout
 from tests.rls.conftest import PgConn
 from tests.test_refund_provider_authority import FakeService
@@ -146,6 +147,7 @@ def _lost(
     payout_ngwee: int = 1000,
     booked: bool = True,
     copies: int = 1,
+    held: bool = False,
 ) -> tuple[str, str]:
     """A refund that never noted its payout; the payout notes the refund."""
     refund_id, order_id, group_id = (str(uuid.uuid4()) for _ in range(3))
@@ -165,7 +167,9 @@ def _lost(
           id, vendor_id, amount_ngwee, rail, lenco_reference, status, resolve_snapshot
         ) VALUES (
           '{payout_id}', '{VENDOR_A}', {payout_ngwee}, 'mtn', 'rfd-{payout_id}', '{payout}',
-          '{{"kind": "customer_refund", "refund_id": "{refund_id}"}}'::jsonb
+          jsonb_build_object(
+            'kind', 'customer_refund', 'refund_id', '{refund_id}', 'held', {str(held).lower()}
+          )
         );
         """
     result = conn.run(script)
@@ -183,6 +187,7 @@ def _lost(
 
 def test_only_a_refund_with_one_sure_payout_is_linked_again(db: PgConn, db_url_env: None) -> None:
     sure = {_lost(db, payout=status) for status in ("paid", "processing", "pending")}
+    sure.add(_lost(db, payout="processing", held=True))  # refused by Lenco, kept for a person
     left_alone = {
         _lost(db, payout="failed"),
         _lost(db, refund="failed"),
@@ -242,6 +247,16 @@ def test_one_link_that_fails_does_not_stop_the_others(
     assert finish_paid.relink_lost_payouts(service) == 1
     assert good["payout_ref"] == "payout-good"
     assert "could not link" in caplog.text
+
+
+def test_a_refund_finished_meanwhile_is_not_set_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    service = _service()
+    row: dict[str, Any] = {"id": "r1", "status": "completed", "payout_ref": "p1"}
+    service.client.tables["refunds"].rows.append(row)
+    seen_before = {**row, "status": "processing"}
+    monkeypatch.setattr(refund_state, "_load_refund_row", lambda *_a: seen_before)
+    refund_state.mark_refund_awaiting_payout(service, refund_id="r1", payout_ref="p1", breakdown={})
+    assert row["status"] == "completed"
 
 
 def test_a_failed_lookup_links_nothing(monkeypatch: pytest.MonkeyPatch) -> None:

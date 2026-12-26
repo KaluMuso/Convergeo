@@ -146,13 +146,14 @@ def mark_refund_awaiting_payout(
             {"refund_id": refund_id, "status": current},
         )
 
+    # The status is part of the filter: another run may have linked and finished it meanwhile.
     service_client.client.table("refunds").update(
         {
             "status": RefundStatus.AWAITING_PAYOUT.value,
             "payout_ref": payout_ref,
             "breakdown": breakdown,
         }
-    ).eq("id", refund_id).execute()
+    ).eq("id", refund_id).eq("status", current).execute()
     _write_audit(
         service_client,
         refund_id=refund_id,

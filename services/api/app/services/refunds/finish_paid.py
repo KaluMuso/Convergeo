@@ -8,7 +8,8 @@ buyer has the money but the refund waits for ever: a paid payout is never looked
 A refund can also lose sight of its payout: the payout row is saved, then the process dies
 before the refund notes which payout is its own. The payout is sent all the same, but its
 result finds no refund to finish. The payout does note its refund, so the link is put back
-from there, and the refund goes on the normal way, paid or failed.
+from there, and the refund is again like any other: finished once its payout is paid, or
+waiting next to a payout that is held for a person.
 
 Nothing here sends money, posts to the ledger or asks the provider.
 """
@@ -34,9 +35,9 @@ RELINK_AFTER_MINUTES = 15
 def refunds_with_a_lost_payout(limit: int = FINISH_LIMIT) -> list[dict[str, Any]]:
     """Refunds with no payout noted, whose one payout notes them, oldest first.
 
-    Left for a person: a payout that failed (its result was already handled without the
-    refund, so nothing would act on it again), one for another amount or shop, more than one
-    payout for the refund, and a refund with no ledger entry.
+    A payout that Lenco refused stays ``processing`` and held, so it is linked too. Left for a
+    person: a payout marked ``failed``, one for another amount or shop, more than one payout
+    for the refund, and a refund with no ledger entry.
     """
     kinds = ", ".join(sql_literal(kind) for kind in REVERSIBLE_REFUND_KINDS)
     result = run_sql_script(
