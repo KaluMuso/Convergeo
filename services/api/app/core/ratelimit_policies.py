@@ -430,6 +430,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /internal/tickets/issue-tick": INTERNAL_CRON,
     "POST /internal/tickets/release-tick": INTERNAL_CRON,
     "POST /jobs": STANDARD_WRITE,
+    "PUT /jobs/{job_id}/address": STANDARD_WRITE,
     "POST /jobs/{job_id}/cancel": STANDARD_WRITE,
     "POST /jobs/{job_id}/complete": STANDARD_WRITE,
     "POST /jobs/{job_id}/confirm": STANDARD_WRITE,

@@ -20,7 +20,8 @@ from app.schemas.base import StrictModel
 from app.services import pilot_gate
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.business.access import fetch_business_buyer
-from app.services.moderation.contact_strip import strip_contacts
+from app.services.moderation.contact_strip import NOTICE_TOKEN, strip_contacts
+from app.services.moderation.private_text import public_service_row, strip_private
 from app.services.moderation.prohibited import screen_listing
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.pilot_gate import require_services_live
@@ -230,7 +231,7 @@ def _package_snapshot_out(raw: Any) -> RfqPackageSnapshot | None:
     if not isinstance(raw, dict) or not raw.get("package_id"):
         return None
     try:
-        return RfqPackageSnapshot.model_validate(raw)
+        return RfqPackageSnapshot.model_validate(public_service_row(raw))
     except ValueError:
         return None
 
@@ -293,8 +294,10 @@ def _screen_body(body: str) -> None:
         )
 
 
-def _mask_contacts(body: str) -> str:
-    masked = strip_contacts(body).clean_text.strip()
+def _mask_contacts(body: str, *, service: bool) -> str:
+    """Service requests also lose landlines and street addresses, as posted jobs do."""
+    masked = (strip_private(body, NOTICE_TOKEN) if service else strip_contacts(body)).clean_text
+    masked = masked.strip()
     return masked[:MAX_BODY_CHARS]
 
 
@@ -585,7 +588,7 @@ async def create_rfq(
         user_limit_per_hour=NEW_THREADS_PER_HOUR,
     )
     _screen_body(body.requested_details)
-    details = _mask_contacts(body.requested_details)
+    details = _mask_contacts(body.requested_details, service=bool(body.service_id))
 
     if body.listing_id:
         if not _valid_uuid(body.listing_id):
@@ -801,7 +804,7 @@ async def post_rfq_message(
         user_limit_per_hour=MESSAGES_PER_HOUR,
     )
     _screen_body(body.body)
-    masked = _mask_contacts(body.body)
+    masked = _mask_contacts(body.body, service=bool(thread.get("service_id")))
 
     message_row = _insert_message(
         service_client,
@@ -883,7 +886,7 @@ async def issue_quote(
             thread_id=thread_id,
             sender_role="vendor",
             sender_id=current_user.id,
-            body=_mask_contacts(body.message),
+            body=_mask_contacts(body.message, service=bool(thread.get("service_id"))),
         )
 
     _notify_counterparty(

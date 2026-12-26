@@ -18,6 +18,7 @@ from app.routers.services_listings import (
     response_time_tier_from_samples,
     response_time_tier_from_seconds,
 )
+from app.services.moderation.private_text import strip_listing_text
 from fastapi.testclient import TestClient
 
 USER_A_ID = "11111111-1111-1111-1111-111111111111"
@@ -423,6 +424,17 @@ def test_public_detail_returns_includes(services_client: TestClient) -> None:
     assert response.json()["includes"] == ["On-site visit", "Cleanup after work"]
 
 
+def test_text_saved_with_a_number_is_cleaned_when_read(
+    services_client: TestClient, fake_client: FakeSupabaseClient
+) -> None:
+    row = next(r for r in fake_client.tables["services"].rows if r["id"] == SERVICE_ACTIVE_ID)
+    row.update(title="Cleaning 0977123456", description="Call 0977123456", service_area="Woodlands")
+    for path in ("/services", f"/services/{SERVICE_ACTIVE_ID}"):
+        body = services_client.get(path).text
+        assert "Woodlands" in body
+        assert "0977123456" not in body
+
+
 def test_create_normalizes_includes(services_client: TestClient) -> None:
     create = services_client.post(
         "/vendor/services",
@@ -437,6 +449,37 @@ def test_create_normalizes_includes(services_client: TestClient) -> None:
     )
     assert create.status_code == 200
     assert create.json()["service"]["includes"] == ["Mop & polish", "Window wash"]
+
+
+def test_a_listing_cannot_carry_a_phone_number(services_client: TestClient) -> None:
+    body = services_client.post(
+        "/vendor/services",
+        json={
+            "category": "home-services",
+            "title": "Plumbing 0977 123 456",
+            "description": "At Plot 12 Cairo Road. Call 0977123456 24/7",
+            "service_area": "Lusaka, call 0977123456",
+            "includes": ["Parts", "Ring 0211 234 567"],
+            "status": "draft",
+        },
+        headers=_auth_headers(),
+    ).json()
+    assert body["service"]["title"] == "Plumbing"
+    assert body["service"]["service_area"].startswith("Lusaka")
+    assert "Plot 12 Cairo Road" in body["service"]["description"]
+    assert "0977" not in str(body)
+    assert "0211" not in str(body)
+
+
+def test_listing_text_is_cleaned_at_every_depth() -> None:
+    attributes = {"policy": {"note": "Call 0977123456"}, "amenities": ["Wifi", "057 123 4567"]}
+    assert strip_listing_text(attributes) == {"policy": {"note": "Call"}, "amenities": ["Wifi"]}
+    assert strip_listing_text({"group": "0977123456", "image": "listings/0977123456"}) == {
+        "image": "listings/0977123456"
+    }
+    specs = [{"label": "Power", "value": "5 kVA"}, {"label": "Call", "value": "0977123456"}]
+    assert strip_listing_text({"specs": specs}) == {"specs": specs[:1]}
+    assert strip_listing_text({"spots": 4, "note": " kept "}) == {"spots": 4, "note": " kept "}
 
 
 def test_draft_detail_not_found(services_client: TestClient) -> None:

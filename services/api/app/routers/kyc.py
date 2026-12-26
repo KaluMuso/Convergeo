@@ -23,6 +23,7 @@ from app.services.kyc.state_machine import (
     transition_resubmit,
     transition_submit,
 )
+from app.services.moderation.private_text import phone_free
 from app.services.vendors.slug import is_placeholder_slug, unique_vendor_slug
 from fastapi import APIRouter, Body, Depends
 from pydantic import BaseModel, Field, field_validator
@@ -85,9 +86,11 @@ def _validate_optional_business_archetype(value: str | None) -> str | None:
 def _validate_optional_business_name(value: str | None) -> str | None:
     if value is None:
         return None
-    cleaned = value.strip()
-    if not cleaned:
+    typed = value.strip()
+    if not typed:
         return None
+    # The name is shown to everyone, so a phone number does not belong in it.
+    cleaned = str(phone_free(typed))
     if len(cleaned) < 2:
         raise ValueError("Business name must be at least 2 characters")
     return cleaned[:200]

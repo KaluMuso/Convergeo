@@ -42,6 +42,7 @@ from app.services.branches.rules import (
     slugify_branch,
 )
 from app.services.kyc.state_machine import ServiceRoleClient
+from app.services.moderation.private_text import phone_free, require_phone_free
 from app.services.payments.network import (
     is_zamtel_number,
     rail_matches_number,
@@ -583,10 +584,11 @@ def create_branch(
     business = _owned_business(client, business_id, current_user.id)
     if body.location is not None:
         _check_sibling_distance(client, str(business["id"]), body.location)
+    display_name = require_phone_free(body.display_name, "display_name")
     payload: dict[str, Any] = {
-        "display_name": body.display_name,
+        "display_name": display_name,
         "description": body.description,
-        "slug": slugify_branch(body.display_name),
+        "slug": slugify_branch(display_name),
         "branch_kind": body.branch_kind,
         "contact_phone": body.contact_phone,
         "contact_email": body.contact_email.lower() if body.contact_email else None,
@@ -597,6 +599,8 @@ def create_branch(
     }
     if body.location is not None:
         payload.update(body.location.model_dump())
+        payload["landmark"] = require_phone_free(body.location.landmark, "landmark")
+        payload["address"] = phone_free(body.location.address) or None
     try:
         result = client.rpc(
             "create_vendor_branch",

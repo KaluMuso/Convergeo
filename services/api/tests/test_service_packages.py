@@ -632,6 +632,16 @@ def test_requesting_a_package_stores_an_immutable_snapshot(
     assert db.rows("job_quotes") == []
 
 
+def test_a_package_saved_with_a_number_is_cleaned_in_the_price_request(
+    vendor: TestClient, customer: TestClient, db: FakeClient
+) -> None:
+    pkg = _put(vendor, "standard", name="Logo", price_ngwee=150_000).json()
+    db.rows(state.TABLE)[0].update(name="Logo 0977123456", includes=["Call 0977123456", "PNG"])
+    body = {"service_id": SERVICE_ID, "package_id": pkg["id"], "requested_details": "A logo"}
+    snap = customer.post("/rfq", json=body).json()["thread"]["package_snapshot"]
+    assert (snap["name"], snap["includes"]) == ("Logo", ["Call", "PNG"])
+
+
 def test_a_package_on_a_fixed_price_service_can_still_be_quoted(
     vendor: TestClient, customer: TestClient
 ) -> None:

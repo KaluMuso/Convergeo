@@ -14,7 +14,8 @@ from app.logging import error_fields
 from app.routers.services_listings import ResponseTimeTier, _fetch_response_tiers
 from app.routers.vendor_orders import _load_vendor_for_owner
 from app.schemas.base import NgweeInt, StrictModel
-from app.services.moderation.contact_strip import strip_contacts
+from app.services.moderation.contact_strip import NOTICE_TOKEN
+from app.services.moderation.private_text import public_shop_name, strip_private
 from app.services.notifications.dedupe import build_dedupe_key, enqueue_outbox_row
 from app.services.reviews.service_ratings import fetch_service_ratings
 from app.services.rfq.broadcast import RFQ_MATCH_EVENT
@@ -288,7 +289,7 @@ def _enrich_quotes_for_compare(
         provider = QuoteProviderSummary(
             vendor_id=vendor_id,
             slug=str(vendor.get("slug", "")),
-            display_name=str(vendor.get("display_name", "")),
+            display_name=public_shop_name(vendor.get("display_name")),
             preferred_badge=bool(vendor.get("preferred_badge")),
             rating_avg=rating_avg,
             rating_count=rating_count,
@@ -344,7 +345,7 @@ def _tell_customer_about_price(
             template=PRICE_RECEIVED_TEMPLATE,
             payload={
                 "job_id": str(job["id"]),
-                "provider_name": str(vendor.get("display_name") or "A provider"),
+                "provider_name": public_shop_name(vendor.get("display_name")) or "A provider",
                 "recipient_id": customer_id,
             },
         )
@@ -429,7 +430,7 @@ def _clean_pre_acceptance_message(
     """Strip contact info from a pre-acceptance quote message; log + flag evasion."""
     if not message:
         return None
-    result = strip_contacts(message)
+    result = strip_private(message, NOTICE_TOKEN)
     if result.hit_count > 0:
         _record_contact_evasion(
             client,
@@ -784,7 +785,7 @@ def decline_quote(
     if body.reason:
         prefix = "[declined] "
         existing = quote.get("message")
-        note = f"{prefix}{strip_contacts(body.reason).clean_text.strip()}"
+        note = f"{prefix}{strip_private(body.reason, NOTICE_TOKEN).clean_text}"
         if isinstance(existing, str) and existing.strip():
             update_payload["message"] = f"{existing}\n\n{note}"
         else:

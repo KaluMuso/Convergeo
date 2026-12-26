@@ -10,6 +10,7 @@ from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.brand_theme import HEX_RE, read_brand_theme, sanitize_brand_theme
+from app.services.moderation.private_text import phone_free, require_phone_free
 from fastapi import APIRouter, Depends
 from pydantic import Field, field_validator
 
@@ -565,7 +566,7 @@ def _upsert_location(
     payload: dict[str, Any] = {
         "lat": location.lat,
         "lng": location.lng,
-        "landmark": location.landmark.strip(),
+        "landmark": require_phone_free(location.landmark, "landmark"),
     }
     if hours is not None:
         payload["hours"] = hours
@@ -614,11 +615,18 @@ def patch_vendor_profile(
 
     if body.slug is not None and body.slug != str(vendor_row["slug"]):
         refresh_search = True
+        if phone_free(body.slug) != body.slug:
+            raise AppError(
+                code="validation_error",
+                message="A shop link cannot contain a phone number",
+                http_status=422,
+                details={"field": "slug"},
+            )
         vendor_row = _apply_slug_change(service_client, vendor_row, body.slug)
 
     vendor_updates: dict[str, Any] = {}
     if body.display_name is not None:
-        vendor_updates["display_name"] = body.display_name.strip()
+        vendor_updates["display_name"] = require_phone_free(body.display_name, "display_name")
         refresh_search = True
     if body.description is not None:
         vendor_updates["description"] = body.description.strip() or None

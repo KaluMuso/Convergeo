@@ -34,6 +34,7 @@ from app.services.events.ranking import (
 from app.services.events.timing import instance_display_end
 from app.services.events.type_policy import normalize_event_type, normalize_visibility
 from app.services.listings.demo import has_non_genuine_media, is_staging_synthetic_slug
+from app.services.rfq.public_numbers import without_private_numbers
 from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel, Field
 
@@ -936,6 +937,8 @@ def build_detail_response(
 
     vendor_raw = event.get("vendors")
     vendor_row = vendor_raw if isinstance(vendor_raw, dict) else None
+    if vendor_row is not None:
+        vendor_row = without_private_numbers(client, [vendor_row])[0]
     organiser = _parse_organiser(vendor_row)
     # Prefer the event's own landmark (0036 column); fall back to the organiser's
     # vendor-location landmark.

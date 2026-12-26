@@ -15,6 +15,7 @@ import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import { useSession } from "../../../../../lib/customer-session";
 
 import { AcceptFlow } from "./_components/accept-flow";
+import { BookedJob } from "./_components/booked-job";
 import { CompleteConfirm } from "./_components/complete-confirm";
 import { canAcceptQuote, shouldShowCompletion } from "./_components/job-status";
 import { ServiceReviewForm } from "./_components/service-review-form";
@@ -229,6 +230,10 @@ function JobCompareContent({
       </header>
 
       {error ? <p className="text-sm text-danger">{error}</p> : null}
+
+      {job && (job.status === "accepted" || job.status === "completed") ? (
+        <BookedJob key={job.status} locale={locale} jobId={jobId} accessToken={accessToken} />
+      ) : null}
 
       {quotes.length === 0 ? (
         <div className="rounded border border-border bg-surface p-6 text-center">

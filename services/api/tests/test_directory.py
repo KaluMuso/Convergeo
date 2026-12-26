@@ -577,6 +577,46 @@ class TestVendorProfile:
         # Returned as E.164 digits so the storefront can build wa.me/<msisdn>.
         assert response.json()["vendor"]["whatsapp_msisdn"] == "260977123456"
 
+    @pytest.mark.parametrize(
+        ("live", "status", "hidden"),
+        [
+            (True, "active", True),
+            (True, "draft", False),
+            (True, "draft after a price", True),
+            (False, "active", False),
+        ],
+    )
+    def test_number_is_private_only_for_a_live_service_shop(
+        self,
+        client: TestClient,
+        store: FakeSupabaseStore,
+        live: bool,
+        status: str,
+        hidden: bool,
+    ) -> None:
+        seed_active_vendor(store)
+        store.vendors[0]["whatsapp_msisdn"] = "260977123456"
+        store.vendors[0]["description"] = "Repairs. Call 260977123456"
+        store.vendors[0]["display_name"] = "Tech Hub 260977123456"
+        store.vendors[0]["vendor_locations"][0]["landmark"] = "East Park, call 260977123456"
+        if status == "draft after a price":
+            status = "draft"
+            store.job_quotes = [  # type: ignore[attr-defined]
+                {"provider_vendor_id": ACTIVE_VENDOR_ID, "status": "submitted"}
+            ]
+        store.services = [{"id": "s1", "vendor_id": ACTIVE_VENDOR_ID, "status": status}]
+        store.services[0].update(title="Repairs 0966111222", service_area="Lusaka 0955111222")
+        store.feature_flags = [  # type: ignore[attr-defined]
+            {"flag": "services_live", "enabled": live}
+        ]
+        body = client.get("/directory/tech-hub-lusaka").text
+        assert ("260977123456" not in body) is hidden
+        assert "0966111222" not in body and "0955111222" not in body
+        shops = client.get("/directory").json()["items"]
+        for field in ("description", "display_name", "landmark"):
+            assert [("260977123456" in shop[field]) for shop in shops] == [not hidden]
+        assert "Tech Hub" in shops[0]["display_name"] and "East Park" in shops[0]["landmark"]
+
     def test_profile_counts_completed_orders(
         self, client: TestClient, store: FakeSupabaseStore
     ) -> None:
@@ -735,6 +775,7 @@ class TestVendorProfileWholesaleGating:
         assert response.status_code == 200
         slugs = {listing["product_slug"] for listing in response.json()["listings"]}
         assert slugs == {"itel-a70"}
+
 
 class TestDirectoryHelpers:
     def test_matches_category_prefix(self) -> None:
@@ -1139,7 +1180,7 @@ class TestBusinessHomeElsewhere:
             {
                 "id": "other-s",
                 "vendor_id": OTHER_VENDOR_UUID,
-                "title": "Battery swap",
+                "title": "Battery swap 0977123456",
                 "category": "repairs",
                 "status": "active",
                 "from_price_ngwee": 15_000,
@@ -1192,7 +1233,7 @@ class TestBusinessHomeElsewhere:
             ("x-2", 300_000)
         ]
         assert payload["products"][0]["vendor_slug"] == "phone-planet"
-        assert [s["id"] for s in payload["services"]] == ["other-s"]
+        assert [(s["id"], s["title"]) for s in payload["services"]] == [("other-s", "Battery swap")]
         assert [e["slug"] for e in payload["events"]] == ["expo"]
 
     def test_unknown_or_inactive_shop_is_404(

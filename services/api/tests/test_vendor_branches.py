@@ -780,6 +780,25 @@ def test_business_summary_lists_live_siblings_only() -> None:
     assert summary.other_branches[0].landmark == "Manda Hill"
 
 
+def test_business_summary_hides_the_number_of_a_branch_with_live_services() -> None:
+    db = make_db()
+    db.tables["vendors"][1].update(
+        {"status": "active", "branch_status": "approved", "contact_phone": "260970000222"}
+    )
+    row = {"id": BIZ_A, "business_id": BIZ_A}
+    shown = directory._business_summary(db, row)
+    assert shown is not None
+    assert shown.other_branches[0].phone == "260970000222"
+    db.tables["feature_flags"] = [
+        *db.tables.get("feature_flags", []),
+        {"flag": "services_live", "enabled": True},
+    ]
+    db.tables["services"] = [{"id": "s1", "vendor_id": BRANCH_A2, "status": "active"}]
+    hidden = directory._business_summary(db, row)
+    assert hidden is not None
+    assert hidden.other_branches[0].phone is None
+
+
 def test_business_summary_absent_when_flag_off_or_single_shop() -> None:
     db = make_db(flag_on=False)
     db.tables["vendors"][1].update({"status": "active", "branch_status": "approved"})

@@ -508,5 +508,38 @@
       "providerUnavailable": "该服务商目前不接受预订，请选择其他服务商。",
       "paymentsOff": "在线支付暂不可用，因此暂时无法预订服务。请稍后再试。"
     }
+  },
+  "booked": {
+    "title": "您已预订的工作",
+    "stage": {
+      "unpaid": "等待您付款",
+      "to_do": "已付款",
+      "to_confirm": "请您检查",
+      "completed": "已完成"
+    },
+    "next": {
+      "unpaid": "付款后即确认由 {name} 上门。付款后，您可以在这里看到对方的电话号码。",
+      "to_do": "您已付款，款项由 Convergeo 保管。请致电 {name} 约定时间。",
+      "to_confirm": "{name} 表示工作已完成。请检查后在下方确认。",
+      "completed": "您已确认此工作完成。谢谢。"
+    },
+    "call": "致电 {name}：{phone}",
+    "noPhone": "{name} 尚未添加电话号码。请联系客服，我们会协助您。",
+    "address": {
+      "title": "工作地点在哪里？",
+      "privacy": "只有 {name} 能看到此地址，并且仅在您确认完工之前可见。",
+      "label": "选择地址",
+      "placeholder": "选择一个已保存的地址",
+      "save": "分享此地址",
+      "saving": "正在保存…",
+      "change": "更改地址",
+      "add": "添加新地址",
+      "none": "您还没有保存的地址。请先添加，然后返回这里。"
+    },
+    "errors": {
+      "loadFailed": "无法加载您的预订。请检查网络后重试。",
+      "addressFailed": "无法保存地址。请重试。"
+    },
+    "retry": "重试"
   }
 }

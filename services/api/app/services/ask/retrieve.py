@@ -14,6 +14,7 @@ from app.services.search import (
     drop_wholesale_listing_hits,
 )
 from app.services.search.embedding_client import fetch_query_embedding
+from app.services.search.private_numbers import hide_private_numbers
 from app.services.search.query_builder import build_filters
 
 DEFAULT_TOP_K = 8
@@ -102,5 +103,5 @@ async def top_k(
         hits = _geo_rerank(hits, user_lat=user_lat, user_lng=user_lng)
     hits = hits[:limit]
     # Resolve public slugs so citation cards deep-link to real pages.
-    hits = attach_route_slugs(client, hits)
+    hits = hide_private_numbers(client, attach_route_slugs(client, hits))
     return [_hit_to_doc(hit) for hit in hits]

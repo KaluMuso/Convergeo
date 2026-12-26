@@ -18,6 +18,7 @@ from app.routers.vendor_profile import (
     _refresh_search_projection,
     validate_vendor_hours,
 )
+from app.services.moderation.private_text import phone_free
 from app.services.notifications.whatsapp_guard import whatsapp_recipient_allowed
 from app.services.whatsapp.confirmations import SWITCHED_OFF, ask
 from app.services.whatsapp.flags import WA_VENDOR_SHOP, flag_enabled
@@ -116,7 +117,7 @@ def handle_vendor_shop(
         return True
 
     if lowered.startswith("landmark "):
-        landmark = stripped.split(maxsplit=1)[1].strip()
+        landmark = str(phone_free(stripped.split(maxsplit=1)[1].strip()))
         if len(landmark) < 2 or len(landmark) > 500:
             queue_session_reply(
                 client,
@@ -197,9 +198,7 @@ def run_shop_action(
     raw_existing = location.get("hours")
     existing: dict[str, Any] = raw_existing if isinstance(raw_existing, dict) else {}
     try:
-        cleaned = validate_vendor_hours(
-            {**existing, day: {"open": open_time, "close": close_time}}
-        )
+        cleaned = validate_vendor_hours({**existing, day: {"open": open_time, "close": close_time}})
     except AppError:
         return "Those hours are not valid. Send: hours mon 08:00-17:00"
     client.table("vendor_locations").update({"hours": cleaned}).eq(

@@ -2835,6 +2835,14 @@
         "to_confirm": "⚠ You marked this job done. We asked the customer to check the work and confirm.",
         "completed": "⚠ The customer confirmed this job is done."
       },
+      "customer": {
+        "title": "⚠ Customer",
+        "call": "⚠ Call {phone}",
+        "noPhone": "⚠ The customer has no phone number saved. Contact support and we will help.",
+        "noAddress": "⚠ The customer has not shared the address yet. Call them and ask them to add it on the job page.",
+        "map": "⚠ Open in maps",
+        "privacy": "⚠ Use these only for this job. They are hidden again when the job is finished."
+      },
       "closed": "⚠ This job is closed. You don't need to do anything.",
       "decline": {
         "open": "⚠ I can't do this job",
