@@ -16,9 +16,8 @@ from typing import Any, Literal
 from app.services.listings.demo import (
     fetch_demo_event_ids,
     fetch_demo_listing_ids,
-    fetch_demo_only_product_ids,
-    fetch_demo_only_vendor_ids,
     fetch_demo_service_ids,
+    is_staging_synthetic_slug,
 )
 
 TargetKind = Literal["listing", "product", "service", "event", "vendor"]
@@ -93,20 +92,27 @@ def search_targets(client: Any, kind: str, query: str, *, limit: int = 20) -> li
     return _annotate(client, kind, rows)
 
 
-def _non_genuine_ids(client: Any, kind: str, ids: list[str]) -> set[str]:
-    """Ids the public site treats as demo or placeholder inventory (same helpers as the pages)."""
+def _non_genuine_ids(
+    client: Any, kind: str, rows: list[dict[str, Any]], ids: list[str]
+) -> set[str]:
+    """Ids whose public page is refused for demo or placeholder inventory.
+
+    Only the kinds whose public page applies exactly this rule are covered: listing, service and
+    event. A product or shop page also depends on other listings, services and events (and on
+    wholesale and vendor status), so those stay answered by status alone rather than guessing.
+    """
     if not ids:
         return set()
     if kind == "listing":
         return fetch_demo_listing_ids(client, ids)
-    if kind == "product":
-        return fetch_demo_only_product_ids(client, ids)
-    if kind == "vendor":
-        return fetch_demo_only_vendor_ids(client, ids)
     if kind == "service":
         return fetch_demo_service_ids(client, ids)
     if kind == "event":
-        return fetch_demo_event_ids(client, ids)
+        # Same two checks as events_public: placeholder photos, or a staging-only slug
+        # (is_staging_synthetic_slug is false on the staging plane itself).
+        by_media = fetch_demo_event_ids(client, ids)
+        by_slug = {str(row["id"]) for row in rows if is_staging_synthetic_slug(row.get("slug"))}
+        return by_media | by_slug
     return set()
 
 
@@ -117,7 +123,7 @@ def _annotate(client: Any, kind: str, rows: list[dict[str, Any]]) -> list[dict[s
         if vendor_column
         else set()
     )
-    hidden_as_demo = _non_genuine_ids(client, kind, [str(row["id"]) for row in rows])
+    hidden_as_demo = _non_genuine_ids(client, kind, rows, [str(row["id"]) for row in rows])
     out: list[dict[str, Any]] = []
     for row in rows:
         visible = row.get("status") == public_status

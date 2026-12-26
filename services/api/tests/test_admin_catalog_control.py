@@ -300,3 +300,54 @@ def test_genuine_photo_items_stay_visible_to_customers(
     assert http.get("/admin/catalog/services", headers=headers).json()[0]["visible"] is True
     assert http.get("/admin/catalog/services", headers=headers).json()[0]["demo_media"] is False
     assert http.get("/admin/catalog/listings", headers=headers).json()[0]["visible"] is True
+
+
+def test_event_visibility_follows_the_public_event_page(
+    http: TestClient, catalog: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Public event pages refuse placeholder photos and staging-only slugs."""
+    monkeypatch.setenv("ENV", "production")
+    headers = _admin(monkeypatch)
+    catalog.table("events").rows = [
+        {
+            "id": "e0000000-0000-0000-0000-000000000001",
+            "status": "published",
+            "organiser_vendor_id": VENDOR,
+            "title": "Expo",
+            "slug": "stg-rv-launch-expo",
+            "images": [],
+        },
+        {
+            "id": "e0000000-0000-0000-0000-000000000002",
+            "status": "published",
+            "organiser_vendor_id": VENDOR,
+            "title": "Fair",
+            "slug": "fair",
+            "images": ["demo/fair-1"],
+        },
+        {
+            "id": "e0000000-0000-0000-0000-000000000003",
+            "status": "published",
+            "organiser_vendor_id": VENDOR,
+            "title": "Show",
+            "slug": "show",
+            "images": ["events/real-1"],
+        },
+    ]
+    body = http.get("/admin/catalog/events", headers=headers).json()
+    by_label = {row["label"]: row for row in body}
+    assert by_label["Expo"]["visible"] is False and by_label["Expo"]["demo_media"] is True
+    assert by_label["Fair"]["visible"] is False and by_label["Fair"]["demo_media"] is True
+    assert by_label["Show"]["visible"] is True and by_label["Show"]["demo_media"] is False
+
+
+def test_shop_with_demo_listings_stays_visible_by_status(
+    http: TestClient, catalog: FakeClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A shop page also depends on its services and events, so the admin keeps the status answer."""
+    headers = _admin(monkeypatch)
+    catalog.table("listing_images").rows = [
+        {"listing_id": LISTING, "cloudinary_public_id": "demo/phone-1"}
+    ]
+    vendors = http.get("/admin/catalog/vendors", headers=headers).json()
+    assert vendors[0]["visible"] is True and vendors[0]["demo_media"] is False
