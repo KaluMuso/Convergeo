@@ -121,8 +121,8 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `vendor_weekly_digest`    | vendor   | Weekly digest               | vendors@       | DB trigger on outbox | yes                   |
 | `points_earned`           | customer | Loyalty points              | none           | DB trigger on outbox | yes                   |
 | `birthday_greeting`       | customer | Birthday offer              | none           | DB trigger on outbox | yes                   |
-| `price_drop_alert`        | customer | Saved item price drop       | none           | -                    | no                    |
-| `back_in_stock_alert`     | customer | Saved item restocked        | none           | -                    | no                    |
+| `price_drop_alert`        | customer | Saved item price drop       | orders@ (off)  | -                    | no                    |
+| `back_in_stock_alert`     | customer | Saved item restocked        | orders@ (off)  | -                    | no                    |
 | `saved_search_alert`      | customer | Saved search match          | none           | -                    | no                    |
 | `review_request`          | customer | Review nudge                | orders@        | -                    | no                    |
 | `abandoned_cart_recovery` | customer | Cart nudge                  | orders@        | -                    | no                    |
@@ -140,7 +140,11 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
   the vendor owner cannot be resolved yet. Email copy and in-app type exist; add the vendor
   id to the payload before turning that lane on.
 - `otp_login`: login codes are sent by Supabase Auth email, not this outbox.
-- Marketing nudges (price drop, back in stock, saved search, review request, abandoned
-  cart, KYC nudge) have no email copy by design until consent rules for email are agreed.
+- Saved search alerts have no email copy by design until consent rules for email are agreed.
+- Price drop and back in stock emails (#1389) are off by default (`LISTING_ALERT_EMAILS`).
+  The per-item subscription is the consent; email switched off in the profile still wins.
+  Before switching it on or off, let queued alert rows drain: a row queued in one mode is
+  not sent correctly in the other. The tick uses up alerts while emails are off, so a
+  restock alert that fired then does not email later.
 - `order_status_changed` and the lifecycle `order_confirmed`/`order_shipped` can both fire
   for one vendor action; customers may see two bell rows (pre-existing).

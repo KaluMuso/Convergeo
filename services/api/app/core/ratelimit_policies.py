@@ -412,6 +412,9 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "DELETE /me/saved-searches/{search_id}": STANDARD_WRITE,
     "POST /me/listing-alerts": STANDARD_WRITE,
     "DELETE /me/listing-alerts/{alert_id}": STANDARD_WRITE,
+    # Signed link in alert emails, per IP. Mail providers POST for many people from one
+    # address, so it uses the standard ceiling, not the sensitive one.
+    "POST /alerts/unsubscribe": STANDARD_WRITE,
     # Product Q&A free text — SENSITIVE like comments.
     "POST /products/{slug}/questions": SENSITIVE_WRITE,
     "POST /questions/{question_id}/answers": SENSITIVE_WRITE,

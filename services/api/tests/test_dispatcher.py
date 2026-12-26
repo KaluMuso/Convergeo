@@ -219,7 +219,9 @@ class InMemoryOutboxStore:
         for op, column, value in filters:
             if op != "eq":
                 raise AssertionError(f"Unsupported filter op: {op}")
-            if row.get(column) != value:
+            field, _, key = column.partition("->>")
+            actual = (row.get(field) or {}).get(key) if key else row.get(column)
+            if actual != value:
                 return False
         return True
 
