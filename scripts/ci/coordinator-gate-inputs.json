@@ -727,7 +727,7 @@
     "services/api/tests/test_service_escrow.py": "cc3c859c42ffb48ef0d651f4a9bf2dcd0d2de66c5b5944dd5212bce83e41cdc6",
     "services/api/tests/test_ticket_purchase.py": "f9ca1746109f26216eb666e992194ff21283dcff831cb8bf9e05742b2df7a8a1",
     "services/api/tests/test_ticket_scan_sync.py": "65e9e9c5394efcf3c4b04d3a049b944b61f05b9bd5bfc50afadf761b59bb5c00",
-    "services/api/tests/test_ticket_transfer.py": "f9f8e50c70582fc7fca762ffe8c408b3421ea0c2c10b4cb016bfa3aeb37e42df",
+    "services/api/tests/test_ticket_transfer.py": "03065e774e1fa4d7b85339dbef99a629fddb8c03cde57b301024b9045e7bddcb",
     "services/api/tests/test_ticket_verify.py": "8b16b941d5f23f43e028960d0d9117e7d698e6eba255f3f7920cb0932fb96ad8",
     "services/api/tests/test_ticket_wallet.py": "0de98b67f9f467f27ca3d05007e097b757771b581abdd9c345b29f10d11c6b4b",
     "services/api/tests/test_vendor_analytics.py": "57c16d6b817b39c52955fa1983fbb104384c43f170f0dcd9eea375264e20df1b",

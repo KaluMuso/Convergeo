@@ -4,6 +4,7 @@ import { ApiError } from "@vergeo/config";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
+import { adminErrorMessage } from "../../../../lib/admin-error";
 import { ConfirmModal } from "../../_components/ConfirmModal";
 
 import { type KycDetail, type RejectReasonTemplate, kycApi } from "./api";
@@ -57,6 +58,7 @@ export function DecisionPanel({
 }: DecisionPanelProps) {
   const td = useTranslations("admin.kyc.detail");
   const tr = useTranslations("admin.kyc.reasons");
+  const te = useTranslations("admin.requestErrors");
   const [mode, setMode] = useState<DecisionMode | null>(null);
   const [reasonTemplate, setReasonTemplate] = useState<RejectReasonTemplate | "">("");
   const [freeText, setFreeText] = useState("");
@@ -161,7 +163,7 @@ export function DecisionPanel({
       setError(
         err instanceof ApiError && err.code === "kyc_checklist_incomplete"
           ? td("checklistHint")
-          : td("failure"),
+          : adminErrorMessage(err, te, td("failure")),
       );
       return false;
     } finally {

@@ -19,6 +19,7 @@ from app.services.notifications.dedupe import (
 from app.services.notifications.dispatcher import (
     NotificationDispatcher,
     compute_backoff_seconds,
+    failure_reason,
     resolve_channel,
 )
 from app.supabase_client import SupabaseServiceClient
@@ -1761,3 +1762,38 @@ async def test_without_a_recorded_opt_in_an_order_message_never_uses_whatsapp(
     await dispatcher.run_batch()
 
     assert [m.channel for m in noop.sent] == ["email"]
+
+
+@pytest.mark.asyncio
+async def test_failed_row_records_a_code_never_provider_text(
+    store: InMemoryOutboxStore,
+    dispatcher: NotificationDispatcher,
+) -> None:
+    dedupe = build_dedupe_key("kyc_rejected", "kyc-why", "email")
+    dispatcher._adapters["email"] = NoopAdapter(
+        failures={
+            dedupe: SendResult(
+                success=False,
+                failure_kind=FailureKind.PERMANENT,
+                message="Malformed access token EAAGfake; Hi Mary, your code is 123456",
+                reason="resend_http_422",
+            )
+        }
+    )
+    row = _seed_row(store, event_type="kyc_rejected", entity_id="kyc-why", channel="email")
+
+    stats = await dispatcher.run_batch(now=datetime(2026, 7, 8, 8, 0, tzinfo=UTC))
+
+    assert stats.failed == 1
+    updated = store.outbox[row["id"]]
+    assert updated["status"] == "failed"
+    assert updated["payload"]["failure_reason"] == "resend_http_422"
+    assert "EAAGfake" not in str(updated["payload"])
+    others = [r for key, r in store.outbox.items() if key != row["id"]]
+    assert all("failure_reason" not in r["payload"] for r in others)
+
+
+@pytest.mark.parametrize("reason", [None, "", "has spaces", "a@b.example", "x" * 81])
+def test_failure_reason_refuses_anything_but_a_code(reason: str | None) -> None:
+    result = SendResult(success=False, message="secret text", reason=reason)
+    assert failure_reason(result) == "unspecified"

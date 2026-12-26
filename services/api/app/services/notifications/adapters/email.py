@@ -16,6 +16,7 @@ from app.services.notifications.adapters.base import (
     OutboxMessage,
     SendResult,
     transport_failure_kind,
+    transport_reason,
 )
 from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.email_blocks import build_recommendations_html
@@ -1115,6 +1116,7 @@ class ResendEmailAdapter:
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
                 message="missing email recipient",
+                reason="email_recipient_missing",
             )
 
         if not message.template or message.template not in EMAIL_TEMPLATES:
@@ -1123,6 +1125,7 @@ class ResendEmailAdapter:
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
                 message=f"no email template for {message.template!r}",
+                reason="email_template_missing",
             )
 
         locale = str(message.payload.get("locale") or "en")
@@ -1178,6 +1181,7 @@ class ResendEmailAdapter:
                     success=False,
                     failure_kind=failure_kind,
                     message=f"Resend HTTP {response.status_code}",
+                    reason=f"resend_http_{response.status_code}",
                 )
 
             logger.info(
@@ -1196,12 +1200,14 @@ class ResendEmailAdapter:
                 success=False,
                 failure_kind=transport_failure_kind(exc),
                 message="Resend timeout",
+                reason=transport_reason(exc),
             )
         except httpx.HTTPError as exc:
             return SendResult(
                 success=False,
                 failure_kind=transport_failure_kind(exc),
                 message=str(exc),
+                reason=transport_reason(exc),
             )
         finally:
             if owns_client:
