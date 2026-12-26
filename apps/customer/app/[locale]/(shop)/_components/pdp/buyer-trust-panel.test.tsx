@@ -13,7 +13,7 @@ afterEach(() => {
 
 const deliveryLabels = {
   deliveryToday: "Leaves the shop today",
-  deliveryTomorrow: "Leaves the shop tomorrow",
+  deliveryTomorrow: "Delivery tomorrow",
   deliveryDays: "Arrives in {min} to {max} days",
   pickupToday: "Ready today",
   pickupTomorrow: "Ready tomorrow",

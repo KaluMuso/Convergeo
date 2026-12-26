@@ -3,9 +3,9 @@
  * clock (Africa/Lusaka, UTC+2, no DST). Output is relative ("tomorrow",
  * "in 2–3 days") so it never renders a hardcoded calendar date.
  *
- * Rules (founder-approved promise, 2026-11-13: "Order before 2 pm, get it today"):
- *  - stocked items dispatch and land in Lusaka the same day when ordered
- *    before the 14:00 cut-off, else the next day;
+ * Rules (checkout promise, King 25 Dec 2026: "next working day is the correct promise"):
+ *  - stocked delivery arrives the next working day (the checkout promise, never today);
+ *    stocked pickup is ready the same day when ordered before the 14:00 cut-off;
  *  - made-to-order adds `lead_time_days` (range max = lead + 1);
  *  - pickup is ready on dispatch day (made-to-order: after lead time);
  *  - nothing is dispatched on a Sunday, a Zambian public holiday or a day the shop is
@@ -121,8 +121,10 @@ export function estimateDelivery(
   const lead = madeToOrder ? Math.max(1, input.leadTimeDays ?? 1) : 0;
   const firstDispatch = daysToFirstDispatch(now, input.openDays);
   if (firstDispatch === null) return null;
-  const dispatchOffset = firstDispatch + lead;
   const kind = input.deliveryAvailable ? "delivery" : "pickup";
+  // Stocked delivery arrives the next working day, the same promise checkout shows (never
+  // today). Pickup is ready on the dispatch day, and made-to-order adds its lead time.
+  const dispatchOffset = kind === "delivery" && !madeToOrder ? 1 : firstDispatch + lead;
   const first = workingDayOffset(now, dispatchOffset, input.openDays);
   if (first === null) return null;
   const last = workingDayOffset(now, first + 1, input.openDays);

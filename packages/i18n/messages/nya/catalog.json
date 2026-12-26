@@ -618,7 +618,7 @@
   },
   "delivery": {
     "deliveryToday": "⚠ Leaves the shop today. Most arrive the next working day",
-    "deliveryTomorrow": "⚠ Leaves the shop tomorrow",
+    "deliveryTomorrow": "⚠ Delivery tomorrow",
     "deliveryDays": "⚠ Lusaka delivery in {min}–{max} days",
     "pickupToday": "Pickup today",
     "pickupTomorrow": "Pickup tomorrow",
