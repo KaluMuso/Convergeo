@@ -171,6 +171,7 @@ export function FlagEditor() {
             ? isDangerousFeatureFlag(pending.flag) || isMoneyAffectingFlag(pending.flag)
             : false
         }
+        subject={pending?.flag}
         fromLabel={t("confirm.from")}
         toLabel={t("confirm.to")}
         fromValue={pending ? statusLabel(pending.from) : ""}

@@ -79,6 +79,8 @@ export type OrderDetail = {
   vendor_slug: string;
   customer_id: string;
   customer_phone: string | null;
+  /** The number above was typed at checkout because the profile has none. */
+  customer_phone_unverified?: boolean;
   /** Cash orders, admins who may confirm only: the number typed at checkout (unverified). */
   checkout_contact_phone?: string | null;
   customer_display_name: string | null;

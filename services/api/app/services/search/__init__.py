@@ -12,6 +12,7 @@ from app.schemas.offers import OfferBadgeOut
 from app.services.analytics.flags import collect_v2_enabled
 from app.services.analytics.search_log import log_search_query, redact_term
 from app.services.listings.demo import drop_demo_listing_hits
+from app.services.search.embedding_cache import cached_fetcher
 from app.services.search.embedding_client import (
     fetch_query_embedding,
     format_vector_for_rpc,
@@ -392,6 +393,49 @@ def attach_route_slugs(client: Any, hits: list[SearchHit]) -> list[SearchHit]:
     return enriched
 
 
+def _hit_key(hit: SearchHit) -> tuple[str, str]:
+    return hit.entity_kind, hit.entity_id
+
+
+async def _visible_hits(
+    client: Any, hits: list[SearchHit], *, include_wholesale: bool
+) -> list[SearchHit]:
+    """Apply the three visibility filters side by side and keep what passes all of them.
+
+    Each one removes hits on its own facts, so their order does not matter; running
+    them together costs one wait instead of three. ``attach_route_slugs`` also resolves
+    the public slug, so its hits are the ones returned.
+    """
+
+    async def wholesale_allowed() -> list[SearchHit]:
+        if include_wholesale:
+            return hits
+        return await asyncio.to_thread(drop_wholesale_listing_hits, client, hits)
+
+    retail, genuine, routable = await asyncio.gather(
+        wholesale_allowed(),
+        # D25 / VC-P06: demo seed inventory never appears in public discovery.
+        asyncio.to_thread(drop_demo_listing_hits, client, hits),
+        # Before totals and pagination, so stale listing documents do not inflate
+        # counts or leave a short page after enrichment.
+        asyncio.to_thread(attach_route_slugs, client, hits),
+    )
+    allowed = {_hit_key(hit) for hit in retail} & {_hit_key(hit) for hit in genuine}
+    return [hit for hit in routable if _hit_key(hit) in allowed]
+
+
+async def _enrich_page(client: Any, hits: list[SearchHit]) -> list[SearchHit]:
+    """Open-now flags and images for the visible page, fetched side by side."""
+    opened, pictured = await asyncio.gather(
+        asyncio.to_thread(attach_open_now, client, hits),
+        asyncio.to_thread(attach_hit_images, client, hits),
+    )
+    return [
+        hit.model_copy(update={"image_public_id": image.image_public_id})
+        for hit, image in zip(opened, pictured, strict=True)
+    ]
+
+
 def log_zero_result(*, query: str, filters: dict[str, Any], kind: SearchKind | None) -> None:
     # analytics_v2 (1A-06): the raw query can carry a phone number or e-mail; once the
     # collect flag is on, application logs get the redacted form too (plan §R-E).
@@ -462,7 +506,6 @@ async def run_search(
     analytics_session_id: str | None = None,
 ) -> SearchResponse:
     trimmed = query.strip()
-    expanded_query = expand_query(client, trimmed)
     normalized_page = normalize_page(page)
     normalized_page_size = normalize_page_size(page_size)
     # When tab totals are requested, fetch all kinds once and filter in-process
@@ -476,11 +519,16 @@ async def run_search(
         price_max_ngwee=price_max_ngwee,
     )
 
-    fetcher = embedding_fetcher or fetch_query_embedding
-    embedding, embed_reason = await _resolve_query_embedding(fetcher, trimmed)
+    fetcher = embedding_fetcher or cached_fetcher(fetch_query_embedding)
+    # Synonym expansion does not feed the vector, so neither waits for the other.
+    expanded_query, (embedding, embed_reason) = await asyncio.gather(
+        asyncio.to_thread(expand_query, client, trimmed),
+        _resolve_query_embedding(fetcher, trimmed),
+    )
     degraded = embed_reason is not None
 
-    hits, rpc_degraded = _call_search_rrf_with_fallback(
+    hits, rpc_degraded = await asyncio.to_thread(
+        _call_search_rrf_with_fallback,
         client,
         query=trimmed,
         embedding=embedding,
@@ -493,20 +541,14 @@ async def run_search(
     if degraded and trimmed:
         reason = "vector_rpc_fallback" if rpc_degraded else (embed_reason or "unknown")
         _log_search_degradation(query=trimmed, reason=reason)
-    if not include_wholesale:
-        hits = drop_wholesale_listing_hits(client, hits)
-    # D25 / VC-P06: demo seed inventory never appears in public discovery.
-    hits = drop_demo_listing_hits(client, hits)
-    # Resolve/filter before totals and pagination so stale listing documents do
-    # not inflate counts or leave a short page after enrichment.
-    hits = attach_route_slugs(client, hits)
+    hits = await _visible_hits(client, hits, include_wholesale=include_wholesale)
     # Relevance guard: unrelated fuzzy/semantic neighbours (e.g. event tiers for
     # "t-shirt") and catalogue products with no active offer are not results.
     candidates_before_guard = len(hits)
     hits = apply_relevance_guard(hits, query=trimmed, expanded_query=expanded_query)
     # A catalogue product and its live listing both match the same query (the
     # A4 ream showed twice). Totals and facets count the pair once.
-    listing_products = listing_product_ids(client, hits)
+    listing_products = await asyncio.to_thread(listing_product_ids, client, hits)
     folded = fold_listed_products(hits, listing_products)
     guard_dropped_hits = len(folded) != candidates_before_guard
 
@@ -531,7 +573,8 @@ async def run_search(
         facets = (
             None
             if guard_dropped_hits
-            else call_search_query_facets(
+            else await asyncio.to_thread(
+                call_search_query_facets,
                 client,
                 query=trimmed,
                 embedding=embedding,
@@ -565,19 +608,22 @@ async def run_search(
         page=normalized_page,
         page_size=normalized_page_size,
     )
-    page_items = attach_open_now(client, page_items)
-    page_items = attach_hit_images(client, page_items)
 
-    if trimmed:
+    async def log_query() -> None:
+        if not trimmed:
+            return
         # Fire-and-forget analytics: server operational log, written regardless of
         # consent, anonymized (normalized term only). Never breaks the search.
-        log_search_query(
+        await asyncio.to_thread(
+            log_search_query,
             term=trimmed,
             entity_counts=dict(Counter(hit.entity_kind for hit in display_hits)),
             zero_result=total == 0,
             user_id=user_id,
             session_id=analytics_session_id,
         )
+
+    page_items, _ = await asyncio.gather(_enrich_page(client, page_items), log_query())
 
     if total == 0 and trimmed:
         log_zero_result(query=trimmed, filters=display_filters, kind=kind)
