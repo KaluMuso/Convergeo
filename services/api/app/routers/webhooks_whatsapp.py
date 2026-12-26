@@ -201,8 +201,10 @@ def _apply_status_update(client: Any, row: dict[str, Any], wa_status: str) -> bo
     if current_status != target_status:
         update_body["status"] = target_status
 
-    client.table(OUTBOX_TABLE).update(update_body).eq("id", row_id).execute()
-    return True
+    # The message id goes when the account is deleted. Then these details must not come back.
+    query = client.table(OUTBOX_TABLE).update(update_body).eq("id", row_id)
+    same = {"whatsapp_message_id": payload_dict.get("whatsapp_message_id")}
+    return bool(query.contains("payload", same).execute().data)
 
 
 def _parse_row_timestamp(row: dict[str, Any], key: str) -> datetime | None:
