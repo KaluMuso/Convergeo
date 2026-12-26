@@ -17,6 +17,7 @@ PLATFORM_ACCOUNT_KINDS = frozenset(
         "delivery_revenue",
         "door_payment_suspense",
         "marketing_expense",
+        "parcel_loss_expense",
     }
 )
 VENDOR_ACCOUNT_KINDS = frozenset({"vendor_payable", "cod_receivable", "organiser_receivable"})
@@ -45,6 +46,7 @@ class LedgerTemplate(StrEnum):
     ORGANISER_RECEIVABLE_OFFSET = "organiser_receivable_offset"
     ORGANISER_RECEIVABLE_REPAID = "organiser_receivable_repaid"
     COUPON_FUNDING = "coupon_funding"
+    LOST_PARCEL_PAYMENT = "lost_parcel_payment"
 
 
 @dataclass(frozen=True, slots=True)
@@ -587,6 +589,24 @@ def coupon_funding(*, discount_ngwee: int) -> TemplateResult:
     return TemplateResult(kind=LedgerTemplate.COUPON_FUNDING, legs=legs)
 
 
+def lost_parcel_payment(*, amount_ngwee: int, vendor_id: str) -> TemplateResult:
+    """Convergeo pays a shop for a parcel lost or damaged with the rider.
+
+    A platform cost: escrow and the buyer's refund are not touched, and no commission is
+    taken on it.
+
+    Debit parcel_loss_expense (+amount).
+    Credit vendor_payable (vendor) (−amount).
+    """
+    amount = parse_ngwee(amount_ngwee)
+    legs = (
+        PostingLeg(AccountRef("parcel_loss_expense"), amount),
+        PostingLeg(AccountRef("vendor_payable", vendor_id), -amount),
+    )
+    _assert_balanced(legs)
+    return TemplateResult(kind=LedgerTemplate.LOST_PARCEL_PAYMENT, legs=legs)
+
+
 def parse_ngwee_signed(value: int) -> int:
     """Validate a signed (non-zero) integer ngwee posting amount — never float/bool."""
     if isinstance(value, bool) or not isinstance(value, int):
@@ -623,6 +643,7 @@ TEMPLATE_REGISTRY: dict[LedgerTemplate, TemplateFn] = {
     LedgerTemplate.ORGANISER_RECEIVABLE_OFFSET: organiser_receivable_offset,
     LedgerTemplate.ORGANISER_RECEIVABLE_REPAID: organiser_receivable_repaid,
     LedgerTemplate.COUPON_FUNDING: coupon_funding,
+    LedgerTemplate.LOST_PARCEL_PAYMENT: lost_parcel_payment,
 }
 
 ALL_TEMPLATES: tuple[LedgerTemplate, ...] = tuple(LedgerTemplate)

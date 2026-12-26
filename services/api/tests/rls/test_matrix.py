@@ -3305,6 +3305,8 @@ EXPECTATIONS: TableExpectations = {
     "organiser_advance_undertakings": client_invisible(),
     "organiser_advance_debts": client_invisible(),
     "cart_merge_receipts": client_invisible(),
+    # Lost or damaged parcels (20261226190000): no client grant, the API reads it.
+    "lost_parcel_payments": client_invisible_noop_update(),
     # Notification center (20261113130000). Own-row SELECT; the only client UPDATE
     # grant is the (seen_at, read_at) column pair, so the generic
     # `SET created_at = created_at` probe is denied; no client INSERT/DELETE.
