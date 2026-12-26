@@ -92,7 +92,11 @@ def _erase(client: Any, row: dict[str, Any], digits: str) -> None:
     if row.get("status") == "pending":
         # The account is gone, so there is nobody left to send this to. A dispatcher that
         # holds this row can no longer write the old details back to it.
-        changes.update(status="failed", next_retry_at=None)
+        cancel = {**changes, "status": "failed", "next_retry_at": None}
+        waiting = client.table(OUTBOX_TABLE).update(cancel).eq("id", row["id"])
+        if waiting.eq("status", "pending").execute().data:
+            return
+        # It was sent, or failed, since we read it. That result stays.
     client.table(OUTBOX_TABLE).update(changes).eq("id", row["id"]).execute()
 
 
@@ -141,10 +145,9 @@ def erase_outbox_for_account(
                 _erase(client, row, digits)
 
     for table, key, templates in DETAIL_TEMPLATES:
-        owned = client.table(table).select("id").eq("customer_id", user_id).execute().data or []
-        ids = [str(row["id"]) for row in owned]
-        for start in range(0, len(ids), _ID_BATCH):
-            for page in _pages(_details(client, key, templates, ids[start : start + _ID_BATCH])):
+        # In pages too: one answer never holds more than the database's row limit.
+        for owned in _pages(_owned(client, table, user_id)):
+            for page in _pages(_details(client, key, templates, [str(row["id"]) for row in owned])):
                 for row in page:
                     _erase(client, row, digits)
 
@@ -180,6 +183,14 @@ def clear_old_outbox_details(
     return cleared
 
 
+def _owned(client: Any, table: str, user_id: str) -> Callable[[str | None], Any]:
+    def query(after: str | None) -> Any:
+        built = client.table(table).select("id").eq("customer_id", user_id)
+        return _page(built, after, size=_ID_BATCH)
+
+    return query
+
+
 def _details(
     client: Any, key: str, templates: tuple[str, ...], ids: list[str]
 ) -> Callable[[str | None], Any]:
@@ -204,7 +215,7 @@ def _open_rows(client: Any) -> Any:
     )
 
 
-def _page(query: Any, after: str | None) -> Any:
+def _page(query: Any, after: str | None, *, size: int | None = None) -> Any:
     if after is not None:
         query = query.gt("id", after)
-    return query.order("id").limit(_BATCH)
+    return query.order("id").limit(size or _BATCH)

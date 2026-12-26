@@ -172,6 +172,30 @@ def test_every_page_is_read_and_a_second_run_changes_nothing(
     assert json.dumps(_erase(*once.values())) == before
 
 
+def test_every_order_of_the_person_is_looked_at(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(erase, "_ID_BATCH", 2)
+    details = {"gift_name": "Mary"}
+    store: dict[str, list[dict[str, Any]]] = {
+        "orders": [{"id": f"order-{n}", "customer_id": USER_A} for n in range(5)],
+        "notification_outbox": [
+            _row(f"n{n}", {"order_id": f"order-{n}", **details}, template="gift_ready_pickup")
+            for n in range(5)
+        ],
+    }
+    erase_outbox_for_account(FakeClient(store), user_id=USER_A, phone=None, phone_confirmed=False)
+    assert [row["payload"] for row in store["notification_outbox"]] == [{"erased": True}] * 5
+
+
+def test_a_message_sent_in_the_meantime_keeps_its_result() -> None:
+    row = _row("n1", {"recipient_id": USER_A, "to": PHONE}, status="pending")
+    store = {"notification_outbox": [row]}
+    seen = dict(row)
+    row["status"] = "sent"
+    erase._erase(FakeClient(store), seen, PHONE[1:])
+    assert store["notification_outbox"][0]["payload"] == {"erased": True}
+    assert store["notification_outbox"][0]["status"] == "sent"
+
+
 def test_no_phone_number_clears_only_rows_that_name_the_account() -> None:
     rows = _erase(_row("n1", {"recipient_id": USER_A}), _row("n2", {"to": ""}), phone=None)
     assert rows["n1"]["payload"] == {"erased": True}
