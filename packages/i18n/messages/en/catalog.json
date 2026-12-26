@@ -105,7 +105,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Delivery and pickup information",
-      "message": "Mobile Money and card payments held in escrow · Lusaka delivery"
+      "message": "Online payments are held until your order arrives · Lusaka delivery"
     },
     "merchPreview": {
       "banner": "Draft preview — merchandising changes are not live until you publish in admin."
