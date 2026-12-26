@@ -72,7 +72,7 @@ describe("loadNamespace strips placeholders for vernacular locales only", () => 
     for (const locale of ["bem", "nya"] as const) {
       const catalog = await loadNamespace(locale, "catalog");
       const message = (catalog.home as { serviceBar: { message: string } }).serviceBar.message;
-      expect(message).toContain("held until your order arrives");
+      expect(message).toContain("held by Convergeo until you confirm delivery");
       expect(message).not.toMatch(/cash on delivery|K500/i);
       expect(message).not.toContain("⚠");
     }

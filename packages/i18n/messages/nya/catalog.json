@@ -80,7 +80,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",
-      "message": "⚠ Online payments are held until your order arrives · Lusaka delivery"
+      "message": "⚠ Online payments are held by Convergeo until you confirm delivery · Lusaka delivery"
     },
     "rails": {
       "departmentTitle": "Zatsopano mu {category}",
