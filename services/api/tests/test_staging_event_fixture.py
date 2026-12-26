@@ -38,6 +38,7 @@ from app.staging.synthetic_contract import (
     guard_seed_targets,
     persona_by_key,
 )
+from app.staging.synthetic_variants import VARIANTS
 from app.staging.ticket_credentials import (
     primary_ticket_pin,
     recover_service_issued_credential,
@@ -125,6 +126,7 @@ def test_event_verification_rejects_a_missing_issued_ticket() -> None:
         "oos_stock": ["0"],
         "wholesale_product_d": ["true"],
         "zero_price_guard": ["0"],
+        "variant_rows": [str(len(VARIANTS))],
         "event_published": ["1"],
         "event_instances_scheduled": ["1"],
         "event_ticket_types": ["2"],

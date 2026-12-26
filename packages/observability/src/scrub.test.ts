@@ -25,7 +25,33 @@ const fixtures = JSON.parse(
   readFileSync(new URL("./phone-fixtures.json", import.meta.url), "utf8"),
 ) as { positives: string[]; negatives: string[] };
 
+const textFixtures = JSON.parse(
+  readFileSync(new URL("./text-fixtures.json", import.meta.url), "utf8"),
+) as { masked: { text: string; expect: string }[]; untouched: string[] };
+
 describe("scrub", () => {
+  it.each(textFixtures.masked)("masks shared text fixture: $expect", ({ text, expect: want }) => {
+    expect(scrub(text)).toBe(want);
+  });
+
+  it.each(textFixtures.untouched)("leaves ordinary text alone: %s", (text) => {
+    expect(scrub(text)).toBe(text);
+  });
+
+  it("redacts personal and raw-value keys", () => {
+    const scrubbed = scrub({
+      fullName: "Jane Example",
+      nrc_number: "x",
+      date_of_birth: "2000-01-01",
+      vars: { anything: "Jane" },
+      query_string: "q=Jane",
+      filename: "app/page.js",
+    }) as Record<string, unknown>;
+    const { filename, ...rest } = scrubbed;
+    expect(filename).toBe("app/page.js");
+    expect(new Set(Object.values(rest))).toEqual(new Set([REDACTED]));
+  });
+
   it("redacts sensitive keys including cookies, payments, and signatures", () => {
     const scrubbed = scrub({
       cookie: "session=abc",

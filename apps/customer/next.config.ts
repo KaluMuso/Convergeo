@@ -141,6 +141,9 @@ const nextConfig: NextConfig = {
       ...apexHostRedirects(),
       { source: "/:locale/directory", destination: "/:locale/vendors", permanent: true },
       { source: "/:locale/shops", destination: "/:locale/vendors", permanent: true },
+      // The invite page is closed: the site is open to browse and nothing reads its
+      // cookie. Temporary, so removing this line reopens it.
+      { source: "/:locale/beta", destination: "/:locale", permanent: false },
     ];
   },
   async headers() {

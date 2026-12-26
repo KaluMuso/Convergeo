@@ -27,6 +27,7 @@ from uuid import UUID, uuid4
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.core.auth import CurrentUser, require_role, verify_supabase_jwt
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.notifications.dedupe import enqueue_outbox_row
@@ -227,7 +228,12 @@ def _rate_limit_beta(
 # ---------------------------------------------------------------------------
 # Admin: invite management (service_role writes; audited)
 # ---------------------------------------------------------------------------
-@router.post("/invites", response_model=BetaInviteOut, status_code=201)
+@router.post(
+    "/invites",
+    response_model=BetaInviteOut,
+    status_code=201,
+    dependencies=[Depends(enforce_registered_policy)],
+)
 async def create_invite(
     body: BetaInviteCreate,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
