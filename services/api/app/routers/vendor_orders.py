@@ -579,6 +579,60 @@ def _build_order_detail(
     )
 
 
+def _queue_action_notices(
+    service_client: _ServiceRoleClient,
+    *,
+    order_id: str,
+    customer_id: str,
+    from_status: str,
+    to_status: str,
+    note: str,
+    fulfilment: str,
+    refund_path: bool,
+) -> None:
+    """Queue the buyer's messages for a saved order change. Never raises.
+
+    Each message is tried on its own, so one that fails does not take the other with it.
+    """
+
+    def _status_notice() -> None:
+        _enqueue_status_notification(
+            service_client,
+            order_id=order_id,
+            customer_id=customer_id,
+            from_status=from_status,
+            to_status=to_status,
+            note=note,
+            fulfilment=fulfilment,
+        )
+
+    def _refund_notice() -> None:
+        _enqueue_refund_notification(
+            service_client,
+            order_id=order_id,
+            customer_id=customer_id,
+            reason=note,
+        )
+
+    notices = [("status", _status_notice)]
+    if refund_path:
+        notices.append(("refund", _refund_notice))
+    for name, queue_notice in notices:
+        try:
+            queue_notice()
+        except Exception as exc:
+            # Type only: a database error can quote the row it refused.
+            logger.error(
+                "order notice not queued after the order change was saved",
+                extra={
+                    "alert": "vendor_order_notice_not_queued",
+                    "order_id": order_id,
+                    "notice": name,
+                    "error_type": type(exc).__name__,
+                },
+            )
+
+
 def _execute_vendor_action(
     *,
     service_client: _ServiceRoleClient,
@@ -614,7 +668,11 @@ def _execute_vendor_action(
             details=exc.details,
         ) from exc
 
-    _enqueue_status_notification(
+    # The order change is saved and cannot be retried (a second tap gets a 409), so the
+    # buyer's refund starts first and a notice that cannot be queued never stops it.
+    if refund_path:
+        _start_vendor_reject_refund(service_client, order_id=order_id)
+    _queue_action_notices(
         service_client,
         order_id=order_id,
         customer_id=customer_id,
@@ -622,15 +680,8 @@ def _execute_vendor_action(
         to_status=outcome.to_status.value,
         note=note,
         fulfilment=fulfilment,
+        refund_path=refund_path,
     )
-    if refund_path:
-        _enqueue_refund_notification(
-            service_client,
-            order_id=order_id,
-            customer_id=customer_id,
-            reason=note,
-        )
-        _start_vendor_reject_refund(service_client, order_id=order_id)
 
     return OrderActionResponse(
         order_id=order_id,
