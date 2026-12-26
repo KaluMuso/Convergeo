@@ -7,7 +7,7 @@ import io
 from collections.abc import Generator
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import pytest
@@ -286,7 +286,7 @@ def test_export_is_rate_limited(client: TestClient, monkeypatch: pytest.MonkeyPa
 
 
 def test_every_line_survives_the_thousand_row_response_cap(client: TestClient) -> None:
-    fake: Fake = client.app.dependency_overrides[get_supabase_client]().client
+    fake: Fake = cast(Any, client.app).dependency_overrides[get_supabase_client]().client
     for n in range(100):
         oid = f"c0000000-0000-0000-0000-{n:012d}"
         fake.t["orders"].append(
@@ -361,7 +361,7 @@ def test_semicolon_and_line_break_tricks_stay_text() -> None:
 
 
 def test_ticket_and_service_orders_stay_out_of_the_accounts_file(client: TestClient) -> None:
-    fake = client.app.dependency_overrides[get_supabase_client]().client
+    fake = cast(Any, client.app).dependency_overrides[get_supabase_client]().client
     base = {
         "vendor_id": VENDOR_ID,
         "status": "completed",
