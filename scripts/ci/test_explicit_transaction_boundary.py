@@ -166,7 +166,7 @@ COMMIT;
                 capture_output=True,
             )
             files, first = source_inventory(workdir)
-            self.assertEqual((len(files), first), (246, 131))
+            self.assertEqual((len(files), first), (247, 131))
             with self.assertRaisesRegex(RuntimeError, "fault"):
                 with visible_prefix(files, first - 1, workdir):
                     self.assertEqual(
@@ -174,7 +174,7 @@ COMMIT;
                     )
                     raise RuntimeError("fault")
             self.assertEqual(
-                len(list((workdir / "supabase/migrations").glob("*.sql"))), 246
+                len(list((workdir / "supabase/migrations").glob("*.sql"))), 247
             )
             copied = workdir / "supabase/migrations" / next(iter(BOUND_FILES))
             copied.write_bytes(copied.read_bytes() + b"\n")
