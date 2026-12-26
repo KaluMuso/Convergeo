@@ -249,7 +249,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261222180000",
     "20261223220000",
     "20261223221000",
-    # A cancelled attempt no longer blocks pay-now, behind pay_later (additive, documented down).
+    # Claim payment after cancelled attempt (additive, documented down).
     "20261226110000",
 ]
 

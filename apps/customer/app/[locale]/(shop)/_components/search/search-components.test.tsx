@@ -380,6 +380,7 @@ describe("ZeroResults", () => {
       "href",
       "/en/search?q=shirt",
     );
+    expect(screen.queryByText("Try searching for")).not.toBeInTheDocument();
   });
 
   it("omits the reset link when nothing narrowed the search", () => {
