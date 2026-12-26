@@ -14,6 +14,7 @@ from app.routers.admin_orders import (
     post_manual_escrow_transaction,
 )
 from app.services.escrow.release_accounting import ReleaseAccountingError
+from app.services.orders.admin_lists import load_order_totals
 from app.services.orders.state import OrderEvent
 from fastapi.testclient import TestClient
 
@@ -36,6 +37,7 @@ class FakeQuery:
         self._filters = filters
         self._order: tuple[str, bool] | None = None
         self._limit: int | None = None
+        self._start = 0
         self._maybe_single = False
         self._pending_op: str | None = None
         self._payload: dict[str, Any] | list[dict[str, Any]] | None = None
@@ -86,6 +88,10 @@ class FakeQuery:
         self._limit = count
         return self
 
+    def range(self, start: int, end: int) -> FakeQuery:
+        self._start, self._limit = start, end - start + 1
+        return self
+
     def maybe_single(self) -> FakeQuery:
         self._maybe_single = True
         return self
@@ -127,7 +133,7 @@ class FakeQuery:
             column, desc = self._order
             rows = sorted(rows, key=lambda row: row.get(column, ""), reverse=desc)
         if self._limit is not None:
-            rows = rows[: self._limit]
+            rows = rows[self._start : self._start + self._limit]
         if self._maybe_single:
             return MagicMock(data=rows[0] if rows else None)
         return MagicMock(data=rows)
@@ -627,6 +633,17 @@ def test_search_without_criteria_lists_recent_orders_with_totals(
     # Items 20550 + delivery 2500 + platform fee 300 - coupon 1000.
     assert data[1]["total_ngwee"] == 22350
     assert data[1]["customer_display_name"] == "Jane Customer"
+
+
+def test_order_totals_read_every_item_row(
+    fake_client: FakeSupabaseClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.services.orders.admin_lists._ITEMS_PAGE_SIZE", 2)
+    fake_client.tables["order_items"].rows.extend(
+        {"id": str(number), "order_id": ORDER_ID, "qty": 1, "unit_price_ngwee": 1000}
+        for number in range(5)
+    )
+    assert load_order_totals(fake_client, [{"id": ORDER_ID}]) == {ORDER_ID: 5000}
 
 
 def test_recent_orders_page_with_before_cursor(

@@ -7,6 +7,8 @@ from typing import Any
 
 # The number people see on the site is the first eight characters of the order id.
 _ORDER_NUMBER_RE = re.compile(r"^#?\s*([0-9a-fA-F]{8})$")
+# The database API returns at most 1,000 rows per request.
+_ITEMS_PAGE_SIZE = 1000
 _MONEY_COLUMNS = ("delivery_fee_ngwee", "platform_fee_ngwee")
 
 
@@ -27,16 +29,25 @@ def load_order_totals(client: Any, order_rows: list[dict[str, Any]]) -> dict[str
         - _ngwee(row.get("coupon_discount_ngwee"))
         for row in order_rows
     }
-    response = (
-        client.table("order_items")
-        .select("order_id, qty, unit_price_ngwee")
-        .in_("order_id", sorted(totals))
-        .execute()
-    )
-    for item in response.data or []:
-        order_id = str(item.get("order_id"))
-        if order_id in totals:
-            totals[order_id] += _ngwee(item.get("qty")) * _ngwee(item.get("unit_price_ngwee"))
+    order_ids = sorted(totals)
+    start = 0
+    while True:
+        response = (
+            client.table("order_items")
+            .select("order_id, qty, unit_price_ngwee")
+            .in_("order_id", order_ids)
+            .order("id")
+            .range(start, start + _ITEMS_PAGE_SIZE - 1)
+            .execute()
+        )
+        page = response.data or []
+        for item in page:
+            order_id = str(item.get("order_id"))
+            if order_id in totals:
+                totals[order_id] += _ngwee(item.get("qty")) * _ngwee(item.get("unit_price_ngwee"))
+        if len(page) < _ITEMS_PAGE_SIZE:
+            break
+        start += _ITEMS_PAGE_SIZE
     return {order_id: max(0, total) for order_id, total in totals.items()}
 
 
