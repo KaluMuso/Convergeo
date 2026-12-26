@@ -146,7 +146,14 @@ export function EmailForm({
       stage = "authenticate";
 
       if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp({ email, password });
+        // The confirmation link must bring the person back to the site they signed up on.
+        // Without this it opens the provider's default site, which for a shop signing up in
+        // the vendor app is the shopping site.
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: `${window.location.origin}${defaultNextPath}` },
+        });
         if (error) {
           showFailure(error);
           return;
