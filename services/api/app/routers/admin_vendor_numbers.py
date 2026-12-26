@@ -41,7 +41,7 @@ class WhatsAppNumberOut(BaseModel):
 class WhatsAppShopOut(BaseModel):
     vendor_id: UUID
     name: str
-    # Only an open, approved shop can use WhatsApp. A closed one is listed so that its number
+    # Only an open, approved shop can use WhatsApp. The others are listed so that their number
     # can be freed for another shop.
     open: bool
     owner_phone_last4: str | None = None
@@ -140,13 +140,9 @@ def list_whatsapp_shops(
     q: Annotated[str, Query(max_length=80)] = "",
     page: Annotated[int, Query(ge=1, le=1000)] = 1,
 ) -> WhatsAppShopsOut:
-    """Shops past the ID check, with the WhatsApp number each may use. Last four digits only."""
+    """Every shop, with the WhatsApp number each may use. Last four digits only."""
     client = service_client.client
-    query = (
-        client.table("vendors")
-        .select("id, display_name, owner_user_id, status, kyc_tier")
-        .neq("status", "pending_kyc")
-    )
+    query = client.table("vendors").select("id, display_name, owner_user_id, status, kyc_tier")
     # Characters with a meaning in the search pattern stand for any one character.
     if words := re.sub(r"[%*\\]", "_", q.strip()):
         query = query.ilike("display_name", f"%{words}%")

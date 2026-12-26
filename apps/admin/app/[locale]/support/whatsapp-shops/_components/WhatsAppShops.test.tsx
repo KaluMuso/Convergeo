@@ -143,7 +143,7 @@ describe("WhatsAppShops", () => {
   it("lets the number of a closed shop go, but connects none", async () => {
     request.mockResolvedValueOnce({ shops: [{ ...connected, open: false }], more: false });
     await show();
-    expect(text()).toContain("This shop is closed");
+    expect(text()).toContain("This shop is not open yet or is suspended");
     expect(text()).toContain("The number ending in 0001 is still kept for this shop.");
     expect(text()).toContain("Disconnect");
     expect(text()).not.toContain("Connect number");

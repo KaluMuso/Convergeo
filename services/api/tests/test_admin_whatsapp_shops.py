@@ -31,10 +31,6 @@ class _Query:
         self.found = [row for row in self.found if row.get(column) == value]
         return self
 
-    def neq(self, column: str, value: Any) -> _Query:
-        self.found = [row for row in self.found if row.get(column) != value]
-        return self
-
     def in_(self, column: str, values: list[str]) -> _Query:
         self.found = [row for row in self.found if row[column] in values]
         return self
@@ -135,9 +131,10 @@ def test_shops_show_the_last_digits_and_whether_the_number_still_works(
         ("Phiri Shoes", "0009", "0002", False),
         ("Zulu Books", None, None, False),
         ("100% Cotton", "0004", "0004", True),
+        ("Not Checked Yet", None, None, False),
     ]
-    # A closed shop stays on the list: its number may be needed for another shop.
-    assert [shop["open"] for shop in body["shops"]] == [True, True, True, False]
+    # A shop that is not open stays on the list: its number may be needed for another shop.
+    assert [shop["open"] for shop in body["shops"]] == [True, True, True, False, False]
     assert body["more"] is False
     assert "+260" not in str(body)
 

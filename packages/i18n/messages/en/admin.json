@@ -1726,7 +1726,7 @@
       "searchButton": "Search",
       "loading": "Loading shops…",
       "empty": "No shop found.",
-      "closed": "This shop is closed, so it cannot use WhatsApp.",
+      "closed": "This shop is not open yet or is suspended, so it cannot use WhatsApp.",
       "closedConnected": "The number ending in {last4} is still kept for this shop. Disconnect it to use it for another shop.",
       "ownerPhone": "The owner's confirmed phone ends in {last4}.",
       "noOwnerPhone": "The owner has no confirmed phone yet. They can add one in their account.",
