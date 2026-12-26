@@ -148,6 +148,7 @@ describe("ServicePackages", () => {
         packages={[beauty]}
         t={t}
         quoteLabels={quoteLabels}
+        live
       />,
     );
     expect(screen.getByText("45 min")).toBeInTheDocument();
@@ -163,6 +164,7 @@ describe("ServicePackages", () => {
         packages={[]}
         t={t}
         quoteLabels={quoteLabels}
+        live
       />,
     );
     expect(container).toBeEmptyDOMElement();
@@ -177,6 +179,7 @@ describe("ServicePackages", () => {
         packages={[BASIC, PREMIUM]}
         t={t}
         quoteLabels={quoteLabels}
+        live
       />,
     );
     const basic = screen.getByTestId("service-package-pkg-basic");
@@ -203,6 +206,7 @@ describe("ServicePackages", () => {
         packages={ten}
         t={t}
         quoteLabels={quoteLabels}
+        live
       />,
     );
     const cards = screen.getAllByTestId(/^service-package-p\d$/);
@@ -221,6 +225,7 @@ describe("ServicePackages", () => {
         packages={[BASIC, PREMIUM]}
         t={t}
         quoteLabels={quoteLabels}
+        live
       />,
     );
     await user.click(screen.getByTestId("service-package-cta-pkg-basic"));
@@ -235,5 +240,24 @@ describe("ServicePackages", () => {
     expect(payload.service_id).toBe("svc-1");
     expect(payload.package_id).toBe("pkg-basic");
     expect(String(payload.requested_details)).toContain("For my bakery");
+  });
+
+  it("is for comparison only while direct quotes are closed", () => {
+    const packages = (live: boolean) => (
+      <ServicePackages
+        locale="en"
+        serviceId="svc-1"
+        vendorName="Shop"
+        packages={[BASIC, PREMIUM]}
+        t={t}
+        quoteLabels={null}
+        live={live}
+      />
+    );
+    const { rerender } = render(packages(true));
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getByText(servicesMessages.packages.postJobNote)).toBeInTheDocument();
+    rerender(packages(false));
+    expect(screen.queryByText(servicesMessages.packages.postJobNote)).not.toBeInTheDocument();
   });
 });

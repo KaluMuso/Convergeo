@@ -167,11 +167,14 @@ def test_book_replay_is_idempotent(fake: FakeClient, monkeypatch: pytest.MonkeyP
     accept_mock = _mock_spine(
         monkeypatch, existing=_accept_result(replayed=True), accept=None
     )
+    monkeypatch.setattr("app.routers.service_booking.booking_awaits_payment", lambda _id: False)
     client = _make_client(user_id=CUSTOMER_ID, fake=fake)
 
     response = client.post(f"/services/{SERVICE_ID}/book", json={"idempotency_key": IDEM})
     assert response.status_code == 200
     assert response.json()["replayed"] is True
+    # The app starts a new booking when the repeated one is already paid or cancelled.
+    assert response.json()["awaiting_payment"] is False
     # A prior booking short-circuits — the spine is never re-invoked.
     accept_mock.assert_not_called()
 

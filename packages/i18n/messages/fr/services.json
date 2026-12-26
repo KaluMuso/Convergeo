@@ -524,7 +524,9 @@
     "noPaymentNote": "Demander une formule ne vous débite rien. Vous convenez du prix final avec le prestataire dans la discussion du devis.",
     "errors": {
       "unavailable": "Cette formule n'est plus disponible. Actualisez la page pour voir les formules actuelles."
-    }
+    },
+    "compareSubheading": "Comparez ce que chaque forfait comprend.",
+    "postJobNote": "L'un d'eux vous intéresse ? Publiez une mission et indiquez le forfait souhaité. Les prestataires vous enverront leurs prix."
   },
   "booking": {
     "title": "Réserver ce service",

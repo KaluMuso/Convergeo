@@ -543,6 +543,8 @@
     "noPaymentNote": "Requesting a package does not charge you. You agree the final price with the provider in the quote chat.",
     "errors": {
       "unavailable": "This package is no longer available. Refresh the page to see the current packages."
-    }
+    },
+    "compareSubheading": "Compare what each package includes.",
+    "postJobNote": "Want one of these? Post a job and say which package you like. Providers will send you their prices."
   }
 }

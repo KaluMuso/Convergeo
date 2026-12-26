@@ -15,7 +15,7 @@ from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limi
 from app.deps import get_supabase_client
 from app.schemas.base import StrictModel
 from app.services.pilot_gate import require_services_live
-from app.services.rfq.booking import create_booking
+from app.services.rfq.booking import booking_awaits_payment, create_booking
 from app.services.rfq.engagement import require_online_payment
 from app.services.rfq.free_booking import (
     FreeBooking,
@@ -56,6 +56,8 @@ class BookingResponse(StrictModel):
     balance_ngwee: int
     commission_ngwee: int
     replayed: bool
+    #: False when a repeated request found a booking that is already paid or cancelled.
+    awaiting_payment: bool = True
     #: Bundle discount already inside ``total_job_ngwee`` (0 when no offer).
     offer_discount_ngwee: int = 0
 
@@ -122,6 +124,7 @@ async def book_service(
         balance_ngwee=result.balance_ngwee,
         commission_ngwee=result.commission_ngwee,
         replayed=result.replayed,
+        awaiting_payment=not result.replayed or booking_awaits_payment(result.order_id),
         offer_discount_ngwee=result.offer_discount_ngwee,
     )
 

@@ -34,6 +34,9 @@ from app.services.orders.audit import (
     run_sql_script,
     sql_literal,
 )
+from app.services.rfq.booked_jobs import (
+    PROVIDER_COMPLETE_ACTION as PROVIDER_COMPLETE_ACTION,  # tests read it from here
+)
 from app.services.rfq.payment_obligations import ServiceObligationOut, list_service_obligations
 from app.services.stock.claim import sql_uuid
 from fastapi import APIRouter, Depends, Request
@@ -45,7 +48,6 @@ router = APIRouter(
 )
 # Provider-marked-complete is recorded on the append-only audit_log; its timestamp
 # anchors the auto-confirm window (never a schema/migration).
-PROVIDER_COMPLETE_ACTION = "job.provider_completed"
 CONFIRM_ACTION = "job.confirmed"
 
 # Auto-confirm window (hours) — admin-tunable via platform_config, default 48h.

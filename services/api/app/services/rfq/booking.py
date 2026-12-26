@@ -82,6 +82,22 @@ def _load_provider(client: ServiceRoleClient, vendor_id: str) -> tuple[str | Non
     return (str(owner) if owner else None), str(row.get("status") or "")
 
 
+def booking_awaits_payment(order_id: str) -> bool:
+    """The booking is still open and its first payment has not arrived."""
+    result = run_sql_script(
+        f"""
+SELECT (o.status = 'placed' AND NOT EXISTS (
+  SELECT 1 FROM public.payments p
+  WHERE p.checkout_group_id = o.checkout_group_id AND p.status = 'success'
+))::text
+FROM public.orders o WHERE o.id = {sql_uuid(order_id, "order_id")};
+"""
+    )
+    if not result.ok:
+        raise RuntimeError(f"booking state lookup failed: {result.error}")
+    return result.rows == ["true"]
+
+
 def create_booking(
     service_client: ServiceRoleClient,
     *,

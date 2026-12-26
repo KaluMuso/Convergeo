@@ -1,4 +1,4 @@
-"""Read-only admin board: open RFQ jobs and quote counts."""
+"""Read-only admin boards: jobs open for prices, and booked jobs that are not finished."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.rfq.booked_jobs import BookedJobStage, list_booked_jobs
+from app.services.rfq.matching import load_category_tree
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
@@ -109,6 +111,45 @@ def service_requests_board(
             )
         )
     return ServiceRequestsBoardOut(items=items)
+
+
+class BookedJobRow(BaseModel):
+    id: UUID
+    order_id: UUID
+    provider: str
+    category_label: str
+    stage: BookedJobStage
+    total_ngwee: int
+    preferred_date: str | None = None
+    since: datetime
+
+
+class BookedJobsBoardOut(BaseModel):
+    items: list[BookedJobRow]
+
+
+@boards_router.get("/booked-jobs", response_model=BookedJobsBoardOut)
+def booked_jobs_board(
+    service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+) -> BookedJobsBoardOut:
+    """Every booked job that is not finished, longest waiting first."""
+    jobs = list_booked_jobs()
+    tree = load_category_tree(service_client.client)
+    return BookedJobsBoardOut(
+        items=[
+            BookedJobRow(
+                id=UUID(job.id),
+                order_id=UUID(job.order_id),
+                provider=job.vendor_name,
+                category_label=tree.label(job.category),
+                stage=job.stage,
+                total_ngwee=job.total_ngwee,
+                preferred_date=job.preferred_date,
+                since=_parse_timestamp(job.since),
+            )
+            for job in jobs
+        ]
+    )
 
 
 admin_router.include_router(boards_router)

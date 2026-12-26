@@ -8,7 +8,7 @@ import { buildSocialMetadata } from "@vergeo/ui/src/seo/metadata";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createTranslator, type AbstractIntlMessages } from "next-intl";
+import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
@@ -20,11 +20,11 @@ import { isPilotAreaLive, PilotComingSoon } from "../../_components/pilot-coming
 
 import { BookService } from "./_components/book-service";
 import { RequestFreeService } from "./_components/request-free-service";
+import { DIRECT_QUOTES_OPEN, SERVICE_SIDEBAR_CTA_ID } from "./_components/service-booking-mode";
 import { ServiceHowItWorks } from "./_components/service-how-it-works";
 import { ServiceJsonLd } from "./_components/service-jsonld";
 import { ServicePackages } from "./_components/service-packages";
 import { normalisePackages } from "./_components/service-packages-model";
-import { SERVICE_SIDEBAR_CTA_ID } from "./_components/service-page-sticky";
 import { ServiceProviderCard } from "./_components/service-provider-card";
 import { ServiceQuoteCta } from "./_components/service-quote-cta";
 import { ServiceReviewsSection } from "./_components/service-reviews-section";
@@ -267,13 +267,18 @@ export default async function ServiceDetailPage({ params }: PageProps) {
     : service.from_price_ngwee !== null
       ? t("detail.fromPrice", { price: formatK(service.from_price_ngwee) })
       : t("detail.askForQuote");
-  const stickyKind = service.is_free
-    ? ("free" as const)
-    : service.bookable && service.booking_price_ngwee
-      ? ("book" as const)
-      : isQuoteBased
-        ? ("quote_direct" as const)
-        : ("quote_browse" as const);
+  const canBook = Boolean(service.bookable && service.booking_price_ngwee);
+  const directQuote = DIRECT_QUOTES_OPEN && isQuoteBased;
+  const stickyCta = service.is_free
+    ? t("detail.stickyCta.freeCta")
+    : canBook
+      ? t("detail.stickyCta.bookCta")
+      : t("detail.stickyCta.quoteCta");
+  const stickyHref =
+    service.is_free || canBook || directQuote ? `#${SERVICE_SIDEBAR_CTA_ID}` : quoteHref;
+  // Only the booking cards read messages in the browser; the rest of the page is rendered here.
+  const { booking, freeBooking } = await loadNamespace(locale as Locale, "services");
+  const cardMessages = { services: { booking, freeBooking } } as AbstractIntlMessages;
 
   return (
     <article className="mx-auto flex w-full min-w-0 max-w-[1400px] flex-col gap-8 overflow-x-hidden pb-28 lg:pb-10">
@@ -363,13 +368,18 @@ export default async function ServiceDetailPage({ params }: PageProps) {
             vendorName={service.provider.display_name}
             packages={packages}
             t={(key, values) => t(`packages.${key}`, values)}
-            quoteLabels={{
-              ...quoteLabels,
-              errors: {
-                ...quoteLabels.errors,
-                packageUnavailable: t("packages.errors.unavailable"),
-              },
-            }}
+            live={servicesLive}
+            quoteLabels={
+              DIRECT_QUOTES_OPEN && servicesLive
+                ? {
+                    ...quoteLabels,
+                    errors: {
+                      ...quoteLabels.errors,
+                      packageUnavailable: t("packages.errors.unavailable"),
+                    },
+                  }
+                : null
+            }
           />
 
           {service.includes.length > 0 ? (
@@ -415,7 +425,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
           ) : null}
 
           <ServiceHowItWorks
-            showEscrow={Boolean(service.bookable && service.booking_price_ngwee)}
+            showEscrow={canBook}
             labels={{
               heading: t("detail.howItWorks.heading"),
               step1: t("detail.howItWorks.step1"),
@@ -476,10 +486,10 @@ export default async function ServiceDetailPage({ params }: PageProps) {
 
         <aside
           id={SERVICE_SIDEBAR_CTA_ID}
-          className="flex flex-col gap-4 lg:sticky lg:top-24 lg:h-fit"
+          className="flex scroll-mt-24 flex-col gap-4 lg:sticky lg:top-24 lg:h-fit"
         >
           {servicesLive ? (
-            <>
+            <NextIntlClientProvider locale={locale} messages={cardMessages}>
               {service.is_free ? (
                 <RequestFreeService locale={locale} serviceId={service.id} />
               ) : null}
@@ -492,45 +502,47 @@ export default async function ServiceDetailPage({ params }: PageProps) {
                 />
               ) : null}
 
-              <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5 shadow-2">
-                <div className="space-y-1">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-3">
-                    {t("detail.askForQuote")}
-                  </p>
-                  <p className="font-display text-h2 text-display-ink">
-                    {service.from_price_ngwee !== null
-                      ? t("detail.fromPrice", {
-                          price: formatK(service.from_price_ngwee),
-                        })
-                      : t("detail.askForQuote")}
-                  </p>
-                </div>
-
-                {service.is_free ? null : isQuoteBased ? (
-                  <ServiceQuoteCta
-                    locale={locale}
-                    serviceId={service.id}
-                    vendorName={service.provider.display_name}
-                    hint={t("detail.requestQuoteHintDirect")}
-                    labels={quoteLabels}
-                  />
-                ) : (
-                  <>
-                    <LinkButton
-                      href={quoteHref}
-                      variant="primary"
-                      className="w-full rounded-md text-sm font-semibold"
-                      LinkComponent={Link}
-                    >
-                      {t("detail.requestQuote")}
-                    </LinkButton>
-                    <p className="text-center text-xs text-text-3">
-                      {t("detail.requestQuoteHint")}
+              {service.is_free ? null : (
+                <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5 shadow-2">
+                  <div className="space-y-1">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-text-3">
+                      {t("detail.askForQuote")}
                     </p>
-                  </>
-                )}
-              </section>
-            </>
+                    <p className="font-display text-h2 text-display-ink">
+                      {service.from_price_ngwee !== null
+                        ? t("detail.fromPrice", {
+                            price: formatK(service.from_price_ngwee),
+                          })
+                        : t("detail.askForQuote")}
+                    </p>
+                  </div>
+
+                  {directQuote ? (
+                    <ServiceQuoteCta
+                      locale={locale}
+                      serviceId={service.id}
+                      vendorName={service.provider.display_name}
+                      hint={t("detail.requestQuoteHintDirect")}
+                      labels={quoteLabels}
+                    />
+                  ) : (
+                    <>
+                      <LinkButton
+                        href={quoteHref}
+                        variant="primary"
+                        className="w-full rounded-md text-sm font-semibold"
+                        LinkComponent={Link}
+                      >
+                        {t("detail.requestQuote")}
+                      </LinkButton>
+                      <p className="text-center text-xs text-text-3">
+                        {t("detail.requestQuoteHint")}
+                      </p>
+                    </>
+                  )}
+                </section>
+              )}
+            </NextIntlClientProvider>
           ) : (
             <PilotComingSoon locale={locale} area="services" />
           )}
@@ -539,26 +551,10 @@ export default async function ServiceDetailPage({ params }: PageProps) {
 
       {servicesLive ? (
         <ServicePageSticky
-          locale={locale}
-          serviceId={service.id}
-          vendorName={service.provider.display_name}
-          kind={stickyKind}
-          bookingPriceNgwee={service.booking_price_ngwee}
-          quoteHref={quoteHref}
-          quoteLabels={quoteLabels}
+          href={stickyHref}
+          cta={stickyCta}
           priceLine={stickyPriceLine}
-          labels={{
-            ariaLabel: t("detail.stickyCta.ariaLabel"),
-            freeCta: t("detail.stickyCta.freeCta"),
-            bookCta: t("detail.stickyCta.bookCta"),
-            quoteCta: t("detail.stickyCta.quoteCta"),
-            freeSubmitting: t("detail.stickyCta.freeSubmitting"),
-            bookSubmitting: t("detail.stickyCta.bookSubmitting"),
-            errors: {
-              authRequired: quoteLabels.errors.signInRequired,
-              generic: quoteLabels.errors.generic,
-            },
-          }}
+          ariaLabel={t("detail.stickyCta.ariaLabel")}
         />
       ) : null}
 

@@ -217,6 +217,20 @@
         "error": "Could not load event ticket sales.",
         "totalSold": "{count} tickets sold",
         "tierSold": "{sold} sold"
+      },
+      "bookedJobs": {
+        "title": "Booked jobs",
+        "subtitle": "Jobs with an agreed price that are not finished, longest waiting first.",
+        "empty": "No booked jobs waiting.",
+        "error": "Could not load booked jobs.",
+        "since": "Since {date}",
+        "day": "Day asked for: {date}",
+        "stage": {
+          "unpaid": "Waiting for payment",
+          "to_do": "Paid, work not done yet",
+          "to_confirm": "Done, waiting for the customer",
+          "completed": "Finished"
+        }
       }
     }
   },

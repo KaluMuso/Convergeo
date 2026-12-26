@@ -241,6 +241,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     "services.read": frozenset(
         {
             # Admin catalog control (T4): services are read-only here.
+            "GET /admin/boards/booked-jobs",
             "GET /admin/boards/service-requests",
             "GET /admin/catalog/services",
             "GET /admin/services",
@@ -248,6 +249,7 @@ PERMISSION_ROUTES: dict[str, frozenset[str]] = {
     ),
     "services.manage": frozenset(
         {
+            "GET /admin/boards/booked-jobs",
             "GET /admin/boards/service-requests",
             "GET /admin/rfq/jobs",
             "GET /admin/service-providers",
