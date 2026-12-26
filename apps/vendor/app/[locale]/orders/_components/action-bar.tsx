@@ -57,6 +57,8 @@ export type OrderDetail = {
   customer_phone?: string | null;
   /** Cash orders only: phone confirmation not recorded yet, so it cannot be marked sent. */
   cash_phone_confirm_pending?: boolean;
+  /** A booked service: the work is done from this job, not from the order. */
+  service_job_id?: string | null;
   items: OrderItemSummary[];
   timeline: OrderEventSummary[];
   available_actions: VendorActionName[];
@@ -492,6 +494,26 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
 
   if (!order) {
     return null;
+  }
+
+  if (order.service_job_id) {
+    return (
+      <section
+        className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4"
+        data-testid="vendor-order-service"
+      >
+        <h1 className="text-lg font-semibold text-text">
+          {t("orders.detail.orderCode", { code: formatOrderCode(order.id) })}
+        </h1>
+        <p className="text-sm text-text-2">{t("orders.service.note")}</p>
+        <Link
+          className="press-scale inline-flex min-h-11 items-center justify-center self-start rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
+          href={`/${locale}/jobs/${order.service_job_id}`}
+        >
+          {t("orders.service.open")}
+        </Link>
+      </section>
+    );
   }
 
   const paymentLabel = order.cod

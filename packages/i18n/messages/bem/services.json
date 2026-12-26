@@ -357,8 +357,8 @@
   },
   "completion": {
     "provider": {
-      "title": "Marka umulimo ugapwa",
-      "intro": "Marking work complete does not collect an outstanding balance. Release requires verified funding and cleared holds.",
+      "title": "⚠ Job details",
+      "intro": "⚠ See what the customer asked for and what to do next.",
       "markCta": "Marka umulimo ugapwa",
       "marking": "Ilemarka complete…",
       "marked": "Yamarkwa complete. Tulolesha customer akonfirme.",
@@ -370,7 +370,8 @@
         "generic": "Tatwakwanisha ukumarka umulimo ugapwa. Esheni again.",
         "rateLimited": "Requests shingi. Loleni akanya.",
         "notPaid": "⚠ The customer has not paid for this job yet. You can mark it done after the payment arrives."
-      }
+      },
+      "markHint": "⚠ Only do this when all the work is finished. The customer is told straight away."
     },
     "customer": {
       "title": "Konfirma ati umulimo wapwa",

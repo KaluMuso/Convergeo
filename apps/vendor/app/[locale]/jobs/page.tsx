@@ -13,6 +13,9 @@ import { VendorPage } from "../_components/vendor-page";
 import { canOpenJobQuoteForm, showJobQuoteSummary } from "../_lib/job-quote-ui";
 import { Badge, Button, FormField, Input, Spinner } from "../listings/new/_lib/ui";
 
+import { BookedJobs } from "./_components/booked-jobs";
+import { jobCategoryLabel, type BookedJob } from "./_lib/booked-job";
+
 type QuoteItem = {
   id: string;
   job_id: string;
@@ -51,6 +54,9 @@ function createJobsClient(getToken: () => string | null | Promise<string | null>
   return {
     listMatchedJobs(): Promise<{ items: MatchedJob[] }> {
       return client.request<{ items: MatchedJob[] }>("/provider/jobs");
+    },
+    listBookedJobs(): Promise<{ items: BookedJob[] }> {
+      return client.request<{ items: BookedJob[] }>("/provider/booked-jobs");
     },
     submitQuote(
       jobId: string,
@@ -102,15 +108,6 @@ function formatBudgetLine(
   return t("budgetOpen");
 }
 
-/** Translated name where we have one; otherwise the name set in the category admin. */
-function jobCategoryLabel(
-  job: MatchedJob,
-  t: ReturnType<typeof useTranslations<"vendor.jobs">>,
-): string {
-  const key = `categories.${job.category.replaceAll("-", "_")}`;
-  return t.has(key as never) ? t(key as never) : job.category_label;
-}
-
 type PageProps = {
   params: Promise<{ locale: string }>;
 };
@@ -124,8 +121,10 @@ export default function VendorJobsPage({ params }: PageProps) {
   const tSignIn = useTranslations("vendor.profile.actions");
   const { session, loading: sessionLoading } = useSession();
   const [jobs, setJobs] = useState<MatchedJob[]>([]);
+  const [booked, setBooked] = useState<BookedJob[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [bookedFailed, setBookedFailed] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, QuoteDraft>>({});
@@ -142,12 +141,21 @@ export default function VendorJobsPage({ params }: PageProps) {
   const loadJobs = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await jobsClient.listMatchedJobs();
-      setJobs(response.items);
-      setLoadFailed(false);
-    } catch {
-      setJobs([]);
-      setLoadFailed(true);
+      // One list can fail without hiding the other.
+      const [matched, won] = await Promise.allSettled([
+        jobsClient.listMatchedJobs(),
+        jobsClient.listBookedJobs(),
+      ]);
+      const wonJobs = won.status === "fulfilled" ? won.value.items : [];
+      const wonIds = new Set(wonJobs.map((job) => job.id));
+      setBooked(wonJobs);
+      setBookedFailed(won.status === "rejected");
+      setJobs(
+        matched.status === "fulfilled"
+          ? matched.value.items.filter((job) => !wonIds.has(job.id))
+          : [],
+      );
+      setLoadFailed(matched.status === "rejected");
     } finally {
       setLoading(false);
     }
@@ -303,7 +311,17 @@ export default function VendorJobsPage({ params }: PageProps) {
 
       {actionError ? <p className="text-sm text-danger">{actionError}</p> : null}
 
-      {jobs.length === 0 ? (
+      {bookedFailed ? (
+        <p className="text-sm text-danger" role="alert">
+          {t("booked.loadFailed")}
+        </p>
+      ) : null}
+      <BookedJobs jobs={booked} locale={locale} />
+
+      {booked.length > 0 && jobs.length > 0 ? (
+        <h2 className="text-base font-semibold text-text">{t("booked.openTitle")}</h2>
+      ) : null}
+      {jobs.length === 0 && booked.length > 0 ? null : jobs.length === 0 ? (
         <VendorEmptyState
           illustration="no-results"
           title={tEmpty("emptyTitle")}

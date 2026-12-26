@@ -402,8 +402,8 @@
   },
   "completion": {
     "provider": {
-      "title": "Marquer cette mission comme terminée",
-      "intro": "Marquer le travail comme terminé n'encaisse pas le solde restant. Le versement nécessite un financement vérifié et la levée des blocages.",
+      "title": "Détails de la mission",
+      "intro": "Consultez la demande du client et la prochaine étape.",
       "markCta": "Marquer la mission comme terminée",
       "marking": "Marquage en cours…",
       "marked": "Marquée comme terminée. En attente de confirmation du client.",
@@ -415,7 +415,8 @@
         "generic": "Impossible de marquer la mission comme terminée. Veuillez réessayer.",
         "rateLimited": "Trop de demandes. Veuillez patienter un instant.",
         "notPaid": "Le client n'a pas encore payé cette mission. Vous pourrez la marquer comme terminée une fois le paiement reçu."
-      }
+      },
+      "markHint": "Faites-le uniquement quand tout le travail est terminé. Le client est prévenu immédiatement."
     },
     "customer": {
       "title": "Confirmez que le travail est terminé",

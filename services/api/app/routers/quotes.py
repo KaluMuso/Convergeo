@@ -442,6 +442,24 @@ def _clean_pre_acceptance_message(
     return result.clean_text.strip() or None
 
 
+def matched_job_item(
+    job: dict[str, Any], *, area: str, label: str, own_quote: QuoteItem | None
+) -> MatchedJobItem:
+    return MatchedJobItem(
+        id=str(job["id"]),
+        category=str(job.get("category", "")),
+        category_label=label,
+        service_area=area or None,
+        description=str(job.get("description", "")),
+        preferred_date=str(job["preferred_date"]) if job.get("preferred_date") else None,
+        budget_band_min_ngwee=job.get("budget_band_min_ngwee"),
+        budget_band_max_ngwee=job.get("budget_band_max_ngwee"),
+        status=str(job.get("status", "")),
+        created_at=str(job.get("created_at", "")),
+        own_quote=own_quote,
+    )
+
+
 @router.get("/provider/jobs", response_model=MatchedJobsResponse)
 def list_matched_jobs(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
@@ -506,18 +524,8 @@ def list_matched_jobs(
         ):
             continue
         items.append(
-            MatchedJobItem(
-                id=job_id,
-                category=category,
-                category_label=tree.label(category),
-                service_area=area or None,
-                description=str(job.get("description", "")),
-                preferred_date=str(job["preferred_date"]) if job.get("preferred_date") else None,
-                budget_band_min_ngwee=job.get("budget_band_min_ngwee"),
-                budget_band_max_ngwee=job.get("budget_band_max_ngwee"),
-                status=str(job.get("status", "")),
-                created_at=str(job.get("created_at", "")),
-                own_quote=own_quotes_by_job.get(job_id),
+            matched_job_item(
+                job, area=area, label=tree.label(category), own_quote=own_quotes_by_job.get(job_id)
             )
         )
     return MatchedJobsResponse(items=items)
