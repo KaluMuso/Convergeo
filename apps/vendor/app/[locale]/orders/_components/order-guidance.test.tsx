@@ -81,9 +81,16 @@ describe("order guidance", () => {
     wrap(<OrderPaymentExplainer cod paid={false} />);
     expect(screen.getByText(/pays the rider in cash/)).toBeInTheDocument();
     expect(screen.getByText(/Convergeo settles the order money with you/)).toBeInTheDocument();
-    expect(screen.getByTestId("vendor-order-cod-call-first")).toHaveTextContent(
-      /call the customer's number/,
-    );
+    // Already sent, or collected at the counter: there is nothing left to confirm by phone.
+    expect(screen.queryByTestId("vendor-order-cod-call-first")).not.toBeInTheDocument();
+  });
+
+  it("says the shop keeps the cash when it delivers or hands over the order itself", () => {
+    wrap(<OrderPaymentExplainer cod paid={false} shopCollects />);
+    expect(screen.getByText(/You keep that cash/)).toBeInTheDocument();
+    expect(screen.getByText(/come off your balance/)).toBeInTheDocument();
+    expect(screen.queryByText(/pays the rider/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Convergeo settles/)).not.toBeInTheDocument();
   });
 
   it("tells the shop not to send until the phone is confirmed", () => {

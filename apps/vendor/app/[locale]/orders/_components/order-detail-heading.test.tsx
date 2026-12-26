@@ -100,3 +100,34 @@ describe("OrderDetailView heading", () => {
     expect(screen.getByTestId("vendor-order-status")).toHaveTextContent("Placed");
   });
 });
+
+describe("OrderDetailView cash orders", () => {
+  const cashOrder = {
+    id: ORDER_UUID,
+    status: "shipped",
+    fulfilment: "delivery",
+    cod: true,
+    paid: false,
+    delivery_fee_ngwee: 3_000,
+    created_at: "2026-07-10T10:00:00Z",
+    customer_id: "cust-1",
+    items: [{ id: "i1", title: "Pot", qty: 1, unit_price_ngwee: 7_500 }],
+    timeline: [],
+    available_actions: [],
+  };
+
+  it("tells a shop that delivers itself that it keeps the cash", async () => {
+    request.mockResolvedValue({ ...cashOrder, shop_collects_cash: true });
+    wrap(<OrderDetailView orderId={ORDER_UUID} locale="en" />);
+    expect(await screen.findByText(/You keep that cash/)).toBeInTheDocument();
+    expect(screen.getByTestId("vendor-order-cash-to-collect")).toHaveTextContent("K105.00");
+  });
+
+  it("asks nobody to collect cash on a cancelled order", async () => {
+    request.mockResolvedValue({ ...cashOrder, status: "cancelled" });
+    wrap(<OrderDetailView orderId={ORDER_UUID} locale="en" />);
+    await screen.findByTestId("vendor-order-heading");
+    expect(screen.queryByTestId("vendor-order-cash-to-collect")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("vendor-order-cod-explainer")).not.toBeInTheDocument();
+  });
+});

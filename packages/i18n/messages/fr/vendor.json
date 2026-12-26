@@ -1347,6 +1347,8 @@
       "cod": {
         "body": "Le client paie le coursier en espèces à la livraison. Vous n'encaissez rien vous-même.",
         "settlement": "Convergeo vous règle le montant de la commande — inutile de relancer le coursier ou le client.",
+        "shopBody": "Le client vous paie en espèces quand il reçoit la commande. Vous gardez cet argent.",
+        "shopSettlement": "La commission de Convergeo, et les frais de livraison s'il y en a, sont ensuite retirés de votre solde. Si votre solde est trop bas, ils sont retirés de l'argent de vos prochaines commandes.",
         "callFirst": "Avant d'envoyer cette commande, la boutique ou le livreur doit appeler le numéro du client pour confirmer qu'il est prêt à payer en espèces à la livraison."
       },
       "steps": {

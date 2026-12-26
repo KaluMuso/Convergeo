@@ -1400,6 +1400,8 @@
       "cod": {
         "body": "The customer pays the rider in cash when the order arrives. You don't collect any money yourself.",
         "settlement": "⚠ Convergeo settles the order money with you — you don't need to chase the rider or the customer.",
+        "shopBody": "⚠ The customer pays you in cash when they get the order. You keep that cash.",
+        "shopSettlement": "⚠ Convergeo's commission, and any delivery fee, then come off your balance. If your balance is too low, they come off the money from your next orders.",
         "callFirst": "⚠ Before you send this order out, the shop or rider must call the customer's number to confirm they are ready to pay cash on delivery.",
         "waitForConfirm": "⚠ Don't send this order yet. Convergeo must call the customer to confirm their phone number first. After that, you can send it and mark it sent here.",
         "phoneConfirmed": "⚠ The customer's phone is confirmed, so this order can be sent."
