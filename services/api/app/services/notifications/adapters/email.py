@@ -18,6 +18,7 @@ from app.services.notifications.adapters.base import (
     transport_failure_kind,
     transport_reason,
 )
+from app.services.notifications.alert_email import render_alert_email
 from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.email_blocks import build_recommendations_html
 from app.services.notifications.email_markup import build_order_jsonld
@@ -26,6 +27,10 @@ from app.services.notifications.templates.email_catalog import (
     RICH_ORDER_COPY,
     RICH_ORDER_LABELS,
     RichOrderItem,
+)
+from app.services.notifications.weekly_picks_email import (
+    WEEKLY_PICKS_TEMPLATE,
+    render_weekly_picks_email,
 )
 from app.services.payments.money import ngwee_to_major_str
 
@@ -63,6 +68,8 @@ class EmailStream:
 ORDERS_STREAM = EmailStream("Convergeo Orders", "orders", "[Convergeo Order]")
 PAYMENTS_STREAM = EmailStream("Convergeo Payments", "payments", "[Convergeo Payment]")
 VENDORS_STREAM = EmailStream("Convergeo Vendors", "vendors", "[Convergeo Vendor]")
+# Marketing the customer opted in to; never mixed with order mail.
+OFFERS_STREAM = EmailStream("Convergeo Offers", "offers", "[Convergeo Offers]")
 
 EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "payment_receipt": {
@@ -465,6 +472,8 @@ TEMPLATE_STREAMS: dict[str, EmailStream] = {
 
 def email_stream_for(template: str | None) -> EmailStream:
     """Stream for a template (an unknown template never gets sent; see ``send``)."""
+    if template == WEEKLY_PICKS_TEMPLATE:
+        return OFFERS_STREAM
     return TEMPLATE_STREAMS.get(template or "", ORDERS_STREAM)
 
 
@@ -1115,7 +1124,11 @@ class ResendEmailAdapter:
                 reason="email_recipient_missing",
             )
 
-        if not message.template or message.template not in EMAIL_TEMPLATES:
+        # Item alerts and weekly picks; None unless switched on with live facts.
+        alert = render_alert_email(message.template, message.payload) or render_weekly_picks_email(
+            message.template, message.payload
+        )
+        if not message.template or (alert is None and message.template not in EMAIL_TEMPLATES):
             # Never render an unknown template as a payment receipt to a real person.
             return SendResult(
                 success=False,
@@ -1125,16 +1138,24 @@ class ResendEmailAdapter:
             )
 
         locale = str(message.payload.get("locale") or "en")
-        subject, html_body, subject_key, body_key = render_email_html(
-            message.template,
-            locale=locale,
-            payload=message.payload,
-        )
-        text_part: dict[str, str] = {}
-        if order_emails_v2_enabled():
-            text_part["text"] = render_email_plain_text(
-                message.template, locale=locale, payload=message.payload
+        extra_parts: dict[str, Any] = {}
+        if alert is not None:
+            stream = email_stream_for(message.template)
+            subject = f"{stream.subject_prefix} {alert.subject}"
+            html_body = alert.html_body
+            subject_key = f"notifications.email.{message.template}.subject"
+            body_key = f"notifications.email.{message.template}.body"
+            extra_parts = {"text": alert.text, "headers": alert.headers}
+        else:
+            subject, html_body, subject_key, body_key = render_email_html(
+                message.template,
+                locale=locale,
+                payload=message.payload,
             )
+            if order_emails_v2_enabled():
+                extra_parts["text"] = render_email_plain_text(
+                    message.template, locale=locale, payload=message.payload
+                )
 
         owns_client = self.client is None
         http = self.client or httpx.AsyncClient(timeout=15.0)
@@ -1151,7 +1172,7 @@ class ResendEmailAdapter:
                     "reply_to": self.reply_to,
                     "subject": subject,
                     "html": html_body,
-                    **text_part,
+                    **extra_parts,
                     "tags": [
                         {
                             "name": "template",

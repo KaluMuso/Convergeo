@@ -406,12 +406,17 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /internal/release-job/tick": INTERNAL_CRON,
     "POST /internal/review-aggregate/tick": INTERNAL_CRON,
     "POST /internal/retention/alerts-tick": INTERNAL_CRON,
+    "POST /internal/retention/weekly-picks-tick": INTERNAL_CRON,
     # Retention (customer-owned saved searches / listing alerts; enforced in-router).
     "POST /me/saved-searches": STANDARD_WRITE,
     "PATCH /me/saved-searches/{search_id}": STANDARD_WRITE,
     "DELETE /me/saved-searches/{search_id}": STANDARD_WRITE,
     "POST /me/listing-alerts": STANDARD_WRITE,
     "DELETE /me/listing-alerts/{alert_id}": STANDARD_WRITE,
+    # Signed link in alert emails, per IP. Mail providers POST for many people from one
+    # address, so it uses the standard ceiling, not the sensitive one.
+    "POST /alerts/unsubscribe": STANDARD_WRITE,
+    "POST /marketing-email/unsubscribe": STANDARD_WRITE,
     # Product Q&A free text — SENSITIVE like comments.
     "POST /products/{slug}/questions": SENSITIVE_WRITE,
     "POST /questions/{question_id}/answers": SENSITIVE_WRITE,
