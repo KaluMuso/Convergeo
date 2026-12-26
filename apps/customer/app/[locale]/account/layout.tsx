@@ -120,6 +120,7 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
               tickets: t("nav.tickets"),
               jobs: t("nav.jobs"),
               quotes: t("nav.quotes"),
+              enquiries: t("nav.enquiries"),
               saved: t("nav.saved"),
               following: t("nav.following"),
               people: showPeople ? t("nav.people") : undefined,

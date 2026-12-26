@@ -21,6 +21,7 @@ const labels = {
   tickets: "Tickets",
   jobs: "Jobs",
   quotes: "Quotes",
+  enquiries: "Messages",
   saved: "Saved",
   following: "Following",
   addresses: "Addresses",

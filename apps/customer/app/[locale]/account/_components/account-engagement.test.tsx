@@ -46,6 +46,7 @@ const navLabels = {
   tickets: accountMessages.nav.tickets,
   jobs: accountMessages.nav.jobs,
   quotes: accountMessages.nav.quotes,
+  enquiries: accountMessages.nav.enquiries,
   saved: accountMessages.nav.saved,
   following: accountMessages.nav.following,
   addresses: accountMessages.nav.addresses,

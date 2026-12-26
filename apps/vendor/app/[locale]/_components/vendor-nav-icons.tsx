@@ -48,6 +48,7 @@ const NAV_ICON_SPECS: Record<VendorNavItemKey, NavIconSpec> = {
   clips: { hue: "pink", Icon: LcSparkles },
   reviews: { hue: "amber", Icon: LcStar },
   questions: { hue: "slate", Icon: LcMessageCircle },
+  enquiries: { hue: "slate", Icon: LcMessageCircle },
   coupons: { hue: "green", Icon: LcGift },
   profile: { hue: "blue", Icon: LcStore },
   payouts: { hue: "teal", Icon: LcWallet },
@@ -95,4 +96,5 @@ export const VendorQuickActionIcons = {
   orders: { hue: "orange" as const, Icon: LcClipboardList },
   payouts: { hue: "teal" as const, Icon: LcBanknote },
   questions: { hue: "slate" as const, Icon: LcMessageCircle },
+  enquiries: { hue: "slate" as const, Icon: LcMessageCircle },
 };

@@ -2997,7 +2997,8 @@
       "offers": "⚠ Offers",
       "coupons": "Amakuponi",
       "extras": "⚠ Extras",
-      "source": "Source"
+      "source": "Source",
+      "enquiries": "⚠ Buyer messages"
     }
   },
   "intake": {
@@ -3999,5 +4000,33 @@
         "errorBody": "⚠ Check your connection, then try again."
       }
     }
+  },
+  "enquiries": {
+    "title": "⚠ Buyer messages",
+    "intro": "⚠ Questions buyers send about your products, services and events.",
+    "loading": "⚠ Loading messages…",
+    "loadFailed": "⚠ We could not load your messages. Check your connection and try again.",
+    "retry": "⚠ Try again",
+    "empty": "⚠ No messages yet.",
+    "unknownSubject": "⚠ A listing",
+    "you": "⚠ You",
+    "them": "⚠ Buyer",
+    "statusOpen": "⚠ Needs your reply",
+    "statusAnswered": "⚠ Answered",
+    "statusClosed": "⚠ Closed",
+    "replyLabel": "⚠ Your reply",
+    "send": "⚠ Send reply",
+    "sending": "⚠ Sending…",
+    "sendFailed": "⚠ Your reply was not sent. Try again.",
+    "close": "⚠ Close conversation",
+    "closeConfirm": "⚠ Yes, close it",
+    "closeCancel": "⚠ Keep it open",
+    "closing": "⚠ Closing…",
+    "closeFailed": "⚠ We could not close this conversation. Try again.",
+    "closedNote": "⚠ This conversation is closed. No new messages can be sent.",
+    "sent": "⚠ Message sent.",
+    "sendRejected": "⚠ This message has content we do not allow. Change it and try again.",
+    "tooFast": "⚠ You are sending too fast. Wait a few minutes and try again.",
+    "older": "⚠ Show older conversations"
   }
 }
