@@ -562,6 +562,56 @@ class TestCancelUnansweredAttempt:
         response = self._post(monkeypatch, fake_client, outcome="cancelled")
         assert response.status_code == 200
         assert response.json()["result"] == "cancelled"
+        # Pay-later is off: the order is gone and the buyer starts from the cart.
+        assert response.json()["order_kept"] is False
+
+    def test_cancelled_attempt_keeps_the_order_with_pay_later(
+        self, monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient
+    ) -> None:
+        monkeypatch.setattr(
+            "app.routers.payment_status.pay_later_for_checkout", lambda _c, _g: True
+        )
+        response = self._post(monkeypatch, fake_client, outcome="cancelled")
+        assert response.json()["order_kept"] is True
+
+    @pytest.mark.parametrize(
+        ("payment", "rail", "flag", "kept"),
+        [
+            ("cancelled", "mtn", True, True),
+            ("cancelled", "mtn", False, False),
+            ("failed", "mtn", True, False),
+            # A card page that cannot open asks here where the buyer goes next.
+            ("failed", "card", True, True),
+            ("ussd_pushed", "card", True, True),
+            ("failed", "card", False, False),
+            ("success", "card", True, False),
+        ],
+    )
+    def test_status_says_whether_the_order_is_kept(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        fake_client: FakeSupabaseClient,
+        payment: str,
+        rail: str,
+        flag: bool,
+        kept: bool,
+    ) -> None:
+        _mock_auth(monkeypatch, CUSTOMER_A_ID)
+        _seed_group(fake_client, customer_id=CUSTOMER_A_ID)
+        _seed_order(fake_client, customer_id=CUSTOMER_A_ID, cod=False)
+        _seed_payment(fake_client, status=payment, rail=rail)
+        monkeypatch.setattr(
+            "app.routers.payment_status.pay_later_for_checkout", lambda _c, _g: flag
+        )
+        service_wrapper = _mock_supabase(monkeypatch, fake_client)
+        app = create_app()
+        app.dependency_overrides[get_supabase_client] = lambda: service_wrapper
+        with TestClient(app, raise_server_exceptions=False) as client:
+            response = client.get(
+                f"/payments/status?group={CHECKOUT_GROUP_ID}", headers=_auth_headers(TOKEN_A)
+            )
+        assert response.status_code == 200
+        assert response.json()["order_kept"] is kept
 
     def test_other_customer_forbidden(
         self, monkeypatch: pytest.MonkeyPatch, fake_client: FakeSupabaseClient

@@ -432,5 +432,58 @@
     "body": "Impossible de charger cette page.",
     "retry": "Réessayer",
     "back": "Retour au compte"
+  },
+  "orders": {
+    "tabs": {
+      "aria": "Listes de commandes",
+      "all": "Toutes les commandes",
+      "toPay": "À payer"
+    },
+    "toPay": {
+      "countdown": {
+        "headline": "Payez avant cette heure ou la commande sera annulée",
+        "withinMinutes": "À payer dans {minutes} min",
+        "withinHoursOnly": "À payer dans {hours} h",
+        "withinHoursMinutes": "À payer dans {hours} h {minutes} min",
+        "withinDaysHoursMinutes": "À payer dans {days} j {hours} h {minutes} min",
+        "expired": "Délai dépassé",
+        "ariaLabel": "{time}"
+      },
+      "priceTotal": "Total à payer maintenant",
+      "vendorLine": "Chez {vendor}",
+      "itemCount": "Articles : {count}",
+      "viewOrder": "Voir la commande",
+      "networkLegend": "Réseau mobile",
+      "phone": {
+        "label": "Numéro mobile pour la demande de paiement",
+        "help": "MTN : 096 ou 076. Airtel : 097 ou 077.",
+        "placeholder": "ex. 97 123 4567"
+      },
+      "rail": {
+        "mtn": "MTN",
+        "airtel": "Airtel"
+      },
+      "payAll": "Tout payer",
+      "payOne": "Payer maintenant",
+      "paying": "Envoi de la demande…",
+      "inProgress": "Vérifiez votre téléphone et acceptez la demande de paiement.",
+      "cancel": {
+        "prompt": "Pas de demande ? Annuler et réessayer",
+        "confirmTitle": "Annuler cette tentative de paiement ?",
+        "confirmBody": "Nous vérifierons auprès de votre réseau qu'aucun montant n'a été prélevé. Vous pourrez renvoyer une demande ensuite.",
+        "confirmAction": "Oui, annuler la tentative",
+        "confirmDismiss": "Continuer d'attendre",
+        "cancelling": "Annulation…",
+        "error": "Impossible d'annuler pour le moment. Patientez ou vérifiez votre téléphone.",
+        "collected": "Votre paiement est déjà en cours. Ne payez pas une deuxième fois."
+      },
+      "errors": {
+        "invalidPhone": "Entrez un numéro mobile zambien valide.",
+        "railMismatch": "Ce numéro est sur un autre réseau que celui choisi.",
+        "railZamtel": "Les numéros Zamtel ne peuvent pas payer ici pour l'instant. Utilisez MTN ou Airtel.",
+        "inFlight": "Une demande de paiement est déjà en cours pour cette commande.",
+        "generic": "Impossible de lancer le paiement. Réessayez dans un instant."
+      }
+    }
   }
 }

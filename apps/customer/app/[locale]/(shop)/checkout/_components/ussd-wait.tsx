@@ -26,6 +26,8 @@ export type PaymentStatusPayload = {
   cod: boolean;
   order_id: string;
   payer_phone: string | null;
+  /** The attempt was cancelled but this order still waits for payment (pay-later only). */
+  order_kept?: boolean;
 };
 
 export type PendingLabels = {
@@ -285,6 +287,9 @@ export function PendingPaymentShell({
     : `/${locale}/account/orders`;
   const checkoutPath = groupRoutes?.checkout ?? `/${locale}/checkout`;
   const successPath = groupRoutes?.success ?? null;
+  // A kept order is paid again on the same checkout. Sending the buyer back to the cart
+  // would let them order twice.
+  const keptOrderPath = groupRoutes?.checkout ?? `/${locale}/account/orders/to-pay`;
 
   const fetchStatus = useCallback(async (): Promise<PaymentStatusPayload | null> => {
     const token = session?.access_token;
@@ -461,10 +466,14 @@ export function PendingPaymentShell({
     }
     try {
       const client = createApiClient({ baseUrl: apiBase, getToken: () => token });
-      await client.request("/payments/cancel-attempt", {
+      const result = await client.request<{ order_kept?: boolean }>("/payments/cancel-attempt", {
         method: "POST",
         body: JSON.stringify({ checkout_group_id: groupId }),
       });
+      if (result.order_kept) {
+        router.push(keptOrderPath);
+        return null;
+      }
     } catch (error) {
       return error instanceof ApiError && error.code === "payment.already_collected"
         ? "collected"
@@ -654,7 +663,9 @@ export function PendingPaymentShell({
           amountNgwee={statusPayload.amount_ngwee}
           variant="cancelled"
           labels={labels.failed}
-          onBackToCheckout={() => router.push(checkoutPath)}
+          onBackToCheckout={() =>
+            router.push(statusPayload.order_kept ? keptOrderPath : checkoutPath)
+          }
         />
       </div>
     );

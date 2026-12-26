@@ -392,6 +392,29 @@ class TestWidgetFailureRetry:
         assert response.status_code == 200
         assert response.json()["retry_checkout"] is True
         assert response.json()["order_confirmed"] is False
+        assert response.json()["order_kept"] is False
+
+    @pytest.mark.parametrize(("lenco_status", "kept"), [("failed", True), ("successful", False)])
+    def test_verify_says_whether_the_order_is_kept_with_pay_later(
+        self,
+        card_service: FakeServiceClient,
+        monkeypatch: pytest.MonkeyPatch,
+        lenco_status: str,
+        kept: bool,
+    ) -> None:
+        monkeypatch.setattr("app.routers.payments_card.pay_later_for_checkout", lambda _c, _g: True)
+        payment_id = str(uuid.uuid4())
+        _seed_card_payment(card_service.client, payment_id=payment_id)
+        with patch(
+            "app.routers.payments_card.get_payment_strategy",
+            return_value=_mock_strategy(lenco_status=lenco_status),
+        ):
+            response = _client_with_service(card_service).post(
+                f"/payments/card/{payment_id}/verify",
+                headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+                json={"client_status": "closed"},
+            )
+        assert response.json()["order_kept"] is kept
 
 
 class TestCreateCardSession:

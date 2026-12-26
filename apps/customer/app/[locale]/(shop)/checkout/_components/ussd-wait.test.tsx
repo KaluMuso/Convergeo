@@ -147,7 +147,11 @@ function statusPayload(overrides: Partial<PaymentStatusPayload> = {}): PaymentSt
 }
 
 /** Render the shell with `GET /payments/status` answering with `payload`. */
-function renderPendingShell(payload: PaymentStatusPayload, ticketCheckout = false) {
+function renderPendingShell(
+  payload: PaymentStatusPayload,
+  ticketCheckout = false,
+  labels: PendingLabels = pendingLabels,
+) {
   redirect.confirmingInDomAtFirstReplace = null;
   redirect.targets = [];
   apiRequest.mockImplementation(async (endpoint: string) => {
@@ -164,7 +168,7 @@ function renderPendingShell(payload: PaymentStatusPayload, ticketCheckout = fals
     <PendingPaymentShell
       locale="en"
       groupId="chk-e2e-1"
-      labels={pendingLabels}
+      labels={labels}
       ticketCheckout={ticketCheckout}
     />,
   );
@@ -404,6 +408,45 @@ describe("PendingPaymentShell — provider success commits payment-confirming be
     renderPendingShell(statusPayload({ status: "cancelled" }));
     await user.click(await screen.findByRole("button", { name: failedLabels.cancelledCta }));
     expect(routerPush).toHaveBeenCalledWith("/en/checkout");
+  });
+
+  it("sends a kept order to the To pay list, never back to the cart", async () => {
+    const user = userEvent.setup();
+    renderPendingShell(statusPayload({ status: "cancelled", order_kept: true }));
+    await user.click(await screen.findByRole("button", { name: failedLabels.cancelledCta }));
+    expect(routerPush).toHaveBeenCalledTimes(1);
+    expect(routerPush).toHaveBeenCalledWith("/en/account/orders/to-pay");
+  });
+
+  it.each([
+    [true, "/en/account/orders/to-pay"],
+    [false, "/en/cart"],
+    [undefined, "/en/cart"],
+  ])("after Cancel and try again with order_kept=%s the buyer goes to %s", async (kept, path) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { noPromptTitle, noPromptCancel } = checkoutMessages.checkout.ussd;
+      renderPendingShell(statusPayload({ status: "ussd_pushed" }), false, {
+        ...pendingLabels,
+        ussd: { ...pendingLabels.ussd, noPromptTitle, noPromptCancel },
+      });
+      const waiting = apiRequest.getMockImplementation();
+      apiRequest.mockImplementation(async (...args: unknown[]) =>
+        args[0] === "/payments/cancel-attempt"
+          ? { checkout_group_id: "chk-e2e-1", result: "cancelled", order_kept: kept }
+          : (waiting as (...a: unknown[]) => unknown)(...args),
+      );
+      await screen.findByText(pendingLabels.ussd.title);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(95_000);
+      });
+      await act(async () => {
+        screen.getByTestId("ussd-cancel").click();
+      });
+      expect(routerPush).toHaveBeenCalledWith(path);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("does not promise a retry for an expired ticket attempt", async () => {

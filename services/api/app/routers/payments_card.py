@@ -13,6 +13,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.identity import lookup_user_email
+from app.services.orders.unpaid_window import pay_later_for_checkout
 from app.services.payments.base import (
     PaymentProviderError,
     PaymentStrategy,
@@ -107,6 +108,8 @@ class VerifyCardReturnResponse(StrictModel):
     order_confirmed: bool
     held: bool = False
     retry_checkout: bool = False
+    #: True while the order still waits for payment (pay-later): pay this one, not a new one.
+    order_kept: bool = False
 
 
 def _single_row(response: Any) -> dict[str, Any] | None:
@@ -721,9 +724,12 @@ async def verify_card_return(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> VerifyCardReturnResponse:
-    return await verify_card_payment_return(
+    result = await verify_card_payment_return(
         service_client,
         payment_id=payment_id,
         customer_id=current_user.id,
         client_status=body.client_status,
     )
+    if not result.order_confirmed and not result.held:
+        result.order_kept = pay_later_for_checkout(service_client.client, result.checkout_group_id)
+    return result

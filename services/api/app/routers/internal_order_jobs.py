@@ -21,6 +21,7 @@ from app.services.escrow.release import (
     ReleaseResult,
     evaluate_and_release,
 )
+from app.services.notifications.unpaid import notify_unpaid_expired, notify_unpaid_reminder
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.state import (
     IN_FLIGHT_ATTEMPT_MAX_AGE_MINUTES,
@@ -29,6 +30,13 @@ from app.services.orders.state import (
     OrderEvent,
     OrderTransitionError,
     transition_order,
+)
+from app.services.orders.unpaid_window import (
+    DEFAULT_WINDOW_MINUTES,
+    PAY_LATER_FLAG,
+    REMINDER_LEAD_MINUTES,
+    WINDOW_KEY,
+    parse_window_minutes,
 )
 from app.services.payments.cod import collection_idempotency_key
 from app.services.payments.unanswered import (
@@ -48,7 +56,7 @@ _DEFAULT_INTERNAL_TOKEN = "dev-internal-order-jobs"
 
 UNPAID_CANCEL_HOURS_KEY = "unpaid_order_cancel_hours"
 DEFAULT_UNPAID_CANCEL_HOURS = 12
-UNPAID_CANCEL_NOTE = "Auto-cancelled: prepaid order unpaid after {hours}h"
+UNPAID_CANCEL_NOTE = "Auto-cancelled: prepaid order unpaid after {window}"
 
 VENDOR_ACCEPT_HOURS_KEY = "vendor_accept_hours"
 DEFAULT_VENDOR_ACCEPT_HOURS = 24
@@ -288,9 +296,21 @@ LIMIT {int(limit)};
     return _sql_rows_or_fail(result, context="list_auto_release_candidates")
 
 
-def _unpaid_cancel_hours() -> int:
+def _pay_later_on() -> bool:
+    """Fail closed: a missing flag row or a failed read means pay-later is off."""
+    result = run_sql_script(
+        "SELECT enabled::text FROM public.feature_flags "
+        f"WHERE flag = {sql_literal(PAY_LATER_FLAG)} LIMIT 1;"
+    )
+    return bool(result.ok and result.rows and result.rows[0] in {"t", "true"})
+
+
+def _unpaid_window_minutes(*, pay_later: bool) -> int:
+    """Pay-later: ``unpaid_order_window_minutes`` (default 120, bounded). Off: the hours timer."""
+    if pay_later:
+        return parse_window_minutes(_read_config_int(WINDOW_KEY, DEFAULT_WINDOW_MINUTES))
     hours = _read_config_int(UNPAID_CANCEL_HOURS_KEY, DEFAULT_UNPAID_CANCEL_HOURS)
-    return hours if hours >= 1 else DEFAULT_UNPAID_CANCEL_HOURS
+    return (hours if hours >= 1 else DEFAULT_UNPAID_CANCEL_HOURS) * 60
 
 
 def _list_unpaid_prepaid_candidates(
@@ -298,16 +318,16 @@ def _list_unpaid_prepaid_candidates(
     limit: int,
     cursor: str | None,
     now: datetime,
-    hours: int,
+    minutes: int,
 ) -> list[str]:
-    """Placed PREPAID orders older than ``hours`` with no money and no live attempt.
+    """Placed PREPAID orders older than ``minutes`` with no money and no live attempt.
 
     An order is skipped (and re-checked on the next run) when ANY payment in its
     checkout scope succeeded, is in flight (initiated/ussd_pushed/pay_offline), or failed without a
     terminal provider verdict (webhook may still resolve it). Expired, cancelled and
     terminally failed attempts do not block the cancel.
     """
-    deadline_sql = sql_literal((now - timedelta(hours=hours)).isoformat())
+    deadline_sql = sql_literal((now - timedelta(minutes=minutes)).isoformat())
     cursor_filter = _cursor_filter_sql(cursor)
     script = f"""
 SELECT o.id::text
@@ -333,10 +353,18 @@ LIMIT {int(limit)};
     return _sql_rows_or_fail(result, context="list_unpaid_prepaid_candidates")
 
 
-def _process_unpaid_cancel(order_ids: list[str], hours: int) -> tuple[int, int]:
-    """Cancel via the guarded transition (system actor, audit note). -> (cancelled, skipped)."""
+def _process_unpaid_cancel(
+    order_ids: list[str], minutes: int, *, pay_later: bool = False
+) -> tuple[int, int]:
+    """Cancel via the guarded transition (system actor, audit note). -> (cancelled, skipped).
+
+    The guarded cancel releases stock and the coupon (its triggers) and refuses if money was
+    collected or an attempt is live. With pay-later on, the customer
+    gets the in-app "payment not received" notice instead of the generic "order cancelled" one.
+    """
     cancelled = 0
     skipped = 0
+    window = f"{minutes} min" if pay_later else f"{minutes // 60}h"
     for order_id in order_ids:
         try:
             transition_order(
@@ -344,12 +372,15 @@ def _process_unpaid_cancel(order_ids: list[str], hours: int) -> tuple[int, int]:
                 event=OrderEvent.CANCEL,
                 actor_role=ActorRole.SYSTEM,
                 actor_id=SYSTEM_ACTOR_ID,
-                note=UNPAID_CANCEL_NOTE.format(hours=hours),
+                note=UNPAID_CANCEL_NOTE.format(window=window),
+                notify=not pay_later,
             )
         except (OrderTransitionError, AppError):
             # Paid/attempted in the meantime or already moved: leave it, re-check next run.
             skipped += 1
             continue
+        if pay_later:
+            notify_unpaid_expired(order_id)
         cancelled += 1
     return cancelled, skipped
 
@@ -556,19 +587,94 @@ async def cancel_unpaid_batch(
     body: BatchJobRequest | None = None,
 ) -> UnpaidCancelJobResponse:
     request = body or BatchJobRequest()
-    hours = _unpaid_cancel_hours()
+    pay_later = _pay_later_on()
+    minutes = _unpaid_window_minutes(pay_later=pay_later)
     order_ids = _list_unpaid_prepaid_candidates(
         limit=request.limit,
         cursor=request.cursor,
         now=datetime.now(UTC),
-        hours=hours,
+        minutes=minutes,
     )
-    cancelled, skipped = _process_unpaid_cancel(order_ids, hours)
+    cancelled, skipped = _process_unpaid_cancel(order_ids, minutes, pay_later=pay_later)
     return UnpaidCancelJobResponse(
         scanned=len(order_ids),
         processed=cancelled,
         skipped=skipped,
         cancelled=cancelled,
+        next_cursor=_next_cursor(order_ids, request.limit),
+    )
+
+
+def _list_unpaid_reminder_candidates(
+    *, limit: int, cursor: str | None, now: datetime, minutes: int
+) -> list[str]:
+    """One placed PREPAID order per checkout still unpaid, inside the last-30-minutes band.
+
+    Skips orders with money collected or a live attempt (the customer is already paying), and
+    any checkout the "To pay" list does not offer: it is paid whole, and products only.
+    The in-app notice is deduped per order, so re-running a tick never repeats it.
+    """
+    lead = min(REMINDER_LEAD_MINUTES, minutes - 1)
+    remind_from = sql_literal((now - timedelta(minutes=minutes - lead)).isoformat())
+    expires_at = sql_literal((now - timedelta(minutes=minutes)).isoformat())
+    cursor_filter = _cursor_filter_sql(cursor)
+    script = f"""
+SELECT o.id::text
+FROM public.orders o
+WHERE o.status = 'placed'
+  AND o.cod = false
+  AND o.created_at <= {remind_from}::timestamptz
+  AND o.created_at > {expires_at}::timestamptz
+  AND NOT public.order_has_collected_money(o.id)
+  AND NOT EXISTS (
+    SELECT 1
+    FROM public.order_payment_checkouts(o.id) scope
+    JOIN public.payments p ON p.checkout_group_id = scope.checkout_group_id
+    WHERE p.status IN ('initiated', 'ussd_pushed', 'pay_offline', 'success')
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM public.orders whole
+    LEFT JOIN public.order_items oi ON oi.order_id = whole.id
+    WHERE whole.checkout_group_id = o.checkout_group_id
+      AND (whole.status <> 'placed' OR oi.item_kind IS DISTINCT FROM 'product')
+  )
+  {cursor_filter}
+ORDER BY o.id ASC
+LIMIT {int(limit)};
+"""
+    return _sql_rows_or_fail(run_sql_script(script), context="list_unpaid_reminders")
+
+
+@router.post(
+    "/remind-unpaid",
+    response_model=UnpaidCancelJobResponse,
+    dependencies=[Depends(require_internal_order_jobs_token)],
+)
+async def remind_unpaid_batch(
+    body: BatchJobRequest | None = None,
+) -> UnpaidCancelJobResponse:
+    """In-app reminder about 30 minutes before an unpaid order is auto-cancelled.
+
+    Does nothing while the ``pay_later`` flag is off.
+    """
+    if not _pay_later_on():
+        return UnpaidCancelJobResponse(
+            scanned=0, processed=0, skipped=0, cancelled=0, next_cursor=None
+        )
+    request = body or BatchJobRequest()
+    order_ids = _list_unpaid_reminder_candidates(
+        limit=request.limit,
+        cursor=request.cursor,
+        now=datetime.now(UTC),
+        minutes=_unpaid_window_minutes(pay_later=True),
+    )
+    sent = sum(1 for order_id in order_ids if notify_unpaid_reminder(order_id))
+    return UnpaidCancelJobResponse(
+        scanned=len(order_ids),
+        processed=sent,
+        skipped=len(order_ids) - sent,
+        cancelled=0,
         next_cursor=_next_cursor(order_ids, request.limit),
     )
 

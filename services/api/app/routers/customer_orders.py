@@ -8,6 +8,12 @@ from app.errors import AppError
 from app.schemas.base import NgweeInt, StrictModel
 from app.services.listings.variants import snapshot_options
 from app.services.order_item_titles import display_title, resolve_missing_titles
+from app.services.orders.unpaid_window import (
+    load_window_minutes,
+    only_products,
+    pay_by,
+    pay_later_on,
+)
 from app.services.pickup.tokens import (
     QR_ROTATE_SECONDS,
     derive_pin,
@@ -130,6 +136,9 @@ class OrderSummaryOut(StrictModel):
     created_at: str
     discount_ngwee: NgweeInt = 0
     is_gift: bool = False
+    #: Pay-later: a placed, unpaid prepaid order can still be paid until ``pay_by``.
+    awaiting_payment: bool = False
+    pay_by: str | None = None
 
 
 class CheckoutGroupOut(StrictModel):
@@ -137,6 +146,11 @@ class CheckoutGroupOut(StrictModel):
     created_at: str
     total_ngwee: NgweeInt
     orders: list[OrderSummaryOut]
+    #: Orders of this checkout still awaiting payment, their combined total ("Pay all")
+    #: and the earliest deadline among them. ``None`` deadline when nothing is awaiting.
+    awaiting_payment_count: int = 0
+    awaiting_payment_total_ngwee: NgweeInt = 0
+    pay_by: str | None = None
 
 
 class OrderListResponse(StrictModel):
@@ -507,17 +521,71 @@ def _assert_customer_owns_order(
     return order_row
 
 
+def _pay_later_window(service_client: _ServiceRoleClient) -> int | None:
+    client = service_client.client
+    return load_window_minutes(client) if pay_later_on(client) else None
+
+
+def _charged_total_ngwee(service_client: _ServiceRoleClient, group_id: str) -> int | None:
+    """The amount ``claim_payable_payment`` charges for this checkout; ``None`` if unknown."""
+    try:
+        rows = _rows(
+            service_client.client.table("checkout_groups")
+            .select("total_ngwee")
+            .eq("id", group_id)
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        return None
+    total = rows[0].get("total_ngwee") if rows else None
+    return total if isinstance(total, int) and total > 0 else None
+
+
+def _whole_checkout_awaiting(
+    service_client: _ServiceRoleClient, group_id: str, summaries: list[OrderSummaryOut]
+) -> tuple[list[OrderSummaryOut], int]:
+    """A checkout is paid as a whole, so its orders wait for payment together or not at all.
+
+    ``claim_payable_payment`` refuses a checkout with an order that is no longer ``placed``,
+    and tickets and services are never paid later. The amount to pay is the checkout's own
+    total, because that is what is charged.
+    """
+    if not any(order.awaiting_payment for order in summaries):
+        return summaries, 0
+    if all(order.awaiting_payment for order in summaries) and only_products(
+        service_client.client, [order.id for order in summaries]
+    ):
+        total = _charged_total_ngwee(service_client, group_id)
+        if total is not None:
+            return summaries, total
+    hidden = [
+        order.model_copy(update={"awaiting_payment": False, "pay_by": None}) for order in summaries
+    ]
+    return hidden, 0
+
+
 def _build_order_summary(
     *,
     order_row: dict[str, Any],
     vendor_name: str,
     items: list[OrderItemSummary],
     paid: bool,
+    window_minutes: int | None = None,
 ) -> OrderSummaryOut:
     subtotal = _sum_items_ngwee(items)
     delivery_fee = int(order_row.get("delivery_fee_ngwee") or 0)
     discount = _order_discount_ngwee(order_row)
     cod = bool(order_row.get("cod"))
+    # ``window_minutes`` is None while pay-later is off: nothing is then shown as awaiting.
+    deadline = (
+        pay_by(order_row["created_at"], window_minutes).isoformat()
+        if window_minutes is not None
+        and str(order_row["status"]) == "placed"
+        and not cod
+        and not paid
+        else None
+    )
     return OrderSummaryOut(
         id=str(order_row["id"]),
         vendor_id=str(order_row["vendor_id"]),
@@ -532,6 +600,8 @@ def _build_order_summary(
         created_at=str(order_row["created_at"]),
         discount_ngwee=discount,
         is_gift=bool(order_row.get("is_gift")),
+        awaiting_payment=deadline is not None,
+        pay_by=deadline,
     )
 
 
@@ -691,6 +761,7 @@ def list_customer_orders(
         checkout_groups.setdefault(group_id, []).append(row)
 
     items_by_order = _load_order_items_many(service_client, [str(row["id"]) for row in order_rows])
+    window_minutes = _pay_later_window(service_client)
     groups: list[CheckoutGroupOut] = []
     for group_id, rows in checkout_groups.items():
         summaries: list[OrderSummaryOut] = []
@@ -704,18 +775,24 @@ def list_customer_orders(
                 vendor_name=vendor_names.get(str(row["vendor_id"]), "Vendor"),
                 items=items,
                 paid=paid,
+                window_minutes=window_minutes,
             )
             summaries.append(summary)
             group_total += summary.total_ngwee
             if str(row["created_at"]) > str(group_created_at):
                 group_created_at = row["created_at"]
 
+        summaries, to_pay_ngwee = _whole_checkout_awaiting(service_client, group_id, summaries)
+        awaiting = [o for o in summaries if o.awaiting_payment]
         groups.append(
             CheckoutGroupOut(
                 checkout_group_id=group_id,
                 created_at=str(group_created_at),
                 total_ngwee=group_total,
                 orders=summaries,
+                awaiting_payment_count=len(awaiting),
+                awaiting_payment_total_ngwee=to_pay_ngwee,
+                pay_by=min((o.pay_by for o in awaiting if o.pay_by), default=None),
             )
         )
 
@@ -746,6 +823,7 @@ def get_customer_order(
     vendor_ids = {str(row["vendor_id"]) for row in related_rows}
     vendor_names = _load_vendor_names(service_client, vendor_ids)
 
+    window_minutes = _pay_later_window(service_client)
     related_summaries: list[OrderSummaryOut] = []
     related_items = _load_order_items_many(service_client, [str(row["id"]) for row in related_rows])
     for row in related_rows:
@@ -757,14 +835,18 @@ def get_customer_order(
                 vendor_name=vendor_names.get(str(row["vendor_id"]), "Vendor"),
                 items=items,
                 paid=paid,
+                window_minutes=window_minutes,
             )
         )
 
+    related_orders, _ = _whole_checkout_awaiting(
+        service_client, str(order_row["checkout_group_id"]), related_summaries
+    )
     return _build_order_detail(
         service_client,
         order_row,
         vendor_name=vendor_names.get(str(order_row["vendor_id"]), "Vendor"),
-        related_orders=related_summaries,
+        related_orders=related_orders,
     )
 
 

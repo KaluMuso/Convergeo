@@ -35,6 +35,8 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `order_completed`        | customer | Order completed                            | orders@        | DB trigger on outbox | yes                   |
 | `order_cancelled`        | customer | Order cancelled                            | orders@        | DB trigger on outbox | yes                   |
 | `order_refund_required`  | customer | Vendor cancels a paid order                | orders@        | Dispatcher writes it | no                    |
+| `unpaid_order_reminder` | customer | Unpaid order expires in about 30 minutes | - (in-app only) | Dispatcher writes it | no |
+| `unpaid_order_expired` | customer | Unpaid order auto-cancelled, payment not received | - (in-app only) | Dispatcher writes it | no |
 | `dispute_resolved`       | customer | Dispute resolved                           | orders@        | DB trigger on outbox | yes                   |
 | `business_verified`      | customer | Business buyer verified                    | vendors@       | Dispatcher writes it | no                    |
 | `business_rejected`      | customer | Business buyer rejected                    | vendors@       | Dispatcher writes it | no                    |
