@@ -88,7 +88,15 @@ describe("dispute page after opening a dispute", () => {
         evidence_paths: [],
         vendor_response: null,
         admin_decision: null,
-        timeline: [{ from_status: null, to_status: "open", note: "Broken", actor: null, at: "" }],
+        timeline: [
+          {
+            from_status: null,
+            to_status: "open",
+            note: "Broken",
+            actor: null,
+            at: "",
+          },
+        ],
       });
     renderView(null);
     fireEvent.change(screen.getByLabelText(labels.descriptionLabel), {
@@ -99,6 +107,25 @@ describe("dispute page after opening a dispute", () => {
     await waitFor(() => expect(screen.getByText(labels.timelineTitle)).toBeInTheDocument());
     expect(request).toHaveBeenCalledTimes(2);
     expect(request.mock.calls[1]?.[0]).toBe("/disputes/orders/ord-1");
+  });
+
+  it("still shows the dispute when loading it again fails after it was saved", async () => {
+    request
+      .mockResolvedValueOnce({
+        dispute_id: "d-1",
+        order_id: "ord-1",
+        status: "open",
+        created: true,
+      })
+      .mockRejectedValueOnce(new Error("network"));
+    renderView(null);
+    fireEvent.change(screen.getByLabelText(labels.descriptionLabel), {
+      target: { value: "Broken" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: labels.submit }));
+
+    await waitFor(() => expect(screen.getByText(/Where it is/)).toBeInTheDocument());
+    expect(screen.queryByText(labels.error)).not.toBeInTheDocument();
   });
 
   it("shows a dispute with no history as empty instead of crashing", () => {
