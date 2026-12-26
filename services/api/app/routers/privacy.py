@@ -13,6 +13,7 @@ from app.core.supabase import get_user_client
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.identity import lookup_confirmed_email
+from app.services.privacy_export import export_select
 from app.services.whatsapp_inbound import erase_inbound_for_account
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends
@@ -146,25 +147,41 @@ def _redact_json_value(value: Any) -> Any:
 
 def assemble_export_bundle(user_client: Client, user_id: str) -> dict[str, Any]:
     profile_response = (
-        user_client.table("profiles").select("*").eq("id", user_id).maybe_single().execute()
+        user_client.table("profiles")
+        .select(export_select("profiles"))
+        .eq("id", user_id)
+        .maybe_single()
+        .execute()
     )
     profile = _maybe_single_row(profile_response)
 
     addresses = _table_rows(
-        user_client.table("addresses").select("*").eq("user_id", user_id).execute()
+        user_client.table("addresses")
+        .select(export_select("addresses"))
+        .eq("user_id", user_id)
+        .execute()
     )
     checkout_groups = _table_rows(
-        user_client.table("checkout_groups").select("*").eq("customer_id", user_id).execute()
+        user_client.table("checkout_groups")
+        .select(export_select("checkout_groups"))
+        .eq("customer_id", user_id)
+        .execute()
     )
     orders = _table_rows(
-        user_client.table("orders").select("*").eq("customer_id", user_id).execute()
+        user_client.table("orders")
+        .select(export_select("orders"))
+        .eq("customer_id", user_id)
+        .execute()
     )
     order_ids = [row["id"] for row in orders if isinstance(row.get("id"), str)]
 
     order_items: list[dict[str, Any]] = []
     if order_ids:
         order_items = _table_rows(
-            user_client.table("order_items").select("*").in_("order_id", order_ids).execute()
+            user_client.table("order_items")
+            .select(export_select("order_items"))
+            .in_("order_id", order_ids)
+            .execute()
         )
 
     order_item_ids = [row["id"] for row in order_items if isinstance(row.get("id"), str)]
@@ -173,17 +190,23 @@ def assemble_export_bundle(user_client: Client, user_id: str) -> dict[str, Any]:
     returns_rows: list[dict[str, Any]] = []
     if order_item_ids:
         reviews = _table_rows(
-            user_client.table("reviews").select("*").in_("order_item_id", order_item_ids).execute()
+            user_client.table("reviews")
+            .select(export_select("reviews"))
+            .in_("order_item_id", order_item_ids)
+            .execute()
         )
         returns_rows = _table_rows(
-            user_client.table("returns").select("*").in_("order_item_id", order_item_ids).execute()
+            user_client.table("returns")
+            .select(export_select("returns"))
+            .in_("order_item_id", order_item_ids)
+            .execute()
         )
 
     disputes: list[dict[str, Any]] = []
     if order_ids:
         disputes = _table_rows(
             user_client.table("disputes")
-            .select("*")
+            .select(export_select("disputes"))
             .in_("order_id", order_ids)
             .eq("opener_user_id", user_id)
             .execute()
@@ -194,7 +217,7 @@ def assemble_export_bundle(user_client: Client, user_id: str) -> dict[str, Any]:
     if checkout_group_ids:
         payments = _table_rows(
             user_client.table("payments")
-            .select("*")
+            .select(export_select("payments"))
             .in_("checkout_group_id", checkout_group_ids)
             .execute()
         )
@@ -202,11 +225,17 @@ def assemble_export_bundle(user_client: Client, user_id: str) -> dict[str, Any]:
     invoices: list[dict[str, Any]] = []
     if order_ids:
         invoices = _table_rows(
-            user_client.table("invoices").select("*").in_("order_id", order_ids).execute()
+            user_client.table("invoices")
+            .select(export_select("invoices"))
+            .in_("order_id", order_ids)
+            .execute()
         )
 
     flags = _table_rows(
-        user_client.table("flags").select("*").eq("reporter_user_id", user_id).execute()
+        user_client.table("flags")
+        .select(export_select("flags"))
+        .eq("reporter_user_id", user_id)
+        .execute()
     )
 
     return {
@@ -232,9 +261,15 @@ def assemble_export_bundle(user_client: Client, user_id: str) -> dict[str, Any]:
 
 
 def _optional_rows(client: Client, table: str, column: str, user_id: str) -> list[dict[str, Any]]:
+    columns = export_select(table)
     try:
-        return _table_rows(client.table(table).select("*").eq(column, user_id).execute())
-    except Exception:
+        return _table_rows(client.table(table).select(columns).eq(column, user_id).execute())
+    except Exception as exc:
+        # The rest of the file is still worth having, but an empty section must leave a trace.
+        logger.warning(
+            "privacy.export_section_failed",
+            extra={"table": table, "error_type": type(exc).__name__},
+        )
         return []
 
 
