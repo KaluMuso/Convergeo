@@ -48,4 +48,10 @@ describe("OrdersQueueView saved copy notice", () => {
     await waitFor(() => expect(screen.getByText("vendor.queue.staleNotice")).toBeTruthy());
     expect(screen.queryByText("vendor.queue.offlineNotice")).toBeNull();
   });
+
+  it("does not blame the internet for a reply the page could not read", async () => {
+    failure.error = new TypeError("cannot read the reply");
+    render(<OrdersQueueView locale="en" />);
+    await waitFor(() => expect(screen.getByText("vendor.queue.staleNotice")).toBeTruthy());
+  });
 });

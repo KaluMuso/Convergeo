@@ -137,7 +137,7 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
         });
       } catch (caught: unknown) {
         const noConnection =
-          !(caught instanceof ApiError) || caught.code === "network_error" || caught.status === 0;
+          caught instanceof ApiError && (caught.code === "network_error" || caught.status === 0);
         const cached = readQueueCache();
         if (cached?.queue) {
           const visible = visibleVendorQueueOrders(cached.queue);
