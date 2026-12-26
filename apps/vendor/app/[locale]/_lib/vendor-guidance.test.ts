@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import vendorMessages from "../../../../../packages/i18n/messages/en/vendor.json";
 import * as payoutsAvailability from "../../../lib/payouts-availability";
 import { buildKycChecklist } from "../onboarding/_lib/kyc-checklist";
 import {
@@ -297,7 +298,9 @@ describe("buildHomeTasks", () => {
       cutoff: { phase: "closed" },
       sellerKind: "products",
     });
-    expect(tasks[0]).toMatchObject({ key: "ordersWaiting" });
+    expect(tasks[0]).toMatchObject({ key: "ordersWaitingClosed" });
+    const body = vendorMessages.home.tasks.items.ordersWaitingClosed.body;
+    expect(body).not.toMatch(/14:00|today's riders/);
   });
 
   it("escalates waiting delivery orders in the last hour before 14:00", () => {

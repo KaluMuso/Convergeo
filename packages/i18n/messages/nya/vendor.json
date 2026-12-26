@@ -1677,6 +1677,10 @@
           "title": "{count, plural, one {# order is waiting for you} other {# orders are waiting for you}}",
           "body": "Today's 14:00 cut-off has passed. Get them ready now so they leave first on the next run."
         },
+        "ordersWaitingClosed": {
+          "title": "⚠ {count, plural, one {# order is waiting for you} other {# orders are waiting for you}}",
+          "body": "⚠ No deliveries go out today. Get them ready now so they leave on the next working day."
+        },
         "productsInReview": {
           "title": "{count, plural, one {# product waiting for review} other {# products waiting for review}}",
           "body": "⚠ These listings are Live on your side, but buyers can't see them until Convergeo approves the product."

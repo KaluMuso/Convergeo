@@ -1625,6 +1625,10 @@
           "title": "{count, plural, one {# commande vous attend} other {# commandes vous attendent}}",
           "body": "La limite de 14 h est passée. Préparez-les maintenant pour qu'elles partent en premier à la prochaine tournée."
         },
+        "ordersWaitingClosed": {
+          "title": "{count, plural, one {# commande vous attend} other {# commandes vous attendent}}",
+          "body": "Aucune livraison ne part aujourd'hui. Préparez-les maintenant pour qu'elles partent le prochain jour ouvrable."
+        },
         "productsInReview": {
           "title": "{count, plural, one {# produit en attente de vérification} other {# produits en attente de vérification}}",
           "body": "Ces annonces sont actives de votre côté, mais les acheteurs ne les verront pas tant que Convergeo n'aura pas approuvé le produit."
