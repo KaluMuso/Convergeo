@@ -12,7 +12,7 @@ name: Review verdict
 # edits this workflow or scripts/ci/review_verdict* unless it carries `gate-change-king`.
 on:
   pull_request:
-    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review, converted_to_draft]
+    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review, converted_to_draft, edited]
 
 permissions:
   contents: read
