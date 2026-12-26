@@ -398,6 +398,7 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "DELETE /admin/vendors/{vendor_id}/whatsapp-number",
         "GET /admin/vendors/{vendor_id}/whatsapp-number",
         "PUT /admin/vendors/{vendor_id}/whatsapp-number",
+        "GET /admin/whatsapp-shops",
         "DELETE /admin/clip-pilot/vendors/{vendor_id}",
         "DELETE /admin/translations/overrides",
         "GET /admin/clip-pilot",

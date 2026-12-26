@@ -10,9 +10,9 @@ All vendor lanes are behind feature flags that default to off. These rules sit i
 | Confirm step       | A change is held until the vendor replies `YES <code>` within 5 minutes. A code works once.                                                                   |
 | Reply dedupe       | One reply per inbound message. The key never holds a phone number or message text.                                                                            |
 
-## Bind a number (admin API, no screen yet)
+## Bind a number
 
-Full admins only. Every change is written to the audit log with the last four digits only.
+Admin > Support > "Shop numbers on WhatsApp". Full admins only. Every change is written to the audit log with the last four digits only.
 
 ```
 GET    /admin/vendors/{vendor_id}/whatsapp-number
