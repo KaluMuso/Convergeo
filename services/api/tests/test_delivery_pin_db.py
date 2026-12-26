@@ -401,6 +401,9 @@ def test_fifteen_lifetime_wrong_tries_send_the_order_to_an_admin(db: PgConn) -> 
     order_id = _shipped_order(db)
     pin = _pin(db, order_id)
     _burn_tries(order_id, pin, db, 14)
+    # Until the limit, the buyer can still read their PIN.
+    assert delivery_pin.get_buyer_pin(order_id, CUSTOMER_ID) == pin
+    assert delivery_pin.awaits_admin(order_id) is False
     assert db.run(
         f"SELECT total_failed_attempts FROM public.order_delivery_pins WHERE order_id='{order_id}'"
     ).rows == ["14"]
@@ -415,6 +418,10 @@ def test_fifteen_lifetime_wrong_tries_send_the_order_to_an_admin(db: PgConn) -> 
             order_id=order_id, pin=pin, actor_role=ActorRole.VENDOR, actor_id=VENDOR_ID, note="x"
         )
     assert _order_status(db, order_id) == "shipped"
+    # The buyer is no longer shown a PIN that can't work, and the page can say why.
+    assert delivery_pin.get_buyer_pin(order_id, CUSTOMER_ID) is None
+    assert delivery_pin.awaits_admin(order_id) is True
+    assert delivery_pin.awaits_admin(_shipped_order(db)) is False
     assert db.run(
         f"SELECT 1 FROM public.audit_log WHERE entity_id='{order_id}' "
         "AND action='order.delivery_pin_admin_review';"

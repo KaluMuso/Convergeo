@@ -64,14 +64,28 @@ class DeliveryPinReviewError(AppError):
 
 
 def get_buyer_pin(order_id: str, customer_id: str) -> str | None:
-    """The PIN for the order's own customer; ``None`` for a legacy order or anyone else."""
+    """The PIN for the order's own customer.
+
+    ``None`` for anyone else, for an order without a PIN, and once the lifetime wrong-try
+    limit is hit: that PIN no longer works, so the buyer must not be told to use it.
+    """
     result = run_sql_script(
         "SELECT p.pin FROM public.order_delivery_pins p "
         "JOIN public.orders o ON o.id = p.order_id "
         f"WHERE p.order_id = {sql_uuid(order_id, 'order_id')} "
-        f"AND o.customer_id = {sql_uuid(customer_id, 'customer_id')};"
+        f"AND o.customer_id = {sql_uuid(customer_id, 'customer_id')} "
+        "AND p.admin_review_at IS NULL;"
     )
     return result.rows[0] if result.ok and result.rows else None
+
+
+def awaits_admin(order_id: str) -> bool:
+    """True once too many wrong tries mean only an admin can settle this delivery."""
+    result = run_sql_script(
+        "SELECT 1 FROM public.order_delivery_pins "
+        f"WHERE order_id = {sql_uuid(order_id, 'order_id')} AND admin_review_at IS NOT NULL;"
+    )
+    return bool(result.ok and result.rows)
 
 
 def verify_delivery_pin(order_id: str, pin: str, *, via: str = "pin") -> str:
