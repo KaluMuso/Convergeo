@@ -85,7 +85,21 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
                 href={`/${locale}/account/orders/${id}/return?item=${encodeURIComponent(item.id)}`}
                 className="flex min-h-11 items-center rounded-lg border border-border p-3 text-sm font-medium"
               >
-                {item.title ?? t("detail.untitledItem")}
+                <span>
+                  {t("detail.lineQty", {
+                    title: item.title ?? t("detail.untitledItem"),
+                    qty: item.qty,
+                  })}
+                  {item.variant_options && item.variant_options.length > 0 ? (
+                    <span className="block text-xs text-text-2">
+                      {item.variant_options
+                        .map((option) =>
+                          t("detail.variantOption", { group: option.group, value: option.value }),
+                        )
+                        .join(t("detail.variantSeparator"))}
+                    </span>
+                  ) : null}
+                </span>
               </Link>
             </li>
           ))}

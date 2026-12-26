@@ -102,5 +102,16 @@ describe("order return page", () => {
       searchParams: Promise.resolve({ item: "item-2" }),
     });
     expect(JSON.stringify(tree)).toContain(orders.return.title);
+    expect(JSON.stringify(tree)).toContain("item-2");
+    expect(JSON.stringify(tree)).not.toContain("item-1");
+  });
+
+  it("shows not found for an item that is not on the order", async () => {
+    await expect(
+      OrderReturnPage({
+        params: Promise.resolve({ locale: "en", id: "ord-1" }),
+        searchParams: Promise.resolve({ item: "other" }),
+      }),
+    ).rejects.toThrow();
   });
 });
