@@ -83,15 +83,19 @@ type StepFulfilmentProps = {
   pilotMaxOrderNgwee?: number | null;
 };
 
-/** First route the buyer can actually use: delivery when eligible and offered, else pickup. */
+/**
+ * First route the buyer can actually use: delivery when the shop offers it, else pickup.
+ * `delivery_eligible` is the retired free-delivery flag (the API no longer sets it), so it
+ * must not decide anything here: delivery is priced by the buyer's area at the next step.
+ */
 export function defaultFulfilment(group: {
-  delivery_eligible: boolean;
+  delivery_eligible?: boolean;
   delivery_offered?: boolean;
   pickup_offered?: boolean;
 }): "delivery" | "pickup" {
   const deliveryOffered = group.delivery_offered !== false;
   const pickupOffered = group.pickup_offered !== false;
-  if (group.delivery_eligible && deliveryOffered) {
+  if (deliveryOffered) {
     return "delivery";
   }
   if (pickupOffered) {
@@ -465,10 +469,7 @@ export function StepFulfilment({
                     name={`fulfilment-${group.vendor_id}`}
                     label={labels.delivery}
                     checked={fulfilment === "delivery"}
-                    disabled={
-                      (!group.delivery_eligible && group.pickup_offered !== false) ||
-                      group.delivery_offered === false
-                    }
+                    disabled={group.delivery_offered === false}
                     aria-describedby={
                       guide ? `fulfilment-help-delivery-${group.vendor_id}` : undefined
                     }
@@ -536,10 +537,6 @@ export function StepFulfilment({
                 <p className="font-body text-xs text-text-2" data-testid="fulfilment-not-offered">
                   {labels.notOffered}
                 </p>
-              ) : null}
-
-              {!group.delivery_eligible && group.delivery_offered !== false ? (
-                <p className="font-body text-xs text-text-2">{labels.outsideZone}</p>
               ) : null}
             </section>
           );

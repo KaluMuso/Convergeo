@@ -215,8 +215,8 @@ export async function completeContactStep(
  * Step 2 — Fulfilment.
  *
  * Preserves Delivery wherever the seeded listing supports it: the delivery
- * radio is `disabled` for a vendor group outside the Lusaka delivery zone
- * (`!group.delivery_eligible`), so a group that genuinely cannot be delivered
+ * radio is `disabled` only when the shop does not offer delivery for that group
+ * (`delivery_offered === false`), so a group that genuinely cannot be delivered
  * falls back to Pickup instead of being forced. The landmark is filled from
  * the canonical seed whenever any group is on Delivery, because
  * `StepFulfilment` only renders that field then.
@@ -254,8 +254,9 @@ export async function completeFulfilmentStep(
   }
 
   if (chosen.includes("delivery")) {
-    // The landmark field is the Fulfilment step's only textbox.
-    const landmark = checkoutShell(page).getByRole("textbox");
+    // Find the landmark by its label: the area picker adds a second textbox once the
+    // delivery areas load, so counting textboxes is not stable.
+    const landmark = checkoutShell(page).getByLabel(/where are you/i);
     await expect(landmark).toHaveCount(1, { timeout });
     // The UI submits one landmark string. Include the seed's city so the
     // checkout zone resolver can identify this synthetic Lusaka address.
