@@ -28,7 +28,7 @@ export type DeliveryPinLabels = {
 type DeliveryPinBlockProps = {
   orderId: string;
   labels: DeliveryPinLabels;
-  /** The PIN had already stopped working when the page was built. */
+  /** The server says the PIN no longer works. */
   needsReview?: boolean;
 };
 
@@ -49,10 +49,12 @@ type PinView =
 export function DeliveryPinBlock({
   orderId,
   labels,
-  needsReview: startsInReview = false,
+  needsReview: pinIsDead = false,
 }: DeliveryPinBlockProps) {
   const { session, loading: sessionLoading } = useSession();
-  const [view, setView] = useState<PinView>({ kind: startsInReview ? "needsReview" : "hidden" });
+  const [ownView, setView] = useState<PinView>({ kind: "hidden" });
+  // The page refreshes itself while open: once the server says the PIN is dead, that wins.
+  const view: PinView = pinIsDead ? { kind: "needsReview" } : ownView;
   const token = session?.access_token ?? null;
 
   const showPin = useCallback(async () => {

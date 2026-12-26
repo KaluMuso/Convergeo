@@ -83,6 +83,17 @@ describe("DeliveryPinBlock", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("takes a shown PIN off the screen when the page refreshes and the PIN is dead", async () => {
+    mocks.request.mockResolvedValue({ pin: "4821" });
+    const view = render(<DeliveryPinBlock orderId="order-1" labels={labels} />);
+    show();
+    await screen.findByText("4821");
+    view.rerender(<DeliveryPinBlock orderId="order-1" labels={labels} needsReview />);
+    expect(screen.queryByText("4821")).toBeNull();
+    expect(screen.queryByText(labels.body)).toBeNull();
+    expect(screen.getByText(labels.needsReview)).toBeInTheDocument();
+  });
+
   it("takes the PIN off the screen when the buyer signs out", async () => {
     mocks.request.mockResolvedValue({ pin: "4821" });
     const view = render(<DeliveryPinBlock orderId="order-1" labels={labels} />);

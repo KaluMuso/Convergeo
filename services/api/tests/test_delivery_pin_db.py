@@ -401,6 +401,9 @@ def test_fifteen_lifetime_wrong_tries_send_the_order_to_an_admin(db: PgConn) -> 
     order_id = _shipped_order(db)
     pin = _pin(db, order_id)
     _burn_tries(order_id, pin, db, 14)
+    # Until the limit, the buyer can still read their PIN.
+    assert delivery_pin.get_buyer_pin(order_id, CUSTOMER_ID) == pin
+    assert delivery_pin.awaits_admin(order_id) is False
     assert db.run(
         f"SELECT total_failed_attempts FROM public.order_delivery_pins WHERE order_id='{order_id}'"
     ).rows == ["14"]
@@ -415,6 +418,10 @@ def test_fifteen_lifetime_wrong_tries_send_the_order_to_an_admin(db: PgConn) -> 
             order_id=order_id, pin=pin, actor_role=ActorRole.VENDOR, actor_id=VENDOR_ID, note="x"
         )
     assert _order_status(db, order_id) == "shipped"
+    # The buyer is no longer shown a PIN that can't work, and the page can say why.
+    assert delivery_pin.get_buyer_pin(order_id, CUSTOMER_ID) is None
+    assert delivery_pin.awaits_admin(order_id) is True
+    assert delivery_pin.awaits_admin(_shipped_order(db)) is False
     assert db.run(
         f"SELECT 1 FROM public.audit_log WHERE entity_id='{order_id}' "
         "AND action='order.delivery_pin_admin_review';"
@@ -791,3 +798,30 @@ def test_a_failed_courier_lookup_gives_nobody_a_pin(
         vendor_orders, "run_sql_script", lambda _s: SqlResult(ok=False, rows=[], error="down")
     )
     assert vendor_orders.courier_delivers_order(order_id) is True
+
+
+def test_the_buyers_page_learns_that_the_pin_is_dead_unless_a_courier_delivers(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core.auth import CurrentUser
+    from app.routers import order_delivery
+    from fastapi import Response
+
+    order_id = _shipped_order(db)
+    pin = _pin(db, order_id)
+    buyer = CurrentUser(id=CUSTOMER_ID, roles=frozenset({"customer"}), token="t")
+
+    def read() -> tuple[str | None, bool]:
+        out = order_delivery.get_buyer_delivery_pin(order_id, Response(), buyer)
+        return out.pin, out.needs_review
+
+    monkeypatch.setattr(order_delivery, "courier_delivers_order", lambda _order_id: False)
+    assert read() == (pin, False)
+    _burn_tries(order_id, pin, db, 14)
+    db.run(f"UPDATE public.order_delivery_pins SET locked_until=NULL WHERE order_id='{order_id}'")
+    with pytest.raises(delivery_pin.DeliveryPinReviewError):
+        delivery_pin.verify_delivery_pin(order_id, _wrong(pin))
+    assert read() == (None, True)
+    # The courier's own code still works, so this buyer must not be told anything is wrong.
+    monkeypatch.setattr(order_delivery, "courier_delivers_order", lambda _order_id: True)
+    assert read() == (None, False)

@@ -149,6 +149,8 @@ def get_vendor_order_delivery(
 
 class DeliveryPinOut(StrictModel):
     pin: str | None
+    #: Too many wrong tries: the PIN no longer works and Convergeo settles the delivery.
+    needs_review: bool = False
 
 
 class DeliveryPinIn(StrictModel):
@@ -168,8 +170,9 @@ def get_buyer_delivery_pin(
 ) -> DeliveryPinOut:
     """The buyer's own PIN. ``pin`` is null when there is none to give.
 
-    That is an order made before PINs, one already delivered, or one a Convergeo courier
-    carries (the buyer gives the courier's handover code instead).
+    That is an order made before PINs, one already delivered, one a Convergeo courier
+    carries (the buyer gives the courier's handover code instead), or one whose PIN stopped
+    working after too many wrong tries (``needs_review``: only an admin can settle it).
     """
     owners = dispatch_service.order_owner_and_vendor(_validated_order_id(order_id))
     if owners is None or owners[0] != current_user.id:
@@ -177,7 +180,8 @@ def get_buyer_delivery_pin(
     response.headers["Cache-Control"] = "private, no-store"
     if courier_delivers_order(order_id):
         return DeliveryPinOut(pin=None)
-    return DeliveryPinOut(pin=delivery_pin.get_buyer_pin(order_id, current_user.id))
+    pin = delivery_pin.get_buyer_pin(order_id, current_user.id)
+    return DeliveryPinOut(pin=pin, needs_review=pin is None and delivery_pin.awaits_admin(order_id))
 
 
 @router.post("/vendor/orders/{order_id}/delivered", response_model=DeliveredOut)
