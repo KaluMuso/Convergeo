@@ -41,24 +41,22 @@ OTHER_STATUS_VENDOR = "00000000-0000-0000-0000-00000000a003"
 ACTOR = "00000000-0000-0000-0000-000000000001"
 
 
-def _psql(dsn: str, sql: str) -> tuple[bool, str, str]:
-    p = subprocess.run(
-        ["psql", dsn, "-v", "ON_ERROR_STOP=1", "-At", "-c", sql],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+def _run_psql(args: list[str]) -> tuple[bool, str, str]:
+    # No psql on the machine counts as "no reachable database" (skip, or fail when the
+    # database is required), not as a crash.
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, check=False)
+    except FileNotFoundError:
+        return False, "", "psql executable not found"
     return p.returncode == 0, p.stdout.strip(), p.stderr.strip()
+
+
+def _psql(dsn: str, sql: str) -> tuple[bool, str, str]:
+    return _run_psql(["psql", dsn, "-v", "ON_ERROR_STOP=1", "-At", "-c", sql])
 
 
 def _psql_file(dsn: str, path: Path) -> tuple[bool, str, str]:
-    p = subprocess.run(
-        ["psql", dsn, "-v", "ON_ERROR_STOP=1", "-At", "-f", str(path)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    return p.returncode == 0, p.stdout.strip(), p.stderr.strip()
+    return _run_psql(["psql", dsn, "-v", "ON_ERROR_STOP=1", "-At", "-f", str(path)])
 
 
 def _admin_dsn() -> str | None:
