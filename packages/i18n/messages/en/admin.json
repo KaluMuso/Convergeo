@@ -1401,7 +1401,7 @@
       "retry": "Try again"
     },
     "pinReason": {
-      "required": "The buyer’s delivery PIN was not entered. Check with the buyer that the order arrived, write the reason below, then confirm again.",
+      "required": "The buyer’s delivery PIN was not entered. Check with the buyer that the order arrived, write why it is finished without the PIN, then confirm again.",
       "forbidden": "Only a full admin can finish a delivery without the buyer’s PIN.",
       "label": "Why is this delivered without the PIN?",
       "hint": "At least 10 characters. It is kept in the audit log. Never write the PIN here.",
