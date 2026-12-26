@@ -26,8 +26,8 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from app.errors import AppError
 from app.services.commissions.engine import compute_order_commission
-from app.services.notifications.dedupe import build_dedupe_key
 from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.payments.gate import payments_enabled
 from app.services.stock.claim import sql_uuid
 
 if TYPE_CHECKING:
@@ -44,10 +44,9 @@ SERVICE_COMMISSION_CATEGORY = "services"
 DEFAULT_SERVICE_COMMISSION_BPS = 1200
 
 ACCEPTABLE_JOB_STATUSES = frozenset({"open", "quoted"})
-ACCEPT_OUTBOX_EVENT = "service_quote_accepted"
-OUTBOX_CHANNEL = "whatsapp"
 QUOTE_EXPIRED_AT_ACCEPT_ERROR = "rfq_quote_expired_at_accept"
 QUOTE_PRICE_CHANGED_ERROR = "quote price changed"
+PROVIDER_UNAVAILABLE_ERROR = "rfq_provider_unavailable"
 
 # Services are provider-delivered; orders.fulfilment check allows delivery|pickup.
 SERVICE_FULFILMENT = "pickup"
@@ -82,6 +81,27 @@ class BalanceItemResult:
     balance_order_item_id: str | None
     balance_ngwee: int
     created: bool
+
+
+def provider_unavailable() -> AppError:
+    """The shop is suspended or not approved: nobody can start new work with it."""
+    return AppError(
+        code="conflict",
+        message="This provider is not taking bookings right now",
+        http_status=409,
+        details={"message_key": "services.booking.errors.providerUnavailable"},
+    )
+
+
+def require_online_payment() -> None:
+    """A service is paid online only, so don't start one that nobody can pay for."""
+    if not payments_enabled():
+        raise AppError(
+            code="payments_disabled",
+            message="Online payment is off right now, so services can't be booked. Try again later",
+            http_status=503,
+            details={"message_key": "services.booking.errors.paymentsOff"},
+        )
 
 
 def accept_idempotency_key(quote_id: str) -> str:
@@ -484,21 +504,6 @@ def accept_quote(
             f", {int(offer.list_total_ngwee)}, {int(offer.discount_ngwee)}"
         )
 
-    dedupe_key = build_dedupe_key(ACCEPT_OUTBOX_EVENT, f"{job_id}:{quote_id}", OUTBOX_CHANNEL)
-    payload = {
-        "job_id": job_id,
-        "quote_id": quote_id,
-        "vendor_id": provider_vendor_id,
-        "order_id": order_id,
-        "deposit_ngwee": deposit_ngwee,
-        "total_job_ngwee": total_job_ngwee,
-        # Recipient of the accepted-quote notification = the provider (vendor owner).
-        # The dispatcher resolves their phone/`to` + locale from this before the
-        # WhatsApp adapter renders `service_quote_accepted` (registered on all three
-        # channels), so the row is dispatchable rather than a templateless dead-letter.
-        "recipient_id": provider_owner_user_id,
-    }
-
     script = f"""
 BEGIN;
 DO $accept$
@@ -509,6 +514,8 @@ BEGIN
  PERFORM 1 FROM public.jobs WHERE id={job_sql} AND customer_id={customer_sql}
    AND status IN ('open','quoted') FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'job no longer available for acceptance'; END IF;
+ PERFORM 1 FROM public.vendors WHERE id={vendor_sql} AND status='active' FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION '{PROVIDER_UNAVAILABLE_ERROR}'; END IF;
  SELECT expires_at, amount_ngwee INTO v_quote_expires_at, v_amount_ngwee FROM public.job_quotes
    WHERE id={quote_sql} AND job_id={job_sql} AND status='submitted' FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'quote no longer available for acceptance'; END IF;
@@ -547,10 +554,6 @@ UPDATE public.jobs SET status = 'accepted'
 -- obligation creation remain inside the same BEGIN/COMMIT transaction.
 SELECT public.create_service_payment_obligations(
  {order_sql}, {job_sql}, {customer_sql}, {total_job_ngwee}, {deposit_ngwee});
-INSERT INTO public.notification_outbox (dedupe_key, channel, template, payload, status)
-VALUES ({sql_literal(dedupe_key)}, '{OUTBOX_CHANNEL}', {sql_literal(ACCEPT_OUTBOX_EVENT)},
-  {_sql_json(payload)}::jsonb, 'pending')
-ON CONFLICT (dedupe_key) DO NOTHING;
 COMMIT;
 """
     result = run_sql_script(script)
@@ -572,6 +575,8 @@ COMMIT;
                 http_status=409,
                 details={"status": "expired"},
             )
+        if result.error and PROVIDER_UNAVAILABLE_ERROR in result.error:
+            raise provider_unavailable()
         raise AppError(
             code="internal_error",
             message="Failed to accept quote",

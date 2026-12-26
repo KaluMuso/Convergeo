@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from app.services.analytics.funnel import record_event_best_effort
@@ -13,6 +14,9 @@ from app.services.notifications.events import (
 )
 from app.services.orders.email_context import build_order_email_context
 from app.services.orders.email_recommendations import related_picks
+from app.services.orders.service_orders import paid_service_notice
+
+logger = logging.getLogger(__name__)
 
 # Events whose email carries a 'You may also like' block.
 _RECOMMENDATION_EVENTS = frozenset({"order_confirmed", "order_delivered"})
@@ -104,6 +108,28 @@ def emit_order_lifecycle(
     recipient_id = _resolve_recipient(client, audience=mapping.audience, order_row=order_row)
     if not recipient_id:
         return None
+
+    if event == "order_placed":
+        # A paid service is a job to start, not a parcel to pack.
+        try:
+            service = paid_service_notice(client, order_id)
+        except Exception:
+            # The shop must hear about a paid order even when this lookup fails.
+            logger.exception("order_events.service_lookup_failed")
+            service = None
+        if service is not None:
+            service_entity, service_payload = service
+            return emit_event(
+                client,
+                event="quote_accepted",
+                entity_id=service_entity,
+                recipient_id=recipient_id,
+                payload={
+                    **service_payload,
+                    "order_id": order_id,
+                    "vendor_id": str(order_row.get("vendor_id") or ""),
+                },
+            )
 
     payload: dict[str, Any] = {
         "order_id": order_id,

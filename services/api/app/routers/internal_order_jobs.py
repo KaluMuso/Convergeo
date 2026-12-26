@@ -22,6 +22,7 @@ from app.services.escrow.release import (
     evaluate_and_release,
 )
 from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.orders.service_orders import IS_SERVICE_ORDER_SQL
 from app.services.orders.state import (
     IN_FLIGHT_ATTEMPT_MAX_AGE_MINUTES,
     SYSTEM_ACTOR_ID,
@@ -394,6 +395,7 @@ SELECT o.id::text
 FROM public.orders o
 WHERE o.status = 'placed'
   AND o.cod = false
+  AND NOT {IS_SERVICE_ORDER_SQL}
   AND public.order_has_collected_money(o.id)
   AND (
     SELECT max(p.updated_at)

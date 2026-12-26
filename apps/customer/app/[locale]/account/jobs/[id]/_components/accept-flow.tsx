@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
+import { bookingBlockedKey } from "../../../../../../lib/booking-blocked";
 import { customerAuth, useSession } from "../../../../../../lib/customer-session";
 
 export const DEFAULT_DEPOSIT_PCT = 100;
@@ -70,6 +71,7 @@ function ActiveAcceptFlow({
   userId: string;
 }) {
   const t = useTranslations("services.accept");
+  const booking = useTranslations("services.booking");
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +113,10 @@ function ActiveAcceptFlow({
       );
     } catch (err) {
       if (!isCurrent()) return;
-      if (err instanceof ApiError && err.status === 403) {
+      const blocked = bookingBlockedKey(err);
+      if (blocked) {
+        setError(booking(blocked));
+      } else if (err instanceof ApiError && err.status === 403) {
         setError(t("errors.notOwner"));
       } else if (err instanceof ApiError && err.code === "service.price_changed") {
         setError(t("errors.priceChanged"));
@@ -126,7 +131,18 @@ function ActiveAcceptFlow({
       acceptInFlight.current = false;
       onPendingChange?.(false);
     }
-  }, [getToken, isCurrent, jobId, quoteId, locale, onPendingChange, router, t, totalNgwee]);
+  }, [
+    booking,
+    getToken,
+    isCurrent,
+    jobId,
+    quoteId,
+    locale,
+    onPendingChange,
+    router,
+    t,
+    totalNgwee,
+  ]);
 
   return (
     <section className="space-y-4 rounded border border-border bg-surface p-4">

@@ -368,7 +368,8 @@
         "notProvider": "Provider fye uwa assigned angamarka uyu umulimo ugapwa.",
         "notFound": "Uyu umulimo tausangwa.",
         "generic": "Tatwakwanisha ukumarka umulimo ugapwa. Esheni again.",
-        "rateLimited": "Requests shingi. Loleni akanya."
+        "rateLimited": "Requests shingi. Loleni akanya.",
+        "notPaid": "⚠ The customer has not paid for this job yet. You can mark it done after the payment arrives."
       }
     },
     "customer": {
@@ -433,7 +434,9 @@
       "notBookable": "Iyi service taikaliko pa direct booking pano.",
       "ownService": "Tamungabooka service yenu.",
       "rateLimited": "Requests shingi. Loleni akanya.",
-      "generic": "Tatwakwanisha ukutampa booking yenu. Esheni again."
+      "generic": "Tatwakwanisha ukutampa booking yenu. Esheni again.",
+      "providerUnavailable": "⚠ This provider is not taking bookings right now. Please choose another provider.",
+      "paymentsOff": "⚠ Online payment is not available right now, so services can't be booked yet. Please try again later."
     }
   },
   "funding": {

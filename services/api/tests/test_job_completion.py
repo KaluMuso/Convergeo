@@ -87,6 +87,12 @@ def _seed_vendor_payable(conn: PgConn, vendor_id: str) -> None:
     )
 
 
+@pytest.fixture(autouse=True)
+def _job_already_paid(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests settle the money after "done"; test_service_order_steps covers the order."""
+    monkeypatch.setattr("app.routers.job_completion._deposit_paid", lambda _order_id: True)
+
+
 @pytest.fixture(scope="module")
 def db() -> Generator[PgConn, None, None]:
     url = resolve_db_url()

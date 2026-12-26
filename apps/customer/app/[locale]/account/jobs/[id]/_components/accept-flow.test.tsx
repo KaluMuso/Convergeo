@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ApiError } from "@vergeo/config";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -34,10 +35,12 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("@vergeo/config", () => {
   class ApiError extends Error {
-    status: number;
-    constructor(message: string, status: number) {
-      super(message);
-      this.status = status;
+    constructor(
+      readonly code: string,
+      readonly status: number,
+      readonly details: Record<string, unknown> = {},
+    ) {
+      super(code);
     }
   }
   return {
@@ -217,7 +220,9 @@ it("allows retry after a failed accept using the refreshed same-account token", 
   const view = renderFlow();
   mocks.request.mockRejectedValueOnce(new Error("network"));
   await userEvent.setup().click(screen.getByRole("button", { name: /accept and pay/i }));
-  await waitFor(() => expect(screen.getByRole("button", { name: /accept and pay/i })).toBeEnabled());
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: /accept and pay/i })).toBeEnabled(),
+  );
   mocks.auth.session = {
     user: { id: "account-a" },
     access_token: "token-a-refreshed",
@@ -228,4 +233,25 @@ it("allows retry after a failed accept using the refreshed same-account token", 
   await waitFor(() => expect(mocks.push).toHaveBeenCalledTimes(1));
   expect(mocks.request).toHaveBeenCalledTimes(2);
   expect(mocks.getToken?.()).toBe("token-a-refreshed");
+});
+
+it.each([
+  ["payments_disabled", 503, {}, /online payment is not available/i],
+  [
+    "conflict",
+    409,
+    { message_key: "services.booking.errors.providerUnavailable" },
+    /not taking bookings/i,
+  ],
+  ["conflict", 409, {}, /can no longer be accepted/i],
+])("says why the quote cannot be accepted: %s %s", async (code, status, details, text) => {
+  renderFlow();
+  const FakeError = ApiError as unknown as new (
+    code: string,
+    status: number,
+    details: Record<string, unknown>,
+  ) => Error;
+  mocks.request.mockRejectedValueOnce(new FakeError(code, status, details));
+  await userEvent.setup().click(screen.getByRole("button", { name: /accept and pay/i }));
+  expect(await screen.findByText(text)).toBeInTheDocument();
 });

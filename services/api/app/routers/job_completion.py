@@ -168,6 +168,23 @@ LIMIT 1;
     )
 
 
+def _deposit_paid(order_id: str) -> bool:
+    """The upfront payment for the job has arrived (the full money check is at confirm)."""
+    result = run_sql_script(
+        f"""
+SELECT count(*)::text
+FROM public.orders o
+JOIN public.payments p ON p.checkout_group_id = o.checkout_group_id AND p.status = 'success'
+WHERE o.id = {sql_uuid(order_id, "order_id")};
+"""
+    )
+    if not result.ok:
+        raise AppError(
+            code="internal_error", message="Could not check the payment", http_status=500
+        )
+    return bool(result.rows and result.rows[0] not in {"", "0"})
+
+
 def _vendor_owner_user_id(vendor_id: str) -> str | None:
     vendor_sql = sql_uuid(vendor_id, "vendor_id")
     result = run_sql_script(
@@ -403,6 +420,14 @@ def mark_job_complete(job_id: str, provider_user_id: str) -> MarkCompleteResult:
         )
     if _provider_marked_at(job_id) is not None:
         return MarkCompleteResult(job_id=job_id, order_id=order.order_id, marked=False)
+
+    if not _deposit_paid(order.order_id):
+        raise AppError(
+            code="service.not_paid",
+            message="The customer has not paid for this job yet",
+            http_status=409,
+            details={"message_key": "services.completion.errors.notPaid"},
+        )
 
     _record_audit(
         actor_id=provider_user_id,

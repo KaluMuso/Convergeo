@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useRef, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
+import { bookingBlockedKey } from "../../../../../../lib/booking-blocked";
 import { useSession } from "../../../../../../lib/customer-session";
 
 const DEFAULT_DEPOSIT_PCT = 100;
@@ -86,7 +87,10 @@ export function BookService({
         `/${locale}/checkout?group=${encodeURIComponent(result.checkout_group_id)}&kind=service_deposit`,
       );
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
+      const blocked = bookingBlockedKey(err);
+      if (blocked) {
+        setError(t(blocked));
+      } else if (err instanceof ApiError && err.status === 401) {
         setError(t("errors.authRequired"));
       } else if (err instanceof ApiError && err.status === 409) {
         setError(t("errors.notBookable"));

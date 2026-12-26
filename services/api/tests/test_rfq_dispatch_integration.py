@@ -43,14 +43,13 @@ import pytest
 from app.routers import rfq as rfq_router
 from app.services.notifications.adapters.base import FailureKind, NoopAdapter, OutboxMessage
 from app.services.notifications.adapters.whatsapp import WhatsAppAdapter
-from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.notifications.dispatcher import NotificationDispatcher
 from app.services.notifications.templates.whatsapp import (
     TemplateRenderError,
     render_whatsapp_template,
 )
+from app.services.orders.events import emit_order_lifecycle
 from app.services.rfq import broadcast as broadcast_service
-from app.services.rfq.engagement import ACCEPT_OUTBOX_EVENT, OUTBOX_CHANNEL
 
 CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
 VENDOR_A_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
@@ -568,11 +567,9 @@ async def test_provider_privacy_one_row_each_no_customer_pii() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# 4. Accepted-quote provider notification (service_quote_accepted) is a         #
-#    dispatchable outbox contract — closes the same templateless dead-letter    #
-#    gap on the quote-acceptance path. accept_quote() runs against a real DB     #
-#    (SUPABASE_DB_URL), so this drives the exact outbox row it enqueues through  #
-#    the real dispatcher + adapter with no HTTP call.                            #
+# 4. Accepted-quote provider notification (service_quote_accepted) is sent     #
+#    when the accepted price is paid, as a dispatchable outbox row. This drives #
+#    it through the real dispatcher + adapter with no HTTP call.                #
 # --------------------------------------------------------------------------- #
 @pytest.mark.asyncio
 async def test_service_quote_accepted_outbox_is_dispatchable() -> None:
@@ -588,24 +585,23 @@ async def test_service_quote_accepted_outbox_is_dispatchable() -> None:
         }
     )
 
-    # The exact outbox contract accept_quote() commits (template id == event id, the
-    # provider owner as recipient_id, deposit/total ngwee), via the shared enqueue
-    # path the money-spine SQL insert mirrors.
-    row = enqueue_outbox_row(
-        fake,
-        event_type=ACCEPT_OUTBOX_EVENT,
-        entity_id=f"{JOB_ID}:quote-1",
-        channel=OUTBOX_CHANNEL,
-        template=ACCEPT_OUTBOX_EVENT,
-        payload={
-            "job_id": JOB_ID,
-            "quote_id": "quote-1",
-            "vendor_id": VENDOR_A_ID,
+    fake.table("vendors").rows.append({"id": VENDOR_A_ID, "owner_user_id": OWNER_A_ID})
+    fake.table("order_items").rows.append(
+        {
+            "id": "item-1",
             "order_id": "order-1",
-            "deposit_ngwee": 125_000,
-            "total_job_ngwee": 250_000,
-            "recipient_id": OWNER_A_ID,
-        },
+            "item_kind": "service_deposit",
+            "unit_price_ngwee": 125_000,
+        }
+    )
+    fake.table("order_item_services").rows.append(
+        {"order_item_id": "item-1", "job_id": JOB_ID, "quote_id": "quote-1"}
+    )
+    fake.table("job_quotes").rows.append({"id": "quote-1", "amount_ngwee": 250_000})
+
+    # What a successful payment emits for each order of the checkout.
+    row = emit_order_lifecycle(
+        fake, event="order_placed", order_row={"id": "order-1", "vendor_id": VENDOR_A_ID}
     )
     assert row is not None
     assert row["template"] == "service_quote_accepted"

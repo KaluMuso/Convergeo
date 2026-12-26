@@ -27,6 +27,7 @@ from app.services.dispatch.state import json_rows
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.orders.audit import run_sql_script
 from app.services.orders.events import emit_order_lifecycle
+from app.services.orders.service_orders import IS_SERVICE_ORDER_SQL
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +64,7 @@ SELECT json_build_object(
 FROM public.orders o
 JOIN public.vendors v ON v.id = o.vendor_id
 WHERE o.status = 'placed'
+  AND NOT {IS_SERVICE_ORDER_SQL}
   AND o.created_at <= now() - interval '{int(minutes)} minutes'
   AND (o.cod OR EXISTS (
     SELECT 1 FROM public.payments p

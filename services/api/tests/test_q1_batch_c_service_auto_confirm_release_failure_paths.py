@@ -86,7 +86,11 @@ def _job_id_for_order(db: PgConn, order_id: str) -> str:
     return row.rows[0]
 
 
-def test_auto_confirm_after_window_releases_exactly_once(db: PgConn, db_url_env: None) -> None:
+def test_auto_confirm_after_window_releases_exactly_once(
+    db: PgConn, db_url_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # This older fixture funds the job after "done"; the paid-first rule has its own tests.
+    monkeypatch.setattr("app.routers.job_completion._deposit_paid", lambda _order_id: True)
     accepted = _accept(db, total=280_000)
     job_id = _job_id_for_order(db, accepted.order_id)
     provider = _vendor_owner(db, accepted.vendor_id)

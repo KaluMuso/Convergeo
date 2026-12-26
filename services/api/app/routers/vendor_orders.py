@@ -14,6 +14,7 @@ from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.events import emit_order_lifecycle
+from app.services.orders.service_orders import is_service_order
 from app.services.orders.state import (
     PREPAID_PAYMENT_REQUIRED_EVENTS,
     ActorRole,
@@ -329,7 +330,12 @@ def _available_vendor_actions(
     paid: bool = True,
     cod: bool = False,
     courier_dispatch: bool = False,
+    service: bool = False,
 ) -> list[VendorActionName]:
+    if service:
+        # Finished from the job page (services/orders/service_orders.py); the provider can
+        # only turn it down here, with the same refund as any paid order.
+        return ["reject"] if status == "placed" else []
     actions: list[VendorActionName] = []
     prepaid_unpaid = (not cod) and (not paid)
     for action_name, event in ACTION_EVENT_MAP.items():
@@ -575,6 +581,7 @@ def _build_order_detail(
             paid=paid,
             cod=cod,
             courier_dispatch=fulfilment == "delivery" and courier_dispatch_owns_shipping(order_id),
+            service=is_service_order(service_client.client, order_id),
         ),
     )
 

@@ -15,6 +15,7 @@ from typing import Any, Literal
 
 from app.errors import AppError
 from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.rfq.engagement import provider_unavailable
 from app.services.stock.claim import sql_uuid
 
 FreeBookingStatus = Literal["requested", "accepted", "declined", "cancelled"]
@@ -91,7 +92,8 @@ def request_free_booking(
 
     svc_row = run_sql_script(
         f"""
-SELECT concat_ws('|', s.vendor_id, s.status, s.is_free, coalesce(v.owner_user_id::text, ''))
+SELECT concat_ws('|', s.vendor_id, s.status, s.is_free, v.status,
+  coalesce(v.owner_user_id::text, ''))
 FROM public.services s JOIN public.vendors v ON v.id = s.vendor_id
 WHERE s.id = {svc};
 """
@@ -100,7 +102,7 @@ WHERE s.id = {svc};
         raise RuntimeError(f"free booking service lookup failed: {svc_row.error}")
     if not svc_row.rows:
         raise _not_found()
-    vendor_id, status, is_free, owner = svc_row.rows[0].split("|")
+    vendor_id, status, is_free, provider_status, owner = svc_row.rows[0].split("|")
     if status != "active":
         raise _not_found()
     if is_free not in ("t", "true"):
@@ -110,6 +112,8 @@ WHERE s.id = {svc};
             http_status=409,
             details={"message_key": "services.freeBooking.errors.notFree"},
         )
+    if provider_status != "active":
+        raise provider_unavailable()
     if owner and owner == customer_id:
         raise AppError(
             code="forbidden",

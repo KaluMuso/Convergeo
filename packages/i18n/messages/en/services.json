@@ -413,7 +413,8 @@
         "notProvider": "Only the assigned provider can mark this job complete.",
         "notFound": "This job could not be found.",
         "generic": "Could not mark the job complete. Please try again.",
-        "rateLimited": "Too many requests. Please wait a moment."
+        "rateLimited": "Too many requests. Please wait a moment.",
+        "notPaid": "The customer has not paid for this job yet. You can mark it done after the payment arrives."
       }
     },
     "customer": {
@@ -478,7 +479,9 @@
       "notBookable": "This service is not available for direct booking right now.",
       "ownService": "You cannot book your own service.",
       "rateLimited": "Too many requests. Please wait a moment.",
-      "generic": "Could not start your booking. Please try again."
+      "generic": "Could not start your booking. Please try again.",
+      "providerUnavailable": "This provider is not taking bookings right now. Please choose another provider.",
+      "paymentsOff": "Online payment is not available right now, so services can't be booked yet. Please try again later."
     }
   },
   "funding": {

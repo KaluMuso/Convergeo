@@ -25,6 +25,7 @@ from app.services.rfq.engagement import (
     AcceptResult,
     _load_existing_accept,
     accept_quote,
+    provider_unavailable,
 )
 from app.services.stock.claim import sql_uuid
 
@@ -66,17 +67,19 @@ def _load_service(client: ServiceRoleClient, service_id: str) -> dict[str, Any] 
     )
 
 
-def _vendor_owner_id(client: ServiceRoleClient, vendor_id: str) -> str | None:
+def _load_provider(client: ServiceRoleClient, vendor_id: str) -> tuple[str | None, str]:
+    """(owner user id, vendor status) of the shop behind a service."""
     row = _single_row(
         client.client.table("vendors")
-        .select("owner_user_id")
+        .select("owner_user_id, status")
         .eq("id", vendor_id)
         .maybe_single()
         .execute()
     )
-    if row and row.get("owner_user_id"):
-        return str(row["owner_user_id"])
-    return None
+    if row is None:
+        return None, ""
+    owner = row.get("owner_user_id")
+    return (str(owner) if owner else None), str(row.get("status") or "")
 
 
 def create_booking(
@@ -128,6 +131,9 @@ def create_booking(
         )
 
     vendor_id = str(service["vendor_id"])
+    owner_id, provider_status = _load_provider(service_client, vendor_id)
+    if provider_status != "active":
+        raise provider_unavailable()
     offer_price = None
     if offer_id is not None:
         from app.services.offers.service_bookings import price_service_booking
@@ -141,7 +147,6 @@ def create_booking(
             offer_id=offer_id,
         )
         price = offer_price.final_total_ngwee
-    owner_id = _vendor_owner_id(service_client, vendor_id)
     if owner_id is not None and owner_id == customer_id:
         raise AppError(
             code="forbidden",
