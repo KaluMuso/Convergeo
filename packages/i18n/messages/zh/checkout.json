@@ -291,6 +291,8 @@
       },
       "codNotForTickets": "订单包含活动门票时，不支持货到付款。",
       "codNeedsVerifiedPhone": "货到付款需要已验证的电话号码。请使用 Mobile Money 或银行卡付款，或到店自提。",
+      "codSwitchedOff": "货到付款目前未开放。请使用 Mobile Money 或银行卡付款。",
+      "codNotForThisOrder": "此订单不能用现金付款。使用优惠券或作为礼物的订单须用 Mobile Money 或银行卡付款。",
       "pilotOrderLimit": "试点期间，单笔订单最高限额为 {limit}，请减少购物车中的商品。",
       "pilotDailyLimit": "试点期间，您每天最多可下单 {limit}。您今天还可再下单 {remaining}。",
       "pilotPlatformLimit": "平台试点期间今日下单总额已达上限，请明天再试。",

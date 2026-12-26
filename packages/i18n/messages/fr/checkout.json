@@ -297,6 +297,8 @@
       },
       "codNotForTickets": "Le paiement à la livraison n'est pas disponible quand la commande contient des billets.",
       "codNeedsVerifiedPhone": "Le paiement à la livraison nécessite un numéro de téléphone vérifié. Payez par Mobile Money ou par carte, ou retirez en magasin.",
+      "codSwitchedOff": "Le paiement à la livraison n'est pas ouvert pour le moment. Payez par Mobile Money ou par carte.",
+      "codNotForThisOrder": "Cette commande ne peut pas être payée en espèces. Les commandes avec un coupon ou un cadeau se paient par Mobile Money ou par carte.",
       "pilotOrderLimit": "Une seule commande ne peut pas dépasser {limit} pendant notre pilote. Veuillez réduire votre panier.",
       "pilotDailyLimit": "Vous pouvez passer jusqu'à {limit} de commandes par jour pendant notre pilote. Il vous reste {remaining} aujourd'hui.",
       "pilotPlatformLimit": "Nous avons atteint la limite quotidienne de commandes de notre pilote. Veuillez réessayer demain.",
