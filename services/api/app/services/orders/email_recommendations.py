@@ -217,7 +217,8 @@ def display_picks(
             "image_url": image,
             "item_url": (
                 f"{public_site_url()}/en/p/{product['slug']}"
-                f"?utm_source=email&utm_medium={utm_medium}&utm_campaign={utm_campaign}"
+                f"?listing={row['id']}"  # the shop whose price the email shows
+                f"&utm_source=email&utm_medium={utm_medium}&utm_campaign={utm_campaign}"
             ),
         }
         picks.append((str(row["id"]), pick))
