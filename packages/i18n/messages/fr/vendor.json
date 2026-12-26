@@ -1865,6 +1865,7 @@
       "methodFailed": "Impossible d'enregistrer le numéro. Réessayez.",
       "otpFailed": "Code faux ou expiré. Demandez-en un nouveau.",
       "nameMismatch": "Le nom de ce numéro mobile money n'est pas le vôtre. Utilisez un numéro à votre nom.",
+      "numberInUse": "Une autre boutique utilise déjà ce numéro. Utilisez un autre numéro, ou contactez l'assistance s'il est à vous.",
       "kycRequired": "Terminez la vérification d'identité (KYC) avant de changer le numéro de réception.",
       "payoutsPaused": "Vous avez changé de numéro : les envois sont suspendus 24 heures.",
       "rateLimited": "Trop d'essais. Attendez une minute, puis réessayez.",

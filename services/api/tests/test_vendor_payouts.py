@@ -25,6 +25,7 @@ from app.services.orders.audit import SqlResult
 from app.services.payouts.execution import execute_vendor_payout
 from app.services.payouts.resolve_check import VendorPayoutProfile
 from fastapi.testclient import TestClient
+from postgrest.exceptions import APIError
 
 USER_A_ID = "11111111-1111-1111-1111-111111111111"
 USER_B_ID = "22222222-2222-2222-2222-222222222222"
@@ -35,6 +36,13 @@ TOKEN_B = "vendor-b-token"
 MIGRATION_0021 = (
     Path(__file__).resolve().parents[3] / "supabase/migrations/0021_vendor_payout_method.sql"
 )
+
+
+def _column(row: dict[str, Any], column: str) -> Any:
+    """Read ``col`` or PostgREST's ``col->>key``."""
+    name, _, key = column.partition("->>")
+    value = row.get(name)
+    return value.get(key) if key and isinstance(value, dict) else value
 
 
 class FakeQuery:
@@ -115,7 +123,7 @@ class FakeQuery:
             if op == "eq" and row.get(column) != value:
                 return False
         for column, values in self._in_filters:
-            if row.get(column) not in values:
+            if _column(row, column) not in values:
                 return False
         return True
 
@@ -126,7 +134,7 @@ class FakeQuery:
                 rows = [row for row in rows if row.get(column) == value]
         for column, values in self._in_filters:
             allowed = set(values)
-            rows = [row for row in rows if row.get(column) in allowed]
+            rows = [row for row in rows if _column(row, column) in allowed]
         return rows
 
 
@@ -428,6 +436,105 @@ def test_method_change_emits_notification(
         or str(row.get("dedupe_key", "")).startswith("payout_method_changed:")
         for row in outbox
     )
+
+
+def _save_number(api_client: TestClient, *, name_matches: bool = True) -> Any:
+    with (
+        patch("app.routers.vendor_payouts.verify_reauth_otp", return_value=None),
+        patch(
+            "app.routers.vendor_payouts.resolve_and_score_momo_name",
+            new_callable=AsyncMock,
+            return_value=MomoNameMatchResult(
+                phone="0967888777",
+                operator="mtn",
+                resolved_name="Chanda Mwansa" if name_matches else "Someone Else",
+                legal_name="Chanda Mwansa",
+                match_score=1.0 if name_matches else 0.1,
+                matched=name_matches,
+                recorded_at=datetime.now(UTC).isoformat(),
+                raw={},
+            ),
+        ),
+    ):
+        return api_client.post(
+            "/vendor/payouts/method",
+            headers={"Authorization": f"Bearer {TOKEN_A}"},
+            json={"payout_msisdn": "0967888777", "payout_rail": "mtn", "otp": "123456"},
+        )
+
+
+@pytest.mark.parametrize("stored", ["0967888777", "260967888777", "+260967888777"])
+def test_number_of_another_shop_owner_is_refused(
+    fake_client: FakeSupabaseClient, api_client: TestClient, stored: str
+) -> None:
+    rows = {row["id"]: row for row in fake_client.tables["vendors"].rows}
+    rows[VENDOR_B_ID]["payout_msisdn"] = stored
+
+    response = _save_number(api_client)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "payout.number_in_use"
+    assert VENDOR_B_ID not in response.text
+    assert rows[VENDOR_A_ID]["payout_msisdn"] is None
+    assert rows[VENDOR_A_ID]["payout_hold_until"] is None
+    assert fake_client.tables["notification_outbox"].rows == []
+
+
+@pytest.mark.parametrize(
+    ("other_saved", "status", "expected"),
+    [
+        (None, "approved", 409),  # paid on the number from its ID check
+        ("0961111111", "approved", 200),  # moved to another number since
+        (None, "rejected", 200),
+    ],
+)
+def test_number_from_another_shops_id_check(
+    fake_client: FakeSupabaseClient,
+    api_client: TestClient,
+    other_saved: str | None,
+    status: str,
+    expected: int,
+) -> None:
+    vendors = {row["id"]: row for row in fake_client.tables["vendors"].rows}
+    vendors[VENDOR_B_ID]["payout_msisdn"] = other_saved
+    checks = {row["vendor_id"]: row for row in fake_client.tables["kyc_records"].rows}
+    checks[VENDOR_B_ID]["status"] = status
+    checks[VENDOR_B_ID]["momo_name_match"]["phone"] = "0967888777"
+
+    assert _save_number(api_client).status_code == expected
+
+
+def test_database_refusal_gets_the_same_answer(
+    fake_client: FakeSupabaseClient, api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(_payload: dict[str, Any]) -> FakeQuery:
+        raise APIError({"message": "payout_msisdn_other_owner", "code": "P0001"})
+
+    monkeypatch.setattr(fake_client.tables["vendors"], "update", refuse)
+    response = _save_number(api_client)
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "payout.number_in_use"
+
+
+def test_second_shop_of_the_same_owner_may_share_the_number(
+    fake_client: FakeSupabaseClient,
+) -> None:
+    from app.routers.vendor_payouts import _assert_payout_number_free
+
+    fake_client.tables["vendors"].rows.append(
+        {"id": str(uuid4()), "owner_user_id": USER_A_ID, "payout_msisdn": "0967888777"}
+    )
+    _assert_payout_number_free(fake_client, owner_user_id=USER_A_ID, normalized_msisdn="0967888777")
+
+
+def test_name_check_answers_before_the_number_check(
+    fake_client: FakeSupabaseClient, api_client: TestClient
+) -> None:
+    """A person who doesn't own the number must not learn that a shop uses it."""
+    rows = {row["id"]: row for row in fake_client.tables["vendors"].rows}
+    rows[VENDOR_B_ID]["payout_msisdn"] = "0967888777"
+    response = _save_number(api_client, name_matches=False)
+    assert response.json()["error"]["code"] == "payout_method_name_mismatch"
 
 
 def test_statement_generation_ngwee_exact() -> None:
