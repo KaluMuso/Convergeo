@@ -168,14 +168,17 @@ export function DisputePageView({
         baseUrl: getApiBaseUrl(),
         getToken: () => accessToken,
       });
-      const response = await client.request<DisputeResponse>(`/disputes/orders/${orderId}`, {
+      await client.request(`/disputes/orders/${orderId}`, {
         method: "POST",
         body: JSON.stringify({
           description,
           evidence_paths: evidencePaths,
         }),
       });
-      setDispute(response);
+      // The open call only returns the new id and status, not the history. Load the full
+      // dispute so the page has everything it shows.
+      const loaded = await client.request<DisputeResponse>(`/disputes/orders/${orderId}`);
+      setDispute(loaded);
       setSuccess(true);
       router.refresh();
     } catch (caught) {
@@ -218,11 +221,11 @@ export function DisputePageView({
           {dispute.vendor_response ? (
             <p className="text-sm text-text-2">{dispute.vendor_response}</p>
           ) : null}
-          {dispute.timeline.length > 0 ? (
+          {(dispute.timeline ?? []).length > 0 ? (
             <div className="space-y-2">
               <h3 className="font-display text-h3 text-display-ink">{labels.timelineTitle}</h3>
               <ol className="space-y-2 text-sm text-text-2">
-                {dispute.timeline.map((entry) => (
+                {(dispute.timeline ?? []).map((entry) => (
                   <li key={`${entry.at}-${entry.to_status}`}>
                     {statusLabel(entry.to_status, labels)}
                     {entry.note ? t("timelineNote", { note: entry.note }) : null}
