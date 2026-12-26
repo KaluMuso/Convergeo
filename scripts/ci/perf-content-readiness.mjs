@@ -361,10 +361,12 @@ function diagnostics(snapshot) {
 }
 
 // Checkout shows its loading placeholder until the session check settles, and the
-// snapshot is taken right after Lighthouse returns, so a slow settle looked like a
-// stuck page. Wait (bounded) for the placeholder to go; if it never goes, the
-// snapshot still fails as a loading placeholder. Applies to checkout only.
+// cart until the cart is read. The snapshot is taken right after Lighthouse returns,
+// which can be while the page is loading again (the back/forward cache audit reloads
+// it), so a slow settle looked like a stuck page. Wait (bounded) for the placeholder
+// to go; if it never goes, the snapshot still fails as a loading placeholder.
 export const CHECKOUT_SETTLE_TIMEOUT_MS = 15_000;
+const SETTLING_PAGES = ["/en/checkout", "/en/cart"];
 const CHECKOUT_SETTLE_INTERVAL_MS = 500;
 
 export async function inspectMeasuredContent(url, page, options = {}) {
@@ -376,7 +378,7 @@ export async function inspectMeasuredContent(url, page, options = {}) {
     if (!page || page.url() !== url)
       return { passed: false, reason: "measured_page_missing_or_changed" };
     let snapshot = await page.evaluate(readMeasuredSnapshot);
-    if (new URL(url).pathname === "/en/checkout") {
+    if (SETTLING_PAGES.includes(new URL(url).pathname)) {
       const deadline = Date.now() + settleTimeoutMs;
       while (snapshot?.skeleton === true && Date.now() < deadline) {
         await new Promise((resolve) => setTimeout(resolve, settleIntervalMs));
