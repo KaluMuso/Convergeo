@@ -128,7 +128,7 @@ describe("post-job draft resilience", () => {
     render(ui());
     expect(fields().description).toHaveValue("");
     expect(fields().area).toHaveValue("");
-    expect(fields().category).toHaveValue("home_services");
+    expect(fields().category).toHaveValue("home-services");
     expect(fields().budget).toHaveValue("flexible");
     expect(fields().date).toHaveValue("");
     expect(mocks.request).not.toHaveBeenCalled();
@@ -147,15 +147,15 @@ describe("post-job draft resilience", () => {
     render(ui());
     expect(fields().description).toHaveValue(draft.description);
     expect(fields().area).toHaveValue(draft.service_area);
-    expect(fields().category).toHaveValue("home_services");
+    expect(fields().category).toHaveValue("home-services");
     expect(fields().budget).toHaveValue("flexible");
     expect(fields().date).toHaveValue("");
   });
 
   it.each([
     [undefined, "cleaning"],
-    ["food-catering", "food_catering"],
-    ["tech_services", "tech_services"],
+    ["food-catering", "food-catering"],
+    ["tech_services", "tech-services"],
     ["unknown", "cleaning"],
   ])("restores a valid draft with initial category %s taking precedence", (initial, category) => {
     localStorage.setItem(key, JSON.stringify(draft));
@@ -286,7 +286,7 @@ describe("post-job draft resilience", () => {
     expect(mocks.request).toHaveBeenCalledExactlyOnceWith("/jobs", {
       method: "POST",
       body: JSON.stringify({
-        category: "home_services",
+        category: "home-services",
         description: "Fix the leaking tap",
         service_area: "Lusaka",
         preferred_date: null,

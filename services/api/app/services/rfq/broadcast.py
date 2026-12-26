@@ -6,6 +6,12 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.reviews.service_ratings import fetch_service_ratings
+from app.services.rfq.matching import (
+    area_score,
+    category_query_values,
+    load_category_tree,
+)
 
 DEFAULT_BROADCAST_CAP = 8
 CONFIG_KEY_BROADCAST_CAP = "rfq_broadcast_cap"
@@ -84,57 +90,6 @@ def _read_broadcast_cap(client: Any) -> int:
     return DEFAULT_BROADCAST_CAP
 
 
-def _normalize_area(value: str | None) -> str:
-    if not value:
-        return ""
-    return " ".join(value.strip().lower().split())
-
-
-def _proximity_score(service_area: str | None, requested_area: str) -> float:
-    normalized_service = _normalize_area(service_area)
-    normalized_request = _normalize_area(requested_area)
-    if not normalized_request:
-        return 0.0
-    if normalized_service == normalized_request:
-        return 100.0
-    if normalized_service and (
-        normalized_request in normalized_service or normalized_service in normalized_request
-    ):
-        return 50.0
-    return 0.0
-
-
-def _vendor_average_rating(client: Any, vendor_id: str) -> float | None:
-    orders_response = client.table("orders").select("id").eq("vendor_id", vendor_id).execute()
-    order_ids = [str(row["id"]) for row in _rows(orders_response) if row.get("id")]
-    if not order_ids:
-        return None
-
-    items_response = (
-        client.table("order_items").select("id, order_id").in_("order_id", order_ids).execute()
-    )
-    order_id_by_item = {
-        str(item["id"]): str(item["order_id"])
-        for item in _rows(items_response)
-        if item.get("id") and item.get("order_id")
-    }
-    if not order_id_by_item:
-        return None
-
-    reviews_response = (
-        client.table("reviews").select("rating, order_item_id").eq("status", "published").execute()
-    )
-    ratings: list[int] = []
-    for review in _rows(reviews_response):
-        item_id = str(review.get("order_item_id", ""))
-        order_id = order_id_by_item.get(item_id)
-        if order_id in order_ids and isinstance(review.get("rating"), int):
-            ratings.append(review["rating"])
-    if not ratings:
-        return None
-    return sum(ratings) / len(ratings)
-
-
 def _rank_provider(
     *,
     preferred_badge: bool,
@@ -152,73 +107,72 @@ def match_providers(
     category: str,
     service_area: str,
     cap: int | None = None,
+    exclude_owner_id: str | None = None,
 ) -> list[MatchedProvider]:
-    """Select active services/vendors by category and service-area, rank, and cap."""
-    client = service_client.client
-    effective_cap = cap if cap is not None and cap > 0 else _read_broadcast_cap(client)
+    """Active providers for a job's category and area, best first.
 
-    services_response = (
+    ``cap=None`` returns every match; the broadcast passes the configured limit itself.
+    ``exclude_owner_id`` leaves out shops owned by the person who posted the job.
+    """
+    client = service_client.client
+    wanted = load_category_tree(client).related(category)
+    services = _rows(
         client.table("services")
         .select("id, vendor_id, category, service_area, status")
         .eq("status", "active")
-        .eq("category", category)
+        .in_("category", category_query_values(wanted))
         .execute()
     )
-    services = _rows(services_response)
-    if not services:
+
+    # One entry per vendor: the listing that covers the area best.
+    best: dict[str, tuple[float, dict[str, Any]]] = {}
+    for service in services:
+        vendor_id = str(service.get("vendor_id") or "")
+        if not vendor_id:
+            continue
+        score = area_score(service.get("service_area"), service_area)
+        if score <= 0.0:
+            continue
+        if vendor_id not in best or score > best[vendor_id][0]:
+            best[vendor_id] = (score, service)
+    if not best:
         return []
 
-    vendor_ids = sorted({str(row["vendor_id"]) for row in services if row.get("vendor_id")})
-    if not vendor_ids:
-        return []
-
-    vendors_response = (
+    vendors = _rows(
         client.table("vendors")
         .select("id, owner_user_id, display_name, preferred_badge, status")
-        .in_("id", vendor_ids)
+        .in_("id", sorted(best))
         .eq("status", "active")
         .execute()
     )
-    vendors_by_id = {str(row["id"]): row for row in _rows(vendors_response) if row.get("id")}
+    ratings = fetch_service_ratings(client, [str(row["id"]) for row in vendors])
 
     candidates: list[MatchedProvider] = []
-    seen_vendors: set[str] = set()
-    for service in services:
-        vendor_id = str(service.get("vendor_id", ""))
-        if not vendor_id or vendor_id in seen_vendors:
+    for vendor in vendors:
+        vendor_id = str(vendor["id"])
+        owner_id = str(vendor.get("owner_user_id") or "")
+        if exclude_owner_id and owner_id == exclude_owner_id:
             continue
-        vendor = vendors_by_id.get(vendor_id)
-        if vendor is None:
-            continue
-
-        area = service.get("service_area")
-        if isinstance(area, str):
-            proximity = _proximity_score(area, service_area)
-        else:
-            proximity = 0.0
-        if proximity <= 0.0 and _normalize_area(service_area):
-            continue
-
-        average_rating = _vendor_average_rating(client, vendor_id)
+        proximity, service = best[vendor_id]
+        average_rating = ratings[vendor_id][0] if vendor_id in ratings else None
         preferred_badge = bool(vendor.get("preferred_badge"))
-        rank_score = _rank_provider(
-            preferred_badge=preferred_badge,
-            average_rating=average_rating,
-            proximity=proximity,
-        )
+        area = service.get("service_area")
         candidates.append(
             MatchedProvider(
                 vendor_id=vendor_id,
                 service_id=str(service["id"]),
-                owner_user_id=str(vendor.get("owner_user_id", "")),
+                owner_user_id=owner_id,
                 display_name=str(vendor.get("display_name", "")),
                 preferred_badge=preferred_badge,
                 average_rating=average_rating,
                 service_area=area if isinstance(area, str) else None,
-                rank_score=rank_score,
+                rank_score=_rank_provider(
+                    preferred_badge=preferred_badge,
+                    average_rating=average_rating,
+                    proximity=proximity,
+                ),
             )
         )
-        seen_vendors.add(vendor_id)
 
     candidates.sort(
         key=lambda item: (
@@ -227,7 +181,7 @@ def match_providers(
             item.display_name.lower(),
         )
     )
-    return candidates[:effective_cap]
+    return candidates if cap is None else candidates[:cap]
 
 
 def _flag_job_for_admin(
@@ -289,12 +243,13 @@ def broadcast_job(
     """Notify matched providers via outbox; flag admin when no matches."""
     client = service_client.client
     cap = _read_broadcast_cap(client)
-    providers = match_providers(
+    all_matches = match_providers(
         service_client,
         category=category,
         service_area=service_area,
-        cap=cap,
+        exclude_owner_id=customer_id,
     )
+    providers = all_matches[:cap]
 
     if not providers:
         admin_flagged = _flag_job_for_admin(
@@ -314,13 +269,14 @@ def broadcast_job(
             matched_vendor_ids=(),
         )
 
+    label = load_category_tree(client).label(category)
     notified = 0
     for provider in providers:
         payload = {
             "job_id": job_id,
             "vendor_id": provider.vendor_id,
             "service_id": provider.service_id,
-            "category": category,
+            "category": label,
             "service_area": service_area,
             "description_preview": description[:160],
             # The dispatcher resolves the provider's phone/`to` and locale from this
@@ -338,12 +294,6 @@ def broadcast_job(
         if row is not None:
             notified += 1
 
-    all_matches = match_providers(
-        service_client,
-        category=category,
-        service_area=service_area,
-        cap=None,
-    )
     return BroadcastResult(
         job_id=job_id,
         matched_count=len(providers),

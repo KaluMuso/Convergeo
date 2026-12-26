@@ -114,7 +114,7 @@ describe("job quote flow helpers", () => {
     await waitFor(() => {
       expect(mocks.request).toHaveBeenCalledWith("/jobs/job-1/quotes/quote-1/accept", {
         method: "POST",
-        body: JSON.stringify({}),
+        body: JSON.stringify({ amount_ngwee: 120_000 }),
       });
     });
     expect(mocks.push).toHaveBeenCalledWith("/en/checkout?group=checkout-1&kind=service_deposit");

@@ -32,6 +32,7 @@ from app.services.categories.taxonomy import (
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.listings.demo import fetch_demo_service_ids, has_non_genuine_media
 from app.services.moderation.prohibited import screen_listing
+from app.services.reviews.service_ratings import fetch_service_ratings
 from app.services.service_packages import state as package_state
 from fastapi import APIRouter, Depends, Query
 from pydantic import Field, field_validator, model_validator
@@ -637,31 +638,6 @@ def _sanitize_area(value: str | None) -> str | None:
     return cleaned or None
 
 
-def _fetch_vendor_ratings(client: Any, vendor_ids: list[str]) -> dict[str, tuple[float, int]]:
-    """Published-review average per vendor (reviews attribute to the provider vendor).
-
-    A read failure degrades to "no ratings": browse must not break on this extra.
-    """
-    if not vendor_ids:
-        return {}
-    try:
-        found = _rows(
-            client.table("service_reviews")
-            .select("provider_vendor_id, rating")
-            .in_("provider_vendor_id", vendor_ids)
-            .eq("status", "published")
-            .execute()
-        )
-    except Exception:
-        return {}
-    sums: dict[str, list[int]] = {}
-    for row in found:
-        rating = row.get("rating")
-        if isinstance(rating, int) and not isinstance(rating, bool):
-            sums.setdefault(str(row.get("provider_vendor_id")), []).append(rating)
-    return {vid: (round(sum(v) / len(v), 2), len(v)) for vid, v in sums.items() if v}
-
-
 def build_browse_response(
     client: Any,
     *,
@@ -703,7 +679,7 @@ def build_browse_response(
     public_rows = [row for row in rows if str(row.get("id") or "") not in demo_service_ids]
     vendor_ids = list({str(row.get("vendor_id")) for row in public_rows if row.get("vendor_id")})
     tiers = _fetch_response_tiers(client, vendor_ids)
-    ratings = _fetch_vendor_ratings(client, vendor_ids)
+    ratings = fetch_service_ratings(client, vendor_ids)
 
     items = [
         _to_browse_item(

@@ -357,7 +357,8 @@
       "mismatch": "该报价不属于此需求。",
       "invalidStatus": "此需求或报价已无法接受。",
       "generic": "无法启动定金支付。请重试。",
-      "rateLimited": "请求过于频繁。请稍候。"
+      "rateLimited": "请求过于频繁。请稍候。",
+      "priceChanged": "服务商已更改此报价。请先确认新价格再接受。"
     },
     "payIntro": "同意 {vendor} 的报价并安全付款。下一页将显示您现在需支付的金额。",
     "payCta": "接受并付款"

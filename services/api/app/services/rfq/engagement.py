@@ -47,6 +47,7 @@ ACCEPTABLE_JOB_STATUSES = frozenset({"open", "quoted"})
 ACCEPT_OUTBOX_EVENT = "service_quote_accepted"
 OUTBOX_CHANNEL = "whatsapp"
 QUOTE_EXPIRED_AT_ACCEPT_ERROR = "rfq_quote_expired_at_accept"
+QUOTE_PRICE_CHANGED_ERROR = "quote price changed"
 
 # Services are provider-delivered; orders.fulfilment check allows delivery|pickup.
 SERVICE_FULFILMENT = "pickup"
@@ -360,6 +361,15 @@ def _offer_guard_error(error: str | None) -> AppError | None:
     return None
 
 
+def _price_changed() -> AppError:
+    return AppError(
+        code="service.price_changed",
+        message="The provider has changed this price",
+        http_status=409,
+        details={"message_key": "services.accept.errors.priceChanged"},
+    )
+
+
 def accept_quote(
     service_client: ServiceRoleClient,
     *,
@@ -367,6 +377,7 @@ def accept_quote(
     quote_id: str,
     customer_id: str,
     offer: ServiceBookingPrice | None = None,
+    expected_total_ngwee: int | None = None,
 ) -> AcceptResult:
     """Accept a quote → create the deposit money spine (one order, single snapshot).
 
@@ -424,6 +435,9 @@ def accept_quote(
             http_status=409,
             details={"status": quote_status},
         )
+
+    if expected_total_ngwee is not None and expected_total_ngwee != total_job_ngwee:
+        raise _price_changed()
 
     deposit_pct = read_service_deposit_pct()
     rate_bps = _read_service_commission_bps()
@@ -490,15 +504,19 @@ BEGIN;
 DO $accept$
 DECLARE
  v_quote_expires_at timestamptz;
+ v_amount_ngwee bigint;
 BEGIN
  PERFORM 1 FROM public.jobs WHERE id={job_sql} AND customer_id={customer_sql}
    AND status IN ('open','quoted') FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'job no longer available for acceptance'; END IF;
- SELECT expires_at INTO v_quote_expires_at FROM public.job_quotes
+ SELECT expires_at, amount_ngwee INTO v_quote_expires_at, v_amount_ngwee FROM public.job_quotes
    WHERE id={quote_sql} AND job_id={job_sql} AND status='submitted' FOR UPDATE;
  IF NOT FOUND THEN RAISE EXCEPTION 'quote no longer available for acceptance'; END IF;
  IF v_quote_expires_at IS NOT NULL AND v_quote_expires_at <= clock_timestamp() THEN
    RAISE EXCEPTION '{QUOTE_EXPIRED_AT_ACCEPT_ERROR}';
+ END IF;
+ IF v_amount_ngwee <> {int(total_job_ngwee)} THEN
+   RAISE EXCEPTION '{QUOTE_PRICE_CHANGED_ERROR}';
  END IF;
 END $accept$;
 INSERT INTO public.checkout_groups (
@@ -545,6 +563,8 @@ COMMIT;
         offer_error = _offer_guard_error(result.error)
         if offer_error is not None:
             raise offer_error
+        if result.error and QUOTE_PRICE_CHANGED_ERROR in result.error:
+            raise _price_changed()
         if result.error and result.error.splitlines()[0].strip() == QUOTE_EXPIRED_AT_ACCEPT_ERROR:
             raise AppError(
                 code="invalid_transition",

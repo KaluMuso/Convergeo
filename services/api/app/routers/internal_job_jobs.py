@@ -10,7 +10,8 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.notifications.dedupe import enqueue_outbox_row
-from app.services.rfq.quote_expiry import persist_expired_submitted_quotes
+from app.services.rfq.matching import load_category_tree
+from app.services.rfq.quote_expiry import persist_expired_submitted_quotes, quote_effective_status
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 
@@ -21,6 +22,8 @@ _DEFAULT_INTERNAL_TOKEN = "dev-internal-job-jobs"
 DEFAULT_BATCH_LIMIT = 50
 MAX_BATCH_LIMIT = 200
 DEFAULT_EXPIRY_DAYS = 7
+#: How long a job stays open after its last price ended, so a provider can send a new one.
+REQUOTE_GRACE_DAYS = 3
 RFQ_EXPIRED_EVENT = "rfq_job_expired"
 EXPIRY_NOTE = "Auto-closed after 7 days with no accepted quote"
 
@@ -83,7 +86,7 @@ def _single_row(response: Any) -> dict[str, Any] | None:
     return None
 
 
-def _list_stale_open_jobs(
+def _list_stale_jobs(
     client: Any,
     *,
     limit: int,
@@ -94,7 +97,7 @@ def _list_stale_open_jobs(
     query = (
         client.table("jobs")
         .select("id, customer_id, category, description, status, created_at")
-        .eq("status", "open")
+        .in_("status", ["open", "quoted"])
         .lte("created_at", deadline.isoformat())
         .order("id")
         .limit(limit)
@@ -103,6 +106,33 @@ def _list_stale_open_jobs(
         query = query.gt("id", cursor)
     response = query.execute()
     return _rows(response)
+
+
+def _ended_after(quote: dict[str, Any], moment: datetime) -> bool:
+    expires_at = quote.get("expires_at")
+    if not expires_at:
+        return False
+    return datetime.fromisoformat(str(expires_at).replace("Z", "+00:00")) > moment
+
+
+def _jobs_with_live_quotes(client: Any, jobs: list[dict[str, Any]], *, now: datetime) -> set[str]:
+    """Quoted jobs to keep open: a price can be accepted, or ended so recently that the
+    provider may still send a new one."""
+    recently = now - timedelta(days=REQUOTE_GRACE_DAYS)
+    if not jobs:
+        return set()
+    rows = _rows(
+        client.table("job_quotes")
+        .select("job_id, status, expires_at")
+        .in_("job_id", [str(job["id"]) for job in jobs])
+        .execute()
+    )
+    return {
+        str(row["job_id"])
+        for row in rows
+        if quote_effective_status(row, now=now) in {"submitted", "accepted"}
+        or _ended_after(row, recently)
+    }
 
 
 def _already_expired(client: Any, job_id: str) -> bool:
@@ -118,8 +148,9 @@ def _already_expired(client: Any, job_id: str) -> bool:
     return bool(_rows(response))
 
 
-def _expire_job(client: Any, job: dict[str, Any], *, now: datetime) -> bool:
+def _expire_job(client: Any, job: dict[str, Any], *, now: datetime, category_label: str) -> bool:
     job_id = str(job["id"])
+    status = str(job.get("status", "open"))
     if _already_expired(client, job_id):
         return False
 
@@ -127,7 +158,7 @@ def _expire_job(client: Any, job: dict[str, Any], *, now: datetime) -> bool:
         client.table("jobs")
         .update({"status": "cancelled"})
         .eq("id", job_id)
-        .eq("status", "open")
+        .eq("status", status)
         .execute()
     )
     updated = _single_row(update_response)
@@ -138,7 +169,7 @@ def _expire_job(client: Any, job: dict[str, Any], *, now: datetime) -> bool:
         "expired": True,
         "reason": EXPIRY_NOTE,
         "expired_at": now.isoformat(),
-        "original_status": "open",
+        "original_status": status,
         "mapped_status": "cancelled",
     }
     client.table("audit_log").insert(
@@ -147,7 +178,7 @@ def _expire_job(client: Any, job: dict[str, Any], *, now: datetime) -> bool:
             "action": "job.expired",
             "entity_type": "job",
             "entity_id": job_id,
-            "before": {"status": "open"},
+            "before": {"status": status},
             "after": {
                 "status": "cancelled",
                 "resolve_snapshot": resolve_snapshot,
@@ -166,7 +197,7 @@ def _expire_job(client: Any, job: dict[str, Any], *, now: datetime) -> bool:
             template="rfq_expired",
             payload={
                 "job_id": job_id,
-                "category": str(job.get("category", "")),
+                "category": category_label,
                 "recipient_id": customer_id,
                 "recipient_user_id": customer_id,
                 "note": EXPIRY_NOTE,
@@ -194,7 +225,7 @@ async def expire_tick_batch(
 ) -> ExpireTickResponse:
     request = body or BatchJobRequest()
     now = datetime.now(UTC)
-    candidates = _list_stale_open_jobs(
+    candidates = _list_stale_jobs(
         service_client.client,
         limit=request.limit,
         cursor=request.cursor,
@@ -203,8 +234,15 @@ async def expire_tick_batch(
 
     expired = 0
     skipped = 0
+    live = _jobs_with_live_quotes(service_client.client, candidates, now=now)
+    tree = load_category_tree(service_client.client)
     for job in candidates:
-        if _expire_job(service_client.client, job, now=now):
+        if str(job["id"]) not in live and _expire_job(
+            service_client.client,
+            job,
+            now=now,
+            category_label=tree.label(str(job.get("category", ""))),
+        ):
             expired += 1
         else:
             skipped += 1

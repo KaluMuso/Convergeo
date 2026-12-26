@@ -12,6 +12,7 @@ from app.schemas.base import StrictModel
 from app.services.pilot_gate import require_services_live
 from app.services.rfq.engagement import accept_quote
 from fastapi import APIRouter, Depends, Request
+from pydantic import Field
 
 router = APIRouter(tags=["rfq-engagement"])
 
@@ -19,6 +20,12 @@ router = APIRouter(tags=["rfq-engagement"])
 class _ServiceRoleClient(Protocol):
     @property
     def client(self) -> Any: ...
+
+
+class AcceptQuoteRequest(StrictModel):
+    #: The price the customer was looking at. A provider can replace an expired price, so the
+    #: accept is refused when it no longer matches.
+    amount_ngwee: int = Field(gt=0)
 
 
 class AcceptQuoteResponse(StrictModel):
@@ -69,6 +76,7 @@ def _rate_limit_accept(request: Request, user_id: str, service_client: _ServiceR
 async def accept_job_quote(
     job_id: str,
     quote_id: str,
+    body: AcceptQuoteRequest,
     request: Request,
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
@@ -81,6 +89,7 @@ async def accept_job_quote(
         job_id=job_id,
         quote_id=quote_id,
         customer_id=current_user.id,
+        expected_total_ngwee=body.amount_ngwee,
     )
     return AcceptQuoteResponse(
         job_id=result.job_id,

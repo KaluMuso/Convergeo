@@ -14,6 +14,7 @@ import type { Metadata } from "next";
 type JobSummary = {
   id: string;
   category: string;
+  category_label: string;
   description: string;
   status: string;
   created_at: string;
@@ -72,10 +73,10 @@ export default async function AccountJobsPage({ params }: PageProps) {
     ...baseMessages,
     services: servicesMessages,
   } as AbstractIntlMessages;
-  const t = createTranslator({ locale, messages, namespace: "services" }) as (
-    key: string,
-    values?: Record<string, string | number>,
-  ) => string;
+  const t = createTranslator({ locale, messages, namespace: "services" }) as {
+    (key: string, values?: Record<string, string | number>): string;
+    has(key: string): boolean;
+  };
 
   const jobs = await fetchCustomerJobs(accessToken);
 
@@ -122,9 +123,9 @@ export default async function AccountJobsPage({ params }: PageProps) {
               <article className="flex flex-col gap-3 rounded border border-border bg-surface p-4 lg:p-5">
                 <div className="space-y-1">
                   <p className="text-xs font-medium uppercase tracking-wide text-text-2">
-                    {t(`postJob.category.${job.category}`, {
-                      default: job.category,
-                    })}
+                    {t.has(`categories.${job.category}`)
+                      ? t(`categories.${job.category}`)
+                      : job.category_label}
                   </p>
                   <p className="text-sm font-medium text-display-ink">{job.description}</p>
                   <p className="text-xs text-text-2">
