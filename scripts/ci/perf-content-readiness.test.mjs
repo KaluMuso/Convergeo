@@ -572,13 +572,40 @@ test("checkout waits for the loading placeholder to go, and still fails if it ne
   await inspectMeasuredContent(url, ready, fast);
   assert.equal(ready.calls(), 1);
 
-  const other = "http://localhost:3000/en/cart";
-  const loadingCart = {
-    url: () => other,
-    evaluate: async () => ({ ...base, url: other, skeleton: true }),
+});
+
+test("the cart waits for its loading placeholder too, and lost content still fails", async () => {
+  const url = "http://localhost:3000/en/cart";
+  const base = {
+    url,
+    heading: "Your cart",
+    errorBoundary: false,
+    skeleton: false,
+    cartReady: true,
   };
+  const pageOf = (snapshots) => {
+    let calls = 0;
+    return {
+      url: () => url,
+      evaluate: async () => snapshots[Math.min(calls++, snapshots.length - 1)],
+      calls: () => calls,
+    };
+  };
+  const fast = { settleTimeoutMs: 60, settleIntervalMs: 5 };
+
+  const settles = pageOf([{ ...base, skeleton: true, cartReady: false }, base]);
+  assert.equal((await inspectMeasuredContent(url, settles, fast)).passed, true);
+
+  const stuck = pageOf([{ ...base, skeleton: true }]);
   assert.equal(
-    (await inspectMeasuredContent(other, loadingCart, fast)).passed,
-    false,
+    (await inspectMeasuredContent(url, stuck, fast)).reason,
+    "error_or_loading_placeholder",
   );
+
+  const lost = pageOf([{ ...base, cartReady: false }]);
+  assert.equal(
+    (await inspectMeasuredContent(url, lost, fast)).reason,
+    "cart_content_missing",
+  );
+  assert.equal(lost.calls(), 1);
 });
