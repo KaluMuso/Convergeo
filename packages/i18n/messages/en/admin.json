@@ -257,7 +257,7 @@
   },
   "translations": {
     "heading": "Translations",
-    "subheading": "Every user-facing string, grouped by where it lives, with per-language coverage. Edit a translation and Save to store it; Download JSON to publish it into the message files. English is the source of truth; untranslated strings fall back to English.",
+    "subheading": "Every user-facing string, grouped by where it lives, with per-language coverage. Save only keeps your edit as a draft here: it does not change any app or page. To use your translations, Download JSON and send the file to be added to the message files. English is the source of truth; untranslated strings fall back to English.",
     "lensLabel": "View",
     "lens": {
       "l10n": "Localization (coverage)",
