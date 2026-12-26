@@ -477,7 +477,7 @@ async def test_slower_answer_cannot_undo_a_paid_payout(
     """Another run marks the payout paid while this one is still waiting for Lenco."""
     payout = _payout(service)
     seen = dict(payout)
-    answer = _lenco(outcome).query_transfer_status.return_value
+    answer: ProviderResult = _lenco(outcome).query_transfer_status.return_value
 
     async def paid_meanwhile(_reference: str) -> ProviderResult:
         payout["status"] = "paid"
