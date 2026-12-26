@@ -1113,8 +1113,8 @@ class NotificationDispatcher:
             logger.warning("consent re-check failed; not sending", extra=error_fields())
             return False
         if not fresh_recipient:
-            if is_alert_email(template_name):
-                raise AlertFactsUnavailable  # a failed read, not a STOP: retry the alert
+            if is_alert_email(template_name) or template_name == WEEKLY_PICKS_TEMPLATE:
+                raise AlertFactsUnavailable  # a failed read, not a STOP: retry
             return False
         raw = fresh_recipient.get("notif_prefs")
         prefs = raw if isinstance(raw, dict) else {}

@@ -24,6 +24,7 @@ from app.services.notifications.alert_unsubscribe import (
     read_unsubscribe_token,
 )
 from app.services.notifications.dispatcher import NotificationDispatcher
+from app.services.notifications.weekly_picks_email import with_live_picks
 from app.services.notifications.weekly_picks_tick import WeeklyPicksTickResult, run_weekly_picks
 from fastapi.testclient import TestClient
 from postgrest.exceptions import APIError
@@ -408,6 +409,26 @@ async def test_address_lookup_outage_retries_instead_of_failing(db: Db, on: None
     stats = await db.dispatch()
     assert (stats.retried, stats.failed, db.sent) == (1, 0, [])
     db.auth.admin.get_user_by_id = working
+    await db.dispatch(WED + timedelta(hours=1))
+    assert len(db.sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_profile_outage_at_the_final_consent_check_retries(
+    db: Db, on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db.tick()
+
+    def break_then_build(*args: Any, **kwargs: Any) -> Any:
+        built = with_live_picks(*args, **kwargs)
+        db.broken = "profiles"
+        return built
+
+    monkeypatch.setattr("app.services.notifications.dispatcher.with_live_picks", break_then_build)
+    stats = await db.dispatch()
+    assert (stats.retried, stats.skipped, db.sent) == (1, 0, [])
+    db.broken = None
+    monkeypatch.setattr("app.services.notifications.dispatcher.with_live_picks", with_live_picks)
     await db.dispatch(WED + timedelta(hours=1))
     assert len(db.sent) == 1
 
