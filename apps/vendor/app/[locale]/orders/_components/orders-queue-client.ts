@@ -2,6 +2,8 @@ import { createApiClient } from "@vergeo/config";
 
 import { getApiBaseUrl } from "../../../../lib/api-base-url";
 
+import { QUEUE_CACHE_KEY } from "./queue-cache";
+
 import type { OrderActionResponse, VendorActionName } from "./action-bar";
 
 export type OrderQueueItem = {
@@ -25,7 +27,6 @@ export type VendorDashboard = {
   business_archetype?: string | null;
 };
 
-const CACHE_KEY = "vergeo5.vendor.orders.queue.v1";
 type QueueCache = {
   saved_at: string;
   dashboard: VendorDashboard | null;
@@ -72,24 +73,12 @@ export function createOrdersQueueClient(getToken: () => string | null | Promise<
   };
 }
 
-/** Forget the saved copy of the orders list (sign-out on a shared phone). */
-export function clearQueueCache(): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-  try {
-    window.localStorage.removeItem(CACHE_KEY);
-  } catch {
-    // Storage blocked: nothing to forget.
-  }
-}
-
 export function readQueueCache(): QueueCache | null {
   if (typeof window === "undefined") {
     return null;
   }
   try {
-    const raw = window.localStorage.getItem(CACHE_KEY);
+    const raw = window.localStorage.getItem(QUEUE_CACHE_KEY);
     if (!raw) {
       return null;
     }
@@ -104,7 +93,7 @@ export function writeQueueCache(payload: QueueCache): void {
     return;
   }
   try {
-    window.localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+    window.localStorage.setItem(QUEUE_CACHE_KEY, JSON.stringify(payload));
   } catch {
     // Ignore quota / private-mode failures.
   }

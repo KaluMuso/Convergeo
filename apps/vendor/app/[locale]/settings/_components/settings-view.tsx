@@ -16,7 +16,7 @@ import {
   type CollabFlagStatus,
 } from "../../events/collaborate/_lib/collab-client";
 import { Button, FormField, Select, Switch } from "../../listings/new/_lib/ui";
-import { clearQueueCache } from "../../orders/_components/orders-queue-client";
+import { clearQueueCache } from "../../orders/_components/queue-cache";
 import { createPayoutsClient } from "../../payouts/_lib/payouts-client";
 
 import { DeliveryTermsCard } from "./delivery-terms-card";
