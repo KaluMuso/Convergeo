@@ -89,6 +89,17 @@ def _clear_local_ttl_memo() -> Generator[None, None, None]:
 
 
 @pytest.fixture(autouse=True)
+def _cash_on_delivery_on_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Cash is off unless switched on. Tests about cash orders assume it is on; the switch
+    itself is tested with the real reader in tests/test_cash_on_delivery_switch.py."""
+    for target in (
+        "app.services.pilot_gate.cash_on_delivery_on",
+        "app.routers.checkout_payment.cash_on_delivery_on",
+    ):
+        monkeypatch.setattr(target, lambda _service_client: True)
+
+
+@pytest.fixture(autouse=True)
 def _ticket_payment_gate_open(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
