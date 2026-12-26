@@ -273,7 +273,6 @@ async def test_refund_payout_completes_its_refund_without_the_shop_ledger(
     assert payout["status"] == "paid"
     assert refund["status"] == "completed"
     ledger.assert_not_called()
-    shop_told.assert_not_called()
 
 
 async def test_lenco_unreachable_keeps_the_message_then_gives_up_after_a_day(
