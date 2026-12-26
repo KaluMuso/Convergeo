@@ -73,6 +73,8 @@ type PageProps = {
 
 type ServicesTranslator = {
   (key: string, values?: Record<string, string | number>): string;
+  /** Unformatted message, for templates the client fills in itself. */
+  raw(key: string): unknown;
 };
 
 async function getServicesTranslator(locale: string): Promise<ServicesTranslator> {
@@ -408,7 +410,7 @@ export default async function ServiceDetailPage({ params }: PageProps) {
                   next: t("detail.portfolioLightbox.next"),
                   zoomIn: t("detail.portfolioLightbox.zoomIn"),
                   zoomOut: t("detail.portfolioLightbox.zoomOut"),
-                  indicator: t("detail.portfolioLightbox.indicator"),
+                  indicator: String(t.raw("detail.portfolioLightbox.indicator")),
                 },
               }}
             />
