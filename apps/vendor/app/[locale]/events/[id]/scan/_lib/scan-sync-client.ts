@@ -30,6 +30,9 @@ export function createScanSyncClient(getToken: () => string | null | Promise<str
     getScanSync(eventId: string, instanceId: string): Promise<ScanSyncResponse> {
       return client.request<ScanSyncResponse>(
         `/events/${eventId}/instances/${instanceId}/scan-sync`,
+        // Many megabytes for a big event: cutting it off would leave door staff
+        // with nothing on a slow phone, so it keeps no time limit.
+        { noTimeout: true },
       );
     },
 

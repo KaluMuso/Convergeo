@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from enum import StrEnum
@@ -14,6 +15,7 @@ from app.services.notifications.adapters.base import (
     ChannelAdapter,
     FailureKind,
     OutboxMessage,
+    SendResult,
 )
 from app.services.notifications.adapters.sms import sms_configured
 from app.services.notifications.adapters.whatsapp import whatsapp_configured
@@ -73,6 +75,19 @@ DELIVERY_UNKNOWN_KEY = "delivery_unknown"
 
 def _clean_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in payload.items() if k != SEND_STARTED_KEY}
+
+
+#: Why a row ended ``failed``, kept in its payload so support can read it.
+FAILURE_REASON_KEY = "failure_reason"
+_SAFE_REASON = re.compile(r"[A-Za-z0-9_]{1,80}")
+
+
+def failure_reason(result: SendResult) -> str:
+    """The adapter's fixed code, never ``result.message``: provider text can echo a
+    token, a phone number or the message itself."""
+    if result.reason and _SAFE_REASON.fullmatch(result.reason):
+        return result.reason
+    return "unspecified"
 
 
 DEFAULT_BACKOFF_BASE_SECONDS = 60
@@ -880,7 +895,11 @@ class NotificationDispatcher:
         adapter = self._adapters.get(channel)
         if adapter is None:
             logger.error("No adapter registered for channel", extra={"channel": channel})
-            self.mark_failed(row_id, attempts=int(fresh.get("attempts", 0)) + 1)
+            self.mark_failed(
+                row_id,
+                attempts=int(fresh.get("attempts", 0)) + 1,
+                payload={**original_payload, FAILURE_REASON_KEY: "no_channel_adapter"},
+            )
             return "failed"
 
         # Email is the tertiary channel and its recipient lives only in auth.users
@@ -911,7 +930,11 @@ class NotificationDispatcher:
             # (terminal `failed` once attempts are exhausted), never silently drop it.
             attempts = int(fresh.get("attempts", 0)) + 1
             if attempts >= self._max_attempts:
-                self.mark_failed(row_id, attempts=attempts)
+                self.mark_failed(
+                    row_id,
+                    attempts=attempts,
+                    payload={**original_payload, FAILURE_REASON_KEY: "pickup_pin_lookup_failed"},
+                )
                 return "failed"
             self.schedule_retry(
                 row_id,
@@ -998,7 +1021,13 @@ class NotificationDispatcher:
                 payload=original_payload,
                 attempts=attempts,
             )
-            if not self.mark_failed(row_id, attempts=attempts, payload=original_payload):
+            # The fallback row above was queued from the clean payload: the reason
+            # belongs to this channel's row only.
+            failed_payload = {
+                **original_payload,
+                FAILURE_REASON_KEY: failure_reason(result),
+            }
+            if not self.mark_failed(row_id, attempts=attempts, payload=failed_payload):
                 return "skipped"
             return "failed"
 
