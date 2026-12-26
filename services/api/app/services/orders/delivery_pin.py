@@ -83,7 +83,8 @@ def awaits_admin(order_id: str) -> bool:
     """True once too many wrong tries mean only an admin can settle this delivery."""
     result = run_sql_script(
         "SELECT 1 FROM public.order_delivery_pins "
-        f"WHERE order_id = {sql_uuid(order_id, 'order_id')} AND admin_review_at IS NOT NULL;"
+        f"WHERE order_id = {sql_uuid(order_id, 'order_id')} "
+        "AND admin_review_at IS NOT NULL AND verified_at IS NULL;"
     )
     return bool(result.ok and result.rows)
 
