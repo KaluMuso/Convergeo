@@ -256,6 +256,35 @@ def _claim_first_dispatch(
     return updated if isinstance(updated, dict) else claimed
 
 
+def _update_if_status_unchanged(
+    service_client: ServiceRoleClient,
+    payout_id: str,
+    *,
+    seen_status: str,
+    payload: dict[str, Any],
+) -> bool:
+    """Write only while the payout still has the status this run read.
+
+    Two runs can ask Lenco about one payout at the same time (the retry job and a transfer
+    message). The slower answer must not turn a payout the other run marked paid back into a
+    waiting or held one. ``False`` means the other run was first and nothing was written.
+    """
+    response = (
+        service_client.client.table("payouts")
+        .update(payload)
+        .eq("id", payout_id)
+        .eq("status", seen_status)
+        .execute()
+    )
+    if _rows(response):
+        return True
+    logger.warning(
+        "payout changed while its status was being checked; answer dropped",
+        extra={"payout_id": payout_id, "seen_status": seen_status},
+    )
+    return False
+
+
 def _manual_hold(
     service_client: ServiceRoleClient,
     *,
@@ -263,7 +292,9 @@ def _manual_hold(
     snapshot: dict[str, Any],
     reason: str,
     provider_status: str | None = None,
-) -> None:
+    seen_status: str | None = None,
+) -> bool:
+    """Park the payout for a person. ``seen_status`` makes the write conditional."""
     dispatch = snapshot.get("dispatch")
     if not isinstance(dispatch, dict):
         dispatch = {}
@@ -275,11 +306,13 @@ def _manual_hold(
     }
     if provider_status is not None:
         merged["provider_status"] = provider_status
-    _update_payout_row(
-        service_client,
-        payout_id,
-        {"status": "processing", "resolve_snapshot": merged},
-    )
+    payload = {"status": "processing", "resolve_snapshot": merged}
+    if seen_status is not None:
+        return _update_if_status_unchanged(
+            service_client, payout_id, seen_status=seen_status, payload=payload
+        )
+    _update_payout_row(service_client, payout_id, payload)
+    return True
 
 
 def _complete_verified_payout(
@@ -525,10 +558,11 @@ async def retry_payout_row(
         result = await query_transfer_status.query_transfer_status(lenco_reference)
     except Exception as exc:
         dispatch = snapshot.get("dispatch")
-        _update_payout_row(
+        _update_if_status_unchanged(
             service_client,
             payout_id,
-            {
+            seen_status=status,
+            payload={
                 "status": "processing",
                 "resolve_snapshot": {
                     **snapshot,
@@ -561,6 +595,7 @@ async def retry_payout_row(
                 snapshot=snapshot,
                 reason=str(exc.details["reason"]),
                 provider_status=result.status,
+                seen_status=status,
             )
             raise
 
@@ -577,11 +612,13 @@ async def retry_payout_row(
                 "state": "pending",
             },
         }
-        _update_payout_row(
+        if not _update_if_status_unchanged(
             service_client,
             payout_id,
-            {"status": "processing", "resolve_snapshot": merged},
-        )
+            seen_status=status,
+            payload={"status": "processing", "resolve_snapshot": merged},
+        ):
+            return "skipped"
         return "retried"
 
     reason = (
@@ -589,13 +626,15 @@ async def retry_payout_row(
         if result.outcome == ProviderOutcome.FAILED
         else "not_found_after_dispatch"
     )
-    _manual_hold(
+    if not _manual_hold(
         service_client,
         payout_id=payout_id,
         snapshot=snapshot,
         reason=reason,
         provider_status=result.status,
-    )
+        seen_status=status,
+    ):
+        return "skipped"
     if result.outcome == ProviderOutcome.FAILED:
         _notify_vendor_payout(service_client, payout_id, sent=False)
     return "manual"

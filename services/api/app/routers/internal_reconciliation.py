@@ -11,6 +11,7 @@ from app.errors import AppError, get_request_id
 from app.services.ledger.engine import LedgerAccountNotFoundError
 from app.services.payments.lenco.reconciliation import LencoReconciliationError
 from app.services.payments.reconcile import (
+    DEFAULT_WEBHOOK_DRAIN_LIMIT,
     DailyReportResult,
     DrainResult,
     PollResult,
@@ -20,6 +21,11 @@ from app.services.payments.reconcile import (
     run_daily_reconciliation_report,
 )
 from app.services.payments.registry import get
+from app.services.payouts.transfer_messages import (
+    MESSAGE_SCAN_LIMIT,
+    settle_transfer_messages,
+    transfer_messages_enabled,
+)
 from fastapi import APIRouter, Depends, Request
 
 router = APIRouter(prefix="/internal/reconciliation", tags=["internal-reconciliation"])
@@ -106,13 +112,30 @@ async def reconciliation_webhook_drain_tick() -> dict[str, int]:
     from app.deps import get_supabase_client
 
     service = next(get_supabase_client())
-    stats: DrainResult = drain_pending_webhook_events(service)
-    return {
+    transfers_on = transfer_messages_enabled()
+    # Waiting transfer messages stay in the queue, so read past them: they must never
+    # hold up a customer's payment.
+    limit = DEFAULT_WEBHOOK_DRAIN_LIMIT + (MESSAGE_SCAN_LIMIT if transfers_on else 0)
+    stats: DrainResult = drain_pending_webhook_events(service, limit=limit)
+    body = {
         "scanned": stats.scanned,
         "applied": stats.applied,
         "skipped": stats.skipped,
         "errors": stats.errors,
     }
+    if transfers_on:
+        # After the customer payments, and never able to undo them.
+        try:
+            transfers = await settle_transfer_messages(service)
+        except Exception:
+            logger.exception("transfer messages: tick failed")
+            body["errors"] += 1
+        else:
+            body["payouts_settled"] = transfers.settled
+            body["payouts_waiting"] = transfers.waiting
+            body["payouts_need_a_person"] = transfers.needs_a_person
+            body["errors"] += transfers.errors
+    return body
 
 
 @router.post(
