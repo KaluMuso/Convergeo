@@ -85,6 +85,40 @@
           "name": "Vergeo5 Internal Dispatch"
         }
       }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.API_URL}}/internal/dispatch/vendor-push-tick",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Internal-Token",
+              "value": "={{$env.INTERNAL_DISPATCH_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "vendor-push-tick",
+      "name": "Send Vendor App Alerts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 660],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Vergeo5 Internal Dispatch"
+        }
+      }
     }
   ],
   "connections": {
@@ -98,6 +132,11 @@
           },
           {
             "node": "Send Web Push Batch",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Vendor App Alerts",
             "type": "main",
             "index": 0
           }
