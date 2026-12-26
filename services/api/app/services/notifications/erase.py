@@ -97,6 +97,12 @@ def _erase(client: Any, row: dict[str, Any], digits: str) -> None:
         if waiting.eq("status", "pending").execute().data:
             return
         # It was sent, or failed, since we read it. That result stays.
+        now = (
+            client.table(OUTBOX_TABLE).select("status, payload").eq("id", row["id"]).execute().data
+        )
+        if now and now[0].get("status") != "pending":
+            _erase(client, {**row, **now[0]}, digits)
+        return
     client.table(OUTBOX_TABLE).update(changes).eq("id", row["id"]).execute()
 
 

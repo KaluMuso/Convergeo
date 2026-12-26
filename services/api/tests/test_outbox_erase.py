@@ -190,9 +190,9 @@ def test_a_message_sent_in_the_meantime_keeps_its_result() -> None:
     row = _row("n1", {"recipient_id": USER_A, "to": PHONE}, status="pending")
     store = {"notification_outbox": [row]}
     seen = dict(row)
-    row["status"] = "sent"
+    row |= {"status": "sent", "payload": {**row["payload"], "_suppressed": True}}
     erase._erase(FakeClient(store), seen, PHONE[1:])
-    assert store["notification_outbox"][0]["payload"] == {"erased": True}
+    assert store["notification_outbox"][0]["payload"] == {"erased": True, "_suppressed": True}
     assert store["notification_outbox"][0]["status"] == "sent"
 
 
