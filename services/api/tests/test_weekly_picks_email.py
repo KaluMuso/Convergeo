@@ -396,6 +396,22 @@ async def test_deleted_account_gets_nothing(db: Db, on: None) -> None:
     assert db.tick().checked == 0
 
 
+@pytest.mark.asyncio
+async def test_address_lookup_outage_retries_instead_of_failing(db: Db, on: None) -> None:
+    db.tick()
+    working = db.auth.admin.get_user_by_id
+
+    def down(_uid: str) -> Any:
+        raise RuntimeError("auth unavailable")
+
+    db.auth.admin.get_user_by_id = down
+    stats = await db.dispatch()
+    assert (stats.retried, stats.failed, db.sent) == (1, 0, [])
+    db.auth.admin.get_user_by_id = working
+    await db.dispatch(WED + timedelta(hours=1))
+    assert len(db.sent) == 1
+
+
 # --- Timing ----------------------------------------------------------------------------------
 
 

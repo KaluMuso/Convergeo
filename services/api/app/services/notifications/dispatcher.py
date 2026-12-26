@@ -1081,7 +1081,11 @@ class NotificationDispatcher:
         template = fresh.get("template") if isinstance(fresh.get("template"), str) else None
         if attempts >= self._max_attempts:
             reason = (
-                "alert_lookup_failed" if is_alert_email(template) else "pickup_pin_lookup_failed"
+                "alert_lookup_failed"
+                if is_alert_email(template)
+                else "picks_lookup_failed"
+                if template == WEEKLY_PICKS_TEMPLATE
+                else "pickup_pin_lookup_failed"
             )
             if self.mark_failed(
                 row_id, attempts=attempts, payload={**payload, FAILURE_REASON_KEY: reason}

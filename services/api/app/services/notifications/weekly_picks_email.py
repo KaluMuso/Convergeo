@@ -122,7 +122,17 @@ def with_live_picks(
         raise AlertFactsUnavailable from exc
     if len(picks) < MIN_PICKS:
         return None
-    return {**payload, PICKS_KEY: {"items": picks, "user_id": recipient_id}}
+    ready = {**payload, PICKS_KEY: {"items": picks, "user_id": recipient_id}}
+    if not ready.get("email"):
+        # A failed lookup must retry, not count as "this customer has no email".
+        try:
+            user = getattr(client.auth.admin.get_user_by_id(recipient_id), "user", None)
+        except Exception as exc:
+            raise AlertFactsUnavailable from exc
+        address = getattr(user, "email", None)
+        if address:
+            ready["email"] = address
+    return ready
 
 
 def _text_line(pick: Mapping[str, Any]) -> str:
