@@ -46,6 +46,9 @@ const DOOR_ERROR_KEYS: Record<string, string> = {
   door_payment_required: "required",
 };
 
+/** What the rider collects only matters while the parcel is on its way. */
+const IN_FLIGHT: ReadonlySet<string> = new Set(["requested", "accepted", "picked_up"]);
+
 type MessageState = { text: string; whatsappTo: string | null } | null;
 
 export function DispatchCard({
@@ -349,7 +352,7 @@ export function DispatchCard({
             </p>
           </div>
         ) : null}
-        {dispatch.direction === "return" ? null : (
+        {dispatch.direction === "return" || !IN_FLIGHT.has(dispatch.status) ? null : (
           <div>
             <p className="text-text">
               {cashDue > 0
@@ -404,7 +407,9 @@ export function DispatchCard({
             <p className="text-success">
               {dispatch.delivered_via === "handover_code"
                 ? t("active.deliveredViaCode")
-                : t("active.deliveredViaPhoto")}
+                : dispatch.delivered_via === "vendor_ack"
+                  ? t("active.returnedToShop")
+                  : t("active.deliveredViaPhoto")}
             </p>
           </div>
         ) : null}

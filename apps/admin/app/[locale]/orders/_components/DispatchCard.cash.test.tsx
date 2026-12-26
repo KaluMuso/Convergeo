@@ -131,4 +131,24 @@ describe("DispatchCard", () => {
     expect(container.textContent).not.toContain(adminMessages.dispatch.active.prepaid);
     expect(container.querySelector("[data-testid='dispatch-action-returned']")).not.toBeNull();
   });
+
+  it("says the shop has the parcel back, not that a photo proved delivery", async () => {
+    await mount({
+      ...picked,
+      direction: "return",
+      status: "delivered",
+      delivered_via: "vendor_ack",
+      cod_amount_ngwee: 0,
+    });
+    expect(container.textContent).toContain("The shop has the parcel back");
+    expect(container.textContent).not.toContain(adminMessages.dispatch.active.deliveredViaPhoto);
+  });
+
+  it.each(["failed", "delivered"] as const)(
+    "does not say a rider collects cash once %s",
+    async (status) => {
+      await mount({ ...picked, status });
+      expect(container.textContent).not.toContain("405.00");
+    },
+  );
 });

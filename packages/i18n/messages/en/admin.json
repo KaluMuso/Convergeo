@@ -2308,6 +2308,7 @@
       "failureReason": "Failure: {reason}",
       "deliveredViaCode": "Delivered — handover code verified",
       "deliveredViaPhoto": "Delivered — proof-of-delivery photo",
+      "returnedToShop": "The shop has the parcel back",
       "locked": "Handover locked after too many wrong codes",
       "returnJob": "Return to shop",
       "attempt": "Delivery attempt {attempt}",
