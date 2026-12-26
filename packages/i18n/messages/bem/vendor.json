@@ -2684,7 +2684,7 @@
     "confirm": {
       "acceptTitle": "Accept this return?",
       "acceptBody": "You will refund {amount} for {title}. This cannot be undone.",
-      "acceptBodyCash": "This was a pay-at-the-door order. Convergeo will refund {amount} to the buyer by Mobile Money within 24 hours. What you earned on this order comes off your balance. You pay nothing for the return trip.",
+      "acceptBodyCash": "⚠ This was a pay-at-the-door order. Convergeo will refund {amount} to the buyer by Mobile Money within 24 hours. What you earned on this item then comes off your balance. You pay nothing for the return trip.",
       "acceptCta": "Yes, refund buyer",
       "contestTitle": "Contest this return?",
       "contestBody": "⚠ Convergeo will review {title} with your evidence and the buyer's photos.",
@@ -2693,7 +2693,7 @@
     },
     "toast": {
       "accepted": "Refund of {amount} is on its way to the buyer.",
-      "handRefundAccepted": "Accepted. Convergeo will refund the buyer by Mobile Money within 24 hours.",
+      "handRefundAccepted": "⚠ Accepted. Convergeo will refund the buyer by Mobile Money within 24 hours.",
       "contested": "Return sent for admin review."
     },
     "actions": {
