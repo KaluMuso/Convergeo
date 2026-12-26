@@ -490,7 +490,7 @@ def test_shadow_mode_computes_and_logs_without_changing_the_charge(
     )
     assert live is False and quote is not None and quote.priced
     assert quote.vendor_areas == {"v1": "woodlands", "v2": "matero"}
-    assert promise.day == "today"
+    assert promise is not None and promise.day == "today"
     with caplog.at_level(logging.INFO):
         ap.log_quote(
             store,
@@ -532,7 +532,8 @@ def test_live_switch_and_off_switch() -> None:
         address_type="work",
         now=lusaka(*WED, 15, 0),
     )
-    assert quote_off is None and live_off is False and promise.day == "tomorrow"
+    assert quote_off is None and live_off is False
+    assert promise is not None and promise.day == "tomorrow"
 
 
 def test_shadow_log_failure_never_breaks_checkout() -> None:
@@ -646,3 +647,52 @@ def test_address_type_is_home_or_work(db: PgConn) -> None:
         "RETURNING address_type; ROLLBACK;"
     )
     assert good.ok, good.error
+
+
+def test_shop_closed_days_move_the_shown_promise_but_never_the_fee() -> None:
+    """Shop opening days are dates and wording only: the quoted fee does not move."""
+    store = _store()
+    areas = ap.load_areas(store)
+    kwargs = {
+        "areas": areas,
+        "customer_area": areas["kabulonga"],
+        "delivered_vendor_ids": ["v1", "v2"],
+        "zone_fees": ZONE_FEES,
+        "address_type": "home",
+        "now": lusaka(*WED, 10, 0),
+    }
+    quote, _, promise = area_quote_for_checkout(_Service(store), **kwargs)  # type: ignore[arg-type]
+    closed_quote, _, closed_promise = area_quote_for_checkout(
+        _Service(store),  # type: ignore[arg-type]
+        open_days=["mon", "tue", "thu", "fri", "sat"],
+        **kwargs,  # type: ignore[arg-type]
+    )
+    assert promise is not None and closed_promise is not None
+    assert promise.day == "today" and closed_promise.day == "tomorrow"
+    assert quote is not None and closed_quote is not None
+    assert closed_quote.total_fee_ngwee == quote.total_fee_ngwee == 7_500
+    assert closed_quote.time_band == quote.time_band
+
+
+def test_hours_that_leave_no_day_hide_the_promise_but_never_move_the_fee() -> None:
+    store = _store()
+    areas = ap.load_areas(store)
+    kwargs = {
+        "areas": areas,
+        "customer_area": areas["kabulonga"],
+        "delivered_vendor_ids": ["v1", "v2"],
+        "zone_fees": ZONE_FEES,
+        "address_type": "home",
+        "now": lusaka(*WED, 10, 0),
+    }
+    quote, _, promise = area_quote_for_checkout(_Service(store), **kwargs)  # type: ignore[arg-type]
+    for open_days in ([], ["sun"]):
+        shut_quote, _, shut_promise = area_quote_for_checkout(
+            _Service(store),  # type: ignore[arg-type]
+            open_days=open_days,
+            **kwargs,  # type: ignore[arg-type]
+        )
+        assert promise is not None and shut_promise is None
+        assert quote is not None and shut_quote is not None
+        assert shut_quote.total_fee_ngwee == quote.total_fee_ngwee == 7_500
+        assert shut_quote.time_band == quote.time_band
