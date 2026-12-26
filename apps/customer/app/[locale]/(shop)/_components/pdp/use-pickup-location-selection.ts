@@ -57,6 +57,12 @@ export function usePickupLocationSelection(
         }
         setBranchTracked(result.branchTracked);
         setLocations(result.locations);
+        // One branch is no choice at all, so fill it in. With two or more the
+        // buyer picks: the branch decides where the item is collected.
+        const [only, ...others] = result.locations;
+        if (result.branchTracked && only && others.length === 0) {
+          setSelectedLocationId(only.id);
+        }
       })
       .catch(() => {
         if (cancelled) {

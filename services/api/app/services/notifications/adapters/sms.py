@@ -12,6 +12,7 @@ from app.services.notifications.adapters.base import (
     OutboxMessage,
     SendResult,
     transport_failure_kind,
+    transport_reason,
 )
 from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.templates.sms import render_sms_body
@@ -132,6 +133,7 @@ class AfricasTalkingSmsAdapter:
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
                 message="missing phone recipient",
+                reason="sms_recipient_missing",
             )
 
         body_text = str(
@@ -149,6 +151,7 @@ class AfricasTalkingSmsAdapter:
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
                 message="missing SMS body",
+                reason="sms_body_missing",
             )
 
         link = message.payload.get("link")
@@ -186,6 +189,7 @@ class AfricasTalkingSmsAdapter:
                     success=False,
                     failure_kind=failure_kind,
                     message=f"AT HTTP {response.status_code}",
+                    reason=f"at_http_{response.status_code}",
                 )
 
             recipients = parsed.get("SMSMessageData", {}).get("Recipients", []) if parsed else []
@@ -198,6 +202,7 @@ class AfricasTalkingSmsAdapter:
                             success=False,
                             failure_kind=FailureKind.PERMANENT,
                             message=str(first.get("message") or status),
+                            reason=f"at_{status}",
                         )
 
             logger.info(
@@ -215,12 +220,14 @@ class AfricasTalkingSmsAdapter:
                 success=False,
                 failure_kind=transport_failure_kind(exc),
                 message="AT timeout",
+                reason=transport_reason(exc),
             )
         except httpx.HTTPError as exc:
             return SendResult(
                 success=False,
                 failure_kind=transport_failure_kind(exc),
                 message=str(exc),
+                reason=transport_reason(exc),
             )
         finally:
             if owns_client:
