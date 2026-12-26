@@ -14,6 +14,7 @@ from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.services.notifications.dedupe import build_dedupe_key, enqueue_outbox_row
 from app.services.notifications.dispatcher import resolve_channel
+from app.services.orders.admin_lists import find_orders_by_number
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
@@ -231,6 +232,16 @@ def _find_profiles_by_query(
     return []
 
 
+def _load_profiles(client: ServiceRoleClient, user_ids: set[str]) -> list[dict[str, Any]]:
+    response = (
+        _table(client, "profiles")
+        .select("id, phone, display_name, locale, notif_prefs")
+        .in_("id", sorted(user_ids))
+        .execute()
+    )
+    return list(response.data or [])
+
+
 def _find_customer_via_order(client: ServiceRoleClient, order_id: str) -> dict[str, Any] | None:
     order_response = (
         _table(client, "orders").select("customer_id").eq("id", order_id).maybe_single().execute()
@@ -315,7 +326,11 @@ def _lookup_support(
             )
             profiles = list(profile_response.data or [])
     else:
-        profiles = _find_profiles_by_query(client, cleaned, full_phone=full_phone)
+        by_number = find_orders_by_number(client.client, cleaned)
+        if by_number:
+            profiles = _load_profiles(client, {str(row["customer_id"]) for row in by_number})
+        if not profiles:
+            profiles = _find_profiles_by_query(client, cleaned, full_phone=full_phone)
 
     seen: set[str] = set()
     matches: list[ContextCardOut] = []

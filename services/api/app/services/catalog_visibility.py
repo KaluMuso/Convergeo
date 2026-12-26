@@ -79,10 +79,45 @@ def search_targets(client: Any, kind: str, query: str, *, limit: int = 20) -> li
     label = _LABEL_COLUMN[kind]
     request = client.table(table).select(_select_columns(kind))
     term = query.strip()
+    if term and kind == "listing":
+        return _search_listings(client, term, limit=limit)
     if term:
         request = request.ilike(label, f"%{term}%")
     rows = _rows(request.limit(limit).execute())
     return _annotate(client, kind, rows)
+
+
+def _search_listings(client: Any, term: str, *, limit: int) -> list[dict[str, Any]]:
+    """Listings by their own title or by their product's name.
+
+    Most listings have no title of their own: buyers see the product's name.
+    """
+    columns = f"{_select_columns('listing')}, product_id"
+    pattern = f"%{term}%"
+    products = _rows(
+        client.table("products").select("id, name").ilike("name", pattern).limit(100).execute()
+    )
+    rows = _rows(
+        client.table("vendor_listings")
+        .select(columns)
+        .ilike("title_override", pattern)
+        .limit(limit)
+        .execute()
+    )
+    if products and len(rows) < limit:
+        found = {str(row["id"]) for row in rows}
+        by_product = _rows(
+            client.table("vendor_listings")
+            .select(columns)
+            .in_("product_id", sorted(str(row["id"]) for row in products))
+            .limit(limit)
+            .execute()
+        )
+        rows += [row for row in by_product if str(row["id"]) not in found]
+    names = {str(row["id"]): row.get("name") for row in products}
+    for row in rows:
+        row["title_override"] = row.get("title_override") or names.get(str(row.get("product_id")))
+    return _annotate(client, "listing", rows[:limit])
 
 
 def _annotate(client: Any, kind: str, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:

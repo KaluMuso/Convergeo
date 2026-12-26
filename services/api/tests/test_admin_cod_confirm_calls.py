@@ -62,7 +62,6 @@ def _order(order_id: str, **overrides: Any) -> dict[str, Any]:
         "customer_id": CUSTOMER_ID,
         "checkout_group_id": CHECKOUT_GROUP_ID,
         "delivery_fee_ngwee": 0,
-        "total_ngwee": 25_000,
         "created_at": "2026-12-24T09:00:00+00:00",
     }
     row.update(overrides)
@@ -101,7 +100,7 @@ def test_board_lists_only_unconfirmed_open_cash_delivery_orders(
     _seed(
         fake_client,
         _order(ORDER_ID, created_at="2026-12-24T09:00:00+00:00"),
-        _order(ORDER_B_ID, created_at="2026-12-24T08:00:00+00:00"),
+        _order(ORDER_B_ID, created_at="2026-12-24T08:00:00+00:00", delivery_fee_ngwee=5_000),
         _order(
             "32323232-3232-3232-3232-323232323232",
             cod_phone_confirmed_at="2026-12-24T09:30:00+00:00",
@@ -110,6 +109,11 @@ def test_board_lists_only_unconfirmed_open_cash_delivery_orders(
         _order("34343434-3434-3434-3434-343434343434", cod=False),
         _order("35353535-3535-3535-3535-353535353535", status="shipped"),
         _order("36363636-3636-3636-3636-363636363636", status="cancelled"),
+    )
+
+    fake_client.tables["order_items"].rows.extend(
+        {"order_id": order_id, "qty": 2, "unit_price_ngwee": 10_000}
+        for order_id in (ORDER_ID, ORDER_B_ID)
     )
 
     response = client.get("/admin/boards/cod-confirm-calls", headers=HEADERS)

@@ -67,6 +67,14 @@ class FakeQuery:
         self._filters.append(("contains", column, value))
         return self
 
+    def gte(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("gte", column, value))
+        return self
+
+    def lte(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("lte", column, value))
+        return self
+
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
         self._order = (column, desc)
         return self
@@ -125,6 +133,10 @@ class FakeQuery:
             elif op == "ilike":
                 needle = value.strip("%").lower()
                 filtered = [row for row in filtered if needle in str(row.get(column, "")).lower()]
+            elif op == "gte":
+                filtered = [row for row in filtered if str(row.get(column)) >= value]
+            elif op == "lte":
+                filtered = [row for row in filtered if str(row.get(column)) <= value]
             elif op == "like":
                 prefix = value.rstrip("%")
                 filtered = [row for row in filtered if str(row.get(column, "")).startswith(prefix)]
@@ -285,6 +297,26 @@ def test_lookup_partial_phone_finds_customer_and_order(
     assert match["customer"]["phone"] == "+260971234567"
     assert len(match["orders"]) == 1
     assert match["orders"][0]["id"] == ORDER_ID
+
+
+@pytest.mark.parametrize("query", [ORDER_ID[:8], f"#{ORDER_ID[:8].upper()}", "097 123 4567"])
+def test_lookup_by_order_number_or_local_phone_finds_the_customer(
+    admin_support_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    query: str,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _seed_lookup_fixtures(fake_client)
+
+    response = admin_support_client.get(
+        "/admin/support/lookup",
+        params={"q": query},
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+    )
+    assert response.status_code == 200, response.text
+    assert [match["customer"]["id"] for match in response.json()["matches"]] == [CUSTOMER_ID]
 
 
 def test_canned_send_enqueues_outbox_with_channel_fallback(
