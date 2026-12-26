@@ -37,3 +37,12 @@ test("negative control: success-only report retention is rejected", () => {
   const changed = workflow.slice(0, marker) + workflow.slice(marker).replace("if: always()", "if: success()");
   assert.throws(() => checkReportUpload(changed), /assertion failure/);
 });
+
+test("master and release pushes queue behind the running run instead of piling up", () => {
+  const concurrency = workflow.match(/^concurrency:\r?\n(?:  .+\r?\n)+/m)?.[0] ?? "";
+  assert.match(concurrency, /github\.event\.pull_request\.number \|\| github\.ref \}\}/);
+  assert.doesNotMatch(concurrency, /github\.run_id/, "a run-unique group lets every merge queue a full run");
+  assert.match(concurrency, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
+  assert.match(workflow, /^      - "release\/pilot-\*"$/m, "a release commit needs its own result");
+  assert.match(workflow, /^    timeout-minutes: \d+$/m, "a stuck run must not block the runs behind it");
+});
