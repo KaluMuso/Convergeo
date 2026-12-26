@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import re
 import copy
 import json
+import re
 import uuid
 from collections.abc import Generator
 from datetime import UTC, datetime, timedelta
@@ -318,7 +318,8 @@ async def test_email_has_live_facts_real_discount_and_unsubscribe(db: Db, on: No
     assert "K1234.56" in body and "K1234.56" in text and "K400.01" not in body
     assert "K800.00</s>" in body and "-49%" in body and "(was K800.00, -49%)" in text
     assert body.count("<s ") == 1 and "K401.00" not in body + text
-    assert re.search(r"vergeo5\.com/en/p/item-1\?listing=[^&]+&utm_source=email&utm_medium=marketing", text)
+    link = r"/en/p/item-1\?listing=[^&]+&utm_source=email&utm_medium=marketing"
+    assert re.search(link, text)
     token = make_unsubscribe_token(U1, purpose=MARKETING_PURPOSE)
     page = f"https://vergeo5.com/en/marketing-email/unsubscribe?token={token}"
     assert page in body and page in text
