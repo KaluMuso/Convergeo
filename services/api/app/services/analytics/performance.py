@@ -29,7 +29,7 @@ Definitions (also the export column meanings):
   - **payment fee** is the Lenco collection fee booked in the ledger (``lenco_fee``
     postings on the checkout group's successful payments), shared across the group's
     orders by value; orders whose group has no booked fee are counted in
-    ``fee_unbooked_orders`` (fee 0 for them);
+    ``fee_unbooked_orders`` (fee 0 for them). Cash has no such fee;
   - **courier cost** is the quoted price of the latest dispatch that was not cancelled;
     delivery orders without one are counted in ``courier_cost_unknown_orders`` (cost 0);
   - **refund loss** is the part of commission + delivery fee the platform gives up on
@@ -64,6 +64,7 @@ from app.services.analytics.dashboards import (
     rate_bps,
     upper_bound,
 )
+from app.services.analytics.metrics import PAID_SQL
 
 Grain = Literal["categories", "products", "vendors", "clips"]
 GRAINS: Final[tuple[Grain, ...]] = ("categories", "products", "vendors", "clips")
@@ -82,13 +83,12 @@ def _clean(expr: str) -> str:
 
 
 # A paid, not cancelled order created in [start, end] (Lusaka), with the columns the
-# contribution model needs. Same predicate as dashboards.PAID_ORDERS_SQL.
+# contribution model needs. Same rule as dashboards.PAID_ORDERS_SQL.
 def _paid_orders(start: date, end: date) -> str:
     return (
         "SELECT o.id, o.customer_id, o.vendor_id, o.checkout_group_id, o.created_at, "
         "o.fulfilment, o.delivery_fee_ngwee, o.commission_snapshot FROM public.orders o "
-        "WHERE o.status <> 'cancelled' AND EXISTS (SELECT 1 FROM public.payments p "
-        "WHERE p.checkout_group_id = o.checkout_group_id AND p.status = 'success') "
+        f"WHERE o.status <> 'cancelled' AND {PAID_SQL} "
         f"AND {in_window('o.created_at', start, end)}"
     )
 
@@ -134,7 +134,11 @@ def _contribution_cte(*, finance: bool) -> str:
         "THEN po.commission_snapshot -> 'lines' ELSE '[]'::jsonb END) l "
         "WHERE l ->> 'line_total_ngwee' ~ '^[0-9]+$' AND l ->> 'rate_bps' ~ '^[0-9]+$'), 0) "
         "AS commission_ngwee, "
-        "gf.fee IS NOT NULL AS fee_booked, coalesce(gf.fee, 0) AS group_fee, "
+        # Cash in hand has no payment fee to book.
+        "(gf.fee IS NOT NULL OR EXISTS (SELECT 1 FROM public.ledger_transactions clt "
+        "WHERE clt.idempotency_key = 'cod-collect-' || po.id::text "
+        "AND clt.kind IN ('cod_collected', 'cod_collected_by_vendor'))) AS fee_booked, "
+        "coalesce(gf.fee, 0) AS group_fee, "
         "coalesce(gv.value, 0) AS group_value, "
         "(SELECT dr.quoted_price_ngwee FROM public.dispatch_requests dr "
         "WHERE dr.order_id = po.id AND dr.status <> 'cancelled' "
@@ -332,8 +336,7 @@ def funnel_totals(window: Window) -> dict[str, Any]:
         "HAVING count(*) >= 2) r), "
         "(SELECT count(DISTINCT po.customer_id) FROM po WHERE EXISTS (SELECT 1 "
         "FROM public.orders o WHERE o.customer_id = po.customer_id AND o.status <> 'cancelled' "
-        f"AND o.created_at < {lower_bound(start)} AND EXISTS (SELECT 1 FROM public.payments p "
-        "WHERE p.checkout_group_id = o.checkout_group_id AND p.status = 'success')));",
+        f"AND o.created_at < {lower_bound(start)} AND {PAID_SQL}));",
         6,
     )
     return {

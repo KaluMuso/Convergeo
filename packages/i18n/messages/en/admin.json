@@ -2674,7 +2674,7 @@
     },
     "overview": {
       "commercialTitle": "Orders and payments",
-      "commercialHint": "From orders and payments only. Paid means a successful payment.",
+      "commercialHint": "From orders and payments only. Paid means a successful online payment, or cash recorded as collected.",
       "behaviourTitle": "Shopper behaviour",
       "dailyTitle": "Paid GMV by day",
       "reconciliation": {

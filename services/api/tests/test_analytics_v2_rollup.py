@@ -153,11 +153,13 @@ def test_commercial_daily_parses_rows_and_bounds_range(monkeypatch: pytest.Monke
 
     def fake_sql(script: str) -> SqlResult:
         scripts.append(script)
-        return SqlResult(ok=True, rows=["2026-11-18|4|5|1|4|3|3|38901|38901|26556"])
+        return SqlResult(ok=True, rows=["2026-11-18|4|5|1|4|3|3|38901|38901|26556|2|1|7000"])
 
     monkeypatch.setattr(metrics, "run_sql_script", fake_sql)
     (day,) = metrics.commercial_daily(date(2026, 11, 18), date(2026, 11, 18))
-    assert day.gmv_paid_ngwee == 26_556 and not day.payment_mismatch
+    # The last three cells are the collected cash: orders, checkouts and value.
+    assert (day.orders_paid, day.paid_checkouts, day.cash_checkouts) == (6, 4, 1)
+    assert day.gmv_paid_ngwee == 33_556 and not day.payment_mismatch
     assert "statement_timeout" in scripts[0]
     with pytest.raises(ValueError):
         metrics.commercial_daily(date(2026, 11, 18), date(2026, 11, 17))

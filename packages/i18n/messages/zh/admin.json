@@ -1478,7 +1478,7 @@
     },
     "overview": {
       "commercialTitle": "订单与付款",
-      "commercialHint": "仅来自订单和付款数据。已付款指付款成功。",
+      "commercialHint": "仅来自订单和付款数据。已付款指在线付款成功，或现金已登记收取。",
       "behaviourTitle": "购物者行为",
       "dailyTitle": "每日已付款 GMV",
       "reconciliation": {

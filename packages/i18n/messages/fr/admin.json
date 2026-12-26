@@ -1845,7 +1845,7 @@
     },
     "overview": {
       "commercialTitle": "Commandes et paiements",
-      "commercialHint": "Issu uniquement des commandes et des paiements. Payé signifie un paiement réussi.",
+      "commercialHint": "Issu uniquement des commandes et des paiements. Payé signifie un paiement en ligne réussi, ou des espèces enregistrées comme encaissées.",
       "behaviourTitle": "Comportement des acheteurs",
       "dailyTitle": "GMV payé par jour",
       "reconciliation": {
