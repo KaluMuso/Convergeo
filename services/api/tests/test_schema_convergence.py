@@ -249,6 +249,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261222180000",
     "20261223220000",
     "20261223221000",
+    # Cod open cap and strikes (additive, documented down).
     "20261224110000",
 ]
 
@@ -393,7 +394,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
     tpin_unique = ["20261222180000"]
     marketing_email_evidence = ["20261223220000"]
     qa_flags = ["20261223221000"]
-    cod_cap_strikes = ["20261224110000"]
+    cod_open_cap_and_strikes = ["20261224110000"]
     logistics = ["20261122100000", "20261122100100"]
     area_pricing = ["20261122100200", "20261122100300"]
     web_push = ["20261123090000"]
@@ -477,7 +478,7 @@ def test_repository_migrations_have_unique_versions_and_manifest_is_deterministi
         + tpin_unique
         + marketing_email_evidence
         + qa_flags
-        + cod_cap_strikes
+        + cod_open_cap_and_strikes
     )
     assert all(path.stat().st_size > 0 for path in sql_files)
 

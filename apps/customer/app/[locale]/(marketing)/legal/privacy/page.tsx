@@ -23,7 +23,7 @@ const SECTION_IDS = [
   "contact",
 ] as const;
 
-const UPDATED_DATE = "7 July 2026";
+const UPDATED_DATE = "25 December 2026";
 
 type PageProps = {
   params: Promise<{ locale: string }>;

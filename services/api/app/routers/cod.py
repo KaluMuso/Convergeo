@@ -278,7 +278,7 @@ def admin_confirm_cod_phone(
     service: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> CodPhoneConfirmResponse:
-    result = confirm_cod_phone(service, order_id=order_id, actor_id=user.id)
+    result = confirm_cod_phone(service, order_id=order_id, actor_id=user.id, actor_roles=user.roles)
     recorder.record(
         action="admin.cod.confirm_phone",
         entity_type="order",

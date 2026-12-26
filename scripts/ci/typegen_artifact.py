@@ -203,6 +203,7 @@ POST_REPAIR_ORDER = [
     "20261222180000",
     "20261223220000",
     "20261223221000",
+    # Cod open cap and strikes (additive, documented down).
     "20261224110000",
 ]
 TAIL_ORDER = REPAIR_ORDER + POST_REPAIR_ORDER

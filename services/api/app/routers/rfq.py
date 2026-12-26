@@ -23,6 +23,7 @@ from app.services.moderation.contact_strip import strip_contacts
 from app.services.moderation.prohibited import screen_listing
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.pilot_gate import require_services_live
+from app.services.rfq.listing_thread_state import transition_status
 from app.services.service_packages import state as package_state
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field, field_validator
@@ -862,7 +863,20 @@ async def issue_quote(
         "quoted_at": now,
         "last_message_at": now,
     }
-    service_client.client.table("rfq_threads").update(update_payload).eq("id", thread_id).execute()
+    quoted = (
+        service_client.client.table("rfq_threads")
+        .update(update_payload)
+        .eq("id", thread_id)
+        .eq("status", str(thread.get("status")))
+        .execute()
+    )
+    if not quoted.data:
+        raise AppError(
+            code="rfq.status_conflict",
+            message="RFQ status changed concurrently",
+            http_status=409,
+            details={"thread_id": thread_id},
+        )
 
     if body.message:
         _screen_body(body.message)
@@ -909,9 +923,13 @@ async def reject_rfq(
             details={"status": thread.get("status")},
         )
 
-    service_client.client.table("rfq_threads").update({"status": "rejected"}).eq(
-        "id", thread_id
-    ).execute()
+    transition_status(
+        service_client.client,
+        thread=thread,
+        to_status="rejected",
+        actor_id=current_user.id,
+        reason=f"{party}_reject",
+    )
 
     refreshed = (
         service_client.client.table("rfq_threads")

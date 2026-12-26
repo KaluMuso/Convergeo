@@ -145,3 +145,31 @@ describe("classifyPlaceOrderError", () => {
     });
   });
 });
+
+describe("classifyPlaceOrderError pilot limits", () => {
+  it("keeps the amounts of a daily customer limit refusal", () => {
+    expect(
+      classifyPlaceOrderError(
+        new ApiError("checkout.pilot_daily_limit_customer", "developer English", {
+          status: 422,
+          details: { limit_ngwee: 500_000, remaining_ngwee: 0 },
+        }),
+      ),
+    ).toEqual({
+      kind: "pilot_limit",
+      limit: "daily_customer",
+      limitNgwee: 500_000,
+      remainingNgwee: 0,
+    });
+  });
+
+  it.each([
+    ["checkout.pilot_order_limit", "order"],
+    ["checkout.pilot_daily_limit_platform", "daily_platform"],
+  ])("recognises %s", (code, limit) => {
+    expect(classifyPlaceOrderError(new ApiError(code, "x", { status: 422 }))).toMatchObject({
+      kind: "pilot_limit",
+      limit,
+    });
+  });
+});

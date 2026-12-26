@@ -239,7 +239,7 @@ PENDING_REPAIR_VERSIONS = {
     "20261223220000",
     # One flag per person per Q&A item (additive, documented down).
     "20261223221000",
-    # Cash cap and strikes (#1810), additive, documented down.
+    # Cod open cap and strikes (additive, documented down).
     "20261224110000",
 }
 
