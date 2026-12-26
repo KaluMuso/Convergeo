@@ -168,11 +168,11 @@
     "retentionNote": "Les commandes, les paiements et les documents fiscaux sont conservés sous forme anonymisée pendant au moins sept ans, comme l'exige la loi zambienne. Les écritures comptables ne sont jamais supprimées.",
     "analytics": {
       "title": "Statistiques d'utilisation",
-      "description": "Aidez-nous à améliorer Convergeo en nous laissant voir comment vous l'utilisez, par exemple les pages que vous visitez.",
+      "description": "Aidez-nous à améliorer Convergeo en nous laissant voir comment vous l'utilisez, par exemple les produits que vous consultez.",
       "toggleLabel": "Partager les statistiques d'utilisation",
-      "on": "Activé : nous pouvons voir les pages que vous visitez et, après votre connexion, les relier à votre compte. Ces liens sont supprimés après 30 jours.",
-      "off": "Désactivé : nous ne conservons que des compteurs anonymes, par exemple le nombre de personnes ayant vu une page. Aucun parcours n'est enregistré et rien n'est relié à vous.",
-      "gpc": "Votre navigateur envoie le signal Global Privacy Control, les statistiques restent donc désactivées. Nous respectons ce réglage du navigateur."
+      "on": "Activé : Google Analytics ne fonctionne que si vous l’avez activé vous-même. Si vous n’avez jamais modifié ce réglage, désactivez-le puis réactivez-le pour l’autoriser. Nous conservons quand même nos enregistrements d’usage de base, comme les consultations de produits, les recherches et les étapes de panier et de paiement. Si vous êtes connecté, les enregistrements de panier et de paiement sont reliés à votre compte jusqu’à ce que nous retirions ce lien après environ 30 jours. Les articles récemment consultés et les questions Ask Vergeo enregistrées sont conservés séparément et ne sont pas couverts par ce réglage.",
+      "off": "Désactivé : Google Analytics ne se chargera pas. S’il fonctionnait déjà, rechargez la page pour l’arrêter. Nous conservons quand même nos enregistrements d’usage de base, comme les consultations de produits, les recherches et les étapes de panier et de paiement. Si vous êtes connecté, les enregistrements de panier et de paiement sont reliés à votre compte jusqu’à ce que nous retirions ce lien après environ 30 jours. Les articles récemment consultés et les questions Ask Vergeo enregistrées sont conservés séparément et ne sont pas couverts par ce réglage.",
+      "gpc": "Votre navigateur envoie le signal Global Privacy Control, ce réglage est donc verrouillé. Google Analytics reste désactivé, sauf si vous l’avez autorisé plus tôt dans ce navigateur."
     },
     "export": {
       "title": "Exporter mes données",

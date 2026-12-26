@@ -22,13 +22,10 @@ function VendorLogoMark({ logoUrl, fallbackLetter }: { logoUrl: string; fallback
   }
   if (isCloudinaryPublicId(safe)) {
     return (
-      <CloudinaryImageStatic
-        publicId={safe}
-        alt=""
-        width={56}
-        ratio="1/1"
-        className="h-14 w-14 shrink-0 rounded-lg border border-border object-cover"
-      />
+      // The image box is always 100% wide, so this wrapper sets its size.
+      <div className="size-14 shrink-0 overflow-hidden rounded-lg border border-border">
+        <CloudinaryImageStatic publicId={safe} alt="" width={56} ratio="1/1" />
+      </div>
     );
   }
   const bgStyle = logoBackgroundImageStyle(safe);

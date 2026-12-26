@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { adminErrorMessage } from "../../../../lib/admin-error";
 import { AdminListLoading } from "../../_components/admin-list-kit/AdminListLoading";
 import { AdminListTableShell } from "../../_components/admin-list-kit/AdminListTableShell";
 import { rowInDateRange } from "../../_components/admin-list-kit/filter-rows";
@@ -39,7 +40,12 @@ export function shortOrderRef(id: string): string {
   return `#${id.slice(0, 8).toUpperCase()}`;
 }
 
-type Filters = { orderId: string; phone: string; vendor: string; status: string };
+type Filters = {
+  orderId: string;
+  phone: string;
+  vendor: string;
+  status: string;
+};
 type SortColumn = "date" | "total" | "status" | "customer" | "vendor";
 
 export function orderSearchParams(
@@ -97,6 +103,7 @@ function writeFiltersToUrl(filters: Filters, list: ReturnType<typeof readAdminLi
 
 export function OrderSearch({ locale }: OrderSearchProps) {
   const t = useTranslations("admin.orders.search");
+  const te = useTranslations("admin.requestErrors");
   const tKit = useTranslations("admin.listKit.toolbar");
   const tEmpty = useTranslations("admin.boards.states.orders");
   const router = useRouter();
@@ -155,9 +162,9 @@ export function OrderSearch({ locale }: OrderSearchProps) {
         setApplied(filters);
         if (!cursor) writeFiltersToUrl(filters, listUrlRef.current);
         setHasMore(canPage(filters) && page.length >= ORDERS_PAGE_SIZE);
-      } catch {
+      } catch (err) {
         if (current !== generation.current) return;
-        setError(t("error"));
+        setError(adminErrorMessage(err, te, t("error")));
         if (!cursor) setResults([]);
         setHasMore(false);
       } finally {
@@ -167,7 +174,7 @@ export function OrderSearch({ locale }: OrderSearchProps) {
         }
       }
     },
-    [orderId, phone, vendor, status, t],
+    [orderId, phone, vendor, status, t, te],
   );
 
   // Filters live in the URL (?order_id=&phone=&vendor=&status=) so a refresh, a shared link
@@ -241,7 +248,11 @@ export function OrderSearch({ locale }: OrderSearchProps) {
     setSortColumn(column);
     setSortDir(nextDir);
     if (applied) {
-      writeFiltersToUrl(applied, { ...listUrlState, sort: column, sortDir: nextDir });
+      writeFiltersToUrl(applied, {
+        ...listUrlState,
+        sort: column,
+        sortDir: nextDir,
+      });
     }
   };
 
@@ -324,7 +335,10 @@ export function OrderSearch({ locale }: OrderSearchProps) {
               const value = event.target.value;
               setDateFrom(value);
               if (applied) {
-                writeFiltersToUrl(applied, { ...listUrlState, dateFrom: value });
+                writeFiltersToUrl(applied, {
+                  ...listUrlState,
+                  dateFrom: value,
+                });
               }
             }}
           />
@@ -362,7 +376,12 @@ export function OrderSearch({ locale }: OrderSearchProps) {
                 setPhone("");
                 setVendor("");
                 setStatus("");
-                void runSearch({ orderId: "", phone: "", vendor: "", status: "" });
+                void runSearch({
+                  orderId: "",
+                  phone: "",
+                  vendor: "",
+                  status: "",
+                });
               }}
             >
               {t("showRecent")}

@@ -21,6 +21,12 @@ export const MOCK_VENDOR_ID = "e2e00000-0000-4000-8000-0000000000v1";
 /** K500 COD cap, in ngwee (CLAUDE.md Zambia guardrails). */
 export const COD_CAP_NGWEE = 50_000;
 
+export type MockContact422 = {
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+};
+
 export type MockCheckoutOptions = {
   /** Cart subtotal. At or under COD_CAP_NGWEE => COD eligible. */
   subtotalNgwee: number;
@@ -28,9 +34,17 @@ export type MockCheckoutOptions = {
   /** Override the verdict; default derives from total vs cap. */
   codEligible?: boolean;
   itemTitle?: string;
+  /**
+   * Refusals for POST /checkout/steps/contact, keyed by the posted phone ("" when
+   * none was posted). Keyed on the body because a remounted step posts again.
+   * Any other post succeeds.
+   */
+  contactRefusals?: Record<string, MockContact422>;
 };
 
 export type MockCheckoutCalls = {
+  /** Phone posted by each contact-step call ("" when none). */
+  contacts: string[];
   orders: Array<Record<string, unknown>>;
   paymentSteps: Array<Record<string, unknown>>;
 };
@@ -63,7 +77,7 @@ export async function installMockCheckoutApi(
   page: Page,
   options: MockCheckoutOptions,
 ): Promise<MockCheckoutCalls> {
-  const calls: MockCheckoutCalls = { orders: [], paymentSteps: [] };
+  const calls: MockCheckoutCalls = { orders: [], paymentSteps: [], contacts: [] };
   const delivery = options.deliveryFeeNgwee ?? 0;
   const total = options.subtotalNgwee + delivery;
   const codEligible = options.codEligible ?? total <= COD_CAP_NGWEE;
@@ -73,6 +87,24 @@ export async function installMockCheckoutApi(
 
   await page.route("**/checkout/steps/contact", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
+    const { phone = "" } = (route.request().postDataJSON() ?? {}) as { phone?: string };
+    calls.contacts.push(phone);
+    const err = options.contactRefusals?.[phone];
+    if (err) {
+      await json(
+        route,
+        {
+          error: {
+            code: err.code,
+            message: err.message,
+            request_id: "e2e-req-contact",
+            details: err.details ?? {},
+          },
+        },
+        422,
+      );
+      return;
+    }
     await json(route, { verified: true });
   });
 
