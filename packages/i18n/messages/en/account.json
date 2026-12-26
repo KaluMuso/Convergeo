@@ -274,6 +274,10 @@
       "successTitle": "Quote added to cart",
       "successBody": "Your cart now includes this item at the quoted price.",
       "viewCart": "View cart",
+      "priceChanged": {
+        "body": "The seller changed this quote. Nothing was added to your cart.",
+        "cta": "See the new quote"
+      },
       "errors": {
         "expired": "This quote has expired. Ask the seller for a new price.",
         "invalidStatus": "This quote can no longer be accepted.",

@@ -246,11 +246,30 @@ it("still accepts a current quote into the cart", async () => {
   await userEvent.click(await screen.findByTestId("listing-quote-accept-cta"));
   expect(mocks.apiRequest).toHaveBeenCalledWith("token-a", "/cart/rfq/thread-A/accept", {
     method: "POST",
-    body: JSON.stringify({ qty: 1 }),
+    body: JSON.stringify({ qty: 1, expected_price_ngwee: thread("A").quote_price_ngwee }),
   });
   expect(await screen.findByTestId("listing-quote-accept-success")).toBeInTheDocument();
   expect(mocks.refresh).toHaveBeenCalled();
 });
+
+it.each(["rfq.price_changed", "rfq.status_conflict"])(
+  "asks the customer to look again after %s",
+  async (code) => {
+    const { ApiError } = await import("@vergeo/config");
+    mocks.apiRequest.mockImplementation((_token: string, path: string) =>
+      path === "/rfq/thread-A"
+        ? Promise.resolve(thread("A"))
+        : Promise.reject(new ApiError(code, "changed", { status: 409 })),
+    );
+    await mount();
+    await userEvent.click(await screen.findByTestId("listing-quote-accept-cta"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The seller changed this quote.");
+    expect(screen.queryByTestId("listing-quote-accept-cta")).not.toBeInTheDocument();
+    expect(mocks.refreshCart).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "See the new quote" }));
+    expect(mocks.refresh).toHaveBeenCalled();
+  },
+);
 
 it("does not finish an in-flight A acceptance after switching to B", async () => {
   const oldAccept = deferred<unknown>();

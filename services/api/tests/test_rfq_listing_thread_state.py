@@ -9,6 +9,7 @@ import pytest
 from app.errors import AppError
 from app.routers import cart, rfq
 from app.services.rfq import listing_thread_state as state
+from pydantic import ValidationError
 
 CUSTOMER_A = "11111111-1111-1111-1111-111111111111"
 CUSTOMER_B = "22222222-2222-2222-2222-222222222222"
@@ -168,7 +169,9 @@ def test_release_accept_leaves_a_rejected_thread_alone() -> None:
     assert db.rows["audit_log"] == []
 
 
-def _call_accept(monkeypatch: pytest.MonkeyPatch, db: FakeDb, cart_db: MagicMock) -> None:
+def _call_accept(
+    monkeypatch: pytest.MonkeyPatch, db: FakeDb, cart_db: MagicMock, expected: int | None = None
+) -> None:
     """Run the accept route with everything around the RFQ claim stubbed out."""
     seen = dict(db.rows["rfq_threads"][0], status="quoted")
     monkeypatch.setattr(cart, "service_db_client", lambda: _Both(db, cart_db))
@@ -180,7 +183,7 @@ def _call_accept(monkeypatch: pytest.MonkeyPatch, db: FakeDb, cart_db: MagicMock
     monkeypatch.setattr(cart, "_db_client_for_owner", lambda *_a, **_k: cart_db)
     cart.accept_rfq_into_cart(
         THREAD_ID,
-        cart.AcceptRfqCartRequest(qty=1),
+        cart.AcceptRfqCartRequest(qty=1, expected_price_ngwee=expected),
         cart.CartOwner(cart_id="c1", user_id=CUSTOMER_A, guest_token=None, is_guest=False),
         MagicMock(),
         MagicMock(),
@@ -203,6 +206,40 @@ def test_accept_route_writes_no_cart_line_when_the_claim_is_lost(
         _call_accept(monkeypatch, db, cart_db)
     assert exc.value.code == "rfq.status_conflict"
     cart_db.table.assert_not_called()
+
+
+@pytest.mark.parametrize("expected", [None, 125_000])
+def test_accept_route_adds_the_line_at_the_price_on_screen(
+    monkeypatch: pytest.MonkeyPatch, expected: int | None
+) -> None:
+    db, cart_db = FakeDb([_quoted_thread()]), MagicMock()
+    cart_db.table.return_value.select.return_value.eq.return_value.eq.return_value.limit.return_value.execute.return_value.data = []  # noqa: E501
+    monkeypatch.setattr(cart, "_fetch_cart_items", lambda *_a: [])
+    monkeypatch.setattr(cart, "fetch_listings_for_items", lambda _i: {})
+    monkeypatch.setattr(cart, "_cart_response", lambda **_k: None)
+    _call_accept(monkeypatch, db, cart_db, expected)
+    line = cart_db.table.return_value.insert.call_args.args[0]
+    assert line["unit_price_ngwee"] == 125_000
+    assert db.rows["rfq_threads"][0]["status"] == "accepted"
+
+
+@pytest.mark.parametrize("expected", [124_999, 125_001])
+def test_accept_route_refuses_another_price_and_writes_nothing(
+    monkeypatch: pytest.MonkeyPatch, expected: int
+) -> None:
+    db, cart_db = FakeDb([_quoted_thread()]), MagicMock()
+    with pytest.raises(AppError) as exc:
+        _call_accept(monkeypatch, db, cart_db, expected)
+    assert (exc.value.code, exc.value.http_status) == ("rfq.price_changed", 409)
+    assert db.rows["rfq_threads"][0]["status"] == "quoted"
+    assert db.rows["audit_log"] == []
+    cart_db.table.assert_not_called()
+
+
+@pytest.mark.parametrize("value", [0, -1, 1250.0, "125000"])
+def test_the_price_on_screen_is_whole_ngwee(value: Any) -> None:
+    with pytest.raises(ValidationError):
+        cart.AcceptRfqCartRequest(expected_price_ngwee=value)
 
 
 def test_accept_route_releases_the_quote_when_the_cart_write_fails(
