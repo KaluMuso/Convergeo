@@ -7,6 +7,8 @@ import { useState } from "react";
 type ConfirmDiffDialogProps = {
   open: boolean;
   dangerous?: boolean;
+  /** What is being changed (for example the switch name), shown above the old and new values. */
+  subject?: string;
   fromLabel: string;
   toLabel: string;
   fromValue: string;
@@ -19,6 +21,7 @@ type ConfirmDiffDialogProps = {
 export function ConfirmDiffDialog({
   open,
   dangerous = false,
+  subject,
   fromLabel,
   toLabel,
   fromValue,
@@ -41,6 +44,14 @@ export function ConfirmDiffDialog({
       data-testid="confirm-diff-dialog"
     >
       <div className="space-y-2">
+        {subject ? (
+          <p
+            className="break-all font-mono text-sm font-semibold text-text"
+            data-testid="confirm-subject"
+          >
+            {subject}
+          </p>
+        ) : null}
         <p className="text-sm text-muted">{t("confirm.body")}</p>
         {dangerous ? (
           <p
