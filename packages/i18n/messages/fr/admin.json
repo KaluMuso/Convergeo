@@ -245,7 +245,7 @@
     },
     "deliveryZones": {
       "title": "Zones de livraison",
-      "subtitle": "Tranches et frais de livraison à Lusaka (ngwee).",
+      "subtitle": "Tranches et frais de livraison à Lusaka (kwacha).",
       "zoneKey": "Zone",
       "feeNgwee": "Frais (ngwee)",
       "active": "Actif"
@@ -1020,7 +1020,9 @@
       "stepCurrent": "En cours :",
       "stepUpcoming": "À venir :",
       "copyOrderId": "Copier l'ID de commande",
-      "advancedEscrow": "Avancé : blocage / déblocage manuel de séquestre"
+      "advancedEscrow": "Avancé : blocage / déblocage manuel de séquestre",
+      "courierSteps": "L’acceptation du livreur, le retrait et le code de remise sont enregistrés sur le tableau d’expédition.",
+      "openDispatchBoard": "Ouvrir le tableau d’expédition"
     },
     "dispatch": {
       "title": "Expédition manuelle",
@@ -1162,6 +1164,7 @@
       "copyPhone": "Copier le numéro de téléphone du client",
       "whatsapp": "WhatsApp",
       "noPhone": "Aucun numéro de téléphone enregistré.",
+      "phoneFromCheckout": "Saisi au paiement, non vérifié.",
       "dropoff": "Point de dépôt (repère et GPS)",
       "copyAddress": "Copier l'adresse de dépôt",
       "openMap": "Ouvrir la carte",

@@ -7,7 +7,6 @@ import { emitToastKey } from "@vergeo/ui/src/toast";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { queueListingImpression } from "../../../../../lib/listing-view-telemetry";
 import { isDemoListingPublicId, shouldShowSampleListingBadge } from "../demo-listing";
 import { offerBadgeLabel, type OfferBadgeLabels } from "../offers/offer-badge";
 import { formatMadeToOrderBadge, type MadeToOrderLabels } from "../sale-quantity";
@@ -192,7 +191,10 @@ export function ListingCard({
 
         eligibleTimer = setTimeout(() => {
           eligibleTimer = null;
-          queueListingImpression(listing.id);
+          // Loaded on first use to keep telemetry out of the first-load bundle.
+          void import("../../../../../lib/listing-view-telemetry")
+            .then((mod) => mod.queueListingImpression(listing.id))
+            .catch(() => undefined);
           observer.disconnect();
         }, IMPRESSION_MIN_VISIBLE_MS);
       },

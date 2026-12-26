@@ -249,7 +249,7 @@ POST_REPAIR_PENDING_VERSIONS = [
     "20261222180000",
     "20261223220000",
     "20261223221000",
-    # Open disputes and cash booking share the order lock (additive, documented down).
+    # Disputes order money lock (additive, documented down).
     "20261224090000",
 ]
 

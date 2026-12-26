@@ -136,6 +136,8 @@ class OrderDetailOut(BaseModel):
     vendor_slug: str
     customer_id: UUID
     customer_phone: str | None
+    # True when customer_phone is the number typed at checkout (the profile has none).
+    customer_phone_unverified: bool = False
     # Cash orders only, and only for admins who may confirm the phone: the number typed at
     # checkout. Not verified; it may differ from the profile number above.
     checkout_contact_phone: str | None = None
@@ -540,6 +542,11 @@ def _load_checkout_contact_phone(
     """The phone typed at checkout for a cash order (None for other orders or when absent)."""
     if not order_row.get("cod") or order_row.get("cod_phone_confirmed_at"):
         return None  # not a cash order, or the call is already recorded
+    return _load_typed_phone(client, order_row)
+
+
+def _load_typed_phone(client: ServiceRoleClient, order_row: dict[str, Any]) -> str | None:
+    """The number typed at checkout, whatever the payment method."""
     if not order_row.get("checkout_group_id"):
         return None
     response = (
@@ -656,6 +663,18 @@ def _build_order_detail(
         for row in (timeline_response.data or [])
     ]
 
+    # While a parcel is waiting for or with the rider, a buyer with no profile phone
+    # is reached on the number typed at checkout (same fallback as the dispatch
+    # board; masked below like any other). Outside that window it stays unshown.
+    customer_phone = str(profile.get("phone") or "").strip() or None
+    typed_phone = None
+    if (
+        customer_phone is None
+        and order_row.get("fulfilment") == "delivery"
+        and order_row.get("status") in {"ready", "shipped"}
+    ):
+        typed_phone = _load_typed_phone(client, order_row)
+
     confirmed_at = order_row.get("cod_phone_confirmed_at")
     confirmed_by = order_row.get("cod_phone_confirmed_by")
 
@@ -674,7 +693,8 @@ def _build_order_detail(
         vendor_display_name=vendor.get("display_name") or "—",
         vendor_slug=vendor.get("slug") or "—",
         customer_id=order_row["customer_id"],
-        customer_phone=profile.get("phone"),
+        customer_phone=customer_phone or typed_phone,
+        customer_phone_unverified=typed_phone is not None,
         checkout_contact_phone=(
             _load_checkout_contact_phone(client, order_row) if include_checkout_phone else None
         ),
