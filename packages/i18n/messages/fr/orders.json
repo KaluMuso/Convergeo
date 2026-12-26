@@ -341,6 +341,7 @@
     "loading": "Récupération de votre code PIN…",
     "hide": "Masquer le code PIN",
     "gone": "Cette commande n'a plus besoin de code PIN.",
+    "needsReview": "Il y a eu trop d'essais incorrects : ce code PIN ne fonctionne plus. Convergeo vérifiera la livraison avec vous.",
     "error": "Impossible d'obtenir votre code PIN. Vérifiez votre connexion et réessayez.",
     "pinAria": "Votre code PIN de livraison est {pin}"
   }

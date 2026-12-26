@@ -189,6 +189,7 @@
     "loading": "⚠ Getting your PIN…",
     "hide": "⚠ Hide PIN",
     "gone": "⚠ This order no longer needs a PIN.",
+    "needsReview": "⚠ There were too many wrong tries, so this PIN no longer works. Convergeo will check the delivery with you.",
     "error": "⚠ We couldn't get your PIN. Check your internet and try again.",
     "pinAria": "⚠ Your delivery PIN is {pin}"
   }

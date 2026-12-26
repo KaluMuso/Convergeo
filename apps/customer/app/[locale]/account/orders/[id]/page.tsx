@@ -269,6 +269,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                 loading: t("deliveryPin.loading"),
                 hide: t("deliveryPin.hide"),
                 gone: t("deliveryPin.gone"),
+                needsReview: t("deliveryPin.needsReview"),
                 error: t("deliveryPin.error"),
                 pinAria: String(t.raw("deliveryPin.pinAria")),
               }}

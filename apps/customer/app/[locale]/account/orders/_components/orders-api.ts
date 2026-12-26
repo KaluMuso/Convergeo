@@ -133,7 +133,11 @@ export type DoorPayment = {
 };
 
 /** The buyer's delivery PIN; null when the order has none or no longer needs one. */
-export type BuyerDeliveryPin = { pin: string | null };
+export type BuyerDeliveryPin = {
+  pin: string | null;
+  /** Too many wrong tries: the PIN no longer works. */
+  needs_review?: boolean;
+};
 
 export type OrderDeliveryResponse = {
   enabled: boolean;

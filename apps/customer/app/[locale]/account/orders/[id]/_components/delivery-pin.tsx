@@ -18,6 +18,8 @@ export type DeliveryPinLabels = {
   loading: string;
   hide: string;
   gone: string;
+  /** Too many wrong tries: the PIN no longer works and Convergeo settles the delivery. */
+  needsReview: string;
   error: string;
   /** Contains `{pin}`, filled in here. */
   pinAria: string;
@@ -33,6 +35,7 @@ type PinView =
   | { kind: "loading" }
   | { kind: "shown"; pin: string }
   | { kind: "gone" }
+  | { kind: "needsReview" }
   | { kind: "error" };
 
 /**
@@ -50,11 +53,11 @@ export function DeliveryPinBlock({ orderId, labels }: DeliveryPinBlockProps) {
     setView({ kind: "loading" });
     try {
       const client = createApiClient({ baseUrl: getApiBaseUrl(), getToken: () => token });
-      const { pin } = await client.request<BuyerDeliveryPin>(
+      const { pin, needs_review: needsReview } = await client.request<BuyerDeliveryPin>(
         `/account/orders/${encodeURIComponent(orderId)}/delivery-pin`,
         { cache: "no-store" },
       );
-      setView(pin ? { kind: "shown", pin } : { kind: "gone" });
+      setView(pin ? { kind: "shown", pin } : { kind: needsReview ? "needsReview" : "gone" });
     } catch {
       setView({ kind: "error" });
     }
@@ -90,12 +93,14 @@ export function DeliveryPinBlock({ orderId, labels }: DeliveryPinBlockProps) {
           </p>
         ) : view.kind === "gone" ? (
           <p className="text-sm text-display-ink">{labels.gone}</p>
+        ) : view.kind === "needsReview" ? (
+          <p className="text-sm text-display-ink">{labels.needsReview}</p>
         ) : view.kind === "error" ? (
           <p className="text-sm text-error">{labels.error}</p>
         ) : null}
       </div>
 
-      {view.kind === "gone" ? null : view.kind === "shown" ? (
+      {view.kind === "gone" || view.kind === "needsReview" ? null : view.kind === "shown" ? (
         <Button
           type="button"
           variant="secondary"
