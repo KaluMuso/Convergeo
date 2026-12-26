@@ -169,7 +169,7 @@ def test_cancellation_flags_paid_order_and_notifies_buyer_and_holder() -> None:
 
     buyer_row = next(row for row in outbox if row["payload"]["recipient_id"] == BUYER_ID)
     assert buyer_row["payload"]["event_title"] == "Jazz"
-    assert buyer_row["payload"]["event_date"] == "15 Aug 2026, 18:00 UTC"
+    assert buyer_row["payload"]["event_date"] == "15 Aug 2026, 20:00 Lusaka time"
     assert buyer_row["payload"]["refund_status"] == "queued"
     assert "refund" in buyer_row["payload"]["refund_detail"].lower()
     assert "queued automatically" in buyer_row["payload"]["refund_detail"].lower()
@@ -262,6 +262,6 @@ def test_schedule_change_enqueues_event_schedule_changed_template() -> None:
     assert row["dedupe_key"] == f"event_schedule_changed:{EVENT_ID}:{HOLDER_ID}:whatsapp"
     assert row["payload"]["recipient_id"] == HOLDER_ID
     assert row["payload"]["event_title"] == "Jazz Night"
-    assert row["payload"]["event_date"] == "15 Aug 2026, 18:00 UTC"
+    assert row["payload"]["event_date"] == "15 Aug 2026, 20:00 Lusaka time"
     assert row["payload"]["venue"] == "Lusaka Showgrounds"
     assert "todo" not in row["payload"]
