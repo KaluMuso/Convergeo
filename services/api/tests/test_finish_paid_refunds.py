@@ -230,7 +230,7 @@ def test_a_paid_refund_that_lost_its_payout_is_finished(
 def test_one_link_that_fails_does_not_stop_the_others(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    lost = [
+    lost: list[dict[str, Any]] = [
         {
             "refund_id": name,
             "payout_id": f"payout-{name}",
