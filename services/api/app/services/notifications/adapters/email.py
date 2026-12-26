@@ -110,8 +110,8 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             "body_key": "notifications.email.kyc.rejected.body",
             "body": (
                 "<p>We could not approve your ID check yet.</p>"
-                "<p>Open the Convergeo vendor app and go to Your ID check to see why, "
-                "then send your documents again.</p>"
+                "<p>Open the Convergeo vendor app and choose Fix your ID verification "
+                "to see why, then send your documents again.</p>"
             ),
         },
     },
@@ -270,10 +270,11 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             "body_key": "notifications.email.service_quote_accepted.body",
             "body": (
                 "<p>Good news — a customer accepted your quote.</p>"
-                "<p><strong>Deposit secured:</strong> K{deposit}</p>"
+                "<p><strong>Deposit:</strong> K{deposit}</p>"
                 "<p><strong>Job total:</strong> K{total}</p>"
-                "<p>The deposit is held safely by Convergeo escrow. "
-                "Open the Convergeo vendor app and go to Jobs to start.</p>"
+                # Sent at acceptance, before the customer has paid the deposit.
+                "<p>The customer still has to pay the deposit. "
+                "Wait for the payment before you start the job.</p>"
             ),
         },
     },

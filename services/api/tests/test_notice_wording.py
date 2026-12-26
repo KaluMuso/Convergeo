@@ -51,7 +51,7 @@ def test_shop_is_told_to_answer_a_product_question() -> None:
 
 def test_id_check_rejection_points_at_the_screen_that_shows_why() -> None:
     _, body = _email("kyc_rejected", {"reason_template": "blurry_photo"})
-    assert "Your ID check" in body
+    assert "Fix your ID verification" in body
     assert "Please review your submission" not in body
 
 
@@ -87,3 +87,9 @@ def test_in_app_notice_opens_a_page(
     spec = in_app_spec(template, payload, BUYER)
     assert spec is not None
     assert (spec["audience"], spec["link_path"]) == (audience, link)
+
+
+def test_accepted_quote_does_not_claim_the_deposit_is_already_held() -> None:
+    _, body = _email("service_quote_accepted", {"deposit_ngwee": 5000, "total_job_ngwee": 20000})
+    assert "still has to pay the deposit" in body
+    assert "held safely" not in body and "secured" not in body

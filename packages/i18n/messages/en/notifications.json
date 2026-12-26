@@ -184,7 +184,7 @@
       },
       "rejected": {
         "subject": "Your Convergeo ID check needs a fix",
-        "body": "<p>We could not approve your ID check yet.</p><p>Open the Convergeo vendor app and go to Your ID check to see why, then send your documents again.</p>"
+        "body": "<p>We could not approve your ID check yet.</p><p>Open the Convergeo vendor app and choose Fix your ID verification to see why, then send your documents again.</p>"
       }
     },
     "courier_dispatch_request": {

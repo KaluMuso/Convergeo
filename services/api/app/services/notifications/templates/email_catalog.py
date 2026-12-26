@@ -210,7 +210,8 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         VENDORS,
         "Please resend a document for your Convergeo verification",
         "<p>We need a clearer or additional document to finish your verification.</p>"
-        "<p>Open the Convergeo vendor app and go to Your ID check to send it again.</p>",
+        "<p>Open the Convergeo vendor app and choose Fix your ID verification "
+        "to send it again.</p>",
     ),
     "kyc_suspended": (
         VENDORS,
@@ -317,10 +318,10 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     ),
     "kyc_nudge": (
         VENDORS,
-        "Finish your Convergeo verification",
-        "<p>Your vendor verification has been waiting for a while.</p>"
-        "<p>Open the Convergeo vendor app and go to Your ID check to finish it. "
-        "Reply to this email if you are stuck and we will help.</p>",
+        "Your Convergeo ID check is still open",
+        "<p>We have not finished your ID check yet.</p>"
+        "<p>Open the Convergeo vendor app to see where it stands. "
+        "Reply to this email if you have a question.</p>",
     ),
     "vendor_onboarding_nudge": (
         VENDORS,
