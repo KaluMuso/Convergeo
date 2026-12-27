@@ -13,10 +13,7 @@ import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import {
   type AddressType,
   type DeliveryPromise,
-  LUSAKA_CUTOFF_HOUR,
   deliveryPromise,
-  daysToFirstDispatch,
-  lusakaHour,
 } from "../../../../../lib/delivery-estimate";
 import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
 import { commonOpenDays, shopConfirmsDay } from "../../../../../lib/shop-open-days";
@@ -298,9 +295,6 @@ export function StepFulfilment({
   const hasMadeToOrder = session.vendor_groups.some((group) =>
     group.items.some((item) => item.fulfilment_mode === "made_to_order"),
   );
-  // Lusaka clock, read once per render; the copy is advisory (vendor confirms dispatch).
-  // First dispatch day skips Sundays and public holidays, so a day-before-a-holiday order
-  // is never told "tomorrow" when tomorrow nobody dispatches.
   const openDays = commonOpenDays(
     choices
       .filter((choice) => choice.fulfilment === "delivery")
@@ -308,13 +302,6 @@ export function StepFulfilment({
         (choice) => session.vendor_groups.find((g) => g.vendor_id === choice.vendor_id)?.open_days,
       ),
   );
-  const dispatchDelay = daysToFirstDispatch(new Date(), openDays);
-  const cutoffCopy: "before" | "after" | "closed" =
-    dispatchDelay === 0
-      ? "before"
-      : dispatchDelay === 1 && lusakaHour(new Date()) >= LUSAKA_CUTOFF_HOUR
-        ? "after"
-        : "closed";
   // The same-day cut-off is a Lusaka dispatch promise: only for delivery, and only
   // while the address is (or may still be) inside a Lusaka delivery zone. Pickup
   // orders and addresses the API placed outside every zone never see it.
@@ -362,13 +349,7 @@ export function StepFulfilment({
         >
           <p className="font-body text-sm font-semibold text-text">{guide.cutoffTitle}</p>
           <p className="font-body text-sm text-text-2">
-            {needsShop
-              ? guide.shopConfirmsDay
-              : cutoffCopy === "before"
-                ? guide.cutoffBefore
-                : cutoffCopy === "after"
-                  ? guide.cutoffAfter
-                  : guide.cutoffClosed}
+            {needsShop ? guide.shopConfirmsDay : guide.cutoffBefore}
           </p>
           {promiseLine && !needsShop ? (
             <p className="font-body text-sm font-semibold text-text" data-testid="checkout-promise">
