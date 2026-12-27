@@ -30,6 +30,7 @@ tests/test_free_events_services.py
 tests/test_funnel.py
 tests/test_guard_rate_counters_mutation_auth_role.py
 tests/test_in_app_notifications_db.py replays-migrations
+tests/test_intake_canonical_insert_sql.py
 tests/test_late_collection_refund.py
 tests/test_ledger.py
 tests/test_logistics_alerts.py

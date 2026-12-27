@@ -28,10 +28,29 @@ describe("Checkbox", () => {
 
     render(<Checkbox id="terms" label="legal.acceptTerms" onChange={onChange} />);
 
-    const checkbox = screen.getByRole("checkbox", { name: "legal.acceptTerms" });
+    const checkbox = screen.getByRole("checkbox", {
+      name: "legal.acceptTerms",
+    });
     await user.tab();
     expect(checkbox).toHaveFocus();
     await user.keyboard(" ");
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not set a background image inline, so an unticked box never shows the tick", () => {
+    render(<Checkbox id="terms" label="legal.acceptTerms" />);
+    const box = screen.getByRole("checkbox", { name: "legal.acceptTerms" });
+    expect(box.style.backgroundImage).toBe("");
+    expect(box.className).toContain("checked:bg-[image:var(--checkbox-tick)]");
+    expect(box).not.toBeChecked();
+  });
+
+  it("starts unticked unless told otherwise, and ticks on click", async () => {
+    const user = userEvent.setup();
+    render(<Checkbox id="wa" label="wa" />);
+    const box = screen.getByRole("checkbox", { name: "wa" });
+    expect(box).not.toBeChecked();
+    await user.click(box);
+    expect(box).toBeChecked();
   });
 });
