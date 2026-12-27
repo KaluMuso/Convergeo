@@ -103,6 +103,10 @@ describe("PendingCanonicalQueue approval", () => {
     await click(byText(host, "review"));
     patch.mockRejectedValue(new ApiError("network_error", "down", { status: 0 }));
     await click(byText(host, "dialog.approve"));
+    // Longer than the old automatic retry waited (400 ms), so a repeat would show here.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+    });
     expect(patch).toHaveBeenCalledTimes(1);
     expect(host.querySelector('[role="dialog"]')).not.toBeNull();
   });

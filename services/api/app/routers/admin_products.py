@@ -1109,6 +1109,25 @@ def _tell_shops_product_not_accepted(
             )
 
 
+def _decision_already_logged(
+    service_client: ServiceRoleClient, action: str, product_id: str
+) -> bool:
+    """True when the audit log already holds this decision for the product (fails open)."""
+    try:
+        rows = _rows(
+            _table(service_client, "audit_log")
+            .select("id")
+            .eq("action", action)
+            .eq("entity_id", product_id)
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        logger.warning("audit lookup failed for %s", product_id, exc_info=True)
+        return False
+    return bool(rows)
+
+
 @canonical_router.patch("/{product_id}/status", response_model=CanonicalStatusResponse)
 def patch_canonical_product_status(
     product_id: UUID,
@@ -1142,11 +1161,14 @@ def patch_canonical_product_status(
             after["canonical_images_seeded"] = seeded
     if str(result["status"]) == "rejected":
         _tell_shops_product_not_accepted(service_client, product_id_str, result)
-    if not idempotent:
-        # An identical repeat (a double click, a replayed request) changed nothing, so it
-        # must not add a second line saying this admin made the decision.
+    action = f"admin.products.canonical.{body.status}"
+    # An identical repeat (a double click, a replayed request) changed nothing, so it must
+    # not add a second line saying this admin made the decision. But a first try can fail
+    # after the status was already changed and before its line was written; then the
+    # repeat is the only chance to log it, so it is skipped only when a line exists.
+    if not idempotent or not _decision_already_logged(service_client, action, product_id_str):
         recorder.record(
-            action=f"admin.products.canonical.{body.status}",
+            action=action,
             entity_type="product",
             entity_id=product_id_str,
             before=before,

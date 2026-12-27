@@ -413,8 +413,8 @@ def test_a_failed_message_does_not_undo_the_rejection(
     assert fake_client.tables["products"].rows == []
 
 
-def _audit_lines(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
-    """Like _mock_audit_insert, but keeps every audit row written."""
+def _audit_lines(monkeypatch: pytest.MonkeyPatch, fake: FakeSupabaseClient) -> list[dict[str, Any]]:
+    """Like _mock_audit_insert, but keeps every audit row written (and mirrors it to the fake)."""
     rows: list[dict[str, Any]] = []
 
     class _Query:
@@ -423,6 +423,7 @@ def _audit_lines(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
         def execute(self) -> MagicMock:
             rows.append(self._row)
+            fake.tables["audit_log"].rows.append({**self._row, "id": f"audit-{len(rows)}"})
             return MagicMock(data=[{**self._row, "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}])
 
     class _Table:
@@ -443,7 +444,7 @@ def test_a_repeated_approve_adds_no_second_audit_line(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _mock_auth(monkeypatch, frozenset({"moderator"}))
-    audit = _audit_lines(monkeypatch)
+    audit = _audit_lines(monkeypatch, fake_client)
     _seed_pending_product(fake_client)
 
     first = api_client.patch(
@@ -465,6 +466,28 @@ def test_a_repeated_approve_adds_no_second_audit_line(
     assert fake_client.tables["products"].rows[0]["status"] == "active"
 
 
+def test_a_repeat_after_a_half_failed_approve_is_still_audited(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The first try made the product live, then failed before writing its audit line."""
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    audit = _audit_lines(monkeypatch, fake_client)
+    _seed_pending_product(fake_client)
+    fake_client.tables["products"].rows[0]["status"] = "active"
+
+    response = api_client.patch(
+        f"/admin/products/canonical/{PRODUCT_ID}/status",
+        headers=_auth_headers(),
+        json={"status": "active"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["idempotent"] is True
+    assert [row["action"] for row in audit] == ["admin.products.canonical.active"]
+
+
 def test_reject_repeated_after_listings_were_removed_still_tells_the_shop(
     api_client: TestClient,
     fake_client: FakeSupabaseClient,
@@ -472,7 +495,7 @@ def test_reject_repeated_after_listings_were_removed_still_tells_the_shop(
 ) -> None:
     """A first try removed the listings, then failed before deleting the product."""
     _mock_auth(monkeypatch, frozenset({"moderator"}))
-    audit = _audit_lines(monkeypatch)
+    audit = _audit_lines(monkeypatch, fake_client)
     _seed_pending_product(fake_client)
     fake_client.tables["vendor_listings"].rows[0]["status"] = "removed"
     sent: list[dict[str, Any]] = []
