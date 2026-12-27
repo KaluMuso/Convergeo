@@ -116,6 +116,7 @@
       "directionsTo": "Directions to {place}",
       "openNow": "Open now",
       "closedNow": "Closed now",
+      "holidayNote": "⚠ Public holiday today. The shop's hours may differ.",
       "hoursNotShared": "Opening hours not shared yet",
       "hoursRange": "{opens}–{closes}",
       "dayMon": "Mon",
