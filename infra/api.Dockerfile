@@ -42,4 +42,12 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 # SUPABASE_DB_POOL_MAX database connections: total = WEB_CONCURRENCY x SUPABASE_DB_POOL_MAX.
 ENV WEB_CONCURRENCY=2
 
+# Idle keep-alive connections must outlive the reverse proxy's. Caddy's reverse_proxy keeps idle
+# upstream connections for 2 minutes by default, while uvicorn closes them after 5 seconds.
+# A request that Caddy sends down a connection uvicorn just closed fails with "EOF" and Caddy
+# answers 502 without the API ever seeing the call. 125 s is past Caddy's 120 s, so the proxy
+# is always the side that closes. uvicorn reads this variable on every start command (the
+# default CMD below and the staging redeploy script's own command).
+ENV UVICORN_TIMEOUT_KEEP_ALIVE=125
+
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
