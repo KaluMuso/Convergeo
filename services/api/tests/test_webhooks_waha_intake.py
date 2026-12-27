@@ -22,6 +22,7 @@ from app.main import create_app
 from app.services.intake import config as intake_config
 from app.services.intake import sessions
 from fastapi.testclient import TestClient
+from tests.intake_fakes import in_memory_attach
 
 SECRET = "test-waha-secret"
 SESSION = "vergeo-intake"
@@ -184,49 +185,16 @@ def store() -> Wrapper:
 
 @pytest.fixture(autouse=True)
 def _in_memory_attach(monkeypatch: pytest.MonkeyPatch, store: Wrapper) -> None:
-    """The real step is SQL (test_intake_same_message_pg.py); this one uses the fake tables."""
-
-    def attach(
-        sender: sessions.VerifiedSender,
-        *,
-        provider_message_id: str,
-        kind: str,
-        raw_excerpt: str | None,
-    ) -> tuple[str, bool]:
-        for message in store.rows("intake_messages"):
-            if message["provider_message_id"] == provider_message_id:
-                return message["session_id"], False
-        waiting = [
-            s
-            for s in store.rows("intake_sessions")
-            if s["vendor_id"] == sender.vendor_id and s["status"] in ("collecting", "needs_details")
-        ]
-        if not waiting:
-            new = {
-                "vendor_id": sender.vendor_id,
-                "binding_id": sender.binding_id,
-                "status": "collecting",
-            }
-            waiting = store.client.table("intake_sessions").insert(new).execute().data
-        store.client.table("intake_messages").insert(
-            {
-                "session_id": waiting[0]["id"],
-                "provider_message_id": provider_message_id,
-                "kind": kind,
-                "raw_excerpt": raw_excerpt,
-            }
-        ).execute()
-        return waiting[0]["id"], True
-
-    monkeypatch.setattr(sessions, "_attach_message", attach)
+    monkeypatch.setattr(sessions, "_attach_message", in_memory_attach(store))
 
 
 @pytest.fixture()
 def api(env: None, store: Wrapper) -> Generator[TestClient, None, None]:
     app = create_app()
     app.dependency_overrides[get_supabase_client] = lambda: store
-    with patch("app.deps.get_supabase_service_client", return_value=store), patch(
-        "app.supabase_client.get_supabase_service_client", return_value=store
+    with (
+        patch("app.deps.get_supabase_service_client", return_value=store),
+        patch("app.supabase_client.get_supabase_service_client", return_value=store),
     ):
         with TestClient(app) as c:
             yield c
@@ -311,9 +279,7 @@ def test_flag_row_missing_drops_everything(api: TestClient, store: Wrapper) -> N
     assert_not_processed(store)
 
 
-def test_unsigned_request_is_403_even_when_the_flag_is_off(
-    api: TestClient, store: Wrapper
-) -> None:
+def test_unsigned_request_is_403_even_when_the_flag_is_off(api: TestClient, store: Wrapper) -> None:
     """Signature is checked BEFORE the flag, so unsigned is never a 200.
 
     A webhook endpoint must never return success to an unverified caller,

@@ -15,6 +15,7 @@ from unittest.mock import MagicMock
 import pytest
 from app.errors import AppError
 from app.services.intake import sessions, state_machine
+from tests.intake_fakes import in_memory_attach
 
 VENDOR_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 VENDOR_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
@@ -158,9 +159,7 @@ class FakeServiceClient:
 @pytest.fixture()
 def client() -> FakeServiceClient:
     sc = FakeServiceClient()
-    sc.client.table("vendors").rows.append(
-        {"id": VENDOR_A, "status": "active", "kyc_tier": 1}
-    )
+    sc.client.table("vendors").rows.append({"id": VENDOR_A, "status": "active", "kyc_tier": 1})
     sc.client.table("intake_vendor_bindings").rows.append(
         {"id": BINDING_A, "vendor_id": VENDOR_A, "msisdn": MSISDN_A, "opted_out_at": None}
     )
@@ -169,41 +168,7 @@ def client() -> FakeServiceClient:
 
 @pytest.fixture(autouse=True)
 def _in_memory_attach(monkeypatch: pytest.MonkeyPatch, client: FakeServiceClient) -> None:
-    """The real step is SQL (test_intake_same_message_pg.py); this one uses the fake tables."""
-
-    def attach(
-        sender: sessions.VerifiedSender,
-        *,
-        provider_message_id: str,
-        kind: str,
-        raw_excerpt: str | None,
-    ) -> tuple[str, bool]:
-        for message in client.rows("intake_messages"):
-            if message["provider_message_id"] == provider_message_id:
-                return message["session_id"], False
-        waiting = [
-            s
-            for s in client.rows("intake_sessions")
-            if s["vendor_id"] == sender.vendor_id and s["status"] in ("collecting", "needs_details")
-        ]
-        if not waiting:
-            new = {
-                "vendor_id": sender.vendor_id,
-                "binding_id": sender.binding_id,
-                "status": "collecting",
-            }
-            waiting = client.client.table("intake_sessions").insert(new).execute().data
-        client.client.table("intake_messages").insert(
-            {
-                "session_id": waiting[0]["id"],
-                "provider_message_id": provider_message_id,
-                "kind": kind,
-                "raw_excerpt": raw_excerpt,
-            }
-        ).execute()
-        return waiting[0]["id"], True
-
-    monkeypatch.setattr(sessions, "_attach_message", attach)
+    monkeypatch.setattr(sessions, "_attach_message", in_memory_attach(client))
 
 
 def _session(client: FakeServiceClient, status: str, session_id: str = SESSION_A) -> None:
@@ -506,9 +471,7 @@ def test_inbound_records_ingestion_disposition(client: FakeServiceClient) -> Non
 def test_unknown_message_kind_is_downgraded(client: FakeServiceClient) -> None:
     sender = sessions.resolve_verified_sender(client, MSISDN_A)
     assert sender is not None
-    sessions.record_inbound(
-        client, sender=sender, provider_message_id="wamid.9", kind="video"
-    )
+    sessions.record_inbound(client, sender=sender, provider_message_id="wamid.9", kind="video")
     assert client.rows("intake_messages")[0]["kind"] == "unsupported"
 
 
@@ -571,7 +534,8 @@ def test_nothing_here_queries_vendor_listings(client: FakeServiceClient) -> None
     assert sender is not None
     sessions.record_inbound(client, sender=sender, provider_message_id="wamid.1")
     state_machine.transition(
-        client, session_id=client.rows("intake_sessions")[0]["id"],
+        client,
+        session_id=client.rows("intake_sessions")[0]["id"],
         to_status="ready_for_vendor_review",
     )
     assert "vendor_listings" not in client.client.tables
