@@ -7,7 +7,7 @@ from typing import Annotated, Any, Protocol
 from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
-from app.core.auth import require_role
+from app.core.auth import CurrentUser, require_role
 from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.services.orders.cod_phone_calls import (
@@ -58,10 +58,13 @@ def cod_phone_calls(
 @router.post("/{order_id}/cod/phone-no-answer", response_model=CodPhoneCallsOut)
 def record_cod_phone_no_answer(
     order_id: UUID,
+    user: Annotated[CurrentUser, Depends(require_role("admin"))],
     service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> CodPhoneCallsOut:
-    check_no_answer_can_be_recorded(service, order_id=str(order_id))
+    check_no_answer_can_be_recorded(
+        service, order_id=str(order_id), actor_id=user.id, actor_roles=user.roles
+    )
     recorder.record(
         action=NO_ANSWER_ACTION,
         entity_type="order",
@@ -75,10 +78,13 @@ def record_cod_phone_no_answer(
 @router.post("/{order_id}/cod/undo-confirm-phone", response_model=CodPhoneUndoOut)
 def undo_cod_phone_confirmation(
     order_id: UUID,
+    user: Annotated[CurrentUser, Depends(require_role("admin"))],
     service: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> CodPhoneUndoOut:
-    before = undo_cod_phone_confirm(service, order_id=str(order_id))
+    before = undo_cod_phone_confirm(
+        service, order_id=str(order_id), actor_id=user.id, actor_roles=user.roles
+    )
     recorder.record(
         action=UNDO_ACTION,
         entity_type="order",

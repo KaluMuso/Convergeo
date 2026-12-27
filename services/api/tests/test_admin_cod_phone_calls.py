@@ -166,7 +166,9 @@ def test_undo_loses_to_an_order_sent_at_the_same_moment(
     service = MagicMock()
     service.client = fake
     with pytest.raises(AppError) as refused:
-        undo_cod_phone_confirm(service, order_id=ORDER_ID)
+        undo_cod_phone_confirm(
+            service, order_id=ORDER_ID, actor_id=ADMIN_ID, actor_roles=frozenset({"admin"})
+        )
     assert refused.value.code == "cod_phone_call_too_late"
     assert ("eq", "cod_phone_confirmed_at", CONFIRMED_AT) in seen
     assert ("in", "status", ["placed", "confirmed", "processing", "ready"]) in seen
@@ -190,3 +192,68 @@ def test_customers_and_staff_without_the_right_are_refused(
         )
         assert http.request(method, f"{BASE}/{path}", headers=HEADERS).status_code == 403
     assert audit == []
+
+
+SHOP_ID = "aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa"
+
+
+def _own_shop(fake: FakeSupabaseClient) -> None:
+    fake.tables["vendors"].rows.append({"id": SHOP_ID, "owner_user_id": ADMIN_ID})
+    _order(fake)["vendor_id"] = SHOP_ID
+
+
+@pytest.mark.parametrize("path", ["phone-no-answer", "undo-confirm-phone"])
+def test_an_admin_cannot_handle_the_call_of_their_own_shop(
+    http: TestClient, fake: FakeSupabaseClient, audit: list[dict[str, Any]], path: str
+) -> None:
+    _own_shop(fake)
+    _order(fake)["cod_phone_confirmed_at"] = CONFIRMED_AT if path.startswith("undo") else None
+    response = http.post(f"{BASE}/{path}", headers=HEADERS)
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "cod_phone_confirm_own_shop"
+    assert audit == []
+    assert _order(fake)["cod_phone_confirmed_at"] == (
+        CONFIRMED_AT if path.startswith("undo") else None
+    )
+
+
+@pytest.mark.parametrize("path", ["phone-no-answer", "undo-confirm-phone"])
+def test_a_superadmin_may_handle_the_call_of_their_own_shop(
+    http: TestClient,
+    fake: FakeSupabaseClient,
+    audit: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+    path: str,
+) -> None:
+    _own_shop(fake)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin", "superadmin"})})
+    _order(fake)["cod_phone_confirmed_at"] = CONFIRMED_AT if path.startswith("undo") else None
+    assert http.post(f"{BASE}/{path}", headers=HEADERS).status_code == 200
+    assert len(audit) == 1
+
+
+def test_another_admin_may_handle_a_shop_they_do_not_own(
+    http: TestClient, fake: FakeSupabaseClient
+) -> None:
+    fake.tables["vendors"].rows.append({"id": SHOP_ID, "owner_user_id": "someone-else"})
+    _order(fake)["vendor_id"] = SHOP_ID
+    assert http.post(f"{BASE}/phone-no-answer", headers=HEADERS).status_code == 200
+
+
+def test_undo_puts_the_confirmation_back_when_a_courier_is_booked_during_the_update(
+    fake: FakeSupabaseClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _order(fake).update(cod_phone_confirmed_at=CONFIRMED_AT, cod_phone_confirmed_by=ADMIN_ID)
+    looks = iter([False, True])  # no courier at the first look, one by the second
+    monkeypatch.setattr(
+        "app.services.orders.cod_phone_calls._has_active_dispatch", lambda _s, _o: next(looks)
+    )
+    service = MagicMock()
+    service.client = fake
+    with pytest.raises(AppError) as refused:
+        undo_cod_phone_confirm(
+            service, order_id=ORDER_ID, actor_id=ADMIN_ID, actor_roles=frozenset({"admin"})
+        )
+    assert refused.value.code == "cod_phone_undo_courier_booked"
+    assert _order(fake)["cod_phone_confirmed_at"] == CONFIRMED_AT
+    assert _order(fake)["cod_phone_confirmed_by"] == ADMIN_ID

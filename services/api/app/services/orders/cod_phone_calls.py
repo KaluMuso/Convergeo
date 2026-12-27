@@ -10,6 +10,7 @@ from typing import Any, Protocol
 
 from app.errors import AppError
 from app.services.dispatch.state import ACTIVE_STATUSES
+from app.services.orders.cod_phone_confirm import refuse_own_shop_cash_call
 
 NO_ANSWER_ACTION = "admin.cod.phone_no_answer"
 UNDO_ACTION = "admin.cod.undo_confirm_phone"
@@ -23,10 +24,16 @@ class ServiceRoleClient(Protocol):
     def client(self) -> Any: ...
 
 
-def _load_open_cash_order(service: ServiceRoleClient, order_id: str) -> dict[str, Any]:
+def _load_open_cash_order(
+    service: ServiceRoleClient,
+    order_id: str,
+    *,
+    actor_id: str,
+    actor_roles: frozenset[str],
+) -> dict[str, Any]:
     response = (
         service.client.table("orders")
-        .select("id, cod, status, cod_phone_confirmed_at, cod_phone_confirmed_by")
+        .select("id, cod, status, vendor_id, cod_phone_confirmed_at, cod_phone_confirmed_by")
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -42,7 +49,18 @@ def _load_open_cash_order(service: ServiceRoleClient, order_id: str) -> dict[str
         )
     if row.get("status") not in OPEN_STATUSES:
         raise _too_late()
+    refuse_own_shop_cash_call(
+        service, vendor_id=row.get("vendor_id"), actor_id=actor_id, actor_roles=actor_roles
+    )
     return row
+
+
+def _courier_booked() -> AppError:
+    return AppError(
+        code="cod_phone_undo_courier_booked",
+        message="A courier is booked for this order. Cancel the courier first",
+        http_status=409,
+    )
 
 
 def _too_late() -> AppError:
@@ -53,8 +71,15 @@ def _too_late() -> AppError:
     )
 
 
-def check_no_answer_can_be_recorded(service: ServiceRoleClient, *, order_id: str) -> None:
-    if _load_open_cash_order(service, order_id).get("cod_phone_confirmed_at"):
+def check_no_answer_can_be_recorded(
+    service: ServiceRoleClient,
+    *,
+    order_id: str,
+    actor_id: str,
+    actor_roles: frozenset[str],
+) -> None:
+    order = _load_open_cash_order(service, order_id, actor_id=actor_id, actor_roles=actor_roles)
+    if order.get("cod_phone_confirmed_at"):
         raise AppError(
             code="cod_phone_already_confirmed",
             message="This order is already confirmed by phone",
@@ -90,22 +115,25 @@ def _has_active_dispatch(service: ServiceRoleClient, order_id: str) -> bool:
     return bool(response.data)
 
 
-def undo_cod_phone_confirm(service: ServiceRoleClient, *, order_id: str) -> dict[str, Any] | None:
+def undo_cod_phone_confirm(
+    service: ServiceRoleClient,
+    *,
+    order_id: str,
+    actor_id: str,
+    actor_roles: frozenset[str],
+) -> dict[str, Any] | None:
     """Take a confirmation back. Returns what it was, or None when there was none.
 
     The update repeats both conditions, so an order that is sent (or confirmed again) at the
-    same moment is left as it is.
+    same moment is left as it is. A courier booked between the first check and the update is
+    caught by a second look afterwards, and the confirmation is put back.
     """
-    order = _load_open_cash_order(service, order_id)
+    order = _load_open_cash_order(service, order_id, actor_id=actor_id, actor_roles=actor_roles)
     confirmed_at = order.get("cod_phone_confirmed_at")
     if not confirmed_at:
         return None
     if _has_active_dispatch(service, order_id):
-        raise AppError(
-            code="cod_phone_undo_courier_booked",
-            message="A courier is booked for this order. Cancel the courier first",
-            http_status=409,
-        )
+        raise _courier_booked()
     before = {
         "cod_phone_confirmed_at": confirmed_at,
         "cod_phone_confirmed_by": order.get("cod_phone_confirmed_by"),
@@ -120,4 +148,13 @@ def undo_cod_phone_confirm(service: ServiceRoleClient, *, order_id: str) -> dict
     )
     if not updated.data:
         raise _too_late()
+    if _has_active_dispatch(service, order_id):
+        (
+            service.client.table("orders")
+            .update(before)
+            .eq("id", order_id)
+            .is_("cod_phone_confirmed_at", "null")
+            .execute()
+        )
+        raise _courier_booked()
     return before
