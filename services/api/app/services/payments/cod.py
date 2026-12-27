@@ -107,6 +107,9 @@ class CodOrderContext:
     # revenue (the platform pays the courier, D16).
     items_ngwee: int = 0
     delivery_fee_ngwee: int = 0
+    # Never on a cash order; non-zero refuses the booking (see _assert_cod_order).
+    coupon_discount_ngwee: int = 0
+    platform_fee_ngwee: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -294,7 +297,9 @@ SELECT
     SELECT sum(oi.qty * oi.unit_price_ngwee)::text
     FROM public.order_items oi
     WHERE oi.order_id = o.id
-  ), '0')
+  ), '0'),
+  coalesce(to_jsonb(o) ->> 'coupon_discount_ngwee', '0'),
+  coalesce(to_jsonb(o) ->> 'platform_fee_ngwee', '0')
 FROM public.orders o
 WHERE o.id = {order_sql};
 """
@@ -306,7 +311,7 @@ WHERE o.id = {order_sql};
             http_status=404,
         )
     parts = result.rows[0].split("|")
-    if len(parts) != 8:
+    if len(parts) != 10:
         raise CodError(
             code="internal_error",
             message="Unexpected order row shape",
@@ -326,6 +331,8 @@ WHERE o.id = {order_sql};
         commission_snapshot=snapshot,
         items_ngwee=subtotal,
         delivery_fee_ngwee=delivery_fee,
+        coupon_discount_ngwee=int(parts[8]),
+        platform_fee_ngwee=int(parts[9]),
     )
 
 
@@ -335,6 +342,19 @@ def _assert_cod_order(ctx: CodOrderContext) -> None:
             code="cod_not_applicable",
             message="Order is not cash-on-delivery",
             http_status=409,
+        )
+    # Cash is booked as items + delivery. Checkout never sells a cash order with a coupon
+    # or a platform fee (the coupon is also a database constraint), so an order that has
+    # one would be booked for another amount than the buyer paid: refuse it.
+    if ctx.coupon_discount_ngwee != 0 or ctx.platform_fee_ngwee != 0:
+        raise CodError(
+            code="cod_total_mismatch",
+            message="This cash order's total has a coupon or platform fee, so it was not booked",
+            http_status=409,
+            details={
+                "coupon_discount_ngwee": ctx.coupon_discount_ngwee,
+                "platform_fee_ngwee": ctx.platform_fee_ngwee,
+            },
         )
     if ctx.collectable_ngwee <= 0:
         raise CodError(
