@@ -40,12 +40,14 @@ from app.services.notifications.inventory import recipient_user_id, write_in_app
 from app.services.orders.delivered_email import (
     DELIVERED_REPORT_TEMPLATE,
     HELD_KEY,
+    RECIPIENT_UNREADABLE,
     delivered_email_queued,
     generic_delivered_order_id,
     hold_times,
     order_delivered_email_enabled,
     record_parked_message,
     record_unknown_delivery,
+    wait_ran_out,
     waited_too_long,
 )
 from app.services.orders.new_order_details import fill_new_order
@@ -848,6 +850,26 @@ class NotificationDispatcher:
                     outbox_id=row_id,
                     event_type=split_dedupe_key(str(fresh.get("dedupe_key", "")))[0],
                 )
+        if template_name == DELIVERED_REPORT_TEMPLATE and not recipient:
+            # The buyer's email choice cannot be checked, so nothing is sent. Tried again
+            # until the maximum wait, then given up; the ordinary message stays held.
+            report_hold = hold_times(original_payload, now)
+            waiting = {**original_payload, HELD_KEY: report_hold}
+            attempts = int(fresh.get("attempts", 0))
+            if not waited_too_long(report_hold):
+                self.schedule_retry(
+                    row_id,
+                    attempts=attempts,
+                    next_retry_at=now + timedelta(seconds=CLAIM_LEASE_SECONDS),
+                    payload=waiting,
+                )
+                return "retried"
+            self.mark_failed(
+                row_id,
+                attempts=attempts,
+                payload={**waiting, FAILURE_REASON_KEY: RECIPIENT_UNREADABLE},
+            )
+            return "failed"
         if template_name == DELIVERED_REPORT_TEMPLATE and not channel_enabled("email", notif_prefs):
             # Decided before the live-channel routing below, which would turn a WhatsApp
             # choice back into email. The ordinary "delivered" message still goes.
@@ -943,23 +965,27 @@ class NotificationDispatcher:
                     return "skipped"
                 channel = consented
 
-        if channel == "email":
+        if channel == "email" or wait_ran_out(original_payload):
             # A generic "delivered" row that ends up as an email (WhatsApp off, or not
             # chosen, or a fallback row) would be a second email next to the one with the deadline.
             covered = generic_delivered_order_id(
                 str(fresh.get("dedupe_key", "")), template_name, original_payload
             )
             queued = delivered_email_queued(self.client, covered) if covered else False
-            if queued is None:
-                # The email is still on its way, or cannot be read: leave this row pending,
-                # it is tried again when the claim lease ends. Not for ever: past the
-                # maximum wait it is parked for staff, and still not sent.
-                held = hold_times(original_payload, now)
+            held = hold_times(original_payload, now) if covered and queued is not True else None
+            # ``None``: the email is still on its way, or cannot be read, so this row stays
+            # pending and is tried again when the claim lease ends. Not for ever: past the
+            # maximum wait it is parked for staff and never sent, whatever the email does then.
+            if held is not None and (
+                queued is None or (HELD_KEY in original_payload and waited_too_long(held))
+            ):
                 waiting = {**original_payload, HELD_KEY: held}
-                if not waited_too_long(held):
-                    self._owned_update(row_id, {"payload": _clean_payload(waiting)})
+                # Saved first: if the note or the parking fails, the next look still knows.
+                if not self._owned_update(row_id, {"payload": _clean_payload(waiting)}):
                     return "skipped"
-                # The note first: a row is never parked without staff being able to see it.
+                if not waited_too_long(held):
+                    return "skipped"
+                # The note next: a row is never parked without staff being able to see it.
                 if not record_parked_message(self.client, covered, row_id):
                     return "skipped"
                 if not self.mark_failed(

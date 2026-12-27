@@ -35,6 +35,7 @@ DELIVERED_EMAIL_MAX_WAIT = timedelta(hours=2)
 #: The wait counts time the dispatcher kept looking. A longer break than this (an outage)
 #: starts it again, so a backlog is not parked on its first look.
 HELD_BREAK = timedelta(minutes=30)
+RECIPIENT_UNREADABLE = "delivered_email_recipient_unreadable"
 HELD_KEY = "_delivered_email_hold"
 # Faulty or wrong items go to the return page: it is the form that opens a return. The
 # "Report a problem" form is only for an order that never arrived.
@@ -198,6 +199,10 @@ def delivered_email_queued(client: Any, order_id: str) -> bool | None:
             return None
         if row.get("status") == "sent" or payload.get("delivery_unknown") is True:
             return True
+        # Given up because the buyer's profile could not be read: nothing else is sent by
+        # itself either, so the caller keeps waiting and then parks its message.
+        if payload.get("failure_reason") == RECIPIENT_UNREADABLE:
+            return None
     return False
 
 
@@ -207,7 +212,11 @@ def hold_times(payload: dict[str, Any], now: datetime) -> dict[str, str]:
     since = now
     if isinstance(held, dict):
         try:
-            if now - datetime.fromisoformat(str(held["seen"])) <= HELD_BREAK:
+            # A wait that has run out stays run out, however long since the last look.
+            if (
+                wait_ran_out(payload)
+                or now - datetime.fromisoformat(str(held["seen"])) <= HELD_BREAK
+            ):
                 since = datetime.fromisoformat(str(held["since"]))
         except (KeyError, TypeError, ValueError):
             since = now
@@ -217,6 +226,17 @@ def hold_times(payload: dict[str, Any], now: datetime) -> dict[str, str]:
 def waited_too_long(held: dict[str, str]) -> bool:
     waited = datetime.fromisoformat(held["seen"]) - datetime.fromisoformat(held["since"])
     return waited >= DELIVERED_EMAIL_MAX_WAIT
+
+
+def wait_ran_out(payload: dict[str, Any]) -> bool:
+    """Whether the saved wait already passed the maximum: such a row is never sent."""
+    held = payload.get(HELD_KEY)
+    if not isinstance(held, dict):
+        return False
+    try:
+        return waited_too_long(held)
+    except (KeyError, TypeError, ValueError):
+        return False
 
 
 def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> bool:
@@ -244,5 +264,21 @@ def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> None:
 
 
 def record_parked_message(client: Any, order_id: str, row_id: str) -> bool:
-    """An ordinary "delivered" message that waited too long for this email."""
+    """An ordinary "delivered" message that waited too long for this email.
+
+    Safe to repeat: parking is retried until it succeeds, with one note per row.
+    """
+    try:
+        rows = _rows(
+            client.table("audit_log")
+            .select("after")
+            .eq("entity_id", order_id)
+            .eq("action", MESSAGE_PARKED_ACTION)
+            .execute()
+        )
+    except Exception:
+        logger.exception("delivered email audit_log read failed for outbox row %s", row_id)
+        return False
+    if any((row.get("after") or {}).get("outbox_row_id") == row_id for row in rows):
+        return True
     return _staff_note(client, order_id, MESSAGE_PARKED_ACTION, row_id)

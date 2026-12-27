@@ -531,6 +531,58 @@ def test_email_off_holds_the_report_email_when_only_email_is_live(db: PgConn) ->
 
 
 @pytest.mark.usefixtures("switch_on")
+def test_unreadable_profile_holds_the_report_and_then_parks(db: PgConn) -> None:
+    order_id = _delivered(db, {"email": False})
+    _sla_watch_row(db, order_id)
+    email = _Provider()
+    worker = _worker(db, email)
+    worker.fetch_recipient = lambda recipient_id: {}  # type: ignore[method-assign]
+    _run(worker)
+    state = _state(db, order_id)
+    assert state["order_delivered_report:email"][0] == "pending"
+    assert state["order_delivered:whatsapp"][0] == "pending"
+    now = datetime.now(UTC)
+    since = now - delivered_email.DELIVERED_EMAIL_MAX_WAIT - timedelta(minutes=1)
+    held = {delivered_email.HELD_KEY: {"since": since.isoformat(), "seen": now.isoformat()}}
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET next_retry_at = NULL, "
+        f"payload = payload || {_lit(held)}::jsonb WHERE status = 'pending'",
+    )
+    for _ in "ab":
+        _retry_now(db)
+        _run(worker)
+    assert email.calls == []
+    assert _state(db, order_id)["order_delivered_report:email"][0] == "failed"
+    _assert_message_parked(db, order_id)
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_a_failed_parking_write_never_lets_the_message_go(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order_id = _delivered(db)
+    _sla_watch_row(db, order_id)
+    email = _Provider(_REFUSED)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET next_retry_at = now() + interval '1 day' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    _age_past_the_wait(db, order_id)
+    with monkeypatch.context() as broken:
+        broken.setattr(NotificationDispatcher, "mark_failed", lambda *args, **kwargs: False)
+        _run(_worker(db, email))
+    assert _state(db, order_id)["order_delivered:whatsapp"][0] == "pending"
+    _retry_now(db)
+    _run(_worker(db, email))  # the report is refused, so it no longer counts
+    _retry_now(db)
+    _run(_worker(db, email))
+    assert "order_delivered" not in email.calls
+    _assert_message_parked(db, order_id)
+
+
+@pytest.mark.usefixtures("switch_on")
 @pytest.mark.parametrize("status", [408, 499, 500, 502, 503, 504, 520, 524, 429])
 def test_only_a_plain_refusal_from_resend_is_sent_again(db: PgConn, status: int) -> None:
     """The real Resend adapter: the provider may have accepted before the gateway gave up."""
