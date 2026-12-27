@@ -999,6 +999,7 @@ async def intervene_order(
             note=body.reason.strip(),
             refund_path=body.refund_path,
             return_restock=body.goods_returned,
+            require_no_courier_job=body.goods_returned,
         )
     except OrderTransitionError as exc:
         raise exc
