@@ -3619,7 +3619,7 @@
   },
   "trial": {
     "banner": "Forfait Business gratuit jusqu'au {date}",
-    "detail": "Aucun frais de forfait pendant votre mois gratuit, qui commence à l'approbation de votre boutique. Vous pouvez ajouter jusqu'à 30 produits, brouillons compris. Après le mois gratuit, 20 peuvent être en ligne à la fois avec le forfait Gratuit."
+    "detail": "Aucun frais de forfait pendant votre mois gratuit, qui commence à l'approbation de votre boutique. Tant que vos documents d'entreprise ne sont pas vérifiés, vous pouvez ajouter jusqu'à 30 produits, brouillons compris. Après le mois gratuit, 20 peuvent être en ligne à la fois avec le forfait Gratuit."
   },
   "extras": {
     "title": "Options payantes",
