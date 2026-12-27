@@ -134,6 +134,19 @@ describe("checkout respects the days a shop is closed", () => {
     expect(screen.getByTestId("checkout-promise")).toHaveTextContent("Thursday");
   });
 
+  it("made-to-order carts promise no arrival day; the item's own making time applies", () => {
+    renderFulfilment(
+      buildSession(["mon", "tue", "wed", "thu", "fri", "sat"], {
+        fulfilment_mode: "made_to_order",
+        lead_time_days: 5,
+      }),
+    );
+    const card = screen.getByTestId("checkout-dispatch-cutoff");
+    expect(card).toHaveTextContent(guide.cutoffMadeToOrder);
+    expect(card).not.toHaveTextContent("next working day");
+    expect(screen.queryByTestId("checkout-promise")).toBeNull();
+  });
+
   it("never says today when the shop is closed on Wednesdays", () => {
     renderFulfilment(buildSession(["mon", "tue", "thu", "fri", "sat"]));
     expect(screen.getByTestId("checkout-dispatch-cutoff")).not.toHaveTextContent("today");

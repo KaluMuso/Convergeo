@@ -18,10 +18,12 @@ from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.stock.release import ReleaseResult as StockReleaseResult
 from app.services.stock.release import release_reservation
 from app.services.vendors.license_enforcement import (
+    ExpiredLicencePreview,
     ExpiredLicenceTarget,
     LicenseEnforcementResult,
     enforce_expired_licence,
     list_expired_licence_targets,
+    preview_expired_licence_targets,
 )
 from app.services.webhooks.n8n_dispatch import build_n8n_payload, post_n8n_webhook
 from app.settings import Settings, get_settings
@@ -69,6 +71,9 @@ class ExpiredLicenceSweepResult:
     vendors_suspended: int
     listings_removed: int
     audit_rows: int
+    dry_run: bool = False
+    # Filled only on a dry run: what a real run would suspend. Nothing was changed.
+    would_suspend: tuple[ExpiredLicencePreview, ...] = ()
 
 
 def _open_dispute_filter_sql(*, order_alias: str = "o") -> str:
@@ -362,15 +367,33 @@ def sweep_expired_licenses(
     service_client: ServiceRoleClient,
     *,
     today: date | None = None,
+    dry_run: bool = True,
 ) -> ExpiredLicenceSweepResult:
     """Suspend vendors whose verified regulator licence expired before *today*.
 
     Cascades ``removed`` to active/paused listings and writes one audit_log row
-    per suspended vendor.
+    per suspended vendor. ``dry_run`` is the default: it only lists which shops
+    a real run would change (nothing is written and nobody is messaged). A real
+    run has to ask for ``dry_run=False``.
     """
     _ = service_client
     effective_today = today or datetime.now(UTC).date()
     targets: list[ExpiredLicenceTarget] = list_expired_licence_targets(today=effective_today)
+
+    if dry_run:
+        previews = preview_expired_licence_targets(targets)
+        logger.info(
+            "sweep_expired_licenses dry run",
+            extra={"scanned": len(targets), "would_suspend": len(previews)},
+        )
+        return ExpiredLicenceSweepResult(
+            scanned=len(targets),
+            vendors_suspended=0,
+            listings_removed=0,
+            audit_rows=0,
+            dry_run=True,
+            would_suspend=tuple(previews),
+        )
 
     vendors_suspended = 0
     listings_removed = 0

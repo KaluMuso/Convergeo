@@ -115,6 +115,13 @@ INVENTORY: tuple[Entry, ...] = (
     _e("kyc_revoked", "vendor", "KYC revoked", "python", "/onboarding/status"),
     _e("listing_unpublished", "vendor", "Moderation: listing unpublished", "python"),
     _e("listing_removed", "vendor", "Moderation: listing removed", "python"),
+    _e(
+        "product_not_accepted",
+        "vendor",
+        "Moderation: new product not accepted",
+        "python",
+        "/listings",
+    ),
     _e("review_removed", "vendor", "Moderation: review removed", "python"),
     _e("vendor_warned", "vendor", "Moderation: warning", "python"),
     _e("vendor_suspended", "vendor", "Moderation: suspension", "python"),
@@ -143,6 +150,7 @@ INVENTORY: tuple[Entry, ...] = (
     _e("dispatch_stale_alert", "ops", "Courier did not accept", "n/a", kind=_OPS),
     _e("vendor_order_unconfirmed_alert", "ops", "Vendor slow to confirm", "n/a", kind=_OPS),
     _e("admin_cod_confirm_call", "ops", "Cash order needs a confirmation call", "n/a", kind=_OPS),
+    _e("admin_refund_owed", "ops", "Refund owed on a cancelled paid order", "n/a", kind=_OPS),
     _e("payout_failure_alert", "ops", "Founder alert via n8n email", "n/a", kind=_OPS),
     _e("admin_order_support_request", "ops", "Shopper problem report to support", "n/a", kind=_OPS),
     _e("admin-support-reply", "ops", "Admin support reply", "n/a", kind=_OPS),
@@ -231,6 +239,14 @@ def in_app_spec(
     title = payload.get("event_title")
     if isinstance(title, str) and title:
         params["title"] = title[:120]
+    if template == "product_not_accepted":
+        # The bell must say which product and why: the listing is gone, so the link alone
+        # cannot show it.
+        # Kept short: the table limits params to 1024 bytes and Chinese text is 3 bytes a letter.
+        product = payload.get("title")
+        params["title"] = product[:60] if isinstance(product, str) and product else "a product"
+        note = payload.get("note")
+        params["note"] = note[:120] if isinstance(note, str) else ""
     link = entry.link_path
     if template in ("order_refund_required",) and isinstance(order_id, str) and order_id:
         link = f"/account/orders/{order_id}"
