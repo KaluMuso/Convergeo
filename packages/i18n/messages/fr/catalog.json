@@ -105,7 +105,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Informations sur la livraison et le retrait",
-      "message": "Paiements Mobile Money et carte en séquestre · Livraison à Lusaka"
+      "message": "Paiements en ligne retenus par Convergeo jusqu'à votre confirmation de livraison · Livraison à Lusaka"
     },
     "hero": {
       "eyebrow": "La marketplace de la Zambie",
@@ -728,7 +728,6 @@
     "pickupToday": "Retrait aujourd'hui",
     "pickupTomorrow": "Retrait demain",
     "pickupDays": "Retrait sous {min} à {max} jours",
-    "deliveryToday": "Quitte la boutique aujourd'hui. La plupart arrivent demain",
     "deliveryTomorrow": "Quitte la boutique demain",
     "deliveryDays": "Livraison à Lusaka sous {min}–{max} jours"
   },

@@ -14,6 +14,11 @@ from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.services.coupons.store import require_flag
 from app.services.order_item_titles import display_title, resolve_missing_titles
+from app.services.orders.admin_lists import (
+    find_orders_by_number,
+    load_order_totals,
+    order_number_range,
+)
 from app.services.orders.state import (
     ActorRole,
     OrderEvent,
@@ -123,6 +128,8 @@ class OrderDetailOut(BaseModel):
     vendor_slug: str
     customer_id: UUID
     customer_phone: str | None
+    # True when customer_phone is the number typed at checkout (the profile has none).
+    customer_phone_unverified: bool = False
     # Cash orders only, and only for admins who may confirm the phone: the number typed at
     # checkout. Not verified; it may differ from the profile number above.
     checkout_contact_phone: str | None = None
@@ -251,7 +258,7 @@ def _validate_order_id(order_id: str) -> str:
     if not _UUID_RE.match(cleaned):
         raise AppError(
             code="validation_error",
-            message="order_id must be a valid UUID",
+            message="order_id must be an order number or a full order id",
             http_status=422,
         )
     return cleaned
@@ -312,12 +319,12 @@ def _order_to_search_item(
     *,
     vendors: dict[str, dict[str, Any]],
     profiles: dict[str, dict[str, Any]],
+    totals: dict[str, int],
 ) -> OrderSearchItem:
     vendor = vendors.get(str(row["vendor_id"]), {})
     profile = profiles.get(str(row["customer_id"]), {})
-    total = _int_or_zero(row.get("total_ngwee"))
     return OrderSearchItem(
-        total_ngwee=max(0, total),
+        total_ngwee=totals.get(str(row["id"]), 0),
         customer_display_name=profile.get("display_name") or None,
         id=row["id"],
         status=row["status"],
@@ -361,9 +368,14 @@ def _search_orders(
         )
         order_rows = list(response.data or [])
     elif order_id:
-        validated_id = _validate_order_id(order_id)
-        response = _table(client, "orders").select("*").eq("id", validated_id).limit(1).execute()
-        order_rows = list(response.data or [])
+        if order_number_range(order_id) is not None:
+            order_rows = find_orders_by_number(client.client, order_id)
+        else:
+            validated_id = _validate_order_id(order_id)
+            response = (
+                _table(client, "orders").select("*").eq("id", validated_id).limit(1).execute()
+            )
+            order_rows = list(response.data or [])
     elif q:
         general = _sanitize_search(q, field="q")
         if _UUID_RE.match(general):
@@ -380,7 +392,9 @@ def _search_orders(
             )
             order_rows = list(response.data or [])
         else:
-            order_rows = _search_by_phone_or_vendor(
+            order_rows = find_orders_by_number(
+                client.client, general
+            ) or _search_by_phone_or_vendor(
                 client, phone=general, vendor=general, full_phone=full_phone
             )
     else:
@@ -425,29 +439,11 @@ def _search_orders(
     customer_ids = {str(row["customer_id"]) for row in order_rows}
     vendors = _load_vendor_map(client, vendor_ids)
     profiles = _load_profile_map(client, customer_ids)
-    return [_order_to_search_item(row, vendors=vendors, profiles=profiles) for row in order_rows]
-
-
-def _load_items_total_map(client: ServiceRoleClient, order_ids: set[str]) -> dict[str, int]:
-    if not order_ids:
-        return {}
-    response = (
-        _table(client, "order_items")
-        .select("order_id, qty, unit_price_ngwee")
-        .in_("order_id", sorted(order_ids))
-        .execute()
-    )
-    totals: dict[str, int] = {}
-    for row in response.data or []:
-        qty, unit = row.get("qty"), row.get("unit_price_ngwee")
-        if isinstance(qty, int) and isinstance(unit, int):
-            key = str(row.get("order_id"))
-            totals[key] = totals.get(key, 0) + qty * unit
-    return totals
-
-
-def _int_or_zero(value: Any) -> int:
-    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+    totals = load_order_totals(client.client, order_rows)
+    return [
+        _order_to_search_item(row, vendors=vendors, profiles=profiles, totals=totals)
+        for row in order_rows
+    ]
 
 
 def _search_by_phone(
@@ -526,6 +522,11 @@ def _load_checkout_contact_phone(
     """The phone typed at checkout for a cash order (None for other orders or when absent)."""
     if not order_row.get("cod") or order_row.get("cod_phone_confirmed_at"):
         return None  # not a cash order, or the call is already recorded
+    return _load_typed_phone(client, order_row)
+
+
+def _load_typed_phone(client: ServiceRoleClient, order_row: dict[str, Any]) -> str | None:
+    """The number typed at checkout, whatever the payment method."""
     if not order_row.get("checkout_group_id"):
         return None
     response = (
@@ -642,6 +643,18 @@ def _build_order_detail(
         for row in (timeline_response.data or [])
     ]
 
+    # While a parcel is waiting for or with the rider, a buyer with no profile phone
+    # is reached on the number typed at checkout (same fallback as the dispatch
+    # board; masked below like any other). Outside that window it stays unshown.
+    customer_phone = str(profile.get("phone") or "").strip() or None
+    typed_phone = None
+    if (
+        customer_phone is None
+        and order_row.get("fulfilment") == "delivery"
+        and order_row.get("status") in {"ready", "shipped"}
+    ):
+        typed_phone = _load_typed_phone(client, order_row)
+
     confirmed_at = order_row.get("cod_phone_confirmed_at")
     confirmed_by = order_row.get("cod_phone_confirmed_by")
 
@@ -660,7 +673,8 @@ def _build_order_detail(
         vendor_display_name=vendor.get("display_name") or "—",
         vendor_slug=vendor.get("slug") or "—",
         customer_id=order_row["customer_id"],
-        customer_phone=profile.get("phone"),
+        customer_phone=customer_phone or typed_phone,
+        customer_phone_unverified=typed_phone is not None,
         checkout_contact_phone=(
             _load_checkout_contact_phone(client, order_row) if include_checkout_phone else None
         ),

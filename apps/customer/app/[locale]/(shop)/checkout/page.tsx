@@ -180,6 +180,8 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
         cutoffTitle: t("checkout.fulfilment.guide.cutoffTitle"),
         cutoffBefore: t("checkout.fulfilment.guide.cutoffBefore"),
         cutoffAfter: t("checkout.fulfilment.guide.cutoffAfter"),
+        cutoffClosed: t("checkout.fulfilment.guide.cutoffClosed"),
+        shopConfirmsDay: t("checkout.fulfilment.guide.shopConfirmsDay"),
         cutoffMadeToOrder: t("checkout.fulfilment.guide.cutoffMadeToOrder"),
         promiseTodayTemplate: String(t.raw("checkout.fulfilment.guide.promiseToday")),
         promiseTomorrowTemplate: String(t.raw("checkout.fulfilment.guide.promiseTomorrow")),
@@ -247,6 +249,8 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
         editCart: t("checkout.payment.codGuide.editCart"),
       },
       pilotOrderLimit: String(t.raw("checkout.payment.pilotOrderLimit")),
+      pilotDailyLimit: String(t.raw("checkout.payment.pilotDailyLimit")),
+      pilotPlatformLimit: t("checkout.payment.pilotPlatformLimit"),
     },
     review: {
       title: t("checkout.review.title"),
@@ -272,6 +276,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       leadTimeWhen: readLeadTimePhrases((form) => String(t.raw(`cart.leadTimeWhen.${form}`))),
       estimatedReady: String(t.raw("checkout.review.estimatedReady")),
       estimatedDelivery: String(t.raw("checkout.review.estimatedDelivery")),
+      shopConfirmsDay: t("checkout.review.shopConfirmsDay"),
       subtotal: t("checkout.review.subtotal"),
       deliveryFees: t("checkout.review.deliveryFees"),
       total: t("checkout.review.total"),
@@ -482,7 +487,8 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
             body={t("guestGate.body")}
             signIn={t("guestGate.signIn")}
             createAccount={t("guestGate.createAccount")}
-            loading={t("checkout.contact.loading")}
+            loading={t("cart.loading")}
+            browse={t("cart.browseCta")}
             empty={empty}
             checkout={
               <CheckoutShellLazy locale={locale} labels={buildCheckoutLabels(locale, messages)} />

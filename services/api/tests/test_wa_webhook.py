@@ -540,11 +540,13 @@ def test_a_stale_stop_still_opts_out(
     assert store.profiles[PROFILE_ID]["notif_prefs"]["whatsapp"] is False
 
 
+@pytest.mark.parametrize("locale", ["en", "bem"])
 def test_stop_inbound_enqueues_stop_confirmation(
     webhook_client: TestClient,
     store: InMemoryStore,
+    locale: str,
 ) -> None:
-    store.seed_profile()
+    store.seed_profile(locale=locale)
     inbound_id = "wamid.stop-ack-1"
     body = json.dumps(_inbound_payload(body="STOP", message_id=inbound_id)).encode("utf-8")
     headers = {
@@ -562,6 +564,8 @@ def test_stop_inbound_enqueues_stop_confirmation(
     ack = ack_rows[0]
     assert ack["dedupe_key"] == build_dedupe_key("whatsapp_opt_stop", inbound_id, "whatsapp")
     assert "unsubscribed" in ack["payload"]["confirmation_body"].lower()
+    # English text goes in the English template, whatever language the person uses.
+    assert ack["payload"]["locale"] == "en"
     assert ack["payload"]["recipient_id"] == PROFILE_ID
 
 
@@ -1122,16 +1126,40 @@ def test_stop_still_applies_when_replayed(
     webhook_client: TestClient,
     store: InMemoryStore,
 ) -> None:
+    """A redelivery after an attempt that reached the ledger but not the profile."""
     store.seed_profile(notif_prefs={"whatsapp": True, "sms": True, "email": True})
+    sent_at = int(time.time())
+    store.inbound["wamid.stop-5"] = {"wa_message_id": "wamid.stop-5"}
 
-    assert _post_opt(webhook_client, body="STOP", message_id="wamid.stop-5") == 200
-    store.profiles[PROFILE_ID]["notif_prefs"] = {"whatsapp": True, "sms": True, "email": True}
-    assert _post_opt(webhook_client, body="STOP", message_id="wamid.stop-5") == 200
+    status = _post_opt(webhook_client, body="STOP", message_id="wamid.stop-5", timestamp=sent_at)
 
+    assert status == 200
     assert store.profiles[PROFILE_ID]["notif_prefs"] == {
         "whatsapp": False,
         "sms": False,
         "email": False,
+    }
+
+
+def test_replayed_stop_does_not_undo_a_later_choice_to_switch_back_on(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+) -> None:
+    """Meta redelivers the same message with the same time, so it is not a new STOP."""
+    store.seed_profile(notif_prefs={"whatsapp": True, "sms": True, "email": True})
+    # One send time for both deliveries: reading the clock twice made this depend on
+    # whether a second ticked over between them.
+    sent_at = int(time.time())
+    stop = {"body": "STOP", "message_id": "wamid.stop-6", "timestamp": sent_at}
+
+    assert _post_opt(webhook_client, **stop) == 200
+    store.profiles[PROFILE_ID]["notif_prefs"] = {"whatsapp": True, "sms": True, "email": True}
+    assert _post_opt(webhook_client, **stop) == 200
+
+    assert store.profiles[PROFILE_ID]["notif_prefs"] == {
+        "whatsapp": True,
+        "sms": True,
+        "email": True,
     }
 
 

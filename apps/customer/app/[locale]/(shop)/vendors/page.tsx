@@ -267,12 +267,14 @@ export default async function DirectoryPage({ params, searchParams }: PageProps)
         title={t("index.title")}
         subtitle={`${t("index.subtitle")} · ${t("index.results", { count: total })}`}
         actions={
-          <Link
-            href={`/${locale}/sell`}
-            className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
-          >
-            {t("index.becomeVendor")}
-          </Link>
+          showRecruitCard ? undefined : (
+            <Link
+              href={`/${locale}/book-a-visit`}
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline"
+            >
+              {t("index.becomeVendor")}
+            </Link>
+          )
         }
       />
 

@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { adminErrorMessage } from "../../../../lib/admin-error";
+
 import {
   type BusinessBuyer,
   type StatusFilter,
@@ -19,6 +21,7 @@ const FILTERS: StatusFilter[] = ["pending", "verified", "rejected", "suspended",
 
 export function BusinessQueue({ locale }: BusinessQueueProps) {
   const t = useTranslations("admin.business.queue");
+  const te = useTranslations("admin.requestErrors");
   const [filter, setFilter] = useState<StatusFilter>("pending");
   const [items, setItems] = useState<BusinessBuyer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -32,12 +35,12 @@ export function BusinessQueue({ locale }: BusinessQueueProps) {
     setError(null);
     try {
       setItems(await listBusinessBuyers(filter));
-    } catch {
-      setError(t("error"));
+    } catch (err) {
+      setError(adminErrorMessage(err, te, t("error")));
     } finally {
       setLoading(false);
     }
-  }, [filter, t]);
+  }, [filter, t, te]);
 
   useEffect(() => {
     void load();
@@ -50,13 +53,13 @@ export function BusinessQueue({ locale }: BusinessQueueProps) {
       try {
         await verifyBusinessBuyer(id);
         await load();
-      } catch {
-        setError(t("actionError"));
+      } catch (err) {
+        setError(adminErrorMessage(err, te, t("actionError")));
       } finally {
         setBusyId(null);
       }
     },
-    [load, t],
+    [load, t, te],
   );
 
   const onReject = useCallback(
@@ -72,13 +75,13 @@ export function BusinessQueue({ locale }: BusinessQueueProps) {
         setRejectingId(null);
         setRejectReason("");
         await load();
-      } catch {
-        setError(t("actionError"));
+      } catch (err) {
+        setError(adminErrorMessage(err, te, t("actionError")));
       } finally {
         setBusyId(null);
       }
     },
-    [load, rejectReason, t],
+    [load, rejectReason, t, te],
   );
 
   return (

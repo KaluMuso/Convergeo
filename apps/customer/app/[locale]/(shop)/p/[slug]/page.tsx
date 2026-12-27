@@ -427,6 +427,7 @@ function toProductListings(
       landmark: listing.vendor.location?.landmark ?? null,
       verified: listing.vendor.verified ?? false,
       memberSince: formatMemberSince(listing.vendor.member_since, locale),
+      openDays: listing.vendor.open_days ?? null,
     },
     images: listing.images
       .filter((image) => hasUsablePublicId(image.public_id))
@@ -779,10 +780,7 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
 
   return (
     // Shop layout already provides the page <main> landmark — avoid nesting.
-    <div
-      id="pdp-top"
-      className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 motion-rise md:py-4"
-    >
+    <div id="pdp-top" className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 md:py-4">
       <Suspense fallback={null}>
         <PdpProductJsonLd product={product} locale={locale} productId={product.id} />
       </Suspense>

@@ -14,7 +14,6 @@ import {
   type ReactNode,
 } from "react";
 
-import { estimateDelivery, formatDeliveryEstimate } from "../../../../../lib/delivery-estimate";
 import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import { catalogDeliveryLabels } from "../plp/delivery-labels";
 import { catalogLogisticsLabels } from "../plp/logistics-pills";
@@ -123,6 +122,7 @@ export type ProductListing = {
     landmark: string | null;
     verified?: boolean;
     memberSince?: string | null;
+    openDays?: string[] | null;
   };
   images: Array<{ publicId: string; alt: string }>;
   /** Colour/size axes; empty when the listing has no variants. */
@@ -493,16 +493,17 @@ export function PdpInteractiveBody({
             returnEligibilityLabel={trustLabels.returnEligibility}
             returnsHref={`/${locale}/legal/returns`}
             escrowLabel={trustLabels.escrow}
-            deliveryEstimate={formatDeliveryEstimate(
-              estimateDelivery({
+            delivery={{
+              input: {
                 deliveryAvailable: selectedComparison?.deliveryAvailable ?? false,
                 pickupAvailable: selectedComparison?.pickupAvailable ?? false,
                 fulfilmentMode: selectedListing.leadTimeDays ? "made_to_order" : "stocked",
                 leadTimeDays: selectedListing.leadTimeDays,
                 inStock: selectedListing.inStock,
-              }),
-              catalogDeliveryLabels((key) => t.raw(key)),
-            )}
+                openDays: selectedListing.vendor.openDays,
+              },
+              labels: catalogDeliveryLabels((key) => t.raw(key)),
+            }}
           />
         </div>
       ) : null}
