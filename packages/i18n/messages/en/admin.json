@@ -3,6 +3,17 @@
     "name": "Convergeo Admin"
   },
   "title": "Admin console",
+  "requestErrors": {
+    "forbidden": "Your role cannot do this. Ask a super admin if you think it should.",
+    "signedOut": "Your session has ended. Sign in again, then retry.",
+    "conflict": "This cannot be done in its current state, or someone else changed it. Reload the page to see the latest before you try again.",
+    "invalid": "Some details are not accepted. Check what you entered and try again.",
+    "rateLimited": "Too many tries in a short time. Wait a minute, then try again.",
+    "notFound": "This record is gone or the link is wrong. Go back to the list and open it again.",
+    "network": "Could not reach the server. Check your connection, reload to see the latest, then try again.",
+    "server": "The server had a problem. Reload to see whether it went through before you try again, and tell the tech team if it keeps happening.",
+    "unknown": "Something went wrong. Try again."
+  },
   "listKit": {
     "toolbar": {
       "search": "Search",
@@ -257,7 +268,7 @@
   },
   "translations": {
     "heading": "Translations",
-    "subheading": "Every user-facing string, grouped by where it lives, with per-language coverage. Edit a translation and Save to store it; Download JSON to publish it into the message files. English is the source of truth; untranslated strings fall back to English.",
+    "subheading": "Every user-facing string, grouped by where it lives, with per-language coverage. Save only keeps your edit as a draft here: it does not change any app or page. To use your translations, Download JSON and send the file to be added to the message files. English is the source of truth; untranslated strings fall back to English.",
     "lensLabel": "View",
     "lens": {
       "l10n": "Localization (coverage)",
@@ -372,9 +383,15 @@
     },
     "deliveryZones": {
       "title": "Delivery zones",
-      "subtitle": "Lusaka delivery bands and fees (ngwee).",
+      "subtitle": "Lusaka delivery bands and fees (kwacha).",
       "zoneKey": "Zone",
       "feeNgwee": "Fee (ngwee)",
+      "feeKwacha": "Fee (K)",
+      "feeRequired": "Enter a fee for {zone}. Type 0 if delivery there is free.",
+      "feeInvalid": "The fee for {zone} is not an amount. Use kwacha, for example 25 or 25.50.",
+      "confirmTitle": "Change {zone}?",
+      "confirmOff": "Switching {zone} off changes what buyers in that area are offered. Place a test order there afterwards to check the delivery fee.",
+      "confirmFree": "This makes delivery in {zone} free for buyers. Confirm only if that is what you want.",
       "active": "Active",
       "empty": "No delivery zones configured yet."
     },
@@ -870,6 +887,8 @@
         "title": "Review canonical product",
         "images": "Listing images",
         "noImages": "No images uploaded.",
+        "approveWithoutPhoto": "I know there is no photo and I want to approve it anyway.",
+        "category": "Category",
         "approve": "Approve",
         "reject": "Reject",
         "rejectReason": "Rejection reason",
@@ -1134,10 +1153,10 @@
     "title": "Order operations",
     "subtitle": "Search any order and run manual dispatch, status interventions, or escrow holds.",
     "search": {
-      "orderId": "Order ID",
-      "orderIdPlaceholder": "UUID",
+      "orderId": "Order number",
+      "orderIdPlaceholder": "1A2B3C4D",
       "phone": "Customer phone",
-      "phonePlaceholder": "+260…",
+      "phonePlaceholder": "097… or +260…",
       "vendor": "Vendor slug or name",
       "vendorPlaceholder": "lusaka-electronics",
       "status": "Status",
@@ -1615,13 +1634,13 @@
   },
   "support": {
     "title": "Support inbox",
-    "subtitle": "Look up customers by phone or ID, send canned replies via outbox, and review interaction history.",
+    "subtitle": "Look up customers by phone, order number or ID, send canned replies via outbox, and review interaction history.",
     "lookup": {
-      "label": "Phone or ID",
-      "placeholder": "+260… or order/customer UUID",
+      "label": "Phone, order number or ID",
+      "placeholder": "097…, 1A2B3C4D or a full ID",
       "submit": "Look up",
       "searching": "Searching…",
-      "needQuery": "Enter a partial phone number or ID.",
+      "needQuery": "Enter a phone number, an order number or an ID.",
       "error": "Could not run support lookup.",
       "empty": "No matching customers or orders.",
       "multiple": "Multiple matches — select a customer"
