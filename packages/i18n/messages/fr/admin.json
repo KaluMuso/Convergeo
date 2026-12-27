@@ -744,7 +744,7 @@
         "approve": "Approuver",
         "reject": "Rejeter",
         "rejectReason": "Motif du rejet",
-        "rejectReasonPlaceholder": "Expliquez pourquoi ce produit a été rejeté",
+        "rejectReasonPlaceholder": "Expliquez pourquoi ce produit a été rejeté. La boutique le verra.",
         "cancel": "Annuler",
         "submitting": "Enregistrement…",
         "success": "Décision enregistrée.",
@@ -765,7 +765,7 @@
       "review": "Examiner",
       "approve": "Approuver",
       "reject": "Rejeter",
-      "rejectReasonShort": "Motif (min. 3 caractères)"
+      "rejectReasonShort": "Motif (min. 3 caractères). La boutique le verra."
     }
   },
   "flags": {
