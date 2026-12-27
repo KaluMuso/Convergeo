@@ -1074,6 +1074,12 @@ def _resend_tag_value(value: str) -> str:
     return _RESEND_TAG_INVALID.sub("_", value)[:256] or "unknown"
 
 
+#: Answers after which the provider may still have accepted the message.
+_MAYBE_ACCEPTED_STATUSES = frozenset({408, 500, 502, 504})
+#: Emails that must not be sent twice by themselves (``delivered_email.py``).
+_SEND_ONCE_TEMPLATES = frozenset({"order_delivered_report"})
+
+
 def _map_resend_error(status_code: int) -> FailureKind:
     if status_code in {400, 401, 403, 404, 422}:
         return FailureKind.PERMANENT
@@ -1204,6 +1210,12 @@ class ResendEmailAdapter:
             )
             if response.status_code >= 400:
                 failure_kind = _map_resend_error(response.status_code)
+                if (
+                    message.template in _SEND_ONCE_TEMPLATES
+                    and response.status_code in _MAYBE_ACCEPTED_STATUSES
+                ):
+                    # The gateway gave up, not necessarily Resend: a retry could send it twice.
+                    failure_kind = FailureKind.UNCERTAIN
                 error_detail = _format_resend_error_detail(response)
                 logger.warning(
                     f"Resend send failed: {error_detail} to={_mask_email_address(to)}",

@@ -941,7 +941,7 @@ class NotificationDispatcher:
             )
             queued = delivered_email_queued(self.client, covered) if covered else False
             if queued is None:
-                # Cannot tell whether the buyer already has the email: leave the row pending,
+                # The email is still on its way, or cannot be read: leave this row pending,
                 # it is tried again when the claim lease ends.
                 return "skipped"
             if queued:

@@ -12,12 +12,14 @@ from typing import Any
 from unittest.mock import MagicMock
 from uuid import UUID
 
+import httpx
 import pytest
 from app.routers import admin_orders
 from app.services.dispatch import service as dispatch_service
 from app.services.dispatch.state import DispatchStatus
 from app.services.notifications import lifecycle
 from app.services.notifications.adapters.base import FailureKind, OutboxMessage, SendResult
+from app.services.notifications.adapters.email import ResendEmailAdapter
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.notifications.dispatcher import NotificationDispatcher
 from app.services.orders import delivered_email
@@ -312,6 +314,7 @@ def test_switch_off_queues_nothing(db: PgConn, monkeypatch: pytest.MonkeyPatch) 
 # --- the real dispatcher on this database: never a second email by itself -----------------
 
 _SENT = SendResult(success=True)
+_RATE_LIMITED = SendResult(success=False, failure_kind=FailureKind.RETRYABLE)
 _UNCERTAIN = SendResult(success=False, failure_kind=FailureKind.UNCERTAIN)
 _REFUSED = SendResult(success=False, failure_kind=FailureKind.PERMANENT, reason="resend_http_422")
 
@@ -447,6 +450,7 @@ def test_second_worker_during_an_uncertain_send_sends_nothing(db: PgConn) -> Non
     finally:
         email.release.set()
         first.join(timeout=60)
+    _sql_ok(db, "UPDATE public.notification_outbox SET next_retry_at = NULL")
     _run(_worker(db, email))
     assert email.calls == [delivered_email.DELIVERED_REPORT_TEMPLATE]
     _assert_parked_and_nothing_else(db, order_id)
@@ -512,3 +516,59 @@ def test_held_email_leaves_room_for_the_whatsapp_fallback(db: PgConn) -> None:
     _run(_worker(db, email, whatsapp=whatsapp))  # the fallback row queued by the run before
     assert (whatsapp.calls, email.calls) == (["order_delivered"], ["order_delivered"])
     assert _state(db, order_id)["order_delivered:email"][0] == "sent"
+
+
+@pytest.mark.usefixtures("switch_on")
+@pytest.mark.parametrize("status", [408, 500, 502, 504])
+def test_gateway_error_from_resend_is_never_sent_again(db: PgConn, status: int) -> None:
+    """The real Resend adapter: the provider may have accepted before the gateway gave up."""
+    order_id = _delivered(db)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET payload = payload || "
+        '\'{"email": "buyer@example.test"}\'::jsonb '
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    posts: list[httpx.Request] = []
+
+    def gateway(request: httpx.Request) -> httpx.Response:
+        posts.append(request)
+        return httpx.Response(status)
+
+    email = ResendEmailAdapter(
+        api_key="test",
+        client=httpx.AsyncClient(transport=httpx.MockTransport(gateway)),
+    )
+    worker = NotificationDispatcher(
+        SimpleNamespace(client=_client(db)), {"email": email}, live_channels=frozenset({"email"})
+    )
+    _run(worker)
+    _sla_watch_row(db, order_id)
+    _sql_ok(db, "UPDATE public.notification_outbox SET next_retry_at = NULL")
+    _run(worker)
+    assert len(posts) == 1
+    _assert_parked_and_nothing_else(db, order_id)
+
+
+@pytest.mark.usefixtures("switch_on")
+@pytest.mark.parametrize("first", [_REFUSED, _RATE_LIMITED], ids=["refused", "retried"])
+def test_generic_row_waits_until_ours_has_an_outcome(db: PgConn, first: SendResult) -> None:
+    """A second worker (or the same batch) reaches the generic row while ours is unfinished."""
+    order_id = _delivered(db)
+    _sla_watch_row(db, order_id)
+    email = _Provider(first, _REFUSED) if first is _RATE_LIMITED else _Provider(first)
+    email.hold_first = True
+    running = threading.Thread(target=_run, args=(_worker(db, email),))
+    running.start()
+    try:
+        assert email.entered.wait(timeout=60)
+        _run(_worker(db, email))
+        assert _state(db, order_id)["order_delivered:whatsapp"][0] == "pending"
+    finally:
+        email.release.set()
+        running.join(timeout=60)
+    for _ in range(2):
+        _sql_ok(db, "UPDATE public.notification_outbox SET next_retry_at = NULL")
+        _run(_worker(db, email))
+    assert email.calls[-1] == "order_delivered"
+    assert email.calls.count("order_delivered") == 1

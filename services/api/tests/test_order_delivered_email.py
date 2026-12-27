@@ -249,7 +249,7 @@ async def test_fallback_email_row_for_a_status_change_is_not_a_second_email() ->
 @pytest.mark.parametrize(
     "status, payload, counts",
     [
-        ("pending", {}, True),
+        ("pending", {}, None),
         ("sent", {}, True),
         ("sent", {"_suppressed": True}, False),
         ("failed", {}, False),
@@ -258,7 +258,7 @@ async def test_fallback_email_row_for_a_status_change_is_not_a_second_email() ->
     ],
 )
 def test_only_an_email_that_can_reach_the_buyer_replaces_the_generic_one(
-    status: str, payload: dict[str, Any], counts: bool
+    status: str, payload: dict[str, Any], counts: bool | None
 ) -> None:
     client = _Client()
     row = {**_row("email", TEMPLATE), "status": status, "payload": payload}

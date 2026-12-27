@@ -163,12 +163,12 @@ def generic_delivered_order_id(
 
 
 def delivered_email_queued(client: Any, order_id: str) -> bool | None:
-    """Whether this order's email above is waiting, has gone, or may have gone.
+    """Whether this order's email above has gone, or may have gone.
 
     A send whose outcome is unknown (parked ``failed`` with ``delivery_unknown``) may have
     reached the buyer, so it counts: nothing else is sent by itself. One the provider refused,
-    or one held back for consent, does not count. ``None`` when the row cannot be read: the
-    caller must not send until it can.
+    or one held back for consent, does not count. ``None`` while it is still waiting to go, or
+    when the row cannot be read: the caller must not send, or close its own message, yet.
     """
     try:
         rows = _rows(
@@ -185,7 +185,9 @@ def delivered_email_queued(client: Any, order_id: str) -> bool | None:
         payload = row.get("payload") or {}
         if row.get("template") != DELIVERED_REPORT_TEMPLATE or payload.get("_suppressed"):
             continue
-        if row.get("status") in ("pending", "sent") or payload.get("delivery_unknown") is True:
+        if row.get("status") == "pending":
+            return None
+        if row.get("status") == "sent" or payload.get("delivery_unknown") is True:
             return True
     return False
 
