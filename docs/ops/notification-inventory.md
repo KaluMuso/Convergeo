@@ -81,6 +81,7 @@ entry in the admin audit log. Staff check the email provider's log before doing 
 | `kyc_revoked`                   | vendor | KYC revoked                              | vendors@       | Dispatcher writes it | no                    |
 | `listing_unpublished`           | vendor | Moderation: listing unpublished          | vendors@       | Dispatcher writes it | no                    |
 | `listing_removed`               | vendor | Moderation: listing removed              | vendors@       | Dispatcher writes it | no                    |
+| `product_not_accepted`          | vendor | Moderation: new product not accepted     | vendors@       | Dispatcher writes it | no                    |
 | `review_removed`                | vendor | Moderation: review removed               | vendors@       | Dispatcher writes it | no                    |
 | `vendor_warned`                 | vendor | Moderation: warning                      | vendors@       | Dispatcher writes it | no                    |
 | `vendor_suspended`              | vendor | Moderation: suspension                   | vendors@       | Dispatcher writes it | no                    |
