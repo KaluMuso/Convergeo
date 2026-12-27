@@ -26,6 +26,7 @@ tests/test_event_advance_policy.py
 tests/test_event_gmv_cap.py
 tests/test_event_promo_redemption_limit.py
 tests/test_events_services_lifecycle_guards.py
+tests/test_finish_paid_refunds.py
 tests/test_free_events_services.py
 tests/test_funnel.py
 tests/test_guard_rate_counters_mutation_auth_role.py
@@ -45,6 +46,7 @@ tests/test_order_jobs.py
 tests/test_pay01_lifecycle_matrix.py
 tests/test_payment_state.py
 tests/test_payments_ledger_correctness.py
+tests/test_payout_hold_refunded_order_pg.py
 tests/test_pickup.py
 tests/test_pilot_money_dispatch.py replays-migrations
 tests/test_points_db.py replays-migrations
@@ -58,10 +60,12 @@ tests/test_reservations.py
 tests/test_reviews.py
 tests/test_search_product_price_projection.py empty-database replays-migrations
 tests/test_social_contacts_db.py
+tests/test_staging_cod_fixture.py empty-database replays-migrations
 tests/test_sweepers.py
 tests/test_telemetry_views.py
 tests/test_unified_checkout_db.py
 tests/test_unpaid_order_cancel.py
+tests/test_vendor_accept_deadline_pg.py
 tests/test_vendor_analytics_summary.py
 tests/test_vendor_collections.py
 tests/test_vendor_lifecycle_guards.py
