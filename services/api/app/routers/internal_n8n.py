@@ -140,22 +140,33 @@ def _load_profiles(
     return {str(row["id"]): row for row in _rows(response) if row.get("id")}
 
 
+MAX_DEDUPE_KEYS = 20000
+
+
 def _existing_dedupe_keys(
     client: Any,
     *,
     event_type: str,
 ) -> set[str]:
     prefix = f"{event_type}:"
-    response = (
-        _table(client, "notification_outbox")
-        .select("dedupe_key")
-        .like("dedupe_key", f"{prefix}%")
-        .limit(5000)
-        .execute()
-    )
-    return {
-        str(row["dedupe_key"]) for row in _rows(response) if isinstance(row.get("dedupe_key"), str)
-    }
+    keys: set[str] = set()
+    page = 1000  # the database returns at most 1,000 rows a call, whatever limit is asked
+    for start in range(0, MAX_DEDUPE_KEYS, page):
+        response = (
+            _table(client, "notification_outbox")
+            .select("dedupe_key")
+            .like("dedupe_key", f"{prefix}%")
+            .order("dedupe_key")
+            .range(start, start + page - 1)
+            .execute()
+        )
+        rows = _rows(response)
+        keys.update(
+            str(row["dedupe_key"]) for row in rows if isinstance(row.get("dedupe_key"), str)
+        )
+        if len(rows) < page:
+            break
+    return keys
 
 
 def _iso_week_label() -> str:
