@@ -191,6 +191,7 @@ def _close_change_of_mind_return(service_client: ServiceRoleClient, refund: dict
         ).eq("lane", 2).eq("status", "requested").execute()
     except Exception:
         # The refund itself is done and recorded; closing the return must never undo that.
+        # The next payout retry run closes it (returns/close_refunded.py).
         logger.exception("could not close return %s after its refund was paid", match.group(1))
 
 

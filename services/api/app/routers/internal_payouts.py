@@ -15,6 +15,7 @@ from app.services.payouts.batching import run_payout_batch
 from app.services.payouts.execution import execute_vendor_payout
 from app.services.payouts.gate import assert_payouts_execution_allowed
 from app.services.payouts.retry import retry_pending_payouts
+from app.services.returns.close_refunded import close_refunded_returns
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
@@ -117,6 +118,7 @@ async def payouts_retry_tick(
         initiate_momo_payout=strategy.initiate_momo_payout,
         initiate_bank_payout=strategy.initiate_bank_payout,
     )
+    returns_closed = close_refunded_returns()
     return {
         "scanned": stats.scanned,
         "completed": stats.completed,
@@ -125,6 +127,7 @@ async def payouts_retry_tick(
         "skipped": stats.skipped,
         "manual": stats.manual,
         "errors": stats.errors,
+        "returns_closed": returns_closed,
     }
 
 
