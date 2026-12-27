@@ -11,6 +11,7 @@ tests/test_bump_rate_counter_service_role_auth.py
 tests/test_catalog.py
 tests/test_catalog_moderation_db.py
 tests/test_cleanup_expired_rate_counters_auth_role.py
+tests/test_clip_transcode_counted_once.py
 tests/test_cod.py
 tests/test_cod_open_order_real_db.py
 tests/test_cod_phone_gate_on_ship.py
