@@ -800,6 +800,12 @@ describe("QuickList parent-flow success", () => {
         ),
       ).toBeTruthy();
       expect(screen.queryByText(vendorMessages.listings.success.live)).toBeNull();
+      // A second press while the page is moving on must not make a second product.
+      await act(async () => {
+        screen.getByRole("button", { name: vendorMessages.listings.quickList.saveDraft }).click();
+        await Promise.resolve();
+      });
+      expect(client.createListing).toHaveBeenCalledTimes(1);
       act(() => {
         vi.advanceTimersByTime(1200);
       });

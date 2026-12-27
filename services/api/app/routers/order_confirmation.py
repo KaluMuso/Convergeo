@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import logging
 import time
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal, Protocol
+from uuid import NAMESPACE_URL, uuid5
 
 from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
-from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.offers.returns_guard import assert_not_offer_gift
 from app.services.orders.state import (
     ActorRole,
     OrderEvent,
@@ -21,6 +23,8 @@ from app.services.orders.state import (
     OrderTransitionError,
     transition_order,
 )
+from app.services.orders.support_request_alert import queue_support_request
+from app.services.returns import lane1 as lane1_service
 from fastapi import APIRouter, Depends
 from pydantic import Field
 
@@ -38,9 +42,6 @@ REPORT_WINDOW_HOURS = 48
 ProblemCategory = Literal["faulty", "wrong", "not_delivered", "other"]
 ReportRoute = Literal["lane1", "dispute", "support", "guidance"]
 
-LANE1_INTENT_TEMPLATE = "lane1-return-intent"
-SUPPORT_REQUEST_TEMPLATE = "order-support-request"
-
 
 class _StorageServiceClient(Protocol):
     client: Any
@@ -56,6 +57,8 @@ class ReportProblemRequest(StrictModel):
     category: ProblemCategory
     description: str = Field(min_length=1, max_length=2000)
     evidence_paths: list[str] = Field(default_factory=list, max_length=8)
+    # Which item is faulty or wrong. Optional when the order has a single item.
+    order_item_id: str | None = None
 
 
 class ReportProblemResponse(StrictModel):
@@ -63,6 +66,7 @@ class ReportProblemResponse(StrictModel):
     route: ReportRoute
     within_window: bool
     dispute_id: str | None = None
+    return_id: str | None = None
     guidance_key: str | None = None
 
 
@@ -218,53 +222,37 @@ def _assert_evidence_path_owned(path: str, *, customer_id: str, order_id: str) -
         )
 
 
-def _record_lane1_intent(
-    service_client: _StorageServiceClient,
-    *,
-    order_id: str,
-    customer_id: str,
-    category: ProblemCategory,
-    description: str,
-    evidence_paths: list[str],
-) -> None:
-    enqueue_outbox_row(
-        service_client.client,
-        event_type="lane1-return-intent",
-        entity_id=order_id,
-        channel="whatsapp",
-        template=LANE1_INTENT_TEMPLATE,
-        payload={
-            "order_id": order_id,
-            "customer_id": customer_id,
-            "category": category,
-            "description": description,
-            "evidence_paths": evidence_paths,
-        },
+CATEGORY_LABELS: dict[str, str] = {
+    "faulty": "Item is faulty",
+    "wrong": "Wrong item",
+    "not_delivered": "Not delivered",
+    "other": "Something else",
+}
+
+
+def _order_item_ids(service_client: _StorageServiceClient, order_id: str) -> list[str]:
+    response = (
+        service_client.client.table("order_items").select("id").eq("order_id", order_id).execute()
     )
+    return [str(row["id"]) for row in _rows(response) if row.get("id")]
 
 
-def _record_support_request(
-    service_client: _StorageServiceClient,
+def _send_to_support(
     *,
     order_id: str,
-    customer_id: str,
     category: ProblemCategory,
     description: str,
     evidence_paths: list[str],
 ) -> None:
-    enqueue_outbox_row(
-        service_client.client,
-        event_type="order-support-request",
-        entity_id=order_id,
-        channel="email",
-        template=SUPPORT_REQUEST_TEMPLATE,
-        payload={
-            "order_id": order_id,
-            "customer_id": customer_id,
-            "category": category,
-            "description": description,
-            "evidence_paths": evidence_paths,
-        },
+    # Stable per (order, kind, words): a double tap or retry is the same report, so support
+    # is emailed once. A different report on the same order is a new one.
+    digest = hashlib.sha256(description.strip().encode("utf-8")).hexdigest()
+    queue_support_request(
+        request_id=str(uuid5(NAMESPACE_URL, f"report:{order_id}:{category}:{digest}")),
+        order_id=order_id,
+        category_label=CATEGORY_LABELS[category],
+        description=description,
+        evidence_count=len(evidence_paths),
     )
 
 
@@ -386,10 +374,8 @@ async def report_problem(
         )
 
     if body.category == "other":
-        _record_support_request(
-            service_client,
+        _send_to_support(
             order_id=order_id,
-            customer_id=current_user.id,
             category=body.category,
             description=body.description,
             evidence_paths=body.evidence_paths,
@@ -400,14 +386,43 @@ async def report_problem(
             within_window=within_window,
         )
 
-    # faulty / wrong — lane-1 only inside the 48h post-delivery window.
+    # faulty / wrong: a real return (the shop is told), only inside the 48h window.
     if within_window:
-        _record_lane1_intent(
+        item_ids = _order_item_ids(service_client, order_id)
+        if body.order_item_id is not None and body.order_item_id not in item_ids:
+            raise AppError(code="not_found", message="Order item not found", http_status=404)
+        chosen = body.order_item_id or (item_ids[0] if len(item_ids) == 1 else None)
+        if chosen is None:
+            # Several items and none picked: never drop the report, a person sorts it out.
+            _send_to_support(
+                order_id=order_id,
+                category=body.category,
+                description=body.description,
+                evidence_paths=body.evidence_paths,
+            )
+            return ReportProblemResponse(
+                order_id=order_id,
+                route="support",
+                within_window=True,
+            )
+        if not body.evidence_paths:
+            # A return needs a photo; a report without one still reaches a person.
+            _send_to_support(
+                order_id=order_id,
+                category=body.category,
+                description=body.description,
+                evidence_paths=body.evidence_paths,
+            )
+            return ReportProblemResponse(
+                order_id=order_id,
+                route="support",
+                within_window=True,
+            )
+        assert_not_offer_gift(service_client, chosen)
+        row = lane1_service.create_lane1_return(
             service_client,
-            order_id=order_id,
+            order_item_id=chosen,
             customer_id=current_user.id,
-            category=body.category,
-            description=body.description,
             evidence_paths=body.evidence_paths,
         )
         return ReportProblemResponse(
@@ -415,6 +430,7 @@ async def report_problem(
             route="lane1",
             within_window=True,
             guidance_key="report.guidance.lane1",
+            return_id=str(row["id"]),
         )
 
     return ReportProblemResponse(

@@ -52,7 +52,12 @@ function renderModules(
         <VendorHomeModules
           locale="en"
           kycCapabilities={{ wholesale: false, organiseEvents: false }}
-          counts={{ products: 0, services: null, events: null, wholesale: null }}
+          counts={{
+            products: 0,
+            services: null,
+            events: null,
+            wholesale: null,
+          }}
           {...props}
         />
       </VendorNavCapabilitiesProvider>
@@ -83,6 +88,21 @@ describe("VendorHomeModules", () => {
       "href",
       "/en/listings/new#wholesale",
     );
+  });
+
+  it("sends a vendor with wholesale listings to the filtered list", () => {
+    renderModules(
+      {
+        counts: { products: 0, services: null, events: null, wholesale: 2 },
+        kycCapabilities: { wholesale: true, organiseEvents: false },
+      },
+      { ...ALL_NAV, services: false, events: false },
+    );
+    expect(
+      screen
+        .getByTestId("vendor-home-module-wholesale")
+        .querySelector('a[href="/en/listings?wholesale=1"]'),
+    ).not.toBeNull();
   });
 
   it("shows events when events_live and organise_events are on", () => {
