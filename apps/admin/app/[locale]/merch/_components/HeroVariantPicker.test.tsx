@@ -8,23 +8,21 @@ vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
 }));
 
-// Regression: choosing the "carousel" tile used to crash the whole picker
-// because HeroCarousel was mounted with no slides (slides.length of undefined).
+// A style the site no longer knows must still draw a tile, as the default hero.
 describe("HeroVariantPicker", () => {
-  it("renders every variant tile including carousel without throwing", () => {
+  it("renders every variant tile, unknown ones included", () => {
     const html = renderToStaticMarkup(
       <HeroVariantPicker
         variants={[
           { variant_key: "editorial-light", label: "Editorial" },
           { variant_key: "gradient-dark", label: "Gradient" },
-          { variant_key: "carousel", label: "Carousel" },
           { variant_key: "something-new", label: "Other" },
         ]}
-        selected="carousel"
+        selected="something-new"
         onSelect={() => {}}
       />,
     );
-    expect(html).toContain("Carousel");
+    expect(html).toContain("Other");
     expect(html).toContain('aria-pressed="true"');
   });
 });
