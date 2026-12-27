@@ -235,6 +235,9 @@ test('money: a clip stuck in screening is P1 once, reminds daily, and clears', (
   assert.deepEqual(t(2, 2.1), []); // money alerts repeat hourly, this one does not
   assert.deepEqual(t(2, 24.9), []);
   assert.match(t(2, 25)[0].summary, /Still open/);
+  assert.match(t(3, 25.1)[0].summary, /^3 video clip/); // more stuck clips are told at once
+  assert.deepEqual(t(3, 25.2), []);
+  assert.deepEqual(t(2, 25.3), []); // fewer is not news
   assert.equal(t(0, 26)[0].kind, 'recover');
 });
 test('money: an unreadable or missing clip count neither opens nor clears the clip alert, and money alerts still work', () => {

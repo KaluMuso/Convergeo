@@ -249,8 +249,9 @@ def build_ops_money(client: Any, *, lenco_balance_ngwee: int | None) -> dict[str
     except Exception:  # noqa: BLE001 - a broken prep must not hide the other signals
         logger.warning("ops_money_payouts_due_unreadable")
         payouts_due_ngwee = None
-    # Cloudinary tries a callback again for about 20 minutes, then stops. A clip still in
-    # ``screening`` after that waits for good, and the admin queue does not show it.
+    # A clip is in ``screening`` from the moment the upload slot is given out. After 30
+    # minutes it was either never uploaded, or its callback failed and Cloudinary has
+    # stopped trying (after about 20). Nothing else moves it, and no queue shows it.
     clips_stuck: int | None
     try:
         clips_stuck = _count(
