@@ -6,11 +6,14 @@ the customer and the shop can read it.
 
 from __future__ import annotations
 
+import json
 from typing import Any, Protocol
 
 from app.errors import AppError
 from app.services.dispatch.state import ACTIVE_STATUSES
+from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.cod_phone_confirm import refuse_own_shop_cash_call
+from app.services.orders.state import sql_uuid
 
 NO_ANSWER_ACTION = "admin.cod.phone_no_answer"
 UNDO_ACTION = "admin.cod.undo_confirm_phone"
@@ -103,16 +106,46 @@ def load_no_answer_calls(service: ServiceRoleClient, *, order_id: str) -> tuple[
     return len(rows), str(rows[0]["at"]) if rows else None
 
 
-def _has_active_dispatch(service: ServiceRoleClient, order_id: str) -> bool:
-    response = (
-        service.client.table("dispatch_requests")
-        .select("id")
-        .eq("order_id", order_id)
-        .in_("status", sorted(ACTIVE_STATUSES))
-        .limit(1)
-        .execute()
-    )
-    return bool(response.data)
+def _clear_confirmation(order_id: str) -> dict[str, Any]:
+    """Clear the confirmation unless the order was sent or a courier is booked.
+
+    One transaction on the locked order. A booking takes the same lock, so whichever comes
+    second sees what the first one saved. Returns what was found, and whether it was cleared.
+    """
+    order_sql = sql_uuid(order_id, "order_id")
+    open_sql = ",".join(sql_literal(status) for status in OPEN_STATUSES)
+    active_sql = ",".join(sql_literal(status.value) for status in sorted(ACTIVE_STATUSES))
+    result = run_sql_script(f"""
+BEGIN;
+SELECT id FROM public.orders WHERE id = {order_sql} FOR UPDATE;
+WITH seen AS (
+  SELECT o.id, o.cod_phone_confirmed_at, o.cod_phone_confirmed_by,
+    o.status IN ({open_sql}) AS still_open,
+    EXISTS (
+      SELECT 1 FROM public.dispatch_requests d
+      WHERE d.order_id = o.id AND d.status IN ({active_sql})
+    ) AS courier_booked
+  FROM public.orders o WHERE o.id = {order_sql}
+), cleared AS (
+  UPDATE public.orders o
+  SET cod_phone_confirmed_at = NULL, cod_phone_confirmed_by = NULL
+  FROM seen
+  WHERE o.id = seen.id AND seen.cod_phone_confirmed_at IS NOT NULL
+    AND seen.still_open AND NOT seen.courier_booked
+  RETURNING o.id
+)
+SELECT json_build_object(
+  'cod_phone_confirmed_at', cod_phone_confirmed_at,
+  'cod_phone_confirmed_by', cod_phone_confirmed_by,
+  'still_open', still_open, 'courier_booked', courier_booked,
+  'cleared', EXISTS (SELECT 1 FROM cleared)
+)::text FROM seen;
+COMMIT;
+""")
+    found = [row for row in result.rows if row.startswith("{")]
+    if not result.ok or not found:
+        raise RuntimeError(f"undo phone confirmation failed: {result.error}")
+    return dict(json.loads(found[-1]))
 
 
 def undo_cod_phone_confirm(
@@ -122,39 +155,13 @@ def undo_cod_phone_confirm(
     actor_id: str,
     actor_roles: frozenset[str],
 ) -> dict[str, Any] | None:
-    """Take a confirmation back. Returns what it was, or None when there was none.
-
-    The update repeats both conditions, so an order that is sent (or confirmed again) at the
-    same moment is left as it is. A courier booked between the first check and the update is
-    caught by a second look afterwards, and the confirmation is put back.
-    """
-    order = _load_open_cash_order(service, order_id, actor_id=actor_id, actor_roles=actor_roles)
-    confirmed_at = order.get("cod_phone_confirmed_at")
-    if not confirmed_at:
-        return None
-    if _has_active_dispatch(service, order_id):
-        raise _courier_booked()
-    before = {
-        "cod_phone_confirmed_at": confirmed_at,
-        "cod_phone_confirmed_by": order.get("cod_phone_confirmed_by"),
-    }
-    updated = (
-        service.client.table("orders")
-        .update({"cod_phone_confirmed_at": None, "cod_phone_confirmed_by": None})
-        .eq("id", order_id)
-        .eq("cod_phone_confirmed_at", confirmed_at)
-        .in_("status", list(OPEN_STATUSES))
-        .execute()
-    )
-    if not updated.data:
+    """Take a confirmation back. Returns what it was, or None when there was none."""
+    _load_open_cash_order(service, order_id, actor_id=actor_id, actor_roles=actor_roles)
+    found = _clear_confirmation(order_id)
+    if not found["still_open"]:
         raise _too_late()
-    if _has_active_dispatch(service, order_id):
-        (
-            service.client.table("orders")
-            .update(before)
-            .eq("id", order_id)
-            .is_("cod_phone_confirmed_at", "null")
-            .execute()
-        )
+    if not found["cod_phone_confirmed_at"]:
+        return None
+    if not found["cleared"]:
         raise _courier_booked()
-    return before
+    return {key: found[key] for key in ("cod_phone_confirmed_at", "cod_phone_confirmed_by")}

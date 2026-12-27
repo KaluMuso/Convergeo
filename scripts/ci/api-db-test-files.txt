@@ -14,6 +14,7 @@ tests/test_cleanup_expired_rate_counters_auth_role.py
 tests/test_cod.py
 tests/test_cod_open_order_real_db.py
 tests/test_cod_phone_gate_on_ship.py
+tests/test_cod_phone_undo_pg.py
 tests/test_commissions_invoicing.py
 tests/test_comparison.py
 tests/test_coupons_db.py

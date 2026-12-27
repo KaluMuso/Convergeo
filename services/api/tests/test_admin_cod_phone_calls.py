@@ -8,15 +8,12 @@ from unittest.mock import MagicMock
 
 import pytest
 from app.deps import get_supabase_client
-from app.errors import AppError
 from app.main import create_app
-from app.services.orders.cod_phone_calls import undo_cod_phone_confirm
 from fastapi.testclient import TestClient
 from tests.test_admin_orders import (
     ADMIN_ID,
     ORDER_ID,
     VALID_TOKEN,
-    FakeQuery,
     FakeSupabaseClient,
     FakeTable,
     _mock_audit_insert,
@@ -30,7 +27,7 @@ CONFIRMED_AT = "2026-01-01T10:00:00+00:00"
 
 
 @pytest.fixture
-def fake() -> FakeSupabaseClient:
+def fake(monkeypatch: pytest.MonkeyPatch) -> FakeSupabaseClient:
     client = FakeSupabaseClient()
     client.tables["dispatch_requests"] = FakeTable()
     client.tables["orders"].rows.append(
@@ -42,6 +39,26 @@ def fake() -> FakeSupabaseClient:
             "cod_phone_confirmed_by": None,
         }
     )
+
+    # The real step runs on Postgres: test_cod_phone_undo_pg.py.
+    def clear(order_id: str) -> dict[str, Any]:
+        order = client.tables["orders"].rows[0]
+        assert order_id == order["id"]
+        jobs = client.tables["dispatch_requests"].rows
+        found = {
+            "cod_phone_confirmed_at": order["cod_phone_confirmed_at"],
+            "cod_phone_confirmed_by": order["cod_phone_confirmed_by"],
+            "still_open": order["status"] == "confirmed",
+            "courier_booked": any(job["status"] == "accepted" for job in jobs),
+        }
+        found["cleared"] = bool(
+            found["cod_phone_confirmed_at"] and found["still_open"] and not found["courier_booked"]
+        )
+        if found["cleared"]:
+            order.update(cod_phone_confirmed_at=None, cod_phone_confirmed_by=None)
+        return found
+
+    monkeypatch.setattr("app.services.orders.cod_phone_calls._clear_confirmation", clear)
     return client
 
 
@@ -149,31 +166,6 @@ def test_undo_waits_until_the_courier_is_cancelled(
     assert http.post(f"{BASE}/undo-confirm-phone", headers=HEADERS).status_code == 200
 
 
-def test_undo_loses_to_an_order_sent_at_the_same_moment(
-    fake: FakeSupabaseClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _order(fake)["cod_phone_confirmed_at"] = CONFIRMED_AT
-    seen: list[tuple[str, str, Any]] = []
-    original = FakeQuery.execute
-
-    def execute(self: FakeQuery) -> MagicMock:
-        if self._pending_op == "update":
-            seen.extend(self._filters)
-            return MagicMock(data=[])  # the database matched no row any more
-        return original(self)
-
-    monkeypatch.setattr(FakeQuery, "execute", execute)
-    service = MagicMock()
-    service.client = fake
-    with pytest.raises(AppError) as refused:
-        undo_cod_phone_confirm(
-            service, order_id=ORDER_ID, actor_id=ADMIN_ID, actor_roles=frozenset({"admin"})
-        )
-    assert refused.value.code == "cod_phone_call_too_late"
-    assert ("eq", "cod_phone_confirmed_at", CONFIRMED_AT) in seen
-    assert ("in", "status", ["placed", "confirmed", "processing", "ready"]) in seen
-
-
 @pytest.mark.parametrize(
     ("method", "path"),
     [("GET", "phone-calls"), ("POST", "phone-no-answer"), ("POST", "undo-confirm-phone")],
@@ -256,22 +248,3 @@ def test_another_admin_may_handle_a_shop_they_do_not_own(
     fake.tables["vendors"].rows.append({"id": SHOP_ID, "owner_user_id": "someone-else"})
     _order(fake)["vendor_id"] = SHOP_ID
     assert http.post(f"{BASE}/phone-no-answer", headers=HEADERS).status_code == 200
-
-
-def test_undo_puts_the_confirmation_back_when_a_courier_is_booked_during_the_update(
-    fake: FakeSupabaseClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _order(fake).update(cod_phone_confirmed_at=CONFIRMED_AT, cod_phone_confirmed_by=ADMIN_ID)
-    looks = iter([False, True])  # no courier at the first look, one by the second
-    monkeypatch.setattr(
-        "app.services.orders.cod_phone_calls._has_active_dispatch", lambda _s, _o: next(looks)
-    )
-    service = MagicMock()
-    service.client = fake
-    with pytest.raises(AppError) as refused:
-        undo_cod_phone_confirm(
-            service, order_id=ORDER_ID, actor_id=ADMIN_ID, actor_roles=frozenset({"admin"})
-        )
-    assert refused.value.code == "cod_phone_undo_courier_booked"
-    assert _order(fake)["cod_phone_confirmed_at"] == CONFIRMED_AT
-    assert _order(fake)["cod_phone_confirmed_by"] == ADMIN_ID
