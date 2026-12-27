@@ -519,6 +519,18 @@ def test_held_email_leaves_room_for_the_whatsapp_fallback(db: PgConn) -> None:
 
 
 @pytest.mark.usefixtures("switch_on")
+def test_email_off_holds_the_report_email_when_only_email_is_live(db: PgConn) -> None:
+    order_id = _delivered(db, {"email": False, "whatsapp": True})
+    email = _Provider()
+    _run(_worker(db, email))
+    assert email.calls == []
+    _sla_watch_row(db, order_id)
+    _run(_worker(db, email))
+    # The order update still goes: it is not an optional email.
+    assert email.calls == ["order_delivered"]
+
+
+@pytest.mark.usefixtures("switch_on")
 @pytest.mark.parametrize("status", [408, 499, 500, 502, 503, 504, 520, 524, 429])
 def test_only_a_plain_refusal_from_resend_is_sent_again(db: PgConn, status: int) -> None:
     """The real Resend adapter: the provider may have accepted before the gateway gave up."""

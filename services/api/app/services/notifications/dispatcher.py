@@ -848,6 +848,11 @@ class NotificationDispatcher:
                     outbox_id=row_id,
                     event_type=split_dedupe_key(str(fresh.get("dedupe_key", "")))[0],
                 )
+        if template_name == DELIVERED_REPORT_TEMPLATE and not channel_enabled("email", notif_prefs):
+            # Decided before the live-channel routing below, which would turn a WhatsApp
+            # choice back into email. The ordinary "delivered" message still goes.
+            self.mark_suppressed(row_id, reason="channel_opt_out", payload=original_payload)
+            return "skipped"
         if not is_marketing_template(template_name):
             # Transactional messages ignore a "email off" preference when nothing else is
             # live; the bell row above always lands.
