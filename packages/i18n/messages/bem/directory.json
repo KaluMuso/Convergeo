@@ -12,10 +12,10 @@
     "recruit": {
       "title": "⚠ Shitisheni pa Convergeo",
       "body": "⚠ No monthly fee. Selling is by invitation during the pilot.",
-      "payout": "⚠ Paid within 24 hours once your balance reaches {threshold}.",
-      "payoutNoThreshold": "⚠ Paid within 24 hours once you are eligible for payout."
+      "payout": "⚠ Paid by the next working day, Monday to Saturday, once your balance reaches {threshold}.",
+      "payoutNoThreshold": "⚠ Paid by the next working day, Monday to Saturday, once you are eligible for payout."
     },
-    "becomeVendor": "Ba vendor",
+    "becomeVendor": "⚠ Book a visit",
     "heroPitch": "⚠ List your business, reach customers in Lusaka, and get paid securely."
   },
   "filters": {
@@ -116,6 +116,7 @@
       "directionsTo": "Directions to {place}",
       "openNow": "Open now",
       "closedNow": "Closed now",
+      "holidayNote": "⚠ Public holiday today. The shop's hours may differ.",
       "hoursNotShared": "Opening hours not shared yet",
       "hoursRange": "{opens}–{closes}",
       "dayMon": "Mon",

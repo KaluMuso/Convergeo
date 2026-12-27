@@ -24,7 +24,7 @@ function fallbackCategoryRootLabels(t: (key: string) => string): Record<string, 
  * account, cart). Shared by the shop layout and the account layout so every
  * signed-in page carries the same header as the rest of the site.
  */
-export async function ShopHeaderSlot({ locale, mainId }: { locale: string; mainId?: string }) {
+export async function ShopHeaderSlot({ locale }: { locale: string }) {
   const [pilotHide, availability] = await Promise.all([
     fetchPilotHideConfig(),
     getStorefrontAvailability(),
@@ -53,7 +53,6 @@ export async function ShopHeaderSlot({ locale, mainId }: { locale: string; mainI
   return (
     <ShopHeader
       locale={locale}
-      mainId={mainId}
       showAskVergeo={pilotHide.askVergeo}
       showFlashDeals={pilotHide.adsFlashDeals}
       showServices={availability.services}
@@ -77,7 +76,6 @@ export async function ShopHeaderSlot({ locale, mainId }: { locale: string; mainI
       }
       labels={{
         appName: tCommon("app.name"),
-        skipToContent: t("skipToContent"),
         navAriaLabel: t("shop.ariaLabel"),
         desktopAriaLabel: t("shop.desktopAriaLabel"),
         searchPlaceholder: t("shop.searchPlaceholder"),

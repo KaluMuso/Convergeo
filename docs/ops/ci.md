@@ -36,6 +36,8 @@ lint job plus the demo seed helper and broad RLS-matrix smoke step inside `rls`.
 | Image lint        | yes       | Next/Image + format discipline                                                             |
 | Lighthouse CI     | **yes**   | `lighthouserc.json` assertMatrix — a11y/SEO/best-practices + CI perf/LCP floors (see file) |
 
+Pushes to `master` share one queue, as in `ci.yml`: the running run finishes and only the newest commit waits. A commit that is overtaken gets no performance result of its own, so `release/pilot-*` pushes run the workflow for the release commit.
+
 ### Job ordering
 
 1. **`migrations`** — fast pre-flight; fails on the first migration that does not apply.

@@ -19,7 +19,7 @@ type Messages = { [key: string]: string | Messages };
 
 /** Chrome rendered on every authenticated page: header, nav, account menu, notification bell. */
 export const BASE_SPEC = {
-  admin: ["nav", "shell", "title", "listKit"],
+  admin: ["nav", "shell", "title", "listKit", "requestErrors"],
   notifications: ["center", "inApp"],
 } as const satisfies MessageSpec;
 
@@ -34,7 +34,7 @@ export const ROUTE_SPEC = {
   business: { admin: ["business"] },
   catalog: { admin: ["catalog", "common"] },
   clips: { admin: ["clips"] },
-  config: { admin: ["config", "vendorPlans"] },
+  config: { admin: ["config", "vendorPlans", "common"] },
   coupons: { admin: ["coupons"] },
   disputes: { admin: ["common", "disputes"] },
   events: { admin: ["boards", "common", "events"] },

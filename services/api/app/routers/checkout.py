@@ -303,7 +303,7 @@ class GroupFulfilmentResult(BaseModel):
 
 
 class DeliveryPromiseOut(BaseModel):
-    """ "Order before 2 pm, get it today": the promised day and window (Lusaka clock)."""
+    """The buyer-facing promise: the next working day and window (Lusaka clock), never today."""
 
     day: Literal["today", "tomorrow", "later"]
     date: str

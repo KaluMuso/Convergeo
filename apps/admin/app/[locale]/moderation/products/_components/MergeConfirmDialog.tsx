@@ -4,6 +4,8 @@ import { Modal } from "@vergeo/ui/src/modal";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { adminErrorMessage } from "../../../../../lib/admin-error";
+
 import { type DuplicatePair, moderationApi } from "./api";
 
 type MergeConfirmDialogProps = {
@@ -20,6 +22,7 @@ export function MergeConfirmDialog({
   onMerged,
 }: MergeConfirmDialogProps) {
   const t = useTranslations("admin.moderation.queue");
+  const te = useTranslations("admin.requestErrors");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,8 +43,8 @@ export function MergeConfirmDialog({
         }),
       });
       onMerged(result.idempotent);
-    } catch {
-      setError(t("failure"));
+    } catch (err) {
+      setError(adminErrorMessage(err, te, t("failure")));
       setSubmitting(false);
     }
   };

@@ -24,8 +24,6 @@
   "filters.location": "⚠ Malo",
   "filters.preferred": "⚠ Shopu yokondedwa",
   "filters.verified": "⚠ Yatsimikiziridwa",
-  "index.recruit.payout": "⚠ Mumalipidwa mkati mwa maola 24 ndalama zanu zikafika pa {threshold}.",
-  "index.recruit.payoutNoThreshold": "⚠ Mumalipidwa mkati mwa maola 24 mukayenerera kulandira ndalama.",
   "index.recruit.title": "⚠ Gulitsani pa Convergeo",
   "index.viewShop": "⚠ Onani shopu",
   "indexUnavailable.body": "⚠ Yang'anani intaneti yanu ndikuyesanso.",
