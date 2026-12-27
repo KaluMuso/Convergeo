@@ -1,8 +1,8 @@
 """Stop marketing email from the link in a weekly picks email (no sign-in).
 
 The signed token is the only authority. It works whether or not the emails are switched on,
-so a link in an email that already went out never stops working. Order emails, item alerts
-and every other preference stay as they are.
+so a link in an email that already went out never stops working. Only "Send me offers" is
+switched off (which also stops price-drop emails); every other preference stays as it is.
 """
 
 from __future__ import annotations

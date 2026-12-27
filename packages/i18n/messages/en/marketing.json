@@ -297,7 +297,7 @@
   "offersUnsubscribe": {
     "title": "Stop offer emails",
     "heading": "Stop offer emails?",
-    "body": "You will stop getting offers and weekly picks by email. Emails about your orders and your item alerts stay on.",
+    "body": "You will stop getting offers and weekly picks by email. Emails about your orders and back-in-stock alerts stay on. Price drop emails also stop.",
     "button": "Stop offer emails",
     "working": "Stopping…",
     "doneHeading": "Offer emails are off",

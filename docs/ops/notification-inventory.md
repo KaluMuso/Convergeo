@@ -160,7 +160,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
   - 3 to 6 items from the customer's recent views, cart and purchases ("For you" ranking).
     Price, stock, shop and product are read again at send time. No recent activity or fewer
     than 3 items means no email.
-  - Unsubscribe turns off "Send me offers" only; order emails and item alerts stay on.
+  - Unsubscribe turns off "Send me offers" only, which also stops price-drop emails; order emails, back-in-stock and saved-search alerts stay on.
   - **Nothing calls it yet.** To run it, POST `/internal/retention/weekly-picks-tick` with
     `X-Internal-Token` once a week in daytime, Tuesday to Friday, and repeat with
     `?after=<next_cursor>` until `next_cursor` is null. Re-running is safe. No n8n workflow

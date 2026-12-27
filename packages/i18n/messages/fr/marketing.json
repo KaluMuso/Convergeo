@@ -251,7 +251,7 @@
   "offersUnsubscribe": {
     "title": "Arrêter les e-mails d'offres",
     "heading": "Arrêter les e-mails d'offres ?",
-    "body": "Vous ne recevrez plus d'offres ni de sélections de la semaine par e-mail. Les e-mails sur vos commandes et vos alertes d'articles restent actifs.",
+    "body": "Vous ne recevrez plus d'offres ni de sélections de la semaine par e-mail. Les e-mails sur vos commandes et les alertes de retour en stock restent actifs. Les e-mails de baisse de prix s'arrêtent aussi.",
     "button": "Arrêter les e-mails d'offres",
     "working": "Arrêt en cours…",
     "doneHeading": "Les e-mails d'offres sont désactivés",
