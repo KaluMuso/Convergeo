@@ -50,6 +50,9 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 `order_delivered_report` is email only, once per goods order, and is off unless
 `ORDER_DELIVERED_EMAIL_ENABLED=true`. If the `order_delivered` WhatsApp row would also turn into
 an email for that order, the dispatcher closes it without sending.
+A send whose outcome is unknown counts as possibly sent: nothing else is emailed by itself, the
+row stays `failed` with `delivery_unknown`, and the order gets an `order.delivered_email_unknown`
+entry in the admin audit log. Staff check the email provider's log before doing anything by hand.
 
 ## Vendor, transactional
 
