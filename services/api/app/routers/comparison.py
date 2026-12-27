@@ -136,7 +136,7 @@ def _attach_comparison_delivery_fees(
     zones = _load_delivery_zones(_ServiceClientAdapter(client))
     zone_fees = load_zone_fees(zones)
     buyer_zone = resolve_delivery_zone(lat=LUSAKA_BUYER_LAT, lng=LUSAKA_BUYER_LNG)
-    if buyer_zone is None:
+    if buyer_zone is None or buyer_zone not in zone_fees:
         return listings
 
     enriched: list[ComparisonListingItem] = []
