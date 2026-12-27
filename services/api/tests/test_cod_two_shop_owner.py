@@ -151,7 +151,7 @@ def test_header_naming_a_shop_the_user_does_not_own_grants_nothing(
         response = client.post(
             path.format(order_id), json=BODY, headers={**HEADERS, "X-Vendor-Branch": OTHER_SHOP}
         )
-        assert response.status_code in (400, 403), response.text
+        assert response.status_code == 403, response.text
     confirm.assert_not_called()
     refuse.assert_not_called()
 
@@ -167,3 +167,45 @@ def test_unknown_order_is_404_not_500(
     assert response.status_code == 404, response.text
     confirm.assert_not_called()
     refuse.assert_not_called()
+
+
+@pytest.mark.parametrize("path", [CONFIRM, REFUSE])
+def test_header_naming_the_owners_other_shop_cannot_act_on_this_shops_order(
+    api: tuple[TestClient, MagicMock, MagicMock], path: str
+) -> None:
+    client, confirm, refuse = api
+    # The owner owns both shops, but the header picks SHOP_2 while the order is SHOP_1's.
+    response = client.post(
+        path.format(ORDER_SHOP_1), json=BODY, headers={**HEADERS, "X-Vendor-Branch": SHOP_2}
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["error"]["code"] == "forbidden"
+    confirm.assert_not_called()
+    refuse.assert_not_called()
+
+
+def test_repeat_confirmation_reports_a_replay_and_asks_for_the_same_single_booking(
+    api: tuple[TestClient, MagicMock, MagicMock],
+) -> None:
+    client, confirm, _refuse = api
+    confirm.side_effect = [
+        CodCollectionResult(
+            order_id=ORDER_SHOP_2,
+            collectable_ngwee=10_000,
+            commission_ngwee=800,
+            net_vendor_ngwee=9_200,
+            transaction_ids=("t1",),
+            created=created,
+        )
+        for created in (True, False)
+    ]
+    first = client.post(CONFIRM.format(ORDER_SHOP_2), json=BODY, headers=HEADERS)
+    second = client.post(CONFIRM.format(ORDER_SHOP_2), json=BODY, headers=HEADERS)
+    assert first.status_code == second.status_code == 200
+    assert first.json()["idempotent_replay"] is False
+    assert second.json()["idempotent_replay"] is True
+    # Same transaction both times: the router adds no booking of its own. That the ledger
+    # holds exactly one booking is proven against Postgres by
+    # test_cod.py::test_double_confirm_is_idempotent.
+    assert first.json()["transaction_ids"] == second.json()["transaction_ids"] == ["t1"]
+    assert [c.kwargs["order_id"] for c in confirm.call_args_list] == [ORDER_SHOP_2] * 2
