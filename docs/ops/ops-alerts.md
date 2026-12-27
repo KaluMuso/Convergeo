@@ -72,7 +72,7 @@ A stuck clip is not published and is not in the admin queue.
 2. Find the clips that are left (Supabase SQL editor, read-only):
    `select id, vendor_id, created_at, updated_at from public.video_clips where status = 'screening' and updated_at < now() - interval '30 minutes' order by updated_at;`
    Then list the callbacks that are stored but not finished:
-   `select event_id, created_at, raw->>'public_id' as video from public.webhook_events where provider = 'cloudinary' and processed_at is null and raw is not null order by created_at;`
+   `select event_id, created_at, raw->>'public_id' as video from public.webhook_events where provider = 'cloudinary' and processed_at is null and raw <> '{}' order by created_at;`
    Don't reject a clip that is in this list. The job still has to finish it, and a rejected clip can't be brought back.
 3. Look in the Cloudinary media library for the video `clips/<vendor_id>/<clip_id>` (staging has its folder prefix in
    front).
