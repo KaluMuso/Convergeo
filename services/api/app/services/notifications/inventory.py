@@ -143,6 +143,7 @@ INVENTORY: tuple[Entry, ...] = (
     _e("dispatch_stale_alert", "ops", "Courier did not accept", "n/a", kind=_OPS),
     _e("vendor_order_unconfirmed_alert", "ops", "Vendor slow to confirm", "n/a", kind=_OPS),
     _e("admin_cod_confirm_call", "ops", "Cash order needs a confirmation call", "n/a", kind=_OPS),
+    _e("admin_refund_owed", "ops", "Refund owed on a cancelled paid order", "n/a", kind=_OPS),
     _e("payout_failure_alert", "ops", "Founder alert via n8n email", "n/a", kind=_OPS),
     _e("admin_order_support_request", "ops", "Shopper problem report to support", "n/a", kind=_OPS),
     _e("admin-support-reply", "ops", "Admin support reply", "n/a", kind=_OPS),
