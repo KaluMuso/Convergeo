@@ -70,7 +70,8 @@ A stuck clip is not published and is not in the admin queue.
    front).
    - **No video:** wait until the clip is an hour old, because an upload on a slow connection may still be running. A
      clip that is rejected can't be brought back.
-   - **Video is there:** look in the API log for `clip spend accounting failed` or a 5xx on `/webhooks/cloudinary`. If
+   - **Video is there:** look in the API log for `clip spend accounting failed` or a 5xx on `/webhooks/cloudinary`. A
+     403 there means the webhook secret is wrong or missing. If
      there is no callback at all, check the notification URL (`clips-pilot-enablement.md`, step 5 of the Cloudinary
      checks). Fix the cause first.
 3. Reject the clip on the admin page `/en/clips/<clip_id>`, with a reason that fits ("The video didn't finish
