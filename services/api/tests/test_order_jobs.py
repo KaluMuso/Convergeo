@@ -186,6 +186,21 @@ def _insert_order(
     )
 
 
+def _insert_success_payment(conn: PgConn, *, group_id: str) -> None:
+    payment_id = str(uuid.uuid4())
+    result = conn.run(
+        f"""
+        INSERT INTO public.payments (
+          id, checkout_group_id, provider, rail, lenco_reference, amount_ngwee, status
+        ) VALUES (
+          '{payment_id}', '{group_id}', 'lenco', 'mtn', 'pay-{payment_id}',
+          {GROSS_NGEWEE}, 'success'
+        );
+        """
+    )
+    assert result.ok, result.error
+
+
 def _insert_order_event(
     conn: PgConn,
     *,
@@ -303,6 +318,7 @@ class TestAutoConfirmJob:
         delivered_at = now - timedelta(hours=DEFAULT_RELEASE_AFTER_DELIVERED_HOURS, minutes=1)
 
         _insert_order(db, order_id=order_id, group_id=group_id, status="delivered")
+        _insert_success_payment(db, group_id=group_id)
         _insert_order_event(
             db,
             order_id=order_id,
@@ -329,6 +345,35 @@ class TestAutoConfirmJob:
         assert _auto_confirm_event_count(db, order_id) == 1
         assert _release_txn_count(db, order_id) == 1
 
+    def test_never_confirms_an_order_without_a_successful_payment(
+        self,
+        db: PgConn,
+        jobs_client: TestClient,
+    ) -> None:
+        order_id = str(uuid.uuid4())
+        now = datetime(2026, 7, 10, 12, 0, tzinfo=UTC)
+        _insert_order(db, order_id=order_id, group_id=str(uuid.uuid4()), status="delivered")
+        _insert_order_event(
+            db,
+            order_id=order_id,
+            from_status="shipped",
+            to_status="delivered",
+            actor=VENDOR_A,
+            created_at=now - timedelta(hours=DEFAULT_RELEASE_AFTER_DELIVERED_HOURS + 1),
+        )
+
+        with patch("app.routers.internal_order_jobs.datetime") as mocked_dt:
+            mocked_dt.now.return_value = now
+            mocked_dt.UTC = UTC
+            response = jobs_client.post(
+                AUTO_CONFIRM_PATH, json={"limit": 10}, headers=_auth_headers()
+            )
+
+        assert response.status_code == 200
+        assert response.json()["scanned"] >= 1
+        assert response.json()["confirmed"] == 0
+        assert _order_status(db, order_id) == "delivered"
+
     def test_skips_disputed_order(
         self,
         db: PgConn,
@@ -340,6 +385,7 @@ class TestAutoConfirmJob:
         delivered_at = now - timedelta(hours=DEFAULT_RELEASE_AFTER_DELIVERED_HOURS + 1)
 
         _insert_order(db, order_id=order_id, group_id=group_id, status="delivered")
+        _insert_success_payment(db, group_id=group_id)
         _insert_order_event(
             db,
             order_id=order_id,
@@ -378,6 +424,7 @@ class TestAutoConfirmJob:
         ):
             group_id = str(uuid.uuid4())
             _insert_order(db, order_id=order_id, group_id=group_id, status="delivered")
+            _insert_success_payment(db, group_id=group_id)
             _insert_order_event(
                 db,
                 order_id=order_id,
