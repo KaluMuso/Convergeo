@@ -196,11 +196,11 @@ EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "st
 
 #: Customer promotional emails: sent by email only when the customer switched "Send me
 #: offers" on (``notif_prefs["marketing_email"] is True``). The general email preference,
-#: which defaults to on, is not agreement to offers. Alerts the customer asked for one by
-#: one (price drop, back in stock, saved search), review requests (own topic setting) and
-#: vendor emails are not in this set.
+#: which defaults to on, is not agreement to offers. Price drops are in this set (King,
+#: 27 Dec 2026). Back in stock and saved search alerts, which the customer asked for one by
+#: one, review requests (own topic setting) and vendor emails are not.
 OFFERS_EMAIL_TEMPLATES: frozenset[str] = frozenset(
-    {"birthday_greeting", "abandoned_cart_recovery", "points_earned"}
+    {"birthday_greeting", "abandoned_cart_recovery", "points_earned", "price_drop_alert"}
 )
 
 
@@ -215,7 +215,10 @@ def marketing_consent_ok(
         # Marketing is never sent by SMS, whatever the stored preference says.
         return False
     if channel == "email" and is_alert_email(template):
-        # Asked for item by item: that subscription is the consent (alert emails on only).
+        # Price drops also need "Send me offers". Back in stock was asked for item by item:
+        # that subscription is its consent.
+        if template in OFFERS_EMAIL_TEMPLATES and not offers_email_consented(notif_prefs):
+            return False
         return alert_email_allowed(notif_prefs)
     if not channel_consented(channel, notif_prefs):
         return False

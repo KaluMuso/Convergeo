@@ -34,8 +34,9 @@ from app.routers.catalog import (
 from app.services.db_chunk import chunked_in_query
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.moderation.contact_strip import PUBLIC_NOTICE, strip_contacts
-from app.services.notifications.alert_email import hidden_listing_ids
+from app.services.notifications.alert_email import alert_email_allowed, hidden_listing_ids
 from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.notifications.fallback import offers_email_consented
 from app.services.pilot_hide import (
     ADS_FLASH_DEALS_FLAG,
     ASK_VERGEO_FLAG,
@@ -276,6 +277,21 @@ class ListingAlertOut(BaseModel):
     target_price_ngwee: int | None
     active: bool
     last_notified_at: str | None = None
+    #: Set when a price alert is saved: whether this customer's settings let us email it.
+    price_drop_email_ok: bool | None = None
+
+
+def _price_drop_email_ok(client: Any, user_id: str) -> bool:
+    """The same rule the dispatcher applies at sending time. A failed read is a "no"."""
+    try:
+        rows = _rows(client.table("profiles").select("notif_prefs").eq("id", user_id).execute())
+    except Exception:
+        logger.warning("price alert preference read failed", extra=error_fields())
+        return False
+    prefs = rows[0].get("notif_prefs") if rows else None
+    if not isinstance(prefs, dict):
+        return False
+    return offers_email_consented(prefs) and alert_email_allowed(prefs)
 
 
 def _alert_out(row: dict[str, Any]) -> ListingAlertOut:
@@ -290,6 +306,13 @@ def _alert_out(row: dict[str, Any]) -> ListingAlertOut:
         active=bool(row.get("active", True)),
         last_notified_at=row.get("last_notified_at"),
     )
+
+
+def _saved_alert(client: Any, user_id: str, row: dict[str, Any]) -> ListingAlertOut:
+    out = _alert_out(row)
+    if out.kind == "price_drop":
+        out.price_drop_email_ok = _price_drop_email_ok(client, user_id)
+    return out
 
 
 @router.get(
@@ -367,11 +390,11 @@ def create_listing_alert(
             .eq("id", existing[0]["id"])
             .execute()
         )
-        return _alert_out(updated[0] if updated else existing[0])
+        return _saved_alert(supabase.client, user.id, updated[0] if updated else existing[0])
     created = _rows(supabase.client.table("listing_alert_subscriptions").insert(row).execute())
     if not created:
         raise AppError(code="internal_error", message="Could not subscribe", http_status=500)
-    return _alert_out(created[0])
+    return _saved_alert(supabase.client, user.id, created[0])
 
 
 @router.delete(

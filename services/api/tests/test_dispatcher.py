@@ -1634,9 +1634,13 @@ _OFFERS_ON: dict[str, Any] = {
     "marketing_email": True,
     "marketing_email_opt_in_at": "2026-12-23T10:00:00+00:00",
 }
-_OFFERS_TEMPLATES = ("birthday_greeting", "abandoned_cart_recovery", "points_earned")
-_NOT_OFFERS_TEMPLATES = (
+_OFFERS_TEMPLATES = (
+    "birthday_greeting",
+    "abandoned_cart_recovery",
+    "points_earned",
     "price_drop_alert",
+)
+_NOT_OFFERS_TEMPLATES = (
     "back_in_stock_alert",
     "saved_search_alert",
     "review_request",

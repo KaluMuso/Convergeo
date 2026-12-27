@@ -182,7 +182,7 @@ export async function setVendorFollow(vendorId: string, follow: boolean): Promis
 export async function subscribePriceDrop(
   listingId: string,
   targetPriceNgwee?: number,
-): Promise<"ok" | "signed_out" | "error"> {
+): Promise<"ok" | "needs_offers" | "signed_out" | "error"> {
   const token = await getAccessToken();
   if (!token) {
     return "signed_out";
@@ -203,7 +203,12 @@ export async function subscribePriceDrop(
       },
       body: JSON.stringify(body),
     });
-    return response.ok ? "ok" : "error";
+    if (!response.ok) {
+      return "error";
+    }
+    const saved = (await response.json()) as { price_drop_email_ok?: boolean | null };
+    // Anything but a clear yes: the page must not promise an email.
+    return saved.price_drop_email_ok === true ? "ok" : "needs_offers";
   } catch {
     return "error";
   }

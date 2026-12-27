@@ -2,6 +2,7 @@
 
 import { formatK } from "@vergeo/i18n";
 import { emitToastKey } from "@vergeo/ui/src/toast";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
@@ -26,7 +27,7 @@ function targetForPreset(preset: Preset, currentPriceNgwee: number): number | un
 export function PriceDropAlert({ listingId, locale, currentPriceNgwee }: PriceDropAlertProps) {
   const t = useTranslations("catalog.pdp.value.priceDrop");
   const [preset, setPreset] = useState<Preset>("any");
-  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
+  const [state, setState] = useState<"idle" | "busy" | "done" | "needs_offers">("idle");
 
   const targetNgwee = useMemo(
     () => targetForPreset(preset, currentPriceNgwee),
@@ -48,7 +49,7 @@ export function PriceDropAlert({ listingId, locale, currentPriceNgwee }: PriceDr
       emitToastKey("actionFailed", { type: "error" });
       return;
     }
-    setState("done");
+    setState(result === "ok" ? "done" : "needs_offers");
   };
 
   return (
@@ -83,6 +84,17 @@ export function PriceDropAlert({ listingId, locale, currentPriceNgwee }: PriceDr
         <p role="status" className="m-0 text-success">
           {t("subscribed")}
         </p>
+      ) : state === "needs_offers" ? (
+        <div role="status" className="flex flex-col gap-1">
+          <p className="m-0 text-text">{t("needsOffers")}</p>
+          <Link
+            href={`/${locale}/account/preferences`}
+            data-testid="price-drop-settings-link"
+            className="inline-flex min-h-11 items-center font-semibold text-primary underline"
+          >
+            {t("settingsLink")}
+          </Link>
+        </div>
       ) : (
         <button
           type="button"
