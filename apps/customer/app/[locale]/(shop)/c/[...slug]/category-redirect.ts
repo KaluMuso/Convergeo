@@ -31,3 +31,20 @@ export function childCategoryRedirectPath(
   const suffix = query.size > 0 ? `?${query.toString()}` : "";
   return `/${locale}/c/${row.path}${suffix}`;
 }
+
+/**
+ * True when the category list loaded fine and one segment of the address is not a category
+ * (a typo or an old link). The page then answers "not found" instead of a 200 "Nothing here yet",
+ * which tells a buyer the address is wrong and keeps search engines from indexing it.
+ * "all" is the catch-all browse page. An empty list means the lookup is not trustworthy.
+ */
+export function isUnknownCategoryPath(
+  slug: readonly string[],
+  rows: readonly { slug: string }[],
+): boolean {
+  if (rows.length === 0 || (slug.length === 1 && slug[0] === "all")) {
+    return false;
+  }
+  const known = new Set(rows.map((row) => row.slug));
+  return slug.some((part) => !known.has(part));
+}

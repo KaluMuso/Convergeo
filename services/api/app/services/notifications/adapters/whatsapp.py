@@ -13,6 +13,7 @@ from app.services.notifications.adapters.base import (
     OutboxMessage,
     SendResult,
     transport_failure_kind,
+    transport_reason,
 )
 from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.templates.whatsapp import (
@@ -95,6 +96,12 @@ def whatsapp_configured() -> bool:
     phone_number_id = os.environ.get(WHATSAPP_PHONE_NUMBER_ID_ENV, "").strip()
     # The master switch (default off) keeps credentials from putting real users on WhatsApp.
     return bool(token and phone_number_id and whatsapp_send_enabled())
+
+
+def _error_reason(http_status: int, error_subcode: int | None, error_code: int | None) -> str:
+    code = error_subcode if error_subcode is not None else error_code
+    suffix = f"_code_{code}" if isinstance(code, int) else ""
+    return f"whatsapp_http_{http_status}{suffix}"
 
 
 def classify_whatsapp_error(
@@ -199,6 +206,7 @@ class WhatsAppAdapter:
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
                 message="session reply is missing a recipient or body",
+                reason="whatsapp_recipient_or_body_missing",
             )
         if not whatsapp_recipient_allowed(to_raw):
             logger.info(
@@ -209,6 +217,7 @@ class WhatsAppAdapter:
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
                 message="whatsapp_blocked_by_guard",
+                reason="whatsapp_blocked_by_guard",
             )
         digits = phone_digits(to_raw)
         api_body = {
@@ -229,6 +238,7 @@ class WhatsAppAdapter:
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
                 message=str(exc),
+                reason="whatsapp_template_or_config_error",
             )
         url = f"{GRAPH_API_BASE}/{api_version}/{phone_number_id}/messages"
         headers = {
@@ -252,12 +262,14 @@ class WhatsAppAdapter:
                 success=False,
                 failure_kind=failure_kind,
                 message=error_message or response.text,
+                reason=_error_reason(response.status_code, error_subcode, error_code),
             )
         except httpx.HTTPError as exc:
             return SendResult(
                 success=False,
                 failure_kind=transport_failure_kind(exc),
                 message=str(exc),
+                reason=transport_reason(exc),
             )
         finally:
             if owns_client:
@@ -269,6 +281,7 @@ class WhatsAppAdapter:
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
                 message="WhatsAppAdapter only handles whatsapp channel",
+                reason="whatsapp_wrong_channel",
             )
         if message.template == SESSION_TEMPLATE:
             return await self._send_session_text(message)
@@ -277,6 +290,7 @@ class WhatsAppAdapter:
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
                 message="missing template on outbox message",
+                reason="whatsapp_template_missing",
             )
 
         try:
@@ -297,6 +311,7 @@ class WhatsAppAdapter:
                     success=False,
                     failure_kind=FailureKind.PERMANENT,
                     message="whatsapp_blocked_by_guard",
+                    reason="whatsapp_blocked_by_guard",
                 )
             api_body = build_cloud_api_template(rendered)
             phone_number_id = self.phone_number_id or _resolve_phone_number_id(
@@ -309,6 +324,7 @@ class WhatsAppAdapter:
                 success=False,
                 failure_kind=FailureKind.PERMANENT,
                 message=str(exc),
+                reason="whatsapp_template_or_config_error",
             )
 
         url = f"{GRAPH_API_BASE}/{api_version}/{phone_number_id}/messages"
@@ -353,7 +369,12 @@ class WhatsAppAdapter:
                     "failure_kind": failure_kind,
                 },
             )
-            return SendResult(success=False, failure_kind=failure_kind, message=detail)
+            return SendResult(
+                success=False,
+                failure_kind=failure_kind,
+                message=detail,
+                reason=_error_reason(response.status_code, error_subcode, error_code),
+            )
         except httpx.HTTPError as exc:
             logger.warning(
                 "WhatsApp transport error",
@@ -363,6 +384,7 @@ class WhatsAppAdapter:
                 success=False,
                 failure_kind=transport_failure_kind(exc),
                 message=str(exc),
+                reason=transport_reason(exc),
             )
         finally:
             if owns_client:

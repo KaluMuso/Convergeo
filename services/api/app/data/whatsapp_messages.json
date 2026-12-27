@@ -1,0 +1,68 @@
+{
+  "en": {
+    "compliance": {
+      "startConfirmation": "You are subscribed to Convergeo updates. Reply STOP to opt out.",
+      "startKeyword": "START",
+      "stopConfirmation": "You have been unsubscribed from Convergeo marketing messages. Order updates will still be sent.",
+      "stopKeyword": "STOP",
+      "stopReply": "Reply STOP to opt out."
+    },
+    "inbound": {
+      "noOrders": "We could not find a recent order for this number. Our team will reply here soon.",
+      "orderStatus": {
+        "cancelled": "Order {ref} was cancelled. If you paid, your refund follows the usual process.",
+        "completed": "Order {ref} is complete. Thank you for shopping on Convergeo.",
+        "confirmed": "Order {ref} was accepted by the shop and is being prepared.",
+        "delivered": "Order {ref} was delivered. Thank you for shopping on Convergeo.",
+        "placed": "Order {ref} is placed and waiting for the shop to accept it.",
+        "processing": "Order {ref} is being prepared.",
+        "ready": "Order {ref} is ready for pickup or for the courier.",
+        "shipped": "Order {ref} is out for delivery."
+      }
+    }
+  },
+  "fr": {
+    "compliance": {
+      "startConfirmation": "Vous êtes abonné aux mises à jour Convergeo. Répondez STOP pour vous désabonner.",
+      "startKeyword": "START",
+      "stopConfirmation": "Vous êtes désabonné des messages marketing Convergeo. Les mises à jour de commande vous seront toujours envoyées.",
+      "stopKeyword": "STOP",
+      "stopReply": "Répondez STOP pour vous désabonner."
+    },
+    "inbound": {
+      "noOrders": "Nous n'avons trouvé aucune commande récente pour ce numéro. Notre équipe vous répondra bientôt ici.",
+      "orderStatus": {
+        "cancelled": "La commande {ref} a été annulée. Si vous avez payé, le remboursement suit la procédure habituelle.",
+        "completed": "La commande {ref} est terminée. Merci d'avoir acheté sur Convergeo.",
+        "confirmed": "La commande {ref} a été acceptée par la boutique et est en préparation.",
+        "delivered": "La commande {ref} a été livrée. Merci d'avoir acheté sur Convergeo.",
+        "placed": "La commande {ref} est passée et attend l'acceptation de la boutique.",
+        "processing": "La commande {ref} est en préparation.",
+        "ready": "La commande {ref} est prête pour le retrait ou le coursier.",
+        "shipped": "La commande {ref} est en cours de livraison."
+      }
+    }
+  },
+  "zh": {
+    "compliance": {
+      "startConfirmation": "您已订阅 Convergeo 更新。回复 STOP 退订。",
+      "startKeyword": "START",
+      "stopConfirmation": "您已退订 Convergeo 营销消息。订单更新仍会照常发送。",
+      "stopKeyword": "STOP",
+      "stopReply": "回复 STOP 退订。"
+    },
+    "inbound": {
+      "noOrders": "未找到此号码的近期订单。我们的团队很快会在此回复您。",
+      "orderStatus": {
+        "cancelled": "订单 {ref} 已取消。如已付款,退款将按常规流程处理。",
+        "completed": "订单 {ref} 已完成。感谢您在 Convergeo 购物。",
+        "confirmed": "店铺已接受订单 {ref},正在准备中。",
+        "delivered": "订单 {ref} 已送达。感谢您在 Convergeo 购物。",
+        "placed": "订单 {ref} 已提交,等待店铺接单。",
+        "processing": "订单 {ref} 正在准备中。",
+        "ready": "订单 {ref} 已备好,可自取或由快递员取件。",
+        "shipped": "订单 {ref} 正在配送中。"
+      }
+    }
+  }
+}

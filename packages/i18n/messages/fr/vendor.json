@@ -64,7 +64,8 @@
       "secondaryCta": "Voir les commissions",
       "existingSellerCta": "Vous vendez déjà ? Ouvrir le portail vendeur",
       "freeTierNote": "Une fois votre identité vérifiée et approuvée, vous pouvez publier 30 produits le premier mois, puis 20.",
-      "primaryCta": "Planifier une visite"
+      "primaryCta": "Planifier une visite",
+      "subheadlineNow": "Touchez des acheteurs dans toute la Zambie avec vos produits et votre profil professionnel — le tout depuis une seule application vendeur."
     },
     "valueProps": {
       "heading": "Cinq façons de vous développer",
@@ -82,12 +83,13 @@
       },
       "supplies": {
         "title": "Fournitures",
-        "description": "Tarification de gros par paliers pour les entreprises vérifiées (niveau 2 et plus)."
+        "description": "Tarification de gros par paliers pour les entreprises vérifiées."
       },
       "directory": {
         "title": "Annuaire",
         "description": "Faites-vous connaître avec votre vitrine, vos horaires et votre emplacement sur la carte."
-      }
+      },
+      "headingNow": "Des façons de vous développer"
     },
     "commission": {
       "heading": "Commissions transparentes",
@@ -106,7 +108,8 @@
         "default": "Toutes les autres catégories",
         "free_events": "Événements gratuits sur inscription"
       },
-      "rate": "{rate} %"
+      "rate": "{rate} %",
+      "footnoteNow": "Les taux peuvent être révisés chaque trimestre."
     },
     "howItWorks": {
       "heading": "Comment ça marche",
@@ -131,22 +134,23 @@
     },
     "kyc": {
       "heading": "Niveaux de vérification",
-      "intro": "Aucune annonce non vérifiée n'est publiée. Commencez au niveau T1 et évoluez à mesure que vous grandissez.",
+      "intro": "Aucune annonce non vérifiée n'est publiée. Commencez comme vendeur et évoluez à mesure que vous grandissez.",
       "tiers": {
         "t1": {
-          "badge": "T1 · Vendeur",
+          "badge": "Vendeur",
           "description": "Photo du NRC + selfie. 30 produits le premier mois, puis 20 ; les 5 premières commandes sont plafonnées à K500 chacune.",
           "title": "Commencer à vendre"
         },
         "t2": {
-          "badge": "T2 · Entreprise vérifiée",
+          "badge": "Entreprise vérifiée",
           "title": "Augmentez vos plafonds",
-          "description": "Certificat PACRA + TPIN de l'entreprise. Badge vérifié, onglet fournitures et limites plus élevées."
+          "description": "Certificat PACRA + TPIN de l'entreprise. Badge vérifié, onglet fournitures et limites plus élevées.",
+          "descriptionNow": "Certificat PACRA + TPIN de l’entreprise. Badge vérifié et limites plus élevées."
         },
         "t3": {
-          "badge": "T3 · Premium",
+          "badge": "Premium",
           "title": "Partenaires sur invitation",
-          "description": "Outils supplémentaires et éligibilité à l'affichage de bannières pour les vendeurs à fort volume."
+          "description": "Pour les vendeurs à fort volume, sur invitation."
         },
         "preferred": {
           "badge": "Convergeo Preferred",
@@ -156,9 +160,9 @@
       }
     },
     "payout": {
-      "promise": "Les clients peuvent payer par Mobile Money, par carte ou, pour les commandes éligibles jusqu’à K500, en espèces à la livraison.",
+      "promise": "Les clients peuvent payer par Mobile Money, par carte ou, pour les commandes jusqu’à K500 livraison comprise, en espèces à la livraison.",
       "promiseNoCash": "Les clients peuvent payer par Mobile Money ou par carte, avec un paiement conservé en séquestre jusqu’à la confirmation de la livraison.",
-      "body": "Nous libérons les paiements en ligne vers votre solde lorsque l'acheteur confirme la livraison ou 48 heures après que la commande est marquée comme livrée. Si aucune livraison n'est enregistrée, nous libérons les fonds 7 jours après l'expédition. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement.",
+      "body": "Nous libérons les paiements en ligne vers votre solde lorsque l'acheteur confirme la livraison ou 48 heures après que la commande est marquée comme livrée. Si aucune livraison n'est enregistrée, nous libérons les fonds 7 jours après l'expédition. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money d'ici le prochain jour ouvrable, du lundi au samedi. Les frais de transfert (K8.50) sont déduits de chaque versement.",
       "heading": "Versements vers Mobile Money"
     },
     "faq": {
@@ -170,11 +174,12 @@
         },
         "payout": {
           "question": "Quand suis-je payé ?",
-          "answer": "Les paiements en ligne sont ajoutés à votre solde dès que l'acheteur confirme la livraison ou à la fin du délai de libération automatique. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement."
+          "answer": "Les paiements en ligne sont ajoutés à votre solde dès que l'acheteur confirme la livraison ou à la fin du délai de libération automatique. Pendant le pilote, notre équipe effectue les versements manuellement. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money d'ici le prochain jour ouvrable, du lundi au samedi. Les frais de transfert (K8.50) sont déduits de chaque versement."
         },
         "whatCanISell": {
           "question": "Que puis-je vendre ?",
-          "answer": "Des produits, services, billets d'événement, fournitures en gros et annonces d'annuaire dans nos catégories de lancement — épicerie, beauté, mode, électronique, articles pour la maison et plus encore. Les articles interdits (téléphones d'occasion, alcool, produits pharmaceutiques, etc.) sont bloqués."
+          "answer": "Des produits, services, billets d'événement, fournitures en gros et annonces d'annuaire dans nos catégories de lancement — épicerie, beauté, mode, électronique, articles pour la maison et plus encore. Les articles interdits (téléphones d'occasion, alcool, produits pharmaceutiques, etc.) sont bloqués.",
+          "answerNow": "Des produits dans nos catégories de lancement — épicerie, beauté, mode, électronique, articles pour la maison et plus encore — ainsi qu’une fiche annuaire pour votre boutique. Les articles interdits (téléphones d’occasion, alcool, produits pharmaceutiques, etc.) sont bloqués."
         },
         "kyc": {
           "question": "Combien de temps prend la vérification ?",
@@ -485,7 +490,7 @@
     },
     "meta": {
       "title": "Ajouter un produit — Convergeo Vendeur",
-      "description": "Ajoutez un produit : trouvez-le dans notre liste, créez-en un ou ajoutez un article unique."
+      "description": "Ajoutez un produit : trouvez-le dans notre liste, ou créez-en un."
     },
     "title": "Créer une annonce",
     "intro": "Choisissez votre mode de mise en vente. La commission est affichée avant publication.",
@@ -660,7 +665,9 @@
       "policyBlocked": "Cette annonce ne peut pas être publiée selon les règles actuelles de catégorie ou de lancement. Votre brouillon est conservé. Contactez le support si besoin.",
       "draftInvalid": "Impossible d'enregistrer ce brouillon. Corrigez les champs signalés et réessayez.",
       "publishBlocked": "Cette annonce ne peut pas encore être publiée. Corrigez les champs signalés. Vous pouvez toujours l'enregistrer en brouillon.",
-      "categoryUnavailable": "Cette catégorie n'est pas disponible pour le moment. Choisissez-en une autre."
+      "categoryUnavailable": "Cette catégorie n'est pas disponible pour le moment. Choisissez-en une autre.",
+      "prohibitedListing": "Cet article ou cette catégorie ne peut pas être vendu sur Convergeo. Modifiez le nom ou la description, ou choisissez une autre catégorie.",
+      "searchFailed": "Impossible de lancer la recherche pour le moment. Vérifiez votre connexion et réessayez."
     },
     "import": {
       "meta": {
@@ -1287,19 +1294,19 @@
       "packing": "Emballage…",
       "shipping": "Enregistrement…",
       "markingReady": "Mise à jour…",
-      "rejectPrompt": "Dites à l'acheteur pourquoi vous ne pouvez pas.",
-      "rejectLabel": "Raison (visible par l'acheteur)",
+      "rejectPrompt": "Écrivez pourquoi vous ne pouvez pas. Nous le gardons dans nos dossiers. Le client est informé que la commande est annulée.",
+      "rejectLabel": "Raison (conservée dans nos dossiers)",
       "rejectPlaceholder": "ex. Épuisé — désolé",
       "shipPrompt": "Dites à l'acheteur qui livre.",
       "shipLabel": "Note de livraison",
       "shipPlaceholder": "ex. Livreur John 0977…",
-      "submitReject": "Envoyer la raison",
+      "submitReject": "Oui, annuler la commande",
       "submitShip": "Marquer comme envoyée (expédiée)",
       "cancel": "Annuler",
       "ready_for_collection": "Prêt pour le livreur",
       "after": {
         "confirm": "Le client est informé que vous avez accepté. Ensuite, vous emballerez.",
-        "reject": "La commande est annulée et le client en est informé. Convergeo gère l'éventuel remboursement.",
+        "reject": "La commande est annulée et le client est informé de l'annulation. Convergeo gère l'éventuel remboursement.",
         "pack": "Le client voit que vous préparez sa commande.",
         "ship": "Appuyez quand le coursier a le colis. Ajoutez son nom ou son téléphone.",
         "ready_for_pickup": "Le client est invité à venir la retirer chez vous.",
@@ -1625,6 +1632,10 @@
           "title": "{count, plural, one {# commande vous attend} other {# commandes vous attendent}}",
           "body": "La limite de 14 h est passée. Préparez-les maintenant pour qu'elles partent en premier à la prochaine tournée."
         },
+        "ordersWaitingClosed": {
+          "title": "{count, plural, one {# commande vous attend} other {# commandes vous attendent}}",
+          "body": "Aucune livraison ne part aujourd'hui. Préparez-les maintenant pour qu'elles partent le prochain jour ouvrable."
+        },
         "productsInReview": {
           "title": "{count, plural, one {# produit en attente de vérification} other {# produits en attente de vérification}}",
           "body": "Ces annonces sont actives de votre côté, mais les acheteurs ne les verront pas tant que Convergeo n'aura pas approuvé le produit."
@@ -1725,6 +1736,7 @@
     "refreshing": "Actualisation…",
     "pullToRefresh": "Relâchez pour actualiser",
     "offlineNotice": "Pas de connexion — dernières commandes enregistrées.",
+    "staleNotice": "Impossible d'actualiser pour le moment — voici vos dernières commandes enregistrées.",
     "empty": "Aucune commande ici pour le moment.",
     "emptyCta": "Retour à l'accueil",
     "filters": {
@@ -1784,7 +1796,9 @@
       "beforeBody": "Les livraisons acceptées, emballées et remises au coursier avant 14 h (heure de Lusaka) partent avec les coursiers du jour.",
       "urgentBody": "Moins d'une heure — terminez l'emballage maintenant pour les coursiers du jour.",
       "after": "La limite d'expédition de 14 h est passée",
-      "afterBody": "Les livraisons préparées maintenant partiront à la prochaine tournée. Les retraits ne sont pas concernés."
+      "afterBody": "Les livraisons préparées maintenant partiront à la prochaine tournée. Les retraits ne sont pas concernés.",
+      "closed": "Aucune livraison ne part aujourd'hui",
+      "closedBody": "Les commandes en livraison que vous préparez maintenant partent le prochain jour ouvrable. Les retraits ne sont pas concernés."
     }
   },
   "payouts": {
@@ -1802,7 +1816,7 @@
       "escrowHeld": "En attente de livraison (en séquestre)",
       "released": "Prêt à vous être envoyé (libéré)",
       "paidOut": "Envoyé (versé)",
-      "ledgerNote": "L'argent d'une commande est ajouté ici après réception par l'acheteur. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures."
+      "ledgerNote": "L'argent d'une commande est ajouté ici après réception par l'acheteur. Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money d'ici le prochain jour ouvrable, du lundi au samedi."
     },
     "hold": {
       "noticeTitle": "Envois d'argent suspendus 24 heures",
@@ -1899,7 +1913,7 @@
         "cta": "Ajouter ou modifier le numéro de versement"
       }
     },
-    "feeNote": "Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement."
+    "feeNote": "Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money d'ici le prochain jour ouvrable, du lundi au samedi. Les frais de transfert (K8.50) sont déduits de chaque versement."
   },
   "scan": {
     "meta": {
@@ -1948,7 +1962,7 @@
       "retry": "Réessayer",
       "wrongQr": {
         "title": "Pas un code de retrait",
-        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir le QR de retrait de sa commande depuis WhatsApp ou l'application Convergeo."
+        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir Mes commandes sur vergeo5.com et de montrer le QR de retrait depuis cette page."
       },
       "offline": {
         "title": "Vérification impossible hors ligne",
@@ -1960,7 +1974,11 @@
       },
       "invalidPin": {
         "title": "PIN invalide",
-        "body": "Le PIN ne correspond pas à cette commande. Demandez au client de vérifier son message WhatsApp."
+        "body": "Le PIN ne correspond pas à cette commande. Demandez au client d'ouvrir Mes commandes sur vergeo5.com et de relire le PIN."
+      },
+      "orderNotFound": {
+        "title": "Commande introuvable",
+        "body": "Aucune commande ne correspond à ce code. Vérifiez le code de commande et réessayez."
       },
       "alreadyClaimed": {
         "title": "Déjà récupérée",
@@ -1968,7 +1986,7 @@
       },
       "staleToken": {
         "title": "Code expiré",
-        "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'actualiser sa page de commande ou son message WhatsApp."
+        "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'ouvrir de nouveau Mes commandes sur vergeo5.com."
       },
       "pinLocked": {
         "title": "Trop de PIN incorrects",
@@ -1999,7 +2017,8 @@
         "success": "{count} billets synchronisés",
         "error": "Échec de la synchronisation — vérifiez votre connexion",
         "lastSynced": "Dernière synchronisation {time}",
-        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes"
+        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes",
+        "tooEarly": "La liste des billets pour scanner sans connexion s'ouvre 12 heures avant le début. Vous pouvez déjà scanner avec une connexion."
       },
       "offline": {
         "title": "Vous êtes hors ligne",
@@ -2082,7 +2101,11 @@
         "holder": "Titulaire : {name}",
         "tier": "Billet : {name}",
         "idCheck": "Contrôle d'identité requis pour ce billet",
-        "scanAnother": "Scanner un autre"
+        "scanAnother": "Scanner un autre",
+        "wrongSession": {
+          "title": "Autre date ou autre événement",
+          "body": "Le billet {ticketId} n'est pas pour la séance que vous contrôlez. Vérifiez la séance en haut de la page."
+        }
       },
       "override": {
         "cta": "Admettre avec une dérogation organisateur",
@@ -2577,6 +2600,7 @@
       "order": "Commande {orderId}",
       "statusLabel": "Statut",
       "statusDisplay": "Statut : {status}",
+      "buyerComplaint": "Ce que l'acheteur a écrit",
       "customerEvidence": "Preuves du client",
       "evidenceCount": "{count, plural, one {# fichier} other {# fichiers}}",
       "yourResponse": "Votre réponse",
@@ -3558,7 +3582,9 @@
       "sundayClosed": "Fermé le dimanche",
       "contacts": "Contacts",
       "phone": "Téléphone de la boutique",
+      "phoneHelp": "Les acheteurs peuvent voir ce numéro. N'utilisez pas un numéro privé.",
       "whatsapp": "Numéro WhatsApp (facultatif)",
+      "whatsappHelp": "Les acheteurs peuvent voir ce numéro et vous y écrire.",
       "email": "E-mail (facultatif)",
       "payout": "Versements",
       "payoutNumber": "Numéro mobile money de versement",
@@ -3659,7 +3685,7 @@
   "requests": {
     "home": {
       "payoutsPilot": {
-        "body": "Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money sous 24 heures. Les frais de transfert (K8.50) sont déduits de chaque versement. Ouvrez Versements pour ajouter votre numéro.",
+        "body": "Lorsque votre solde atteint K300, nous l'envoyons sur votre Mobile Money d'ici le prochain jour ouvrable, du lundi au samedi. Les frais de transfert (K8.50) sont déduits de chaque versement. Ouvrez Versements pour ajouter votre numéro.",
         "title": "Versements vers votre Mobile Money"
       }
     },

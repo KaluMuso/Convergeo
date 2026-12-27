@@ -35,6 +35,20 @@ type DispatchCutoffBannerProps = {
 export function DispatchCutoffBanner({ cutoff, compact = false }: DispatchCutoffBannerProps) {
   const t = useTranslations("vendor");
 
+  if (cutoff.phase === "closed") {
+    return (
+      <section
+        className="rounded-xl border border-border bg-bg-2 p-3 text-sm text-text"
+        role="status"
+        data-testid="vendor-dispatch-cutoff"
+        data-phase="closed"
+      >
+        <p className="font-semibold">{t("queue.cutoff.closed")}</p>
+        {compact ? null : <p className="mt-1 text-text-2">{t("queue.cutoff.closedBody")}</p>}
+      </section>
+    );
+  }
+
   if (cutoff.phase === "after") {
     return (
       <section

@@ -272,21 +272,12 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
     activeKind === "vendors";
   const showPriceFilters = activeKind === "all" || activeKind === "products";
 
-  const categoriesResult = await fetchCategoriesResult();
-  const visibleCategories = categoriesResult.ok
-    ? categoriesResult.categories.filter((category) =>
-        isPilotSearchCategoryVisible(category.path, availability),
-      )
-    : [];
-  const searchCategoryOptions =
-    visibleCategories.length > 0 ? buildSearchCategoryOptions(visibleCategories) : [];
-  const categoryLabelMap = buildCategoryLabelMap(searchCategoryOptions);
-
-  // Before: 1 results request + 5 kind-count requests (6 HTTP). After: 1 request
-  // with include_kind_totals (single unkinded RRF + in-process tab totals).
-  const searchResponse =
+  // Neither needs the other, so the page waits once. One search request carries the
+  // tab totals too (include_kind_totals).
+  const [categoriesResult, searchResponse] = await Promise.all([
+    fetchCategoriesResult(),
     normalized.status === "ok"
-      ? await fetchSearch({
+      ? fetchSearch({
           q: query,
           kind: activeKind === "all" ? undefined : activeKind,
           page,
@@ -295,7 +286,16 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
           lng: userLng,
           includeKindTotals: page === 1,
         })
-      : null;
+      : null,
+  ]);
+  const visibleCategories = categoriesResult.ok
+    ? categoriesResult.categories.filter((category) =>
+        isPilotSearchCategoryVisible(category.path, availability),
+      )
+    : [];
+  const searchCategoryOptions =
+    visibleCategories.length > 0 ? buildSearchCategoryOptions(visibleCategories) : [];
+  const categoryLabelMap = buildCategoryLabelMap(searchCategoryOptions);
 
   const rawTabCounts =
     searchResponse?.kind_totals != null ? kindTotalsToTabCounts(searchResponse.kind_totals) : null;
@@ -320,12 +320,9 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
     ? buildTopCategorySuggestions(visibleCategories, locale)
     : [];
 
-  const suggestionTerms = [
-    t("suggestionTerms.phones"),
-    t("suggestionTerms.chitenge"),
-    t("suggestionTerms.kitchenware"),
-    t("suggestionTerms.lusakaVendors"),
-  ];
+  // Only suggest what a buyer can open: the categories below already hide empty ones. Fixed search
+  // words (phones, chitenge, kitchenware) found nothing on a small catalogue, so none are offered.
+  const suggestionTerms: string[] = [];
 
   const browseDiscoveryChips = [
     {

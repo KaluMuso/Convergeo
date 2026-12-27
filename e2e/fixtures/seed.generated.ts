@@ -16,7 +16,7 @@ export const SEED_PREFIX = "stg-rv-20260719";
  * staging database was seeded from this exact generation. Derived only from
  * fixture identity — never from a timestamp, run id, or credential.
  */
-export const FIXTURE_VERSION = "4434c23fdd1d33520ca84808b4f4f170";
+export const FIXTURE_VERSION = "c8b4d8c7fbb3d1af48370c5ec2255bf6";
 
 /**
  * Canonical synthetic fixtures the specs depend on. These are public,

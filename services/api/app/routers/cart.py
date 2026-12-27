@@ -2027,38 +2027,48 @@ def accept_rfq_into_cart(
     cart_id = owner.cart_id or ""
     line_writer = service_db_client()
 
-    existing = (
-        client.table("cart_items")
-        .select("id, qty, pickup_location_id")
-        .eq("cart_id", cart_id)
-        .eq("listing_id", listing_id)
-        .limit(1)
-        .execute()
+    from app.services.rfq.listing_thread_state import (
+        accept_quoted_for_customer,
+        release_accept,
     )
-    rows = existing.data if isinstance(existing.data, list) else []
 
-    line_payload = {
-        "qty": body.qty,
-        "unit_price_ngwee": quote_price,
-        "wholesale": False,
-        "pickup_location_id": location_id,
-        "rfq_thread_id": rfq_id,
-    }
+    # Claim the quote before touching the cart, so a request that loses a race
+    # (reject, re-quote, second accept) leaves no cart line behind.
+    accept_quoted_for_customer(service, thread=rfq_row, customer_id=owner.user_id)
+    try:
+        existing = (
+            client.table("cart_items")
+            .select("id, qty, pickup_location_id")
+            .eq("cart_id", cart_id)
+            .eq("listing_id", listing_id)
+            .limit(1)
+            .execute()
+        )
+        rows = existing.data if isinstance(existing.data, list) else []
 
-    if rows and isinstance(rows[0], dict):
-        line_writer.table("cart_items").update(line_payload).eq("id", str(rows[0]["id"])).eq(
-            "cart_id", cart_id
-        ).execute()
-    else:
-        line_writer.table("cart_items").insert(
-            {
-                "cart_id": cart_id,
-                "listing_id": listing_id,
-                **line_payload,
-            }
-        ).execute()
+        line_payload = {
+            "qty": body.qty,
+            "unit_price_ngwee": quote_price,
+            "wholesale": False,
+            "pickup_location_id": location_id,
+            "rfq_thread_id": rfq_id,
+        }
 
-    service.table("rfq_threads").update({"status": "accepted"}).eq("id", rfq_id).execute()
+        if rows and isinstance(rows[0], dict):
+            line_writer.table("cart_items").update(line_payload).eq("id", str(rows[0]["id"])).eq(
+                "cart_id", cart_id
+            ).execute()
+        else:
+            line_writer.table("cart_items").insert(
+                {
+                    "cart_id": cart_id,
+                    "listing_id": listing_id,
+                    **line_payload,
+                }
+            ).execute()
+    except Exception:
+        release_accept(service, thread_id=rfq_id, customer_id=owner.user_id)
+        raise
 
     items = _fetch_cart_items(client, cart_id)
     listings = fetch_listings_for_items(items)

@@ -89,6 +89,7 @@ export type DisputeDetail = {
   order_id: string;
   status: string;
   opener_user_id: string;
+  customer_statement?: string | null;
   vendor_response: string | null;
   admin_decision: string | null;
   created_at: string;

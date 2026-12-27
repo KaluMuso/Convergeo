@@ -4,6 +4,8 @@ import { getMessages } from "next-intl/server";
 
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../../lib/marketing-main-shell";
 
+import { numberedSteps } from "./numbered-steps";
+
 import type { ReactNode } from "react";
 
 export type LegalTranslator = {
@@ -39,6 +41,21 @@ export type LegalShellProps = {
   sections: LegalSection[];
   afterSections?: ReactNode;
 };
+
+function SectionBody({ body }: { body: ReactNode }) {
+  const steps = typeof body === "string" ? numberedSteps(body) : null;
+  if (!steps) {
+    return body;
+  }
+
+  return (
+    <ol className="list-decimal space-y-2 pl-5">
+      {steps.map((step) => (
+        <li key={step}>{step}</li>
+      ))}
+    </ol>
+  );
+}
 
 export function LegalShell({
   title,
@@ -88,7 +105,9 @@ export function LegalShell({
             <h2 className="font-display text-h2 font-semibold text-display-ink">
               {section.heading}
             </h2>
-            <div className="max-w-prose text-body leading-relaxed text-text">{section.body}</div>
+            <div className="max-w-prose text-body leading-relaxed text-text">
+              <SectionBody body={section.body} />
+            </div>
           </section>
         ))}
         {afterSections}
