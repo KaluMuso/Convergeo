@@ -583,6 +583,83 @@ def test_a_failed_parking_write_never_lets_the_message_go(
 
 
 @pytest.mark.usefixtures("switch_on")
+def test_a_wait_that_ran_out_between_looks_is_not_sent_by_whatsapp(db: PgConn) -> None:
+    order_id = _delivered(db)
+    _sla_watch_row(db, order_id)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET next_retry_at = now() + interval '1 day' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    now = datetime.now(UTC)
+    since = now - delivered_email.DELIVERED_EMAIL_MAX_WAIT - timedelta(minutes=1)
+    held = {"since": since.isoformat(), "seen": (now - timedelta(minutes=5)).isoformat()}
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET payload = payload || "
+        f"{_lit({delivered_email.HELD_KEY: held})}::jsonb "
+        f"WHERE dedupe_key = 'order_delivered:{order_id}:whatsapp'",
+    )
+    email, whatsapp = _Provider(), _Provider()
+    _run(_worker(db, email, whatsapp=whatsapp))
+    assert (email.calls, whatsapp.calls) == ([], [])
+    _assert_message_parked(db, order_id)
+
+
+def test_switched_off_report_does_not_wait_on_an_unreadable_profile(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch, switch_on: None
+) -> None:
+    order_id = _delivered(db)
+    monkeypatch.delenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV)
+    worker = _worker(db, _Provider())
+    worker.fetch_recipient = lambda recipient_id: {}  # type: ignore[method-assign]
+    _run(worker)
+    status, payload = _state(db, order_id)["order_delivered_report:email"]
+    assert (status, payload["suppression_reason"]) == ("sent", "delivered_email_switched_off")
+    assert delivered_email.delivered_email_queued(_client(db), order_id) is False
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_a_wait_near_its_end_is_not_restarted_by_a_gap(db: PgConn) -> None:
+    now = datetime.now(UTC)
+    since = now - timedelta(minutes=153)
+    saved = {"since": since.isoformat(), "seen": (now - timedelta(minutes=35)).isoformat()}
+    held = delivered_email.hold_times({delivered_email.HELD_KEY: saved}, now)
+    assert delivered_email.waited_too_long(held)
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_the_other_message_of_a_parked_order_is_not_sent(db: PgConn) -> None:
+    order_id = _delivered(db)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET status = 'failed' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    _sla_watch_row(db, order_id)
+    assert delivered_email.record_parked_message(_client(db), order_id, "another-row")
+    email = _Provider()
+    _run(_worker(db, email))
+    assert email.calls == []
+    assert _state(db, order_id)["order_delivered:whatsapp"][0] == "failed"
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_email_switched_off_just_before_the_send_is_respected(db: PgConn) -> None:
+    order_id = _delivered(db)
+    email = _Provider()
+    worker = _worker(db, email)
+    reads = iter([{"notif_prefs": {}}, {"notif_prefs": {"email": False}}])
+    worker.fetch_recipient = lambda recipient_id: next(reads)  # type: ignore
+    _run(worker)
+    assert email.calls == []
+    assert (
+        _state(db, order_id)["order_delivered_report:email"][1]["suppression_reason"]
+        == "channel_opt_out"
+    )
+
+
+@pytest.mark.usefixtures("switch_on")
 @pytest.mark.parametrize("status", [408, 499, 500, 502, 503, 504, 520, 524, 429])
 def test_only_a_plain_refusal_from_resend_is_sent_again(db: PgConn, status: int) -> None:
     """The real Resend adapter: the provider may have accepted before the gateway gave up."""

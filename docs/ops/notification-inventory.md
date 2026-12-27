@@ -58,7 +58,8 @@ The switch is checked again just before each send: switched off, a queued email 
 While the email has no outcome the ordinary message waits, for at most 2 hours
 (`DELIVERED_EMAIL_MAX_WAIT`). Then it is parked `failed` with `delivered_email_still_pending`,
 never sent by itself, and the order gets an `order.delivered_message_parked` audit-log entry.
-The 2 hours count while the dispatcher keeps looking; after a break of 30 minutes they restart.
+The 2 hours count while the dispatcher keeps looking; after a break of 30 minutes they restart, unless the wait was within 10 minutes of its end.
+Once one message of an order is parked, its other "delivered" messages are parked too.
 A wait that has run out stays run out: if parking fails it is retried, and the message is not sent.
 If the buyer's profile cannot be read, the email is not sent: it is retried for the same 2 hours,
 then fails as `delivered_email_recipient_unreadable`, and the ordinary message is parked too.

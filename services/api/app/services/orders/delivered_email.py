@@ -36,6 +36,7 @@ DELIVERED_EMAIL_MAX_WAIT = timedelta(hours=2)
 #: starts it again, so a backlog is not parked on its first look.
 HELD_BREAK = timedelta(minutes=30)
 RECIPIENT_UNREADABLE = "delivered_email_recipient_unreadable"
+NEAR_LIMIT = timedelta(minutes=10)
 HELD_KEY = "_delivered_email_hold"
 # Faulty or wrong items go to the return page: it is the form that opens a return. The
 # "Report a problem" form is only for an order that never arrived.
@@ -201,7 +202,10 @@ def delivered_email_queued(client: Any, order_id: str) -> bool | None:
             return True
         # Given up because the buyer's profile could not be read: nothing else is sent by
         # itself either, so the caller keeps waiting and then parks its message.
-        if payload.get("failure_reason") == RECIPIENT_UNREADABLE:
+        if (
+            payload.get("failure_reason") == RECIPIENT_UNREADABLE
+            and order_delivered_email_enabled()
+        ):
             return None
     return False
 
@@ -214,7 +218,7 @@ def hold_times(payload: dict[str, Any], now: datetime) -> dict[str, str]:
         try:
             # A wait that has run out stays run out, however long since the last look.
             if (
-                wait_ran_out(payload)
+                _nearly_ran_out(held)
                 or now - datetime.fromisoformat(str(held["seen"])) <= HELD_BREAK
             ):
                 since = datetime.fromisoformat(str(held["since"]))
@@ -228,15 +232,10 @@ def waited_too_long(held: dict[str, str]) -> bool:
     return waited >= DELIVERED_EMAIL_MAX_WAIT
 
 
-def wait_ran_out(payload: dict[str, Any]) -> bool:
-    """Whether the saved wait already passed the maximum: such a row is never sent."""
-    held = payload.get(HELD_KEY)
-    if not isinstance(held, dict):
-        return False
-    try:
-        return waited_too_long(held)
-    except (KeyError, TypeError, ValueError):
-        return False
+def _nearly_ran_out(held: dict[str, Any]) -> bool:
+    """A wait last saved this close to the limit may have run out unsaved: never restarted."""
+    waited = datetime.fromisoformat(str(held["seen"])) - datetime.fromisoformat(str(held["since"]))
+    return waited >= DELIVERED_EMAIL_MAX_WAIT - NEAR_LIMIT
 
 
 def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> bool:
@@ -256,6 +255,23 @@ def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> bool:
         logger.exception("delivered email audit_log write failed for outbox row %s", row_id)
         return False
     return True
+
+
+def message_parked(client: Any, order_id: str) -> bool | None:
+    """Whether an ordinary message of this order was already parked; ``None`` if unreadable."""
+    try:
+        rows = _rows(
+            client.table("audit_log")
+            .select("after")
+            .eq("entity_id", order_id)
+            .eq("action", MESSAGE_PARKED_ACTION)
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        logger.warning("parked message lookup failed", exc_info=True)
+        return None
+    return bool(rows)
 
 
 def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> None:

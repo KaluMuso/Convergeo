@@ -44,10 +44,10 @@ from app.services.orders.delivered_email import (
     delivered_email_queued,
     generic_delivered_order_id,
     hold_times,
+    message_parked,
     order_delivered_email_enabled,
     record_parked_message,
     record_unknown_delivery,
-    wait_ran_out,
     waited_too_long,
 )
 from app.services.orders.new_order_details import fill_new_order
@@ -850,6 +850,11 @@ class NotificationDispatcher:
                     outbox_id=row_id,
                     event_type=split_dedupe_key(str(fresh.get("dedupe_key", "")))[0],
                 )
+        if template_name == DELIVERED_REPORT_TEMPLATE and not order_delivered_email_enabled():
+            self.mark_suppressed(
+                row_id, reason="delivered_email_switched_off", payload=original_payload
+            )
+            return "skipped"
         if template_name == DELIVERED_REPORT_TEMPLATE and not recipient:
             # The buyer's email choice cannot be checked, so nothing is sent. Tried again
             # until the maximum wait, then given up; the ordinary message stays held.
@@ -965,25 +970,32 @@ class NotificationDispatcher:
                     return "skipped"
                 channel = consented
 
-        if channel == "email" or wait_ran_out(original_payload):
+        if channel == "email" or (
+            HELD_KEY in original_payload and waited_too_long(hold_times(original_payload, now))
+        ):
             # A generic "delivered" row that ends up as an email (WhatsApp off, or not
             # chosen, or a fallback row) would be a second email next to the one with the deadline.
             covered = generic_delivered_order_id(
                 str(fresh.get("dedupe_key", "")), template_name, original_payload
             )
             queued = delivered_email_queued(self.client, covered) if covered else False
+            # One message of this order parked means the others are not sent either.
+            parked = message_parked(self.client, covered) if covered and queued is False else False
+            if parked is None:
+                # Unreadable: hold while the email is on; switched off, send as before.
+                queued = None if order_delivered_email_enabled() else False
             held = hold_times(original_payload, now) if covered and queued is not True else None
             # ``None``: the email is still on its way, or cannot be read, so this row stays
             # pending and is tried again when the claim lease ends. Not for ever: past the
             # maximum wait it is parked for staff and never sent, whatever the email does then.
             if held is not None and (
-                queued is None or (HELD_KEY in original_payload and waited_too_long(held))
+                queued is None or parked or (HELD_KEY in original_payload and waited_too_long(held))
             ):
                 waiting = {**original_payload, HELD_KEY: held}
                 # Saved first: if the note or the parking fails, the next look still knows.
                 if not self._owned_update(row_id, {"payload": _clean_payload(waiting)}):
                     return "skipped"
-                if not waited_too_long(held):
+                if not (parked or waited_too_long(held)):
                     return "skipped"
                 # The note next: a row is never parked without staff being able to see it.
                 if not record_parked_message(self.client, covered, row_id):
@@ -1083,6 +1095,14 @@ class NotificationDispatcher:
             )
             return "skipped"
 
+        if template_name == DELIVERED_REPORT_TEMPLATE and recipient_id is not None:
+            latest = self.fetch_recipient(str(recipient_id))
+            if not latest:
+                return "skipped"  # looked at again when the claim lease ends
+            prefs = latest.get("notif_prefs")
+            if not channel_enabled("email", prefs if isinstance(prefs, dict) else {}):
+                self.mark_suppressed(row_id, reason="channel_opt_out", payload=original_payload)
+                return "skipped"
         if template_name == DELIVERED_REPORT_TEMPLATE and not order_delivered_email_enabled():
             # Switched off after this was queued (or before a retry): hold it. A suppressed
             # row does not count as sent, so the ordinary message goes as usual.

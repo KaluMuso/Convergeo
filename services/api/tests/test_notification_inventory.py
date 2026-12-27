@@ -305,6 +305,7 @@ class _Client:
             "vendors": [{"id": "ven-1", "owner_user_id": "owner-1"}],
             "in_app_notifications": [],
             "orders": [],
+            "audit_log": [],
         }
         self.auth = SimpleNamespace(
             admin=SimpleNamespace(
