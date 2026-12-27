@@ -51,7 +51,7 @@ function buildPendingLabels(locale: string, messages: AbstractIntlMessages): Pen
     codTitle: t("checkout.pending.codTitle"),
     codBody: String(t.raw("checkout.pending.codBody")),
     codCta: t("checkout.pending.codCta"),
-    youSaved: t("checkout.pending.youSaved"),
+    youSaved: String(t.raw("checkout.pending.youSaved")),
     codConfirmation: {
       orderNumberLabel: t("checkout.pending.cod.orderNumberLabel"),
       amountDueLabel: t("checkout.pending.cod.amountDueLabel"),
