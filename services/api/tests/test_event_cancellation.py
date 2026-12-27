@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 from unittest.mock import MagicMock, patch
 
+import pytest
 from app.routers.organiser_events import _notify_schedule_change
 from app.services.escrow.event_release import MASS_REFUND_FLAG_ACTION
 from app.services.events.cancellation import EVENT_CANCELLED_EVENT, process_event_cancellation
@@ -119,9 +120,7 @@ def _seeded(*, paid: bool = True, holder: bool = True) -> _Client:
             ],
             "order_item_tickets": [{"order_item_id": ORDER_ITEM_ID, "instance_id": INSTANCE_ID}],
             "order_items": [{"id": ORDER_ITEM_ID, "order_id": ORDER_ID}],
-            "orders": [
-                {"id": ORDER_ID, "customer_id": BUYER_ID, "checkout_group_id": GROUP_ID}
-            ],
+            "orders": [{"id": ORDER_ID, "customer_id": BUYER_ID, "checkout_group_id": GROUP_ID}],
             "payments": [
                 {"checkout_group_id": GROUP_ID, "status": "success" if paid else "failed"}
             ],
@@ -198,9 +197,7 @@ def test_voided_holder_is_still_notified_after_database_cancellation() -> None:
     ):
         result = process_event_cancellation(_Service(client), event_id=EVENT_ID, event_title="Jazz")
 
-    recipients = {
-        row["payload"]["recipient_id"] for row in _rows(client, "notification_outbox")
-    }
+    recipients = {row["payload"]["recipient_id"] for row in _rows(client, "notification_outbox")}
     assert recipients == {BUYER_ID, HOLDER_ID}
     assert result.recipients_notified == 2
 
@@ -243,6 +240,81 @@ def test_cancellation_skips_unpaid_orders_but_still_notifies_holder() -> None:
     recipients = {row["payload"]["recipient_id"] for row in outbox}
     assert recipients == {HOLDER_ID}
     assert outbox[0]["payload"]["refund_status"] == "none"
+
+
+def _buyer_notice(client: _Client, **enqueue: Any) -> dict[str, Any]:
+    amounts = enqueue.pop("amounts", [25_000, 25_000])
+    with (
+        patch(
+            "app.services.events.cancellation.organiser_cancel_refund_amount_ngwee",
+            side_effect=amounts,
+        ),
+        patch(
+            "app.services.events.cancellation.enqueue_organiser_cancel_refund_job",
+            **enqueue,
+        ),
+    ):
+        process_event_cancellation(_Service(client), event_id=EVENT_ID, event_title="Jazz")
+    [row] = [
+        r for r in _rows(client, "notification_outbox") if r["payload"]["recipient_id"] == BUYER_ID
+    ]
+    payload: dict[str, Any] = row["payload"]
+    assert "payout once" not in payload["refund_detail"]
+    return payload
+
+
+def _assert_review(payload: dict[str, Any]) -> None:
+    assert payload["refund_status"] == "review_required"
+    assert "queued automatically" not in payload["refund_detail"]
+
+
+def test_failed_queueing_is_not_reported_as_queued() -> None:
+    _assert_review(_buyer_notice(_seeded(), side_effect=RuntimeError("database down")))
+
+
+def test_nothing_left_to_refund_is_not_reported_as_queued() -> None:
+    _assert_review(_buyer_notice(_seeded(), amounts=[0], return_value=True))
+
+
+def test_card_payment_without_a_proven_number_is_reported_for_review() -> None:
+    client = _seeded()
+    client.tables["payments"].rows[0]["rail"] = "card"
+    with patch(
+        "app.services.events.cancellation.load_customer_refund_destination", return_value=None
+    ):
+        _assert_review(_buyer_notice(client, return_value=True))
+
+
+def test_one_unqueued_order_puts_the_buyer_under_review() -> None:
+    client = _seeded()
+    second = "e9000000-0000-0000-0000-0000000000b2"
+    item = "e9000000-0000-0000-0000-0000000000c2"
+    client.tables["order_item_tickets"].rows.append(
+        {"order_item_id": item, "instance_id": INSTANCE_ID}
+    )
+    client.tables["order_items"].rows.append({"id": item, "order_id": second})
+    client.tables["orders"].rows.append(
+        {"id": second, "customer_id": BUYER_ID, "checkout_group_id": GROUP_ID}
+    )
+    _assert_review(_buyer_notice(client, side_effect=[True, RuntimeError("database down")]))
+
+
+@pytest.mark.parametrize(
+    ("job_status", "expected"),
+    [("awaiting_payout", "queued"), ("needs_destination", "review_required")],
+)
+def test_an_earlier_job_counts_only_while_it_can_still_pay(job_status: str, expected: str) -> None:
+    client = _seeded()
+    client.table("event_refund_jobs").rows.append(
+        {
+            "event_id": EVENT_ID,
+            "order_id": ORDER_ID,
+            "source": "organiser_cancel",
+            "source_key": "v1",
+            "status": job_status,
+        }
+    )
+    assert _buyer_notice(client, return_value=False)["refund_status"] == expected
 
 
 def test_schedule_change_enqueues_event_schedule_changed_template() -> None:

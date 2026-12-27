@@ -23,13 +23,18 @@ from typing import Any, Protocol
 from app.services.escrow.event_release import MASS_REFUND_FLAG_ACTION
 from app.services.events.date_windows import format_lusaka_datetime
 from app.services.events.refund_jobs import (
+    SOURCE_KEY_V1,
+    SOURCE_ORGANISER_CANCEL,
     enqueue_organiser_cancel_refund_job,
+    load_customer_refund_destination,
     organiser_cancel_refund_amount_ngwee,
 )
 from app.services.notifications.events import emit_event
 from app.services.orders.state import SYSTEM_ACTOR_ID
 
 EVENT_CANCELLED_EVENT = "event_cancelled"
+# A refund job in one of these states will pay, or has paid, without anyone stepping in.
+_LIVE_JOB_STATUSES = frozenset({"queued", "processing", "awaiting_payout", "completed"})
 # The database cancellation trigger turns active credentials into ``void`` in
 # the same transaction as the status change. Include those rows so transferred
 # holders are still notified when this best-effort side-effect runs afterward.
@@ -90,10 +95,7 @@ def _earliest_event_date(client: Any, instance_ids: list[str]) -> str:
 
 def _refund_detail(refund_status: str) -> str:
     if refund_status == "queued":
-        return (
-            "Your refund has been queued automatically; you will receive a payout "
-            "once processing completes."
-        )
+        return "Your refund has been queued automatically."
     if refund_status == "review_required":
         return "Your refund has been queued for review; no payout has been sent yet."
     return "No payment was found on your account for this event."
@@ -188,6 +190,41 @@ def _flag_refund(client: Any, *, order_id: str, event_id: str) -> bool:
     return True
 
 
+def _has_live_job(client: Any, *, event_id: str, order_id: str) -> bool:
+    rows = _rows(
+        client.table("event_refund_jobs")
+        .select("status")
+        .eq("event_id", event_id)
+        .eq("order_id", order_id)
+        .eq("source", SOURCE_ORGANISER_CANCEL)
+        .eq("source_key", SOURCE_KEY_V1)
+        .execute()
+    )
+    return any(str(row.get("status") or "") in _LIVE_JOB_STATUSES for row in rows)
+
+
+def _card_needs_review(
+    service_client: ServiceRoleClient, *, order_id: str, customer_id: str
+) -> bool:
+    """A card payment with no proven Mobile Money number: the job will wait for support."""
+    client = service_client.client
+    orders = _rows(client.table("orders").select("checkout_group_id").eq("id", order_id).execute())
+    group_id = orders[0].get("checkout_group_id") if orders else None
+    payments = _rows(
+        client.table("payments")
+        .select("rail, status")
+        .eq("checkout_group_id", group_id)
+        .eq("status", "success")
+        .execute()
+    )
+    if not any(row.get("rail") == "card" for row in payments):
+        return False
+    destination = load_customer_refund_destination(
+        service_client, order_id=order_id, customer_id=customer_id
+    )
+    return destination is None
+
+
 def _notify(
     client: Any,
     *,
@@ -224,6 +261,8 @@ def process_event_cancellation(
 
     flagged = 0
     jobs_enqueued = 0
+    # Buyers with any paid order whose refund is not certainly on its way.
+    needs_review: set[str] = set()
     for order_id, customer_id in orders:
         if _flag_refund(client, order_id=order_id, event_id=event_id):
             flagged += 1
@@ -233,6 +272,7 @@ def process_event_cancellation(
             amount_ngwee = organiser_cancel_refund_amount_ngwee(order_id)
         except Exception:
             amount_ngwee = 0
+        queued = False
         if amount_ngwee > 0:
             try:
                 if enqueue_organiser_cancel_refund_job(
@@ -242,14 +282,28 @@ def process_event_cancellation(
                     amount_ngwee=amount_ngwee,
                 ):
                     jobs_enqueued += 1
+                    queued = True
+                else:
+                    queued = _has_live_job(client, event_id=event_id, order_id=order_id)
+                if queued:
+                    queued = not _card_needs_review(
+                        service_client, order_id=order_id, customer_id=customer_id
+                    )
             except Exception:
                 # Best-effort — audit flag + escrow sweep still recover refunds.
-                pass
+                queued = False
+        if not queued:
+            needs_review.add(customer_id)
 
     recipients = {customer_id for _, customer_id in orders if customer_id}
     recipients |= _holder_ids(client, instance_ids)
     for recipient_id in sorted(recipients):
-        refund_status = "queued" if recipient_id in paid_buyers else "none"
+        if recipient_id not in paid_buyers:
+            refund_status = "none"
+        elif recipient_id in needs_review:
+            refund_status = "review_required"
+        else:
+            refund_status = "queued"
         _notify(
             client,
             event_id=event_id,
