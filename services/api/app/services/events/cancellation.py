@@ -33,8 +33,8 @@ from app.services.notifications.events import emit_event
 from app.services.orders.state import SYSTEM_ACTOR_ID
 
 EVENT_CANCELLED_EVENT = "event_cancelled"
-# A refund job in one of these states will pay, or has paid, without anyone stepping in.
-_LIVE_JOB_STATUSES = frozenset({"queued", "processing", "awaiting_payout", "completed"})
+# A refund job in one of these states will still pay without anyone stepping in.
+_LIVE_JOB_STATUSES = frozenset({"queued", "processing", "awaiting_payout"})
 # The database cancellation trigger turns active credentials into ``void`` in
 # the same transaction as the status change. Include those rows so transferred
 # holders are still notified when this best-effort side-effect runs afterward.

@@ -321,7 +321,11 @@ def test_one_order_already_refunded_and_one_unqueued_claims_nothing_about_money(
 
 @pytest.mark.parametrize(
     ("job_status", "expected"),
-    [("awaiting_payout", "queued"), ("needs_destination", "review_required")],
+    [
+        ("awaiting_payout", "queued"),
+        ("needs_destination", "review_required"),
+        ("completed", "review_required"),
+    ],
 )
 def test_an_earlier_job_counts_only_while_it_can_still_pay(job_status: str, expected: str) -> None:
     client = _seeded()
