@@ -73,6 +73,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `kyc_revoked`                   | vendor | KYC revoked                              | vendors@       | Dispatcher writes it | no                    |
 | `listing_unpublished`           | vendor | Moderation: listing unpublished          | vendors@       | Dispatcher writes it | no                    |
 | `listing_removed`               | vendor | Moderation: listing removed              | vendors@       | Dispatcher writes it | no                    |
+| `product_not_accepted`          | vendor | Moderation: new product not accepted     | vendors@       | Dispatcher writes it | no                    |
 | `review_removed`                | vendor | Moderation: review removed               | vendors@       | Dispatcher writes it | no                    |
 | `vendor_warned`                 | vendor | Moderation: warning                      | vendors@       | Dispatcher writes it | no                    |
 | `vendor_suspended`              | vendor | Moderation: suspension                   | vendors@       | Dispatcher writes it | no                    |
@@ -108,9 +109,9 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `dispatch_stale_alert`           | ops | Courier did not accept      | orders@        | -      | yes                   |
 | `vendor_order_unconfirmed_alert` | ops | Vendor slow to confirm      | none           | -      | yes                   |
 | `admin_cod_confirm_call`         | ops | Cash order needs a call     | orders@        | -      | no                    |
+| `admin_refund_owed`              | ops | Refund owed, paid by hand   | orders@        | -      | no                    |
 | `payout_failure_alert`           | ops | Founder alert via n8n email | none           | -      | no                    |
-| `order-support-request`          | ops | Support record              | none           | -      | no                    |
-| `lane1-return-intent`            | ops | Return intent record        | none           | -      | no                    |
+| `admin_order_support_request`    | ops | Shopper problem report      | orders@        | -      | no                    |
 | `admin-support-reply`            | ops | Admin support reply         | none           | -      | no                    |
 | `beta_feedback`                  | ops | Beta feedback to the team   | none           | -      | no                    |
 

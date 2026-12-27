@@ -13,7 +13,13 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.services.coupons.store import require_flag
+from app.services.dispatch.state import ACTIVE_STATUSES
 from app.services.order_item_titles import display_title, resolve_missing_titles
+from app.services.orders.admin_lists import (
+    find_orders_by_number,
+    load_order_totals,
+    order_number_range,
+)
 from app.services.orders.state import (
     ActorRole,
     OrderEvent,
@@ -154,6 +160,15 @@ class InterventionRequest(BaseModel):
     event: OrderEvent
     reason: str = Field(min_length=1, max_length=2000)
     refund_path: bool = False
+    # Admin ticks this when a shipped order's goods are physically back with the shop
+    # (a refused cash order, for example): the cancel then puts the stock back (#2013).
+    goods_returned: bool = False
+
+    @model_validator(mode="after")
+    def _goods_returned_only_on_cancel(self) -> InterventionRequest:
+        if self.goods_returned and self.event != OrderEvent.CANCEL:
+            raise ValueError("goods_returned applies only to a cancellation")
+        return self
 
 
 # K10,000,000 in ngwee: a sanity ceiling on a single manual escrow posting.
@@ -253,7 +268,7 @@ def _validate_order_id(order_id: str) -> str:
     if not _UUID_RE.match(cleaned):
         raise AppError(
             code="validation_error",
-            message="order_id must be a valid UUID",
+            message="order_id must be an order number or a full order id",
             http_status=422,
         )
     return cleaned
@@ -314,12 +329,12 @@ def _order_to_search_item(
     *,
     vendors: dict[str, dict[str, Any]],
     profiles: dict[str, dict[str, Any]],
+    totals: dict[str, int],
 ) -> OrderSearchItem:
     vendor = vendors.get(str(row["vendor_id"]), {})
     profile = profiles.get(str(row["customer_id"]), {})
-    total = _int_or_zero(row.get("total_ngwee"))
     return OrderSearchItem(
-        total_ngwee=max(0, total),
+        total_ngwee=totals.get(str(row["id"]), 0),
         customer_display_name=profile.get("display_name") or None,
         id=row["id"],
         status=row["status"],
@@ -363,9 +378,14 @@ def _search_orders(
         )
         order_rows = list(response.data or [])
     elif order_id:
-        validated_id = _validate_order_id(order_id)
-        response = _table(client, "orders").select("*").eq("id", validated_id).limit(1).execute()
-        order_rows = list(response.data or [])
+        if order_number_range(order_id) is not None:
+            order_rows = find_orders_by_number(client.client, order_id)
+        else:
+            validated_id = _validate_order_id(order_id)
+            response = (
+                _table(client, "orders").select("*").eq("id", validated_id).limit(1).execute()
+            )
+            order_rows = list(response.data or [])
     elif q:
         general = _sanitize_search(q, field="q")
         if _UUID_RE.match(general):
@@ -382,7 +402,9 @@ def _search_orders(
             )
             order_rows = list(response.data or [])
         else:
-            order_rows = _search_by_phone_or_vendor(
+            order_rows = find_orders_by_number(
+                client.client, general
+            ) or _search_by_phone_or_vendor(
                 client, phone=general, vendor=general, full_phone=full_phone
             )
     else:
@@ -427,29 +449,11 @@ def _search_orders(
     customer_ids = {str(row["customer_id"]) for row in order_rows}
     vendors = _load_vendor_map(client, vendor_ids)
     profiles = _load_profile_map(client, customer_ids)
-    return [_order_to_search_item(row, vendors=vendors, profiles=profiles) for row in order_rows]
-
-
-def _load_items_total_map(client: ServiceRoleClient, order_ids: set[str]) -> dict[str, int]:
-    if not order_ids:
-        return {}
-    response = (
-        _table(client, "order_items")
-        .select("order_id, qty, unit_price_ngwee")
-        .in_("order_id", sorted(order_ids))
-        .execute()
-    )
-    totals: dict[str, int] = {}
-    for row in response.data or []:
-        qty, unit = row.get("qty"), row.get("unit_price_ngwee")
-        if isinstance(qty, int) and isinstance(unit, int):
-            key = str(row.get("order_id"))
-            totals[key] = totals.get(key, 0) + qty * unit
-    return totals
-
-
-def _int_or_zero(value: Any) -> int:
-    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+    totals = load_order_totals(client.client, order_rows)
+    return [
+        _order_to_search_item(row, vendors=vendors, profiles=profiles, totals=totals)
+        for row in order_rows
+    ]
 
 
 def _search_by_phone(
@@ -934,6 +938,42 @@ async def manual_dispatch(
     )
 
 
+def _assert_goods_returned_allowed(
+    service_client: ServiceRoleClient,
+    current_user: CurrentUser,
+    *,
+    order_id: str,
+    status: str,
+) -> None:
+    """Restocking a shipped order is a full-admin act (it relaxes the order authority check)
+    and only when no courier job still holds the goods."""
+    if not current_user.roles.intersection({"admin", "superadmin"}):
+        raise AppError(
+            code="forbidden", message="Only a full admin can mark goods returned", http_status=403
+        )
+    if status != "shipped":
+        raise AppError(
+            code="validation_error",
+            message="Goods can only be marked as returned on a shipped order",
+            http_status=400,
+            details={"order_status": status},
+        )
+    live = (
+        _table(service_client, "dispatch_requests")
+        .select("id")
+        .eq("order_id", order_id)
+        .in_("status", sorted(s.value for s in ACTIVE_STATUSES))
+        .limit(1)
+        .execute()
+    )
+    if list(live.data or []):
+        raise AppError(
+            code="conflict",
+            message="A courier job is still open for this order. Close it first",
+            http_status=409,
+        )
+
+
 @orders_router.post("/{order_id}/intervene", response_model=InterventionResponse)
 async def intervene_order(
     order_id: UUID,
@@ -945,6 +985,10 @@ async def intervene_order(
     order_key = str(order_id)
     before_row = _load_order_row(service_client, order_key)
     before = {"status": before_row["status"]}
+    if body.goods_returned:
+        _assert_goods_returned_allowed(
+            service_client, current_user, order_id=order_key, status=str(before_row["status"])
+        )
 
     try:
         outcome = transition_order(
@@ -954,6 +998,8 @@ async def intervene_order(
             actor_id=current_user.id,
             note=body.reason.strip(),
             refund_path=body.refund_path,
+            return_restock=body.goods_returned,
+            require_no_courier_job=body.goods_returned,
         )
     except OrderTransitionError as exc:
         raise exc
@@ -963,7 +1009,11 @@ async def intervene_order(
         entity_type="order",
         entity_id=order_key,
         before=before,
-        after={"status": outcome.to_status.value, "event": outcome.event.value},
+        after={
+            "status": outcome.to_status.value,
+            "event": outcome.event.value,
+            "goods_returned": body.goods_returned,
+        },
         reason=body.reason,
     )
     return InterventionResponse(

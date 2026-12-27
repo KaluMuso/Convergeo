@@ -3,9 +3,9 @@
  * clock (Africa/Lusaka, UTC+2, no DST). Output is relative ("tomorrow",
  * "in 2–3 days") so it never renders a hardcoded calendar date.
  *
- * Rules (founder-approved promise, 2026-11-13: "Order before 2 pm, get it today"):
- *  - stocked items dispatch and land in Lusaka the same day when ordered
- *    before the 14:00 cut-off, else the next day;
+ * Rules (checkout promise, King 25 Dec 2026: "next working day is the correct promise"):
+ *  - stocked delivery arrives the next working day (the checkout promise, never today);
+ *    stocked pickup is ready the same day when ordered before the 14:00 cut-off;
  *  - made-to-order adds `lead_time_days` (range max = lead + 1);
  *  - pickup is ready on dispatch day (made-to-order: after lead time);
  *  - nothing is dispatched on a Sunday, a Zambian public holiday or a day the shop is
@@ -121,8 +121,10 @@ export function estimateDelivery(
   const lead = madeToOrder ? Math.max(1, input.leadTimeDays ?? 1) : 0;
   const firstDispatch = daysToFirstDispatch(now, input.openDays);
   if (firstDispatch === null) return null;
-  const dispatchOffset = firstDispatch + lead;
   const kind = input.deliveryAvailable ? "delivery" : "pickup";
+  // Stocked delivery arrives the next working day, the same promise checkout shows (never
+  // today). Pickup is ready on the dispatch day, and made-to-order adds its lead time.
+  const dispatchOffset = kind === "delivery" && !madeToOrder ? 1 : firstDispatch + lead;
   const first = workingDayOffset(now, dispatchOffset, input.openDays);
   if (first === null) return null;
   const last = workingDayOffset(now, first + 1, input.openDays);
@@ -237,20 +239,17 @@ const hhmm = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 const ROUND1: [number, number] = [12 * 60, 14 * 60 + 30];
-const WORK_ROUND2: [number, number] = [15 * 60, 16 * 60 + 45];
-const HOME_ROUND2: [number, number] = [17 * 60, 19 * 60 + 30];
 const SATURDAY: [number, number] = [11 * 60, 14 * 60];
 const WORK_LATEST = 16 * 60 + 45;
 
 /**
- * Promised delivery day and window — mirrors the API's `delivery_promise`
- * (services/api/app/services/logistics/area_pricing.py). The API's answer
- * (fulfilment step `delivery_promise`) wins once it is known; this is the
- * before-submit preview. Weekdays: by 11:00 -> 12:00–14:30; by 14:00 ->
- * 15:00–16:45 (work) / 17:00–19:30 (home); later -> next working day.
- * Saturday: homes only, order by 10:00 -> 11:00–14:00. Sunday and public holidays: none.
- * `openDays` (the shop's published opening weekdays) also removes the days the shop is closed.
- * Null when the hours leave no day to deliver on: the shop confirms the day.
+ * Promised delivery day and window, mirroring the API's `shop_delivery_promise`
+ * (services/api/app/services/logistics/area_pricing.py). The API's answer (fulfilment
+ * step `delivery_promise`) wins once it is known; this is the before-submit preview.
+ * Most orders arrive the next working day, so today is never promised: the day skips
+ * Sundays, public holidays and days the shop is closed (`openDays`).
+ * Window: 12:00-14:30 (work addresses never later than 16:45); Saturday homes only,
+ * 11:00-14:00. Null when the hours leave no day to deliver on: the shop confirms the day.
  */
 export function deliveryPromise(
   now: Date,
@@ -259,34 +258,23 @@ export function deliveryPromise(
   openDays?: readonly string[] | null,
 ): DeliveryPromise | null {
   if (shopConfirmsDay(openDays)) return null; // no day to promise: the shop confirms it
-  const { date: today, weekday, minutes } = lusakaParts(now);
+  const { date: today, weekday } = lusakaParts(now);
   const closed = (iso: string, dow: number) => isPublicHoliday(iso) || !isOpenDay(dow, openDays);
-  let date = today;
-  let window: [number, number];
-  const off = closed(today, weekday);
-  if (!off && weekday >= 1 && weekday <= 5 && minutes < 11 * 60) {
-    window = ROUND1;
-  } else if (!off && weekday >= 1 && weekday <= 5 && minutes < LUSAKA_CUTOFF_HOUR * 60) {
-    window = addressType === "work" ? WORK_ROUND2 : HOME_ROUND2;
-  } else if (!off && weekday === 6 && minutes < 10 * 60 && addressType === "home") {
-    window = SATURDAY;
-  } else {
-    let offset = 1;
-    let day = (weekday + 1) % 7;
-    while (
-      day === 0 ||
-      (day === 6 && addressType === "work") ||
-      closed(addDays(today, offset), day)
-    ) {
-      offset += 1;
-      day = (day + 1) % 7;
-      // The hours leave no day to deliver on (for example Saturday only and a work address):
-      // promise nothing, as the API does after 21 days.
-      if (offset > 21) return null;
-    }
-    date = addDays(today, offset);
-    window = day === 6 ? SATURDAY : ROUND1;
+  let offset = 1;
+  let day = (weekday + 1) % 7;
+  while (
+    day === 0 ||
+    (day === 6 && addressType === "work") ||
+    closed(addDays(today, offset), day)
+  ) {
+    offset += 1;
+    day = (day + 1) % 7;
+    // The hours leave no day to deliver on (for example Saturday only and a work address):
+    // promise nothing, as the API does after 21 days.
+    if (offset > 21) return null;
   }
+  const date = addDays(today, offset);
+  const window = day === 6 ? SATURDAY : ROUND1;
   let end = window[1] + (rain ? 30 : 0);
   if (addressType === "work") end = Math.min(end, WORK_LATEST);
   const gap = date === today ? 0 : date === addDays(today, 1) ? 1 : 2;

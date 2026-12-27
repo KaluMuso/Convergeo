@@ -1,0 +1,70 @@
+name: Browser journeys (no staging)
+
+# The main buyer, shop and admin journeys in a real browser, against the apps'
+# development servers and a stand-in API with test data (e2e/journeys). No
+# secrets, no staging and no payment provider are involved.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "e2e/journeys/**"
+      - "e2e/fixtures/**"
+      - "e2e/package.json"
+      - "e2e/package-lock.json"
+      - "package.json"
+      - ".nvmrc"
+      - "e2e/playwright.journeys.config.ts"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/journeys.yml"
+
+concurrency:
+  group: journeys-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  journeys:
+    name: Browser journeys
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install app dependencies
+        run: pnpm i --frozen-lockfile
+
+      - name: Install browser test dependencies
+        working-directory: e2e
+        run: |
+          npm ci
+          # Same workaround as perf.yml: this apt source is rejected on the runner.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          npx playwright install --with-deps chromium
+
+      - name: Run the journeys
+        working-directory: e2e
+        run: npx playwright test --config=playwright.journeys.config.ts --trace retain-on-failure
+
+      - name: Keep the failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: journeys-${{ github.run_id }}-${{ github.run_attempt }}
+          path: e2e/results/journeys
+          if-no-files-found: ignore
+          retention-days: 3

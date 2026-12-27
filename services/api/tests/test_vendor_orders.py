@@ -770,6 +770,7 @@ def test_reject_paid_order_starts_the_refund_when_a_notice_cannot_be_queued(
     assert len(templates) == 1
 
 
+@patch("app.routers.vendor_orders.alert_refund_owed")
 @patch("app.routers.vendor_orders.resolve_operator_refund_destination")
 @patch("app.routers.vendor_orders.execute_refund")
 @patch("app.routers.vendor_orders.transition_order")
@@ -777,6 +778,7 @@ def test_reject_paid_order_refund_failure_keeps_reject_and_alerts(
     mock_transition: MagicMock,
     mock_refund: MagicMock,
     mock_dest: MagicMock,
+    mock_owed: MagicMock,
     orders_client: TestClient,
     fake_client: FakeSupabaseClient,
     caplog: pytest.LogCaptureFixture,
@@ -793,6 +795,8 @@ def test_reject_paid_order_refund_failure_keeps_reject_and_alerts(
     assert response.status_code == 200
     assert response.json()["to_status"] == "cancelled"
     assert any(getattr(r, "alert", None) == "vendor_reject_refund_pending" for r in caplog.records)
+    mock_owed.assert_called_once()
+    assert mock_owed.call_args.kwargs["order_id"] == ORDER_A_ID
 
 
 @patch("app.routers.vendor_orders.resolve_operator_refund_destination")

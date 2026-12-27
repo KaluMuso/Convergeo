@@ -34,6 +34,10 @@ from app.services.refunds.execute import _coupon_share, ensure_refund_allowed, e
 from app.services.refunds.math import compute_lane2_refund, restocking_fee_ngwee
 from app.services.stock.claim import run_sql_script, sql_uuid
 
+# Notes stored when the buyer sent no words of their own.
+DEFAULT_OPEN_NOTE = "Customer opened dispute"
+DEFAULT_NOT_DELIVERED_NOTE = "Customer reported order not delivered"
+
 CustomerRail = Literal["mtn", "airtel", "zamtel"]
 ResolveDecision = Literal["resolved_refund", "resolved_release", "resolved_partial"]
 
@@ -264,7 +268,7 @@ def open_dispute(
     order_id: str,
     opener_user_id: str,
     evidence_paths: list[str] | None = None,
-    note: str = "Customer opened dispute",
+    note: str = DEFAULT_OPEN_NOTE,
     kind: str = "order",
 ) -> OpenDisputeResult:
     """Open a dispute for an order; idempotent when a non-terminal dispute already exists."""

@@ -16,6 +16,7 @@ async function getMarketingTranslator(locale: string): Promise<MarketingTranslat
   }) as unknown as MarketingTranslator;
 }
 
+// The shop layout already renders <main>; a second one confuses screen readers.
 export default async function ShopNotFound() {
   let locale: string = DEFAULT_LOCALE;
   try {
@@ -26,7 +27,7 @@ export default async function ShopNotFound() {
   const t = await getMarketingTranslator(locale);
 
   return (
-    <main className="mx-auto flex min-h-[70dvh] w-full max-w-xl flex-col items-start justify-center gap-4 px-4 py-16 sm:px-6">
+    <div className="mx-auto flex min-h-[70dvh] w-full max-w-xl flex-col items-start justify-center gap-4 px-4 py-16 sm:px-6">
       <p
         aria-hidden="true"
         className="m-0 font-display text-[clamp(4.5rem,18vw,8rem)] font-extrabold leading-none tracking-tight text-accent"
@@ -46,6 +47,6 @@ export default async function ShopNotFound() {
           {t("help")}
         </LinkButton>
       </div>
-    </main>
+    </div>
   );
 }

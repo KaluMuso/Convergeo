@@ -10,6 +10,7 @@ from app.core.auth import CurrentUser, require_moderator, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
+from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.vendor_plans.canonical_photos import seed_canonical_images_from_listings
 from app.services.vendor_plans.resolver import shared_photos_enabled
 from app.settings import get_settings
@@ -350,6 +351,16 @@ def transition_product_merge(
         )
 
     idempotent = _guard_product_merge_transition(loser=loser, survivor_id=survivor_id)
+    survivor_status = str(survivor.get("status") or "")
+    if not idempotent and survivor_status != "active":
+        # Listings move onto the survivor. A survivor that is not approved (or already merged
+        # away) is hidden from shoppers, so the merge would take live listings off sale.
+        raise ProductMergeError(
+            "Merge into an approved product only",
+            code="product_survivor_not_active",
+            http_status=409,
+            details={"status": survivor_status},
+        )
     before = {
         "survivor": {
             "id": survivor["id"],
@@ -652,6 +663,7 @@ class CanonicalQueueItem(BaseModel):
     slug: str
     brand: str | None = None
     category_id: UUID
+    category_name: str | None = None
     status: str
     vendor_id: UUID | None = None
     vendor_display_name: str | None = None
@@ -858,6 +870,16 @@ def transition_canonical_moderation(
         }, False
 
     # reject: remove draft listings, delete pending canonical
+    shops_response = (
+        _table(service_client, "vendor_listings")
+        .select("vendor_id")
+        .eq("product_id", product_id)
+        .in_("status", ["draft", "active", "paused"])
+        .execute()
+    )
+    shop_ids = sorted(
+        {str(row["vendor_id"]) for row in _rows(shops_response) if row.get("vendor_id")}
+    )
     listings_response = (
         _table(service_client, "vendor_listings")
         .update({"status": "removed"})
@@ -884,7 +906,23 @@ def transition_canonical_moderation(
         "status": "rejected",
         "listings_updated": listings_updated,
         "reason": reason.strip() if reason else None,
+        "vendor_ids": shop_ids,
+        "product_name": str(product.get("name") or ""),
     }, False
+
+
+def _category_names(service_client: ServiceRoleClient, ids: set[str]) -> dict[str, str]:
+    """Names for the categories a pending product asks to sit in (empty on any failure)."""
+    if not ids:
+        return {}
+    try:
+        response = (
+            _table(service_client, "categories").select("id, name").in_("id", sorted(ids)).execute()
+        )
+    except Exception:  # the name is only a hint for the reviewer
+        logger.warning("category name lookup failed", exc_info=True)
+        return {}
+    return {str(r["id"]): str(r["name"]) for r in _rows(response) if r.get("name")}
 
 
 @canonical_router.get("", response_model=list[CanonicalQueueItem])
@@ -906,8 +944,12 @@ def list_pending_canonical_products(
         .order("updated_at", desc=False)
         .execute()
     )
+    rows = _rows(response)
+    category_names = _category_names(
+        service_client, {str(row["category_id"]) for row in rows if row.get("category_id")}
+    )
     items: list[CanonicalQueueItem] = []
-    for row in _rows(response):
+    for row in rows:
         product_id = str(row["id"])
         vendor_id, vendor_name, listing_id, price_ngwee = _load_submitter_context(
             service_client, product_id
@@ -931,6 +973,7 @@ def list_pending_canonical_products(
                 slug=str(row["slug"]),
                 brand=str(brand) if isinstance(brand, str) else None,
                 category_id=UUID(str(row["category_id"])),
+                category_name=category_names.get(str(row["category_id"])),
                 status=str(row["status"]),
                 vendor_id=vendor_id,
                 vendor_display_name=vendor_name,
@@ -1026,6 +1069,34 @@ def patch_canonical_product_details(
     )
 
 
+def _tell_shops_product_not_accepted(
+    service_client: ServiceRoleClient, product_id: str, result: dict[str, Any]
+) -> None:
+    """Tell each shop whose listing was removed that the product was not accepted.
+
+    Without this the listing just disappears. Never raises: the decision is already made.
+    """
+    for vendor_id in result.get("vendor_ids") or []:
+        try:
+            enqueue_outbox_row(
+                service_client.client,
+                event_type="product_not_accepted",
+                entity_id=f"{product_id}:{vendor_id}",
+                channel="email",
+                template="product_not_accepted",
+                payload={
+                    "vendor_id": str(vendor_id),
+                    "product_id": product_id,
+                    "title": result.get("product_name") or "",
+                    "note": result.get("reason") or "",
+                },
+            )
+        except Exception:
+            logger.warning(
+                "product-not-accepted notification failed for %s", vendor_id, exc_info=True
+            )
+
+
 @canonical_router.patch("/{product_id}/status", response_model=CanonicalStatusResponse)
 def patch_canonical_product_status(
     product_id: UUID,
@@ -1057,6 +1128,8 @@ def patch_canonical_product_status(
         seeded = _seed_canonical_photos(service_client, product_id_str)
         if seeded:
             after["canonical_images_seeded"] = seeded
+    if str(result["status"]) == "rejected":
+        _tell_shops_product_not_accepted(service_client, product_id_str, result)
     recorder.record(
         action=f"admin.products.canonical.{body.status}",
         entity_type="product",

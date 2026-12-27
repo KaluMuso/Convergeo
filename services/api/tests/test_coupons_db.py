@@ -537,7 +537,12 @@ def _uses(db: PgConn, coupon_id: str) -> int:
 def test_failed_payment_then_cancel_makes_coupon_reusable_and_restores_budget(
     db: PgConn,
 ) -> None:
-    from app.services.orders.state import ActorRole, OrderEvent, transition_order
+    from app.services.orders.state import (
+        ActorRole,
+        OrderEvent,
+        PaymentInFlightError,
+        transition_order,
+    )
 
     _set_budget(db, 5_000)
     coupon_id = _coupon(db, total_limit=1, per_user_limit=1, amount_ngwee=DISCOUNT)
@@ -547,6 +552,22 @@ def test_failed_payment_then_cancel_makes_coupon_reusable_and_restores_budget(
     # Payment fails: the checkout stays retryable, so the use is still held.
     _ok(db, f"UPDATE public.payments SET status = 'failed' WHERE id = '{payment_id}';")
     assert _redemption_status(db, checkout_id) == "reserved"
+
+    # Until the provider's refusal is definite the money may still arrive: no cancelling yet.
+    with pytest.raises(PaymentInFlightError):
+        transition_order(
+            order_id=order_id,
+            event=OrderEvent.CANCEL,
+            actor_role=ActorRole.CUSTOMER,
+            actor_id=CUSTOMER_A,
+            note="changed my mind",
+        )
+    assert _redemption_status(db, checkout_id) == "reserved"
+    _ok(
+        db,
+        "UPDATE public.payments SET raw = coalesce(raw, '{}'::jsonb) || "
+        f"'{{\"terminal_provider_failure\": true}}'::jsonb WHERE id = '{payment_id}';",
+    )
     blocked = _reserve(db, coupon_id, CUSTOMER_A, _checkout(db), DISCOUNT)
     assert not blocked.ok and "COUPON_LIMIT" in (blocked.error or "")
 

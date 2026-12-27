@@ -173,9 +173,9 @@ export function AdminShell({ locale, children }: AdminShellProps) {
               <AdminNavIcon itemKey="home" size={40} />
             </span>
             <div className="min-w-0">
-              <h1 className="truncate font-display text-lg font-semibold tracking-tight text-panel-text">
+              <p className="truncate font-display text-lg font-semibold tracking-tight text-panel-text">
                 {t("title")}
-              </h1>
+              </p>
               <p className="hidden truncate text-xs text-panel-muted sm:block">
                 {t("shell.eyebrow")} · {t("shell.environment")}
               </p>
@@ -257,7 +257,10 @@ export function AdminShell({ locale, children }: AdminShellProps) {
           </div>
         </nav>
 
-        <div className="shrink-0 border-b border-border px-3 py-2 lg:hidden">
+        <section
+          aria-label={t("shell.mobileNavLabel")}
+          className="shrink-0 border-b border-border px-3 py-2 lg:hidden"
+        >
           <div className="flex items-center gap-2">
             <button
               ref={menuButtonRef}
@@ -291,7 +294,7 @@ export function AdminShell({ locale, children }: AdminShellProps) {
               </Link>
             ) : null}
           </div>
-        </div>
+        </section>
 
         <main
           ref={mainRef}

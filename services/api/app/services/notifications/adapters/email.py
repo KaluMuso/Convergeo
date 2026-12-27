@@ -935,6 +935,8 @@ def render_email_html(
             "stale_titles": html.escape(str(payload.get("stale_titles") or "your listings")),
         }
     )
+    if template_name == "product_not_accepted":
+        vars_map["product_title"] = html.escape(str(payload.get("title") or "your product"))
     if template_name == "low_stock_alert":
         vars_map["product_title"] = html.escape(str(payload.get("title") or "your listing"))
     next_payout = payload.get("next_payout_ngwee")
@@ -1106,7 +1108,11 @@ class ResendEmailAdapter:
         return cls(api_key=api_key, sender_domain=sender_domain, reply_to=reply_to, client=client)
 
     async def send(self, message: OutboxMessage) -> SendResult:
-        to = str(message.payload.get("email") or message.payload.get("to") or "").strip()
+        to = str(message.payload.get("email") or "").strip()
+        if not to:
+            # A row first queued for WhatsApp can carry a phone number in ``to``.
+            other = str(message.payload.get("to") or "").strip()
+            to = other if "@" in other else ""
         if not to:
             return SendResult(
                 success=False,

@@ -57,7 +57,7 @@ overrides:
 
 patchedDependencies:
   next@15.5.29:
-    hash: qhifjjz47xkknspj4bhmaa55uu
+    hash: xlbxsm6ipxybrqn4jrlru35tme
     path: patches/next.patch
 
 importers:
@@ -120,7 +120,7 @@ importers:
     dependencies:
       '@sentry/nextjs':
         specifier: ^10.78.2
-        version: 10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(webpack@5.108.4(lightningcss@1.33.0))
+        version: 10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(webpack@5.108.4(lightningcss@1.33.0))
       '@vergeo/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -141,10 +141,10 @@ importers:
         version: 5.10.0
       next:
         specifier: 15.5.29
-        version: 15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-intl:
         specifier: ^4.17.4
-        version: 4.17.4(@types/react@19.3.4)(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 4.17.4(@types/react@19.3.4)(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -175,7 +175,7 @@ importers:
     dependencies:
       '@sentry/nextjs':
         specifier: ^10.78.2
-        version: 10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(webpack@5.108.4(lightningcss@1.33.0))
+        version: 10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(webpack@5.108.4(lightningcss@1.33.0))
       '@vergeo/analytics':
         specifier: workspace:*
         version: link:../../packages/analytics
@@ -196,10 +196,10 @@ importers:
         version: link:../../packages/ui
       next:
         specifier: 15.5.29
-        version: 15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-intl:
         specifier: ^4.17.4
-        version: 4.17.4(@types/react@19.3.4)(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 4.17.4(@types/react@19.3.4)(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -212,7 +212,7 @@ importers:
     devDependencies:
       '@serwist/next':
         specifier: ^9.6.0
-        version: 9.6.0(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(webpack@5.108.4(lightningcss@1.33.0))
+        version: 9.6.0(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(webpack@5.108.4(lightningcss@1.33.0))
       '@tailwindcss/postcss':
         specifier: ^4.3.5
         version: 4.3.5
@@ -248,7 +248,7 @@ importers:
     dependencies:
       '@sentry/nextjs':
         specifier: ^10.78.2
-        version: 10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(webpack@5.108.4(lightningcss@1.33.0))
+        version: 10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(webpack@5.108.4(lightningcss@1.33.0))
       '@vergeo/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -275,10 +275,10 @@ importers:
         version: 1.9.4
       next:
         specifier: 15.5.29
-        version: 15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       next-intl:
         specifier: ^4.17.4
-        version: 4.17.4(@types/react@19.3.4)(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 4.17.4(@types/react@19.3.4)(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -364,7 +364,7 @@ importers:
         version: 19.3.4
       next:
         specifier: 15.5.29
-        version: 15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -395,14 +395,14 @@ importers:
     dependencies:
       next-intl:
         specifier: ^4.17.4
-        version: 4.17.4(@types/react@19.3.4)(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        version: 4.17.4(@types/react@19.3.4)(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
     devDependencies:
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
       next:
         specifier: 15.5.29
-        version: 15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       vitest:
         specifier: 4.1.12
         version: 4.1.12(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(jsdom@26.1.0)(vite@7.3.8(@types/node@22.20.5)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.9.1))
@@ -411,7 +411,7 @@ importers:
     devDependencies:
       '@sentry/nextjs':
         specifier: ^10.78.2
-        version: 10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(webpack@5.108.4(lightningcss@1.33.0))
+        version: 10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(webpack@5.108.4(lightningcss@1.33.0))
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
@@ -444,7 +444,7 @@ importers:
         version: 0.577.0(react@19.3.1)
       next:
         specifier: 15.5.29
-        version: 15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       qrcode-generator:
         specifier: ^1.4.4
         version: 1.5.2
@@ -5363,7 +5363,7 @@ snapshots:
     dependencies:
       '@sentry/core': 10.78.2
 
-  '@sentry/nextjs@10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(webpack@5.108.4(lightningcss@1.33.0))':
+  '@sentry/nextjs@10.78.2(@opentelemetry/core@2.12.0(@opentelemetry/api@1.10.0))(@opentelemetry/sdk-trace-base@2.12.0(@opentelemetry/api@1.10.0))(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(webpack@5.108.4(lightningcss@1.33.0))':
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@rollup/plugin-commonjs': 28.0.1(rollup@4.71.1)
@@ -5377,7 +5377,7 @@ snapshots:
       '@sentry/server-utils': 10.78.2
       '@sentry/vercel-edge': 10.78.2
       '@sentry/webpack-plugin': 5.4.1(rollup@4.71.1)(webpack@5.108.4(lightningcss@1.33.0))
-      next: 15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       rollup: 4.71.1
       stacktrace-parser: 0.1.11
     transitivePeerDependencies:
@@ -5475,7 +5475,7 @@ snapshots:
     transitivePeerDependencies:
       - browserslist
 
-  '@serwist/next@9.6.0(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(webpack@5.108.4(lightningcss@1.33.0))':
+  '@serwist/next@9.6.0(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@5.9.3)(webpack@5.108.4(lightningcss@1.33.0))':
     dependencies:
       '@serwist/build': 9.6.0(browserslist@4.28.8)(typescript@5.9.3)
       '@serwist/utils': 9.6.0(browserslist@4.28.8)
@@ -5484,7 +5484,7 @@ snapshots:
       browserslist: 4.28.8
       glob: 14.0.7
       kolorist: 1.8.0
-      next: 15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       semver: 7.8.6
       serwist: 9.6.0(browserslist@4.28.8)(typescript@5.9.3)
@@ -7412,7 +7412,7 @@ snapshots:
 
   neo-async@2.6.2: {}
 
-  next-intl@4.17.4(@types/react@19.3.4)(next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
+  next-intl@4.17.4(@types/react@19.3.4)(next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1):
     dependencies:
       '@eloqnt/extractor': 0.1.2
       '@eloqnt/icu-minify': 4.16.1
@@ -7422,7 +7422,7 @@ snapshots:
       '@parcel/watcher': 2.6.0
       '@swc/core': 1.16.32
       negotiator: 1.1.0
-      next: 15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next: 15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       use-intl: 4.16.2(@types/react@19.3.4)(react@19.3.1)
     optionalDependencies:
@@ -7430,7 +7430,7 @@ snapshots:
     transitivePeerDependencies:
       - '@swc/helpers'
 
-  next@15.5.29(patch_hash=qhifjjz47xkknspj4bhmaa55uu)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@15.5.29(patch_hash=xlbxsm6ipxybrqn4jrlru35tme)(@babel/core@7.29.21)(@opentelemetry/api@1.10.0)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 15.5.29
       '@swc/helpers': 0.5.15

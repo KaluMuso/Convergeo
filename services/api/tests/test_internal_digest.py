@@ -35,6 +35,10 @@ class FakeQuery:
         self._filters.append(("eq", column, value))
         return self
 
+    def in_(self, column: str, values: list[Any]) -> FakeQuery:
+        self._filters.append(("in", column, list(values)))
+        return self
+
     def lte(self, column: str, value: Any) -> FakeQuery:
         self._filters.append(("lte", column, value))
         return self
@@ -65,6 +69,8 @@ class FakeQuery:
     def _row_matches(self, row: dict[str, Any]) -> bool:
         for op, column, value in self._filters:
             if op == "eq" and row.get(column) != value:
+                return False
+            if op == "in" and row.get(column) not in value:
                 return False
             if op == "lte" and row.get(column, "") > value:
                 return False
@@ -107,8 +113,8 @@ def _seed_digest_fixtures(fake: FakeSupabaseClient) -> None:
     )
     fake.table("kyc_records").rows.extend(
         [
-            {"id": "k1", "status": "pending"},
-            {"id": "k2", "status": "pending"},
+            {"id": "k1", "status": "submitted"},
+            {"id": "k2", "status": "under_review"},
             {"id": "k3", "status": "approved"},
         ]
     )
