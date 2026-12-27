@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from app.routers.webhooks_cloudinary import finish_stored_callbacks
-from app.services.clips import screen, state_machine
+from app.services.clips import screen, spend, state_machine
 from fastapi.testclient import TestClient
 from tests.test_clips_upload import (
     Store,
@@ -65,6 +65,7 @@ def test_a_broken_callback_is_finished_after_the_retries_stop(
     assert finish_stored_callbacks(store) == {"scanned": 1, "finished": 1, "failed": 0}
     assert _status(store, clip_id) == state_machine.PENDING_REVIEW
     assert store.rows("video_clips")[0]["renditions"].keys() == {"480p", "720p"}
+    assert store.rows("webhook_events")[0]["raw"] == {}  # not kept once it is done
     assert finish_stored_callbacks(store) == NOTHING
 
 
@@ -92,6 +93,23 @@ def test_one_broken_callback_does_not_stop_the_others(
     assert finish_stored_callbacks(store) == {"scanned": 1, "finished": 1, "failed": 0}
 
 
+def test_the_upload_notice_never_stands_in_for_the_transcode_notice(
+    api: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clip_id = _seed_screening_clip(store)
+    body = {**json.loads(_callback_body(clip_id=clip_id)), "asset_id": "asset-1", "secret": "x"}
+    body.pop("notification_id", None)
+    _break_screen(monkeypatch, clip_id)
+    for kind in ("upload", "eager"):
+        raw = json.dumps({**body, "notification_type": kind}).encode()
+        reply = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+        assert reply.status_code == 500
+    events = store.rows("webhook_events")
+    assert [row["event_id"] for row in events] == ["asset-1:upload", "asset-1:eager"]
+    # Only what the work needs is stored.
+    assert all(row["raw"]["payload"].keys() == {"duration", "eager"} for row in events)
+
+
 def test_a_deleted_clip_and_an_old_empty_claim_do_not_block_the_run(
     api: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -99,12 +117,17 @@ def test_a_deleted_clip_and_an_old_empty_claim_do_not_block_the_run(
     _break_screen(monkeypatch, clip_id)
     assert _send(api, clip_id) == 500
     store.rows("video_clips").clear()
+    counted: list[str] = []
+    monkeypatch.setattr(
+        spend, "record_clip_transcode_once", lambda _c, *, clip_id: counted.append(clip_id)
+    )
     # Claims written before callbacks were stored have an empty ``raw``.
     store.client.table("webhook_events").insert(
         {"provider": "cloudinary", "event_id": "old", "raw": {}}
     ).execute()
     _age(store)
     assert finish_stored_callbacks(store) == {"scanned": 1, "finished": 1, "failed": 0}
+    assert counted == [clip_id]  # the clip is gone, its cost is not
     assert finish_stored_callbacks(store) == NOTHING
 
 

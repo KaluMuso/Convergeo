@@ -59,6 +59,9 @@ HEADER_TIMESTAMP: Final = "X-Cld-Timestamp"
 
 MAX_BODY_BYTES: Final = 1_048_576
 
+#: What ``_apply_callback`` reads. Nothing else of the callback is stored.
+STORED_FIELDS: Final = ("duration", "eager")
+
 #: Cloudinary tries a failed callback again 3, 6 and 9 minutes later, then stops.
 CALLBACK_RETRY_WINDOW: Final = timedelta(minutes=30)
 
@@ -196,14 +199,22 @@ async def receive_cloudinary_callback(
         return Response(status_code=200)
 
     # --- Gate 3: replay dedupe, after auth + identification -----------------
-    event_id = str(payload.get("notification_id") or payload.get("asset_id") or clip_id)
+    # Without a notification id, the upload notice and the transcode notice of one clip
+    # share an asset id: the type keeps them apart, or one would stand in for the other.
+    event_id = str(
+        payload.get("notification_id")
+        or f"{payload.get('asset_id') or clip_id}:{payload.get('notification_type') or 'none'}"
+    )
     # The verified callback is stored with the claim. Cloudinary stops after three more
     # tries (about 20 minutes); ``finish_stored_callbacks`` can still do the work later.
     if not claim_webhook_event(
         service_client.client,
         provider=PROVIDER,
         event_id=event_id,
-        raw={"public_id": public_id, "payload": payload},
+        raw={
+            "public_id": public_id,
+            "payload": {key: payload[key] for key in STORED_FIELDS if key in payload},
+        },
     ):
         return Response(status_code=200)
 
@@ -243,7 +254,9 @@ def finish_stored_callbacks(service_client: ServiceRoleClient) -> dict[str, int]
             public_id = str(event["raw"]["public_id"])
             clip_id = public_id.rsplit("/", 1)[-1].strip()
             clip = _load_clip(service_client, clip_id)
-            if clip is not None:  # a deleted clip has nothing left to finish
+            if clip is None:  # deleted since: only its cost is left to count
+                spend.record_clip_transcode_once(service_client, clip_id=clip_id)
+            else:
                 _apply_callback(
                     service_client,
                     clip=clip,

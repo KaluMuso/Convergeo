@@ -233,8 +233,9 @@ Only after §2 is complete and the drill passed.
 - If any step of the callback fails, spend accounting included, the API answers 500 and
   Cloudinary tries again for about 20 minutes. The callback is stored, so
   `clip-callbacks-sweep` (n8n, every 15 minutes) finishes it later and counts the cost
-  once. **Switch that workflow on together with Clips.** Only a callback that never
-  reached the API is missed: reconcile monthly against Cloudinary.
+  once. **Switch that workflow on together with Clips.** A callback is
+  missed only if it never reached the API, or if the database was down for all of
+  Cloudinary's tries: reconcile monthly against Cloudinary.
 - `clip_pilot_allowlist_enforced`, `clip_weekly_caps`, `clip_monthly_cap_usd` and
   `clip_cost_rates` are not editable in the admin Config screen today (it only
   edits integer keys from a fixed list); use the SQL editor. The `config_audit`

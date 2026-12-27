@@ -71,10 +71,10 @@ def unfinished_webhook_events(
 
 
 def finish_webhook_event(client: Any, *, provider: str, event_id: str) -> None:
-    """Record that the work for this event is complete."""
+    """Record that the work for this event is complete, and drop what was stored for it."""
     (
         client.table(WEBHOOK_EVENTS_TABLE)
-        .update({"processed_at": datetime.now(UTC).isoformat()})
+        .update({"processed_at": datetime.now(UTC).isoformat(), "raw": {}})
         .eq("provider", provider)
         .eq("event_id", event_id)
         .execute()
