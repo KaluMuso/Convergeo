@@ -18,6 +18,7 @@ from app.routers.checkout_payment import (
 )
 from app.schemas.base import NgweeInt, StrictModel
 from app.services.orders.state import ActorRole
+from app.services.orders.unpaid_window import pay_later_for_checkout
 from app.services.payments.base import (
     PaymentStrategy,
 )
@@ -77,6 +78,9 @@ class PaymentStatusResponse(StrictModel):
     cod: bool
     order_id: str
     payer_phone: str | None = None
+    #: This attempt is over or cannot be opened, but the order still waits for payment
+    #: (pay-later only). Set for a cancelled attempt and for an unpaid card attempt.
+    order_kept: bool = False
 
 
 class PaymentRetryRequest(StrictModel):
@@ -93,6 +97,8 @@ class PaymentCancelRequest(StrictModel):
 class PaymentCancelResponse(StrictModel):
     checkout_group_id: str
     result: Literal["cancelled"]
+    #: True while the order still waits for payment (pay-later): pay this one, not a new one.
+    order_kept: bool = False
 
 
 class PaymentRetryResponse(StrictModel):
@@ -155,7 +161,7 @@ def _load_orders_for_group(
 ) -> list[dict[str, Any]]:
     response = (
         service.client.table("orders")
-        .select("id, cod, customer_id")
+        .select("id, cod, customer_id, status")
         .eq("checkout_group_id", checkout_group_id)
         .order("created_at", desc=False)
         .execute()
@@ -173,7 +179,7 @@ def _load_orders_for_group(
     if obligation:
         return _rows(
             service.client.table("orders")
-            .select("id, cod, customer_id")
+            .select("id, cod, customer_id, status")
             .eq("id", obligation["order_id"])
             .execute()
         )
@@ -349,7 +355,13 @@ async def get_payment_status(
                 http_status=403,
             )
 
-    return _build_status_response(group=group_row, orders=orders, payment=latest_payment)
+    status = _build_status_response(group=group_row, orders=orders, payment=latest_payment)
+    # The card page asks when it cannot open; the phone page only after a cancelled attempt.
+    if status.status == PaymentStatus.CANCELLED.value or (
+        status.rail == "card" and status.status != PaymentStatus.SUCCESS.value
+    ):
+        status.order_kept = pay_later_for_checkout(service.client, checkout_group_id)
+    return status
 
 
 @router.post("/retry", response_model=PaymentRetryResponse)
@@ -557,7 +569,11 @@ async def cancel_unanswered_payment(
         query_status=get("lenco").query_status,
     )
     if outcome == UnansweredOutcome.CANCELLED:
-        return PaymentCancelResponse(checkout_group_id=body.checkout_group_id, result="cancelled")
+        return PaymentCancelResponse(
+            checkout_group_id=body.checkout_group_id,
+            result="cancelled",
+            order_kept=pay_later_for_checkout(service.client, body.checkout_group_id),
+        )
     if outcome == UnansweredOutcome.COLLECTED:
         raise AppError(
             code="payment.already_collected",

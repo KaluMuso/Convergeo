@@ -41,6 +41,7 @@ type VerifyResult = {
   order_confirmed: boolean;
   held?: boolean;
   retry_checkout?: boolean;
+  order_kept?: boolean;
 };
 
 type LencoPaidResult = {
@@ -76,14 +77,7 @@ declare global {
 }
 
 type ViewState =
-  | "loading"
-  | "opening"
-  | "verifying"
-  | "success"
-  | "failed"
-  | "held"
-  | "pending"
-  | "error";
+  "loading" | "opening" | "verifying" | "success" | "failed" | "held" | "pending" | "error";
 
 function getApiBaseUrl(): string | null {
   return resolveApiBaseUrl();
@@ -138,17 +132,17 @@ export default function CardCheckoutPage() {
     [locale, searchParams],
   );
   const groupKind = searchParams.get("kind");
+  // A kept order is paid from "To pay". Going back to the cart would let the buyer order twice.
+  const [orderKept, setOrderKept] = useState(searchParams.get("kept") === "1");
   const checkoutPaymentPath = useMemo(() => {
-    if (groupRoutes && groupKind === "service_deposit")
-      return groupRoutes.checkout;
+    if (orderKept) return `/${locale}/account/orders/to-pay`;
+    if (groupRoutes && groupKind === "service_deposit") return groupRoutes.checkout;
     const group = searchParams.get("group");
     return group &&
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        group,
-      )
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(group)
       ? `/${locale}/checkout?group=${encodeURIComponent(group)}&retry=1`
       : `/${locale}/checkout`;
-  }, [groupKind, groupRoutes, locale, searchParams]);
+  }, [groupKind, groupRoutes, locale, orderKept, searchParams]);
   const ordersPath = useMemo(() => `/${locale}/account/orders`, [locale]);
 
   const verifyReturn = useCallback(
@@ -168,13 +162,10 @@ export default function CardCheckoutPage() {
         getToken: () => session.access_token,
       });
       try {
-        return await client.request<VerifyResult>(
-          `/payments/card/${paymentId}/verify`,
-          {
-            method: "POST",
-            body: JSON.stringify({ client_status: clientStatus }),
-          },
-        );
+        return await client.request<VerifyResult>(`/payments/card/${paymentId}/verify`, {
+          method: "POST",
+          body: JSON.stringify({ client_status: clientStatus }),
+        });
       } catch {
         setViewState("error");
         return null;
@@ -186,6 +177,9 @@ export default function CardCheckoutPage() {
   const handleVerifyOutcome = useCallback((result: VerifyResult | null) => {
     if (!result) {
       return;
+    }
+    if (result.order_kept) {
+      setOrderKept(true);
     }
     setViewState(resolveCardVerifyViewState(result));
   }, []);
@@ -242,9 +236,7 @@ export default function CardCheckoutPage() {
     const returnStatus = searchParams.get("status");
     if (returnStatus === "success" || returnStatus === "failed") {
       void (async () => {
-        const result = await verifyReturn(
-          returnStatus === "success" ? "success" : "failed",
-        );
+        const result = await verifyReturn(returnStatus === "success" ? "success" : "failed");
         handleVerifyOutcome(result);
       })();
       return;
@@ -294,6 +286,29 @@ export default function CardCheckoutPage() {
     sessionLoading,
     verifyReturn,
   ]);
+
+  // The payment could not be opened or checked, so nothing has said yet if the order is kept.
+  useEffect(() => {
+    const apiBase = getApiBaseUrl();
+    if (viewState !== "error" || orderKept || !session?.access_token || !apiBase) {
+      return;
+    }
+    let active = true;
+    const client = createApiClient({ baseUrl: apiBase, getToken: () => session.access_token });
+    client
+      .request<{ order_kept?: boolean }>(
+        `/payments/status?payment=${encodeURIComponent(paymentId)}`,
+      )
+      .then((status) => {
+        if (active && status.order_kept) {
+          setOrderKept(true);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [orderKept, paymentId, session?.access_token, viewState]);
 
   const statusMessage = (() => {
     switch (viewState) {
@@ -368,9 +383,7 @@ export default function CardCheckoutPage() {
           className="w-full px-5 text-sm"
           LinkComponent={Link}
         >
-          {successHref.includes("/account/jobs/")
-            ? tGroup("viewJob")
-            : t("viewOrders")}
+          {successHref.includes("/account/jobs/") ? tGroup("viewJob") : t("viewOrders")}
         </LinkButton>
       ) : null}
 
