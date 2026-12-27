@@ -220,7 +220,7 @@ export function HomeHeroCarousel({
       labels={labels}
       headingId="home-hero-heading"
       permanentHeading={t("home.hero.fallbackTitle")}
-      className="motion-rise relative bg-panel"
+      className="relative bg-panel"
     />
   );
 }

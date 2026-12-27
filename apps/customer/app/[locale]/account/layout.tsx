@@ -8,6 +8,7 @@ import { BottomNavClient } from "../(shop)/_components/bottom-nav-client";
 import { LazyCartHostSlot } from "../(shop)/_components/cart/lazy-cart-host-slot";
 import { buildShopBottomNavItems } from "../(shop)/_components/shop-bottom-nav-items";
 import { ShopHeaderSlot } from "../(shop)/_components/shop-header-slot";
+import { SkipLink } from "../(shop)/_components/skip-link";
 import { loyaltyPointsEnabled } from "../../../lib/loyalty/flag-server";
 import { loadMergeRecoveryLabels } from "../../../lib/merge-recovery-labels.server";
 import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
@@ -85,9 +86,10 @@ export default async function AccountLayout({ children, params }: AccountLayoutP
   return (
     <div className="flex min-h-dvh flex-col">
       <CustomerAuthBarrier labels={mergeRecoveryLabels} />
+      <SkipLink mainId="account-main" label={tNav("skipToContent")} />
       <TopUtilityBarSlot locale={locale} />
       {/* Same header as the shop pages (All Categories, search, Shops/Services/Events). */}
-      <ShopHeaderSlot locale={locale} mainId="account-main" />
+      <ShopHeaderSlot locale={locale} />
       <div className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] pt-6 sm:px-6 lg:px-6 lg:pb-12">
         <main id="account-main" tabIndex={-1} className="focus-visible:outline-none">
           <PageHeader
