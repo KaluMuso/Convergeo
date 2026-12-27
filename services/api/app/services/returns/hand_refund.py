@@ -310,6 +310,13 @@ class HandRefundRecord:
 
 
 _SQL_ERRORS: dict[str, tuple[str, str, int]] = {
+    # The unique index on the reference: one transfer pays one return.
+    "return_hand_refunds_one_transfer_uidx": (
+        "hand_refund_reference_used",
+        "This Mobile Money reference is already recorded for another return. "
+        "Each return needs its own transfer",
+        409,
+    ),
     "return_not_awaiting_hand_refund": (
         "return_not_awaiting_hand_refund",
         "This return is not waiting for a hand refund",
@@ -546,6 +553,12 @@ def record_hand_refund(
         raise AppError(
             code="validation_error",
             message="A refund reference (1 to 120 characters) is required",
+            http_status=422,
+        )
+    if not re.search(r"[A-Za-z0-9]", ref):
+        raise AppError(
+            code="validation_error",
+            message="The refund reference must contain letters or digits",
             http_status=422,
         )
     if not _MSISDN_RE.match(momo_number):

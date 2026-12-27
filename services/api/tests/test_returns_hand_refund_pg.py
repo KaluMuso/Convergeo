@@ -160,11 +160,13 @@ def _commit(
     return_id: str,
     split: hr._Split,
     *,
-    reference: str = "MM-REF-1",
+    reference: str | None = None,
     admin: str = ADMIN_ID,
     credit: int = 0,
     holds_claim: bool | None = None,
 ) -> hr.HandRefundRecord:
+    # One transfer per return: by default each return gets a reference of its own.
+    reference = reference or f"MM-{return_id}"
     amount = split.vendor_net + split.commission + split.delivery
 
     def replay() -> hr.HandRefundRecord:
@@ -253,9 +255,9 @@ def test_conflicting_retry_is_a_409(db: PgConn) -> None:
     order_id = _cash_order(db)
     return_id = _return(db, _first_item(db, order_id))
     split = _split(order_id)
-    _commit(return_id, split, reference="MM-REF-1")
+    _commit(return_id, split)
     with pytest.raises(AppError) as exc:
-        _commit(return_id, split, reference="MM-REF-OTHER")
+        _commit(return_id, split, reference=f"OTHER-{return_id}")
     assert (exc.value.code, exc.value.http_status) == ("hand_refund_conflict", 409)
     assert _counts(db, return_id, order_id) == ("completed", 1, 1, 1)
 
@@ -294,8 +296,8 @@ def test_two_sessions_with_different_refunds_one_wins_one_conflicts(db: PgConn) 
     return_id = _return(db, _first_item(db, order_id))
     split = _split(order_id)
     out = _race(
-        lambda: _commit(return_id, split, reference="A"),
-        lambda: _commit(return_id, split, reference="B"),
+        lambda: _commit(return_id, split, reference=f"A-{return_id}"),
+        lambda: _commit(return_id, split, reference=f"B-{return_id}"),
     )
     kinds = sorted(
         "ok" if isinstance(o, hr.HandRefundRecord) else getattr(o, "code", "?") for o in out
@@ -332,6 +334,110 @@ def test_two_sessions_on_two_returns_cannot_together_pass_the_cap(db: PgConn) ->
         f"WHERE order_id = '{order_id}';",
     )
     assert int(total) == 100_000
+
+
+def _recorded_for_transfer(db: PgConn, reference: str) -> tuple[int, int]:
+    """(returns, ngwee) recorded against one transfer, however its reference was typed."""
+    row = _scalar(
+        db,
+        "SELECT count(*) || ',' || coalesce(sum(amount_ngwee), 0) "
+        "FROM public.return_hand_refunds "
+        "WHERE upper(regexp_replace(reference, '[^A-Za-z0-9]', '', 'g')) = "
+        f"upper(regexp_replace('{reference}', '[^A-Za-z0-9]', '', 'g'));",
+    )
+    count, total = row.split(",")
+    return int(count), int(total)
+
+
+def _refunded_in_ledger(db: PgConn, *return_ids: str) -> int:
+    """What the ledger says left the cash account for these returns."""
+    keys = ", ".join(f"'return-{r}-hand-refund'" for r in return_ids)
+    return int(
+        _scalar(
+            db,
+            "SELECT coalesce(sum(p.amount_ngwee), 0) FROM public.ledger_postings p "
+            "JOIN public.ledger_transactions t ON t.id = p.transaction_id "
+            f"WHERE t.idempotency_key IN ({keys}) AND p.amount_ngwee > 0;",
+        )
+    )
+
+
+@pytest.mark.parametrize("same_order", [True, False], ids=["one-order", "two-orders"])
+@pytest.mark.parametrize("typed", ["{r}", " {r} ", "{l}", "{s}"], ids=["same", "sp", "case", "dot"])
+def test_one_transfer_cannot_be_recorded_against_two_returns(
+    db: PgConn, same_order: bool, typed: str
+) -> None:
+    order_id = _cash_order(db)
+    other_order = order_id if same_order else _cash_order(db)
+    first = _return(db, _first_item(db, order_id))
+    second = _return(db, _item(db, other_order))
+    transfer = f"MP{uuid.uuid4().hex[:12].upper()}"
+    again = typed.format(r=transfer, l=transfer.lower(), s=f"{transfer[:4]}.{transfer[4:]}")
+
+    _commit(first, _split(order_id), reference=transfer)
+    ledger_after_first = _refunded_in_ledger(db, first, second)
+    with pytest.raises(AppError) as exc:
+        _commit(second, _split(other_order), reference=again)
+
+    assert (exc.value.code, exc.value.http_status) == ("hand_refund_reference_used", 409)
+    # Reconciliation: the transfer was 100,000 ngwee and that is all that is recorded for it.
+    assert _recorded_for_transfer(db, transfer) == (1, 100_000)
+    assert _refunded_in_ledger(db, first, second) == ledger_after_first
+    assert _counts(db, first, order_id) == ("completed", 1, 1, 1)
+    assert _counts(db, second, other_order) == ("awaiting_hand_refund", 0, 0, 0)
+
+    # The second return is not stuck: its own transfer records normally.
+    _commit(second, _split(other_order))
+    assert _counts(db, second, other_order) == ("completed", 1, 1, 1)
+
+
+@pytest.mark.parametrize("same_order", [True, False], ids=["one-order", "two-orders"])
+def test_two_sessions_cannot_record_one_transfer_against_two_returns(
+    db: PgConn, same_order: bool
+) -> None:
+    order_id = _cash_order(db)
+    other_order = order_id if same_order else _cash_order(db)
+    first = _return(db, _first_item(db, order_id))
+    second = _return(db, _item(db, other_order))
+    transfer = f"MP{uuid.uuid4().hex[:12].upper()}"
+    out = _race(
+        lambda: _commit(first, _split(order_id), reference=transfer),
+        lambda: _commit(second, _split(other_order), reference=transfer),
+    )
+    codes = sorted(
+        "ok" if isinstance(o, hr.HandRefundRecord) else getattr(o, "code", "?") for o in out
+    )
+    assert codes == ["hand_refund_reference_used", "ok"], out
+    assert _recorded_for_transfer(db, transfer) == (1, 100_000)
+    states = sorted([_counts(db, first, order_id), _counts(db, second, other_order)])
+    assert states == [("awaiting_hand_refund", 0, 0, 0), ("completed", 1, 1, 1)]
+
+
+def test_a_second_record_waits_for_an_uncommitted_record_of_the_same_transfer(
+    db: PgConn,
+) -> None:
+    """The second record starts while the first is still uncommitted: it must wait for it and
+    then be refused, not slip through because it could not see the row yet."""
+    order_id, other_order = _cash_order(db), _cash_order(db)
+    first = _return(db, _first_item(db, order_id))
+    second = _return(db, _first_item(db, other_order))
+    transfer = f"MP{uuid.uuid4().hex[:12].upper()}"
+    holder = threading.Thread(
+        target=lambda: PgConn(db.dsn).run(
+            "BEGIN; INSERT INTO public.return_hand_refunds "
+            "(return_id, order_id, amount_ngwee, reference, msisdn, refunded_on, recorded_by) "
+            f"VALUES ('{first}', '{order_id}', 100000, '{transfer}', '+260971234567', "
+            f"current_date, '{ADMIN_ID}'); SELECT pg_sleep(1.5); COMMIT;"
+        )
+    )
+    holder.start()
+    time.sleep(0.5)
+    with pytest.raises(AppError) as exc:
+        _commit(second, _split(other_order), reference=transfer)
+    holder.join()
+    assert exc.value.code == "hand_refund_reference_used"
+    assert _recorded_for_transfer(db, transfer) == (1, 100_000)
+    assert _counts(db, second, other_order) == ("awaiting_hand_refund", 0, 0, 0)
 
 
 def test_no_hand_refund_before_the_cash_is_booked(db: PgConn) -> None:

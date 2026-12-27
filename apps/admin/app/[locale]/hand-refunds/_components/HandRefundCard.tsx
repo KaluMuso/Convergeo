@@ -57,7 +57,7 @@ export function HandRefundCard({ item, onRecorded, onCancelled }: HandRefundCard
     if (!date || date > today) return t("form.dateInvalid");
     if (!MOMO_PATTERN.test(momo.trim())) return t("form.momoInvalid");
     const ref = reference.trim();
-    if (ref.length < 1 || ref.length > 120) return t("form.referenceInvalid");
+    if (!/[A-Za-z0-9]/.test(ref) || ref.length > 120) return t("form.referenceInvalid");
     return null;
   };
 

@@ -3626,7 +3626,7 @@
   },
   "handRefunds": {
     "title": "Hand refunds",
-    "subtitle": "Accepted cash-order returns waiting for a Mobile Money refund. Pay the amount shown, then record it here. Shop's fault: item plus delivery. Changed mind: item only.",
+    "subtitle": "Accepted cash-order returns waiting for a Mobile Money refund. Pay the amount shown, then record it here. Send one transfer for each return, even to the same buyer. Shop's fault: item plus delivery. Changed mind: item only.",
     "loading": "Loading hand refunds…",
     "retry": "Retry",
     "error": "Could not load hand refunds.",
@@ -3647,7 +3647,7 @@
       "momo": "Mobile Money number used",
       "momoInvalid": "Enter the number as +260 followed by 9 digits.",
       "reference": "Mobile Money reference",
-      "referenceInvalid": "Enter the reference (up to 120 characters).",
+      "referenceInvalid": "Enter the reference from the Mobile Money message (up to 120 characters).",
       "review": "Review",
       "failure": "Could not record this refund. Try again."
     },

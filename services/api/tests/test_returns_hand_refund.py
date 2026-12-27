@@ -393,7 +393,7 @@ def test_record_hand_refund_rejects_bad_amounts(amount: int, ledger: _Ledger) ->
     assert ledger.posts == []
 
 
-@pytest.mark.parametrize("reference", ["", "   ", "x" * 121])
+@pytest.mark.parametrize("reference", ["", "   ", "x" * 121, "--", "..."])
 def test_record_hand_refund_rejects_bad_reference(reference: str) -> None:
     fake = FakeSupabaseClient()
     _seed_return(fake, cod=True, status="awaiting_hand_refund")

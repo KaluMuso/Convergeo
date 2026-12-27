@@ -1870,6 +1870,7 @@ jobs:
               "test_buyers_and_shops_cannot_read_the_hand_refund_record",
               "test_contesting_a_return_keeps_the_earnings_held",
               "test_a_payout_reserved_before_the_return_waits_for_it",
+              "test_a_second_record_waits_for_an_uncommitted_record_of_the_same_transfer",
           }
           try:
               cases = list(ET.parse("returns-hand-refund-pg.xml").getroot().iter("testcase"))

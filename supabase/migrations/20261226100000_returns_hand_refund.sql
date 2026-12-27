@@ -103,6 +103,20 @@ create table if not exists public.return_hand_refunds (
 create index if not exists return_hand_refunds_order_idx
   on public.return_hand_refunds (order_id);
 
+-- One Mobile Money transfer pays one return. The reference is the only thing that ties a
+-- record to the transfer that really left the business, and the recorded amount is the
+-- transfer's whole amount, so a reference may appear once: what is recorded can then never
+-- add up to more than what was sent, also when two admins record at the same moment.
+-- Compared without case, spaces or punctuation, so "MP 1234.A" and "mp1234a" are the same.
+alter table public.return_hand_refunds
+  drop constraint if exists return_hand_refunds_reference_readable;
+alter table public.return_hand_refunds
+  add constraint return_hand_refunds_reference_readable check (reference ~ '[A-Za-z0-9]');
+
+create unique index if not exists return_hand_refunds_one_transfer_uidx
+  on public.return_hand_refunds
+  (upper(regexp_replace(reference, '[^A-Za-z0-9]', '', 'g')));
+
 alter table public.return_hand_refunds enable row level security;
 alter table public.return_hand_refunds force row level security;
 comment on table public.return_hand_refunds is
