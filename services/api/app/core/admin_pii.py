@@ -68,7 +68,9 @@ def phone_ilike_pattern(raw: str, *, full: bool) -> str | None:
     if not digits or not _PHONE_TEXT_RE.fullmatch(cleaned):
         return None
     if full:
-        return f"%{digits}%"
+        # Numbers are stored as +260…, so a complete number typed as 097… is converted first.
+        complete = normalise_zm_phone(cleaned)
+        return f"%{complete[1:] if complete else digits}%"
     complete = normalise_zm_phone(cleaned)
     if complete is not None:
         return f"%{complete[1:]}"  # suffix match: tolerates a stored number without the "+"

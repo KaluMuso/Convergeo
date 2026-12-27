@@ -10,7 +10,6 @@ const VARIANT_STYLES: Record<string, { bg: string; accent: string; label: string
     accent: "border-primary-tint",
     label: "text-[var(--primary-btn-fg)]",
   },
-  carousel: { bg: "bg-bg-2", accent: "border-danger", label: "text-text" },
   default: { bg: "bg-surface", accent: "border-border", label: "text-text" },
 };
 
@@ -33,11 +32,7 @@ export function HeroVariantPicker({ variants, selected, onSelect }: HeroVariantP
         {variants.map((variant) => {
           const style = VARIANT_STYLES[variant.variant_key] ?? VARIANT_STYLES.default!;
           const isSelected = variant.variant_key === selected;
-          // The carousel needs real slides to render (it reads slides.length), and the
-          // picker has none to give it, so its tile previews the plain hero instead.
-          const Preview = resolveHeroVariant(
-            variant.variant_key === "carousel" ? "default" : variant.variant_key,
-          );
+          const Preview = resolveHeroVariant(variant.variant_key);
           return (
             <button
               key={variant.variant_key}

@@ -29,6 +29,7 @@ keeps the staging-synthetic exclusion ON.
 from __future__ import annotations
 
 import os
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, cast
 
 from app.services.db_chunk import chunked_in_query
@@ -274,11 +275,18 @@ def drop_demo_listing_hits(client: Any, hits: list[Any], *, env: str | None = No
     service_ids = [hit.entity_id for hit in hits if getattr(hit, "entity_kind", None) == "service"]
     event_ids = [hit.entity_id for hit in hits if getattr(hit, "entity_kind", None) == "event"]
 
-    non_genuine_listing_ids = fetch_demo_listing_ids(client, listing_ids, env=env)
-    non_genuine_product_ids = fetch_demo_only_product_ids(client, product_ids, env=env)
-    non_genuine_vendor_ids = fetch_demo_only_vendor_ids(client, vendor_ids, env=env)
-    non_genuine_service_ids = fetch_demo_service_ids(client, service_ids, env=env)
-    non_genuine_event_ids = fetch_demo_event_ids(client, event_ids, env=env)
+    # Independent reads, so they wait together rather than one after another.
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        listing_lookup = pool.submit(fetch_demo_listing_ids, client, listing_ids, env=env)
+        product_lookup = pool.submit(fetch_demo_only_product_ids, client, product_ids, env=env)
+        vendor_lookup = pool.submit(fetch_demo_only_vendor_ids, client, vendor_ids, env=env)
+        service_lookup = pool.submit(fetch_demo_service_ids, client, service_ids, env=env)
+        event_lookup = pool.submit(fetch_demo_event_ids, client, event_ids, env=env)
+    non_genuine_listing_ids = listing_lookup.result()
+    non_genuine_product_ids = product_lookup.result()
+    non_genuine_vendor_ids = vendor_lookup.result()
+    non_genuine_service_ids = service_lookup.result()
+    non_genuine_event_ids = event_lookup.result()
 
     if (
         not non_genuine_listing_ids

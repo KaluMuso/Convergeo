@@ -8,8 +8,8 @@
     "stopReply": "Lembani STOP kuleka.",
     "stopKeyword": "STOP",
     "startKeyword": "START",
-    "stopConfirmation": "⚠ Mwaleka kulandiridwa mauthenga a marketing a Convergeo. Zosintha za order zidzapitirira kutumizidwa.",
-    "startConfirmation": "⚠ Mwalandiridwa zosintha za Convergeo. Lembani STOP kuleka."
+    "stopConfirmation": "⚠ You will not get any more WhatsApp messages from Convergeo. Your email settings have not changed, and order updates still go to your email if we have it. Reply START to turn WhatsApp back on.",
+    "startConfirmation": "⚠ WhatsApp messages from Convergeo are on again. Your email settings have not changed. Reply STOP to stop WhatsApp messages."
   },
   "whatsapp": {
     "order_confirmed": {

@@ -610,3 +610,11 @@ async def test_a_failed_lookup_retries_the_alert(world: World, on: None, broken:
     world.auth.admin.get_user_by_id, world.profiles["u1"] = real_auth, real_profile
     await world.dispatch(DAY + timedelta(hours=1))
     assert len(world.sent) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_link_opens_the_offer_the_alert_is_about(world: World, on: None) -> None:
+    world.only(DROP)
+    world.tick()
+    await world.dispatch()
+    assert "/en/p/kettle-2l?listing=l-drop" in world.sent[0]["text"]

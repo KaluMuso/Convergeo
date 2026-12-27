@@ -229,4 +229,51 @@ describe("VariantsEditor", () => {
     );
     expect(screen.getByRole("note")).toHaveTextContent("listings.variants.unsupported.wholesale");
   });
+
+  it("never offers Save after the options failed to load, so a save cannot wipe the real sizes", async () => {
+    const api = client();
+    api.getVariants.mockRejectedValueOnce(new ApiError("network_error", "down", { status: 0 }));
+    renderEditor(api);
+    expect(await screen.findByTestId("variants-load-failed")).toBeInTheDocument();
+    expect(screen.queryByTestId("variants-save")).not.toBeInTheDocument();
+    expect(api.replaceVariants).not.toHaveBeenCalled();
+  });
+
+  it("loads the real options when the shop taps Try again after a failed load", async () => {
+    const api = client();
+    api.getVariants.mockRejectedValueOnce(new ApiError("network_error", "down", { status: 0 }));
+    renderEditor(api);
+    fireEvent.click(await screen.findByTestId("variants-retry-load"));
+    expect(await screen.findByTestId("variants-matrix")).toBeInTheDocument();
+    expect(screen.getByTestId("variants-save")).toBeInTheDocument();
+    expect(api.getVariants).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends the stock each loaded row showed when the shop saves, so live stock is kept", async () => {
+    const api = renderEditor(
+      client({
+        ...existing,
+        variants: [
+          ...existing.variants,
+          {
+            ...existing.variants[0]!,
+            id: "x2",
+            options: ["Blue"],
+            sku: "B",
+            stock_qty: 6,
+          },
+        ],
+      }),
+    );
+    await screen.findByTestId("variants-matrix");
+    fireEvent.click(screen.getByTestId("variants-save"));
+    await waitFor(() => expect(api.replaceVariants).toHaveBeenCalledTimes(1));
+    const payload = api.replaceVariants.mock.calls[0]![1] as {
+      variants: Array<{ stock_qty: number | null; stock_qty_seen?: number }>;
+    };
+    expect(payload.variants[0]).toMatchObject({
+      stock_qty: 4,
+      stock_qty_seen: 4,
+    });
+  });
 });

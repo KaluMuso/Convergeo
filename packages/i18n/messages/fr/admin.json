@@ -245,7 +245,7 @@
     },
     "deliveryZones": {
       "title": "Zones de livraison",
-      "subtitle": "Tranches et frais de livraison à Lusaka (ngwee).",
+      "subtitle": "Tranches et frais de livraison à Lusaka (kwacha).",
       "zoneKey": "Zone",
       "feeNgwee": "Frais (ngwee)",
       "active": "Actif"
@@ -946,10 +946,10 @@
     "title": "Opérations sur les commandes",
     "subtitle": "Recherchez n'importe quelle commande pour effectuer une expédition manuelle, des interventions de statut ou des blocages en séquestre.",
     "search": {
-      "orderId": "ID de commande",
-      "orderIdPlaceholder": "UUID",
+      "orderId": "Numéro de commande",
+      "orderIdPlaceholder": "1A2B3C4D",
       "phone": "Téléphone du client",
-      "phonePlaceholder": "+260…",
+      "phonePlaceholder": "097… ou +260…",
       "vendor": "Slug ou nom du vendeur",
       "vendorPlaceholder": "lusaka-electronics",
       "status": "Statut",
@@ -1319,6 +1319,8 @@
       "retry": "Réessayer",
       "title": "Examen du litige",
       "summary": "Commande {orderId} · {status} · {vendor}",
+      "customerStatement": "Ce que l'acheteur a écrit",
+      "customerStatementEmpty": "Aucun message de l'acheteur n'a été enregistré.",
       "vendorResponse": "Réponse du vendeur",
       "evidenceTitle": "Preuves",
       "contextTitle": "Contexte de la commande",
@@ -1402,13 +1404,13 @@
   },
   "support": {
     "title": "Boîte de réception de l'assistance",
-    "subtitle": "Recherchez des clients par téléphone ou ID, envoyez des réponses prédéfinies via la file d'envoi, et consultez l'historique des interactions.",
+    "subtitle": "Recherchez des clients par téléphone, numéro de commande ou ID, envoyez des réponses prédéfinies via la file d'envoi, et consultez l'historique des interactions.",
     "lookup": {
-      "label": "Téléphone ou ID",
-      "placeholder": "+260… ou UUID de commande/client",
+      "label": "Téléphone, numéro de commande ou ID",
+      "placeholder": "097…, 1A2B3C4D ou un ID complet",
       "submit": "Rechercher",
       "searching": "Recherche…",
-      "needQuery": "Saisissez un numéro de téléphone partiel ou un ID.",
+      "needQuery": "Saisissez un numéro de téléphone, un numéro de commande ou un ID.",
       "error": "Impossible d'effectuer la recherche d'assistance.",
       "empty": "Aucun client ou commande correspondant.",
       "multiple": "Plusieurs résultats — sélectionnez un client"
@@ -1845,7 +1847,7 @@
     },
     "overview": {
       "commercialTitle": "Commandes et paiements",
-      "commercialHint": "Issu uniquement des commandes et des paiements. Payé signifie un paiement réussi.",
+      "commercialHint": "Issu uniquement des commandes et des paiements. Payé signifie un paiement en ligne réussi, ou des espèces enregistrées comme encaissées.",
       "behaviourTitle": "Comportement des acheteurs",
       "dailyTitle": "GMV payé par jour",
       "reconciliation": {
@@ -3094,6 +3096,10 @@
     "notifications": {
       "title": "Notifications échouées",
       "hint": "Aucun compteur de notifications échouées n'est encore disponible dans cette console. Consultez le journal support pour l'historique des messages."
+    },
+    "returns": {
+      "title": "Retours en attente de la boutique",
+      "hint": "Demandes de retour auxquelles la boutique n'a pas encore répondu."
     }
   },
   "app": {
