@@ -12,7 +12,7 @@ vi.mock("../../../../../lib/engagement-api", () => ({ subscribePriceDrop: vi.fn(
 
 const copy = catalog.pdp.value.priceDrop;
 
-function subscribe(result: "ok" | "needs_offers") {
+function subscribe(result: "ok" | "needs_offers" | "saved") {
   vi.mocked(subscribePriceDrop).mockResolvedValue(result);
   render(
     <NextIntlClientProvider locale="en" messages={{ catalog }}>
@@ -38,5 +38,12 @@ describe("PriceDropAlert", () => {
     expect(screen.getByTestId("price-drop-settings-link").getAttribute("href")).toBe(
       "/en/account/preferences",
     );
+  });
+
+  it("only says the alert is saved when nothing is known about email", async () => {
+    subscribe("saved");
+    expect(await screen.findByText(copy.saved)).toBeTruthy();
+    expect(screen.queryByText(copy.subscribed)).toBeNull();
+    expect(screen.queryByTestId("price-drop-settings-link")).toBeNull();
   });
 });

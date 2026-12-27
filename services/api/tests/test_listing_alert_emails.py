@@ -231,7 +231,7 @@ async def test_back_in_stock_is_emailed_without_the_tick(world: World, on: None)
     ],
 )
 def test_saved_price_alert_says_whether_it_can_be_emailed(
-    world: World, prefs: dict[str, Any] | None, ok: bool
+    world: World, on: None, prefs: dict[str, Any] | None, ok: bool
 ) -> None:
     world.profiles["u1"]["notif_prefs"] = prefs
     row = {**world.db.table(SUBS).rows[0]}
@@ -239,13 +239,18 @@ def test_saved_price_alert_says_whether_it_can_be_emailed(
     assert _saved_alert(world, "u1", {**row, "kind": "back_in_stock"}).price_drop_email_ok is None
 
 
-def test_saved_price_alert_is_not_promised_when_the_setting_cannot_be_read() -> None:
+def test_saved_price_alert_says_nothing_about_email_while_switched_off(world: World) -> None:
+    row = {**world.db.table(SUBS).rows[0]}
+    assert _saved_alert(world, "u1", row).price_drop_email_ok is None
+
+
+def test_saved_price_alert_is_not_promised_when_the_setting_cannot_be_read(on: None) -> None:
     class Broken:
         def table(self, _name: str) -> Any:
             raise RuntimeError("database down")
 
     row = {"id": DROP, "listing_id": "l-drop", "kind": "price_drop"}
-    assert _saved_alert(Broken(), "u1", row).price_drop_email_ok is False
+    assert _saved_alert(Broken(), "u1", row).price_drop_email_ok is None
 
 
 def test_consent_rule_only_changes_while_switched_on(on: None) -> None:

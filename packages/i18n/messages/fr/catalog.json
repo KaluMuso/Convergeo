@@ -535,6 +535,7 @@
         },
         "cta": "Créer une alerte prix",
         "subscribed": "Nous vous préviendrons dès que le prix baissera",
+        "saved": "Votre alerte prix est enregistrée.",
         "needsOffers": "Votre alerte est enregistrée, mais nous ne vous enverrons pas encore d'e-mail. Pour recevoir les e-mails de baisse de prix, activez « Envoyez-moi des offres » et l'e-mail dans vos préférences.",
         "settingsLink": "Ouvrir les préférences de notification"
       }

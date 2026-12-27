@@ -35,6 +35,7 @@ from app.services.db_chunk import chunked_in_query
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.moderation.contact_strip import PUBLIC_NOTICE, strip_contacts
 from app.services.notifications.alert_email import alert_email_allowed, hidden_listing_ids
+from app.services.notifications.alert_unsubscribe import alert_emails_enabled
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.notifications.fallback import offers_email_consented
 from app.services.pilot_hide import (
@@ -277,17 +278,20 @@ class ListingAlertOut(BaseModel):
     target_price_ngwee: int | None
     active: bool
     last_notified_at: str | None = None
-    #: Set when a price alert is saved: whether this customer's settings let us email it.
+    #: Set when a price alert is saved and alert emails are switched on: whether this
+    #: customer's settings let us email it. ``None``: the page says nothing about email.
     price_drop_email_ok: bool | None = None
 
 
-def _price_drop_email_ok(client: Any, user_id: str) -> bool:
-    """The same rule the dispatcher applies at sending time. A failed read is a "no"."""
+def _price_drop_email_ok(client: Any, user_id: str) -> bool | None:
+    """The same rule the dispatcher applies at sending time. A failed read is "unknown"."""
+    if not alert_emails_enabled():
+        return None
     try:
         rows = _rows(client.table("profiles").select("notif_prefs").eq("id", user_id).execute())
     except Exception:
         logger.warning("price alert preference read failed", extra=error_fields())
-        return False
+        return None
     prefs = rows[0].get("notif_prefs") if rows else None
     if not isinstance(prefs, dict):
         return False

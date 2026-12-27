@@ -27,7 +27,7 @@ function targetForPreset(preset: Preset, currentPriceNgwee: number): number | un
 export function PriceDropAlert({ listingId, locale, currentPriceNgwee }: PriceDropAlertProps) {
   const t = useTranslations("catalog.pdp.value.priceDrop");
   const [preset, setPreset] = useState<Preset>("any");
-  const [state, setState] = useState<"idle" | "busy" | "done" | "needs_offers">("idle");
+  const [state, setState] = useState<"idle" | "busy" | "done" | "needs_offers" | "saved">("idle");
 
   const targetNgwee = useMemo(
     () => targetForPreset(preset, currentPriceNgwee),
@@ -49,7 +49,7 @@ export function PriceDropAlert({ listingId, locale, currentPriceNgwee }: PriceDr
       emitToastKey("actionFailed", { type: "error" });
       return;
     }
-    setState(result === "ok" ? "done" : "needs_offers");
+    setState(result === "ok" ? "done" : result);
   };
 
   return (
@@ -83,6 +83,10 @@ export function PriceDropAlert({ listingId, locale, currentPriceNgwee }: PriceDr
       {state === "done" ? (
         <p role="status" className="m-0 text-success">
           {t("subscribed")}
+        </p>
+      ) : state === "saved" ? (
+        <p role="status" className="m-0 text-text">
+          {t("saved")}
         </p>
       ) : state === "needs_offers" ? (
         <div role="status" className="flex flex-col gap-1">

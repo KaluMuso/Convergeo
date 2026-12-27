@@ -143,7 +143,9 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 - `otp_login`: login codes are sent by Supabase Auth email, not this outbox.
 - Saved search alerts have no email copy by design until consent rules for email are agreed.
 - Price drop and back in stock emails (#1389) are off by default (`LISTING_ALERT_EMAILS`).
-  The per-item subscription is the consent; email switched off in the profile still wins.
+  Back in stock: the per-item subscription is the consent. Price drop: the person must also have
+  ticked "Send me offers" (checked at sending time; King, 27 Dec 2026). Email switched off in
+  the profile wins for both. A price drop reached before the tick is not emailed later.
   Before switching it on or off, let queued alert rows drain: a row queued in one mode is
   not sent correctly in the other. The tick uses up alerts while emails are off, so a
   restock alert that fired then does not email later.
