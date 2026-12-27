@@ -1145,9 +1145,12 @@ def test_cancel_shipped_order_puts_stock_back_only_when_admin_says_goods_returne
 
     assert _intervene(admin_orders_client, ORDER_ID).status_code == 200
     assert calls[-1]["return_restock"] is False  # old behaviour is the default
+    assert calls[-1]["require_no_courier_job"] is False
 
     assert _intervene(admin_orders_client, ORDER_ID, goods_returned=True).status_code == 200
     assert calls[-1]["return_restock"] is True
+    # The open-courier-job check must run on the locked order row, not only before it.
+    assert calls[-1]["require_no_courier_job"] is True
 
 
 def _shipped_order(fake_client: FakeSupabaseClient) -> None:
