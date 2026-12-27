@@ -1,14 +1,16 @@
 // packages/ui is not in Tailwind's auto scan, so a utility used only inside a shared
 // component is missing from an app's CSS unless that app scans the folder. Each app must
 // scan the whole of packages/ui/src (not a hand-kept list), so a new shared file can't be
-// missed; a shared file that exists must also be reachable by that scan.
+// missed. The check asks Tailwind itself which sources the app's globals.css registers, so
+// a commented-out or mistyped @source line fails here.
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
+import { compile } from "tailwindcss";
 import { describe, expect, it } from "vitest";
 
-const SCAN = '@source "../../../packages/ui/src";';
+const UI_SRC = resolve(__dirname);
 const MUST_EXIST = [
   "checkbox.tsx",
   "radio.tsx",
@@ -19,54 +21,44 @@ const MUST_EXIST = [
   "whatsapp-opt-in-field.tsx",
 ];
 
+async function sourcesOf(app: string) {
+  const file = resolve(__dirname, `../../../apps/${app}/app/globals.css`);
+  const result = await compile(readFileSync(file, "utf8"), {
+    base: dirname(file),
+    loadStylesheet: async (id, base) => {
+      const path = id.startsWith("@vergeo/ui/")
+        ? resolve(__dirname, "..", id.replace("@vergeo/ui/", "src/"))
+        : createRequire(resolve(base, "noop.js")).resolve(
+            id.endsWith(".css") ? id : `${id}/index.css`,
+          );
+      return { path, base: dirname(path), content: readFileSync(path, "utf8") };
+    },
+  });
+  return result.sources.map((source) => ({
+    negated: source.negated,
+    pattern: source.pattern,
+    path: resolve(source.base, source.pattern),
+  }));
+}
+
 describe("Tailwind scans all of packages/ui/src in every app", () => {
   for (const app of ["customer", "vendor", "admin"]) {
-    const css = readFileSync(resolve(__dirname, `../../../apps/${app}/app/globals.css`), "utf8");
-
-    it(`${app} globals.css scans the whole shared folder`, () => {
-      expect(css).toContain(SCAN);
+    it(`${app} scans the whole shared folder`, async () => {
+      const sources = await sourcesOf(app);
+      expect(sources.some((source) => !source.negated && source.path === UI_SRC)).toBe(true);
     });
 
-    it(`${app} globals.css does not skip real component files`, () => {
-      const excludes = [...css.matchAll(/@source not "([^"]+)";/g)].map((m) => m[1]);
-      for (const pattern of excludes) {
-        expect(pattern).toMatch(/\.\{test,stories,spec\}\.|__snapshots__/);
+    it(`${app} only excludes tests, stories and snapshots`, async () => {
+      const excluded = (await sourcesOf(app)).filter((source) => source.negated);
+      for (const source of excluded) {
+        expect(source.pattern).toMatch(/\.\{test,stories,spec\}\.|__snapshots__/);
       }
     });
   }
 
   it("the files the scan is relied on for still exist", () => {
     for (const file of MUST_EXIST) {
-      expect(existsSync(resolve(__dirname, file))).toBe(true);
+      expect(existsSync(resolve(UI_SRC, file))).toBe(true);
     }
   });
-});
-
-// Reading globals.css can still pass when a @source line is commented out, so also compile
-// each app's CSS the way the build does and check classes that only shared files use.
-const CANARIES = [
-  ".size-8", // accent dots (theme-preference.tsx)
-  ".ps-8", // consent field indent (whatsapp-opt-in-field.tsx)
-  ".animate-spin", // button spinner (button.tsx)
-  ".accent-\\[var\\(--primary\\)\\]", // theme radios (theme-preference.tsx)
-];
-
-describe("each app's compiled CSS contains the shared-only utilities", () => {
-  for (const app of ["customer", "vendor", "admin"]) {
-    it(`${app}`, async () => {
-      const appDir = resolve(__dirname, `../../../apps/${app}`);
-      const appRequire = createRequire(resolve(appDir, "package.json"));
-      const postcss = appRequire("postcss") as typeof import("postcss");
-      const tailwind = appRequire("@tailwindcss/postcss") as (
-        opts?: object,
-      ) => import("postcss").Plugin;
-      const file = resolve(appDir, "app/globals.css");
-      const out = await postcss([tailwind({ base: appDir })]).process(readFileSync(file, "utf8"), {
-        from: file,
-      });
-      for (const canary of CANARIES) {
-        expect(out.css, `${app} is missing ${canary}`).toContain(canary);
-      }
-    }, 120_000);
-  }
 });
