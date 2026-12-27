@@ -897,7 +897,7 @@
       "review": "Review",
       "approve": "Approve",
       "reject": "Reject",
-      "rejectReasonShort": "Reason (min 3 characters)",
+      "rejectReasonShort": "Reason (min 3 characters). The shop will see it.",
       "dialog": {
         "title": "Review canonical product",
         "images": "Listing images",
@@ -907,7 +907,7 @@
         "approve": "Approve",
         "reject": "Reject",
         "rejectReason": "Rejection reason",
-        "rejectReasonPlaceholder": "Explain why this product was rejected",
+        "rejectReasonPlaceholder": "Explain why this product was rejected. The shop will see it.",
         "cancel": "Cancel",
         "submitting": "Saving…",
         "success": "Decision recorded.",
@@ -1370,7 +1370,8 @@
       "permissionDenied": "You do not have permission to record phone confirmation.",
       "requiredForDispatch": "Confirm this COD order by phone before dispatch.",
       "notApplicable": "Not a cash-on-delivery order.",
-      "ownShop": "This order is from your own shop. Ask another admin to call and confirm it."
+      "ownShop": "This order is from your own shop. Ask another admin to call and confirm it.",
+      "phoneNeeded": "Your account has no confirmed phone number, so we can't check this is not your own shop. Ask a superadmin to confirm it."
     },
     "delivery": {
       "title": "Delivery and cash",
@@ -1566,6 +1567,8 @@
       "retry": "Retry",
       "title": "Dispute review",
       "summary": "Order {orderId} · {status} · {vendor}",
+      "customerStatement": "What the buyer wrote",
+      "customerStatementEmpty": "No message from the buyer was saved.",
       "vendorResponse": "Vendor response",
       "evidenceTitle": "Evidence",
       "contextTitle": "Order context",
@@ -2735,7 +2738,7 @@
     },
     "overview": {
       "commercialTitle": "Orders and payments",
-      "commercialHint": "From orders and payments only. Paid means a successful payment.",
+      "commercialHint": "From orders and payments only. Paid means a successful online payment, or cash recorded as collected.",
       "behaviourTitle": "Shopper behaviour",
       "dailyTitle": "Paid GMV by day",
       "reconciliation": {

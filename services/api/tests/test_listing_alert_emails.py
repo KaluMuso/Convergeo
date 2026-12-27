@@ -13,6 +13,7 @@ import httpx
 import pytest
 from app.main import create_app
 from app.routers.internal_retention import TickResult, run_listing_alerts
+from app.routers.retention import _saved_alert
 from app.services.notifications.adapters.base import FailureKind, NoopAdapter
 from app.services.notifications.adapters.email import ResendEmailAdapter
 from app.services.notifications.alert_unsubscribe import (
@@ -33,6 +34,12 @@ DROP, STOCK = (f"{n * 8}-1111-4111-8111-111111111111" for n in "12")
 SUBS = "listing_alert_subscriptions"
 
 
+OFFERS_TICKED = {
+    "marketing_email": True,
+    "marketing_email_opt_in_at": "2026-12-23T10:00:00+00:00",
+}
+
+
 class World(InMemoryOutboxStore):
     """Outbox + profiles from the dispatcher fakes; catalogue and alerts from FakeClient."""
 
@@ -42,7 +49,8 @@ class World(InMemoryOutboxStore):
         self.sent: list[dict[str, Any]] = []
         self.broken: str | None = None
         self.user_emails["u1"] = "buyer@example.com"
-        self.profiles["u1"] = {"id": "u1", "locale": "en", "notif_prefs": {}}
+        # "Send me offers" ticked: price drops are only emailed to people who did.
+        self.profiles["u1"] = {"id": "u1", "locale": "en", "notif_prefs": dict(OFFERS_TICKED)}
         self.db.table("vendors").rows.append({"id": "v1", "status": "active"})
         self.db.table("products").rows.append(
             {"id": "p1", "name": "Kettle <b>2L</b>", "slug": "kettle-2l", "status": "active"}
@@ -161,13 +169,92 @@ async def test_off_or_without_a_secret_nothing_changes_and_nothing_is_sent(
         "price_ngwee": 40_000,
         "previous_price_ngwee": 50_000,
     }
-    world.profiles["u1"]["notif_prefs"] = {"email": True}
+    world.profiles["u1"]["notif_prefs"] = {"email": True, **OFFERS_TICKED}
     stats = await world.dispatch()
     assert stats.failed == 1 and world.sent == []
 
 
+def test_price_drop_needs_send_me_offers_and_back_in_stock_does_not(on: None) -> None:
+    ticked = dict(OFFERS_TICKED)
+    assert marketing_consent_ok("email", {}, ticked, "price_drop_alert") is True
+    for prefs in (
+        {},
+        {"email": True},
+        {"marketing_email": True},  # no recorded time: never written by the API
+        {**ticked, "marketing_email": False},
+        {**ticked, "email": False},
+    ):
+        assert marketing_consent_ok("email", {}, prefs, "price_drop_alert") is False
+    assert marketing_consent_ok("email", {}, {}, "back_in_stock_alert") is True
+
+
+@pytest.mark.parametrize("prefs", [{}, {"email": True}, {"marketing_email": False}])
+@pytest.mark.asyncio
+async def test_price_drop_without_the_tick_is_not_emailed(
+    world: World, on: None, prefs: dict[str, Any]
+) -> None:
+    world.profiles["u1"]["notif_prefs"] = dict(prefs)
+    world.only(DROP)
+    world.tick()
+    assert (await world.dispatch()).skipped == 1
+    assert world.sent == []
+    assert world.row()["payload"]["suppression_reason"] == "marketing_opt_out"
+    assert world.profiles["u1"]["notif_prefs"] == prefs  # never ticked for them
+
+
+@pytest.mark.asyncio
+async def test_tick_removed_after_the_alert_was_queued_sends_nothing(
+    world: World, on: None
+) -> None:
+    world.only(DROP)
+    world.tick()
+    world.profiles["u1"]["notif_prefs"] = {**OFFERS_TICKED, "marketing_email": False}
+    assert (await world.dispatch()).skipped == 1
+    assert world.sent == []
+
+
+@pytest.mark.asyncio
+async def test_back_in_stock_is_emailed_without_the_tick(world: World, on: None) -> None:
+    world.profiles["u1"]["notif_prefs"] = {}
+    world.only(STOCK)
+    world.tick()
+    assert (await world.dispatch()).sent == 1
+
+
+@pytest.mark.parametrize(
+    "prefs, ok",
+    [
+        (OFFERS_TICKED, True),
+        ({}, False),
+        ({**OFFERS_TICKED, "email": False}, False),
+        (None, False),
+    ],
+)
+def test_saved_price_alert_says_whether_it_can_be_emailed(
+    world: World, on: None, prefs: dict[str, Any] | None, ok: bool
+) -> None:
+    world.profiles["u1"]["notif_prefs"] = prefs
+    row = {**world.db.table(SUBS).rows[0]}
+    assert _saved_alert(world, "u1", row).price_drop_email_ok is ok
+    assert _saved_alert(world, "u1", {**row, "kind": "back_in_stock"}).price_drop_email_ok is None
+
+
+def test_saved_price_alert_says_nothing_about_email_while_switched_off(world: World) -> None:
+    row = {**world.db.table(SUBS).rows[0]}
+    assert _saved_alert(world, "u1", row).price_drop_email_ok is None
+
+
+def test_saved_price_alert_is_not_promised_when_the_setting_cannot_be_read(on: None) -> None:
+    class Broken:
+        def table(self, _name: str) -> Any:
+            raise RuntimeError("database down")
+
+    row = {"id": DROP, "listing_id": "l-drop", "kind": "price_drop"}
+    assert _saved_alert(Broken(), "u1", row).price_drop_email_ok is None
+
+
 def test_consent_rule_only_changes_while_switched_on(on: None) -> None:
-    for template in ("price_drop_alert", "back_in_stock_alert"):
+    for template in ("back_in_stock_alert",):
         assert marketing_consent_ok("email", {}, {}, template) is True
         for value in (False, "false", 0, "yes"):
             assert marketing_consent_ok("email", {}, {"email": value}, template) is False
@@ -618,3 +705,43 @@ async def test_the_link_opens_the_offer_the_alert_is_about(world: World, on: Non
     world.tick()
     await world.dispatch()
     assert "/en/p/kettle-2l?listing=l-drop" in world.sent[0]["text"]
+
+
+def _hide(world: World, lid: str, how: str) -> None:
+    if how == "wholesale":
+        world.listing(lid)["wholesale"] = True
+    else:
+        world.db.table("listing_images").rows.append(
+            {"listing_id": lid, "cloudinary_public_id": "demo/kettle"}
+        )
+
+
+@pytest.mark.parametrize("by_email", [True, False])
+@pytest.mark.parametrize("how", ["wholesale", "demo"])
+@pytest.mark.parametrize(("sid", "lid"), [(DROP, "l-drop"), (STOCK, "l-stock")])
+def test_no_alert_is_queued_for_a_wholesale_or_demo_offer(
+    world: World, monkeypatch: pytest.MonkeyPatch, sid: str, lid: str, how: str, by_email: bool
+) -> None:
+    if by_email:
+        monkeypatch.setenv("LISTING_ALERT_EMAILS", "true")
+        monkeypatch.setenv("ALERT_UNSUBSCRIBE_SECRET", SECRET)
+    sub = world.only(sid)
+    _hide(world, lid, how)
+    world.tick()
+    assert world.outbox == {}
+    assert sub["baseline_price_ngwee"] == 50_000 and sub["active"] is True
+
+
+@pytest.mark.parametrize("how", ["wholesale", "demo"])
+@pytest.mark.parametrize("sid", [DROP, STOCK])
+@pytest.mark.asyncio
+async def test_an_offer_hidden_after_queueing_is_not_emailed(
+    world: World, on: None, sid: str, how: str
+) -> None:
+    world.only(sid)
+    world.tick()
+    _hide(world, "l-drop" if sid == DROP else "l-stock", how)
+    await world.dispatch()
+    assert (await world.dispatch(DAY)).sent == 0
+    assert world.sent == []
+    assert world.row()["payload"]["suppression_reason"] == "alert_no_longer_valid"

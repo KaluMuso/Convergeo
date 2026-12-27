@@ -16,6 +16,7 @@ from uuid import UUID
 from app.core.site_url import public_site_url
 from app.services.catalog_visibility import active_vendor_ids
 from app.services.listings.availability import is_listing_available
+from app.services.listings.demo import fetch_demo_listing_ids
 from app.services.notifications.alert_unsubscribe import (
     is_alert_email,
     make_unsubscribe_token,
@@ -27,7 +28,7 @@ from app.services.payments.money import ngwee_to_major_str
 FACTS_KEY = "alert_facts"
 _LISTING_COLUMNS = (
     "id, vendor_id, product_id, title_override, price_ngwee, status, stock_mode, stock_qty, "
-    "min_steps, moq, product_class, fulfilment_mode, vendor_capacity_per_week"
+    "min_steps, moq, product_class, fulfilment_mode, vendor_capacity_per_week, wholesale"
 )
 _MAX_TITLE = 120
 _MAX_SUBJECT_TITLE = 70
@@ -180,6 +181,12 @@ def reopen_alert(client: Any, template: str, payload: Mapping[str, Any]) -> None
         ).execute()
 
 
+def hidden_listing_ids(client: Any, listings: list[dict[str, Any]]) -> set[str]:
+    """Wholesale and demo offers: shoppers never see them, so no alert may quote their price."""
+    wholesale = {str(row["id"]) for row in listings if row.get("wholesale")}
+    return wholesale | fetch_demo_listing_ids(client, [str(row["id"]) for row in listings])
+
+
 def item_facts(client: Any, listing: dict[str, Any]) -> dict[str, Any] | None:
     """Title, live price and link of an item a customer can buy now, else ``None``."""
     price = _ngwee(listing.get("price_ngwee"))
@@ -189,6 +196,7 @@ def item_facts(client: Any, listing: dict[str, Any]) -> dict[str, Any] | None:
         or listing.get("status") != "active"
         or not _in_stock(listing)
         or vendor_id not in active_vendor_ids(client, [vendor_id])
+        or hidden_listing_ids(client, [listing])
     ):
         return None
     title = str(listing.get("title_override") or "")

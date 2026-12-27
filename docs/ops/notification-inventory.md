@@ -73,6 +73,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `kyc_revoked`                   | vendor | KYC revoked                              | vendors@       | Dispatcher writes it | no                    |
 | `listing_unpublished`           | vendor | Moderation: listing unpublished          | vendors@       | Dispatcher writes it | no                    |
 | `listing_removed`               | vendor | Moderation: listing removed              | vendors@       | Dispatcher writes it | no                    |
+| `product_not_accepted`          | vendor | Moderation: new product not accepted     | vendors@       | Dispatcher writes it | no                    |
 | `review_removed`                | vendor | Moderation: review removed               | vendors@       | Dispatcher writes it | no                    |
 | `vendor_warned`                 | vendor | Moderation: warning                      | vendors@       | Dispatcher writes it | no                    |
 | `vendor_suspended`              | vendor | Moderation: suspension                   | vendors@       | Dispatcher writes it | no                    |
@@ -108,6 +109,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `dispatch_stale_alert`           | ops | Courier did not accept      | orders@        | -      | yes                   |
 | `vendor_order_unconfirmed_alert` | ops | Vendor slow to confirm      | none           | -      | yes                   |
 | `admin_cod_confirm_call`         | ops | Cash order needs a call     | orders@        | -      | no                    |
+| `admin_refund_owed`              | ops | Refund owed, paid by hand   | orders@        | -      | no                    |
 | `payout_failure_alert`           | ops | Founder alert via n8n email | none           | -      | no                    |
 | `admin_order_support_request`    | ops | Shopper problem report      | orders@        | -      | no                    |
 | `admin-support-reply`            | ops | Admin support reply         | none           | -      | no                    |
@@ -142,7 +144,9 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 - `otp_login`: login codes are sent by Supabase Auth email, not this outbox.
 - Saved search alerts have no email copy by design until consent rules for email are agreed.
 - Price drop and back in stock emails (#1389) are off by default (`LISTING_ALERT_EMAILS`).
-  The per-item subscription is the consent; email switched off in the profile still wins.
+  Back in stock: the per-item subscription is the consent. Price drop: the person must also have
+  ticked "Send me offers" (checked at sending time; King, 27 Dec 2026). Email switched off in
+  the profile wins for both. A price drop reached before the tick is not emailed later.
   Before switching it on or off, let queued alert rows drain: a row queued in one mode is
   not sent correctly in the other. The tick uses up alerts while emails are off, so a
   restock alert that fired then does not email later.

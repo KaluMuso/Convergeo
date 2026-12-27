@@ -469,7 +469,10 @@
           "pct20": "⚠ 20% lower"
         },
         "cta": "⚠ Set price alert",
-        "subscribed": "⚠ We'll notify you when the price drops"
+        "subscribed": "⚠ We'll notify you when the price drops",
+        "saved": "⚠ Your price alert is saved.",
+        "needsOffers": "⚠ Your alert is saved, but we will not email you yet. To get price drop emails, switch on \"Send me offers\" and email in your settings.",
+        "settingsLink": "⚠ Open notification settings"
       }
     },
     "sectionNav": {
@@ -618,7 +621,7 @@
   },
   "delivery": {
     "deliveryToday": "⚠ Leaves the shop today. Most arrive the next working day",
-    "deliveryTomorrow": "⚠ Leaves the shop tomorrow",
+    "deliveryTomorrow": "⚠ Delivery tomorrow",
     "deliveryDays": "⚠ Lusaka delivery in {min}–{max} days",
     "pickupToday": "Pickup today",
     "pickupTomorrow": "Pickup tomorrow",

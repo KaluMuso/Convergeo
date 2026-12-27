@@ -15,7 +15,7 @@ from app.services.ledger.engine import post_transaction
 from app.services.ledger.templates import LedgerTemplate, commission_ngwee_from_bps
 from app.services.orders.state import SYSTEM_ACTOR_ID
 from app.services.payments.fulfillment import escrow_hold_idempotency_key
-from app.services.stock.claim import claim_reservation
+from app.services.stock.claim import claim_reservation, load_reservation_ttl_minutes
 from app.services.vendors.license_enforcement import (
     ExpiredLicenceTarget,
     LicenseEnforcementResult,
@@ -386,6 +386,7 @@ class TestCartReservationSweep:
             listing_id=listing_id,
             checkout_group_id=group_id,
             qty=2,
+            ttl_minutes=load_reservation_ttl_minutes(),
         )
         db.run(
             f"""
@@ -523,7 +524,7 @@ class TestExpiredLicenceSweep:
                 return_value=enforcement,
             ) as enforce_mock,
         ):
-            result = sweep_expired_licenses(_SERVICE, today=date(2026, 8, 6))
+            result = sweep_expired_licenses(_SERVICE, today=date(2026, 8, 6), dry_run=False)
 
         enforce_mock.assert_called_once_with(target, today=date(2026, 8, 6))
         assert result.scanned == 1
@@ -581,16 +582,14 @@ class TestExpiredLicenceSweep:
             """
         )
 
-        result = sweep_expired_licenses(_SERVICE, today=today)
+        result = sweep_expired_licenses(_SERVICE, today=today, dry_run=False)
 
         assert result.scanned >= 1
         assert result.vendors_suspended >= 1
         assert result.listings_removed >= 1
         assert result.audit_rows >= 1
 
-        vendor = db.run(
-            f"SELECT status FROM public.vendors WHERE id = '{VENDOR_A}'::uuid;"
-        )
+        vendor = db.run(f"SELECT status FROM public.vendors WHERE id = '{VENDOR_A}'::uuid;")
         assert vendor.ok and vendor.rows
         assert vendor.rows[0] == "suspended_compliance"
 
