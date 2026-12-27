@@ -172,7 +172,9 @@ def test_receivable_alone_is_not_cash(db: PgConn) -> None:
     assert _award(db, order) == "not_yet"
 
 
-def _many_orders(conn: PgConn, customer: str, count: int, *, cod: bool, vendor: str = VENDOR_A) -> None:
+def _many_orders(
+    conn: PgConn, customer: str, count: int, *, cod: bool, free_booking: bool = False
+) -> None:
     """Delivered orders older than every other one here, with nothing recorded for them."""
     _ok(
         conn,
@@ -187,14 +189,16 @@ def _many_orders(conn: PgConn, customer: str, count: int, *, cod: bool, vendor: 
         ), placed AS (
           INSERT INTO public.orders (id, checkout_group_id, vendor_id, customer_id, status,
             fulfilment, cod, created_at, updated_at)
-          SELECT made.ord, groups.id, '{vendor}', '{customer}', 'delivered', 'pickup',
+          SELECT made.ord, groups.id, '{VENDOR_A}', '{customer}',
+            '{"completed" if free_booking else "delivered"}', 'pickup',
             {str(cod).lower()}, timestamptz '{NOW}' - interval '40 days',
             timestamptz '{NOW}' - interval '40 days' + made.n * interval '1 second'
           FROM made JOIN groups ON groups.id = made.grp
           RETURNING id
         )
         INSERT INTO public.order_events (order_id, from_status, to_status, created_at)
-        SELECT id, 'shipped', 'delivered', timestamptz '{NOW}' - interval '40 days' FROM placed;
+        SELECT id, 'shipped', 'delivered', timestamptz '{NOW}' - interval '40 days' FROM placed
+        WHERE {"false" if free_booking else "true"};
         """,
     )
 
@@ -215,12 +219,18 @@ def _set_updated(conn: PgConn, order: str, days_ago: int) -> None:
     )
 
 
-@pytest.mark.parametrize("waiting", ["cash", "prepaid", "own"])
+@pytest.mark.parametrize("waiting", ["cash", "prepaid", "own", "free booking"])
 def test_two_thousand_waiting_orders_do_not_block_the_next_buyer(
     db: PgConn, waiting: str
 ) -> None:
     owner = VENDOR_A_OWNER if waiting == "own" else _buyer(db)
-    _many_orders(db, owner, 2000, cod=waiting != "prepaid")
+    _many_orders(
+        db,
+        owner,
+        2000,
+        cod=waiting in ("cash", "own"),
+        free_booking=waiting == "free booking",
+    )
     if waiting == "own":
         _ok(
             db,

@@ -194,7 +194,8 @@ begin
         where pl.idempotency_key = 'earn-ord-' || o.id::text
       )
       -- Orders that can wait for weeks, or for ever, must not fill the batch: cash that
-      -- is not recorded, a prepaid order not released to the shop, a shop's own order.
+      -- is not recorded, a prepaid order not released to the shop, a shop's own order, an
+      -- order that was never handed over (a free event booking starts as completed).
       -- points_award_order checks each of these again.
       and (not o.cod or cash.id is not null)
       and (o.cod or o.status = 'completed' or exists (
@@ -205,7 +206,11 @@ begin
         select 1 from public.vendors v
         where v.id = o.vendor_id and v.owner_user_id = o.customer_id
       )
-    -- The id keeps two sweeps at once in the same order, so they can't lock each other out.
+      and exists (
+        select 1 from public.order_events ev
+        where ev.order_id = o.id and ev.to_status in ('delivered', 'completed')
+      )
+    -- The id gives two sweeps at once the same order, so they rarely wait on each other.
     order by o.updated_at, o.id
     limit 2000
   loop
