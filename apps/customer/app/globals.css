@@ -8,11 +8,6 @@
 @source not "../../../packages/ui/src/**/*.{test,stories,spec}.{ts,tsx}";
 @source not "../../../packages/ui/src/**/__snapshots__";
 
-/* packages/ui is not in Tailwind's auto source scan (see theme.css). Scan the
-   shared components whose utilities the customer app otherwise loses: the
-   account AppHeader gutters, the hero arrows, the Select chevron and the
-   ProductCard body padding, and the Tabs underline. */
-
 /* Clip sideways overflow without making html/body a scroll container. `overflow-x: hidden` on
    both turned body into a scroll container that never scrolls, so `position: sticky` bars
    (shop header, PDP nav, cart/checkout bars) never stuck (#1934). `clip` keeps the 360px
