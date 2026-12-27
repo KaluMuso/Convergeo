@@ -1020,6 +1020,8 @@
       "retry": "重试",
       "title": "纠纷审核",
       "summary": "订单 {orderId} · {status} · {vendor}",
+      "customerStatement": "买家的说明",
+      "customerStatementEmpty": "没有保存买家的留言。",
       "vendorResponse": "商家回复",
       "evidenceTitle": "证据",
       "contextTitle": "订单背景",
