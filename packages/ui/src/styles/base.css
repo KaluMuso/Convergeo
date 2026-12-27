@@ -1672,6 +1672,12 @@
   color-scheme: dark;
 }
 
+/* The shared Checkbox tick follows the theme, but chrome (the filter sheet, header) is black
+   with a near-white --primary in BOTH themes, so its ticked box needs the dark tick. */
+.v-chrome input[type="checkbox"]:checked {
+  background-image: var(--checkbox-tick-dark);
+}
+
 .v-chrome--top {
   border-block-end-width: 1px;
 }
