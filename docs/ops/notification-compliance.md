@@ -48,13 +48,13 @@ Keys: `notifications.compliance.stopReply` (per locale file).
 
 ## Consent capture points
 
-| Point                           | What is consented                                                                  | Storage / audit                                                  |
-| ------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| **Signup / checkout (M07-P05)** | Transactional order updates via preferred channel; link to Privacy Policy & Terms. | `profiles.dpa_consent_at`, checkout event log.                   |
-| **WhatsApp first message**      | Meta template opt-in (utility category); STOP footer on every template.            | WhatsApp delivery webhooks → `notification_outbox` status.       |
-| **Marketing nudges (n8n)**      | Only enqueued when user has not STOP'd; deferred outside quiet hours.              | `notif_prefs` channel flags; dedupe keys on outbox rows.         |
-| **STOP inbound (M14-P03)**      | Withdrawal of WhatsApp messages. Email is separate.                                | `notif_prefs` update + support log for unknown senders.          |
-| **Email receipts / KYC**        | Transactional — covered by account creation & vendor agreement.                    | Resend tags include `subject_key` / `body_key` for traceability. |
+| Point                           | What is consented                                                                    | Storage / audit                                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| **Signup / checkout (M07-P05)** | Transactional order updates via preferred channel; link to Privacy Policy & Terms.   | `profiles.dpa_consent_at`, checkout event log.                   |
+| **WhatsApp first message**      | Meta template opt-in (utility category); STOP footer on every template.              | WhatsApp delivery webhooks → `notification_outbox` status.       |
+| **Marketing nudges (n8n)**      | After STOP, only by email and only with email consent; deferred outside quiet hours. | `notif_prefs` channel flags; dedupe keys on outbox rows.         |
+| **STOP inbound (M14-P03)**      | Withdrawal of WhatsApp messages. Email is separate.                                  | `notif_prefs` update + support log for unknown senders.          |
+| **Email receipts / KYC**        | Transactional — covered by account creation & vendor agreement.                      | Resend tags include `subject_key` / `body_key` for traceability. |
 
 ## Locale resolution
 

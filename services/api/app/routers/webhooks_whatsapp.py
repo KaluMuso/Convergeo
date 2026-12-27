@@ -420,61 +420,6 @@ def _enqueue_opt_confirmation(
     return "queued" if inserted is not None else "duplicate"
 
 
-def _write_notif_prefs(
-    client: Any,
-    profile_id: str,
-    prefs: dict[str, Any],
-    *,
-    opted_in: bool,
-    stop_at_iso: str | None = None,
-    phone: str | None = None,
-) -> bool:
-    """Write the prefs; True when a row was updated (False = a newer-or-equal STOP held it).
-
-    When ``phone`` is given the write only lands while that is still the number on the profile:
-    a keyword sent from a number that has since been replaced cannot change the new number's
-    consent (a STOP needs no protection of its own, the replacement already withdrew consent).
-    """
-    # START is an explicit opt-in (timestamped); STOP clears the recorded opt-in.
-    # The keyword came from ``phone``, so the write only lands while that is still the number on
-    # the profile: a START sent from a number that has since been replaced cannot consent the new
-    # one (a STOP needs no protection of its own, the replacement already withdrew consent).
-    opt_in_at = datetime.now(UTC).isoformat() if opted_in else None
-    values: dict[str, Any] = {"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at}
-    if stop_at_iso is not None:
-        # The STOP time goes in the same UPDATE as the opt-out so the decision and its
-        # ordering are one atomic write; START refuses anything not newer than this.
-        values[consent.STOP_MARKER_COLUMN] = stop_at_iso
-    if stop_at_iso is None:
-        plain = client.table(PROFILES_TABLE).update(values).eq("id", profile_id)
-        if phone:
-            plain = plain.eq("phone", phone)
-        plain.execute()
-        return True
-    try:
-        # One conditional UPDATE: the opt-out and the watermark advance together, and only when
-        # no newer STOP is already stored. The database decides, so two STOPs racing each other
-        # (or a stale read) can never move the watermark backwards. Zero rows updated means a
-        # newer-or-equal STOP already holds the opt-out, which is the state we want.
-        stop_query = client.table(PROFILES_TABLE).update(values).eq("id", profile_id)
-        if phone:
-            stop_query = stop_query.eq("phone", phone)
-        response = stop_query.or_(consent.stop_marker_older_filter(stop_at_iso)).execute()
-        return bool(getattr(response, "data", None))
-    except Exception:
-        # Column not deployed yet: the opt-out itself must still apply (safe direction).
-        # No exc_info: a Postgres error can quote the profile row (phone included).
-        logger.warning(
-            "whatsapp stop marker write failed; applying opt-out alone", extra=error_fields()
-        )
-        values.pop(consent.STOP_MARKER_COLUMN, None)
-        fallback = client.table(PROFILES_TABLE).update(values).eq("id", profile_id)
-        if phone:
-            fallback = fallback.eq("phone", phone)
-        fallback.execute()
-        return True
-
-
 def _whatsapp_pref_is_on(client: Any, profile_id: str) -> bool:
     """True if WhatsApp is switched on for the profile, or we cannot tell (fail safe)."""
     try:
@@ -497,35 +442,51 @@ def _whatsapp_pref_is_on(client: Any, profile_id: str) -> bool:
 _START_WRITE_ATTEMPTS = 4
 
 
+def _withdraw_opt_in(client: Any, profile_id: str, *, opt_in_at_iso: str | None = None) -> None:
+    """Clear the recorded WhatsApp yes and nothing else, when the settings cannot be saved.
+
+    The settings are one JSON value, so writing them from an older read could switch an email
+    choice back on. This is best effort: a failure here is logged, never raised.
+    """
+    query = client.table(PROFILES_TABLE).update({"whatsapp_opt_in_at": None}).eq("id", profile_id)
+    if opt_in_at_iso is not None:
+        query = query.eq("whatsapp_opt_in_at", opt_in_at_iso)
+    try:
+        query.execute()
+    except Exception:
+        logger.warning("whatsapp opt-in withdrawal failed", extra=error_fields())
+
+
 def _write_stop(client: Any, profile: dict[str, Any], *, stop_at_iso: str) -> bool:
     """Switch WhatsApp off on the CURRENT row; False when a newer-or-equal STOP already holds it.
 
-    Compare-and-set like START, so an email choice changed a moment ago is not written back
-    from an older read. WhatsApp must go off in every case: when the row cannot be read, or
-    keeps changing, the last value we read is written without the comparison.
+    Compare-and-set like START, so an email choice changed a moment ago is never written back
+    from an older read. If the database refuses every attempt, the settings are left as they
+    are, the recorded yes is withdrawn, and this raises so that Meta delivers the STOP again.
     """
     profile_id = str(profile["id"])
     phone = profile.get("phone")
     current = profile.get("notif_prefs")
+    # The STOP time goes in the same UPDATE as the opt-out, and only while no newer STOP is
+    # stored: two STOPs racing each other can never move the stored time backwards.
+    with_marker = True
     for _ in range(_START_WRITE_ATTEMPTS):
+        values: dict[str, Any] = {
+            "notif_prefs": _stopped_prefs(current),
+            "whatsapp_opt_in_at": None,
+        }
+        if with_marker:
+            values[consent.STOP_MARKER_COLUMN] = stop_at_iso
         try:
-            query = (
-                client.table(PROFILES_TABLE)
-                .update(
-                    {
-                        "notif_prefs": _stopped_prefs(current),
-                        "whatsapp_opt_in_at": None,
-                        consent.STOP_MARKER_COLUMN: stop_at_iso,
-                    }
-                )
-                .eq("id", profile_id)
-            )
+            query = client.table(PROFILES_TABLE).update(values).eq("id", profile_id)
             if isinstance(phone, str) and phone:
+                # A STOP from a replaced number leaves the new number alone.
                 query = query.eq("phone", phone)
             if isinstance(current, dict):
                 query = query.eq("notif_prefs", json.dumps(current, separators=(",", ":")))
-            update = query.or_(consent.stop_marker_older_filter(stop_at_iso)).execute()
-            if getattr(update, "data", None):
+            if with_marker:
+                query = query.or_(consent.stop_marker_older_filter(stop_at_iso))
+            if getattr(query.execute(), "data", None):
                 return True
             response = (
                 client.table(PROFILES_TABLE)
@@ -535,22 +496,17 @@ def _write_stop(client: Any, profile: dict[str, Any], *, stop_at_iso: str) -> bo
                 .execute()
             )
         except Exception:
-            logger.warning("whatsapp stop write failed; writing it plainly", extra=error_fields())
-            break
+            # Maybe the marker column is missing: the opt-out itself must still apply.
+            # No exc_info: a Postgres error can quote the profile row (phone included).
+            logger.warning("whatsapp stop write failed; trying again", extra=error_fields())
+            with_marker = False
+            continue
         row = getattr(response, "data", None)
-        if not isinstance(row, dict):
-            break
-        if row.get("notif_prefs") == current:
-            break  # not a settings change: a newer STOP or a new number holds the row
+        if not isinstance(row, dict) or row.get("notif_prefs") == current:
+            return False  # the account is gone, or a newer STOP or a new number holds the row
         current = row.get("notif_prefs")
-    return _write_notif_prefs(
-        client,
-        profile_id,
-        _stopped_prefs(current),
-        opted_in=False,
-        stop_at_iso=stop_at_iso,
-        phone=phone if isinstance(phone, str) else None,
-    )
+    _withdraw_opt_in(client, profile_id)
+    raise RuntimeError("whatsapp STOP could not be saved")
 
 
 def _write_start_prefs(
@@ -633,17 +589,16 @@ def _same_instant(left: Any, right: str) -> bool:
         return False
 
 
-def _revert_start(client: Any, profile_id: str, *, opt_in_at_iso: str, saved: Any) -> None:
+def _revert_start(client: Any, profile_id: str, *, opt_in_at_iso: str) -> None:
     """Undo THIS unverified START: switch WhatsApp off and leave SMS and email as they were.
 
     The post-write check fails closed, so it also fires when a consent lookup merely failed;
     wiping the other channels then would silently drop unrelated consents. The revert only
     applies while the subscription on the row is the one this START wrote (its opt-in time), so
     a newer START that re-subscribed meanwhile is never undone. Same compare-and-set shape as the
-    START write; if the row keeps changing under us, or cannot be read, WhatsApp is switched
-    off with the last settings we read (``saved`` to begin with).
+    START write. If the row keeps changing under us, only the recorded yes is withdrawn: the
+    other settings are never written from an older read.
     """
-    current = saved
     for _ in range(_START_WRITE_ATTEMPTS):
         response = (
             client.table(PROFILES_TABLE)
@@ -671,7 +626,7 @@ def _revert_start(client: Any, profile_id: str, *, opt_in_at_iso: str, saved: An
         )
         if getattr(update, "data", None):
             return
-    _write_notif_prefs(client, profile_id, _stopped_prefs(current), opted_in=False)
+    _withdraw_opt_in(client, profile_id, opt_in_at_iso=opt_in_at_iso)
 
 
 def _ignore_start(profile_id: str, *, reason: str) -> bool:
@@ -729,10 +684,21 @@ def _handle_opt_keyword(
         # time is stored on the profile in the same write, so an older START can never
         # re-enable it even while the ledger row is still missing.
         stop_iso = event_iso or datetime.now(UTC).isoformat()
-        stop_applied = _write_stop(client, profile, stop_at_iso=stop_iso)
-        for other in profiles[1:]:
-            # The number is saved on more than one account: the person meant all of them.
-            _write_stop(client, other, stop_at_iso=stop_iso)
+        stop_applied = False
+        unsaved = False
+        for target in profiles:
+            # The number may be saved on more than one account: the person meant all of them,
+            # and one that fails must not keep the others switched on.
+            try:
+                applied_here = _write_stop(client, target, stop_at_iso=stop_iso)
+            except RuntimeError:
+                unsaved = True
+                continue
+            if target is profile:
+                stop_applied = applied_here
+        if unsaved:
+            # Fail the webhook so Meta delivers this STOP again and it can finish.
+            raise RuntimeError("whatsapp STOP could not be saved on every account")
         if stop_recorded == "unavailable":
             # The STOP is in force but not on the ledger: an older START could still pass the
             # STOP check later. Fail the webhook so Meta redelivers and the ledger row lands.
@@ -798,7 +764,7 @@ def _handle_opt_keyword(
         ) or consent.profile_stop_at_or_after(
             client, profile_id=profile_id, occurred_at_iso=event_iso
         ):
-            _revert_start(client, profile_id, opt_in_at_iso=opt_in_at, saved=prefs)
+            _revert_start(client, profile_id, opt_in_at_iso=opt_in_at)
             return _ignore_start(profile_id, reason="stop_won_race")
         # Only now promise the subscription.
         _enqueue_opt_confirmation(

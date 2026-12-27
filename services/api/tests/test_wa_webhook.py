@@ -567,6 +567,69 @@ def test_stop_does_not_undo_an_email_choice_made_at_the_same_moment(
     assert store.profiles[PROFILE_ID]["notif_prefs"] == expected
 
 
+def _database_down_after_an_email_choice(
+    store: InMemoryStore, monkeypatch: pytest.MonkeyPatch, *, failures: int
+) -> None:
+    """The person switches email off, then the next ``failures`` settings writes fail."""
+    real_update = store.update_profile
+    calls = {"n": 0}
+
+    def failing(filters: list[tuple[str, str, Any]], payload: dict[str, Any]) -> Any:
+        if "notif_prefs" not in payload:
+            return real_update(filters, payload)
+        calls["n"] += 1
+        if calls["n"] == 1:
+            store.profiles[PROFILE_ID]["notif_prefs"] = {**SAVED, "email": False}
+        if calls["n"] <= failures:
+            raise RuntimeError("database down")
+        return real_update(filters, payload)
+
+    monkeypatch.setattr(store, "update_profile", failing)
+
+
+def test_stop_after_a_failed_save_keeps_the_newest_email_choice(
+    webhook_client: TestClient, store: InMemoryStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store.seed_profile(notif_prefs=dict(SAVED))
+    _database_down_after_an_email_choice(store, monkeypatch, failures=1)
+    assert _post_opt(webhook_client, body="STOP") == 200
+    expected = {**SAVED, "email": False, "whatsapp": False}
+    assert store.profiles[PROFILE_ID]["notif_prefs"] == expected
+
+
+def test_a_stop_that_cannot_be_saved_leaves_email_alone_and_finishes_on_redelivery(
+    webhook_client: TestClient, store: InMemoryStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store.seed_profile(notif_prefs=dict(SAVED))
+    store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] = "2026-12-01T08:00:00+00:00"
+    _database_down_after_an_email_choice(store, monkeypatch, failures=4)
+    now = int(time.time())
+    post = {"body": "STOP", "message_id": "wamid.stop-db-down", "timestamp": now}
+
+    assert _post_opt(webhook_client, **post) == 500  # Meta delivers it again
+    row = store.profiles[PROFILE_ID]
+    assert row["notif_prefs"] == {**SAVED, "email": False}  # untouched, not an older copy
+    assert row["whatsapp_opt_in_at"] is None
+    assert not [r for r in store.outbox.values() if r.get("template") == "compliance_confirmation"]
+
+    assert _post_opt(webhook_client, **post) == 200
+    assert row["notif_prefs"] == {**SAVED, "email": False, "whatsapp": False}
+
+
+def test_a_start_that_cannot_be_undone_never_writes_older_settings_back() -> None:
+    client = MagicMock()
+    opt_in = "2026-12-27T09:00:00+00:00"
+    table = client.table.return_value
+    read = table.select.return_value.eq.return_value.maybe_single.return_value.execute
+    read.return_value.data = {"notif_prefs": dict(SAVED), "whatsapp_opt_in_at": opt_in}
+    write = table.update.return_value.eq.return_value.eq.return_value
+    write.eq.return_value.execute.return_value.data = []  # someone else keeps changing the row
+
+    webhooks_whatsapp._revert_start(client, PROFILE_ID, opt_in_at_iso=opt_in)
+
+    assert table.update.call_args_list[-1].args == ({"whatsapp_opt_in_at": None},)
+
+
 def test_start_changes_nothing_but_whatsapp(
     webhook_client: TestClient,
     store: InMemoryStore,
