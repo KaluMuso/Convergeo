@@ -52,6 +52,10 @@ def confirm_cod_phone(
             message="Phone confirmation applies only to cash-on-delivery orders",
             http_status=409,
         )
+    refuse_own_shop_cash_call(
+        service, vendor_id=row.get("vendor_id"), actor_id=actor_id, actor_roles=actor_roles
+    )
+
     if row.get("cod_phone_confirmed_at"):
         return {
             "order_id": order_id,
@@ -59,13 +63,6 @@ def confirm_cod_phone(
             "cod_phone_confirmed_by": row.get("cod_phone_confirmed_by"),
             "idempotent_replay": True,
         }
-
-    if "superadmin" not in actor_roles and _works_for_shop(service, row.get("vendor_id"), actor_id):
-        raise AppError(
-            code="cod_phone_confirm_own_shop",
-            message="Another admin must confirm a cash order from your own shop",
-            http_status=403,
-        )
 
     confirmed_at = datetime.now(UTC).isoformat()
     update = (
@@ -93,6 +90,22 @@ def confirm_cod_phone(
         "cod_phone_confirmed_by": first.get("cod_phone_confirmed_by", actor_id),
         "idempotent_replay": False,
     }
+
+
+def refuse_own_shop_cash_call(
+    service: ServiceRoleClient,
+    *,
+    vendor_id: object,
+    actor_id: str,
+    actor_roles: frozenset[str],
+) -> None:
+    """Only a superadmin may handle the cash call of an order from their own shop."""
+    if "superadmin" not in actor_roles and _works_for_shop(service, vendor_id, actor_id):
+        raise AppError(
+            code="cod_phone_confirm_own_shop",
+            message="Another admin must handle a cash order from your own shop",
+            http_status=403,
+        )
 
 
 def _one(service: ServiceRoleClient, table: str, columns: str, row_id: str) -> dict[str, Any]:
