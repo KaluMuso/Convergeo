@@ -188,8 +188,11 @@ def _attach_message(
     vendor = sql_uuid(sender.vendor_id, "vendor_id")
     binding = sql_uuid(sender.binding_id, "binding_id")
     message_id = sql_literal(provider_message_id)
-    # Postgres text can't hold a NUL; one in a chat message must not block its delivery.
-    excerpt = "NULL" if raw_excerpt is None else sql_literal(raw_excerpt.replace("\x00", ""))
+    # Postgres text can't hold a NUL or half an emoji; neither may block a message's delivery.
+    excerpt = "NULL"
+    if raw_excerpt is not None:
+        clean = raw_excerpt.replace("\x00", "").encode("utf-8", "replace").decode()
+        excerpt = sql_literal(clean)
     open_statuses = ", ".join(
         sql_literal(status) for status in (state_machine.COLLECTING, state_machine.NEEDS_DETAILS)
     )

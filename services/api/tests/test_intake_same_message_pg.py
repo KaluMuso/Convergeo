@@ -153,14 +153,14 @@ def test_text_is_stored_as_written_and_a_failed_save_leaves_nothing(
         object(),  # type: ignore[arg-type]
         sender=sender,
         provider_message_id="wamid.text",
-        raw_excerpt=text + "\x00",
+        raw_excerpt=text + "\x00\ud83d",  # and half an emoji
     )
     stored = _value(
         db,
         "SELECT encode(convert_to(raw_excerpt, 'UTF8'), 'hex') FROM public.intake_messages "
         "WHERE provider_message_id = 'wamid.text';",
     )
-    assert bytes.fromhex(stored).decode() == text
+    assert bytes.fromhex(stored).decode() == text + "?"
 
     unknown = sessions.VerifiedSender(vendor_id=sender.vendor_id, binding_id=str(uuid.uuid4()))
     _value(

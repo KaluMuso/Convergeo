@@ -250,8 +250,8 @@ def build_ops_money(client: Any, *, lenco_balance_ngwee: int | None) -> dict[str
         logger.warning("ops_money_payouts_due_unreadable")
         payouts_due_ngwee = None
     # A clip is in ``screening`` from the moment the upload slot is given out. After 30
-    # minutes it was either never uploaded, or its callback failed and Cloudinary has
-    # stopped trying (after about 20). Nothing else moves it, and no queue shows it.
+    # minutes it was either never uploaded, or its callback is missing or still broken
+    # (Cloudinary tries for about 20, then clip-callbacks-sweep). No queue shows it.
     clips_stuck: int | None
     try:
         clips_stuck = _count(
