@@ -120,3 +120,9 @@ export function getVendorJoinUrl(locale: string): string {
   const base = getVendorAppUrl() ?? DEFAULT_VENDOR_APP_ORIGIN;
   return `${base}/${locale}${VENDOR_SIGNUP_PATH}`;
 }
+
+/** An event's door scanner, for people invited to its team. Same fallback as sign-in. */
+export function getVendorEventScannerUrl(locale: string, eventId: string): string {
+  const base = getVendorAppUrl() ?? DEFAULT_VENDOR_APP_ORIGIN;
+  return `${base}/${locale}/events/${encodeURIComponent(eventId)}/scan`;
+}

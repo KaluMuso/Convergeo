@@ -40,7 +40,7 @@ class FakeQuery:
     def __init__(self, parent: FakeTable, filters: list[tuple[str, str, Any]]) -> None:
         self._parent = parent
         self._filters = filters
-        self._order: tuple[str, bool] | None = None
+        self._order: list[tuple[str, bool]] = []
         self._limit: int | None = None
         self._maybe_single = False
         self._pending_op: str | None = None
@@ -60,7 +60,7 @@ class FakeQuery:
         return self
 
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
-        self._order = (column, desc)
+        self._order.append((column, desc))
         return self
 
     def limit(self, count: int) -> FakeQuery:
@@ -102,8 +102,7 @@ class FakeQuery:
             return MagicMock(data=updated)
 
         rows = self._apply_filters(self._parent.rows)
-        if self._order is not None:
-            column, desc = self._order
+        for column, desc in reversed(self._order):
             rows = sorted(rows, key=lambda row: row.get(column, ""), reverse=desc)
         if self._limit is not None:
             rows = rows[: self._limit]

@@ -13,10 +13,7 @@ import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import {
   type AddressType,
   type DeliveryPromise,
-  LUSAKA_CUTOFF_HOUR,
   deliveryPromise,
-  daysToFirstDispatch,
-  lusakaHour,
 } from "../../../../../lib/delivery-estimate";
 import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
 import { commonOpenDays, shopConfirmsDay } from "../../../../../lib/shop-open-days";
@@ -83,15 +80,19 @@ type StepFulfilmentProps = {
   pilotMaxOrderNgwee?: number | null;
 };
 
-/** First route the buyer can actually use: delivery when eligible and offered, else pickup. */
+/**
+ * First route the buyer can actually use: delivery when the shop offers it, else pickup.
+ * `delivery_eligible` is the retired free-delivery flag (the API no longer sets it), so it
+ * must not decide anything here: delivery is priced by the buyer's area at the next step.
+ */
 export function defaultFulfilment(group: {
-  delivery_eligible: boolean;
+  delivery_eligible?: boolean;
   delivery_offered?: boolean;
   pickup_offered?: boolean;
 }): "delivery" | "pickup" {
   const deliveryOffered = group.delivery_offered !== false;
   const pickupOffered = group.pickup_offered !== false;
-  if (group.delivery_eligible && deliveryOffered) {
+  if (deliveryOffered) {
     return "delivery";
   }
   if (pickupOffered) {
@@ -298,9 +299,6 @@ export function StepFulfilment({
   const hasMadeToOrder = session.vendor_groups.some((group) =>
     group.items.some((item) => item.fulfilment_mode === "made_to_order"),
   );
-  // Lusaka clock, read once per render; the copy is advisory (vendor confirms dispatch).
-  // First dispatch day skips Sundays and public holidays, so a day-before-a-holiday order
-  // is never told "tomorrow" when tomorrow nobody dispatches.
   const openDays = commonOpenDays(
     choices
       .filter((choice) => choice.fulfilment === "delivery")
@@ -308,13 +306,6 @@ export function StepFulfilment({
         (choice) => session.vendor_groups.find((g) => g.vendor_id === choice.vendor_id)?.open_days,
       ),
   );
-  const dispatchDelay = daysToFirstDispatch(new Date(), openDays);
-  const cutoffCopy: "before" | "after" | "closed" =
-    dispatchDelay === 0
-      ? "before"
-      : dispatchDelay === 1 && lusakaHour(new Date()) >= LUSAKA_CUTOFF_HOUR
-        ? "after"
-        : "closed";
   // The same-day cut-off is a Lusaka dispatch promise: only for delivery, and only
   // while the address is (or may still be) inside a Lusaka delivery zone. Pickup
   // orders and addresses the API placed outside every zone never see it.
@@ -362,13 +353,7 @@ export function StepFulfilment({
         >
           <p className="font-body text-sm font-semibold text-text">{guide.cutoffTitle}</p>
           <p className="font-body text-sm text-text-2">
-            {needsShop
-              ? guide.shopConfirmsDay
-              : cutoffCopy === "before"
-                ? guide.cutoffBefore
-                : cutoffCopy === "after"
-                  ? guide.cutoffAfter
-                  : guide.cutoffClosed}
+            {needsShop ? guide.shopConfirmsDay : guide.cutoffBefore}
           </p>
           {promiseLine && !needsShop ? (
             <p className="font-body text-sm font-semibold text-text" data-testid="checkout-promise">
@@ -465,10 +450,7 @@ export function StepFulfilment({
                     name={`fulfilment-${group.vendor_id}`}
                     label={labels.delivery}
                     checked={fulfilment === "delivery"}
-                    disabled={
-                      (!group.delivery_eligible && group.pickup_offered !== false) ||
-                      group.delivery_offered === false
-                    }
+                    disabled={group.delivery_offered === false}
                     aria-describedby={
                       guide ? `fulfilment-help-delivery-${group.vendor_id}` : undefined
                     }
@@ -536,10 +518,6 @@ export function StepFulfilment({
                 <p className="font-body text-xs text-text-2" data-testid="fulfilment-not-offered">
                   {labels.notOffered}
                 </p>
-              ) : null}
-
-              {!group.delivery_eligible && group.delivery_offered !== false ? (
-                <p className="font-body text-xs text-text-2">{labels.outsideZone}</p>
               ) : null}
             </section>
           );

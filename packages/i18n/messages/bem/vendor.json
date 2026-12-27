@@ -64,7 +64,8 @@
       "primaryCta": "⚠ Book a visit",
       "secondaryCta": "⚠ Lolesheni commissions",
       "existingSellerCta": "Mwalishita kale? Isuleni vendor portal",
-      "freeTierNote": "⚠ Once your ID is verified and approved, you get 30 products in your first month, then 20."
+      "freeTierNote": "⚠ Once your ID is verified and approved, you get 30 products in your first month, then 20.",
+      "subheadlineNow": "⚠ Reach buyers across Zambia with your products and your business profile — all from one vendor app."
     },
     "valueProps": {
       "heading": "Inshila shitano sha kukula",
@@ -87,7 +88,8 @@
       "directory": {
         "title": "Malo a basellers",
         "description": "Get discovered with your storefront, hours, and location on the map."
-      }
+      },
+      "headingNow": "⚠ Ways to grow"
     },
     "commission": {
       "heading": "⚠ Commissions shabula ukubisa",
@@ -106,7 +108,8 @@
         "default": "All other categories",
         "free_events": "Free RSVP events"
       },
-      "rate": "{rate}%"
+      "rate": "{rate}%",
+      "footnoteNow": "⚠ Rates may be reviewed quarterly."
     },
     "howItWorks": {
       "heading": "How it works",
@@ -141,12 +144,13 @@
         "t2": {
           "badge": "Verified business",
           "title": "Lift your caps",
-          "description": "PACRA certificate + company TPIN. Verified badge, supplies tab, and higher limits."
+          "description": "PACRA certificate + company TPIN. Verified badge, supplies tab, and higher limits.",
+          "descriptionNow": "⚠ PACRA certificate + company TPIN. Verified badge and higher limits."
         },
         "t3": {
           "badge": "Premium",
           "title": "Invited partners",
-          "description": "⚠ Extra tools and banner placement eligibility for high-volume sellers."
+          "description": "⚠ For high-volume sellers, by invitation."
         },
         "preferred": {
           "badge": "⚠ Convergeo Preferred",
@@ -159,7 +163,7 @@
       "heading": "⚠ Payouts to Mobile Money",
       "promise": "⚠ Customers can pay by Mobile Money or card. Cash on delivery is available for orders up to K500, including delivery.",
       "promiseNoCash": "⚠ Customers can pay by Mobile Money or card, held safely in escrow until they confirm delivery.",
-      "body": "⚠ We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+      "body": "⚠ We release online payments to your balance when the buyer confirms delivery or 48 hours after the order is marked delivered. If delivery is never recorded, we release the funds 7 days after shipping. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday. The transfer fee (K8.50) is taken off each payout."
     },
     "faq": {
       "heading": "Frequently asked questions",
@@ -170,11 +174,12 @@
         },
         "payout": {
           "question": "When do I get paid?",
-          "answer": "⚠ Online payments count towards your balance once the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+          "answer": "⚠ Online payments count towards your balance once the buyer confirms delivery or the automatic release period ends. During the pilot, our team sends payouts manually. When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday. The transfer fee (K8.50) is taken off each payout."
         },
         "whatCanISell": {
           "question": "What can I sell?",
-          "answer": "Ifintu, services, event tickets, wholesale supplies, and directory listings across our launch categories — groceries, beauty, fashion, electronics, home goods, and more. Prohibited items (used phones, alcohol, pharma, etc.) are blocked."
+          "answer": "Ifintu, services, event tickets, wholesale supplies, and directory listings across our launch categories — groceries, beauty, fashion, electronics, home goods, and more. Prohibited items (used phones, alcohol, pharma, etc.) are blocked.",
+          "answerNow": "⚠ Products across our launch categories — groceries, beauty, fashion, electronics, home goods, and more — plus a directory listing for your shop. Prohibited items (used phones, alcohol, pharma, etc.) are blocked."
         },
         "kyc": {
           "question": "How long does verification take?",
@@ -485,7 +490,7 @@
     },
     "meta": {
       "title": "⚠ Add a product — Convergeo Seller",
-      "description": "Add a product: find it in our list, add a new one, or add a one-off item."
+      "description": "Add a product: find it in our list or add a new one."
     },
     "title": "Create listing",
     "intro": "⚠ Choose how you want to list. Commission is shown before you publish.",
@@ -663,6 +668,8 @@
       "required": "Please fill this in",
       "submitFailed": "We couldn't save your product. Check your internet and try again.",
       "categoryUnavailable": "⚠ That category is not available right now. Pick another one.",
+      "prohibitedListing": "⚠ This item or category can't be sold on Convergeo. Change the name or description, or choose another category.",
+      "searchFailed": "⚠ We couldn't search just now. Check your connection and try again.",
       "standalone_required": "⚠ Classes D and E must be created with Quick list.",
       "wholesale_requires_t2": "Bulk prices need a business papers check first.",
       "product_not_found": "We couldn't find that product. Search again.",
@@ -782,6 +789,11 @@
       "stockLabel": "Stock",
       "stockValue": "{qty}",
       "stockAlways": "Always available",
+      "wholesaleFilter": {
+        "active": "⚠ Wholesale listings only",
+        "empty": "⚠ You have no wholesale listings.",
+        "showAll": "⚠ Show all listings"
+      },
       "decreaseSymbol": "−",
       "increaseSymbol": "+",
       "decreaseStock": "Decrease stock",
@@ -805,6 +817,7 @@
         "unpausing": "Resuming…",
         "publishListing": "⚠ Publish listing",
         "publishingListing": "⚠ Publishing…",
+        "saveFirst": "⚠ Save your changes first.",
         "evidenceRequired": "⚠ Add at least one evidence photo before publishing this listing.",
         "delete": "Delete listing",
         "deleting": "Deleting…",
@@ -906,6 +919,7 @@
       "intro": "Add options like Colour or Size. Each combination gets its own SKU, stock, price and photo.",
       "loading": "Loading options…",
       "loadFailed": "We couldn't load this listing's options.",
+      "loadRetry": "⚠ Try again",
       "saveFailed": "We couldn't save your options. Try again.",
       "saved": "Options saved.",
       "fixErrors": "Fix the highlighted fields, then save again.",
@@ -1339,8 +1353,8 @@
       "packing": "Packing…",
       "shipping": "Saving…",
       "markingReady": "Updating…",
-      "rejectPrompt": "Tell the buyer why you can't do this order.",
-      "rejectLabel": "Reason (the buyer sees this)",
+      "rejectPrompt": "Write why you can't do this order. We keep it in our records. The customer is told the order was cancelled and gets their money back. You cannot undo this.",
+      "rejectLabel": "Reason (kept in our records)",
       "rejectPlaceholder": "e.g. Sold out — sorry",
       "shipPrompt": "Tell the buyer who is bringing it.",
       "shipLabel": "Delivery note",
@@ -1351,7 +1365,7 @@
       "ready_for_collection": "Naipekanya kuli rider",
       "after": {
         "confirm": "The customer is told you accepted. Next you'll pack it.",
-        "reject": "⚠ The order is cancelled and the customer is told why. Convergeo handles any refund.",
+        "reject": "⚠ The order is cancelled and the customer is told it was cancelled. Convergeo handles any refund.",
         "pack": "The customer sees that you're preparing their order.",
         "ship": "Tap when the rider has the parcel. Add the rider's name or phone.",
         "ready_for_pickup": "The customer is told to come and collect it from you.",
@@ -1677,6 +1691,10 @@
           "title": "{count, plural, one {# order is waiting for you} other {# orders are waiting for you}}",
           "body": "Today's 14:00 cut-off has passed. Get them ready now so they leave first on the next run."
         },
+        "ordersWaitingClosed": {
+          "title": "⚠ {count, plural, one {# order is waiting for you} other {# orders are waiting for you}}",
+          "body": "⚠ No deliveries go out today. Get them ready now so they leave on the next working day."
+        },
         "productsInReview": {
           "title": "{count, plural, one {# product waiting for review} other {# products waiting for review}}",
           "body": "⚠ These listings are Live on your side, but buyers can't see them until Convergeo approves the product."
@@ -1777,6 +1795,7 @@
     "refreshing": "Refreshing…",
     "pullToRefresh": "Release to refresh",
     "offlineNotice": "No internet — showing your last saved orders.",
+    "staleNotice": "⚠ We couldn't refresh just now — showing your last saved orders.",
     "empty": "No orders here right now.",
     "emptyCta": "Bweleleni to home",
     "filters": {
@@ -1836,7 +1855,9 @@
       "beforeBody": "Delivery orders accepted, packed and handed to the rider before 14:00 (Lusaka time) go out with today's riders.",
       "urgentBody": "Less than an hour left — finish packing now to make today's riders.",
       "after": "Today's 14:00 dispatch cut-off has passed",
-      "afterBody": "Delivery orders you prepare now go out on the next dispatch run. Pickup orders aren't affected."
+      "afterBody": "Delivery orders you prepare now go out on the next dispatch run. Pickup orders aren't affected.",
+      "closed": "⚠ No deliveries go out today",
+      "closedBody": "⚠ Delivery orders you prepare now go out on the next working day. Pickup orders aren't affected."
     }
   },
   "payouts": {
@@ -1854,7 +1875,7 @@
       "escrowHeld": "⚠ Held in escrow",
       "released": "Ready to send to you (released)",
       "paidOut": "Sent to you (paid out)",
-      "ledgerNote": "⚠ Money from an order is added here after the buyer gets it. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
+      "ledgerNote": "⚠ Money from an order is added here after the buyer gets it. When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday."
     },
     "hold": {
       "noticeTitle": "⚠ Payouts paused for 24 hours",
@@ -1951,7 +1972,7 @@
         "cta": "Add or change payout number"
       }
     },
-    "feeNote": "⚠ When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout."
+    "feeNote": "⚠ When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday. The transfer fee (K8.50) is taken off each payout."
   },
   "scan": {
     "meta": {
@@ -2014,6 +2035,10 @@
         "title": "Invalid PIN",
         "body": "The PIN does not match this order. Ask the customer to check their WhatsApp message."
       },
+      "orderNotFound": {
+        "title": "⚠ Order not found",
+        "body": "⚠ We couldn't find an order with that code. Check the order code and try again."
+      },
       "alreadyClaimed": {
         "title": "Already collected",
         "body": "This pickup was already verified. If you think this is wrong, contact support."
@@ -2051,7 +2076,8 @@
         "success": "Synced {count} tickets",
         "error": "Sync failed — check your connection",
         "lastSynced": "Last synced {time}",
-        "neverSynced": "Not synced yet — connect and sync before doors open"
+        "neverSynced": "Not synced yet — connect and sync before doors open",
+        "tooEarly": "⚠ The ticket list for scanning without a connection opens 12 hours before the start. You can already scan with a connection."
       },
       "offline": {
         "title": "You're offline",
@@ -2134,7 +2160,11 @@
         "holder": "Holder: {name}",
         "tier": "Ticket: {name}",
         "idCheck": "ID check ilefwailwa pa iyi ticket",
-        "scanAnother": "Scan another"
+        "scanAnother": "Scan another",
+        "wrongSession": {
+          "title": "⚠ Different date or event",
+          "body": "⚠ Ticket {ticketId} is not for the session you are checking in. Check the session at the top of the page."
+        }
       },
       "override": {
         "cta": "Ingisha na organiser override",
@@ -2629,6 +2659,7 @@
       "order": "Order {orderId}",
       "statusLabel": "Status",
       "statusDisplay": "Status: {status}",
+      "buyerComplaint": "⚠ What the buyer wrote",
       "customerEvidence": "Customer evidence",
       "evidenceCount": "{count, plural, one {# file} other {# files}}",
       "yourResponse": "Your response",
@@ -3652,7 +3683,9 @@
       "sundayClosed": "Closed on Sundays",
       "contacts": "Contacts",
       "phone": "Shop phone",
+      "phoneHelp": "Buyers can see this number. Don't use a private number.",
       "whatsapp": "WhatsApp number (optional)",
+      "whatsappHelp": "Buyers can see this number and message you on it.",
       "email": "Email (optional)",
       "payout": "Payout",
       "payoutNumber": "Mobile Money payout number",
@@ -3754,7 +3787,7 @@
     "home": {
       "payoutsPilot": {
         "title": "⚠ Payouts to your Mobile Money",
-        "body": "⚠ When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout. Open Payouts to add your payout number."
+        "body": "⚠ When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday. The transfer fee (K8.50) is taken off each payout. Open Payouts to add your payout number."
       }
     },
     "jobs": {
