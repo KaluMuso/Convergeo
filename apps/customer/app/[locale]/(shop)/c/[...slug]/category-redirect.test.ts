@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { childCategoryRedirectPath } from "./category-redirect";
+import { childCategoryRedirectPath, isUnknownCategoryPath } from "./category-redirect";
 
 const ROWS = [
   { slug: "office-stationery", path: "office-stationery" },
@@ -32,5 +32,22 @@ describe("childCategoryRedirectPath", () => {
     expect(childCategoryRedirectPath("en", ["all"], ROWS)).toBeNull();
     expect(childCategoryRedirectPath("en", ["nope"], ROWS)).toBeNull();
     expect(childCategoryRedirectPath("en", [], ROWS)).toBeNull();
+  });
+});
+
+describe("isUnknownCategoryPath", () => {
+  it("flags an address that is not a category", () => {
+    expect(isUnknownCategoryPath(["nope-nothing"], ROWS)).toBe(true);
+    expect(isUnknownCategoryPath(["office-stationery", "nope"], ROWS)).toBe(true);
+  });
+
+  it("accepts real categories, nested paths and the all page", () => {
+    expect(isUnknownCategoryPath(["office-stationery"], ROWS)).toBe(false);
+    expect(isUnknownCategoryPath(["office-stationery", "paper-notebooks"], ROWS)).toBe(false);
+    expect(isUnknownCategoryPath(["all"], ROWS)).toBe(false);
+  });
+
+  it("does not guess when the category list is empty", () => {
+    expect(isUnknownCategoryPath(["anything"], [])).toBe(false);
   });
 });

@@ -3,6 +3,17 @@
     "name": "Convergeo Admin"
   },
   "title": "Admin console",
+  "requestErrors": {
+    "forbidden": "Your role cannot do this. Ask a super admin if you think it should.",
+    "signedOut": "Your session has ended. Sign in again, then retry.",
+    "conflict": "This cannot be done in its current state, or someone else changed it. Reload the page to see the latest before you try again.",
+    "invalid": "Some details are not accepted. Check what you entered and try again.",
+    "rateLimited": "Too many tries in a short time. Wait a minute, then try again.",
+    "notFound": "This record is gone or the link is wrong. Go back to the list and open it again.",
+    "network": "Could not reach the server. Check your connection, reload to see the latest, then try again.",
+    "server": "The server had a problem. Reload to see whether it went through before you try again, and tell the tech team if it keeps happening.",
+    "unknown": "Something went wrong. Try again."
+  },
   "listKit": {
     "toolbar": {
       "search": "Search",
@@ -167,14 +178,29 @@
       },
       "returnsInProgress": {
         "title": "Returns in progress",
-        "subtitle": "Return requests awaiting completion. Read-only.",
+        "subtitle": "Returns still open. The ones waiting for the shop come first; they are overdue after 48 hours without an answer. Read-only.",
         "empty": "No returns in progress.",
         "loading": "Loading returns…",
         "retry": "Try again",
         "permissionDenied": "You do not have permission to view returns.",
         "error": "Could not load returns.",
-        "lane": "Lane {lane}",
-        "openOrder": "Open order"
+        "openOrder": "Open order",
+        "faulty": "Faulty or wrong item",
+        "changedMind": "Changed their mind",
+        "buyer": "Buyer: {name} · {phone}",
+        "shop": "Shop: {name}",
+        "itemTotal": "item total {amount}",
+        "noName": "no name",
+        "noPhone": "no phone",
+        "photos": {
+          "show": "{count, plural, one {Show # photo} other {Show # photos}}",
+          "refresh": "Load the photos again",
+          "loading": "Loading photos…",
+          "none": "No photos were sent.",
+          "error": "Could not load the photos.",
+          "unavailable": "This photo can't be opened.",
+          "alt": "Return photo {number}"
+        }
       },
       "whatsappOutbox": {
         "title": "WhatsApp outbox",
@@ -257,7 +283,7 @@
   },
   "translations": {
     "heading": "Translations",
-    "subheading": "Every user-facing string, grouped by where it lives, with per-language coverage. Edit a translation and Save to store it; Download JSON to publish it into the message files. English is the source of truth; untranslated strings fall back to English.",
+    "subheading": "Every user-facing string, grouped by where it lives, with per-language coverage. Save only keeps your edit as a draft here: it does not change any app or page. To use your translations, Download JSON and send the file to be added to the message files. English is the source of truth; untranslated strings fall back to English.",
     "lensLabel": "View",
     "lens": {
       "l10n": "Localization (coverage)",
@@ -372,9 +398,15 @@
     },
     "deliveryZones": {
       "title": "Delivery zones",
-      "subtitle": "Lusaka delivery bands and fees (ngwee).",
+      "subtitle": "Lusaka delivery bands and fees (kwacha).",
       "zoneKey": "Zone",
       "feeNgwee": "Fee (ngwee)",
+      "feeKwacha": "Fee (K)",
+      "feeRequired": "Enter a fee for {zone}. Type 0 if delivery there is free.",
+      "feeInvalid": "The fee for {zone} is not an amount. Use kwacha, for example 25 or 25.50.",
+      "confirmTitle": "Change {zone}?",
+      "confirmOff": "Switching {zone} off changes what buyers in that area are offered. Place a test order there afterwards to check the delivery fee.",
+      "confirmFree": "This makes delivery in {zone} free for buyers. Confirm only if that is what you want.",
       "active": "Active",
       "empty": "No delivery zones configured yet."
     },
@@ -870,6 +902,8 @@
         "title": "Review canonical product",
         "images": "Listing images",
         "noImages": "No images uploaded.",
+        "approveWithoutPhoto": "I know there is no photo and I want to approve it anyway.",
+        "category": "Category",
         "approve": "Approve",
         "reject": "Reject",
         "rejectReason": "Rejection reason",
@@ -1134,10 +1168,10 @@
     "title": "Order operations",
     "subtitle": "Search any order and run manual dispatch, status interventions, or escrow holds.",
     "search": {
-      "orderId": "Order ID",
-      "orderIdPlaceholder": "UUID",
+      "orderId": "Order number",
+      "orderIdPlaceholder": "1A2B3C4D",
       "phone": "Customer phone",
-      "phonePlaceholder": "+260…",
+      "phonePlaceholder": "097… or +260…",
       "vendor": "Vendor slug or name",
       "vendorPlaceholder": "lusaka-electronics",
       "status": "Status",
@@ -1208,6 +1242,8 @@
       "stepUpcoming": "Upcoming:",
       "copyOrderId": "Copy order ID",
       "advancedEscrow": "Advanced: manual escrow hold / release",
+      "courierSteps": "Courier accepted, picked up and the handover code are recorded on the dispatch board.",
+      "openDispatchBoard": "Open dispatch board",
       "untitledItem": "Unnamed item"
     },
     "dispatch": {
@@ -1333,7 +1369,9 @@
       "failure": "Could not save phone confirmation.",
       "permissionDenied": "You do not have permission to record phone confirmation.",
       "requiredForDispatch": "Confirm this COD order by phone before dispatch.",
-      "notApplicable": "Not a cash-on-delivery order."
+      "notApplicable": "Not a cash-on-delivery order.",
+      "ownShop": "This order is from your own shop. Ask another admin to call and confirm it.",
+      "phoneNeeded": "Your account has no confirmed phone number, so we can't check this is not your own shop. Ask a superadmin to confirm it."
     },
     "delivery": {
       "title": "Delivery and cash",
@@ -1345,6 +1383,7 @@
       "copyPhone": "Copy customer phone number",
       "whatsapp": "WhatsApp",
       "noPhone": "No phone number on file.",
+      "phoneFromCheckout": "Typed at checkout, not verified.",
       "dropoff": "Drop-off (landmark and GPS)",
       "copyAddress": "Copy drop-off address",
       "openMap": "Open map",
@@ -1528,6 +1567,8 @@
       "retry": "Retry",
       "title": "Dispute review",
       "summary": "Order {orderId} · {status} · {vendor}",
+      "customerStatement": "What the buyer wrote",
+      "customerStatementEmpty": "No message from the buyer was saved.",
       "vendorResponse": "Vendor response",
       "evidenceTitle": "Evidence",
       "contextTitle": "Order context",
@@ -1611,13 +1652,13 @@
   },
   "support": {
     "title": "Support inbox",
-    "subtitle": "Look up customers by phone or ID, send canned replies via outbox, and review interaction history.",
+    "subtitle": "Look up customers by phone, order number or ID, send canned replies via outbox, and review interaction history.",
     "lookup": {
-      "label": "Phone or ID",
-      "placeholder": "+260… or order/customer UUID",
+      "label": "Phone, order number or ID",
+      "placeholder": "097…, 1A2B3C4D or a full ID",
       "submit": "Look up",
       "searching": "Searching…",
-      "needQuery": "Enter a partial phone number or ID.",
+      "needQuery": "Enter a phone number, an order number or an ID.",
       "error": "Could not run support lookup.",
       "empty": "No matching customers or orders.",
       "multiple": "Multiple matches — select a customer"
@@ -1697,6 +1738,46 @@
     },
     "errors": {
       "rateLimited": "Too many support messages — try again shortly."
+    },
+    "whatsappShops": {
+      "title": "Shop numbers on WhatsApp",
+      "subtitle": "Choose which shops may see and answer their orders in WhatsApp. Only the owner's own confirmed phone can be connected.",
+      "search": "Shop name",
+      "searchButton": "Search",
+      "loading": "Loading shops…",
+      "empty": "No shop found.",
+      "closed": "This shop is not open yet or is suspended, so it cannot use WhatsApp.",
+      "closedConnected": "The number ending in {last4} is still kept for this shop. Disconnect it to use it for another shop.",
+      "ownerPhone": "The owner's confirmed phone ends in {last4}.",
+      "noOwnerPhone": "The owner has no confirmed phone yet. They can add one in their account.",
+      "connected": "Connected: number ending in {last4}, since {date}",
+      "changed": "The owner's phone has changed, so the number ending in {last4} no longer works. Connect the new one.",
+      "notConnected": "Not connected",
+      "connect": "Connect number",
+      "remove": "Disconnect",
+      "removeAsk": "Disconnect this number? The shop can no longer use the WhatsApp menu.",
+      "removeYes": "Yes, disconnect",
+      "keep": "Keep it",
+      "phone": "The owner's full phone number",
+      "phoneHint": "Ask the owner for it. It must be the same number as in their account.",
+      "phonePlaceholder": "+260…",
+      "save": "Connect",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "saved": "{shop} is connected.",
+      "removed": "{shop} is disconnected.",
+      "previous": "Previous",
+      "next": "Next",
+      "retry": "Try again",
+      "permissionDenied": "Only a full admin can see and connect shop numbers.",
+      "errors": {
+        "load": "The shops could not be loaded.",
+        "phone": "Enter the full number, starting with +260.",
+        "whatsapp_number_mismatch": "This is not the owner's confirmed phone. Check the number with the owner.",
+        "whatsapp_number_taken": "This number is already connected to another shop. Disconnect it there first.",
+        "not_found": "This changed in the meantime. The list is up to date again.",
+        "generic": "That did not work. Please try again."
+      }
     }
   },
   "intake": {
@@ -2520,6 +2601,10 @@
     "notifications": {
       "title": "Failed notifications",
       "hint": "No failed-notification count is available in this console yet. Check the support log for message history."
+    },
+    "returns": {
+      "title": "Returns waiting for the shop",
+      "hint": "Return requests the shop has not answered yet."
     }
   },
   "auditLogUi": {
@@ -2653,7 +2738,7 @@
     },
     "overview": {
       "commercialTitle": "Orders and payments",
-      "commercialHint": "From orders and payments only. Paid means a successful payment.",
+      "commercialHint": "From orders and payments only. Paid means a successful online payment, or cash recorded as collected.",
       "behaviourTitle": "Shopper behaviour",
       "dailyTitle": "Paid GMV by day",
       "reconciliation": {

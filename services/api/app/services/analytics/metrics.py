@@ -1,20 +1,25 @@
 """Convergeo Intelligence 1B-03: authoritative commercial metrics (plan §R-I).
 
-Paid orders, payments and GMV come ONLY from ``orders``, ``order_items``,
+Online payments and their orders come from ``orders``, ``order_items``,
 ``checkout_groups`` and ``payments`` through the SQL function
-``public.analytics_commercial_daily(from, to)`` — the same definition the daily rollup
-stores. Nothing here reads ``analytics_event_log`` or ``funnel_events`` snapshots.
+``public.analytics_commercial_daily(from, to)`` (the numbers the daily rollup stores).
+Collected cash is added from ``ledger_transactions``. Nothing here
+reads ``analytics_event_log`` or ``funnel_events`` snapshots.
 
 Definitions (Africa/Lusaka reporting days, OD-9; timestamps stored in UTC):
 
 * **orders placed** — orders created that day (any status).
-* **orders paid** — orders whose checkout group has a payment with ``status='success'``.
+* **orders paid** — orders whose checkout group has a payment with ``status='success'``
+  (from the SQL function), plus cash on delivery orders whose cash is recorded as collected
+  in the ledger (added here, see ``CASH_COLLECTED_SQL``). Orders count on the day they were
+  created, so a cash order joins its day when the money is taken.
 * **paid GMV** — ``sum(qty * unit_price_ngwee) + delivery_fee_ngwee`` over paid orders that
   are not cancelled. Integer ngwee throughout; no float ever touches money.
 * **AOV** — paid GMV / paid checkouts, rounded half-up to a whole ngwee (integer math).
 * **payment reconciliation** — per day, successful payments must equal paid checkouts
   (one success per group) and their amounts must equal the groups' ``total_ngwee``. A
-  mismatch is reported as a data-quality flag; nothing is corrected.
+  mismatch is reported as a data-quality flag; nothing is corrected. Cash is not part of
+  this check, because it has no payment row.
 """
 
 from __future__ import annotations
@@ -23,10 +28,24 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Final
 
+from app.services.analytics.reporting_day import REPORTING_TZ_NAME
 from app.services.orders.audit import run_sql_script, sql_literal
 
 STATEMENT_TIMEOUT: Final = "10s"
 MAX_RANGE_DAYS: Final = 366
+
+# The successful online payment of order ``o``'s checkout, and the collection of its cash (or
+# of a payment at the door). All collections of one order share one ledger key, so this is
+# true at most once per order.
+PAYMENT_SUCCEEDED_SQL: Final = (
+    "EXISTS (SELECT 1 FROM public.payments p "
+    "WHERE p.checkout_group_id = o.checkout_group_id AND p.status = 'success')"
+)
+CASH_COLLECTED_SQL: Final = (
+    "EXISTS (SELECT 1 FROM public.ledger_transactions clt "
+    "WHERE clt.idempotency_key = 'cod-collect-' || o.id::text)"
+)
+PAID_SQL: Final = f"({PAYMENT_SUCCEEDED_SQL} OR {CASH_COLLECTED_SQL})"
 
 _COLUMNS: Final = (
     "day",
@@ -54,11 +73,13 @@ class CommercialDay:
     payments_succeeded_ngwee: int
     paid_checkout_total_ngwee: int
     gmv_paid_ngwee: int
+    # Checkouts settled in cash, already included in ``paid_checkouts``.
+    cash_checkouts: int = 0
 
     @property
     def payment_mismatch(self) -> bool:
         return (
-            self.payments_succeeded != self.paid_checkouts
+            self.payments_succeeded != self.paid_checkouts - self.cash_checkouts
             or self.payments_succeeded_ngwee != self.paid_checkout_total_ngwee
         )
 
@@ -88,15 +109,36 @@ def _validate_range(start: date, end: date) -> None:
         raise ValueError(f"range exceeds {MAX_RANGE_DAYS} days")
 
 
+def _cash_cte(start: date, end: date) -> str:
+    """Collected cash orders per Lusaka day, leaving out checkouts that were paid online."""
+    tz = sql_literal(REPORTING_TZ_NAME)
+    first = f"({sql_literal(start.isoformat())}::date)"
+    last = f"({sql_literal(end.isoformat())}::date + 1)"
+    return (
+        f"cash AS (SELECT (o.created_at AT TIME ZONE {tz})::date AS day, count(*) AS orders, "
+        "count(DISTINCT o.checkout_group_id) AS checkouts, "
+        "coalesce(sum(o.delivery_fee_ngwee + coalesce((SELECT "
+        "sum(oi.qty::bigint * oi.unit_price_ngwee) FROM public.order_items oi "
+        "WHERE oi.order_id = o.id), 0)) FILTER (WHERE o.status <> 'cancelled'), 0)::bigint "
+        "AS gmv_ngwee FROM public.orders o "
+        f"WHERE o.created_at >= ({first}::timestamp AT TIME ZONE {tz}) "
+        f"AND o.created_at < ({last}::timestamp AT TIME ZONE {tz}) "
+        f"AND {CASH_COLLECTED_SQL} AND NOT {PAYMENT_SUCCEEDED_SQL} GROUP BY 1)"
+    )
+
+
 def commercial_daily(start: date, end: date) -> list[CommercialDay]:
     """One row per Lusaka reporting day in ``[start, end]`` (zero-filled)."""
     _validate_range(start, end)
     script = (
         "BEGIN;\n"
         f"SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}';\n"
-        "SELECT concat_ws('|', " + ", ".join(_COLUMNS) + ") "
+        f"WITH {_cash_cte(start, end)} "
+        "SELECT concat_ws('|', " + ", ".join(f"d.{column}" for column in _COLUMNS) + ", "
+        "coalesce(cash.orders, 0), coalesce(cash.checkouts, 0), coalesce(cash.gmv_ngwee, 0)) "
         "FROM public.analytics_commercial_daily("
-        f"{sql_literal(start.isoformat())}::date, {sql_literal(end.isoformat())}::date);\n"
+        f"{sql_literal(start.isoformat())}::date, {sql_literal(end.isoformat())}::date) d "
+        "LEFT JOIN cash ON cash.day = d.day ORDER BY d.day;\n"
         "COMMIT;\n"
     )
     result = run_sql_script(script)
@@ -105,20 +147,22 @@ def commercial_daily(start: date, end: date) -> list[CommercialDay]:
     days: list[CommercialDay] = []
     for row in result.rows:
         parts = row.strip().split("|")
-        if len(parts) != len(_COLUMNS):
+        if len(parts) != len(_COLUMNS) + 3:
             continue
+        cash_orders, cash_checkouts, cash_gmv = (int(part) for part in parts[10:])
         days.append(
             CommercialDay(
                 day=date.fromisoformat(parts[0]),
                 checkouts_started=int(parts[1]),
                 orders_placed=int(parts[2]),
                 orders_cancelled=int(parts[3]),
-                orders_paid=int(parts[4]),
-                paid_checkouts=int(parts[5]),
+                orders_paid=int(parts[4]) + cash_orders,
+                paid_checkouts=int(parts[5]) + cash_checkouts,
                 payments_succeeded=int(parts[6]),
                 payments_succeeded_ngwee=int(parts[7]),
                 paid_checkout_total_ngwee=int(parts[8]),
-                gmv_paid_ngwee=int(parts[9]),
+                gmv_paid_ngwee=int(parts[9]) + cash_gmv,
+                cash_checkouts=cash_checkouts,
             )
         )
     return days

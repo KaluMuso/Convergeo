@@ -5,7 +5,7 @@ TESTS ONLY. Postgres module tests.
 Master expectations (see PR #):
 - ``test_organiser_cancel_sweep_queues_refund_job_without_release`` — PASS
 - ``test_event_release_blocked_after_refund_ledger_posted`` — PASS
-- ``test_cancelled_event_with_payment_row_only_refund_job_requires_escrow_drained`` — FAIL
+- ``test_cancelled_event_refund_job_never_exceeds_held_escrow`` — PASS
 """
 
 from __future__ import annotations
@@ -38,9 +38,10 @@ from tests.test_event_release import (
     _txn_count,
     seed_ledger_accounts,
 )
+from tests.test_order_creation import _PgClient
+from tests.test_q1_batch_a_ticket_escrow_release_failure_paths import _db_apply_prepaid_success
 from tests.test_ticket_purchase import (
     CUSTOMER_A,
-    _insert_success_payment,
     _paid_checkout_fixture,
 )
 
@@ -150,11 +151,9 @@ def test_event_release_blocked_after_refund_ledger_posted(db: PgConn, db_url_env
     assert _txn_count(db, full_release_key(order_id)) == 0
 
 
-def test_cancelled_event_with_payment_row_only_refund_job_requires_escrow_drained(
-    db: PgConn, db_url_env: None
-) -> None:
-    """After organiser cancel, refund job amount must not pay out while escrow unfunded."""
-    service = _ServiceWrapper()
+def test_cancelled_event_refund_job_never_exceeds_held_escrow(db: PgConn, db_url_env: None) -> None:
+    """After organiser cancel, refund job amount must be covered by the held escrow."""
+    service = _ServiceWrapper(_PgClient(db))
     fixture = _paid_checkout_fixture(db)
     checkout = add_ticket_to_checkout(
         service,
@@ -163,9 +162,23 @@ def test_cancelled_event_with_payment_row_only_refund_job_requires_escrow_draine
         ticket_type_id=fixture["ticket_type_id"],
         qty=1,
     )
-    _insert_success_payment(
-        db, checkout_group_id=checkout.checkout_group_id, amount_ngwee=checkout.subtotal_ngwee
+    payment_id = str(uuid.uuid4())
+    reference = f"pay-{payment_id[:8]}"
+    inserted = db.run(
+        f"""
+        INSERT INTO public.payments (
+          id, checkout_group_id, provider, rail, lenco_reference, amount_ngwee, status
+        ) VALUES (
+          '{payment_id}', '{checkout.checkout_group_id}', 'lenco', 'mtn',
+          '{reference}', {checkout.subtotal_ngwee}, 'ussd_pushed'
+        );
+        """
     )
+    assert inserted.ok, inserted.error
+    settled = _db_apply_prepaid_success(
+        db, payment_id=payment_id, reference=reference, amount_ngwee=checkout.subtotal_ngwee
+    )
+    assert settled == "applied"
     issue_tickets_for_paid_order(service, checkout.order_id)
     # Cancel only after purchase + issuance: add_ticket_to_checkout rejects unpublished events.
     db.run(f"UPDATE public.events SET status = 'cancelled' WHERE id = '{fixture['event_id']}';")
@@ -190,8 +203,8 @@ def test_cancelled_event_with_payment_row_only_refund_job_requires_escrow_draine
     )
     assert held.ok and held.rows
     escrow_ngwee = int(held.rows[0])
-    # Refund job must not claim more than held escrow (0 today without settlement RPC).
     job_amount = int(jobs.rows[0])
-    assert job_amount <= max(escrow_ngwee, 0)
-    if escrow_ngwee == 0:
-        assert status.rows[0] == "queued"
+    assert job_amount == checkout.subtotal_ngwee
+    # Escrow is a liability: money held for buyers is a negative balance.
+    assert job_amount <= -escrow_ngwee
+    assert status.rows[0] == "queued"

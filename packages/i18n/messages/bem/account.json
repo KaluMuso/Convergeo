@@ -28,7 +28,8 @@
     "signingOut": "Ilefuma…",
     "following": "Ifyo mukonka",
     "rewards": "⚠ Rewards",
-    "people": "⚠ People"
+    "people": "⚠ People",
+    "enquiries": "⚠ Messages"
   },
   "title": "Account yandi",
   "hub": {
@@ -121,10 +122,7 @@
     "analytics": {
       "title": "Analytics",
       "description": "⚠ Tumwafwe ukusuma Convergeo pa kutwebelela ukumona ifyo mubomfya, nga amapeji mwingila.",
-      "toggleLabel": "Ukwabana ifyo mubomfya",
-      "on": "Kuli: tulemona amapeji mwingila, kabili panuma ya kwingila tulemulumanya ku akaunti yenu. Ifilumanya fisulwa panuma ya matazi 30.",
-      "off": "Cilekwa: tusunga fye ubwingi bwa bantu (anonymous counts), nga bangaye bamona peji. Takuli ifyo mwacita ifisungwa, kabili takuli cilumenwe kuli imwe.",
-      "gpc": "Browser yenu iletuma Global Privacy Control, ico analytics ilekwa. Tulesunga ico browser yenu ilanda."
+      "toggleLabel": "Ukwabana ifyo mubomfya"
     }
   },
   "birthday": {
@@ -194,5 +192,33 @@
     "errors": {
       "rateLimited": "⚠ Too many requests. Please try again shortly."
     }
+  },
+  "enquiries": {
+    "title": "⚠ Messages to shops",
+    "intro": "⚠ Your questions to shops, and their answers.",
+    "loading": "⚠ Loading messages…",
+    "loadFailed": "⚠ We could not load your messages. Check your connection and try again.",
+    "retry": "⚠ Try again",
+    "empty": "⚠ No messages yet. Use Contact seller on a product to ask a question.",
+    "unknownSubject": "⚠ A listing",
+    "you": "⚠ You",
+    "them": "⚠ Shop",
+    "statusOpen": "⚠ Waiting for the shop",
+    "statusAnswered": "⚠ Shop replied",
+    "statusClosed": "⚠ Closed",
+    "replyLabel": "⚠ Your message",
+    "send": "⚠ Send",
+    "sending": "⚠ Sending…",
+    "sendFailed": "⚠ Your message was not sent. Try again.",
+    "close": "⚠ Close conversation",
+    "closeConfirm": "⚠ Yes, close it",
+    "closeCancel": "⚠ Keep it open",
+    "closing": "⚠ Closing…",
+    "closeFailed": "⚠ We could not close this conversation. Try again.",
+    "closedNote": "⚠ This conversation is closed. No new messages can be sent.",
+    "sent": "⚠ Message sent.",
+    "sendRejected": "⚠ This message has content we do not allow. Change it and try again.",
+    "tooFast": "⚠ You are sending too fast. Wait a few minutes and try again.",
+    "older": "⚠ Show older conversations"
   }
 }

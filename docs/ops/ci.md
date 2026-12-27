@@ -24,7 +24,7 @@ lint job plus the demo seed helper and broad RLS-matrix smoke step inside `rls`.
 | Migration replay (fast)        | `migrations`          | Dockerless Postgres 16 replay of all `supabase/migrations/*.sql` (sorted) via [`scripts/ci/migration-replay.sh`](../../scripts/ci/migration-replay.sh) — catches immutability, ordering, and column-reference bugs in seconds. A second blocking step runs `check-staging-schema.sh` (schema RLS + `security_invoker`) post-replay | yes       |
 | Database / typegen drift       | `db`                  | Full Supabase stack `db reset --no-seed`, typegen, and `git diff` on `packages/types/src/db.ts`                                                                                                                                                                                                                                    | yes       |
 | RLS isolation matrix           | `rls`                 | Blocking curated DB-backed integration set; demo seed and the broad `tests/rls` step remain advisory with `continue-on-error` until full DB isolation exists                                                                                                                                                                       | partial   |
-| Money DB-trigger integration   | `money-db-triggers`   | Release, accounting, and reconciliation trigger tests against isolated Postgres resets                                                                                                                                                                                                                                             | yes       |
+| Money DB-trigger integration   | `money-db-triggers`   | Release, accounting, and reconciliation trigger tests against isolated Postgres resets, then every file in `scripts/ci/api-db-test-files.txt` (a skip fails)                                                                                                                                                                       | yes       |
 | COD production-container smoke | `cod-container-smoke` | Builds the real API runtime image and drives one COD order when API/Dockerfile/workflow paths change; skips heavy steps on unrelated PRs                                                                                                                                                                                           | yes       |
 
 ### Perf workflow (`perf.yml`)
@@ -35,6 +35,8 @@ lint job plus the demo seed helper and broad RLS-matrix smoke step inside `rls`.
 | Bundle guard      | yes       | ≤150 KB gz first-load JS (CLAUDE.md #7)                                                    |
 | Image lint        | yes       | Next/Image + format discipline                                                             |
 | Lighthouse CI     | **yes**   | `lighthouserc.json` assertMatrix — a11y/SEO/best-practices + CI perf/LCP floors (see file) |
+
+Pushes to `master` share one queue, as in `ci.yml`: the running run finishes and only the newest commit waits. A commit that is overtaken gets no performance result of its own, so `release/pilot-*` pushes run the workflow for the release commit.
 
 ### Job ordering
 

@@ -136,6 +136,11 @@ export function DeliveryTermsCard({ client: injected }: Props) {
     if (ngwee !== terms.free_delivery_min_ngwee) void save({ free_delivery_min_ngwee: ngwee });
   };
 
+  // Shop's own delivery is not offered during the pilot (a Convergeo courier delivers).
+  // A shop that already chose it keeps seeing it, so it can switch away.
+  const methods = METHODS.filter(
+    (method) => method !== "self_delivery" || terms.free_delivery_method === "self_delivery",
+  );
   const confirmMethod = pending?.free_delivery_method ?? terms.free_delivery_method;
 
   return (
@@ -196,7 +201,7 @@ export function DeliveryTermsCard({ client: injected }: Props) {
 
       <fieldset className="flex flex-col gap-1 border-0 p-0" disabled={saving}>
         <legend className="mb-1 text-sm font-medium text-text">{t("methodHeading")}</legend>
-        {METHODS.map((method) => (
+        {methods.map((method) => (
           <div key={method} className="flex flex-col">
             <Radio
               name="free-delivery-method"

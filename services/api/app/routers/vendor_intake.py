@@ -32,6 +32,7 @@ from uuid import UUID
 
 from app.core.auth import CurrentUser, require_role
 from app.core.ratelimit import bump_rate_counter, raise_rate_limited
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.vendor_listings import create_listing_for_vendor
@@ -506,7 +507,11 @@ async def redeem_review_link(
     return _detail(service_client, session=session)
 
 
-@router.patch("/sessions/{session_id}/draft", response_model=IntakeSessionDetail)
+@router.patch(
+    "/sessions/{session_id}/draft",
+    response_model=IntakeSessionDetail,
+    dependencies=[Depends(enforce_registered_policy)],
+)
 def patch_intake_draft(
     session_id: str,
     body: DraftPatchRequest,
@@ -583,7 +588,11 @@ def patch_intake_draft(
     return _detail(service_client, session=refreshed)
 
 
-@router.post("/sessions/{session_id}/submit", response_model=SubmitResponse)
+@router.post(
+    "/sessions/{session_id}/submit",
+    response_model=SubmitResponse,
+    dependencies=[Depends(enforce_registered_policy)],
+)
 def submit_intake_session(
     session_id: str,
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],

@@ -73,7 +73,7 @@ INVENTORY: tuple[Entry, ...] = (
     _e("rfq_quoted", "customer", "Provider sends a quote", "db_trigger"),
     _e("rfq_reply", "auto", "Counterparty replies on a request", "python"),
     _e("rfq_expired", "customer", "Request expired with no quote", "python"),
-    _e("enquiry_reply", "customer", "Seller replies to a question", "python"),
+    _e("enquiry_reply", "customer", "Seller replies to a question", "python", "/account/enquiries"),
     _e("event_cancelled", "customer", "Event cancelled", "python", "/account/tickets"),
     _e(
         "event_schedule_changed",
@@ -89,7 +89,7 @@ INVENTORY: tuple[Entry, ...] = (
     _e("service_quote_accepted", "vendor", "Customer accepts a quote", "db_trigger"),
     _e("rfq_opened", "vendor", "Customer opens a request", "db_trigger"),
     _e("rfq_job_broadcast", "vendor", "Job matches the vendor's category", "db_trigger"),
-    _e("enquiry_opened", "vendor", "Customer asks a question", "python"),
+    _e("enquiry_opened", "vendor", "Customer asks a question", "python", "/enquiries"),
     _e("product_question_asked", "vendor", "Customer asks a product question", "python"),
     _e("review_received", "vendor", "Customer leaves a review", "python"),
     _e("return-vendor-action-required", "vendor", "Customer starts a return", "python"),
@@ -144,8 +144,7 @@ INVENTORY: tuple[Entry, ...] = (
     _e("vendor_order_unconfirmed_alert", "ops", "Vendor slow to confirm", "n/a", kind=_OPS),
     _e("admin_cod_confirm_call", "ops", "Cash order needs a confirmation call", "n/a", kind=_OPS),
     _e("payout_failure_alert", "ops", "Founder alert via n8n email", "n/a", kind=_OPS),
-    _e("order-support-request", "ops", "Support record", "n/a", kind=_OPS),
-    _e("lane1-return-intent", "ops", "Return intent record", "n/a", kind=_OPS),
+    _e("admin_order_support_request", "ops", "Shopper problem report to support", "n/a", kind=_OPS),
     _e("admin-support-reply", "ops", "Admin support reply", "n/a", kind=_OPS),
     _e("beta_feedback", "ops", "Beta feedback to the team", "n/a", kind=_OPS),
     # --- Marketing: consent + quiet hours, not part of the never-silent set -------------

@@ -105,7 +105,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Delivery and pickup information",
-      "message": "Mobile Money and card payments held in escrow · Lusaka delivery"
+      "message": "Online payments are held by Convergeo until you confirm delivery · Lusaka delivery"
     },
     "merchPreview": {
       "banner": "Draft preview — merchandising changes are not live until you publish in admin."
@@ -608,13 +608,6 @@
         "cta": "Set price alert",
         "subscribed": "We'll notify you when the price drops"
       }
-    },
-    "support": {
-      "heading": "Need help from Convergeo?",
-      "body": "Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
-      "phone": "Call support",
-      "whatsapp": "WhatsApp support",
-      "whatsappPrefill": "Hi Convergeo — I need help with a product on the site."
     }
   },
   "returnableBadge": {
@@ -633,7 +626,7 @@
     "title": "Compare sellers",
     "subtitle": "See prices from different sellers for the same thing.",
     "noProductTitle": "Choose a product to compare",
-    "noProductBody": "Open a product page with more than one seller, then use Compare sellers. This page never invents comparison data.",
+    "noProductBody": "Open a product page with more than one seller, then use Compare sellers. We only show details the shop gave us.",
     "unavailableTitle": "Comparison unavailable",
     "unavailableBody": "We could not load seller comparison for this product. The product page may still work.",
     "singleSellerTitle": "Only one seller right now",

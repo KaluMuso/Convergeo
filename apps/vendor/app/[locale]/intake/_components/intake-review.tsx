@@ -341,6 +341,7 @@ export function IntakeReview({ locale, sessionId }: IntakeReviewProps) {
               placeholder: t("listings.attach.searchPlaceholder"),
               searching: t("listings.attach.searching"),
               empty: t("listings.attach.empty"),
+              failed: t("listings.errors.searchFailed"),
               hint: t("listings.attach.hint"),
             }}
           />
