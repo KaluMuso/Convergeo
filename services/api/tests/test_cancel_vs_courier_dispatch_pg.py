@@ -147,11 +147,13 @@ def _in_thread(fn: Callable[[], Any]) -> tuple[threading.Thread, dict[str, Any]]
 
 def _wait_until_blocked(db: PgConn, order_id: str, box: dict[str, Any]) -> None:  # noqa: F811
     """Wait until another session is queued behind the order row lock."""
-    for _ in range(100):
+    for _ in range(400):
         waiting = _sql_ok(
             db,
             "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
-            "AND state = 'active' AND pid <> pg_backend_pid()",
+            "AND state = 'active' AND pid <> pg_backend_pid() "
+            # Other test files run at the same time in their own databases on this server.
+            "AND datname = current_database()",
         )[0]
         if int(waiting) >= 1:
             return
