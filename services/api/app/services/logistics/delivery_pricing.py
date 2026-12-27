@@ -31,6 +31,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from app.errors import AppError
+
 DeliveryFunding = Literal["customer", "vendor", "vendor_self", "platform"]
 FreeDeliveryMethod = Literal["platform_courier", "self_delivery"]
 
@@ -151,6 +153,18 @@ def vendor_group_is_free(
     return all(line.free_delivery for line in group)
 
 
+def required_zone_fee(zone: str, zone_fees: Mapping[str, int]) -> int:
+    """The zone's fee. A missing fee is refused."""
+    if zone not in zone_fees:
+        raise AppError(
+            code="checkout.outside_delivery_zone",
+            message="Delivery is not available for this address right now",
+            http_status=422,
+            details={"notice_key": "checkout.checkout.outsideZone", "pickup_only": True},
+        )
+    return _int(zone_fees[zone], "zone fee")
+
+
 def base_group_fee(
     vendor_id: str,
     zone: str | None,
@@ -162,7 +176,7 @@ def base_group_fee(
         return 0
     if group_fees is not None and vendor_id in group_fees:
         return _int(group_fees[vendor_id], "group fee")
-    return _int(zone_fees.get(zone, 0), "zone fee")
+    return required_zone_fee(zone, zone_fees)
 
 
 def price_delivery_groups(
