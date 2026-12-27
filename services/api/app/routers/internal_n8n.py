@@ -182,12 +182,15 @@ def _tick_envelope(
 
 
 def fetch_kyc_stalled(client: Any) -> list[dict[str, Any]]:
-    """KYC records pending longer than 48h (stalled vendor applications)."""
+    """KYC records waiting (submitted or under review) longer than 48h (stalled applications).
+
+    ``kyc_records.status`` has no "pending" value since migration 0056.
+    """
     cutoff = (_iso_now() - timedelta(hours=KYC_STALLED_HOURS)).isoformat()
     response = (
         _table(client, "kyc_records")
         .select("id, vendor_id, tier, status, created_at, updated_at")
-        .eq("status", "pending")
+        .in_("status", ["submitted", "under_review"])
         .lt("updated_at", cutoff)
         .order("updated_at")
         .limit(_BATCH_LIMIT)
