@@ -27,6 +27,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Final, Protocol
 
 from app.core.ratelimit_policies import enforce_registered_policy
@@ -34,7 +35,11 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.media.cloudinary_signing import MAX_CLIP_DURATION_S
 from app.services.clips import screen, spend, state_machine
-from app.services.webhook_claims import claim_webhook_event, finish_webhook_event
+from app.services.webhook_claims import (
+    claim_webhook_event,
+    finish_webhook_event,
+    unfinished_webhook_events,
+)
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request, Response
 
@@ -53,6 +58,12 @@ HEADER_SIGNATURE: Final = "X-Cld-Signature"
 HEADER_TIMESTAMP: Final = "X-Cld-Timestamp"
 
 MAX_BODY_BYTES: Final = 1_048_576
+
+#: What ``_apply_callback`` reads. Nothing else of the callback is stored.
+STORED_FIELDS: Final = ("duration", "eager")
+
+#: Cloudinary tries a failed callback again 3, 6 and 9 minutes later, then stops.
+CALLBACK_RETRY_WINDOW: Final = timedelta(minutes=30)
 
 #: Both are required. A clip that only transcoded at one ceiling would force
 #: cellular viewers onto the 720p rendition — precisely the data cost D-V2 exists
@@ -180,23 +191,31 @@ async def receive_cloudinary_callback(
     # callback cannot name a clip the uploader did not own.
     clip_id = public_id.rsplit("/", 1)[-1].strip()
 
-    clip_rows = _rows(
-        service_client.client.table(CLIPS_TABLE)
-        .select("id, status, vendor_id, caption, duration_s")
-        .eq("id", clip_id)
-        .maybe_single()
-        .execute()
-    )
-    if not clip_rows:
+    clip = _load_clip(service_client, clip_id)
+    if clip is None:
         # Unknown clip: 200 so Cloudinary stops retrying something we will never
         # accept, but nothing is created — a callback cannot conjure a clip.
         logger.info("cloudinary callback for unknown clip", extra={"clip_id": clip_id})
         return Response(status_code=200)
-    clip = clip_rows[0]
 
     # --- Gate 3: replay dedupe, after auth + identification -----------------
-    event_id = str(payload.get("notification_id") or payload.get("asset_id") or clip_id)
-    if not claim_webhook_event(service_client.client, provider=PROVIDER, event_id=event_id):
+    # Without a notification id, the upload notice and the transcode notice of one clip
+    # share an asset id: the type keeps them apart, or one would stand in for the other.
+    event_id = str(
+        payload.get("notification_id")
+        or f"{payload.get('asset_id') or clip_id}:{payload.get('notification_type') or 'none'}"
+    )
+    # The verified callback is stored with the claim. Cloudinary stops after three more
+    # tries (about 20 minutes); ``finish_stored_callbacks`` can still do the work later.
+    if not claim_webhook_event(
+        service_client.client,
+        provider=PROVIDER,
+        event_id=event_id,
+        raw={
+            "public_id": public_id,
+            "payload": {key: payload[key] for key in STORED_FIELDS if key in payload},
+        },
+    ):
         return Response(status_code=200)
 
     response = _apply_callback(
@@ -204,6 +223,53 @@ async def receive_cloudinary_callback(
     )
     finish_webhook_event(service_client.client, provider=PROVIDER, event_id=event_id)
     return response
+
+
+def _load_clip(service_client: ServiceRoleClient, clip_id: str) -> dict[str, Any] | None:
+    rows = _rows(
+        service_client.client.table(CLIPS_TABLE)
+        .select("id, status, vendor_id, caption, duration_s")
+        .eq("id", clip_id)
+        .maybe_single()
+        .execute()
+    )
+    return rows[0] if rows else None
+
+
+def finish_stored_callbacks(service_client: ServiceRoleClient) -> dict[str, int]:
+    """Finish verified callbacks whose work broke, after Cloudinary stopped trying.
+
+    One broken callback never stops the others: it stays stored for the next run.
+    """
+    stats = {"scanned": 0, "finished": 0, "failed": 0}
+    events = unfinished_webhook_events(
+        service_client.client,
+        provider=PROVIDER,
+        claimed_before=datetime.now(UTC) - CALLBACK_RETRY_WINDOW,
+    )
+    for event in events:
+        stats["scanned"] += 1
+        event_id = str(event["event_id"])
+        try:
+            public_id = str(event["raw"]["public_id"])
+            clip_id = public_id.rsplit("/", 1)[-1].strip()
+            clip = _load_clip(service_client, clip_id)
+            if clip is None:  # deleted since: only its cost is left to count
+                spend.record_clip_transcode_once(service_client, clip_id=clip_id)
+            else:
+                _apply_callback(
+                    service_client,
+                    clip=clip,
+                    clip_id=clip_id,
+                    public_id=public_id,
+                    payload=event["raw"]["payload"],
+                )
+            finish_webhook_event(service_client.client, provider=PROVIDER, event_id=event_id)
+            stats["finished"] += 1
+        except Exception:
+            stats["failed"] += 1
+            logger.exception("stored cloudinary callback failed", extra={"event_id": event_id})
+    return stats
 
 
 def _apply_callback(
@@ -221,6 +287,17 @@ def _apply_callback(
     once, however many tries or callbacks it takes.
     """
 
+    # The transcode happened, so it cost money: count it first, whatever happens to the
+    # clip. A clip that is rejected here, or was rejected by an admin while this callback
+    # waited, still burned the credit, and a cost guard that only counted successes would
+    # under-report exactly the spend that most needs bounding. A failed count is not
+    # swallowed: the event stays unfinished, so a later try or run counts it.
+    try:
+        spend.record_clip_transcode_once(service_client, clip_id=clip_id)
+    except Exception:
+        logger.error("clip spend accounting failed; kept for retry", extra={"clip_id": clip_id})
+        raise
+
     status = str(clip.get("status") or "")
     if status != state_machine.SCREENING:
         # Out of order, or already handled. Safe to acknowledge and stop.
@@ -229,17 +306,6 @@ def _apply_callback(
             extra={"clip_id": clip_id, "status": status},
         )
         return Response(status_code=200)
-
-    # The transcode happened, so it cost money: count it before anything can reject the
-    # clip. A rejected clip still burned the credit, and a cost guard that only counted
-    # successes would under-report exactly the spend that most needs bounding. A failed
-    # count is not swallowed: the clip is still in ``screening`` and the event unfinished,
-    # so the next try counts it.
-    try:
-        spend.record_clip_transcode_once(service_client, clip_id=clip_id)
-    except Exception:
-        logger.error("clip spend accounting failed; retry expected", extra={"clip_id": clip_id})
-        raise
 
     # --- Validate the reported media against OUR constraints ----------------
     reported_duration = payload.get("duration")

@@ -60,13 +60,16 @@ A clip is in `screening` from the moment the shop starts the upload. It leaves w
 is ready. It gets stuck in two ways, and the alert can't tell them apart:
 
 - **Never uploaded:** the shop closed the page or lost its connection. Nothing was processed, so nothing was spent.
-- **The callback failed:** Cloudinary tries again 3, 6 and 9 minutes later, then stops. The cost may not be counted.
+- **The callback failed:** Cloudinary tries again for about 20 minutes, then stops. A callback that reached the API is
+  stored, and `clip-callbacks-sweep` (n8n, every 15 minutes) finishes it and counts the cost once.
 
 A stuck clip is not published and is not in the admin queue.
 
-1. Find the clips (Supabase SQL editor, read-only):
+1. Check in n8n that `clip-callbacks-sweep` is switched on and its last runs passed. If it was off or failing, fix that
+   first and wait two runs: it finishes every stored callback by itself.
+2. Find the clips that are left (Supabase SQL editor, read-only):
    `select id, vendor_id, created_at, updated_at from public.video_clips where status = 'screening' and updated_at < now() - interval '30 minutes' order by updated_at;`
-2. Look in the Cloudinary media library for the video `clips/<vendor_id>/<clip_id>` (staging has its folder prefix in
+3. Look in the Cloudinary media library for the video `clips/<vendor_id>/<clip_id>` (staging has its folder prefix in
    front).
    - **No video:** wait until the clip is an hour old, because an upload on a slow connection may still be running. A
      clip that is rejected can't be brought back.
@@ -74,10 +77,10 @@ A stuck clip is not published and is not in the admin queue.
      403 there means the webhook secret is wrong or missing. If
      there is no callback at all, check the notification URL (`clips-pilot-enablement.md`, step 5 of the Cloudinary
      checks). Fix the cause first.
-3. Reject the clip on the admin page `/en/clips/<clip_id>`, with a reason that fits ("The video didn't finish
+4. Reject the clip on the admin page `/en/clips/<clip_id>`, with a reason that fits ("The video didn't finish
    uploading. Please upload it again."). The shop gets that reason. Stuck and rejected clips still count towards the
    shop's weekly limit, so it may have to wait before it uploads again.
-4. If the callback had failed, note the clip for the monthly check against Cloudinary: its cost may be missing.
+5. If the video is in Cloudinary but no callback was stored, note the clip for the monthly check: its cost is missing.
 
 The alert clears at the next check after the last stuck clip is handled.
 

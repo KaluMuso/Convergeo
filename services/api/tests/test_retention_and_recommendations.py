@@ -467,6 +467,25 @@ def test_listing_alert_validation(
     assert len(fake.table("listing_alert_subscriptions").rows) == 1  # upsert, not duplicate
 
 
+@pytest.mark.parametrize("how", ["wholesale", "demo"])
+def test_no_listing_alert_on_a_wholesale_or_demo_offer(
+    http: TestClient, fake: FakeClient, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    headers = _login(monkeypatch, CUSTOMER_ID, frozenset({"customer"}))
+    fake.table("vendor_listings").rows.append(
+        {"id": LISTING_ID, "price_ngwee": 50_000, "status": "active", "wholesale": how != "demo"}
+    )
+    if how == "demo":
+        fake.table("listing_images").rows.append(
+            {"listing_id": LISTING_ID, "cloudinary_public_id": "demo/kettle"}
+        )
+    refused = http.post(
+        "/me/listing-alerts", headers=headers, json={"listing_id": LISTING_ID, "kind": "price_drop"}
+    )
+    assert refused.status_code == 404
+    assert fake.table("listing_alert_subscriptions").rows == []
+
+
 def test_deals_only_show_when_live_price_honours_deal(http: TestClient, fake: FakeClient) -> None:
     window = {
         "starts_at": (datetime.now(UTC) - timedelta(hours=1)).isoformat(),

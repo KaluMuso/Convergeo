@@ -130,7 +130,10 @@ def unit_rates(service_client: ServiceRoleClient) -> dict[str, Decimal]:
     if isinstance(raw, dict):
         for name, value in raw.items():
             try:
-                rates[str(name)] = Decimal(str(value))
+                rate = Decimal(str(value))
+                if not rate.is_finite():
+                    raise ValueError("not a finite number")
+                rates[str(name)] = rate
             except Exception:
                 logger.warning("skipping invalid clip cost rate for %s", name)
     return rates

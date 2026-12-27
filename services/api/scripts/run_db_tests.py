@@ -97,6 +97,7 @@ def _test_environment(server_url: str, slot: int) -> dict[str, str]:
             server_url, f"db_tests_scratch_{slot}_test"
         ),
         "CATALOG_MODERATION_ISOLATED_DB": "1",
+        "REFUNDS_OWED_ISOLATED_DB": "1",
         "SOCIAL_CONTACTS_ISOLATED_DB": "1",
     }
 

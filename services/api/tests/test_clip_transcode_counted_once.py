@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from app.routers.webhooks_cloudinary import finish_stored_callbacks
 from app.services.clips import screen, spend, state_machine
 from fastapi.testclient import TestClient
 from tests.rls.conftest import PgConn
@@ -191,6 +192,40 @@ def test_another_notification_after_a_broken_one_counts_once(
     assert send("second") == 200
     assert store.rows("video_clips")[0]["status"] == state_machine.PENDING_REVIEW
     assert _totals(db) == (before[0] + 1500, before[1] + 1)
+
+
+def test_a_count_lost_in_every_try_is_finished_by_a_later_run(
+    db: PgConn,
+    db_url_env: None,
+    config: MagicMock,
+    api: TestClient,
+    store: Store,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clip_id = _uncounted_clip(db, store)
+    before = _totals(db)
+    raw = _callback_body(clip_id=clip_id)
+
+    def broken(*_args: Any, **_kwargs: Any) -> bool:
+        raise RuntimeError("clip transcode was not counted: connection lost")
+
+    monkeypatch.setattr(spend, "record_clip_transcode_once", broken)
+    # The first message and Cloudinary's three retries all fail; nothing comes after that.
+    for _ in range(4):
+        reply = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+        assert reply.status_code == 500
+    # An admin rejects the stuck clip before the later run: the cost is still owed.
+    store.rows("video_clips")[0]["status"] = state_machine.REJECTED
+    store.rows("webhook_events")[0]["created_at"] = "2026-01-01T00:00:00+00:00"
+    assert finish_stored_callbacks(store) == {"scanned": 1, "finished": 0, "failed": 1}
+    assert _totals(db) == before
+
+    monkeypatch.setattr(spend, "record_clip_transcode_once", _REAL_COUNT)
+    with ThreadPoolExecutor(2) as pool:  # two runs at once
+        list(pool.map(lambda _n: finish_stored_callbacks(store), range(2)))
+    assert store.rows("video_clips")[0]["status"] == state_machine.REJECTED
+    assert _totals(db) == (before[0] + 1500, before[1] + 1)
+    assert finish_stored_callbacks(store)["scanned"] == 0
 
 
 @pytest.mark.parametrize("fault", [{"duration": 9999.0}, {"include_480": False}])
