@@ -261,6 +261,11 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
           href: `/${locale}/contact`,
           label: tLegal("footer.links.contact"),
         },
+        {
+          key: "about",
+          href: `/${locale}/about`,
+          label: tLegal("footer.links.about"),
+        },
         // Config-driven: only present when NEXT_PUBLIC_SUPPORT_WHATSAPP is set.
         ...(whatsappHref
           ? [

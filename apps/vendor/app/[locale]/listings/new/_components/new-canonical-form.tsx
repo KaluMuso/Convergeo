@@ -63,6 +63,8 @@ type NewCanonicalFormProps = {
     fieldErrors?: Record<string, string>;
     /** Listing cap reached (plan or KYC) — friendly upgrade copy. */
     listingLimit?: string;
+    /** Server reasons with their own wording (banned item, closed category, …). */
+    errorsByCode?: Record<string, string>;
     required: string;
     photoDraft?: PhotoDraftLabels;
     electronicsSpec?: ElectronicsSpecLabels;
@@ -201,6 +203,7 @@ export function NewCanonicalForm({
           draftInvalid: labels.draftInvalid,
           fieldErrors: labels.fieldErrors,
           listingLimit: labels.listingLimit,
+          byCode: labels.errorsByCode,
           fallback: labels.submitError,
         },
         "draft",
