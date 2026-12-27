@@ -53,6 +53,10 @@ export function CodPhoneConfirmPanel({ order, onConfirmed }: Props) {
         setError(t("notApplicable"));
         return;
       }
+      if (err instanceof ApiError && err.code === "cod_phone_confirm_own_shop") {
+        setError(t("ownShop"));
+        return;
+      }
       const classified = classifyAdminRequestError(err);
       setError(classified.kind === "permission" ? t("permissionDenied") : t("failure"));
     } finally {

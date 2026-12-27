@@ -22,7 +22,6 @@ import type { SearchInputLabels } from "./search/search-input";
 
 export type ShopHeaderLabels = {
   appName: string;
-  skipToContent: string;
   navAriaLabel: string;
   desktopAriaLabel: string;
   searchPlaceholder: string;
@@ -65,8 +64,6 @@ type ShopHeaderProps = {
   mobileSearchSlot?: ReactNode;
   /** Notification bell island (renders nothing for guests). */
   notificationSlot?: ReactNode;
-  /** Id of the page's main landmark for the skip link (account pages use their own). */
-  mainId?: string;
 };
 
 /** Pill chip on tablet's scroller row, plain nav link on desktop. */
@@ -92,7 +89,6 @@ export function ShopHeader({
   labels,
   mobileSearchSlot,
   notificationSlot,
-  mainId = "shop-main",
   showAskVergeo = true,
   showFlashDeals = true,
   showServices = true,
@@ -244,13 +240,6 @@ export function ShopHeader({
       data-scrolled={scrolled ? "true" : "false"}
       className={`v-shop-header sticky top-0 z-50 w-full max-w-[100vw] overflow-x-clip ${chromeClass("top")}`}
     >
-      <a
-        href={`#${mainId}`}
-        className="absolute left-2 top-2 z-[100] flex min-h-6 min-w-6 -translate-y-[120vh] items-center rounded bg-primary px-3 text-sm font-medium text-[var(--primary-btn-fg)] focus:translate-y-0 focus:min-h-11 focus:px-4 focus:shadow-focusRing"
-      >
-        {labels.skipToContent}
-      </a>
-
       {/* Phones (< md): logo + actions, then a full-width search row. */}
       <nav
         aria-label={labels.navAriaLabel}

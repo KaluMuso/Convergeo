@@ -147,7 +147,10 @@ export function SlotEditor({ slot, variants, onSaved, onClose }: SlotEditorProps
     };
   }, [slot]);
 
-  const [variantKey, setVariantKey] = useState(merged.variant_key);
+  // "carousel" is no longer a style: a slot saved with it already shows the default hero.
+  const [variantKey, setVariantKey] = useState(
+    merged.variant_key === "carousel" ? "default" : merged.variant_key,
+  );
   const [titleText, setTitleText] = useState(
     typeof merged.payload.title_text === "string"
       ? merged.payload.title_text

@@ -362,7 +362,7 @@ def test_preview_token_gate(
     merch_client.post(
         f"/admin/merch/slots/{HERO_ID}/draft",
         headers={"Authorization": f"Bearer {VALID_TOKEN}"},
-        json={"variant_key": "carousel"},
+        json={"variant_key": "gradient-dark"},
     )
 
     invalid = merch_client.get("/merch/slots", params={"merch_preview": "wrong-token"})
@@ -375,8 +375,32 @@ def test_preview_token_gate(
         params={"merch_preview": PREVIEW_TOKEN},
     )
     hero_valid = next(slot for slot in valid.json() if slot["slot_key"] == "hero")
-    assert hero_valid["variant_key"] == "carousel"
+    assert hero_valid["variant_key"] == "gradient-dark"
     assert hero_valid["is_preview"] is True
+
+
+def test_carousel_is_not_offered_and_is_refused(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    offered = merch_client.get("/admin/merch/hero-variants", headers=headers).json()
+    assert [row["variant_key"] for row in offered] == [
+        "editorial-light",
+        "gradient-dark",
+        "default",
+    ]
+
+    response = merch_client.post(
+        f"/admin/merch/slots/{HERO_ID}/draft", headers=headers, json={"variant_key": "carousel"}
+    )
+    assert response.status_code == 422, response.text
 
 
 @pytest.mark.parametrize("env_value", [None, "", "   "])
@@ -395,7 +419,7 @@ def test_preview_fails_closed_when_token_unset(
     merch_client.post(
         f"/admin/merch/slots/{HERO_ID}/draft",
         headers={"Authorization": f"Bearer {VALID_TOKEN}"},
-        json={"variant_key": "carousel"},
+        json={"variant_key": "gradient-dark"},
     )
     if env_value is None:
         monkeypatch.delenv("MERCH_PREVIEW_TOKEN", raising=False)

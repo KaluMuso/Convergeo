@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 LUSAKA_TZ = ZoneInfo("Africa/Lusaka")
 DRAFT_PAYLOAD_KEY = "_merch_draft"
 
-HERO_VARIANT_KEYS = frozenset({"editorial-light", "gradient-dark", "carousel", "default"})
+HERO_VARIANT_KEYS = frozenset({"editorial-light", "gradient-dark", "default"})
 SLOT_KEYS = frozenset(
     {
         "hero",
@@ -396,7 +396,6 @@ def list_hero_variants() -> list[HeroVariantOut]:
     return [
         HeroVariantOut(variant_key="editorial-light", label="Editorial light"),
         HeroVariantOut(variant_key="gradient-dark", label="Gradient dark"),
-        HeroVariantOut(variant_key="carousel", label="Carousel"),
         HeroVariantOut(variant_key="default", label="Default fallback"),
     ]
 
