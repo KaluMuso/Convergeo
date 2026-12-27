@@ -265,7 +265,10 @@ def _buyer_notice(client: _Client, **enqueue: Any) -> dict[str, Any]:
 
 def _assert_review(payload: dict[str, Any]) -> None:
     assert payload["refund_status"] == "review_required"
-    assert "queued automatically" not in payload["refund_detail"]
+    # True whether or not money already went: it says neither.
+    assert payload["refund_detail"] == (
+        "Your refund for this event has been marked for our team to check."
+    )
 
 
 def test_failed_queueing_is_not_reported_as_queued() -> None:
@@ -297,6 +300,23 @@ def test_one_unqueued_order_puts_the_buyer_under_review() -> None:
         {"id": second, "customer_id": BUYER_ID, "checkout_group_id": GROUP_ID}
     )
     _assert_review(_buyer_notice(client, side_effect=[True, RuntimeError("database down")]))
+
+
+def test_one_order_already_refunded_and_one_unqueued_claims_nothing_about_money() -> None:
+    client = _seeded()
+    second = "e9000000-0000-0000-0000-0000000000b2"
+    item = "e9000000-0000-0000-0000-0000000000c2"
+    client.tables["order_item_tickets"].rows.append(
+        {"order_item_id": item, "instance_id": INSTANCE_ID}
+    )
+    client.tables["order_items"].rows.append({"id": item, "order_id": second})
+    client.tables["orders"].rows.append(
+        {"id": second, "customer_id": BUYER_ID, "checkout_group_id": GROUP_ID}
+    )
+    # Nothing left on the first order (refunded earlier); the second cannot be queued.
+    _assert_review(
+        _buyer_notice(client, amounts=[0, 25_000], side_effect=RuntimeError("database down"))
+    )
 
 
 @pytest.mark.parametrize(

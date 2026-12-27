@@ -97,7 +97,8 @@ def _refund_detail(refund_status: str) -> str:
     if refund_status == "queued":
         return "Your refund has been queued automatically."
     if refund_status == "review_required":
-        return "Your refund has been queued for review; no payout has been sent yet."
+        # Also read by a buyer who was refunded earlier: say nothing about money sent or not.
+        return "Your refund for this event has been marked for our team to check."
     return "No payment was found on your account for this event."
 
 
