@@ -18,6 +18,7 @@ vi.mock("next/link", () => ({
       {children}
     </a>
   ),
+  useLinkStatus: () => ({ pending: false }),
 }));
 vi.mock("../../../../../lib/api-base-url", () => ({
   absoluteApiUrl: (path: string) => `https://api.test${path}`,
