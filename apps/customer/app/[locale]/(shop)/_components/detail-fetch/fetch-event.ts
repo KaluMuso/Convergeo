@@ -30,8 +30,9 @@ export async function fetchEventDetail(
   const init = accessProof
     ? { cache: "no-store" as const, headers: { "X-Event-Access": accessProof } }
     : { next: { revalidate: 300, tags: [`event:${slug}`, "events"] } };
+  let response: Response | undefined;
   try {
-    const response = await fetchRead(url, init);
+    response = await fetchRead(url, init);
     if (response.status === 404)
       return options.privateGate ? { kind: "private_access" } : { kind: "not_found" };
     if (response.status === 401 || response.status === 403) return { kind: "private_access" };
@@ -39,7 +40,8 @@ export async function fetchEventDetail(
     return { kind: "event", data: (await response.json()) as EventDetailPayload };
   } catch (firstError) {
     // fetchRead already tried twice on a connection failure: stop there (King: one retry).
-    if (isConnectionFailure(firstError) || hasUsedRetry(firstError)) return { kind: "unavailable" };
+    if (isConnectionFailure(firstError) || hasUsedRetry(firstError) || hasUsedRetry(response))
+      return { kind: "unavailable" };
     try {
       const client = createApiClient({ baseUrl: getApiBaseUrl() });
       const headers = accessProof ? { "X-Event-Access": accessProof } : undefined;

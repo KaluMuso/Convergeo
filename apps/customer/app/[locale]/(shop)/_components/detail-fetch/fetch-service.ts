@@ -30,8 +30,9 @@ export type ServiceFetchResult =
 export async function fetchServiceDetail(slug: string): Promise<ServiceFetchResult> {
   const url = absoluteApiUrl(`/services/${encodeURIComponent(slug)}`);
   if (!url) return { kind: "unavailable" };
+  let response: Response | undefined;
   try {
-    const response = await fetchRead(url, {
+    response = await fetchRead(url, {
       next: { revalidate: SERVICE_REVALIDATE_SECONDS, tags: [`service:${slug}`, "services"] },
     });
     if (response.status === 404) return { kind: "not_found" };
@@ -39,7 +40,8 @@ export async function fetchServiceDetail(slug: string): Promise<ServiceFetchResu
     return { kind: "service", data: (await response.json()) as ServiceDetailPayload };
   } catch (firstError) {
     // fetchRead already tried twice on a connection failure: stop there (King: one retry).
-    if (isConnectionFailure(firstError) || hasUsedRetry(firstError)) return { kind: "unavailable" };
+    if (isConnectionFailure(firstError) || hasUsedRetry(firstError) || hasUsedRetry(response))
+      return { kind: "unavailable" };
     try {
       const client = createApiClient({ baseUrl: getApiBaseUrl() });
       return {

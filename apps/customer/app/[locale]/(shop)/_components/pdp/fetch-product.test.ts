@@ -120,6 +120,30 @@ describe("fetchProduct", () => {
     expect(result).toEqual({ kind: "unavailable" });
   });
 
+  it("makes no third attempt when the retried answer is cut off after the headers", async () => {
+    const closed = Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" }),
+    });
+    const cutOff = Object.assign(new TypeError("terminated"), {
+      cause: Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" }),
+    });
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(closed)
+      .mockResolvedValueOnce({
+        status: 200,
+        ok: true,
+        headers: new Headers(),
+        json: async () => {
+          throw cutOff;
+        },
+      });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await fetchProduct("itel-a70");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result).toEqual({ kind: "unavailable" });
+  });
+
   it("follows API slug redirect for UUID / merged identities", async () => {
     vi.stubGlobal(
       "fetch",

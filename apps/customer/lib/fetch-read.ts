@@ -34,7 +34,7 @@ const RETRYABLE_CODES = new Set([
 // after fetchRead returned, and then the page loaders' own single fallback must run.
 const RETRY_ONLY_CODES = new Set(["UND_ERR_SOCKET"]);
 
-// Errors thrown after fetchRead already used its one retry. The page loaders use
+// Errors thrown, and responses returned, after fetchRead already used its one retry. The page loaders use
 // this to stop, so one page read never makes more than two attempts in total.
 const afterRetry = new WeakSet<object>();
 
@@ -107,7 +107,11 @@ export async function fetchRead(
       throw error;
     }
     try {
-      return await fetch(input, retryInit);
+      const retried = await fetch(input, retryInit);
+      // A cut-off body is thrown later by response.json(), not by this call, so the
+      // response is marked too: the caller can tell its failure came after the retry.
+      if (typeof retried === "object" && retried !== null) afterRetry.add(retried);
+      return retried;
     } catch (retryError) {
       if (typeof retryError === "object" && retryError !== null) afterRetry.add(retryError);
       throw retryError;

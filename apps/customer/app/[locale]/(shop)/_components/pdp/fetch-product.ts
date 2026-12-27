@@ -125,8 +125,9 @@ export async function fetchProduct(slug: string): Promise<ProductFetchResult> {
     return { kind: "unavailable" };
   }
 
+  let response: Response | undefined;
   try {
-    const response = await fetchRead(url, {
+    response = await fetchRead(url, {
       next: {
         revalidate: PRODUCT_REVALIDATE_SECONDS,
         tags: [productCacheTag(slug), "products"],
@@ -156,7 +157,8 @@ export async function fetchProduct(slug: string): Promise<ProductFetchResult> {
     return { kind: "product", data: (await response.json()) as ProductDetail };
   } catch (firstError) {
     // fetchRead already tried twice on a connection failure: stop there (King: one retry).
-    if (isConnectionFailure(firstError) || hasUsedRetry(firstError)) return { kind: "unavailable" };
+    if (isConnectionFailure(firstError) || hasUsedRetry(firstError) || hasUsedRetry(response))
+      return { kind: "unavailable" };
     // Transient transport failure — try the shared client once before surfacing
     // an unavailable state (never collapse into a soft-404).
     try {
