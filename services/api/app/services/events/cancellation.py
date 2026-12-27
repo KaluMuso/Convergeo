@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
-from app.services.db_chunk import fetch_all_in
+from app.services.db_chunk import fetch_all_in, fetch_all_rows
 from app.services.escrow.event_release import MASS_REFUND_FLAG_ACTION
 from app.services.events.refund_jobs import (
     enqueue_organiser_cancel_refund_job,
@@ -54,8 +54,10 @@ def _rows(response: Any) -> list[dict[str, Any]]:
 
 
 def _instance_ids(client: Any, event_id: str) -> list[str]:
-    resp = client.table("event_instances").select("id").eq("event_id", event_id).execute()
-    return [str(row["id"]) for row in _rows(resp) if row.get("id")]
+    rows = fetch_all_rows(
+        lambda: client.table("event_instances").select("id").eq("event_id", event_id)
+    )
+    return [str(row["id"]) for row in rows if row.get("id")]
 
 
 def _format_event_date(raw: Any) -> str:
@@ -71,13 +73,11 @@ def _format_event_date(raw: Any) -> str:
     return parsed.astimezone(UTC).strftime("%d %b %Y, %H:%M UTC")
 
 
-def _earliest_event_date(client: Any, instance_ids: list[str]) -> str:
-    if not instance_ids:
-        return ""
+def _earliest_event_date(client: Any, event_id: str) -> str:
     resp = (
         client.table("event_instances")
         .select("starts_at")
-        .in_("id", instance_ids)
+        .eq("event_id", event_id)
         .order("starts_at")
         .limit(1)
         .execute()
@@ -219,7 +219,7 @@ def process_event_cancellation(
     client = service_client.client
     instance_ids = _instance_ids(client, event_id)
     orders = _paid_orders(client, instance_ids)
-    event_date = _earliest_event_date(client, instance_ids)
+    event_date = _earliest_event_date(client, event_id)
     paid_buyers = {customer_id for _, customer_id in orders if customer_id}
 
     flagged = 0

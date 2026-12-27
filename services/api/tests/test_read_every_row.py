@@ -166,6 +166,74 @@ def test_a_cancelled_event_refunds_and_tells_every_buyer() -> None:
     assert (result.orders_flagged, result.jobs_enqueued) == (MANY, MANY)
 
 
+class _LostPage(_Db):
+    """The second page of event dates fails, as when the connection drops while reading."""
+
+    def table(self, name: str) -> _Query:
+        query = super().table(name)
+        if name == "event_instances":
+
+            def gt(column: str, value: Any) -> _Query:
+                raise ConnectionError("database connection lost")
+
+            query.gt = gt  # type: ignore[method-assign]
+        return query
+
+
+def _many_dates_db() -> _Db:
+    """One buyer, on the last of 2,300 dates. The first date in time is not the first by id."""
+    db = _event_db(1)
+    db.rows["event_instances"] = [
+        {"id": i, "event_id": "ev", "starts_at": f"2028-01-01T{n:05d}"}
+        for n, i in enumerate(_ids("inst"))
+    ]
+    db.rows["event_instances"][-1]["starts_at"] = "2027-01-01T18:00:00Z"
+    db.rows["event_instances"].append(
+        {"id": "a-other", "event_id": "another", "starts_at": "2026-01-01T18:00:00Z"}
+    )
+    last = _ids("inst")[-1]
+    db.rows["order_item_tickets"][0]["instance_id"] = last
+    db.rows["tickets"][0]["instance_id"] = last
+    return db
+
+
+def test_a_buyer_on_the_last_of_many_dates_is_refunded_once_even_after_a_lost_page() -> None:
+    whole = _many_dates_db()
+    broken = _LostPage(**whole.rows)
+    jobs: set[tuple[str, str]] = set()
+    told: list[dict[str, Any]] = []
+
+    def enqueue(**kwargs: Any) -> bool:
+        # The table's unique key: one organiser-cancel job per event and order.
+        key = (kwargs["event_id"], kwargs["order_id"])
+        new = key not in jobs
+        jobs.add(key)
+        return new
+
+    def cancel(db: _Db) -> Any:
+        return process_event_cancellation(
+            SimpleNamespace(client=db), event_id="ev", event_title="Jazz"
+        )
+
+    module = "app.services.events.cancellation"
+    with (
+        patch(f"{module}.organiser_cancel_refund_amount_ngwee", return_value=5_000),
+        patch(f"{module}.enqueue_organiser_cancel_refund_job", side_effect=enqueue),
+        patch(f"{module}.emit_event", side_effect=lambda _c, **k: told.append(k)),
+    ):
+        # A list that is known to be cut short is never used as if it were complete.
+        with pytest.raises(ConnectionError):
+            cancel(broken)
+        assert (jobs, told) == (set(), [])
+        first, again = cancel(whole), cancel(whole)
+
+    assert jobs == {("ev", "order-00000")}
+    assert (first.jobs_enqueued, again.jobs_enqueued) == (1, 0)
+    assert (first.orders_flagged, again.orders_flagged) == (1, 0)
+    assert {t["recipient_id"] for t in told} == {"buyer-00000"}
+    assert {t["payload"]["event_date"] for t in told} == {"01 Jan 2027, 18:00 UTC"}
+
+
 def test_the_daily_platform_cap_counts_every_checkout() -> None:
     clear_pilot_limits_cache()
     now = datetime(2026, 12, 4, 10, 0, tzinfo=UTC)
