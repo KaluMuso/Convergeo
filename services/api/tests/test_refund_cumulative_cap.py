@@ -19,6 +19,7 @@ from app.services.escrow.release_accounting import OrderReleaseLedgerSummary
 from app.services.ledger.engine import PostedTransaction
 from app.services.refunds import execute as execute_mod
 from app.services.refunds.execute import execute_refund
+from tests.test_refund_provider_authority import refund_moves_in_fake
 from tests.test_refunds import (
     CUSTOMER_MOMO,
     ORDER_ID,
@@ -27,6 +28,10 @@ from tests.test_refunds import (
     _gate_decision_for_fake,
     _seed_order,
 )
+
+__all__ = ["refund_moves_in_fake"]
+
+pytestmark = pytest.mark.usefixtures("refund_moves_in_fake")
 
 # _seed_order defaults: 100_000 items + 5_000 delivery = 105_000 paid.
 PAID = 105_000

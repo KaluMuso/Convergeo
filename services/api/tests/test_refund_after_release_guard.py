@@ -19,6 +19,11 @@ from tests.test_refund_execute import (
     _payouts_enabled,  # noqa: F401  (autouse fixture)
     _seed_order,
 )
+from tests.test_refund_provider_authority import refund_moves_in_fake
+
+__all__ = ["refund_moves_in_fake"]
+
+pytestmark = pytest.mark.usefixtures("refund_moves_in_fake")
 
 _FULL_RELEASE = OrderReleaseLedgerSummary(
     order_id=ORDER_ID,

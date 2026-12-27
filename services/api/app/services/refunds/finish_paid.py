@@ -23,7 +23,11 @@ from typing import Any
 from app.services.db import run_sql_script
 from app.services.orders.audit import sql_literal
 from app.services.payouts.retry import _notify_customer_refund_paid
-from app.services.refunds.state import REVERSIBLE_REFUND_KINDS, mark_refund_awaiting_payout
+from app.services.refunds.state import (
+    REVERSIBLE_REFUND_KINDS,
+    RefundFinish,
+    mark_refund_awaiting_payout,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -78,11 +82,14 @@ LIMIT {int(limit)};
 
 
 def relink_lost_payouts(service_client: Any, *, limit: int = FINISH_LIMIT) -> int:
-    """Put back each lost link. One failure never stops the others."""
+    """Put back each lost link. One failure never stops the others.
+
+    Counts only links this run put back itself, not one another worker got to first.
+    """
     relinked = 0
     for found in refunds_with_a_lost_payout(limit):
         try:
-            mark_refund_awaiting_payout(
+            linked = mark_refund_awaiting_payout(
                 service_client,
                 refund_id=found["refund_id"],
                 payout_ref=found["payout_id"],
@@ -98,7 +105,7 @@ def relink_lost_payouts(service_client: Any, *, limit: int = FINISH_LIMIT) -> in
                 extra={"refund_id": found["refund_id"], "payout_id": found["payout_id"]},
             )
             continue
-        relinked += 1
+        relinked += linked
     return relinked
 
 
@@ -123,11 +130,14 @@ LIMIT {int(limit)};
 
 
 def finish_paid_refunds(service_client: Any, *, limit: int = FINISH_LIMIT) -> int:
-    """Complete each such refund the normal way. One failure never stops the others."""
+    """Complete each such refund the normal way. One failure never stops the others.
+
+    Counts only refunds this run finished itself, not one another worker got to first.
+    """
     finished = 0
     for payout_id in payouts_paid_with_refund_waiting(limit):
         try:
-            _notify_customer_refund_paid(
+            outcome = _notify_customer_refund_paid(
                 service_client, payout_id=payout_id, provider_status="successful"
             )
         except Exception:
@@ -136,5 +146,5 @@ def finish_paid_refunds(service_client: Any, *, limit: int = FINISH_LIMIT) -> in
                 extra={"payout_id": payout_id},
             )
             continue
-        finished += 1
+        finished += outcome is RefundFinish.FINISHED
     return finished

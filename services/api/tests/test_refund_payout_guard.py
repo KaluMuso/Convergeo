@@ -42,6 +42,11 @@ from tests.test_refund_execute import (
     _gate_decision_for_fake,
     _seed_order,
 )
+from tests.test_refund_provider_authority import refund_moves_in_fake
+
+__all__ = ["refund_moves_in_fake"]
+
+pytestmark = pytest.mark.usefixtures("refund_moves_in_fake")
 
 _EMPTY_SUMMARY = OrderReleaseLedgerSummary(
     order_id=ORDER_ID,
