@@ -460,6 +460,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         # Pay at the door (#795, flag off): not delegated to rbac roles until a
         # founder decision maps them (logistics.manage / finance.operate).
         "GET /admin/dispatch/door-payment/exceptions",
+        # Orders waiting for a full admin because the buyer PIN is missing (#1811, flag off).
+        "GET /admin/dispatch/pin-queue",
         "GET /admin/dispatch/requests/{dispatch_id}/door-payment",
         "POST /admin/dispatch/door-payment/exceptions/{exception_id}/resolve",
         "POST /admin/dispatch/requests/{dispatch_id}/door-payment/arrived",

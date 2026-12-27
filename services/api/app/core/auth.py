@@ -426,6 +426,21 @@ def holds_admin_like_role(user: CurrentUser) -> bool:
     )
 
 
+def is_full_admin(user: CurrentUser) -> bool:
+    """`superadmin` or `admin`, not a limited login (logistics, finance, support)."""
+    return bool(user.roles & {"superadmin", "admin"})
+
+
+def require_full_admin_for_pin_override(user: CurrentUser, reason: str | None) -> None:
+    """Delivering without the buyer's PIN is a full-admin decision (#1811)."""
+    if reason is not None and not is_full_admin(user):
+        raise AppError(
+            code="delivery_pin_override_forbidden",
+            message="Only a full admin can mark an order delivered without the buyer's PIN",
+            http_status=403,
+        )
+
+
 def record_denied_admin_attempt(request: Request, user: CurrentUser) -> None:
     """Append an `outcome = denied` audit row for an operator refused on an admin route.
 
