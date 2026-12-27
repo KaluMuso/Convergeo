@@ -65,6 +65,12 @@
   --color-warning: var(--warning);
   --color-warning-ink: var(--warning-ink);
   --color-info: var(--info);
+  /* Text-only overrides (Tailwind reads --text-color-* before --color-* for text-*): status text
+     uses the *-ink tokens (>=4.5:1 on every surface, light and dark); bg-*, border-*, ring-* keep
+     the fill tokens, so buttons, badges and icons are unchanged. */
+  --text-color-success: var(--success-ink);
+  --text-color-danger: var(--danger-ink);
+  --text-color-warning: var(--warning-ink);
   --color-on-danger: var(--on-danger);
   --color-price: var(--price);
   --color-discount: var(--discount);
