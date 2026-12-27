@@ -257,7 +257,7 @@ export function RolesBoard() {
         <fieldset disabled={busy} className="grid gap-2 sm:grid-cols-2">
           <legend className="mb-2 text-sm font-semibold">{t("permissions")}</legend>
           {PERMISSIONS.map((permission) => (
-            <label key={permission} className="flex items-center gap-2 text-sm">
+            <label key={permission} className="flex min-h-11 items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={selected.includes(permission)}
@@ -436,7 +436,9 @@ export function RolesBoard() {
                   name: accountLabel(pending.assignment),
                 })
               : pending?.kind === "superadmin"
-                ? t("confirmSuperadmin", { name: accountLabel(pending.account) })
+                ? t("confirmSuperadmin", {
+                    name: accountLabel(pending.account),
+                  })
                 : ""
         }
         confirmLabel={

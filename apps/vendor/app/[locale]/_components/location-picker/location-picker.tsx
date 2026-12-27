@@ -12,7 +12,10 @@ import { LUSAKA_CENTER } from "./location-picker-map";
 
 const LocationPickerMap = dynamic(
   () => import("./location-picker-map").then((mod) => mod.LocationPickerMap),
-  { ssr: false, loading: () => <div className="h-52 animate-pulse rounded-lg bg-bg-2" /> },
+  {
+    ssr: false,
+    loading: () => <div className="h-52 animate-pulse rounded-lg bg-bg-2" />,
+  },
 );
 
 export type LocationPickerValue = {
@@ -223,7 +226,7 @@ export function LocationPicker({
         open={advancedOpen}
         onToggle={(event) => setAdvancedOpen((event.target as HTMLDetailsElement).open)}
       >
-        <summary className="cursor-pointer text-sm font-medium text-text">
+        <summary className="cursor-pointer py-3 text-sm font-medium text-text">
           {t("profile.location.advanced")}
         </summary>
         <div className="mt-3 grid grid-cols-2 gap-3">

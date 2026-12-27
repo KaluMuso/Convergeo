@@ -47,12 +47,7 @@ async function readLogoPixels(url: string): Promise<Uint8ClampedArray> {
  * uploaded logo (client-side colour quantisation, no external service). Both
  * are clamped to WCAG AA as you pick; the API clamps again before storing.
  */
-export function BrandThemeEditor({
-  value,
-  onChange,
-  logoUrl,
-  disabled,
-}: BrandThemeEditorProps) {
+export function BrandThemeEditor({ value, onChange, logoUrl, disabled }: BrandThemeEditorProps) {
   const t = useTranslations("vendor.profile.brand");
   const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState(false);
@@ -114,9 +109,7 @@ export function BrandThemeEditor({
                 className="h-11 w-11 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
               />
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-text">
-                  {field.label}
-                </span>
+                <span className="block text-sm font-semibold text-text">{field.label}</span>
                 <span className="block text-xs text-text-3">
                   {current
                     ? `${current} · ${t("contrast", { ratio: (ratio ?? 0).toFixed(1) })}`
@@ -152,9 +145,7 @@ export function BrandThemeEditor({
         >
           {extracting ? t("extracting") : t("extract")}
         </button>
-        {!logoUrl ? (
-          <span className="text-xs text-text-3">{t("needLogo")}</span>
-        ) : null}
+        {!logoUrl ? <span className="text-xs text-text-3">{t("needLogo")}</span> : null}
         {extractError ? (
           <span className="text-xs text-danger" role="alert">
             {t("extractFailed")}
@@ -164,15 +155,14 @@ export function BrandThemeEditor({
       {/* Live preview of a storefront button and accent mark. */}
       <div className="flex items-center gap-3 rounded bg-bg-2 p-3" aria-hidden>
         <span
-          className="inline-flex min-h-10 items-center rounded px-4 text-sm font-semibold text-white"
+          className={`inline-flex min-h-10 items-center rounded px-4 text-sm font-semibold ${
+            value.primary ? "text-white" : "text-[var(--primary-btn-fg)]"
+          }`}
           style={{ backgroundColor: value.primary ?? "var(--primary)" }}
         >
           {t("previewButton")}
         </span>
-        <span
-          className="text-sm font-bold"
-          style={{ color: value.accent ?? "var(--accent)" }}
-        >
+        <span className="text-sm font-bold" style={{ color: value.accent ?? "var(--accent)" }}>
           {t("previewAccent")}
         </span>
       </div>
