@@ -655,6 +655,7 @@ Columns: **Method**, **Path**, **OpenAPI tags** (proxy for router module), **Rat
 | POST   | `/internal/sentry-test`                                             | internal-sentry-test             | internal_cron                |
 | POST   | `/internal/stock-sweeper/tick`                                      | internal-stock-sweeper           | internal_cron                |
 | POST   | `/internal/sweepers/cart-reservations`                              | internal-sweepers                | internal_cron                |
+| POST   | `/internal/sweepers/clip-callbacks` | internal-sweepers | internal_cron |
 | POST   | `/internal/sweepers/daily-summary`                                  | internal-sweepers                | internal_cron                |
 | POST   | `/internal/sweepers/escrow`                                         | internal-sweepers                | internal_cron                |
 | POST   | `/internal/sweepers/expired-licences`                               | internal-sweepers                | internal_cron                |
