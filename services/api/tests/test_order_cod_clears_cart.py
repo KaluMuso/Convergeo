@@ -38,6 +38,19 @@ PRICE = 40_000
 
 
 @pytest.fixture(autouse=True)
+def _several_open_cash_orders(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One customer places many cash orders here. The pilot's one-open-cash-order rule has its
+    own tests and would refuse the second one."""
+    monkeypatch.setattr(
+        "app.services.orders.create.cod_open_order_guard_sql",
+        lambda *_args: "DO $$ BEGIN END $$;",
+    )
+    monkeypatch.setattr(
+        "app.services.orders.create.enforce_one_open_cod_order", lambda *_args, **_kwargs: None
+    )
+
+
+@pytest.fixture(autouse=True)
 def _leave_no_cart_behind(db: PgConn) -> Generator[None, None, None]:  # noqa: F811
     """The shared customer may hold one active cart; never leak ours to other suites."""
     yield

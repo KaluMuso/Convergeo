@@ -248,4 +248,32 @@ describe("VariantsEditor", () => {
     expect(screen.getByTestId("variants-save")).toBeInTheDocument();
     expect(api.getVariants).toHaveBeenCalledTimes(2);
   });
+
+  it("sends the stock each loaded row showed when the shop saves, so live stock is kept", async () => {
+    const api = renderEditor(
+      client({
+        ...existing,
+        variants: [
+          ...existing.variants,
+          {
+            ...existing.variants[0]!,
+            id: "x2",
+            options: ["Blue"],
+            sku: "B",
+            stock_qty: 6,
+          },
+        ],
+      }),
+    );
+    await screen.findByTestId("variants-matrix");
+    fireEvent.click(screen.getByTestId("variants-save"));
+    await waitFor(() => expect(api.replaceVariants).toHaveBeenCalledTimes(1));
+    const payload = api.replaceVariants.mock.calls[0]![1] as {
+      variants: Array<{ stock_qty: number | null; stock_qty_seen?: number }>;
+    };
+    expect(payload.variants[0]).toMatchObject({
+      stock_qty: 4,
+      stock_qty_seen: 4,
+    });
+  });
 });

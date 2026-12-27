@@ -11,6 +11,7 @@ function formatTime(iso: string): string {
     return new Intl.DateTimeFormat(undefined, {
       hour: "numeric",
       minute: "2-digit",
+      timeZone: "Africa/Lusaka",
     }).format(new Date(iso));
   } catch {
     return iso;
@@ -39,7 +40,9 @@ export function OfflineBanner({ lastSyncedAt }: OfflineBannerProps) {
       </p>
       <p style={{ margin: "var(--sp-1) 0 0", color: "var(--text-3)" }}>
         {lastSyncedAt
-          ? t("scan.eventCheckIn.sync.lastSynced", { time: formatTime(lastSyncedAt) })
+          ? t("scan.eventCheckIn.sync.lastSynced", {
+              time: formatTime(lastSyncedAt),
+            })
           : t("scan.eventCheckIn.sync.neverSynced")}
       </p>
     </div>

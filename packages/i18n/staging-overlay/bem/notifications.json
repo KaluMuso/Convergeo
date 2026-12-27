@@ -1,6 +1,4 @@
 {
-  "compliance.startConfirmation": "⚠ Mwalembeshiwa ku fipya fya Convergeo. Asukeni STOP pa kuleka.",
-  "compliance.stopConfirmation": "⚠ Mwafuma mu bukombe bwa kusabankanya bwa Convergeo. Ifipya pa ma-order ficili fikalatumwa.",
   "email.courier_dispatch_request.body": "⚠ <p>Umulimo upya wa kutwala ukufuma ku Convergeo.</p><p>{dispatch_message}</p>",
   "email.courier_dispatch_request.subject": "⚠ Icilombo ca kutwala ca Convergeo {order_id}",
   "email.dispatch_stale_alert.body": "⚠ <p>Ukutuma kwa order {order_id} kucili kulelolela uwatwala ukusumina.</p>",

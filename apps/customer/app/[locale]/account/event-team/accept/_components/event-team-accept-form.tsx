@@ -1,19 +1,21 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 
+import { getVendorEventScannerUrl } from "../../../../(marketing)/sell/_components/vendor-app";
 import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
 
 export function EventTeamAcceptForm() {
   const t = useTranslations("events.teamAccept");
+  const locale = useLocale();
   const searchParams = useSearchParams();
   const initialToken = searchParams.get("token") ?? "";
   const [token, setToken] = useState(initialToken);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [joinedEventId, setJoinedEventId] = useState<string | null>(null);
 
   const onSubmit = useCallback(async () => {
     setError(null);
@@ -43,7 +45,8 @@ export function EventTeamAcceptForm() {
         setError(t("failed"));
         return;
       }
-      setDone(true);
+      const joined = (await response.json()) as { event_id: string };
+      setJoinedEventId(joined.event_id);
     } catch {
       setError(t("failed"));
     } finally {
@@ -51,8 +54,21 @@ export function EventTeamAcceptForm() {
     }
   }, [t, token]);
 
-  if (done) {
-    return <p className="text-sm text-success">{t("success")}</p>;
+  if (joinedEventId) {
+    return (
+      <div className="flex max-w-md flex-col gap-3">
+        <p className="text-sm text-success" role="status">
+          {t("success")}
+        </p>
+        <a
+          href={getVendorEventScannerUrl(locale, joinedEventId)}
+          className="inline-flex min-h-11 w-full items-center justify-center rounded bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)] focus-visible:outline-none focus-visible:shadow-focusRing sm:w-auto"
+        >
+          {t("openScanner")}
+        </a>
+        <p className="text-sm text-text-2">{t("scannerHint")}</p>
+      </div>
+    );
   }
 
   return (
