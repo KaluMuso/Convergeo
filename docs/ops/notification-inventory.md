@@ -53,6 +53,11 @@ an email for that order, the dispatcher closes it without sending.
 A send whose outcome is unknown counts as possibly sent: nothing else is emailed by itself, the
 row stays `failed` with `delivery_unknown`, and the order gets an `order.delivered_email_unknown`
 entry in the admin audit log. Staff check the email provider's log before doing anything by hand.
+The switch is checked again just before each send: switched off, a queued email or retry is held
+(`delivered_email_switched_off`) and the ordinary message goes as usual.
+While the email has no outcome the ordinary message waits, for at most 2 hours
+(`DELIVERED_EMAIL_MAX_WAIT`). Then it is parked `failed` with `delivered_email_still_pending`,
+never sent by itself, and the order gets an `order.delivered_message_parked` audit-log entry.
 
 ## Vendor, transactional
 

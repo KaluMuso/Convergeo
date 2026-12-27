@@ -27,6 +27,11 @@ ORDER_DELIVERED_EVENT = "order_delivered"
 DELIVERED_REPORT_EVENT = "order_delivered_report"
 DELIVERED_REPORT_TEMPLATE = "order_delivered_report"
 DELIVERY_UNKNOWN_ACTION = "order.delivered_email_unknown"
+MESSAGE_PARKED_ACTION = "order.delivered_message_parked"
+#: How long the ordinary "delivered" message waits for this email to be sent or refused.
+#: Past it, the message is parked for staff, never sent by itself. Well beyond the retries
+#: (five attempts take about 15 minutes) and well inside the report window.
+DELIVERED_EMAIL_MAX_WAIT = timedelta(hours=2)
 # Faulty or wrong items go to the return page: it is the form that opens a return. The
 # "Report a problem" form is only for an order that never arrived.
 # Heading of that form on the customer order page.
@@ -192,13 +197,13 @@ def delivered_email_queued(client: Any, order_id: str) -> bool | None:
     return False
 
 
-def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> None:
-    """Put an uncertain send of this email where staff see it: the admin audit log."""
+def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> None:
+    """Put a row that needs a person where staff see it: the admin audit log."""
     try:
         client.table("audit_log").insert(
             {
                 "actor": None,
-                "action": DELIVERY_UNKNOWN_ACTION,
+                "action": action,
                 "entity_type": "order",
                 "entity_id": order_id,
                 "before": None,
@@ -207,3 +212,13 @@ def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> None:
         ).execute()
     except Exception:
         logger.exception("delivered email audit_log write failed for outbox row %s", row_id)
+
+
+def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> None:
+    """An uncertain send of this email."""
+    _staff_note(client, order_id, DELIVERY_UNKNOWN_ACTION, row_id)
+
+
+def record_parked_message(client: Any, order_id: str, row_id: str) -> None:
+    """An ordinary "delivered" message that waited too long for this email."""
+    _staff_note(client, order_id, MESSAGE_PARKED_ACTION, row_id)

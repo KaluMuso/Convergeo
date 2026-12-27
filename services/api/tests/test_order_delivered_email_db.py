@@ -576,3 +576,110 @@ def test_generic_row_waits_until_ours_has_an_outcome(db: PgConn, first: SendResu
         _run(_worker(db, email))
     assert email.calls[-1] == "order_delivered"
     assert email.calls.count("order_delivered") == 1
+
+
+# --- switched off after queuing, and an email that never gets an outcome ------------------
+
+
+def _retry_now(db: PgConn) -> None:
+    _sql_ok(db, "UPDATE public.notification_outbox SET next_retry_at = NULL")
+
+
+def _age_past_the_wait(db: PgConn, order_id: str) -> None:
+    age = delivered_email.DELIVERED_EMAIL_MAX_WAIT + timedelta(minutes=1)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET next_retry_at = NULL, "
+        f"created_at = now() - interval '{int(age.total_seconds())} seconds' "
+        f"WHERE dedupe_key = 'order_delivered:{order_id}:whatsapp'",
+    )
+
+
+def _assert_message_parked(db: PgConn, order_id: str) -> None:
+    status, payload = _state(db, order_id)["order_delivered:whatsapp"]
+    assert (status, payload["failure_reason"]) == ("failed", "delivered_email_still_pending")
+    [count] = _sql_ok(
+        db,
+        "SELECT count(*) FROM public.audit_log WHERE entity_type = 'order' "
+        f"AND entity_id = '{order_id}' AND action = '{delivered_email.MESSAGE_PARKED_ACTION}'",
+    )
+    assert int(count) == 1
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_after_five_failed_attempts_the_ordinary_message_goes_once(db: PgConn) -> None:
+    order_id = _delivered(db)
+    _sla_watch_row(db, order_id)
+    email = _Provider(*[_RATE_LIMITED] * 5)
+    for _ in range(4):
+        _run(_worker(db, email))
+        _retry_now(db)
+    assert "order_delivered" not in email.calls
+    for _ in range(3):
+        _run(_worker(db, email))
+        _retry_now(db)
+    assert email.calls == [delivered_email.DELIVERED_REPORT_TEMPLATE] * 5 + ["order_delivered"]
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_email_never_dispatched_parks_the_ordinary_message(db: PgConn) -> None:
+    order_id = _delivered(db)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET next_retry_at = now() + interval '1 day' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    _sla_watch_row(db, order_id)
+    email = _Provider()
+    _run(_worker(db, email))
+    assert _state(db, order_id)["order_delivered:whatsapp"][0] == "pending"
+    for _ in "ab":
+        _age_past_the_wait(db, order_id)
+        _run(_worker(db, email))
+    assert email.calls == []
+    _assert_message_parked(db, order_id)
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_lookup_that_keeps_failing_parks_the_ordinary_message(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order_id = _delivered(db)
+    _sql_ok(db, "UPDATE public.notification_outbox SET status = 'sent' WHERE status = 'pending'")
+    _sla_watch_row(db, order_id)
+    real = _SqlQuery.execute
+
+    def execute(query: _SqlQuery) -> SimpleNamespace:
+        if query._update is None and any("order_delivered_report:" in w for w in query._where):
+            raise APIError({"code": "57014", "message": "statement timeout"})
+        return real(query)
+
+    monkeypatch.setattr(_SqlQuery, "execute", execute)
+    email = _Provider()
+    _run(_worker(db, email))
+    assert _state(db, order_id)["order_delivered:whatsapp"][0] == "pending"
+    _age_past_the_wait(db, order_id)
+    _run(_worker(db, email))
+    assert email.calls == []
+    _assert_message_parked(db, order_id)
+
+
+@pytest.mark.usefixtures("switch_on")
+@pytest.mark.parametrize("retrying", [False, True], ids=["before_first_send", "before_a_retry"])
+def test_switched_off_after_queuing_sends_only_the_ordinary_message(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch, retrying: bool
+) -> None:
+    order_id = _delivered(db)
+    _sla_watch_row(db, order_id)
+    email = _Provider(*([_RATE_LIMITED] if retrying else []))
+    if retrying:
+        _run(_worker(db, email))
+        _retry_now(db)
+    monkeypatch.delenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV)
+    for _ in "ab":
+        _run(_worker(db, email))
+        _retry_now(db)
+    before = [delivered_email.DELIVERED_REPORT_TEMPLATE] if retrying else []
+    assert email.calls == [*before, "order_delivered"]
+    status, payload = _state(db, order_id)["order_delivered_report:email"]
+    assert (status, payload["suppression_reason"]) == ("sent", "delivered_email_switched_off")

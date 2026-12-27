@@ -38,9 +38,12 @@ from app.services.notifications.fallback import (
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
 from app.services.orders.delivered_email import (
+    DELIVERED_EMAIL_MAX_WAIT,
     DELIVERED_REPORT_TEMPLATE,
     delivered_email_queued,
     generic_delivered_order_id,
+    order_delivered_email_enabled,
+    record_parked_message,
     record_unknown_delivery,
 )
 from app.services.orders.new_order_details import fill_new_order
@@ -942,8 +945,22 @@ class NotificationDispatcher:
             queued = delivered_email_queued(self.client, covered) if covered else False
             if queued is None:
                 # The email is still on its way, or cannot be read: leave this row pending,
-                # it is tried again when the claim lease ends.
-                return "skipped"
+                # it is tried again when the claim lease ends. Not for ever: past the
+                # maximum wait it is parked for staff, and still not sent.
+                created_at = _parse_timestamp(fresh.get("created_at"))
+                if created_at is None or now - created_at < DELIVERED_EMAIL_MAX_WAIT:
+                    return "skipped"
+                if not self.mark_failed(
+                    row_id,
+                    attempts=int(fresh.get("attempts", 0)),
+                    payload={
+                        **original_payload,
+                        FAILURE_REASON_KEY: "delivered_email_still_pending",
+                    },
+                ):
+                    return "skipped"
+                record_parked_message(self.client, covered, row_id)
+                return "failed"
             if queued:
                 self.mark_suppressed(
                     row_id, reason="delivered_email_already_queued", payload=original_payload
@@ -1026,6 +1043,14 @@ class NotificationDispatcher:
             # Re-read consent as the last step before the provider call: no send, no fallback.
             self.mark_suppressed(
                 row_id, reason="consent_revoked_before_send", payload=original_payload
+            )
+            return "skipped"
+
+        if template_name == DELIVERED_REPORT_TEMPLATE and not order_delivered_email_enabled():
+            # Switched off after this was queued (or before a retry): hold it. A suppressed
+            # row does not count as sent, so the ordinary message goes as usual.
+            self.mark_suppressed(
+                row_id, reason="delivered_email_switched_off", payload=original_payload
             )
             return "skipped"
 
