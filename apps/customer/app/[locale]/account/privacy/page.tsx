@@ -66,11 +66,14 @@ function PrivacyIntro({ locale }: { locale: string }) {
     <>
       <header className="space-y-2">
         <p className="text-sm text-muted">
-          <Link className="underline underline-offset-2" href={`/${locale}/account`}>
+          <Link
+            className="inline-flex min-h-11 items-center underline underline-offset-2"
+            href={`/${locale}/account`}
+          >
             {t("backToAccount")}
           </Link>
         </p>
-        <h1 className="font-display text-2xl font-semibold tracking-tight">{t("title")}</h1>
+        <h2 className="font-display text-2xl font-semibold tracking-tight">{t("title")}</h2>
         <p className="text-sm leading-relaxed text-muted">{t("description")}</p>
       </header>
       <p className="rounded-lg border border-border bg-bg-2/60 px-4 py-3 text-sm leading-relaxed text-muted">
@@ -265,7 +268,10 @@ function ExportSection({ locale }: { locale: string }) {
       ) : null}
       {error ? <p className="text-sm text-danger">{error}</p> : null}
       <p className="text-xs text-muted">
-        <Link className="underline underline-offset-2" href={`/${locale}/legal/privacy`}>
+        <Link
+          className="inline-flex min-h-11 items-center underline underline-offset-2"
+          href={`/${locale}/legal/privacy`}
+        >
           {t("policyLink")}
         </Link>
       </p>

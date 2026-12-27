@@ -81,7 +81,9 @@ export default async function AuthLayout({ children, params }: AuthLayoutProps) 
           backToShopLabel={tNav("auth.backToShop")}
           localeSwitcher={localeSwitcher}
         />
-        <span className="sr-only">{locale}</span>
+        <span className="sr-only" aria-hidden="true">
+          {locale}
+        </span>
         <main
           id="auth-main"
           tabIndex={-1}
