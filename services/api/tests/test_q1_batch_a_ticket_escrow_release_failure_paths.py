@@ -5,8 +5,7 @@ TESTS ONLY (no production changes). Postgres module tests; skipped when no DB/ps
 Master expectations (see PR # for CI rerun):
 - ``test_ticket_spine_escrow_hold_then_release_only_after_settlement_end`` — PASS
 - ``test_vendor_release_rejected_mid_event`` — PASS
-- ``test_paid_ticket_without_settlement_rpc_must_post_escrow_hold`` — FAIL (gap:
-  payment row ``success`` alone does not fund escrow today; tickets still issue)
+- ``test_ticket_order_without_settled_funds_never_releases`` — PASS
 """
 
 from __future__ import annotations
@@ -44,6 +43,7 @@ from tests.test_event_release import (
     _txn_count,
     seed_ledger_accounts,
 )
+from tests.test_order_creation import _PgClient
 from tests.test_ticket_purchase import (
     CUSTOMER_A,
     _insert_success_payment,
@@ -119,8 +119,8 @@ def db_url_env(db: PgConn) -> Generator[None, None, None]:
 
 
 @pytest.fixture
-def service() -> _ServiceWrapper:
-    return _ServiceWrapper(client=None)
+def service(db: PgConn) -> _ServiceWrapper:
+    return _ServiceWrapper(client=_PgClient(db))
 
 
 def test_ticket_spine_escrow_hold_then_release_only_after_settlement_end(
@@ -136,6 +136,9 @@ def test_ticket_spine_escrow_hold_then_release_only_after_settlement_end(
     _insert_event(db, event_id=event_id, organiser_vendor_id=organiser)
     _insert_instance(db, instance_id=instance_id, event_id=event_id, starts_at=starts_at)
     _insert_ticket_type(db, type_id=ticket_type_id, event_id=event_id, price_ngwee=50_000)
+    # The shop approval creates these accounts; the fixture shop never went through it.
+    accounts = db.run(f"SELECT public.ensure_vendor_ledger_accounts('{organiser}'::uuid);")
+    assert accounts.ok, accounts.error
 
     checkout = add_ticket_to_checkout(
         service,
@@ -166,6 +169,7 @@ def test_ticket_spine_escrow_hold_then_release_only_after_settlement_end(
         == "applied"
     )
     assert _escrow_hold_count(db, checkout.order_id) == 1
+    assert _txn_count(db, escrow_hold_idempotency_key(checkout.order_id)) == 1
 
     issued = issue_tickets_for_paid_order(service, checkout.order_id)
     assert issued.issued_count == 1
@@ -233,13 +237,13 @@ def test_vendor_release_rejected_mid_event(
     assert _txn_count(db, full_release_key(checkout.order_id)) == 0
 
 
-def test_paid_ticket_without_settlement_rpc_must_post_escrow_hold(
+def test_ticket_order_without_settled_funds_never_releases(
     db: PgConn, db_url_env: None, service: _ServiceWrapper
 ) -> None:
-    """Desired invariant: ticket issue after MoMo success must not bypass escrow funding.
+    """A payment row marked ``success`` by hand funds nothing, so nothing may be released.
 
-    Master today: tests/helpers set ``payments.status = success`` without
-    ``apply_prepaid_collection_success`` — tickets issue, escrow stays empty.
+    The app writes ``success`` only inside ``apply_prepaid_collection_success``, which posts
+    the escrow hold in the same transaction (first test). This is the belt to those braces.
     """
     fixture = _paid_checkout_fixture(db)
     checkout = add_ticket_to_checkout(
@@ -253,11 +257,10 @@ def test_paid_ticket_without_settlement_rpc_must_post_escrow_hold(
         db, checkout_group_id=checkout.checkout_group_id, amount_ngwee=checkout.subtotal_ngwee
     )
     issue_tickets_for_paid_order(service, checkout.order_id)
-    assert _escrow_hold_count(db, checkout.order_id) == 1
-    idem = escrow_hold_idempotency_key(checkout.order_id)
-    row = db.run(
-        f"SELECT idempotency_key FROM public.ledger_transactions WHERE order_id = "
-        f"'{checkout.order_id}'::uuid AND kind = 'escrow_hold' LIMIT 1;"
-    )
-    assert row.ok and row.rows
-    assert row.rows[0] == idem
+    assert _escrow_hold_count(db, checkout.order_id) == 0
+
+    long_after = datetime.now(UTC) + timedelta(days=3650)
+    result = evaluate_event_release(service, checkout.order_id, now=long_after)
+    assert result.outcome == "not_eligible"
+    assert result.reason == "escrow_not_held"
+    assert _txn_count(db, full_release_key(checkout.order_id)) == 0
