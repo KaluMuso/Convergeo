@@ -179,7 +179,8 @@ def test_text_is_stored_as_written_and_a_failed_save_leaves_nothing(
     assert (
         _value(
             db,
-            "SELECT count(*) FROM public.intake_messages WHERE provider_message_id = 'wamid.broken';",
+            "SELECT count(*) FROM public.intake_messages "
+            "WHERE provider_message_id = 'wamid.broken';",
         )
         == "0"
     )
