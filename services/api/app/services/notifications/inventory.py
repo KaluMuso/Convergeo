@@ -169,7 +169,7 @@ EMAIL_REQUIRED: frozenset[str] = frozenset(
 )
 
 # Payload keys that name the recipient user, in priority order.
-_RECIPIENT_KEYS = (
+RECIPIENT_KEYS = (
     "recipient_id",
     "owner_user_id",
     "recipient_user_id",
@@ -179,7 +179,7 @@ _RECIPIENT_KEYS = (
 
 def recipient_user_id(client: Any, template: str | None, payload: dict[str, Any]) -> str | None:
     """Best user id to notify: explicit keys first, then by the template's audience."""
-    for key in _RECIPIENT_KEYS:
+    for key in RECIPIENT_KEYS:
         value = payload.get(key)
         if isinstance(value, str) and value and value != "founder":
             return value
