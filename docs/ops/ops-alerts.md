@@ -26,7 +26,7 @@ subject `[Convergeo Alert P0] <category> - <key>` (the router still says Vergeo5
 | Payment stuck                                                            | P0  | `ops-money-checks`      | initiated/pending for over 30 min (created in the last 24 h)                |
 | Lenco balance below payouts due                                          | P0  | `ops-money-checks`      | 2 checks (10 min). Read-only `GET /accounts`; moves no money                |
 | Lenco balance unreadable                                                 | P1  | `ops-money-checks`      | 30 minutes (otherwise the low-balance alert would be silently blind)        |
-| Video clips stuck in screening                                           | P1  | `ops-money-checks`      | in `screening` for over 30 min; again daily or if more                       |
+| Video clips stuck in screening                                           | P1  | `ops-money-checks`      | in `screening` for over 30 min; again daily or if more                      |
 | Cloudinary 70%, Supabase 80%, spend over $50, in-stock listings -10%/day | P2  | `ops-p2-digest`         | daily 08:00, email only when something crossed or could not be read         |
 | Weekly production Lighthouse under 90                                    | P2  | `ops-lighthouse-weekly` | Mondays 08:30, 3 pages, mobile                                              |
 
