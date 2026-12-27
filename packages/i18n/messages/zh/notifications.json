@@ -8,8 +8,8 @@
     "stopReply": "回复 STOP 退订。",
     "stopKeyword": "STOP",
     "startKeyword": "START",
-    "stopConfirmation": "您已退订 Convergeo 营销消息。订单更新仍会照常发送。",
-    "startConfirmation": "您已订阅 Convergeo 更新。回复 STOP 退订。"
+    "stopConfirmation": "您将不再收到 Convergeo 的 WhatsApp 消息。您的电子邮件设置没有改变；如果我们有您的邮箱，订单更新仍会发送到邮箱。回复 START 可重新开启 WhatsApp。",
+    "startConfirmation": "Convergeo 的 WhatsApp 消息已重新开启。您的电子邮件设置没有改变。回复 STOP 可停止 WhatsApp 消息。"
   },
   "whatsapp": {
     "order_confirmed": {
