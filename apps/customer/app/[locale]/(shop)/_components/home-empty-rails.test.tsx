@@ -32,7 +32,7 @@ describe("HomeEmptyRails", () => {
 
   it("links to browsing and selling in the active locale", () => {
     render(<HomeEmptyRails locale="fr" labels={labels} />);
-    expect(screen.getByRole("link", { name: labels.browse })).toHaveAttribute("href", "/fr/search");
+    expect(screen.getByRole("link", { name: labels.browse })).toHaveAttribute("href", "/fr/c/all");
     expect(screen.getByRole("link", { name: labels.sell })).toHaveAttribute("href", "/fr/sell");
   });
 });

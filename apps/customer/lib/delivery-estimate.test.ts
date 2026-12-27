@@ -170,6 +170,57 @@ describe("Lusaka clock arithmetic (fixed UTC+2)", () => {
   });
 });
 
+describe("product page on a Friday: homes get Saturday, offices wait for Monday", () => {
+  const stocked = {
+    deliveryAvailable: true,
+    pickupAvailable: true,
+    fulfilmentMode: "stocked",
+    inStock: true,
+  } as const;
+  const at = (iso: string) => new Date(`${iso}T07:00:00Z`); // 09:00 Lusaka
+
+  it("a Friday shows both ends instead of tomorrow (Saturday homes, Monday offices)", () => {
+    const estimate = estimateDelivery(stocked, at("2026-12-18"));
+    expect(estimate).toEqual({ kind: "delivery", when: "days", min: 1, max: 3 });
+    const text = formatDeliveryEstimate(estimate, {
+      deliveryToday: catalog.delivery.deliveryToday,
+      deliveryTomorrow: catalog.delivery.deliveryTomorrow,
+      deliveryDays: catalog.delivery.deliveryDays,
+      pickupToday: catalog.delivery.pickupToday,
+      pickupTomorrow: catalog.delivery.pickupTomorrow,
+      pickupDays: catalog.delivery.pickupDays,
+    });
+    expect(text).not.toMatch(/tomorrow|today/i);
+    // Checkout gives a home address the first end and an office the last end.
+    expect(deliveryPromise(at("2026-12-18"), "home")?.date).toBe("2026-12-19");
+    expect(deliveryPromise(at("2026-12-18"), "work")?.date).toBe("2026-12-21");
+  });
+
+  it("Monday to Thursday still say tomorrow", () => {
+    for (const day of ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"]) {
+      expect(estimateDelivery(stocked, at(day))).toEqual({ kind: "delivery", when: "tomorrow" });
+    }
+  });
+
+  it("a shop closed on Saturdays has the same day for homes and offices", () => {
+    const openDays = ["mon", "tue", "wed", "thu", "fri"];
+    const estimate = estimateDelivery({ ...stocked, openDays }, at("2026-12-18"));
+    expect(estimate).toMatchObject({ kind: "delivery", when: "days", min: 3 });
+  });
+
+  it("pickup and made-to-order estimates do not change on a Friday", () => {
+    expect(estimateDelivery({ ...stocked, deliveryAvailable: false }, at("2026-12-18"))).toEqual({
+      kind: "pickup",
+      when: "today",
+    });
+    const made = estimateDelivery(
+      { ...stocked, fulfilmentMode: "made_to_order", leadTimeDays: 2 },
+      at("2026-12-18"),
+    );
+    expect(made).toMatchObject({ kind: "delivery", when: "days" });
+  });
+});
+
 describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
   const stocked = {
     deliveryAvailable: true,
@@ -209,14 +260,17 @@ describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
       pickupTomorrow: catalog.delivery.pickupTomorrow,
       pickupDays: catalog.delivery.pickupDays,
     });
-    expect(text).toBe("Delivery tomorrow");
+    // Friday: Saturday for homes, Monday for offices (Sunday has no delivery).
+    expect(text).toBe("Lusaka delivery in 1–3 days");
     expect(text).not.toMatch(/today/i);
   });
 
-  it("Christmas Day itself is not a dispatch day (Saturday the 26th is, so tomorrow)", () => {
+  it("Christmas Day itself is not a dispatch day (Saturday the 26th is for homes, offices wait for Monday)", () => {
     expect(estimateDelivery(stocked, at("2026-12-25"))).toEqual({
       kind: "delivery",
-      when: "tomorrow",
+      when: "days",
+      min: 1,
+      max: 3,
     });
   });
 

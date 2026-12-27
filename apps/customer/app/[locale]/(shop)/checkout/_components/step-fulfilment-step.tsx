@@ -284,6 +284,9 @@ export function StepFulfilment({
 
   const displaySubtotal = totals?.subtotal_ngwee ?? session.subtotal_ngwee;
   const displayDelivery = totals?.delivery_fee_ngwee ?? 0;
+  // Until the server has priced the order, K0.00 would read as "free". Say the fee comes next.
+  const deliveryFeePending =
+    totals === null && choices.some((choice) => choice.fulfilment === "delivery");
   const displayTotal = totals?.total_ngwee ?? session.subtotal_ngwee;
   const overPilotCap = useMemo(
     () => isOverPilotOrderCap(displayTotal, pilotMaxOrderNgwee),
@@ -316,9 +319,12 @@ export function StepFulfilment({
     errorMessage === labels.outsideZone ||
     (totals?.groups ?? []).some((group) => group.fulfilment === "delivery" && !group.delivery_zone);
   const showDispatchCutoff = Boolean(guide) && deliverySelected && !outsideZone;
+  // The buyer is promised the next working day, never today. An API that still answers "today"
+  // (an older release) must not put a same-day promise next to that sentence.
+  const usableServerPromise = serverPromise && serverPromise.day !== "today" ? serverPromise : null;
   const promise = shopConfirmsDay(openDays)
     ? null
-    : (serverPromise ?? deliveryPromise(new Date(), addressType, false, openDays));
+    : (usableServerPromise ?? deliveryPromise(new Date(), addressType, false, openDays));
   // No day can be promised (no shared open day, Sunday only, hours unreadable): the shop confirms.
   const needsShop = deliverySelected && (serverNeedsShop || promise === null);
   const promiseLine =
@@ -536,7 +542,11 @@ export function StepFulfilment({
         </div>
         <div className="flex justify-between">
           <span>{labels.deliveryFees}</span>
-          <span>{formatK(displayDelivery, { locale: `${locale}-ZM` })}</span>
+          <span data-testid="delivery-fees-value">
+            {deliveryFeePending
+              ? labels.deliveryFeesPending
+              : formatK(displayDelivery, { locale: `${locale}-ZM` })}
+          </span>
         </div>
         <div className="flex justify-between font-semibold text-text">
           <span>{labels.total}</span>
