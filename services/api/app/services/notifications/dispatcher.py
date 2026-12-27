@@ -41,6 +41,7 @@ from app.services.orders.delivered_email import (
     DELIVERED_REPORT_TEMPLATE,
     delivered_email_queued,
     generic_delivered_order_id,
+    record_unknown_delivery,
 )
 from app.services.orders.new_order_details import fill_new_order
 from app.services.pickup.notify import (
@@ -604,6 +605,15 @@ class NotificationDispatcher:
             },
         )
 
+    def _park_unknown(self, row_id: str, *, template: Any, payload: dict[str, Any]) -> bool:
+        """``mark_delivery_unknown``, plus a staff-visible note for the delivered email."""
+        if not self.mark_delivery_unknown(row_id, payload=payload):
+            return False
+        order_id = payload.get("order_id")
+        if template == DELIVERED_REPORT_TEMPLATE and order_id:
+            record_unknown_delivery(self.client, str(order_id), row_id)
+        return True
+
     def mark_failed(
         self, row_id: str, *, attempts: int, payload: dict[str, Any] | None = None
     ) -> bool:
@@ -734,7 +744,7 @@ class NotificationDispatcher:
                 "Outbox row has an unrecorded send attempt; parking without resend",
                 extra={"event": "outbox_delivery_unknown", "row_id": row_id},
             )
-            self.mark_delivery_unknown(row_id, payload=raw_payload)
+            self._park_unknown(row_id, template=fresh.get("template"), payload=raw_payload)
             return "failed"
         payload_dict = raw_payload
         # The enqueue-time payload, kept untouched: later code injects phone/email/locale
@@ -929,7 +939,12 @@ class NotificationDispatcher:
             covered = generic_delivered_order_id(
                 str(fresh.get("dedupe_key", "")), template_name, original_payload
             )
-            if covered and delivered_email_queued(self.client, covered):
+            queued = delivered_email_queued(self.client, covered) if covered else False
+            if queued is None:
+                # Cannot tell whether the buyer already has the email: leave the row pending,
+                # it is tried again when the claim lease ends.
+                return "skipped"
+            if queued:
                 self.mark_suppressed(
                     row_id, reason="delivered_email_already_queued", payload=original_payload
                 )
@@ -1027,7 +1042,7 @@ class NotificationDispatcher:
                 "Provider outcome unknown after transport error; parking without resend",
                 extra={"event": "outbox_delivery_unknown", "row_id": row_id, "channel": channel},
             )
-            if self.mark_delivery_unknown(row_id, payload=original_payload):
+            if self._park_unknown(row_id, template=message.template, payload=original_payload):
                 return "failed"
             return "skipped"
         if result.success:

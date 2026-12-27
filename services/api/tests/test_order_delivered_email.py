@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from app.routers import order_confirmation, vendor_orders
 from app.services.escrow import release
+from app.services.notifications import dispatcher as dispatcher_module
 from app.services.notifications import lifecycle
 from app.services.notifications.adapters.email import render_email_html, render_email_plain_text
 from app.services.orders import delivered_email
@@ -79,7 +80,7 @@ def test_goods_order_queues_one_email_even_when_retried() -> None:
     _deliver(client)
     _deliver(client)
     [row] = _outbox(client)
-    assert row["dedupe_key"] == f"order_delivered:{ORDER_ID}:email"
+    assert row["dedupe_key"] == f"order_delivered_report:{ORDER_ID}:email"
     assert (row["channel"], row["template"]) == ("email", TEMPLATE)
     assert row["payload"]["recipient_id"] == CUSTOMER_ID
     assert row["payload"]["report_deadline"] == "2026-12-27T21:30:59+00:00"
@@ -181,9 +182,10 @@ def test_link_targets_exist_in_the_customer_app() -> None:
 
 
 def _row(channel: str, template: str) -> dict[str, Any]:
+    event = "order_delivered_report" if template == TEMPLATE else "order_delivered"
     return {
         "id": f"row-{channel}",
-        "dedupe_key": f"order_delivered:{ORDER_ID}:{channel}",
+        "dedupe_key": f"{event}:{ORDER_ID}:{channel}",
         "channel": channel,
         "template": template,
         "payload": {"order_id": ORDER_ID, "recipient_id": "cust-1"},
@@ -251,6 +253,8 @@ async def test_fallback_email_row_for_a_status_change_is_not_a_second_email() ->
         ("sent", {}, True),
         ("sent", {"_suppressed": True}, False),
         ("failed", {}, False),
+        ("failed", {"failure_reason": "resend_http_422"}, False),
+        ("failed", {"delivery_unknown": True}, True),
     ],
 )
 def test_only_an_email_that_can_reach_the_buyer_replaces_the_generic_one(
@@ -292,7 +296,19 @@ def test_lookup_error_does_not_drop_the_generic_message() -> None:
         def table(self, _name: str) -> Any:
             raise RuntimeError("db down")
 
-    assert delivered_email.delivered_email_queued(Broken(), ORDER_ID) is False
+    assert delivered_email.delivered_email_queued(Broken(), ORDER_ID) is None
+
+
+@pytest.mark.asyncio
+async def test_generic_email_waits_while_ours_cannot_be_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(dispatcher_module, "delivered_email_queued", lambda *_a: None)
+    client, email, _ = await _dispatch(
+        [_row("whatsapp", "order_delivered")], frozenset({"email"})
+    )
+    assert email == []
+    assert client.tables["notification_outbox"][0]["status"] == "pending"
 
 
 # --- every real producer of a "delivered" message, switch off and on ----------------------

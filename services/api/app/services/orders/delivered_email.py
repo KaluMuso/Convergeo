@@ -4,9 +4,10 @@ Queued from the one place every order transition ends (``state.transition_order`
 ``lifecycle.notify_order_transition``), so each path that can mark an order delivered is
 covered. Default OFF: with ``ORDER_DELIVERED_EMAIL_ENABLED`` unset nothing is read or queued.
 
-The row uses the ``order_delivered`` event on the ``email`` channel (one per order by
-``UNIQUE(dedupe_key)``) but its own template. The ``order_delivered`` template also writes
-the bell rows and goes to WhatsApp; this email must not add to or change either.
+The row has its own event name and template (one per order by ``UNIQUE(dedupe_key)``).
+The ``order_delivered`` template also writes the bell rows and goes to WhatsApp; this email
+must not add to or change either. Its key must also stay apart from ``order_delivered:{id}:email``,
+which the WhatsApp row's own email fallback needs when this email is held back or refused.
 """
 
 from __future__ import annotations
@@ -23,7 +24,9 @@ logger = logging.getLogger(__name__)
 
 ORDER_DELIVERED_EMAIL_ENV = "ORDER_DELIVERED_EMAIL_ENABLED"
 ORDER_DELIVERED_EVENT = "order_delivered"
+DELIVERED_REPORT_EVENT = "order_delivered_report"
 DELIVERED_REPORT_TEMPLATE = "order_delivered_report"
+DELIVERY_UNKNOWN_ACTION = "order.delivered_email_unknown"
 # Faulty or wrong items go to the return page: it is the form that opens a return. The
 # "Report a problem" form is only for an order that never arrived.
 # Heading of that form on the customer order page.
@@ -120,7 +123,7 @@ def enqueue_delivered_email(client: Any, order_id: str) -> dict[str, Any] | None
     order_url = order_links(order_id)["order_url"]
     return enqueue_outbox_row(
         client,
-        event_type=ORDER_DELIVERED_EVENT,
+        event_type=DELIVERED_REPORT_EVENT,
         entity_id=order_id,
         channel="email",
         template=DELIVERED_REPORT_TEMPLATE,
@@ -159,25 +162,46 @@ def generic_delivered_order_id(
     return ""
 
 
-def delivered_email_queued(client: Any, order_id: str) -> bool:
-    """Whether this order's email above is waiting to go or has gone. False on a read error.
+def delivered_email_queued(client: Any, order_id: str) -> bool | None:
+    """Whether this order's email above is waiting, has gone, or may have gone.
 
-    One that failed or was held back for consent does not count: the buyer would get nothing.
+    A send whose outcome is unknown (parked ``failed`` with ``delivery_unknown``) may have
+    reached the buyer, so it counts: nothing else is sent by itself. One the provider refused,
+    or one held back for consent, does not count. ``None`` when the row cannot be read: the
+    caller must not send until it can.
     """
     try:
         rows = _rows(
             client.table("notification_outbox")
             .select("id, template, status, payload")
-            .eq("dedupe_key", build_dedupe_key(ORDER_DELIVERED_EVENT, order_id, "email"))
+            .eq("dedupe_key", build_dedupe_key(DELIVERED_REPORT_EVENT, order_id, "email"))
             .limit(1)
             .execute()
         )
     except Exception:
         logger.warning("delivered email lookup failed", exc_info=True)
-        return False
-    return any(
-        row.get("template") == DELIVERED_REPORT_TEMPLATE
-        and row.get("status") in ("pending", "sent")
-        and not (row.get("payload") or {}).get("_suppressed")
-        for row in rows
-    )
+        return None
+    for row in rows:
+        payload = row.get("payload") or {}
+        if row.get("template") != DELIVERED_REPORT_TEMPLATE or payload.get("_suppressed"):
+            continue
+        if row.get("status") in ("pending", "sent") or payload.get("delivery_unknown") is True:
+            return True
+    return False
+
+
+def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> None:
+    """Put an uncertain send of this email where staff see it: the admin audit log."""
+    try:
+        client.table("audit_log").insert(
+            {
+                "actor": None,
+                "action": DELIVERY_UNKNOWN_ACTION,
+                "entity_type": "order",
+                "entity_id": order_id,
+                "before": None,
+                "after": {"outbox_row_id": row_id, "needs_review": True, "resend": False},
+            }
+        ).execute()
+    except Exception:
+        logger.exception("delivered email audit_log write failed for outbox row %s", row_id)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import threading
 from collections.abc import Callable
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -16,6 +17,9 @@ from app.routers import admin_orders
 from app.services.dispatch import service as dispatch_service
 from app.services.dispatch.state import DispatchStatus
 from app.services.notifications import lifecycle
+from app.services.notifications.adapters.base import FailureKind, OutboxMessage, SendResult
+from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.notifications.dispatcher import NotificationDispatcher
 from app.services.orders import delivered_email
 from app.services.orders.state import (
     SYSTEM_ACTOR_ID,
@@ -51,17 +55,22 @@ pytestmark = pytest.mark.usefixtures("flag_on")
 
 
 def _lit(value: Any) -> str:
+    if value is None:
+        return "NULL"
     text = json.dumps(value) if isinstance(value, dict) else str(value)
     return "'" + text.replace("'", "''") + "'"
 
 
 class _SqlQuery:
-    """The few PostgREST calls the email uses, run as SQL on the test database."""
+    """The few PostgREST calls the email and the dispatcher use, run as SQL."""
 
     def __init__(self, db: PgConn, table: str) -> None:
         self._db, self._table = db, table
         self._where: list[str] = []
         self._insert: dict[str, Any] | None = None
+        self._update: dict[str, Any] | None = None
+        self._tail = ""
+        self._single = False
 
     def select(self, *_columns: str) -> _SqlQuery:
         return self
@@ -70,11 +79,30 @@ class _SqlQuery:
         self._where.append(f"{column} = {_lit(value)}")
         return self
 
-    def limit(self, _count: int) -> _SqlQuery:
+    def or_(self, filters: str) -> _SqlQuery:
+        due = filters.partition("next_retry_at.lte.")[2]
+        assert due, filters
+        self._where.append(f"(next_retry_at IS NULL OR next_retry_at <= {_lit(due)})")
+        return self
+
+    def order(self, column: str) -> _SqlQuery:
+        self._tail += f" ORDER BY {column}"
+        return self
+
+    def limit(self, count: int) -> _SqlQuery:
+        self._tail += f" LIMIT {count}"
+        return self
+
+    def maybe_single(self) -> _SqlQuery:
+        self._single = True
         return self
 
     def insert(self, row: dict[str, Any]) -> _SqlQuery:
         self._insert = row
+        return self
+
+    def update(self, body: dict[str, Any]) -> _SqlQuery:
+        self._update = body
         return self
 
     def execute(self) -> SimpleNamespace:
@@ -85,18 +113,31 @@ class _SqlQuery:
             if not result.ok:
                 raise APIError({"code": result.sqlstate, "message": result.error})
             return SimpleNamespace(data=[self._insert])
-        rows = _sql_ok(
-            self._db,
-            f"SELECT row_to_json(t)::text FROM public.{self._table} t "
-            f"WHERE {' AND '.join(self._where)}",
-        )
-        return SimpleNamespace(data=[json.loads(row) for row in rows])
+        where = " AND ".join(self._where) or "true"
+        if self._update is not None:
+            sets = ", ".join(f"{k} = {_lit(v)}" for k, v in self._update.items())
+            query = (
+                f"WITH t AS (UPDATE public.{self._table} SET {sets} WHERE {where} RETURNING *) "
+                "SELECT row_to_json(t)::text FROM t"
+            )
+        else:
+            query = (
+                f"SELECT row_to_json(t)::text FROM public.{self._table} t WHERE {where}{self._tail}"
+            )
+        data = [json.loads(row) for row in _sql_ok(self._db, query)]
+        if self._single:
+            return SimpleNamespace(data=data[0] if data else None)
+        return SimpleNamespace(data=data)
+
+
+def _client(db: PgConn) -> SimpleNamespace:
+    return SimpleNamespace(table=lambda name: _SqlQuery(db, name))
 
 
 @pytest.fixture
 def switch_on(db: PgConn, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "true")
-    client = SimpleNamespace(table=lambda name: _SqlQuery(db, name))
+    client = _client(db)
     monkeypatch.setattr(lifecycle, "_service_client", lambda _client: client)
 
 
@@ -104,7 +145,7 @@ def _emails(db: PgConn, order_id: str) -> list[dict[str, Any]]:
     rows = _sql_ok(
         db,
         "SELECT row_to_json(t)::text FROM public.notification_outbox t "
-        f"WHERE dedupe_key LIKE 'order_delivered:{order_id}:%'",
+        f"WHERE dedupe_key LIKE 'order_delivered_report:{order_id}:%'",
     )
     return [json.loads(row) for row in rows]
 
@@ -266,3 +307,208 @@ def test_switch_off_queues_nothing(db: PgConn, monkeypatch: pytest.MonkeyPatch) 
     order_id = _by_admin_manual_dispatch(db)
     assert _order_status(db, order_id) == "delivered"
     assert _emails(db, order_id) == []
+
+
+# --- the real dispatcher on this database: never a second email by itself -----------------
+
+_SENT = SendResult(success=True)
+_UNCERTAIN = SendResult(success=False, failure_kind=FailureKind.UNCERTAIN)
+_REFUSED = SendResult(success=False, failure_kind=FailureKind.PERMANENT, reason="resend_http_422")
+
+
+class _Provider:
+    """A provider shared by every worker: records each call, and can hold one open."""
+
+    def __init__(self, *results: SendResult) -> None:
+        self.results = list(results)
+        self.calls: list[str] = []
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        self.hold_first = False
+
+    async def send(self, message: OutboxMessage) -> SendResult:
+        self.calls.append(str(message.template))
+        result = self.results.pop(0) if self.results else _SENT
+        if self.hold_first and len(self.calls) == 1:
+            self.entered.set()
+            assert self.release.wait(timeout=60)
+        return result
+
+
+def _worker(
+    db: PgConn,
+    email: _Provider,
+    *,
+    whatsapp: _Provider | None = None,
+    fetched: threading.Barrier | None = None,
+) -> NotificationDispatcher:
+    class Worker(NotificationDispatcher):
+        def fetch_pending_rows(self, *, now: datetime | None = None) -> list[dict[str, Any]]:
+            rows = super().fetch_pending_rows(now=now)
+            if fetched is not None:
+                fetched.wait(timeout=60)
+            return rows
+
+    return Worker(
+        SimpleNamespace(client=_client(db)),
+        {"email": email, "whatsapp": whatsapp or _Provider()},
+        live_channels=frozenset({"email", "whatsapp"} if whatsapp else {"email"}),
+    )
+
+
+def _run(worker: NotificationDispatcher) -> None:
+    asyncio.run(worker.run_batch())
+
+
+def _delivered(db: PgConn, prefs: dict[str, Any] | None = None) -> str:
+    """A delivered order with its email waiting, and nothing else waiting to be sent."""
+    _sql_ok(
+        db,
+        f"UPDATE public.profiles SET notif_prefs = {_lit(prefs or {})} WHERE id = '{CUSTOMER_ID}'",
+    )
+    order_id = _by_admin_manual_dispatch(db)
+    _sql_ok(db, "UPDATE public.notification_outbox SET status = 'sent' WHERE status = 'pending'")
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET status = 'pending' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    return order_id
+
+
+def _sla_watch_row(db: PgConn, order_id: str) -> None:
+    payload = {"order_id": order_id, "recipient_id": CUSTOMER_ID}
+    enqueue_outbox_row(
+        _client(db),
+        event_type="order_delivered",
+        entity_id=order_id,
+        channel="whatsapp",
+        template="order_delivered",
+        payload=payload,
+    )
+
+
+def _state(db: PgConn, order_id: str) -> dict[str, tuple[str, dict[str, Any]]]:
+    rows = _sql_ok(
+        db,
+        "SELECT row_to_json(t)::text FROM public.notification_outbox t "
+        f"WHERE dedupe_key LIKE '%{order_id}%'",
+    )
+    return {
+        r["dedupe_key"].replace(f":{order_id}", ""): (r["status"], r["payload"])
+        for r in map(json.loads, rows)
+    }
+
+
+def _staff_notes(db: PgConn, order_id: str) -> int:
+    [count] = _sql_ok(
+        db,
+        "SELECT count(*) FROM public.audit_log WHERE entity_type = 'order' "
+        f"AND entity_id = '{order_id}' AND action = '{delivered_email.DELIVERY_UNKNOWN_ACTION}'",
+    )
+    return int(count)
+
+
+def _assert_parked_and_nothing_else(db: PgConn, order_id: str) -> None:
+    state = _state(db, order_id)
+    status, payload = state["order_delivered_report:email"]
+    assert (status, payload.get("delivery_unknown")) == ("failed", True)
+    assert state["order_delivered:whatsapp"][1]["suppression_reason"] == (
+        "delivered_email_already_queued"
+    )
+    assert _staff_notes(db, order_id) == 1
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_uncertain_send_is_the_only_email_even_on_repeat_runs(db: PgConn) -> None:
+    order_id = _delivered(db)
+    email = _Provider(_UNCERTAIN)
+    _run(_worker(db, email))
+    # The SLA watch queues its own "delivered" row later, and the cron runs again.
+    _sla_watch_row(db, order_id)
+    _run(_worker(db, email))
+    lifecycle.notify_order_transition(order_id, "delivered")
+    _run(_worker(db, email))
+    assert email.calls == [delivered_email.DELIVERED_REPORT_TEMPLATE]
+    _assert_parked_and_nothing_else(db, order_id)
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_second_worker_during_an_uncertain_send_sends_nothing(db: PgConn) -> None:
+    order_id = _delivered(db)
+    _sla_watch_row(db, order_id)
+    email = _Provider(_UNCERTAIN)
+    email.hold_first = True
+    first = threading.Thread(target=_run, args=(_worker(db, email),))
+    first.start()
+    try:
+        assert email.entered.wait(timeout=60)
+        _run(_worker(db, email))  # while the first is still waiting on the provider
+    finally:
+        email.release.set()
+        first.join(timeout=60)
+    _run(_worker(db, email))
+    assert email.calls == [delivered_email.DELIVERED_REPORT_TEMPLATE]
+    _assert_parked_and_nothing_else(db, order_id)
+
+
+@pytest.mark.usefixtures("switch_on")
+@pytest.mark.parametrize("result", [_SENT, _UNCERTAIN], ids=["accepted", "uncertain"])
+def test_two_workers_with_the_same_rows_send_one_email(db: PgConn, result: SendResult) -> None:
+    order_id = _delivered(db)
+    _sla_watch_row(db, order_id)
+    email = _Provider(result)
+    fetched = threading.Barrier(2)
+    workers = [
+        threading.Thread(target=_run, args=(_worker(db, email, fetched=fetched),)) for _ in "ab"
+    ]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(timeout=90)
+    _run(_worker(db, email))
+    assert email.calls == [delivered_email.DELIVERED_REPORT_TEMPLATE]
+    assert _staff_notes(db, order_id) == (1 if result is _UNCERTAIN else 0)
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_send_that_was_never_recorded_counts_as_possibly_sent(db: PgConn) -> None:
+    order_id = _delivered(db)
+    _sla_watch_row(db, order_id)
+    # A worker died between the provider call and writing the result down.
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET payload = payload || "
+        '\'{"_send_started_at": "2026-12-27T00:00:00Z"}\'::jsonb '
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    email = _Provider()
+    _run(_worker(db, email))
+    _run(_worker(db, email))
+    assert email.calls == []
+    _assert_parked_and_nothing_else(db, order_id)
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_refused_email_still_lets_the_generic_one_go(db: PgConn) -> None:
+    order_id = _delivered(db)
+    email = _Provider(_REFUSED)
+    _run(_worker(db, email))
+    _sla_watch_row(db, order_id)
+    _run(_worker(db, email))
+    assert email.calls == [delivered_email.DELIVERED_REPORT_TEMPLATE, "order_delivered"]
+    assert _staff_notes(db, order_id) == 0
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_held_email_leaves_room_for_the_whatsapp_fallback(db: PgConn) -> None:
+    """Email switched off and WhatsApp refused: the order update still reaches the buyer."""
+    order_id = _delivered(db, {"email": False, "whatsapp": True})
+    email, whatsapp = _Provider(), _Provider(_REFUSED)
+    _run(_worker(db, email, whatsapp=whatsapp))
+    assert email.calls == []
+    _sla_watch_row(db, order_id)
+    _run(_worker(db, email, whatsapp=whatsapp))
+    _run(_worker(db, email, whatsapp=whatsapp))  # the fallback row queued by the run before
+    assert (whatsapp.calls, email.calls) == (["order_delivered"], ["order_delivered"])
+    assert _state(db, order_id)["order_delivered:email"][0] == "sent"
