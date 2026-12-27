@@ -7,6 +7,7 @@ admin-only refund table. Skipped when no Postgres is reachable.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import threading
@@ -36,6 +37,7 @@ from tests.test_release import (
 )
 
 ADMIN_ID = "99999999-9999-9999-9999-999999999999"
+VENDOR_B = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"
 VENDOR_A_OWNER = "33333333-3333-3333-3333-333333333333"
 VENDOR_B_OWNER = "44444444-4444-4444-4444-444444444444"
 TODAY = date.today()
@@ -391,18 +393,24 @@ def test_one_transfer_cannot_be_recorded_against_two_returns(
     assert _counts(db, second, other_order) == ("completed", 1, 1, 1)
 
 
-@pytest.mark.parametrize("same_order", [True, False], ids=["one-order", "two-orders"])
+@pytest.mark.parametrize("where", ["one-order", "two-orders", "two-shops"])
 def test_two_sessions_cannot_record_one_transfer_against_two_returns(
-    db: PgConn, same_order: bool
+    db: PgConn, where: str
 ) -> None:
     order_id = _cash_order(db)
-    other_order = order_id if same_order else _cash_order(db)
+    other_order = order_id if where == "one-order" else _cash_order(db)
+    other_split = _split(other_order)
+    if where == "two-shops":
+        # Another shop: the per-shop lock no longer puts the two records in a row.
+        ensure_vendor_ledger_accounts(VENDOR_B)
+        db.run(f"UPDATE public.orders SET vendor_id = '{VENDOR_B}' WHERE id = '{other_order}';")
+        other_split = dataclasses.replace(other_split, vendor_id=VENDOR_B)
     first = _return(db, _first_item(db, order_id))
     second = _return(db, _item(db, other_order))
     transfer = f"MP{uuid.uuid4().hex[:12].upper()}"
     out = _race(
         lambda: _commit(first, _split(order_id), reference=transfer),
-        lambda: _commit(second, _split(other_order), reference=transfer),
+        lambda: _commit(second, other_split, reference=transfer),
     )
     codes = sorted(
         "ok" if isinstance(o, hr.HandRefundRecord) else getattr(o, "code", "?") for o in out

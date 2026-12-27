@@ -313,8 +313,8 @@ _SQL_ERRORS: dict[str, tuple[str, str, int]] = {
     # The unique index on the reference: one transfer pays one return.
     "return_hand_refunds_one_transfer_uidx": (
         "hand_refund_reference_used",
-        "This Mobile Money reference is already recorded for another return. "
-        "Each return needs its own transfer",
+        "This Mobile Money reference is already recorded for another return. If one transfer "
+        "paid for both, do not send the money again: ask finance to settle it",
         409,
     ),
     "return_not_awaiting_hand_refund": (
