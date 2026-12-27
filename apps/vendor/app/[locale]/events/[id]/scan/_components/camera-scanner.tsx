@@ -165,6 +165,7 @@ export function CameraScanner({ disabled, onCodeDetected, onCameraDenied }: Came
           background: "#000",
           aspectRatio: "1",
           maxHeight: "18rem",
+          marginInline: "auto",
         }}
       >
         {mode === "loading" && (

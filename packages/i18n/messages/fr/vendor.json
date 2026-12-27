@@ -490,7 +490,7 @@
     },
     "meta": {
       "title": "Ajouter un produit — Convergeo Vendeur",
-      "description": "Ajoutez un produit : trouvez-le dans notre liste, créez-en un ou ajoutez un article unique."
+      "description": "Ajoutez un produit : trouvez-le dans notre liste, ou créez-en un."
     },
     "title": "Créer une annonce",
     "intro": "Choisissez votre mode de mise en vente. La commission est affichée avant publication.",
@@ -1294,19 +1294,19 @@
       "packing": "Emballage…",
       "shipping": "Enregistrement…",
       "markingReady": "Mise à jour…",
-      "rejectPrompt": "Dites à l'acheteur pourquoi vous ne pouvez pas.",
-      "rejectLabel": "Raison (visible par l'acheteur)",
+      "rejectPrompt": "Écrivez pourquoi vous ne pouvez pas. Nous le gardons dans nos dossiers. Le client est informé que la commande est annulée.",
+      "rejectLabel": "Raison (conservée dans nos dossiers)",
       "rejectPlaceholder": "ex. Épuisé — désolé",
       "shipPrompt": "Dites à l'acheteur qui livre.",
       "shipLabel": "Note de livraison",
       "shipPlaceholder": "ex. Livreur John 0977…",
-      "submitReject": "Envoyer la raison",
+      "submitReject": "Oui, annuler la commande",
       "submitShip": "Marquer comme envoyée (expédiée)",
       "cancel": "Annuler",
       "ready_for_collection": "Prêt pour le livreur",
       "after": {
         "confirm": "Le client est informé que vous avez accepté. Ensuite, vous emballerez.",
-        "reject": "La commande est annulée et le client en est informé. Convergeo gère l'éventuel remboursement.",
+        "reject": "La commande est annulée et le client est informé de l'annulation. Convergeo gère l'éventuel remboursement.",
         "pack": "Le client voit que vous préparez sa commande.",
         "ship": "Appuyez quand le coursier a le colis. Ajoutez son nom ou son téléphone.",
         "ready_for_pickup": "Le client est invité à venir la retirer chez vous.",
@@ -1632,6 +1632,10 @@
           "title": "{count, plural, one {# commande vous attend} other {# commandes vous attendent}}",
           "body": "La limite de 14 h est passée. Préparez-les maintenant pour qu'elles partent en premier à la prochaine tournée."
         },
+        "ordersWaitingClosed": {
+          "title": "{count, plural, one {# commande vous attend} other {# commandes vous attendent}}",
+          "body": "Aucune livraison ne part aujourd'hui. Préparez-les maintenant pour qu'elles partent le prochain jour ouvrable."
+        },
         "productsInReview": {
           "title": "{count, plural, one {# produit en attente de vérification} other {# produits en attente de vérification}}",
           "body": "Ces annonces sont actives de votre côté, mais les acheteurs ne les verront pas tant que Convergeo n'aura pas approuvé le produit."
@@ -1732,6 +1736,7 @@
     "refreshing": "Actualisation…",
     "pullToRefresh": "Relâchez pour actualiser",
     "offlineNotice": "Pas de connexion — dernières commandes enregistrées.",
+    "staleNotice": "Impossible d'actualiser pour le moment — voici vos dernières commandes enregistrées.",
     "empty": "Aucune commande ici pour le moment.",
     "emptyCta": "Retour à l'accueil",
     "filters": {
@@ -1791,7 +1796,9 @@
       "beforeBody": "Les livraisons acceptées, emballées et remises au coursier avant 14 h (heure de Lusaka) partent avec les coursiers du jour.",
       "urgentBody": "Moins d'une heure — terminez l'emballage maintenant pour les coursiers du jour.",
       "after": "La limite d'expédition de 14 h est passée",
-      "afterBody": "Les livraisons préparées maintenant partiront à la prochaine tournée. Les retraits ne sont pas concernés."
+      "afterBody": "Les livraisons préparées maintenant partiront à la prochaine tournée. Les retraits ne sont pas concernés.",
+      "closed": "Aucune livraison ne part aujourd'hui",
+      "closedBody": "Les commandes en livraison que vous préparez maintenant partent le prochain jour ouvrable. Les retraits ne sont pas concernés."
     }
   },
   "payouts": {
@@ -1955,7 +1962,7 @@
       "retry": "Réessayer",
       "wrongQr": {
         "title": "Pas un code de retrait",
-        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir le QR de retrait de sa commande depuis WhatsApp ou l'application Convergeo."
+        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir Mes commandes sur vergeo5.com et de montrer le QR de retrait depuis cette page."
       },
       "offline": {
         "title": "Vérification impossible hors ligne",
@@ -1967,7 +1974,11 @@
       },
       "invalidPin": {
         "title": "PIN invalide",
-        "body": "Le PIN ne correspond pas à cette commande. Demandez au client de vérifier son message WhatsApp."
+        "body": "Le PIN ne correspond pas à cette commande. Demandez au client d'ouvrir Mes commandes sur vergeo5.com et de relire le PIN."
+      },
+      "orderNotFound": {
+        "title": "Commande introuvable",
+        "body": "Aucune commande ne correspond à ce code. Vérifiez le code de commande et réessayez."
       },
       "alreadyClaimed": {
         "title": "Déjà récupérée",
@@ -1975,7 +1986,7 @@
       },
       "staleToken": {
         "title": "Code expiré",
-        "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'actualiser sa page de commande ou son message WhatsApp."
+        "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'ouvrir de nouveau Mes commandes sur vergeo5.com."
       },
       "pinLocked": {
         "title": "Trop de PIN incorrects",
@@ -2006,7 +2017,8 @@
         "success": "{count} billets synchronisés",
         "error": "Échec de la synchronisation — vérifiez votre connexion",
         "lastSynced": "Dernière synchronisation {time}",
-        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes"
+        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes",
+        "tooEarly": "La liste des billets pour scanner sans connexion s'ouvre 12 heures avant le début. Vous pouvez déjà scanner avec une connexion."
       },
       "offline": {
         "title": "Vous êtes hors ligne",
@@ -2089,7 +2101,11 @@
         "holder": "Titulaire : {name}",
         "tier": "Billet : {name}",
         "idCheck": "Contrôle d'identité requis pour ce billet",
-        "scanAnother": "Scanner un autre"
+        "scanAnother": "Scanner un autre",
+        "wrongSession": {
+          "title": "Autre date ou autre événement",
+          "body": "Le billet {ticketId} n'est pas pour la séance que vous contrôlez. Vérifiez la séance en haut de la page."
+        }
       },
       "override": {
         "cta": "Admettre avec une dérogation organisateur",
@@ -2584,6 +2600,7 @@
       "order": "Commande {orderId}",
       "statusLabel": "Statut",
       "statusDisplay": "Statut : {status}",
+      "buyerComplaint": "Ce que l'acheteur a écrit",
       "customerEvidence": "Preuves du client",
       "evidenceCount": "{count, plural, one {# fichier} other {# fichiers}}",
       "yourResponse": "Votre réponse",
@@ -2949,7 +2966,8 @@
       "offers": "Offres",
       "coupons": "Coupons",
       "extras": "Options",
-      "source": "S'approvisionner"
+      "source": "S'approvisionner",
+      "enquiries": "Messages des acheteurs"
     }
   },
   "intake": {
@@ -3912,5 +3930,33 @@
         "errorBody": "Vérifiez votre connexion, puis réessayez."
       }
     }
+  },
+  "enquiries": {
+    "title": "Messages des acheteurs",
+    "intro": "Les questions des acheteurs sur vos produits, services et événements.",
+    "loading": "Chargement des messages…",
+    "loadFailed": "Impossible de charger vos messages. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer",
+    "empty": "Aucun message pour le moment.",
+    "unknownSubject": "Une annonce",
+    "you": "Vous",
+    "them": "Acheteur",
+    "statusOpen": "Réponse attendue",
+    "statusAnswered": "Répondu",
+    "statusClosed": "Fermée",
+    "replyLabel": "Votre réponse",
+    "send": "Envoyer la réponse",
+    "sending": "Envoi…",
+    "sendFailed": "Votre réponse n'a pas été envoyée. Réessayez.",
+    "close": "Fermer la conversation",
+    "closeConfirm": "Oui, fermer",
+    "closeCancel": "Garder ouverte",
+    "closing": "Fermeture…",
+    "closeFailed": "Impossible de fermer cette conversation. Réessayez.",
+    "closedNote": "Cette conversation est fermée. Aucun nouveau message ne peut être envoyé.",
+    "sent": "Message envoyé.",
+    "sendRejected": "Ce message contient un contenu non autorisé. Modifiez-le et réessayez.",
+    "tooFast": "Vous envoyez trop vite. Attendez quelques minutes et réessayez.",
+    "older": "Voir les conversations plus anciennes"
   }
 }

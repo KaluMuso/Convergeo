@@ -852,10 +852,12 @@ class TestReportProblemOpenDisputePath:
             fake,
             order_id=order_id,
             customer_id=CUSTOMER_ID,
+            description="Never arrived",
             evidence_paths=["orders/x/y/evidence.jpg"],
         )
         assert dispute_id == "dispute-123"
         mock_open.assert_called_once()
+        assert mock_open.call_args.kwargs["note"] == "Never arrived"
 
 
 class TestMigrationReplayNote:

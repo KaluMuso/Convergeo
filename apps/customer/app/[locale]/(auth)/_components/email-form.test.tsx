@@ -332,6 +332,35 @@ describe("EmailForm portal post-auth", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["vendor", "/en/onboarding"],
+    ["customer", "/en"],
+  ] as const)(
+    "%s sign-up asks for the confirmation link to return to this site",
+    async (portal, nextPath) => {
+      signUp.mockResolvedValue({ data: { user: { id: "u" }, session: null }, error: null });
+      const user = userEvent.setup();
+      render(
+        <EmailForm
+          locale="en"
+          labels={{ ...labels, submit: "Create account" }}
+          mode="signup"
+          portal={portal}
+          defaultNextPath={nextPath}
+        />,
+      );
+      await user.type(screen.getByLabelText(/email address/i), "owner@example.com");
+      await user.type(screen.getByLabelText(/password/i), "password1");
+      await user.click(screen.getByRole("button", { name: "Create account" }));
+      await waitFor(() => expect(signUp).toHaveBeenCalled());
+      expect(signUp).toHaveBeenCalledWith({
+        email: "owner@example.com",
+        password: "password1",
+        options: { emailRedirectTo: `${window.location.origin}${nextPath}` },
+      });
+    },
+  );
+
   it("tells the seller the email looks wrong when the auth server rejects the address", async () => {
     signUp.mockResolvedValue({
       error: { code: "email_address_invalid", status: 400, message: "Email address is invalid" },
