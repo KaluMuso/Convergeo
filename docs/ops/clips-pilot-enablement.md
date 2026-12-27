@@ -63,6 +63,10 @@ them once, write the numbers down, and keep the screenshots with the drill evide
    is recorded either; see §5 "known limits").
 6. **Usage alerts.** If the plan offers usage notifications, set one at **70%** of
    the monthly credits. This is the only alarm on delivery bandwidth (see §5).
+7. **Callback recovery job.** The n8n workflow `clip-callbacks-sweep` must be imported,
+   active and showing a successful run in that environment **before** the `clips` switch
+   goes on. It retries Cloudinary callbacks that failed; without it such a clip stays in
+   `screening`.
 
 **Go/no-go:** proceed only if headroom ≥ the pilot envelope in §3 with 2× margin.
 If not, shrink the allowlist or the weekly caps first.
