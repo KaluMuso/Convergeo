@@ -1,7 +1,7 @@
 {
   "index": {
     "title": "Shops",
-    "subtitle": "Discover sellers and businesses across Zambia",
+    "subtitle": "Discover sellers and businesses in Lusaka",
     "results": "{count, plural, one {# shop} other {# shops}}",
     "searchPlaceholder": "Search shops",
     "searchLabel": "Search shops",
@@ -12,11 +12,11 @@
     "becomeVendor": "Book a visit",
     "recruit": {
       "title": "Sell on Convergeo",
-      "body": "No monthly fee. Reach buyers across Zambia with Mobile Money checkout.",
+      "body": "No monthly fee. Selling is by invitation during the pilot.",
       "payout": "Paid by the next working day, Monday to Saturday, once your balance reaches {threshold}.",
       "payoutNoThreshold": "Paid by the next working day, Monday to Saturday, once you are eligible for payout."
     },
-    "heroPitch": "List your business, reach customers across Zambia, and get paid securely."
+    "heroPitch": "List your business, reach customers in Lusaka, and get paid securely."
   },
   "filters": {
     "heading": "Filters",

@@ -156,7 +156,7 @@ export function HomeHeroCarousel({
             </Link>
           ) : isPrimary ? (
             <>
-              <Link href={`/${locale}/search`} className={HERO_PRIMARY_CTA}>
+              <Link href={`/${locale}/c/all`} className={HERO_PRIMARY_CTA}>
                 {t("home.hero.primaryCta")}
               </Link>
               <Link href={`/${locale}/sell`} className={HERO_SECONDARY_CTA}>

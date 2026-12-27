@@ -256,7 +256,7 @@ describe("HomeHeroBand", () => {
     expect(screen.queryByText("Held by Convergeo")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Start browsing" })).toHaveAttribute(
       "href",
-      "/en/search",
+      "/en/c/all",
     );
     expect(screen.getByRole("link", { name: "Sell on Convergeo" })).toHaveAttribute(
       "href",
