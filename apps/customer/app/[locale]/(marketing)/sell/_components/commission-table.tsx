@@ -3,6 +3,15 @@ import {
   COMMISSION_RATES,
   type CommissionRate,
 } from "./commission-rates";
+import { NOTHING_LIVE, type SellLive } from "./sell-live";
+
+/** Commission rows that belong to a part of the platform that can be switched off. */
+const ROW_NEEDS: Partial<Record<string, keyof SellLive>> = {
+  services: "services",
+  event_tickets: "events",
+  free_events: "events",
+  supplies: "supplies",
+};
 
 type PitchTranslator = {
   (key: string, values?: Record<string, string | number>): string;
@@ -12,11 +21,15 @@ type CommissionTableProps = {
   locale: string;
   t: PitchTranslator;
   rates: readonly CommissionRate[];
+  live?: SellLive;
 };
 
-export function CommissionTable({ locale, t, rates }: CommissionTableProps) {
+export function CommissionTable({ locale, t, rates, live = NOTHING_LIVE }: CommissionTableProps) {
   const rows = buildCommissionTableRows(
-    rates,
+    rates.filter((rate) => {
+      const needs = ROW_NEEDS[rate.categoryKey];
+      return !needs || live[needs];
+    }),
     locale,
     (categoryKey) => t(`commission.categories.${categoryKey}`),
     t,
@@ -59,7 +72,9 @@ export function CommissionTable({ locale, t, rates }: CommissionTableProps) {
           </table>
         </div>
 
-        <p className="text-sm text-text-3">{t("commission.footnote")}</p>
+        <p className="text-sm text-text-3">
+          {t(live.events ? "commission.footnote" : "commission.footnoteNow")}
+        </p>
       </div>
     </section>
   );

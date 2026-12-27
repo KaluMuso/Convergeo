@@ -802,6 +802,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
           day: (day) => t(`profile.home.${dayKey[day]}`),
           open: t("profile.home.openNow"),
           closed: t("profile.home.closedNow"),
+          holidayNote: t("profile.home.holidayNote"),
         }}
       />
 
