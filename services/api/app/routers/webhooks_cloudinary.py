@@ -225,6 +225,17 @@ def _apply_callback(
         )
         return Response(status_code=200)
 
+    # The transcode happened, so it cost money: count it before anything can reject the
+    # clip. A rejected clip still burned the credit, and a cost guard that only counted
+    # successes would under-report exactly the spend that most needs bounding. A failed
+    # count is not swallowed: the clip is still in ``screening`` and the event unfinished,
+    # so the next try counts it.
+    try:
+        spend.record_clip_transcode_once(service_client, clip_id=clip_id)
+    except Exception:
+        logger.error("clip spend accounting failed; retry expected", extra={"clip_id": clip_id})
+        raise
+
     # --- Validate the reported media against OUR constraints ----------------
     reported_duration = payload.get("duration")
     if isinstance(reported_duration, (int, float)):
@@ -252,15 +263,6 @@ def _apply_callback(
         patch["duration_s"] = max(1, int(reported_duration))
 
     service_client.client.table(CLIPS_TABLE).update(patch).eq("id", clip_id).execute()
-
-    # The transcode happened, so it cost money — record it whether or not the
-    # screen goes on to reject the clip. A rejected clip still burned the credit,
-    # and a cost guard that only counted successes would under-report exactly the
-    # spend that most needs bounding.
-    try:
-        spend.record_clip_transcode_once(service_client, clip_id=clip_id)
-    except Exception:
-        logger.warning("clip spend accounting failed", extra={"clip_id": clip_id})
 
     # --- Automated screen decides the next state (never `published`) --------
     screen.apply_screen(

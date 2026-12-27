@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -38,6 +39,16 @@ def _totals(conn: PgConn) -> tuple[int, int]:
     return int(micros), int(clips)
 
 
+def _uncounted_clip(conn: PgConn, store: Store) -> str:
+    clip_id = _seed_screening_clip(store)
+    # The seeded id is fixed; forget what an earlier test counted.
+    conn.run(
+        "DELETE FROM public.webhook_events"
+        f" WHERE provider = '{spend.TRANSCODE_MARK_PROVIDER}' AND event_id = '{clip_id}'"
+    )
+    return clip_id
+
+
 @pytest.fixture
 def config(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     monkeypatch.setattr(spend, "transcode_cost_micros", lambda _c, *, clips: 1500 * clips)
@@ -57,6 +68,28 @@ def test_two_callbacks_at_once_count_one_clip(
 
     assert _REAL_COUNT(config, clip_id=str(uuid.uuid4())) is True
     assert _totals(db) == (micros + 3000, clips + 2)
+
+
+def test_different_clips_at_once_are_all_counted(
+    db: PgConn, db_url_env: None, config: MagicMock
+) -> None:
+    micros, clips = _totals(db)
+    with ThreadPoolExecutor(4) as pool:
+        counted = list(
+            pool.map(lambda _n: _REAL_COUNT(config, clip_id=str(uuid.uuid4())), range(8))
+        )
+    assert counted == [True] * 8
+    assert _totals(db) == (micros + 8 * 1500, clips + 8)
+
+
+def test_a_try_in_the_next_month_does_not_count_again(
+    db: PgConn, db_url_env: None, config: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clip_id = str(uuid.uuid4())
+    assert _REAL_COUNT(config, clip_id=clip_id) is True
+    monkeypatch.setattr(spend, "current_month_key", lambda: "2099-01")
+    assert _REAL_COUNT(config, clip_id=clip_id) is False
+    assert _totals(db) == (0, 0)
 
 
 def test_a_count_that_failed_is_not_marked_as_done(
@@ -82,12 +115,7 @@ def test_a_retry_after_a_broken_screening_counts_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(spend, "record_clip_transcode_once", _REAL_COUNT)
-    clip_id = _seed_screening_clip(store)
-    # The seeded id is fixed; forget what an earlier run of this test counted.
-    db.run(
-        "DELETE FROM public.webhook_events"
-        f" WHERE provider = '{spend.TRANSCODE_MARK_PROVIDER}' AND event_id = '{clip_id}'"
-    )
+    clip_id = _uncounted_clip(db, store)
     before = _totals(db)
     raw = _callback_body(clip_id=clip_id)
     real_screen = screen.apply_screen
@@ -104,4 +132,83 @@ def test_a_retry_after_a_broken_screening_counts_once(
     second = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
     assert second.status_code == 200
     assert store.rows("video_clips")[0]["status"] == state_machine.PENDING_REVIEW
+    assert _totals(db) == (before[0] + 1500, before[1] + 1)
+
+
+def test_a_clip_is_not_let_through_until_its_cost_is_counted(
+    db: PgConn,
+    db_url_env: None,
+    config: MagicMock,
+    api: TestClient,
+    store: Store,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clip_id = _uncounted_clip(db, store)
+    before = _totals(db)
+    raw = _callback_body(clip_id=clip_id)
+
+    def broken(*_args: Any, **_kwargs: Any) -> bool:
+        raise RuntimeError("clip transcode was not counted: connection lost")
+
+    monkeypatch.setattr(spend, "record_clip_transcode_once", broken)
+    first = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+    # An error answer, so Cloudinary sends it again; nothing moved on without the count.
+    assert first.status_code == 500
+    assert store.rows("video_clips")[0]["status"] == state_machine.SCREENING
+    assert _totals(db) == before
+
+    monkeypatch.setattr(spend, "record_clip_transcode_once", _REAL_COUNT)
+    second = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+    assert second.status_code == 200
+    assert store.rows("video_clips")[0]["status"] == state_machine.PENDING_REVIEW
+    assert _totals(db) == (before[0] + 1500, before[1] + 1)
+
+
+def test_another_notification_after_a_broken_one_counts_once(
+    db: PgConn,
+    db_url_env: None,
+    config: MagicMock,
+    api: TestClient,
+    store: Store,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(spend, "record_clip_transcode_once", _REAL_COUNT)
+    clip_id = _uncounted_clip(db, store)
+    before = _totals(db)
+
+    def send(notification: str) -> int:
+        body = json.loads(_callback_body(clip_id=clip_id))
+        raw = json.dumps({**body, "notification_id": notification}).encode()
+        reply = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+        return int(reply.status_code)
+
+    def broken(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("database connection lost")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(screen, "apply_screen", broken)
+        assert send("first") == 500
+    assert send("second") == 200
+    assert store.rows("video_clips")[0]["status"] == state_machine.PENDING_REVIEW
+    assert _totals(db) == (before[0] + 1500, before[1] + 1)
+
+
+@pytest.mark.parametrize("fault", [{"duration": 9999.0}, {"include_480": False}])
+def test_a_rejected_clip_is_counted_once(
+    db: PgConn,
+    db_url_env: None,
+    config: MagicMock,
+    api: TestClient,
+    store: Store,
+    monkeypatch: pytest.MonkeyPatch,
+    fault: dict[str, Any],
+) -> None:
+    monkeypatch.setattr(spend, "record_clip_transcode_once", _REAL_COUNT)
+    clip_id = _uncounted_clip(db, store)
+    before = _totals(db)
+    raw = _callback_body(clip_id=clip_id, **fault)
+    for _ in range(2):
+        reply = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+        assert reply.status_code == 200
+    assert store.rows("video_clips")[0]["status"] == state_machine.REJECTED
     assert _totals(db) == (before[0] + 1500, before[1] + 1)
