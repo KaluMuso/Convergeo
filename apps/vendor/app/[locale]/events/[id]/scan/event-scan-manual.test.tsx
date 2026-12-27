@@ -23,8 +23,9 @@ const CANONICAL_EVENT_ID = "e1000000-0000-4000-8000-000000000001";
 const INSTANCE_ID = "e2000000-0000-4000-8000-000000000001";
 const TICKET_ID = "e4000000-0000-4000-8000-000000000001";
 
-const getEventMock = vi.fn();
+const getScanContextMock = vi.fn();
 const getScanSyncMock = vi.fn();
+const verifyCodeMock = vi.fn();
 const verifyBatchMock = vi.fn();
 const verifyManualPinMock = vi.fn();
 const overrideCheckInMock = vi.fn();
@@ -33,6 +34,7 @@ let sessionValue: { access_token: string } | null = {
   access_token: "test-token",
 };
 let sessionLoading = false;
+let scannedCode = "";
 
 vi.mock("@vergeo/auth/use-session", () => ({
   useSession: () => ({
@@ -42,12 +44,10 @@ vi.mock("@vergeo/auth/use-session", () => ({
   }),
 }));
 
-vi.mock("../../_lib/events-client", () => ({
-  createEventsClient: () => ({ getEvent: getEventMock }),
-}));
-
 vi.mock("./_lib/scan-sync-client", () => ({
   createScanSyncClient: () => ({
+    getScanContext: getScanContextMock,
+    verifyCode: verifyCodeMock,
     getScanSync: getScanSyncMock,
     verifyBatch: verifyBatchMock,
     verifyManualPin: verifyManualPinMock,
@@ -59,8 +59,17 @@ vi.mock("./_lib/scan-sync-client", () => ({
 // this suite asserts is the fallback surface around it. The stub exposes the
 // one transition that matters -- the camera reporting itself unavailable.
 vi.mock("./_components/camera-scanner", () => ({
-  CameraScanner: ({ onCameraDenied }: { onCameraDenied: () => void }) => (
+  CameraScanner: ({
+    onCameraDenied,
+    onCodeDetected,
+  }: {
+    onCameraDenied: () => void;
+    onCodeDetected: (code: string) => void;
+  }) => (
     <div data-testid="event-scan-camera-stub">
+      <button type="button" data-testid="stub-scan" onClick={() => onCodeDetected(scannedCode)}>
+        scan
+      </button>
       <button type="button" data-testid="stub-deny-camera" onClick={onCameraDenied}>
         deny camera
       </button>
@@ -68,11 +77,12 @@ vi.mock("./_components/camera-scanner", () => ({
   ),
 }));
 
-vi.mock("next-intl", () => ({
-  useTranslations: () => (key: string, values?: Record<string, string | number>) => {
-    const parts = key.split(".");
+// One stable `t`, as the real hook gives: a new function per render would
+// re-run every effect that depends on it, for ever.
+vi.mock("next-intl", () => {
+  const translate = (key: string, values?: Record<string, string | number>) => {
     let current: unknown = vendorMessages.scan as Record<string, unknown>;
-    for (const part of parts.slice(1)) {
+    for (const part of key.split(".").slice(1)) {
       if (!current || typeof current !== "object") {
         return key;
       }
@@ -84,11 +94,12 @@ vi.mock("next-intl", () => ({
       );
     }
     return key;
-  },
-}));
+  };
+  return { useLocale: () => "en", useTranslations: () => translate };
+});
 
 import { ScannerView } from "./_components/scanner-view";
-import { manualVerifyErrorKind } from "./_lib/manual-verify-errors";
+import { verifyErrorKind } from "./_lib/manual-verify-errors";
 
 import type { VerifyTicketResponse } from "./_lib/scan-sync-client";
 
@@ -126,35 +137,33 @@ async function submitManual(ticketId: string, pin: string) {
   fireEvent.change(screen.getByTestId("event-scan-manual-ticket-id"), {
     target: { value: ticketId },
   });
-  fireEvent.change(screen.getByTestId("event-scan-manual-pin"), { target: { value: pin } });
+  fireEvent.change(screen.getByTestId("event-scan-manual-pin"), {
+    target: { value: pin },
+  });
   await userEvent.setup().click(screen.getByTestId("event-scan-manual-submit"));
 }
 
 beforeEach(() => {
   // Call-history clearing leaves mock*Once queues and default implementations
   // intact. Reset only this fixture's clients before re-establishing defaults.
-  getEventMock.mockReset();
+  getScanContextMock.mockReset();
   getScanSyncMock.mockReset();
+  verifyCodeMock.mockReset();
   verifyBatchMock.mockReset();
   verifyManualPinMock.mockReset();
   overrideCheckInMock.mockReset();
   sessionValue = { access_token: "test-token" };
   sessionLoading = false;
-  getEventMock.mockResolvedValue({
-    event: {
-      id: CANONICAL_EVENT_ID,
-      slug: ROUTE_EVENT_PARAM,
-      title: "Synthetic staging launch expo",
-      instances: [
-        {
-          id: INSTANCE_ID,
-          starts_at: new Date(Date.now() + 3_600_000).toISOString(),
-          ends_at: null,
-          capacity: 200,
-          tickets_sold: 1,
-        },
-      ],
-    },
+  getScanContextMock.mockResolvedValue({
+    event_id: CANONICAL_EVENT_ID,
+    event_title: "Synthetic staging launch expo",
+    instances: [
+      {
+        id: INSTANCE_ID,
+        starts_at: new Date(Date.now() + 3_600_000).toISOString(),
+        ends_at: null,
+      },
+    ],
   });
   getScanSyncMock.mockResolvedValue({
     event_id: CANONICAL_EVENT_ID,
@@ -172,7 +181,9 @@ beforeEach(() => {
     }),
   );
   overrideCheckInMock.mockRejectedValue(
-    new ApiError("forbidden", "Override is not allowed by this fixture", { status: 403 }),
+    new ApiError("forbidden", "Override is not allowed by this fixture", {
+      status: 403,
+    }),
   );
   Object.defineProperty(navigator, "onLine", {
     configurable: true,
@@ -205,7 +216,9 @@ describe.sequential("event scanner · fixture lifecycle isolation", () => {
 
   it("uses a fresh forbidden response after the normal fixture reset", async () => {
     verifyManualPinMock.mockRejectedValue(
-      new ApiError("forbidden", "You do not have access to this event", { status: 403 }),
+      new ApiError("forbidden", "You do not have access to this event", {
+        status: 403,
+      }),
     );
 
     await renderReadyScanner();
@@ -397,7 +410,7 @@ describe("event scanner · no unauthorized verification path", () => {
     expect(screen.queryByTestId("event-scan-manual-fallback")).not.toBeInTheDocument();
     expect(screen.queryByTestId("event-scan-switch-manual")).not.toBeInTheDocument();
     expect(screen.queryByTestId("event-scan-manual-submit")).not.toBeInTheDocument();
-    expect(getEventMock).not.toHaveBeenCalled();
+    expect(getScanContextMock).not.toHaveBeenCalled();
     expect(verifyManualPinMock).not.toHaveBeenCalled();
   });
 
@@ -418,21 +431,136 @@ describe("event scanner · no unauthorized verification path", () => {
 
 describe("event scanner · manual verify error mapping", () => {
   it("maps the API's verify error codes onto honest result kinds", () => {
-    expect(manualVerifyErrorKind("ticket_already_checked_in")).toBe("conflict");
-    expect(manualVerifyErrorKind("ticket_invalid_pin")).toBe("invalid_pin");
-    expect(manualVerifyErrorKind("forbidden")).toBe("unauthorized");
-    expect(manualVerifyErrorKind("not_found")).toBe("unknown_ticket");
+    expect(verifyErrorKind("ticket_already_checked_in")).toBe("conflict");
+    expect(verifyErrorKind("ticket_invalid_pin")).toBe("invalid_pin");
+    expect(verifyErrorKind("forbidden")).toBe("unauthorized");
+    expect(verifyErrorKind("not_found")).toBe("unknown_ticket");
   });
 
   it("never maps a wrong PIN or a spent ticket onto the overridable kind", () => {
-    expect(manualVerifyErrorKind("ticket_invalid_pin")).not.toBe("rejected");
-    expect(manualVerifyErrorKind("ticket_already_checked_in")).not.toBe("rejected");
+    expect(verifyErrorKind("ticket_invalid_pin")).not.toBe("rejected");
+    expect(verifyErrorKind("ticket_already_checked_in")).not.toBe("rejected");
+  });
+
+  it("names a ticket for another date, and offers no override the server would refuse", () => {
+    expect(verifyErrorKind("ticket_wrong_instance")).toBe("wrong_session");
+    expect(verifyErrorKind("ticket_wrong_event")).toBe("wrong_session");
   });
 
   it("falls back to a plain rejection for unknown and missing codes", () => {
-    expect(manualVerifyErrorKind("ticket_void")).toBe("rejected");
-    expect(manualVerifyErrorKind("ticket_wrong_instance")).toBe("rejected");
-    expect(manualVerifyErrorKind(undefined)).toBe("rejected");
+    expect(verifyErrorKind("ticket_void")).toBe("rejected");
+    expect(verifyErrorKind(undefined)).toBe("rejected");
+  });
+});
+
+describe("event scanner · camera scans", () => {
+  const minute = () => Math.floor(Date.now() / 60_000);
+
+  function syncTicket(sig: string) {
+    getScanSyncMock.mockResolvedValue({
+      event_id: CANONICAL_EVENT_ID,
+      instance_id: INSTANCE_ID,
+      starts_at: new Date().toISOString(),
+      event_title: "Synthetic staging launch expo",
+      window_seconds: 60,
+      horizon_start_window: minute() - 5,
+      horizon_end_window: minute() + 5,
+      tickets: [
+        {
+          ticket_id: TICKET_ID,
+          holder_name: "Chanda Mwansa",
+          ticket_type_name: "General admission",
+          window_sigs: Array.from({ length: 11 }, () => sig),
+          pin_hash_present: true,
+        },
+      ],
+    });
+  }
+
+  async function scan() {
+    scannedCode = `${TICKET_ID}:${minute()}:goodsig`;
+    await waitFor(() => expect(getScanSyncMock).toHaveBeenCalled());
+    await userEvent.setup().click(await screen.findByTestId("stub-scan"));
+  }
+
+  it("shows a used ticket as used, although this phone's own list says it is fine", async () => {
+    syncTicket("goodsig");
+    verifyCodeMock.mockRejectedValue(
+      new ApiError("ticket_already_checked_in", "Already checked in", {
+        status: 409,
+      }),
+    );
+    await renderReadyScanner();
+    await scan();
+
+    expect(await screen.findByTestId("event-scan-flash-error")).toHaveAttribute(
+      "data-scan-result-kind",
+      "conflict",
+    );
+    expect(screen.queryByTestId("event-scan-flash-success")).not.toBeInTheDocument();
+    expect(screen.getByTestId("event-scan-count")).toHaveTextContent("0");
+  });
+
+  it("shows nothing green until the server has answered", async () => {
+    syncTicket("goodsig");
+    let answer!: (value: unknown) => void;
+    verifyCodeMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await renderReadyScanner();
+    await scan();
+
+    expect(await screen.findByTestId("event-scan-verifying")).toBeInTheDocument();
+    expect(screen.queryByTestId("event-scan-flash-success")).not.toBeInTheDocument();
+
+    await act(async () => {
+      answer({ ticket_id: TICKET_ID, checked_in_at: new Date().toISOString() });
+    });
+    expect(await screen.findByTestId("event-scan-flash-success")).toHaveAttribute(
+      "data-scan-result-kind",
+      "valid",
+    );
+  });
+
+  it("admits a ticket sold after the last sync while online", async () => {
+    verifyCodeMock.mockResolvedValue({
+      ticket_id: TICKET_ID,
+      checked_in_at: new Date().toISOString(),
+      holder_name: "Chanda Mwansa",
+    });
+    await renderReadyScanner();
+    await scan();
+    expect(await screen.findByTestId("event-scan-flash-success")).toHaveTextContent(
+      "Chanda Mwansa",
+    );
+  });
+
+  it("queues the scan when no answer arrives, then sends it for its own date", async () => {
+    syncTicket("goodsig");
+    verifyCodeMock.mockRejectedValue(new ApiError("network_error", "down", { status: 0 }));
+    verifyBatchMock.mockResolvedValue([
+      { ticket_id: TICKET_ID, scanned_at: "", outcome: "checked_in" },
+    ]);
+    await renderReadyScanner();
+    await screen.findByText("Synced 1 tickets");
+    await scan();
+
+    expect(await screen.findByTestId("event-scan-flash-success")).toHaveAttribute(
+      "data-scan-result-kind",
+      "queued",
+    );
+    await waitFor(() =>
+      expect(verifyBatchMock).toHaveBeenCalledWith(CANONICAL_EVENT_ID, INSTANCE_ID, [
+        expect.objectContaining({ ticket_id: TICKET_ID, code: scannedCode }),
+      ]),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("event-scan-pending-count")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("does not open from saved data when the server refuses access", async () => {
+    getScanContextMock.mockRejectedValue(new ApiError("forbidden", "no", { status: 403 }));
+    renderScanner();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load event details");
   });
 });
 
@@ -463,7 +591,7 @@ describe("event scanner · manual fallback i18n", () => {
 describe("event scanner · readiness contract for the E2E spec", () => {
   it("offers neither settled affordance while the event is still loading", async () => {
     let resolveEvent: (value: unknown) => void = () => {};
-    getEventMock.mockReturnValueOnce(
+    getScanContextMock.mockReturnValueOnce(
       new Promise((resolve) => {
         resolveEvent = resolve;
       }),
@@ -477,20 +605,15 @@ describe("event scanner · readiness contract for the E2E spec", () => {
     expect(screen.queryByTestId("event-scan-manual-fallback")).not.toBeInTheDocument();
 
     resolveEvent({
-      event: {
-        id: CANONICAL_EVENT_ID,
-        slug: ROUTE_EVENT_PARAM,
-        title: "Synthetic staging launch expo",
-        instances: [
-          {
-            id: INSTANCE_ID,
-            starts_at: new Date(Date.now() + 3_600_000).toISOString(),
-            ends_at: null,
-            capacity: 200,
-            tickets_sold: 1,
-          },
-        ],
-      },
+      event_id: CANONICAL_EVENT_ID,
+      event_title: "Synthetic staging launch expo",
+      instances: [
+        {
+          id: INSTANCE_ID,
+          starts_at: new Date(Date.now() + 3_600_000).toISOString(),
+          ends_at: null,
+        },
+      ],
     });
 
     // Settles late — the spec waits for this rather than probing early.
@@ -537,29 +660,22 @@ describe("event scanner · instance identity is explicit, not defaulted", () => 
 
   it("lets a second session be selected instead of inheriting the default pick", async () => {
     const OTHER_INSTANCE_ID = "e2000000-0000-4000-8000-000000000002";
-    getEventMock.mockResolvedValue({
-      event: {
-        id: CANONICAL_EVENT_ID,
-        slug: ROUTE_EVENT_PARAM,
-        title: "Synthetic staging launch expo",
-        instances: [
-          {
-            // Earliest upcoming — what pickDefaultInstance() selects unprompted.
-            id: OTHER_INSTANCE_ID,
-            starts_at: new Date(Date.now() + 3_600_000).toISOString(),
-            ends_at: null,
-            capacity: 200,
-            tickets_sold: 0,
-          },
-          {
-            id: INSTANCE_ID,
-            starts_at: new Date(Date.now() + 90_000_000).toISOString(),
-            ends_at: null,
-            capacity: 200,
-            tickets_sold: 1,
-          },
-        ],
-      },
+    getScanContextMock.mockResolvedValue({
+      event_id: CANONICAL_EVENT_ID,
+      event_title: "Synthetic staging launch expo",
+      instances: [
+        {
+          // Earliest upcoming — what pickDefaultInstance() selects unprompted.
+          id: OTHER_INSTANCE_ID,
+          starts_at: new Date(Date.now() + 3_600_000).toISOString(),
+          ends_at: null,
+        },
+        {
+          id: INSTANCE_ID,
+          starts_at: new Date(Date.now() + 90_000_000).toISOString(),
+          ends_at: null,
+        },
+      ],
     });
 
     await renderReadyScanner();
