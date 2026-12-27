@@ -206,6 +206,7 @@
       "continue": "Continue",
       "subtotal": "Subtotal",
       "deliveryFees": "Delivery fees",
+      "deliveryFeesPending": "Worked out next",
       "total": "Total",
       "guide": {
         "deliveryHelp": "A rider brings it to you in Lusaka. You'll see the fee before you place the order.",

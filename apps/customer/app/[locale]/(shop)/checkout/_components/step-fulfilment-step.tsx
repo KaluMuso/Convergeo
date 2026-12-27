@@ -284,6 +284,9 @@ export function StepFulfilment({
 
   const displaySubtotal = totals?.subtotal_ngwee ?? session.subtotal_ngwee;
   const displayDelivery = totals?.delivery_fee_ngwee ?? 0;
+  // Until the server has priced the order, K0.00 would read as "free". Say the fee comes next.
+  const deliveryFeePending =
+    totals === null && choices.some((choice) => choice.fulfilment === "delivery");
   const displayTotal = totals?.total_ngwee ?? session.subtotal_ngwee;
   const overPilotCap = useMemo(
     () => isOverPilotOrderCap(displayTotal, pilotMaxOrderNgwee),
@@ -536,7 +539,11 @@ export function StepFulfilment({
         </div>
         <div className="flex justify-between">
           <span>{labels.deliveryFees}</span>
-          <span>{formatK(displayDelivery, { locale: `${locale}-ZM` })}</span>
+          <span data-testid="delivery-fees-value">
+            {deliveryFeePending
+              ? labels.deliveryFeesPending
+              : formatK(displayDelivery, { locale: `${locale}-ZM` })}
+          </span>
         </div>
         <div className="flex justify-between font-semibold text-text">
           <span>{labels.total}</span>

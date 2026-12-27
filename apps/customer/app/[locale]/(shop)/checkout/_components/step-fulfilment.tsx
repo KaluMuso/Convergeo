@@ -156,6 +156,7 @@ export type FulfilmentStepLabels = {
   continue: string;
   subtotal: string;
   deliveryFees: string;
+  deliveryFeesPending: string;
   total: string;
   loading: string;
   error: string;
@@ -422,6 +423,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       continue: messages.fulfilment.continue,
       subtotal: messages.fulfilment.subtotal,
       deliveryFees: messages.fulfilment.deliveryFees,
+      deliveryFeesPending: messages.fulfilment.deliveryFeesPending,
       total: messages.fulfilment.total,
       loading: messages.fulfilment.loading,
       error: messages.fulfilment.error,
