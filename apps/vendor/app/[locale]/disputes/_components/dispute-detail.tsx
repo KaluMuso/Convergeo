@@ -17,7 +17,19 @@ type DisputeDetail = {
   status: string;
   evidence_paths: string[];
   vendor_response: string | null;
+  timeline?: { from_status: string | null; to_status?: string; note: string | null }[];
 };
+
+/** The buyer's complaint is the note on the row that opened the dispute, never a later row
+ * (later rows can hold staff notes; a staff note also has no from_status, but its to_status
+ * is never "open"). */
+function buyerComplaint(dispute: DisputeDetail): string | null {
+  const opening = dispute.timeline?.find(
+    (entry) => entry.from_status === null && entry.to_status === "open",
+  );
+  const note = opening?.note?.trim();
+  return note ? note : null;
+}
 
 const MAX_EVIDENCE_FILES = 8;
 const MAX_EVIDENCE_BYTES = 10_485_760;
@@ -202,6 +214,17 @@ export function VendorDisputeDetailView({ disputeId }: VendorDisputeDetailViewPr
           })}
         </p>
       </header>
+
+      {buyerComplaint(dispute) ? (
+        <section className="space-y-2" data-testid="dispute-buyer-complaint">
+          <h2 className="text-sm font-medium text-display-ink">
+            {t("disputes.detail.buyerComplaint")}
+          </h2>
+          <p className="whitespace-pre-wrap break-words text-sm text-text-2">
+            {buyerComplaint(dispute)}
+          </p>
+        </section>
+      ) : null}
 
       {dispute.evidence_paths.length > 0 ? (
         <section className="space-y-2">
