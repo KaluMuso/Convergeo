@@ -1,7 +1,7 @@
 import { createApiClient } from "@vergeo/config";
 
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
-import { fetchRead, isConnectionFailure } from "../../../../../lib/fetch-read";
+import { fetchRead, hasUsedRetry, isConnectionFailure } from "../../../../../lib/fetch-read";
 export const SERVICE_REVALIDATE_SECONDS = 300;
 export type ServiceDetailPayload = {
   id: string;
@@ -39,7 +39,7 @@ export async function fetchServiceDetail(slug: string): Promise<ServiceFetchResu
     return { kind: "service", data: (await response.json()) as ServiceDetailPayload };
   } catch (firstError) {
     // fetchRead already tried twice on a connection failure: stop there (King: one retry).
-    if (isConnectionFailure(firstError)) return { kind: "unavailable" };
+    if (isConnectionFailure(firstError) || hasUsedRetry(firstError)) return { kind: "unavailable" };
     try {
       const client = createApiClient({ baseUrl: getApiBaseUrl() });
       return {

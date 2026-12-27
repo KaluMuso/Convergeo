@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchRead, isConnectionFailure } from "./fetch-read";
+import { fetchRead, hasUsedRetry, isConnectionFailure } from "./fetch-read";
 
 function connectError(code: string): TypeError {
   const error = new TypeError("fetch failed");
@@ -39,6 +39,20 @@ describe("fetchRead retries a loading page once", () => {
     vi.stubGlobal("fetch", fetchMock);
     await expect(fetchRead("https://api.example/x", undefined, 0)).rejects.toThrow("fetch failed");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("marks the error it throws after using its retry, and only then", async () => {
+    const second = connectError("UND_ERR_HEADERS_TIMEOUT");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValueOnce(connectError("UND_ERR_SOCKET")).mockRejectedValueOnce(second),
+    );
+    await expect(fetchRead("https://api.example/x", undefined, 0)).rejects.toBe(second);
+    expect(hasUsedRetry(second)).toBe(true);
+    const unretried = connectError("UND_ERR_HEADERS_TIMEOUT");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(unretried));
+    await expect(fetchRead("https://api.example/x", undefined, 0)).rejects.toBe(unretried);
+    expect(hasUsedRetry(unretried)).toBe(false);
   });
 
   it("retries a HEAD request", async () => {
@@ -93,9 +107,10 @@ describe("fetchRead retries a loading page once", () => {
   it("recognises connection failures only", () => {
     expect(isConnectionFailure(connectError("ECONNRESET"))).toBe(true);
     expect(isConnectionFailure(new Error("fetch failed"))).toBe(false);
-    // a server-closed held connection counts; a bare undici "fetch failed" does not
-    expect(isConnectionFailure(connectError("UND_ERR_SOCKET"))).toBe(true);
+    // a bare undici "fetch failed" does not; a server-closed socket is retried by
+    // fetchRead but is not a "could not connect" failure for the page loaders
     expect(isConnectionFailure(new TypeError("fetch failed"))).toBe(false);
+    expect(isConnectionFailure(connectError("UND_ERR_SOCKET"))).toBe(false);
   });
 
   it("does not retry a bare fetch failed error", async () => {

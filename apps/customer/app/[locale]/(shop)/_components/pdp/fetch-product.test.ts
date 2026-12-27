@@ -88,6 +88,38 @@ describe("fetchProduct", () => {
     });
   });
 
+  it("still runs the single fallback when the answer is cut off after the headers", async () => {
+    const cutOff = Object.assign(new TypeError("terminated"), {
+      cause: Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" }),
+    });
+    const fetchMock = vi.fn().mockResolvedValue({
+      status: 200,
+      ok: true,
+      headers: new Headers(),
+      json: async () => {
+        throw cutOff;
+      },
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await fetchProduct("itel-a70");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.kind).toBe("product");
+  });
+
+  it("makes no third attempt after fetchRead used its one retry", async () => {
+    const closed = Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" }),
+    });
+    const slow = Object.assign(new TypeError("fetch failed"), {
+      cause: Object.assign(new Error("headers timeout"), { code: "UND_ERR_HEADERS_TIMEOUT" }),
+    });
+    const fetchMock = vi.fn().mockRejectedValueOnce(closed).mockRejectedValueOnce(slow);
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await fetchProduct("itel-a70");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result).toEqual({ kind: "unavailable" });
+  });
+
   it("follows API slug redirect for UUID / merged identities", async () => {
     vi.stubGlobal(
       "fetch",
@@ -99,9 +131,7 @@ describe("fetchProduct", () => {
       }),
     );
 
-    await expect(
-      fetchProduct("a0000133-0000-4000-8000-000000000001"),
-    ).resolves.toEqual({
+    await expect(fetchProduct("a0000133-0000-4000-8000-000000000001")).resolves.toEqual({
       kind: "redirect",
       slug: "itel-a70",
     });

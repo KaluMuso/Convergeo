@@ -1,7 +1,7 @@
 import { createApiClient } from "@vergeo/config";
 
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
-import { fetchRead, isConnectionFailure } from "../../../../../lib/fetch-read";
+import { fetchRead, hasUsedRetry, isConnectionFailure } from "../../../../../lib/fetch-read";
 
 import type { SaleUnit } from "../sale-quantity";
 import type { ListingCondition } from "./condition-badge";
@@ -156,7 +156,7 @@ export async function fetchProduct(slug: string): Promise<ProductFetchResult> {
     return { kind: "product", data: (await response.json()) as ProductDetail };
   } catch (firstError) {
     // fetchRead already tried twice on a connection failure: stop there (King: one retry).
-    if (isConnectionFailure(firstError)) return { kind: "unavailable" };
+    if (isConnectionFailure(firstError) || hasUsedRetry(firstError)) return { kind: "unavailable" };
     // Transient transport failure — try the shared client once before surfacing
     // an unavailable state (never collapse into a soft-404).
     try {

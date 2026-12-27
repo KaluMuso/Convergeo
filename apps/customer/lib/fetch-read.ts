@@ -26,10 +26,21 @@ const RETRYABLE_CODES = new Set([
   "ENOTFOUND",
   "EPIPE",
   "UND_ERR_CONNECT_TIMEOUT",
-  // "other side closed": a held (keep-alive) connection that the API or a proxy had
-  // already closed. Safe to repeat for a read, same as a reset.
-  "UND_ERR_SOCKET",
 ]);
+
+// "other side closed": a held (keep-alive) connection that the API or a proxy had
+// already closed. fetchRead repeats a read for it, but it is kept apart from
+// isConnectionFailure because the same code is also thrown when the body is cut off
+// after fetchRead returned, and then the page loaders' own single fallback must run.
+const RETRY_ONLY_CODES = new Set(["UND_ERR_SOCKET"]);
+
+// Errors thrown after fetchRead already used its one retry. The page loaders use
+// this to stop, so one page read never makes more than two attempts in total.
+const afterRetry = new WeakSet<object>();
+
+export function hasUsedRetry(error: unknown): boolean {
+  return typeof error === "object" && error !== null && afterRetry.has(error);
+}
 
 function methodOf(input: RequestInfo | URL, init?: RequestInit): string {
   const fromInit = init?.method;
@@ -46,13 +57,17 @@ function hasBody(input: RequestInfo | URL, init?: RequestInit): boolean {
 
 /** True only for "could not connect" style failures, never for aborts. */
 export function isConnectionFailure(error: unknown): boolean {
+  return matchesCodes(error, RETRYABLE_CODES);
+}
+
+function matchesCodes(error: unknown, codes: Set<string>): boolean {
   if (!(error instanceof Error)) return false;
   if (error.name === "AbortError" || error.name === "TimeoutError") return false;
   if (!(error instanceof TypeError)) return false;
   let cursor: unknown = error;
   for (let depth = 0; depth < 4 && cursor instanceof Error; depth += 1) {
     const code = (cursor as Error & { code?: unknown }).code;
-    if (typeof code === "string" && RETRYABLE_CODES.has(code)) return true;
+    if (typeof code === "string" && codes.has(code)) return true;
     cursor = (cursor as Error & { cause?: unknown }).cause;
   }
   // A bare `TypeError: fetch failed` with no known code is NOT retried: it also
@@ -81,13 +96,21 @@ export async function fetchRead(
   try {
     return await fetch(input, init ? { ...init } : init);
   } catch (error) {
-    if (init?.signal?.aborted || !isConnectionFailure(error)) {
+    if (
+      init?.signal?.aborted ||
+      !(matchesCodes(error, RETRYABLE_CODES) || matchesCodes(error, RETRY_ONLY_CODES))
+    ) {
       throw error;
     }
     await new Promise<void>((resolve) => setTimeout(resolve, retryDelayMs));
     if (init?.signal?.aborted) {
       throw error;
     }
-    return fetch(input, retryInit);
+    try {
+      return await fetch(input, retryInit);
+    } catch (retryError) {
+      if (typeof retryError === "object" && retryError !== null) afterRetry.add(retryError);
+      throw retryError;
+    }
   }
 }
