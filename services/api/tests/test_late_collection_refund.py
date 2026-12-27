@@ -28,9 +28,12 @@ from tests.test_order_jobs import (  # noqa: F401  (fixtures re-exported for thi
     db_url_env,
     jobs_client,
 )
+from tests.test_refund_provider_authority import refund_moves_in_fake  # noqa: F401
 from tests.test_refunds import FakeServiceClient, FakeSupabaseClient, FakeTable
 
 PAYER_PHONE = "+260971112233"
+
+pytestmark = pytest.mark.usefixtures("refund_moves_in_fake")
 
 
 @pytest.fixture(autouse=True)

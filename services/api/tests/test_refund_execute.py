@@ -25,6 +25,11 @@ from app.services.ledger.templates import LedgerTemplate
 from app.services.payments.references import make_refund_reference
 from app.services.refunds.execute import RefundPhase, execute_refund
 from postgrest.exceptions import APIError
+from tests.test_refund_provider_authority import refund_moves_in_fake
+
+__all__ = ["refund_moves_in_fake"]
+
+pytestmark = pytest.mark.usefixtures("refund_moves_in_fake")
 
 _PRE_RELEASE_GATE = RefundGateDecision(phase="pre_release", claimed=True)
 

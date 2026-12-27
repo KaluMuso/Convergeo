@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 import pytest
 from app.services.db import SqlResult
 from app.services.ledger.engine import LedgerError, PostedTransaction
 from app.services.ledger.templates import AccountRef, LedgerTemplate, PostingLeg
+from app.services.payments.state import SYSTEM_ACTOR_ID
 from app.services.refunds import state as refund_state
 from app.services.refunds.constants import AWAITING_PROVIDER_STATUSES
 from app.services.refunds.execute import execute_refund
@@ -118,8 +120,82 @@ class FakeService:
         self.client = FakeClient()
 
 
-def test_mark_refund_awaiting_payout_is_idempotent() -> None:
+def move_in_fake(service: Any) -> Callable[..., bool]:
+    """The one-statement move (status and audit row together) against the fake tables."""
+
+    def _move(
+        *,
+        refund_id: str,
+        event: refund_state.RefundEvent,
+        before_status: str,
+        after_status: str,
+        detail: dict[str, Any],
+        link: refund_state.PayoutLink | None = None,
+    ) -> bool:
+        for row in service.client.tables["refunds"].rows:
+            if row["id"] == refund_id and row["status"] == before_status:
+                row["status"] = after_status
+                if link is not None:
+                    row.update(payout_ref=link.payout_ref, breakdown=link.breakdown)
+                service.client.tables["audit_log"].rows.append(
+                    {"entity_id": refund_id, "after": {"event": event.value, **detail}}
+                )
+                return True
+        return False
+
+    return _move
+
+
+@pytest.fixture
+def refund_moves_in_fake(monkeypatch: pytest.MonkeyPatch) -> None:
+    """For tests whose whole database is a fake client: make the one-statement move there.
+
+    The move goes straight to Postgres, so it is not given the client. Every caller reads
+    the refund through its client first; the fake move writes to that same client.
+    """
+    seen: list[Any] = []
+    load = refund_state._load_refund_row
+
+    def _load(service_client: Any, refund_id: str) -> dict[str, Any] | None:
+        seen.append(service_client.client)
+        return load(service_client, refund_id)
+
+    def _move(
+        *,
+        refund_id: str,
+        event: refund_state.RefundEvent,
+        before_status: str,
+        after_status: str,
+        detail: dict[str, Any],
+        link: refund_state.PayoutLink | None = None,
+    ) -> bool:
+        client = seen[-1]
+        values: dict[str, Any] = {"status": after_status}
+        if link is not None:
+            values.update(payout_ref=link.payout_ref, breakdown=link.breakdown)
+        client.table("refunds").update(values).eq("id", refund_id).eq(
+            "status", before_status
+        ).execute()
+        after = {"event": event.value, "from_status": before_status, "to_status": after_status}
+        client.table("audit_log").insert(
+            {
+                "actor": SYSTEM_ACTOR_ID,
+                "action": refund_state.REFUND_AUDIT_ACTION,
+                "entity_type": "refund",
+                "entity_id": refund_id,
+                "before": {"status": before_status},
+                "after": {"refund_id": refund_id, **after, **detail},
+            }
+        ).execute()
+        return True
+
+    monkeypatch.setattr(refund_state, "_load_refund_row", _load)
+    monkeypatch.setattr(refund_state, "_move_refund_with_audit", _move)
+
+
+def test_mark_refund_awaiting_payout_is_idempotent(monkeypatch: pytest.MonkeyPatch) -> None:
     service = FakeService()
+    monkeypatch.setattr(refund_state, "_move_refund_with_audit", move_in_fake(service))
     refund_id = str(uuid.uuid4())
     payout_id = str(uuid.uuid4())
     service.client.tables["refunds"].rows.append(
@@ -131,13 +207,13 @@ def test_mark_refund_awaiting_payout_is_idempotent() -> None:
         }
     )
 
-    mark_refund_awaiting_payout(
+    assert mark_refund_awaiting_payout(
         service,
         refund_id=refund_id,
         payout_ref=payout_id,
         breakdown={"phase": "pre_release"},
     )
-    mark_refund_awaiting_payout(
+    assert not mark_refund_awaiting_payout(
         service,
         refund_id=refund_id,
         payout_ref=payout_id,
@@ -150,8 +226,9 @@ def test_mark_refund_awaiting_payout_is_idempotent() -> None:
     assert len(service.client.tables["audit_log"].rows) == 1
 
 
-def test_complete_refund_from_provider_payout_idempotent() -> None:
+def test_complete_refund_from_provider_payout_idempotent(monkeypatch: pytest.MonkeyPatch) -> None:
     service = FakeService()
+    monkeypatch.setattr(refund_state, "_move_refund_with_audit", move_in_fake(service))
     payout_id = str(uuid.uuid4())
     refund_id = str(uuid.uuid4())
     service.client.tables["refunds"].rows.append(
@@ -167,6 +244,7 @@ def test_complete_refund_from_provider_payout_idempotent() -> None:
     assert complete_refund_from_provider_payout(service, payout_id=payout_id) is True
     assert complete_refund_from_provider_payout(service, payout_id=payout_id) is True
     assert service.client.tables["refunds"].rows[0]["status"] == "completed"
+    assert len(service.client.tables["audit_log"].rows) == 1
 
 
 def test_fail_refund_from_provider_payout(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -184,9 +262,7 @@ def test_fail_refund_from_provider_payout(monkeypatch: pytest.MonkeyPatch) -> No
         }
     )
 
-    assert fail_refund_from_provider_payout(
-        service, payout_id=payout_id, reason="provider_failed"
-    )
+    assert fail_refund_from_provider_payout(service, payout_id=payout_id, reason="provider_failed")
     assert service.client.tables["refunds"].rows[0]["status"] == "failed"
 
 
@@ -269,9 +345,7 @@ def test_definitive_failure_reverses_ledger_and_audits(monkeypatch: pytest.Monke
 
 
 @pytest.mark.parametrize("reason", ["max_retry_attempts_exceeded", "ConnectTimeout()"])
-def test_ambiguous_failure_does_not_reverse(
-    monkeypatch: pytest.MonkeyPatch, reason: str
-) -> None:
+def test_ambiguous_failure_does_not_reverse(monkeypatch: pytest.MonkeyPatch, reason: str) -> None:
     """Exhausted retries after send errors may have paid out — never auto-reverse."""
 
     def _boom(**_kwargs: Any) -> list[str]:
@@ -338,8 +412,10 @@ def test_reverse_refund_ledger_negates_each_original_transaction(
     def _post(**kwargs: Any) -> PostedTransaction:
         posted.append(kwargs)
         return PostedTransaction(
-            id=f"rev-{len(posted)}", kind="refund_reversal",
-            idempotency_key=kwargs["idempotency_key"], created=True,
+            id=f"rev-{len(posted)}",
+            kind="refund_reversal",
+            idempotency_key=kwargs["idempotency_key"],
+            created=True,
         )
 
     monkeypatch.setattr(refund_state, "post_transaction", _post)

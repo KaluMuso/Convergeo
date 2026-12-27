@@ -15,6 +15,7 @@ from app.services.payouts.batching import run_payout_batch
 from app.services.payouts.execution import execute_vendor_payout
 from app.services.payouts.gate import assert_payouts_execution_allowed
 from app.services.payouts.retry import retry_pending_payouts
+from app.services.refunds.finish_paid import finish_paid_refunds, relink_lost_payouts
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
@@ -109,7 +110,9 @@ async def payouts_batch_tick(
 async def payouts_retry_tick(
     supabase: Annotated[Any, Depends(get_supabase_client)],
 ) -> dict[str, int]:
-    """Claim never-sent payouts once and poll every attempted payout."""
+    """Claim never-sent payouts once, poll every attempted one, finish paid refunds."""
+    # First: a payout whose result arrives in this run must find its refund.
+    refunds_relinked = relink_lost_payouts(supabase)
     strategy, client = _lenco_adapters()
     stats = await retry_pending_payouts(
         supabase,
@@ -117,6 +120,7 @@ async def payouts_retry_tick(
         initiate_momo_payout=strategy.initiate_momo_payout,
         initiate_bank_payout=strategy.initiate_bank_payout,
     )
+    refunds_finished = finish_paid_refunds(supabase)
     return {
         "scanned": stats.scanned,
         "completed": stats.completed,
@@ -125,6 +129,8 @@ async def payouts_retry_tick(
         "skipped": stats.skipped,
         "manual": stats.manual,
         "errors": stats.errors,
+        "refunds_relinked": refunds_relinked,
+        "refunds_finished": refunds_finished,
     }
 
 

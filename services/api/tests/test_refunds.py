@@ -23,6 +23,11 @@ from app.services.refunds.math import (
     normalize_restocking_fee_bps,
     restocking_fee_ngwee,
 )
+from tests.test_refund_provider_authority import refund_moves_in_fake
+
+__all__ = ["refund_moves_in_fake"]
+
+pytestmark = pytest.mark.usefixtures("refund_moves_in_fake")
 
 ORDER_ID = "70707070-7070-7070-7070-707070707070"
 VENDOR_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
