@@ -11,6 +11,7 @@ from typing import Any
 from app.core.internal_token import InternalTokenMisconfigured, resolve_internal_token, tokens_match
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.services.db_chunk import chunked_in_query, fetch_all_rows
 from app.services.listings.availability import is_listing_available
 from app.services.notifications.alert_email import hidden_listing_ids, item_facts
 from app.services.notifications.alert_unsubscribe import alert_emails_enabled
@@ -22,7 +23,8 @@ router = APIRouter(prefix="/internal/retention", tags=["internal-retention"])
 
 _INTERNAL_TOKEN_ENV = "INTERNAL_RETENTION_TOKEN"
 _DEFAULT_INTERNAL_TOKEN = "dev-internal-retention"
-BATCH_LIMIT = 500
+SEARCH_SCAN = 200  # matches looked at, so hidden offers do not crowd out real ones
+MATCH_CAP = 50
 FREQUENCY_INTERVAL = {
     "instant": timedelta(hours=1),
     "daily": timedelta(days=1),
@@ -85,23 +87,26 @@ def _email_waiting(client: Any, template: str, alert_id: str) -> bool:
 
 
 def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> None:
-    subs = _rows(
-        client.table("listing_alert_subscriptions")
-        .select(
-            "id, user_id, listing_id, kind, baseline_price_ngwee, target_price_ngwee, "
-            "last_notified_at"
+    subs = fetch_all_rows(
+        lambda: (
+            client.table("listing_alert_subscriptions")
+            .select(
+                "id, user_id, listing_id, kind, baseline_price_ngwee, target_price_ngwee, "
+                "last_notified_at"
+            )
+            .eq("active", True)
         )
-        .eq("active", True)
-        .limit(BATCH_LIMIT)
-        .execute()
     )
     listing_ids = sorted({str(sub["listing_id"]) for sub in subs})
     if not listing_ids:
         return
     listings = {
         str(row["id"]): row
-        for row in _rows(
-            client.table("vendor_listings").select(LISTING_COLUMNS).in_("id", listing_ids).execute()
+        for row in chunked_in_query(
+            listing_ids,
+            run=lambda chunk: (
+                client.table("vendor_listings").select(LISTING_COLUMNS).in_("id", chunk).execute()
+            ),
         )
         if row.get("status") == "active"
     }
@@ -167,13 +172,26 @@ def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> Non
             result.back_in_stock_enqueued += 0 if waiting else 1
 
 
+def _shown_to_shoppers(client: Any, matches: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Search documents include wholesale and demo offers: they must not raise an alert."""
+    ids = [str(match["entity_id"]) for match in matches]
+    listings = chunked_in_query(
+        ids,
+        run=lambda chunk: (
+            client.table("vendor_listings").select("id, wholesale").in_("id", chunk).execute()
+        ),
+    )
+    hidden = hidden_listing_ids(client, listings)
+    return [match for match in matches if str(match["entity_id"]) not in hidden]
+
+
 def run_saved_search_alerts(client: Any, *, now: datetime, result: TickResult) -> None:
-    searches = _rows(
-        client.table("saved_searches")
-        .select("id, user_id, query, filters, alert_frequency, last_alerted_at, created_at")
-        .eq("alert_enabled", True)
-        .limit(BATCH_LIMIT)
-        .execute()
+    searches = fetch_all_rows(
+        lambda: (
+            client.table("saved_searches")
+            .select("id, user_id, query, filters, alert_frequency, last_alerted_at, created_at")
+            .eq("alert_enabled", True)
+        )
     )
     for search in searches:
         interval = FREQUENCY_INTERVAL.get(str(search.get("alert_frequency")), timedelta(days=1))
@@ -204,7 +222,7 @@ def run_saved_search_alerts(client: Any, *, now: datetime, result: TickResult) -
                 query = query.lte("price_min_ngwee", filters["max_price"])
             if isinstance(filters.get("min_price"), int):
                 query = query.gte("price_min_ngwee", filters["min_price"])
-        matches = _rows(query.limit(50).execute())
+        matches = _shown_to_shoppers(client, _rows(query.limit(SEARCH_SCAN).execute()))
         if matches:
             enqueue_outbox_row(
                 client,
@@ -215,7 +233,7 @@ def run_saved_search_alerts(client: Any, *, now: datetime, result: TickResult) -
                 payload={
                     "recipient_id": str(search["user_id"]),
                     "saved_search_id": str(search["id"]),
-                    "match_count": len(matches),
+                    "match_count": min(len(matches), MATCH_CAP),
                 },
             )
             result.saved_search_enqueued += 1
