@@ -298,6 +298,7 @@ export function AddBranchForm({ locale, businessId, payoutZamtelEnabled = false 
             value={form.phone}
             onChange={(e) => set("phone", e.target.value)}
           />,
+          t("form.phoneHelp"),
         )}
         {field(
           t("form.whatsapp"),
@@ -307,6 +308,7 @@ export function AddBranchForm({ locale, businessId, payoutZamtelEnabled = false 
             value={form.whatsapp}
             onChange={(e) => set("whatsapp", e.target.value)}
           />,
+          t("form.whatsappHelp"),
         )}
         {field(
           t("form.email"),

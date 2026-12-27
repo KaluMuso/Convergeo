@@ -274,6 +274,19 @@ describe("cart page surface contract", () => {
     expect(screen.getByTestId("cart-empty-state")).toBeInTheDocument();
   });
 
+  it("keeps showing an empty cart as empty while it is read again", () => {
+    storeState.loading = true;
+    storeState.cart = emptyCart;
+
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+
+    expect(screen.getByTestId("cart-empty-state")).toBeInTheDocument();
+    // The automatic speed check looks for this list to know the page has its content.
+    expect(screen.getByTestId("cart-empty-trust-list")).toBeInTheDocument();
+    expect(screen.queryByTestId("cart-order-summary")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("cart-sticky-bar")).not.toBeInTheDocument();
+  });
+
   it("marks the surface when the cart is populated (the Run #68 failure case)", () => {
     storeState.loading = false;
     storeState.cart = populatedCart;
