@@ -1,9 +1,9 @@
 {
   "en": {
     "compliance": {
-      "startConfirmation": "You are subscribed to Convergeo updates. Reply STOP to opt out.",
+      "startConfirmation": "WhatsApp messages from Convergeo are on again. Your email settings have not changed. Reply STOP to stop WhatsApp messages.",
       "startKeyword": "START",
-      "stopConfirmation": "You have been unsubscribed from Convergeo marketing messages. Order updates will still be sent.",
+      "stopConfirmation": "You will not get any more WhatsApp messages from Convergeo. Your email settings have not changed, and order updates still go to your email if we have it. Reply START to turn WhatsApp back on.",
       "stopKeyword": "STOP",
       "stopReply": "Reply STOP to opt out."
     },
@@ -23,9 +23,9 @@
   },
   "fr": {
     "compliance": {
-      "startConfirmation": "Vous êtes abonné aux mises à jour Convergeo. Répondez STOP pour vous désabonner.",
+      "startConfirmation": "Les messages WhatsApp de Convergeo sont réactivés. Vos réglages d'e-mail n'ont pas changé. Répondez STOP pour arrêter les messages WhatsApp.",
       "startKeyword": "START",
-      "stopConfirmation": "Vous êtes désabonné des messages marketing Convergeo. Les mises à jour de commande vous seront toujours envoyées.",
+      "stopConfirmation": "Vous ne recevrez plus de messages WhatsApp de Convergeo. Vos réglages d'e-mail n'ont pas changé, et les nouvelles de vos commandes arrivent toujours par e-mail si nous avons votre adresse. Répondez START pour réactiver WhatsApp.",
       "stopKeyword": "STOP",
       "stopReply": "Répondez STOP pour vous désabonner."
     },
@@ -45,9 +45,9 @@
   },
   "zh": {
     "compliance": {
-      "startConfirmation": "您已订阅 Convergeo 更新。回复 STOP 退订。",
+      "startConfirmation": "Convergeo 的 WhatsApp 消息已重新开启。您的电子邮件设置没有改变。回复 STOP 可停止 WhatsApp 消息。",
       "startKeyword": "START",
-      "stopConfirmation": "您已退订 Convergeo 营销消息。订单更新仍会照常发送。",
+      "stopConfirmation": "您将不再收到 Convergeo 的 WhatsApp 消息。您的电子邮件设置没有改变；如果我们有您的邮箱，订单更新仍会发送到邮箱。回复 START 可重新开启 WhatsApp。",
       "stopKeyword": "STOP",
       "stopReply": "回复 STOP 退订。"
     },

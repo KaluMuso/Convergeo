@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AdminPermissionsContext } from "../../../../lib/roles-api";
 
+import { ordersApi } from "./api";
 import { CodPhoneConfirmPanel } from "./CodPhoneConfirmPanel";
 
 import type { OrderDetail } from "./api";
@@ -104,5 +105,20 @@ describe("CodPhoneConfirmPanel", () => {
       checkout_contact_phone: "+260977123456",
     });
     expect(host.querySelector('[data-testid="cod-checkout-phone"]')).toBeNull();
+  });
+
+  it.each([
+    ["cod_phone_confirm_own_shop", "ownShop"],
+    ["cod_phone_confirm_phone_needed", "phoneNeeded"],
+  ])("explains a %s refusal", async (code, key) => {
+    const { ApiError } = await import("@vergeo/config");
+    vi.mocked(ordersApi.request).mockRejectedValueOnce(
+      Object.assign(Object.create(ApiError.prototype), { code, status: 403 }),
+    );
+    const host = await mount();
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[data-testid="cod-phone-confirm-button"]')?.click();
+    });
+    expect(host.textContent).toContain(key);
   });
 });

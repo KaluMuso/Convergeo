@@ -238,6 +238,15 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p>We removed one of your listings because it broke our marketplace rules.</p>"
         "<p>{note}</p>",
     ),
+    "product_not_accepted": (
+        VENDORS,
+        "A product you added was not accepted on Convergeo",
+        "<p>We did not accept the product <strong>{product_title}</strong> for the Convergeo "
+        "catalogue, so your listing for it was removed. Customers can no longer see it.</p>"
+        "<p>Reason: {note}</p>"
+        "<p>If you can fix this, you can add the product again. If you are not sure, "
+        "contact support.</p>",
+    ),
     "review_removed": (
         VENDORS,
         "A review on your Convergeo shop was removed",
@@ -301,6 +310,17 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p>Open the admin app, go to Orders, and look under "
         "\u201cCash orders waiting for a call\u201d. Call the customer, then press "
         "\u201cConfirmed by phone\u201d on the order.</p>",
+    ),
+    # Ops: a paid order was cancelled and its refund did not start; money is owed by hand.
+    "admin_refund_owed": (
+        ORDERS,
+        "Refund owed: order {order_id} (K{amount})",
+        "<p>A paid order was cancelled and its refund may not have started by itself.</p>"
+        "<p>Order <strong>{order_id}</strong>: up to <strong>K{amount}</strong> may be owed "
+        "back to the buyer. We promised the money back within 24 hours.</p>"
+        "<p>Open the admin app, find the order, and check its refund and payout status "
+        "first. Pay by hand only if no refund or payout exists for it. "
+        "This email is sent once per order.</p>",
     ),
     # Ops: a shopper's report that needs a person (sent to the admins who handle support).
     "admin_order_support_request": (
