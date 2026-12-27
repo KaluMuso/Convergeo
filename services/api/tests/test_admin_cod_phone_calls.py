@@ -217,6 +217,24 @@ def test_an_admin_cannot_handle_the_call_of_their_own_shop(
     )
 
 
+def test_an_admin_who_manages_the_shop_cannot_undo_its_confirmation(
+    http: TestClient, fake: FakeSupabaseClient, audit: list[dict[str, Any]]
+) -> None:
+    rows = {
+        "vendors": {"id": SHOP_ID, "owner_user_id": "someone-else", "business_id": "b-1"},
+        "vendor_businesses": {"id": "b-1", "owner_user_id": "someone-else"},
+        "vendor_business_staff": {"business_id": "b-1", "user_id": ADMIN_ID, "status": "active"},
+    }
+    for name, row in rows.items():
+        fake.tables.setdefault(name, FakeTable()).rows.append(row)
+    _order(fake).update(vendor_id=SHOP_ID, cod_phone_confirmed_at=CONFIRMED_AT)
+    response = http.post(f"{BASE}/undo-confirm-phone", headers=HEADERS)
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "cod_phone_confirm_own_shop"
+    assert _order(fake)["cod_phone_confirmed_at"] == CONFIRMED_AT
+    assert audit == []
+
+
 @pytest.mark.parametrize("path", ["phone-no-answer", "undo-confirm-phone"])
 def test_a_superadmin_may_handle_the_call_of_their_own_shop(
     http: TestClient,

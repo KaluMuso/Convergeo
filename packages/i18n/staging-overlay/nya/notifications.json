@@ -1,6 +1,4 @@
 {
-  "compliance.startConfirmation": "⚠ Mwalembetsedwa ku zatsopano za Convergeo. Yankhani STOP kuti muleke.",
-  "compliance.stopConfirmation": "⚠ Mwachoka m'mauthenga otsatsa a Convergeo. Zatsopano za ma-order zidzapitilirabe kutumizidwa.",
   "email.courier_dispatch_request.body": "⚠ <p>Ntchito yatsopano yotumiza kuchokera ku Convergeo.</p><p>{dispatch_message}</p>",
   "email.courier_dispatch_request.subject": "⚠ Pempho lotumiza la Convergeo {order_id}",
   "email.dispatch_stale_alert.body": "⚠ <p>Kutumiza kwa order {order_id} kukudikirirabe kuti obweretsa avomereze.</p>",

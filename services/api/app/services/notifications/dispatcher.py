@@ -37,6 +37,7 @@ from app.services.notifications.fallback import (
     resolve_primary_channel,
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
+from app.services.orders.new_order_details import fill_new_order
 from app.services.pickup.notify import (
     PIN_PLACEHOLDER_DETAILS,
     PinResolveTransientError,
@@ -142,6 +143,7 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     # Logistics phase 1 (order_cancelled is classified above)
     "vendor_order_unconfirmed_alert": TemplateClass.TRANSACTIONAL,
     "admin_cod_confirm_call": TemplateClass.TRANSACTIONAL,
+    "admin_order_support_request": TemplateClass.TRANSACTIONAL,
     # Engagement / nudge — quiet hours apply
     "review_request": TemplateClass.MARKETING,
     "abandoned_cart_recovery": TemplateClass.MARKETING,
@@ -214,6 +216,14 @@ def marketing_consent_ok(
     if channel == "whatsapp" and not recipient.get("whatsapp_opt_in_at"):
         return False
     return True
+
+
+def needs_email_floor(template: str | None) -> bool:
+    """True for a message that is not a choice (an order update): it has email as its last way.
+
+    Marketing never is, and neither is an answer the person only expects on WhatsApp.
+    """
+    return not is_marketing_template(template) and template not in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
 
 
 def get_template_class(template: str | None) -> TemplateClass:
@@ -354,7 +364,11 @@ def resolve_channel(
     requested_channel: str,
     notif_prefs: dict[str, Any] | None,
 ) -> str:
-    """Honor recipient prefs; fall back through whatsapp → email when absent."""
+    """Honor recipient prefs; fall back through whatsapp → email when absent.
+
+    With every channel off the answer is email, never the channel the
+    person switched off. Marketing is then suppressed, because email is off as well.
+    """
     prefs = notif_prefs or {}
     order = DEFAULT_CHANNEL_ORDER
 
@@ -368,7 +382,7 @@ def resolve_channel(
         if channel_enabled(channel, prefs):
             return channel
 
-    return requested_channel
+    return "email"
 
 
 class NotificationDispatcher:
@@ -434,7 +448,11 @@ class NotificationDispatcher:
         return {}
 
     def whatsapp_opt_in_required(self) -> bool:
-        """``feature_flags.whatsapp_opt_in_required``; False on any error or missing row."""
+        """``feature_flags.whatsapp_opt_in_required``; False when the row is missing.
+
+        When it cannot be read the answer is True: a person without a recorded opt-in then
+        gets this message by SMS or email instead of a WhatsApp message they never agreed to.
+        """
         try:
             response = (
                 self.client.table("feature_flags")
@@ -452,7 +470,7 @@ class NotificationDispatcher:
             )
         except Exception:
             logger.debug("Failed to read whatsapp_opt_in_required flag", extra=error_fields())
-            return False
+            return True
 
     def fetch_recipient(self, recipient_id: str) -> dict[str, Any]:
         """Load the recipient's contact + prefs (phone, locale, notif_prefs)."""
@@ -639,6 +657,7 @@ class NotificationDispatcher:
         decision = resolve_fallback_channel(
             DeliveryContext(channel=channel, send_failed=True, failure_kind=failure_kind),
             notif_prefs,
+            email_floor=needs_email_floor(template),
         )
         if decision.next_channel is None or decision.next_channel == channel:
             return
@@ -737,6 +756,7 @@ class NotificationDispatcher:
             payload_dict.setdefault("locale", locale)
 
         template_name = fresh.get("template") if isinstance(fresh.get("template"), str) else None
+        fill_new_order(self.client, template_name, payload_dict)
         template_class = get_template_class(template_name)
         recipient_tz = resolve_recipient_timezone(notif_prefs, payload_dict)
         if not should_send_now(template_class, now, recipient_tz):
@@ -759,7 +779,20 @@ class NotificationDispatcher:
             )
 
         requested_channel = str(fresh.get("channel", "whatsapp"))
-        channel = resolve_channel(requested_channel, notif_prefs)
+        answers_the_person = template_name in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
+        channel = (
+            # A sign-in code or the answer to STOP goes where the person is waiting for it, and
+            # an order email never turns into the WhatsApp message that has just failed.
+            # A message that only exists as email still follows the person's email setting below.
+            requested_channel
+            if (requested_channel == "whatsapp" and answers_the_person)
+            or (
+                requested_channel == "email"
+                and template_name not in EMAIL_ONLY_TEMPLATES
+                and not is_marketing_template(template_name)
+            )
+            else resolve_channel(requested_channel, notif_prefs)
+        )
         if (
             channel == "whatsapp"
             and recipient_id is not None

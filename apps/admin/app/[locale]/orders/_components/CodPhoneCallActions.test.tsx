@@ -90,14 +90,15 @@ describe("CodPhoneCallActions", () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("courierBooked");
   });
 
-  it("says the order is from the admin's own shop when the call is refused for that", async () => {
+  it.each([
+    ["cod_phone_confirm_own_shop", "ownShop"],
+    ["cod_phone_confirm_phone_needed", "phoneNeeded"],
+  ])("says why the own-shop check refused the call (%s)", async (code, message) => {
     await mount("ready", true);
     await press("cod-phone-undo");
-    request.mockRejectedValueOnce(
-      new ApiError("cod_phone_confirm_own_shop", "Own shop", { status: 403 }),
-    );
+    request.mockRejectedValueOnce(new ApiError(code, "Refused", { status: 403 }));
     await press("cod-phone-undo-yes");
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe("ownShop");
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(message);
   });
 
   it("says when the undo failed, and offers nothing once the order was sent", async () => {

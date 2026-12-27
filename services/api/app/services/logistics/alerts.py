@@ -63,6 +63,10 @@ SELECT json_build_object(
 FROM public.orders o
 JOIN public.vendors v ON v.id = o.vendor_id
 WHERE o.status = 'placed'
+  AND o.order_lane = 'goods'
+  AND NOT EXISTS (
+    SELECT 1 FROM public.order_items i
+    WHERE i.order_id = o.id AND i.item_kind IN ('ticket', 'service_deposit', 'service_balance'))
   AND o.created_at <= now() - interval '{int(minutes)} minutes'
   AND (o.cod OR EXISTS (
     SELECT 1 FROM public.payments p

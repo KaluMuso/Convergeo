@@ -409,10 +409,11 @@ class TestInvoicingGapless:
     def test_issued_invoices_contiguous_per_series(self, db: PgConn) -> None:
         """Happy path: numbers issued for a series are contiguous 1..count."""
         series = f"SEQ-{uuid.uuid4().hex[:8]}"
-        order_id = _insert_order(db)
         count = 5
+        # One order gets one document per series, so contiguous numbers need separate orders.
+        order_ids = [_insert_order(db) for _ in range(count)]
 
-        issued = [self._persist_one(series=series, order_id=order_id) for _ in range(count)]
+        issued = [self._persist_one(series=series, order_id=order_id) for order_id in order_ids]
 
         assert sorted(issued) == list(range(1, count + 1))
         assert min(issued) == 1
@@ -422,6 +423,13 @@ class TestInvoicingGapless:
             f"SELECT no::text FROM public.invoices WHERE series = '{series}' ORDER BY no;"
         )
         assert rows.ok and rows.rows == [str(n) for n in range(1, count + 1)]
+
+        # A retry for an order that already has its document returns that number and uses none.
+        assert self._persist_one(series=series, order_id=order_ids[2]) == issued[2]
+        counter = db.run(
+            f"SELECT next_no::text FROM public.invoice_counters WHERE series = '{series}';"
+        )
+        assert counter.ok and counter.rows == [str(count + 1)]
 
         # The allocated number is stamped into the persisted snapshot too.
         stamped = db.run(

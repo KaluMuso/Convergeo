@@ -124,7 +124,7 @@ describe("ImageGallery zoom", () => {
     const user = userEvent.setup();
     render(zoomGallery());
     await user.click(screen.getByRole("button", { name: "Enlarge image" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     await user.keyboard("{ArrowLeft}{ArrowRight}");
     expect(within(dialog).getByText("2 of 3")).toBeInTheDocument();
     expect(screen.getByTestId("gallery-indicator")).toHaveTextContent("1 of 3");
@@ -143,6 +143,7 @@ describe("ImageGallery zoom", () => {
     render(zoomGallery());
     const trigger = screen.getByRole("button", { name: "Enlarge image" });
     await user.click(trigger);
+    await screen.findByRole("dialog");
     await user.click(screen.getByRole("button", { name: "Zoom in" }));
     const viewport = screen.getByTestId("image-zoom-viewport");
     viewport.scrollLeft = 100;
@@ -151,6 +152,7 @@ describe("ImageGallery zoom", () => {
     await user.click(screen.getByRole("dialog"));
     expect(trigger).toHaveFocus();
     await user.click(trigger);
+    await screen.findByRole("dialog");
     expect(screen.getByRole("button", { name: "Zoom in" })).toHaveAttribute(
       "aria-pressed",
       "false",
@@ -162,6 +164,7 @@ describe("ImageGallery zoom", () => {
     document.body.style.overflow = "scroll";
     const { rerender, unmount } = render(zoomGallery());
     await user.click(screen.getByRole("button", { name: "Enlarge image" }));
+    await screen.findByRole("dialog");
     rerender(zoomGallery(makeImages(3))); // Equal new arrays must not close the viewer.
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     rerender(zoomGallery([{ publicId: "replacement.jpg", alt: "Replacement" }]));
@@ -169,6 +172,7 @@ describe("ImageGallery zoom", () => {
     expect(document.body.style.overflow).toBe("scroll");
     expect(screen.getByRole("button", { name: "Enlarge image" })).toHaveFocus();
     await user.click(screen.getByRole("button", { name: "Enlarge image" }));
+    await screen.findByRole("dialog");
     expect(within(screen.getByRole("dialog")).getByRole("img")).toHaveAttribute(
       "src",
       expect.stringContaining("replacement.jpg"),
@@ -178,6 +182,7 @@ describe("ImageGallery zoom", () => {
     expect(document.body.style.overflow).toBe("scroll");
     rerender(zoomGallery());
     await user.click(screen.getByRole("button", { name: "Enlarge image" }));
+    await screen.findByRole("dialog");
     unmount();
     expect(document.body.style.overflow).toBe("scroll");
     await user.keyboard("{Escape}{Tab}");
@@ -189,7 +194,7 @@ describe("ImageGallery zoom", () => {
     const user = userEvent.setup();
     const { rerender } = render(zoomGallery());
     await user.click(screen.getByRole("button", { name: "Enlarge image" }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     fireEvent.error(within(dialog).getByRole("img"));
     expect(within(dialog).getByRole("status")).toHaveTextContent("Image unavailable");
     expect(within(dialog).getByRole("button", { name: "Zoom in" })).toBeDisabled();
@@ -200,6 +205,7 @@ describe("ImageGallery zoom", () => {
     );
     rerender(zoomGallery(makeImages(1), ""));
     await user.click(screen.getByRole("button", { name: "Enlarge image" }));
+    await screen.findByRole("dialog");
     expect(within(screen.getByRole("dialog")).getByRole("status")).toHaveTextContent(
       "Image unavailable",
     );

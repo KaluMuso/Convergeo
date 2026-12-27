@@ -69,6 +69,10 @@ export function CodPhoneCallActions({
         setError(t("ownShop"));
         return;
       }
+      if (err instanceof ApiError && err.code === "cod_phone_confirm_phone_needed") {
+        setError(t("phoneNeeded"));
+        return;
+      }
       const classified = classifyAdminRequestError(err);
       setError(t(classified.kind === "permission" ? "permissionDenied" : "failure"));
     } finally {

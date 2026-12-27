@@ -107,6 +107,22 @@ def _insert_pickup_order(
     )
 
 
+def _insert_success_payment(conn: PgConn, checkout_group_id: str) -> None:
+    """Goods bought with prepayment are handed over only once the payment has succeeded."""
+    payment_id = str(uuid.uuid4())
+    result = conn.run(
+        f"""
+        INSERT INTO public.payments (
+          id, checkout_group_id, provider, rail, lenco_reference, amount_ngwee, status
+        ) VALUES (
+          '{payment_id}', '{checkout_group_id}', 'lenco', 'mtn', 'pay-{payment_id}',
+          10000, 'success'
+        );
+        """
+    )
+    assert result.ok, result.error
+
+
 def _order_status(conn: PgConn, order_id: str) -> str:
     result = conn.run(f"SELECT status FROM public.orders WHERE id = '{order_id}';")
     assert result.ok and result.rows
@@ -125,6 +141,7 @@ def _prepare_ready_pickup_order(conn: PgConn) -> tuple[str, str]:
     order_id = str(uuid.uuid4())
     group_id = str(uuid.uuid4())
     _insert_pickup_order(conn, order_id=order_id, checkout_group_id=group_id)
+    _insert_success_payment(conn, group_id)
     issued = issue_pickup_tokens(order_id=order_id)
     return order_id, issued.qr_token
 
@@ -146,6 +163,7 @@ class TestPickupIssueAndVerify:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         issued = issue_pickup_tokens(order_id=order_id)
 
         result = verify_pickup_by_pin(
@@ -169,6 +187,7 @@ class TestPickupIssueAndVerify:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         issued = issue_pickup_tokens(order_id=order_id)
         before_audit = count_audit_events(order_id)
 
@@ -189,6 +208,7 @@ class TestPickupSingleUse:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         issued = issue_pickup_tokens(order_id=order_id)
 
         verify_pickup_by_qr(
@@ -210,6 +230,7 @@ class TestPickupSingleUse:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         issued = issue_pickup_tokens(order_id=order_id)
 
         def attempt() -> str:
@@ -239,6 +260,7 @@ class TestPickupAuthzAndStaleTokens:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         issued = issue_pickup_tokens(order_id=order_id)
 
         with pytest.raises(AppError) as exc:
@@ -255,6 +277,7 @@ class TestPickupAuthzAndStaleTokens:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         first = issue_pickup_tokens(order_id=order_id)
         reissued = issue_pickup_tokens(order_id=order_id, reissue=True)
         assert reissued.token_version == first.token_version + 1
@@ -375,6 +398,7 @@ class TestMigration0017:
             checkout_group_id=group_id,
             status="processing",
         )
+        _insert_success_payment(db, group_id)
         transition_order(
             order_id=order_id,
             event=OrderEvent.READY_FOR_PICKUP,
