@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from app.routers import order_confirmation
+from app.routers import order_confirmation, vendor_orders
 from app.services.escrow import release
 from app.services.notifications import lifecycle
 from app.services.notifications.adapters.email import render_email_html, render_email_plain_text
 from app.services.orders import delivered_email
+from app.services.orders.events import emit_order_lifecycle
 from app.services.returns import lane1
+from postgrest.exceptions import APIError
 from tests.test_event_wiring import CUSTOMER_ID, ORDER_ID, _FakeClient, _FakeTable, _outbox
-from tests.test_notification_inventory import _Client, _dispatcher
+from tests.test_notification_inventory import _Client, _dispatcher, _Table
 
 TEMPLATE = delivered_email.DELIVERED_REPORT_TEMPLATE
 
@@ -195,6 +198,8 @@ async def _dispatch(
     rows: list[dict[str, Any]], live: frozenset[str], prefs: dict[str, Any] | None = None
 ) -> tuple[_Client, list[str], list[str]]:
     client = _Client()
+    # No flag row: WhatsApp does not need a recorded opt-in. (A flag that cannot be read does.)
+    client.tables["feature_flags"] = []
     client.tables["profiles"][0]["notif_prefs"] = prefs or {}
     client.tables["notification_outbox"].extend(rows)
     dispatcher, adapters = _dispatcher(client, live)
@@ -288,3 +293,107 @@ def test_lookup_error_does_not_drop_the_generic_message() -> None:
             raise RuntimeError("db down")
 
     assert delivered_email.delivered_email_queued(Broken(), ORDER_ID) is False
+
+
+# --- every real producer of a "delivered" message, switch off and on ----------------------
+
+
+class _Outbox(_Table):
+    """The outbox columns the database fills in, and its UNIQUE(dedupe_key)."""
+
+    def execute(self) -> SimpleNamespace:
+        if self._op == "insert":
+            if any(row["dedupe_key"] == self._payload["dedupe_key"] for row in self.rows):
+                raise APIError({"code": "23505", "message": "duplicate key"})
+            defaults = {"id": f"row-{len(self.rows)}", "attempts": 0, "next_retry_at": None}
+            self._payload = {**defaults, **self._payload}
+        return super().execute()
+
+
+class _DayClient(_Client):
+    def table(self, name: str) -> _Table:
+        if name == "notification_outbox":
+            return _Outbox(self.tables[name])
+        return super().table(name)
+
+
+def _delivery_day(order: str) -> _Client:
+    """Mark one goods order delivered and let all three producers queue what they queue."""
+    client = _DayClient()
+    client.tables["feature_flags"] = []
+    client.tables["orders"].append(
+        {"id": order, "customer_id": "cust-1", "vendor_id": "ven-1", "fulfilment": "delivery"}
+    )
+    client.tables["order_items"] = [{"id": "i1", "order_id": order, "item_kind": "product"}]
+    client.tables["order_events"] = [
+        {"order_id": order, "to_status": "delivered", "created_at": "2026-12-25T21:30:59+00:00"}
+    ]
+    return client
+
+
+def _produce(client: _Client, order: str) -> None:
+    # The transition itself (this email), then the vendor's status message, then the SLA watch.
+    _deliver(client)
+    vendor_orders._enqueue_status_notification(
+        SimpleNamespace(client=client),
+        order_id=order,
+        customer_id="cust-1",
+        from_status="shipped",
+        to_status="delivered",
+        note="",
+        fulfilment="delivery",
+    )
+    emit_order_lifecycle(
+        client,
+        event="order_delivered",
+        order_row={"id": order, "customer_id": "cust-1", "vendor_id": "ven-1"},
+        extra={"order_reference": "DDDDDDDD"},
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "switch, live, opt_in_needed, emails, whatsapps",
+    [
+        # Off: exactly the two messages a delivery sends today, on whichever channel is live.
+        (False, {"email"}, False, ["order_delivered", "order_status_changed"], []),
+        (False, {"whatsapp", "email"}, False, [], ["order_delivered", "order_status_changed"]),
+        (False, {"whatsapp", "email"}, True, ["order_delivered", "order_status_changed"], []),
+        # On, buyer reached by email: the report email replaces both, so they get one email.
+        (True, {"email"}, False, [TEMPLATE], []),
+        (True, {"whatsapp", "email"}, True, [TEMPLATE], []),
+        # On, buyer reached by WhatsApp: its two messages are untouched, the email is added.
+        (
+            True,
+            {"whatsapp", "email"},
+            False,
+            [TEMPLATE],
+            ["order_delivered", "order_status_changed"],
+        ),
+    ],
+)
+async def test_every_delivered_message_with_the_switch_off_and_on(
+    monkeypatch: pytest.MonkeyPatch,
+    switch: bool,
+    live: set[str],
+    opt_in_needed: bool,
+    emails: list[str],
+    whatsapps: list[str],
+) -> None:
+    if not switch:
+        monkeypatch.delenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV)
+    client = _delivery_day(ORDER_ID)
+    if opt_in_needed:  # and this buyer never opted in to WhatsApp
+        client.tables["feature_flags"].append({"flag": "whatsapp_opt_in_required", "enabled": True})
+    dispatcher, adapters = _dispatcher(client, frozenset(live))
+    for _ in range(2):  # a retried transition and a second watch tick send nothing more
+        _produce(client, ORDER_ID)
+        await dispatcher.run_batch()
+
+    assert sorted(str(m.template) for m in adapters["email"].sent) == sorted(emails)
+    assert sorted(str(m.template) for m in adapters["whatsapp"].sent) == sorted(whatsapps)
+    assert adapters["sms"].sent == []
+    rows = client.tables["notification_outbox"]
+    assert len(rows) == (3 if switch else 2)
+    held_back = [row for row in rows if row["payload"].get("_suppressed")]
+    assert len(held_back) == (2 if switch and not whatsapps else 0)
