@@ -3,6 +3,7 @@
 
 /* packages/ui is not in Tailwind's auto source scan (see theme.css): scan the
    shared PageHeader (title/actions wrap) and StatCard (responsive value). */
+@source "../../../packages/ui/src/checkbox.tsx";
 @source "../../../packages/ui/src/page-header.tsx";
 @source "../../../packages/ui/src/stat-card.tsx";
 

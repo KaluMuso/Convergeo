@@ -5,6 +5,7 @@
    shared components whose utilities the customer app otherwise loses: the
    account AppHeader gutters, the hero arrows, the Select chevron and the
    ProductCard body padding, and the Tabs underline. */
+@source "../../../packages/ui/src/checkbox.tsx";
 @source "../../../packages/ui/src/app-header.tsx";
 @source "../../../packages/ui/src/merch/hero-carousel.tsx";
 @source "../../../packages/ui/src/select.tsx";

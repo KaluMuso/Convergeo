@@ -5,6 +5,7 @@
    shared BottomNav's positioning utilities were purged in the vendor app: the
    mobile nav sat over the top of every page and hid its heading at 360px.
    Force-generate exactly the BottomNav classes the vendor shell renders. */
+@source "../../../packages/ui/src/checkbox.tsx";
 @source inline("animate-page-in card-lift press-scale shadow-1 shadow-focusRing line-clamp-2 line-clamp-3 backdrop-blur-sm");
 @source "../../../packages/ui/src/stat-card.tsx";
 /* Without this the Switch track and thumb have no size and the thumb covers its label. */
