@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe("fetchRead retries a loading page once", () => {
-  it.each(["ETIMEDOUT", "ECONNRESET"])(
+  it.each(["ETIMEDOUT", "ECONNRESET", "UND_ERR_SOCKET"])(
     "retries a GET after %s and returns the second answer",
     async (code) => {
       const fetchMock = vi
@@ -33,6 +33,13 @@ describe("fetchRead retries a loading page once", () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     },
   );
+
+  it("gives up after one retry when the other side closes both times", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(connectError("UND_ERR_SOCKET"));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchRead("https://api.example/x", undefined, 0)).rejects.toThrow("fetch failed");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 
   it("retries a HEAD request", async () => {
     const fetchMock = vi
@@ -86,9 +93,9 @@ describe("fetchRead retries a loading page once", () => {
   it("recognises connection failures only", () => {
     expect(isConnectionFailure(connectError("ECONNRESET"))).toBe(true);
     expect(isConnectionFailure(new Error("fetch failed"))).toBe(false);
-    // bare undici "fetch failed" without a known code, and a server-closed socket
+    // a server-closed held connection counts; a bare undici "fetch failed" does not
+    expect(isConnectionFailure(connectError("UND_ERR_SOCKET"))).toBe(true);
     expect(isConnectionFailure(new TypeError("fetch failed"))).toBe(false);
-    expect(isConnectionFailure(connectError("UND_ERR_SOCKET"))).toBe(false);
   });
 
   it("does not retry a bare fetch failed error", async () => {
@@ -151,7 +158,7 @@ describe("fetchRead never sends a saving request twice", () => {
   it.each(savingInits)(
     "%s is attempted exactly once when the connection drops",
     async (_name, init) => {
-      const fetchMock = vi.fn().mockRejectedValue(connectError("ECONNRESET"));
+      const fetchMock = vi.fn().mockRejectedValue(connectError("UND_ERR_SOCKET"));
       vi.stubGlobal("fetch", fetchMock);
       await expect(fetchRead("https://api.example/orders", init, 0)).rejects.toThrow(
         "fetch failed",

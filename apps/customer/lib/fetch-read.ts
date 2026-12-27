@@ -2,8 +2,9 @@
  * Read-only fetch with ONE automatic retry, for server-side page loads.
  *
  * Why: about once an hour Vercel's server fails to open a connection to the API
- * (`connect ETIMEDOUT`, or `ECONNRESET` before TLS is up). The request never
- * reached the API, so trying again once is safe and usually succeeds.
+ * (`connect ETIMEDOUT`, or `ECONNRESET` before TLS is up), or reuses a held
+ * connection that the server already closed (`UND_ERR_SOCKET`, "other side
+ * closed"). Reads are safe to repeat, so trying again once usually succeeds.
  *
  * Hard limits (King, 25 Dec):
  *  - Only GET / HEAD requests without a body are ever retried. Anything else
@@ -25,6 +26,9 @@ const RETRYABLE_CODES = new Set([
   "ENOTFOUND",
   "EPIPE",
   "UND_ERR_CONNECT_TIMEOUT",
+  // "other side closed": a held (keep-alive) connection that the API or a proxy had
+  // already closed. Safe to repeat for a read, same as a reset.
+  "UND_ERR_SOCKET",
 ]);
 
 function methodOf(input: RequestInfo | URL, init?: RequestInit): string {
