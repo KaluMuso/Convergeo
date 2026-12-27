@@ -212,8 +212,8 @@ def _apply_callback(
     """Do the work of one claimed callback. Safe to repeat after a failure.
 
     The status changes after the media is saved, so a try that broke before it leaves
-    the clip in ``screening`` and the next try starts over. The cost counter may then
-    count one clip twice, which is the careful side for a spending limit.
+    the clip in ``screening`` and the next try starts over. The cost of a clip is counted
+    once, however many tries or callbacks it takes.
     """
 
     status = str(clip.get("status") or "")
@@ -258,11 +258,7 @@ def _apply_callback(
     # and a cost guard that only counted successes would under-report exactly the
     # spend that most needs bounding.
     try:
-        spend.record_spend(
-            service_client,
-            usd_micros=spend.transcode_cost_micros(service_client, clips=1),
-            clips=1,
-        )
+        spend.record_clip_transcode_once(service_client, clip_id=clip_id)
     except Exception:
         logger.warning("clip spend accounting failed", extra={"clip_id": clip_id})
 

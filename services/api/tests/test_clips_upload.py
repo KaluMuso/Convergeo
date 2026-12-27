@@ -33,7 +33,7 @@ from app.media.cloudinary_signing import (
     build_signed_clip_params,
     sign_upload_parameters,
 )
-from app.services.clips import screen, state_machine
+from app.services.clips import screen, spend, state_machine
 from fastapi.testclient import TestClient
 
 VENDOR_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -194,6 +194,8 @@ def api(store: Store, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, 
     for module in ("app.routers.clips_upload", "app.routers.webhooks_cloudinary"):
         monkeypatch.setattr(f"{module}.get_supabase_client", lambda: wrapper, raising=False)
     monkeypatch.setattr("app.media.authz.get_supabase_client", lambda: wrapper, raising=False)
+    # Counted in the database itself; test_clip_transcode_counted_once.py runs the real one.
+    monkeypatch.setattr(spend, "record_clip_transcode_once", lambda _c, *, clip_id: True)
     with TestClient(create_app(), raise_server_exceptions=False) as client:
         yield client
     from app.settings import get_settings
