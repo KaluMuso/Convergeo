@@ -73,6 +73,10 @@ work around it with `*`.
    count is an operational incident; capture redacted metrics before changing
    limits or restarting containers.
 
+## Idle keep-alive and the one-off 502
+
+A single 502 from Caddy with "EOF" in its log, answered in about a millisecond and never seen by the API, is a reused idle connection that uvicorn had just closed. Caddy keeps idle upstream connections for 2 minutes by default; uvicorn's own default is 5 seconds. `infra/api.Dockerfile` sets `UVICORN_TIMEOUT_KEEP_ALIVE=125`, past Caddy's 2 minutes, so the proxy is the side that closes. It applies to the default start command and to the staging redeploy script, which both run uvicorn from the same image. Do not make Caddy retry POST calls: a payment job could then run twice. The n8n money ticks keep their own 3x/5s retry. If an `EOF` 502 comes back after this is live, check `docker exec <api> env | grep UVICORN` first, then the Caddy `reverse_proxy` transport settings.
+
 ## Rollback evidence
 
 If a SHA-tagged staging deployment regresses, use the recorded previous image

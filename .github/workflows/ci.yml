@@ -2237,6 +2237,14 @@ jobs:
             services/api/cart-idempotency-db-lifecycle.json
           if-no-files-found: error
 
+      - name: Every other database test file (each on a fresh copy of the migrated schema)
+        # The python shards have no Postgres and skip these files. The runner applies the
+        # migrations once, copies that database per file listed in scripts/ci/api-db-test-files.txt,
+        # and fails if any test is skipped, so it needs no separate "prove it ran" step.
+        env:
+          PYTHONPATH: .
+        run: uv run python -m scripts.run_db_tests
+
   cod-container-smoke:
     name: COD production-container smoke
     needs: changes

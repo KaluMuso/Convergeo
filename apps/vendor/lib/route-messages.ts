@@ -50,6 +50,7 @@ export const ROUTE_SPEC = {
   returns: { vendor: ["returns", "boards"] },
   reviews: { vendor: ["reviews", "requests", "boards"] },
   questions: { vendor: ["productQuestions", "requests"] },
+  enquiries: { vendor: ["enquiries"] },
   rfq: { vendor: ["rfq", "requests", "boards"] },
   scan: { vendor: ["scan"] },
   // service-form reads vendor.listings.fields.priceInvalid for its price validation.

@@ -27,8 +27,6 @@ from tests.rls.conftest import (
 
 CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
 VENDOR_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
-CHECKOUT_GROUP_ID = "a1000000-0000-4000-8000-000000000001"
-ORDER_ID = "a2000000-0000-4000-8000-000000000002"
 AMOUNT_NGWEE = 42_000
 
 
@@ -54,11 +52,11 @@ def _apply_success(db: PgConn, *, payment_id: str, reference: str, observation_j
     return str(json.loads(result.rows[0])["result"])
 
 
-def _escrow_hold_rows(db: PgConn) -> list[str]:
+def _escrow_hold_rows(db: PgConn, order_id: str) -> list[str]:
     row = db.run(
         f"""
         SELECT idempotency_key FROM public.ledger_transactions
-        WHERE order_id = '{ORDER_ID}'::uuid AND kind = 'escrow_hold'
+        WHERE order_id = '{order_id}'::uuid AND kind = 'escrow_hold'
         ORDER BY idempotency_key;
         """
     )
@@ -95,55 +93,49 @@ def db_url_env(db: PgConn) -> Generator[None, None, None]:
 
 
 @pytest.fixture
-def seeded_checkout(db: PgConn) -> str:
+def seeded_checkout(db: PgConn) -> tuple[str, str, str]:
+    """(payment id, reference, order id). The ledger is append-only: a new order each time."""
+    checkout_group_id = str(uuid.uuid4())
+    order_id = str(uuid.uuid4())
     payment_id = str(uuid.uuid4())
     reference = f"ord-{payment_id[:8]}"
-    db.run_script(
+    seeded = db.run_script(
         f"""
-        DELETE FROM public.ledger_postings lp
-        USING public.ledger_transactions t
-        WHERE lp.transaction_id = t.id AND t.checkout_group_id = '{CHECKOUT_GROUP_ID}'::uuid;
-        DELETE FROM public.ledger_transactions
-        WHERE checkout_group_id = '{CHECKOUT_GROUP_ID}'::uuid;
-        DELETE FROM public.payments WHERE checkout_group_id = '{CHECKOUT_GROUP_ID}'::uuid;
-        DELETE FROM public.order_items WHERE order_id = '{ORDER_ID}'::uuid;
-        DELETE FROM public.orders WHERE id = '{ORDER_ID}'::uuid;
-        DELETE FROM public.checkout_groups WHERE id = '{CHECKOUT_GROUP_ID}'::uuid;
-
         INSERT INTO public.checkout_groups (
           id, customer_id, idempotency_key, subtotal_ngwee, delivery_fee_ngwee,
           total_ngwee, status
         ) VALUES (
-          '{CHECKOUT_GROUP_ID}', '{CUSTOMER_ID}', 'q1-d-{CHECKOUT_GROUP_ID}',
+          '{checkout_group_id}', '{CUSTOMER_ID}', 'q1-d-{checkout_group_id}',
           {AMOUNT_NGWEE}, 0, {AMOUNT_NGWEE}, 'completed'
         );
         INSERT INTO public.orders (
           id, checkout_group_id, vendor_id, customer_id, status, fulfilment, cod,
           delivery_fee_ngwee
         ) VALUES (
-          '{ORDER_ID}', '{CHECKOUT_GROUP_ID}', '{VENDOR_ID}', '{CUSTOMER_ID}',
+          '{order_id}', '{checkout_group_id}', '{VENDOR_ID}', '{CUSTOMER_ID}',
           'placed', 'delivery', false, 0
         );
         INSERT INTO public.order_items (
           id, order_id, item_kind, qty, unit_price_ngwee, title_snapshot
         ) VALUES (
-          '{uuid.uuid4()}', '{ORDER_ID}', 'product', 1, {AMOUNT_NGWEE}, 'SKU'
+          '{uuid.uuid4()}', '{order_id}', 'product', 1, {AMOUNT_NGWEE}, 'SKU'
         );
         INSERT INTO public.payments (
           id, checkout_group_id, provider, rail, lenco_reference, amount_ngwee, status
         ) VALUES (
-          '{payment_id}', '{CHECKOUT_GROUP_ID}', 'lenco', 'mtn', '{reference}',
+          '{payment_id}', '{checkout_group_id}', 'lenco', 'mtn', '{reference}',
           {AMOUNT_NGWEE}, 'ussd_pushed'
         );
         """
     )
-    return payment_id + "|" + reference
+    assert seeded.ok, seeded.error
+    return payment_id, reference, order_id
 
 
 def test_duplicate_apply_prepaid_is_idempotent_on_escrow_hold(
-    db: PgConn, db_url_env: None, seeded_checkout: str
+    db: PgConn, db_url_env: None, seeded_checkout: tuple[str, str, str]
 ) -> None:
-    payment_id, reference = seeded_checkout.split("|", 1)
+    payment_id, reference, order_id = seeded_checkout
     obs = _observation(webhook_event_id="evt-dup-a", reference=reference)
     assert (
         _apply_success(db, payment_id=payment_id, reference=reference, observation_json=obs)
@@ -153,13 +145,13 @@ def test_duplicate_apply_prepaid_is_idempotent_on_escrow_hold(
         _apply_success(db, payment_id=payment_id, reference=reference, observation_json=obs)
         == "duplicate"
     )
-    assert _escrow_hold_rows(db) == [escrow_hold_idempotency_key(ORDER_ID)]
+    assert _escrow_hold_rows(db, order_id) == [escrow_hold_idempotency_key(order_id)]
 
 
 def test_distinct_webhook_observation_ids_same_payment_single_hold(
-    db: PgConn, db_url_env: None, seeded_checkout: str
+    db: PgConn, db_url_env: None, seeded_checkout: tuple[str, str, str]
 ) -> None:
-    payment_id, reference = seeded_checkout.split("|", 1)
+    payment_id, reference, order_id = seeded_checkout
     first = _observation(webhook_event_id="evt-lenco-1", reference=reference)
     second = _observation(webhook_event_id="evt-lenco-retry-2", reference=reference)
     assert (
@@ -170,21 +162,21 @@ def test_distinct_webhook_observation_ids_same_payment_single_hold(
         _apply_success(db, payment_id=payment_id, reference=reference, observation_json=second)
         == "duplicate"
     )
-    assert len(_escrow_hold_rows(db)) == 1
+    assert len(_escrow_hold_rows(db, order_id)) == 1
 
 
 def test_repeated_success_observations_without_idempotency_would_double_credit(
-    db: PgConn, db_url_env: None, seeded_checkout: str
+    db: PgConn, db_url_env: None, seeded_checkout: tuple[str, str, str]
 ) -> None:
     """Documents the failure mode if escrow holds keyed only by webhook id, not order."""
-    payment_id, reference = seeded_checkout.split("|", 1)
+    payment_id, reference, order_id = seeded_checkout
     obs_a = _observation(webhook_event_id="evt-hyp-1", reference=reference)
     obs_b = _observation(webhook_event_id="evt-hyp-2", reference=reference)
     _apply_success(db, payment_id=payment_id, reference=reference, observation_json=obs_a)
     _apply_success(db, payment_id=payment_id, reference=reference, observation_json=obs_b)
 
-    holds = _escrow_hold_rows(db)
+    holds = _escrow_hold_rows(db, order_id)
     assert len(holds) == 1
-    assert holds[0] == escrow_hold_idempotency_key(ORDER_ID)
+    assert holds[0] == escrow_hold_idempotency_key(order_id)
     # If this ever regressed to per-webhook keys, len(holds) would be > 1 (test fails).
     assert len({h for h in holds}) == 1
