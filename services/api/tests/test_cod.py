@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import threading
 import uuid
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import pytest
@@ -583,6 +585,64 @@ class TestCodIdempotency:
             """
         )
         assert txn_count.ok and txn_count.rows == ["1"]
+
+    def test_concurrent_confirms_book_exactly_once(self, db: PgConn) -> None:
+        """Several confirmations at the same moment: one booking, the rest replays."""
+        order_id = str(uuid.uuid4())
+        subtotal = 50_000
+        snapshot = {
+            "lines": [
+                _snapshot_line(category_key="default", rate_bps=800, line_total_ngwee=subtotal)
+            ]
+        }
+        _insert_cod_order(
+            db,
+            order_id=order_id,
+            subtotal_ngwee=subtotal,
+            delivery_fee_ngwee=0,
+            commission_snapshot=snapshot,
+            status="delivered",
+        )
+        record_cod_receivable(order_id=order_id)
+
+        callers = 6
+        start = threading.Barrier(callers)
+
+        def confirm(n: int) -> Any:
+            start.wait(timeout=30)
+            return confirm_cod_collection(
+                order_id=order_id, actor_id=str(uuid.uuid4()), note=f"Concurrent confirm {n}"
+            )
+
+        with ThreadPoolExecutor(max_workers=callers) as pool:
+            outcomes = list(pool.map(confirm, range(callers)))
+
+        assert sum(1 for o in outcomes if o.created) == 1
+        assert len({o.transaction_ids for o in outcomes}) == 1
+        key = collection_idempotency_key(order_id)
+        txn_count = db.run(
+            f"SELECT count(*)::text FROM public.ledger_transactions "
+            f"WHERE idempotency_key = '{key}';"
+        )
+        assert txn_count.ok and txn_count.rows == ["1"]
+        # Money moved once: same postings as one plain sequential confirmation of an
+        # identical order, not a multiple of them.
+        assert _transaction_posting_sum(db, key) == 0
+        baseline_id = str(uuid.uuid4())
+        _insert_cod_order(
+            db,
+            order_id=baseline_id,
+            subtotal_ngwee=subtotal,
+            delivery_fee_ngwee=0,
+            commission_snapshot=snapshot,
+            status="delivered",
+        )
+        record_cod_receivable(order_id=baseline_id)
+        confirm_cod_collection(order_id=baseline_id, actor_id=str(uuid.uuid4()), note="Baseline")
+        assert _ledger_txn_count(db, order_id) == _ledger_txn_count(db, baseline_id)
+        assert sorted(p[0::2] for p in _all_postings_for_order(db, order_id)) == sorted(
+            p[0::2] for p in _all_postings_for_order(db, baseline_id)
+        )
 
 
 class TestCodCapReference:

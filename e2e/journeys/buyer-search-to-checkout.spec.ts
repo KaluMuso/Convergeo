@@ -7,6 +7,7 @@ import {
 } from "../fixtures/checkout";
 
 import { SLUG, TITLE } from "./data/customer.mjs";
+import { clickWhenInteractive } from "./interactive";
 import { ORIGINS } from "./origins";
 import { signIn, stubRequests } from "./session";
 
@@ -19,24 +20,17 @@ test("a signed-in buyer finds a product and orders it, paying cash on delivery",
 
   await page.goto(`${ORIGINS.customer}/en/search?q=kettle`);
   // The page is visible before it is interactive; a click in that gap can be lost.
-  await page.waitForLoadState("networkidle");
-  await page
-    .getByRole("link", { name: new RegExp(TITLE, "i") })
-    .first()
-    .click();
+  await clickWhenInteractive(page.getByRole("link", { name: new RegExp(TITLE, "i") }));
   await expect(page).toHaveURL(new RegExp(`/en/p/${SLUG}`));
 
-  await page.getByTestId("pdp-add-to-cart").click();
+  await clickWhenInteractive(page.getByTestId("pdp-add-to-cart"));
   await expect(page.getByTestId("pdp-add-to-cart-success")).toBeVisible();
 
   await page.goto(`${ORIGINS.customer}/en/cart`);
   await expect(page.getByTestId("cart-vendor-groups")).toContainText(TITLE);
-  await page.waitForLoadState("networkidle");
-  await page
-    .getByRole("button", { name: "Go to checkout" })
-    .filter({ visible: true })
-    .first()
-    .click();
+  await clickWhenInteractive(
+    page.getByRole("button", { name: "Go to checkout" }).filter({ visible: true }),
+  );
   await expect(page).toHaveURL(/\/en\/checkout/);
 
   await completeFulfilmentStep(page, 60_000);
