@@ -4,23 +4,24 @@ TESTS ONLY. Postgres concurrency tests.
 
 Master expectations (see PR #):
 - ``test_concurrent_release_workers_single_vendor_credit`` — PASS
-- ``test_refund_while_release_in_flight_never_posts_both`` — SKIPPED: the test harness has no
-  functional refund client (``_ServiceWrapper.client`` is ``None`` but ``execute_refund`` queries
-  ``service_client.client.table("refunds")``), so the refund worker cannot take part in the race.
-  A skip is honest; a pass with a swallowed ``AttributeError`` would not be.
+- ``test_refund_while_release_in_flight_never_posts_both`` — PASS
 """
 
 from __future__ import annotations
 
 import concurrent.futures
+import json
 import threading
 import uuid
 from collections.abc import Generator
 from datetime import UTC, datetime
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
+from app.errors import AppError
 from app.services.escrow.release import evaluate_and_release
+from app.services.orders.audit import sql_literal
 from app.services.refunds.execute import execute_refund
 from tests.rls.conftest import (
     PgConn,
@@ -29,14 +30,50 @@ from tests.rls.conftest import (
     schema_ready,
     seed_matrix_fixtures,
 )
+from tests.test_order_creation import _Query
 from tests.test_release_accounting import (
-    GROSS_NGEWEE,
     _seed_completed_prepaid,
     _ServiceWrapper,
     seed_ledger_accounts,
 )
 
 CUSTOMER_MOMO = "0971234567"
+
+
+class _WritingQuery(_Query):
+    """The shared SQL-backed query plus the inserts and JSON updates a refund makes."""
+
+    def insert(self, payload: dict[str, Any]) -> _WritingQuery:
+        self.payload = payload
+        self.operation = "insert"
+        return self
+
+    def execute(self) -> Any:
+        if self.operation == "select":
+            return super().execute()
+        assert self.payload is not None
+        columns = ", ".join(self.payload)
+        values = (
+            f"SELECT {columns} FROM jsonb_populate_record("
+            f"NULL::public.{self.table}, {sql_literal(json.dumps(self.payload))}::jsonb)"
+        )
+        if self.operation == "insert":
+            sql = f"INSERT INTO public.{self.table} ({columns}) {values}"
+        else:
+            where = self._where_sql()
+            assert where, "an update without a filter would change every row"
+            sql = f"UPDATE public.{self.table} SET ({columns}) = ({values}) WHERE {where}"
+        written = self.conn.run(sql)
+        assert written.ok, written.error
+        return MagicMock(data=[])
+
+
+class _WritingClient:
+    def __init__(self, conn: PgConn) -> None:
+        self._conn = conn
+
+    def table(self, name: str) -> _WritingQuery:
+        return _WritingQuery(conn=self._conn, table=name)
 
 
 @pytest.fixture(scope="module")
@@ -111,11 +148,9 @@ def test_refund_while_release_in_flight_never_posts_both(
     db: PgConn, db_url_env: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Failure-path: simultaneous full refund + release must credit vendor OR customer, not both."""
-    pytest.skip(
-        "needs a functional refund client: _ServiceWrapper.client is None, so execute_refund "
-        "raises AttributeError before any refund work; follow-up in the money train (M1)"
-    )
     service = _ServiceWrapper()
+    refund_service = _ServiceWrapper()
+    refund_service.client = _WritingClient(db)
     order_id = str(uuid.uuid4())
     group_id = str(uuid.uuid4())
     now = datetime(2027, 2, 10, 12, 0, tzinfo=UTC)
@@ -130,7 +165,7 @@ def test_refund_while_release_in_flight_never_posts_both(
     def refund_worker() -> Any:
         barrier.wait(timeout=5)
         return execute_refund(
-            service_client=service,
+            service_client=refund_service,
             order_id=order_id,
             lane=1,
             customer_momo=CUSTOMER_MOMO,
@@ -149,9 +184,21 @@ def test_refund_while_release_in_flight_never_posts_both(
             except BaseException as exc:  # noqa: BLE001
                 errors.append(exc)
 
+    # Losing the race may only mean "try again shortly", never a crash that hides the outcome.
+    for error in errors:
+        assert isinstance(error, AppError) and error.code == "release_in_progress", error
+
     release_count = _release_txns(db, order_id)
     refund_count = _refund_txns(db, order_id)
-    assert release_count + refund_count <= 1 or (release_count <= 1 and refund_count <= 1), (
-        "race must not double-pay vendor and customer"
+    clawbacks = db.run(
+        f"SELECT count(*)::text FROM public.ledger_transactions "
+        f"WHERE order_id = '{order_id}'::uuid AND kind = 'clawback';"
     )
-    assert not (release_count >= 1 and refund_count >= 1 and GROSS_NGEWEE > 0)
+    assert clawbacks.ok and clawbacks.rows
+    # Either the customer is refunded out of escrow, or the vendor was paid first and any
+    # refund is then taken back from the vendor. Escrow never pays both.
+    assert release_count + refund_count == 1
+    if refund_count == 1 or len(outcomes) == 1:
+        assert clawbacks.rows == ["0"]
+    else:
+        assert clawbacks.rows == ["1"]

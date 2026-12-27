@@ -26,6 +26,7 @@ const COMMISSION_ROWS = [
   { categoryKey: "eventTickets", rateKey: "eventTicketsRate" },
   { categoryKey: "suppliesWholesale", rateKey: "suppliesWholesaleRate" },
   { categoryKey: "groceriesStaples", rateKey: "groceriesStaplesRate" },
+  { categoryKey: "officeStationery", rateKey: "officeStationeryRate" },
   { categoryKey: "defaultCategory", rateKey: "defaultRate" },
   { categoryKey: "freeEvents", rateKey: "freeEventsRate" },
 ] as const;
