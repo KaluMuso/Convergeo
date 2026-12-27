@@ -716,7 +716,9 @@ function CartPageBody({
     );
   }
 
-  if (!loading && (!cart || (itemCount === 0 && !hasUnavailableOnlyCart))) {
+  // An empty cart stays empty while it is read again. Waiting for the read to finish
+  // showed "0 items, K0.00" and a checkout button in between.
+  if (!cart || (itemCount === 0 && !hasUnavailableOnlyCart)) {
     return (
       <div className="flex flex-col gap-4">
         {omitPageHeader ? null : <PageHeader title={labels.title} className="border-0 pb-0" />}
