@@ -897,7 +897,7 @@
       "review": "Review",
       "approve": "Approve",
       "reject": "Reject",
-      "rejectReasonShort": "Reason (min 3 characters)",
+      "rejectReasonShort": "Reason (min 3 characters). The shop will see it.",
       "dialog": {
         "title": "Review canonical product",
         "images": "Listing images",
@@ -907,7 +907,7 @@
         "approve": "Approve",
         "reject": "Reject",
         "rejectReason": "Rejection reason",
-        "rejectReasonPlaceholder": "Explain why this product was rejected",
+        "rejectReasonPlaceholder": "Explain why this product was rejected. The shop will see it.",
         "cancel": "Cancel",
         "submitting": "Saving…",
         "success": "Decision recorded.",
@@ -1356,6 +1356,19 @@
       "openOrder": "Open order",
       "error": "Could not load the cash orders waiting for a call.",
       "retry": "Try again"
+    },
+    "codPhoneCalls": {
+      "noAnswer": "No answer",
+      "noAnswerCount": "{count, plural, one {# call without an answer, at {at}} other {# calls without an answer, last at {at}}}",
+      "undo": "Undo the confirmation",
+      "undoQuestion": "Undo the phone confirmation? The order can't be sent until someone confirms it again.",
+      "undoYes": "Yes, undo",
+      "undoNo": "Keep it",
+      "courierBooked": "A courier is booked for this order. Cancel the courier first, then undo the confirmation.",
+      "ownShop": "This order is from your own shop. Ask another admin to handle the call.",
+      "phoneNeeded": "Your account has no confirmed phone number, so we can't check this is not your own shop. Ask a superadmin to handle the call.",
+      "failure": "Could not save this. Refresh the page and try again.",
+      "permissionDenied": "You do not have permission to record this call."
     },
     "codPhoneConfirm": {
       "checkoutPhoneLabel": "Phone typed at checkout (not verified)",

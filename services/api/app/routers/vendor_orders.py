@@ -14,6 +14,7 @@ from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.events import emit_order_lifecycle
+from app.services.orders.refund_owed_alert import alert_refund_owed
 from app.services.orders.state import (
     PREPAID_PAYMENT_REQUIRED_EVENTS,
     ActorRole,
@@ -501,6 +502,8 @@ def _start_vendor_reject_refund(
                 "error_code": getattr(exc, "code", type(exc).__name__),
             },
         )
+        # Tell finance the buyer is owed money (email only; the refund is paid by hand).
+        alert_refund_owed(service_client, order_id=order_id)
         return False
     return True
 

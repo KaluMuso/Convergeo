@@ -611,6 +611,7 @@ def transition_order(
     refund_path: bool = False,
     return_restock: bool = False,
     pickup_token_version: int | None = None,
+    require_no_courier_job: bool = False,
 ) -> TransitionOutcome:
     """Execute a guarded order transition via service-role row-locked update.
 
@@ -622,6 +623,11 @@ def transition_order(
     ``verify_pickup`` writes the status and ``pickup_collected_at`` in one UPDATE, so an
     order is never recorded as collected while it still waits as ready. With
     ``pickup_token_version`` it applies only while that code is still the current one.
+
+    ``require_no_courier_job`` refuses the transition while a courier job is still open for
+    the order. It is checked on the locked row, so it cannot race a courier dispatch (which
+    takes the same order lock). The courier return flow does not set it: its own return job
+    is open when the shop acknowledges the goods.
     """
     if pickup_token_version is not None and event != OrderEvent.VERIFY_PICKUP:
         raise ValueError("pickup_token_version applies only to verify_pickup")
@@ -682,6 +688,20 @@ def transition_order(
         pickup_guard_sql = (
             f"\n  AND o.fulfilment = 'pickup' AND o.pickup_token_version = {pickup_token_version:d}"
         )
+    # An admin putting shipped goods back on the shelf needs no courier job to still hold them.
+    # Checked here, on the locked row, because a courier dispatch takes the same order lock
+    # when it is created: whichever runs second sees the other's committed result.
+    courier_job_gate_sql = (
+        """  IF EXISTS (
+    SELECT 1 FROM public.dispatch_requests d
+    WHERE d.order_id = o.id AND d.status IN ('requested','accepted','picked_up')
+  ) THEN
+    RAISE EXCEPTION 'ORDER_COURIER_JOB_OPEN';
+  END IF;
+"""
+        if require_no_courier_job
+        else ""
+    )
     update_script = f"""
 BEGIN;
 SELECT set_config('app.order_actor', {sql_literal(actor_id)}, true);
@@ -702,7 +722,7 @@ BEGIN
   IF o.status <> '{from_status}' THEN
     RAISE EXCEPTION 'ORDER_TRANSITION_CONFLICT';
   END IF;
-{cod_phone_gate_sql}  has_money := public.order_has_collected_money(o.id);
+{courier_job_gate_sql}{cod_phone_gate_sql}  has_money := public.order_has_collected_money(o.id);
   has_uncertain_attempt := EXISTS (
     SELECT 1 FROM public.order_payment_checkouts(o.id) scope
     JOIN public.payments p ON p.checkout_group_id=scope.checkout_group_id
@@ -799,6 +819,12 @@ COMMIT;
                 from_status=from_status,
                 event=event.value,
                 actor_role=actor_role.value,
+            )
+        if "ORDER_COURIER_JOB_OPEN" in error:
+            raise AppError(
+                code="conflict",
+                message="A courier job is still open for this order. Close it first",
+                http_status=409,
             )
         if "ORDER_OFFER_SERVICE_IN_USE" in error:
             raise AppError(
