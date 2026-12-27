@@ -15,6 +15,8 @@ export type ListingErrorMessages = {
   fieldErrors?: Record<string, string>;
   /** Plan or KYC listing cap reached (`listing_cap_exceeded`): never a generic failure. */
   listingLimit?: string;
+  /** Other known server reasons (code -> text): banned item, closed category, and so on. */
+  byCode?: Record<string, string>;
   fallback: string;
 };
 
@@ -85,10 +87,7 @@ export function listingCreateErrorMessage(
   messages: ListingErrorMessages,
   intent: ListingErrorIntent = "draft",
 ): string {
-  if (
-    error instanceof ApiError &&
-    error.code === "standalone_product_class_required"
-  ) {
+  if (error instanceof ApiError && error.code === "standalone_product_class_required") {
     return messages.standaloneRequired;
   }
   if (error instanceof ApiError) {
@@ -97,25 +96,27 @@ export function listingCreateErrorMessage(
     if (error.code === "standalone_details_required")
       return messages.standaloneDetailsRequired ?? messages.fallback;
     if (error.code === "listing_publish_blocked")
-      return (
-        messages.publishBlocked ?? messages.policyBlocked ?? messages.fallback
-      );
-    if (error.code === "listing_draft_invalid")
-      return messages.draftInvalid ?? messages.fallback;
-    if (error.code === "listing_policy_blocked")
-      return messages.policyBlocked ?? messages.fallback;
-    if (error.code === "listing_cap_exceeded")
-      return messages.listingLimit ?? messages.fallback;
+      return messages.publishBlocked ?? messages.policyBlocked ?? messages.fallback;
+    if (error.code === "listing_draft_invalid") return messages.draftInvalid ?? messages.fallback;
+    if (error.code === "listing_policy_blocked") return messages.policyBlocked ?? messages.fallback;
+    if (error.code === "listing_cap_exceeded") return messages.listingLimit ?? messages.fallback;
+    const known = messages.byCode?.[error.code];
+    if (known) return known;
+    // The API sends one `not_found` code for a missing product and a missing category and
+    // tells them apart by the end of details.message_key.
+    const messageKey = error.details?.message_key;
+    if (error.code === "not_found" && typeof messageKey === "string") {
+      const byKey = messages.byCode?.[messageKey.split(".").pop() ?? ""];
+      if (byKey) return byKey;
+    }
     // Pydantic field errors (422 validation_error) and strategy-rule failures.
     if (
-      (error.code === "validation_error" ||
-        error.code === "listing_strategy_invalid") &&
+      (error.code === "validation_error" || error.code === "listing_strategy_invalid") &&
       readFieldIssues(error).length > 0
     ) {
       return (
-        (intent === "publish"
-          ? messages.publishBlocked
-          : messages.draftInvalid) ?? messages.fallback
+        (intent === "publish" ? messages.publishBlocked : messages.draftInvalid) ??
+        messages.fallback
       );
     }
   }
