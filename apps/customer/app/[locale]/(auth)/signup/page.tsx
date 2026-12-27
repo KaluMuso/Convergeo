@@ -62,6 +62,7 @@ export default async function SignupPage({ params, searchParams }: PageProps) {
     email: {
       emailLabel: t("email.emailLabel"),
       passwordLabel: t("email.passwordLabel"),
+      passwordHelp: t("email.passwordHelp"),
       submit: t("email.submitSignup"),
       loading: t("loading.submit"),
       required: t("errors.required"),
@@ -81,6 +82,10 @@ export default async function SignupPage({ params, searchParams }: PageProps) {
     googleLoading: t("google.loading"),
     loginPrompt: t("signup.hasAccount"),
     loginLink: t("signup.loginLink"),
+    // Raw: the {terms} and {privacy} placeholders are filled in by the shell, as links.
+    termsNotice: String(t.raw("signup.termsNotice")),
+    termsLabel: t("signup.termsLabel"),
+    privacyLabel: t("signup.privacyLabel"),
     genericError: t("errors.generic"),
   };
 

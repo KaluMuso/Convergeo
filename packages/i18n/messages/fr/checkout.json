@@ -206,6 +206,7 @@
       "continue": "Continuer",
       "subtotal": "Sous-total",
       "deliveryFees": "Frais de livraison",
+      "deliveryFeesPending": "Calculés à l'étape suivante",
       "total": "Total",
       "guide": {
         "deliveryHelp": "Un livreur vous l'apporte à Lusaka. Vous verrez les frais avant de passer la commande.",

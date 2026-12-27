@@ -479,6 +479,14 @@ RETURNING json_build_object('id', dispatch_request_id)::text;"""
     script = f"""
 BEGIN;
 {audit_context_sql(actor_id=actor_id, note=note)}
+SELECT id FROM public.orders WHERE id = {order_sql} FOR UPDATE;
+DO $dispatch_order_gate$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.orders WHERE id = {order_sql} AND status = 'cancelled') THEN
+    RAISE EXCEPTION 'DISPATCH_ORDER_CANCELLED';
+  END IF;
+END
+$dispatch_order_gate$;
 UPDATE public.orders SET pickup_location_id = {location_sql}
 WHERE id = {order_sql} AND pickup_location_id IS NULL AND {location_sql} IS NOT NULL;
 WITH ins AS (
@@ -500,6 +508,12 @@ COMMIT;
             "has not consented to sharing delivery details" in (result.error or "")
         ):
             require_delivery_partner_consent({"delivery_consent": False})
+        if "DISPATCH_ORDER_CANCELLED" in (result.error or ""):
+            raise AppError(
+                code="dispatch_order_cancelled",
+                message="This order was cancelled, so no courier job can be created for it",
+                http_status=409,
+            )
         if any(
             index in (result.error or "")
             for index in (

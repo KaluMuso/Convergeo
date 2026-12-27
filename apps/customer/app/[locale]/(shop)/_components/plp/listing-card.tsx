@@ -12,6 +12,7 @@ import { offerBadgeLabel, type OfferBadgeLabels } from "../offers/offer-badge";
 import { formatMadeToOrderBadge, type MadeToOrderLabels } from "../sale-quantity";
 import { SoldByVendorLabel } from "../seller-name-link";
 
+import { CardLinkPending } from "./card-link-pending";
 import { ListingLogisticsPills, type LogisticsPillLabels } from "./logistics-pills";
 import { useLocalWishlist } from "./use-local-wishlist";
 
@@ -327,13 +328,19 @@ export function ListingCard({
   );
 
   return (
-    <div ref={cardRef} className="relative min-w-0" data-testid="listing-card">
+    <div
+      ref={cardRef}
+      className="relative min-w-0 transition-opacity has-[[data-link-pending]]:opacity-60"
+      data-testid="listing-card"
+    >
       <Link
         href={href}
         className="absolute inset-0 z-0 rounded-lg focus-visible:outline-none focus-visible:shadow-focusRing"
         aria-label={listing.title}
         data-testid="listing-card-link"
-      />
+      >
+        <CardLinkPending />
+      </Link>
       <div className="relative z-[1] pointer-events-none [&_.v-card__action]:pointer-events-auto [&_a]:pointer-events-auto">
         {card}
       </div>

@@ -705,7 +705,7 @@ function CartPageBody({
   if (loadError && !cart) {
     return (
       <div className="flex flex-col gap-4">
-        {omitPageHeader ? null : <PageHeader title={labels.title} className="border-0 pb-0" />}
+        {omitPageHeader ? null : <PageHeader title={labels.title} className="border-0 !pb-0" />}
         <CartLoadError
           labels={labels}
           onRetry={() => {
@@ -721,7 +721,7 @@ function CartPageBody({
   if (!cart || (itemCount === 0 && !hasUnavailableOnlyCart)) {
     return (
       <div className="flex flex-col gap-4">
-        {omitPageHeader ? null : <PageHeader title={labels.title} className="border-0 pb-0" />}
+        {omitPageHeader ? null : <PageHeader title={labels.title} className="border-0 !pb-0" />}
         {checkoutEmptyNotice ? (
           <p
             className="rounded border border-border bg-bg-2 p-3 text-sm text-text"
@@ -749,7 +749,7 @@ function CartPageBody({
           <PageHeader
             title={labels.title}
             subtitle={cart ? tCheckout("cart.itemCount", { count: itemCount }) : undefined}
-            className="border-0 pb-2"
+            className="border-0 !pb-2"
             data-testid="cart-page-header"
           />
         )}

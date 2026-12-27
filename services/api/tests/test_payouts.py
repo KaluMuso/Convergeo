@@ -38,8 +38,10 @@ from app.services.payouts.obligation import (
 )
 from app.services.payouts.resolve_check import VendorPayoutProfile, run_resolve_name_check
 from app.services.payouts.retry import retry_payout_row, retry_pending_payouts
+from app.services.refunds import state as refund_state
 from app.services.refunds.payout_port import initiate_customer_refund_payout
 from fastapi.testclient import TestClient
+from tests.test_refund_provider_authority import move_in_fake
 
 VENDOR_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
 OWNER_ID = "11111111-1111-1111-1111-111111111111"
@@ -778,6 +780,7 @@ async def test_customer_refund_requery_paid_skips_vendor_ledger(
     """Requery says a customer-refund transfer already succeeded → mark paid without
     posting the vendor ledger and without re-sending; linked refund becomes completed."""
     monkeypatch.setenv("LENCO_ACCOUNT_ID", "lenco-acct-1")
+    monkeypatch.setattr(refund_state, "_move_refund_with_audit", move_in_fake(service_client))
     lenco_ref = "rfd-req-1"
     payout_id = str(uuid.uuid4())
     refund_id = str(uuid.uuid4())
