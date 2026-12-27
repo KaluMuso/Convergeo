@@ -10,9 +10,10 @@ Definitions (also the export column meanings):
   deleted. **New customer** — that role granted on the day.
 * **registered vendor** — a row in ``vendors`` (any status). **Active vendor** —
   ``vendors.status = 'active'``. **Selling vendor** — a vendor with a paid order in range.
-* **paid order** — an order whose checkout group has a payment with ``status = 'success'``
-  (``analytics_commercial_daily``, the single shared definition; a paid order cancelled
-  later is still counted as paid and also reported as ``paid_then_cancelled``). Cohorts,
+* **paid order** — an order whose checkout group has a payment with ``status = 'success'``,
+  or a cash on delivery order whose cash is recorded as collected (``metrics.PAID_SQL``,
+  the single shared definition; a paid order cancelled later is still counted as paid and
+  also reported as ``paid_then_cancelled``). Cohorts,
   selling vendors and vendor sales use paid orders that are *not* cancelled.
 * **paid order value** — items + delivery fee of paid, not cancelled orders. It is *not*
   revenue.
@@ -34,7 +35,12 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Any, Final, Literal
 
-from app.services.analytics.metrics import CommercialSummary, commercial_summary, previous_period
+from app.services.analytics.metrics import (
+    PAID_SQL,
+    CommercialSummary,
+    commercial_summary,
+    previous_period,
+)
 from app.services.analytics.reporting_day import REPORTING_TZ_NAME, reporting_today
 from app.services.orders.audit import run_sql_script, sql_literal
 
@@ -49,12 +55,11 @@ PERIODS: Final[tuple[str, ...]] = ("today", "7d", "30d", "custom")
 
 TZ: Final = sql_literal(REPORTING_TZ_NAME)
 
-# A paid order (shared by every report). Mirrors analytics_commercial_daily.
+# A paid order (shared by every report): the same rule as the commercial summary.
 PAID_ORDERS_SQL: Final = (
     "SELECT o.id, o.customer_id, o.vendor_id, o.checkout_group_id, o.created_at, "
     "o.delivery_fee_ngwee FROM public.orders o "
-    "WHERE o.status <> 'cancelled' AND EXISTS (SELECT 1 FROM public.payments p "
-    "WHERE p.checkout_group_id = o.checkout_group_id AND p.status = 'success')"
+    f"WHERE o.status <> 'cancelled' AND {PAID_SQL}"
 )
 
 
@@ -421,8 +426,7 @@ def refund_summary(start: date, end: date) -> dict[str, int]:
 def paid_then_cancelled(start: date, end: date) -> int:
     (count,) = _ints(
         "SELECT count(*) FROM public.orders o WHERE o.status = 'cancelled' "
-        f"AND {in_window('o.created_at', start, end)} AND EXISTS (SELECT 1 FROM public.payments p "
-        "WHERE p.checkout_group_id = o.checkout_group_id AND p.status = 'success');",
+        f"AND {in_window('o.created_at', start, end)} AND {PAID_SQL};",
         1,
     )
     return count
