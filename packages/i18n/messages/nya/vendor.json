@@ -2051,7 +2051,8 @@
         "success": "Synced {count} tickets",
         "error": "Sync failed — check your connection",
         "lastSynced": "Last synced {time}",
-        "neverSynced": "Not synced yet — connect and sync before doors open"
+        "neverSynced": "Not synced yet — connect and sync before doors open",
+        "tooEarly": "⚠ The ticket list for scanning without a connection opens 12 hours before the start. You can already scan with a connection."
       },
       "offline": {
         "title": "You're offline",
@@ -2134,7 +2135,11 @@
         "holder": "Holder: {name}",
         "tier": "Ticket: {name}",
         "idCheck": "ID check ikufunika pa ticket iyi",
-        "scanAnother": "Scan another"
+        "scanAnother": "Scan another",
+        "wrongSession": {
+          "title": "⚠ Different date or event",
+          "body": "⚠ Ticket {ticketId} is not for the session you are checking in. Check the session at the top of the page."
+        }
       },
       "override": {
         "cta": "Lowetsani ndi organiser override",
@@ -2276,7 +2281,13 @@
       "cancelSuccess": "Event cancelled.",
       "end": "Mark as ended",
       "ending": "Ending…",
-      "endSuccess": "Event marked as ended."
+      "endSuccess": "Event marked as ended.",
+      "keep": "⚠ Keep the event",
+      "confirmCancelTitle": "⚠ Cancel this event?",
+      "confirmCancelBody": "⚠ It leaves the site at once and cannot be brought back.",
+      "confirmCancelGuests": "⚠ {count, plural, one {# ticket is already booked. The guest is told, the ticket stops working, and a paid ticket goes into the refund queue.} other {# tickets are already booked. Every guest is told, the tickets stop working, and paid tickets go into the refund queue.}}",
+      "confirmEndTitle": "⚠ Mark this event as ended?",
+      "confirmEndBody": "⚠ Do this only after the last guest is in. Tickets stop working at the gate and you cannot reopen the event."
     },
     "errors": {
       "authRequired": "Sign in to manage events.",
@@ -2292,7 +2303,19 @@
       "not_editable": "This event can no longer be edited.",
       "invalid_transition": "That action is not available for this event.",
       "recurrenceRuleRequired": "⚠ Recurring events need a repeat rule and a timezone.",
-      "recurrenceSeedRequired": "⚠ A recurring series needs one starting date. Future dates are created for you."
+      "recurrenceSeedRequired": "⚠ A recurring series needs one starting date. Future dates are created for you.",
+      "disputeSuspended": "⚠ You can’t publish events while your account is on hold for event disputes. Contact support.",
+      "highValueVerificationRequired": "⚠ Large events need an extra check before they go live. Contact support to arrange it.",
+      "instance_has_sales": "⚠ You can’t remove a date that has tickets sold.",
+      "invalidArchetypeDetails": "⚠ Check the event details and try again.",
+      "invalidCategory": "⚠ Choose another category.",
+      "no_instances": "⚠ Add at least one date first.",
+      "not_found": "⚠ Event not found.",
+      "accessCodeRequired": "⚠ Add an access code first. Private events need one.",
+      "event_not_over": "⚠ Guests hold tickets for a date that is still to come. Wait until it is over, or cancel the event.",
+      "checkUnavailable": "⚠ We could not check this event right now. Try again in a moment.",
+      "forbidden": "⚠ You do not have access to this event.",
+      "event_dates_over": "⚠ Every date of this event is over. Mark it as ended, or add a new date first."
     },
     "gate": {
       "title": "⚠ Events are for verified organisers",
@@ -2486,8 +2509,23 @@
         "disputeSuspended": "⚠ Ticketed publishing is paused after upheld event disputes.",
         "highValue": "⚠ This event needs a verification call before it can be published. Contact Convergeo support.",
         "generic": "⚠ Something went wrong. Try again.",
-        "pickOrganiser": "⚠ Choose an organiser first."
+        "pickOrganiser": "⚠ Choose an organiser first.",
+        "notEditable": "⚠ This request can’t be edited any more.",
+        "proposerNotActive": "⚠ Your shop can’t propose events right now.",
+        "selfOrganiser": "⚠ Choose a different organiser. You can’t invite your own shop."
       }
+    },
+    "approval": {
+      "statusPending": "⚠ Waiting for approval",
+      "statusSentBack": "⚠ Changes needed",
+      "hint": "⚠ We check every event before it goes live. Send it when it is ready.",
+      "waiting": "⚠ We are checking this event. It goes live as soon as we approve it. You can still edit it.",
+      "sentBackTitle": "⚠ This event needs a change before it can go live",
+      "sentBackNext": "⚠ Make the change, save, then send it for approval again.",
+      "liveHint": "⚠ This event is live. If you change the date, place or a price, it comes off sale until we approve it again. Tickets already sold still work.",
+      "sendCta": "⚠ Send for approval",
+      "sent": "⚠ Sent. We will check it before it goes live.",
+      "savedAndWaiting": "⚠ Saved. The date, place or price changed, so the event is off sale until we approve it again."
     }
   },
   "tickets": {
@@ -2519,7 +2557,8 @@
         "loadFailed": "Could not load per-date limits.",
         "saveFailed": "Could not save per-date limits.",
         "belowSold": "A limit is below the number of tickets already sold for that date.",
-        "invalid": "Enter a whole number of tickets (0 or more), or leave a date blank."
+        "invalid": "Enter a whole number of tickets (0 or more), or leave a date blank.",
+        "exceedsCapacity": "⚠ The limits for this date add up to more than its places. Lower one of them."
       }
     },
     "pricing": {
@@ -2577,7 +2616,7 @@
       "priceFreeHelp": "Free RSVP is always K0.00.",
       "qtyCapLabel": "Quantity cap (optional)",
       "qtyCapPlaceholder": "Unlimited",
-      "qtyCapHelp": "⚠ Max tickets of this type across all sales.",
+      "qtyCapHelp": "⚠ The most tickets of this type for each date.",
       "perCustomerCapLabel": "Per-customer cap (optional)",
       "perCustomerCapPlaceholder": "Unlimited",
       "perCustomerCapHelp": "Max tickets one buyer can hold for this type.",
@@ -2609,8 +2648,14 @@
       "duplicateTier": "⚠ A tier with this name already exists",
       "duplicateFixed": "⚠ This event already has a fixed-price type",
       "oversell": "Sold out — no tickets left at this cap",
-      "unauthorized": "Sign in to manage ticket types"
-    }
+      "unauthorized": "Sign in to manage ticket types",
+      "capBelowSold": "⚠ The limit can’t be lower than the tickets already booked for one date.",
+      "belowDiscount": "⚠ This price is not above your early-bird or group price. Change or remove those discounts first.",
+      "hasSales": "⚠ People already hold this ticket type, so it can’t be deleted.",
+      "hasHistory": "⚠ Someone booked this ticket type before, so it can’t be deleted. To stop bookings, set its limit for each date to 0.",
+      "limitInvalid": "⚠ Enter limits as whole numbers of 1 or more, or leave them blank for no limit."
+    },
+    "paidNotOpen": "⚠ Paid tickets are not on sale on Convergeo yet. You can set them up now; only free tickets can be booked."
   },
   "disputes": {
     "meta": {
@@ -2932,7 +2977,23 @@
       "affiliateNote": "Codes zimalembedwa pa paid orders. Palibe affiliate payout mu version iyi.",
       "affiliatePlaceholder": "PARTNER",
       "affiliateCta": "Pangani code",
-      "affiliateFailed": "Situnathe kupanga tracking code iyi."
+      "affiliateFailed": "Situnathe kupanga tracking code iyi.",
+      "gateRule": {
+        "title": "⚠ At the gate",
+        "onePhone": "⚠ Use one phone per gate. A second phone at the same gate can let the same ticket in twice while offline.",
+        "badSignal": "⚠ If the signal is bad at your venue, open only one gate. Phones cannot warn each other without internet.",
+        "sync": "⚠ Sync each phone on good internet before you leave for the venue."
+      },
+      "revokeFailed": "⚠ Could not remove that person. Try again.",
+      "roleOwner": "⚠ Owner",
+      "promoPercentInvalid": "⚠ A discount can’t be more than 100%.",
+      "promoDatesInvalid": "⚠ Check the dates. The code must end in the future and after it starts.",
+      "codeTaken": "⚠ This event already has this code. Choose another one.",
+      "promoStop": "⚠ Stop",
+      "promoStopLabel": "⚠ Stop code {code}",
+      "promoStopConfirm": "⚠ Stop {code}? Nobody can use it after this. Bookings already made keep their price.",
+      "promoStopped": "⚠ Stopped",
+      "promoStopFailed": "⚠ Could not stop the code. Try again."
     }
   },
   "eventRoster": {

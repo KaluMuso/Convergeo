@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { createEventsClient, type EventSummary } from "../_lib/events-client";
+import { createEventsClient, eventStatusKey, type EventSummary } from "../_lib/events-client";
 import { isNotOrganiserError } from "../_lib/organiser-gate";
 import { Badge, Spinner } from "../_lib/ui";
 import { createCollabClient, type CollabFlagStatus } from "../collaborate/_lib/collab-client";
@@ -161,13 +161,15 @@ export function EventsManageList({ locale }: EventsManageListProps) {
                   </p>
                   {event.tickets_sold > 0 ? (
                     <p className="text-xs text-text-2">
-                      {t("events.list.ticketsSold", { count: event.tickets_sold })}
+                      {t("events.list.ticketsSold", {
+                        count: event.tickets_sold,
+                      })}
                     </p>
                   ) : null}
                 </div>
                 <Badge
                   variant={statusBadgeVariant(event.status)}
-                  label={t(`events.status.${event.status}`)}
+                  label={t(eventStatusKey(event.status, event.approval ?? null))}
                 />
               </div>
               <Link

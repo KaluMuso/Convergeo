@@ -125,6 +125,11 @@ export function createDashboardClient(getToken: () => string | null | Promise<st
         body: JSON.stringify(body),
       });
     },
+    stopPromo(eventId: string, promoId: string): Promise<Promo> {
+      return client.request<Promo>(`${eventPath(eventId)}/promos/${promoId}/stop`, {
+        method: "POST",
+      });
+    },
     getAffiliates(eventId: string): Promise<{ items: Affiliate[] }> {
       return client.request<{ items: Affiliate[] }>(`${eventPath(eventId)}/affiliates`);
     },

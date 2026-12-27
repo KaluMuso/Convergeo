@@ -187,6 +187,7 @@ def harness(monkeypatch: pytest.MonkeyPatch) -> Any:
         app = make_app(monkeypatch, fake, user_id=user, roles=frozenset({"customer"}))
         monkeypatch.setattr("app.routers.points.points_enabled", lambda *_a, **_k: True)
         monkeypatch.setattr("app.services.social.flag.social_contacts_enabled", lambda *_a: True)
+        monkeypatch.setattr("app.routers.ticket_transfer.ticket_sending_live", lambda *_a: True)
         # Inbound transfers match on the phone Supabase Auth has confirmed, which this fake
         # has no API for: answer it with the caller's own number. (raising=False keeps this
         # valid before the router imports the lookup.)

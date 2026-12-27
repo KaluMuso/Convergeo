@@ -17,10 +17,11 @@ it. The escrow sweep continues to block organiser release for cancelled events.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any, Protocol
 
 from app.services.escrow.event_release import MASS_REFUND_FLAG_ACTION
+from app.services.events.date_windows import event_time_text
 from app.services.events.refund_jobs import (
     enqueue_organiser_cancel_refund_job,
     organiser_cancel_refund_amount_ngwee,
@@ -65,9 +66,7 @@ def _format_event_date(raw: Any) -> str:
         parsed = datetime.fromisoformat(normalized)
     except ValueError:
         return raw.strip()
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=UTC)
-    return parsed.astimezone(UTC).strftime("%d %b %Y, %H:%M UTC")
+    return event_time_text(parsed)
 
 
 def _earliest_event_date(client: Any, instance_ids: list[str]) -> str:

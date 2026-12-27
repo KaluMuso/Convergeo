@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useMemo } from "react";
 
 import { Badge } from "../../../listings/new/_lib/ui";
+import { apiReason } from "../../_lib/event-errors";
 import {
   createCollabClient,
   type CollabClient,
@@ -19,10 +20,7 @@ export function useCollabClient(): {
   sessionLoading: boolean;
 } {
   const { session, loading } = useSession();
-  const getToken = useCallback(
-    () => session?.access_token ?? null,
-    [session?.access_token],
-  );
+  const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const client = useMemo(() => createCollabClient(getToken), [getToken]);
   return { client, hasSession: Boolean(session), sessionLoading: loading };
 }
@@ -41,12 +39,7 @@ const STATUS_VARIANT: Record<
 
 export function CollabStatusBadge({ status }: { status: CollabStatusName }) {
   const t = useTranslations("vendor");
-  return (
-    <Badge
-      variant={STATUS_VARIANT[status]}
-      label={t(`events.collab.status.${status}`)}
-    />
-  );
+  return <Badge variant={STATUS_VARIANT[status]} label={t(`events.collab.status.${status}`)} />;
 }
 
 /** Readiness percentage with an accessible progress bar. */
@@ -56,9 +49,7 @@ export function ReadinessMeter({ pct }: { pct: number }) {
   return (
     <div className="flex flex-col gap-1" data-testid="readiness-meter">
       <div className="flex items-baseline justify-between text-sm">
-        <span className="font-medium text-text">
-          {t("events.collab.readiness.label")}
-        </span>
+        <span className="font-medium text-text">{t("events.collab.readiness.label")}</span>
         <span className="font-semibold text-text" data-testid="readiness-pct">
           {t("events.collab.readiness.value", { pct: safe })}
         </span>
@@ -82,6 +73,10 @@ export function useCollabErrorText() {
   const t = useTranslations("vendor");
   return useCallback(
     (error: unknown): string => {
+      const reason = apiReason(error, t);
+      if (reason) {
+        return reason;
+      }
       if (error instanceof ApiError) {
         const known: Record<string, string> = {
           checklist_incomplete: "checklistIncomplete",

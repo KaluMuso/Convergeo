@@ -45,23 +45,28 @@ type WalletTicketSummary = {
   };
 };
 
-async function fetchWalletTickets(accessToken: string): Promise<WalletTicketSummary[]> {
+/** Null when the tickets could not be loaded, which is not the same as having none. */
+async function fetchWalletTickets(accessToken: string): Promise<WalletTicketSummary[] | null> {
   const base = getApiBaseUrl();
   if (!base) {
-    return [];
+    return null;
   }
-  const response = await fetch(`${base}/account/tickets`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
-    },
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    return [];
+  try {
+    const response = await fetch(`${base}/account/tickets`, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const body = (await response.json()) as { tickets?: WalletTicketSummary[] };
+    return body.tickets ?? [];
+  } catch {
+    return null;
   }
-  const body = (await response.json()) as { tickets?: WalletTicketSummary[] };
-  return body.tickets ?? [];
 }
 
 export function generateStaticParams() {
@@ -101,6 +106,24 @@ export default async function AccountTicketsPage({ params }: PageProps) {
     </NextIntlClientProvider>
   );
 
+  if (tickets === null) {
+    return (
+      <section
+        role="alert"
+        className="space-y-4 rounded border border-border bg-surface p-4 py-8 text-center lg:p-5"
+      >
+        <h2 className="font-display text-h2 text-display-ink">{t("loadFailedTitle")}</h2>
+        <p className="text-sm text-text-2">{t("loadFailedBody")}</p>
+        <a
+          href={`/${locale}/account/tickets`}
+          className="inline-flex min-h-11 items-center rounded border border-primary px-5 text-sm font-medium text-primary"
+        >
+          {t("retry")}
+        </a>
+      </section>
+    );
+  }
+
   if (tickets.length === 0) {
     return (
       <div className="space-y-6">
@@ -133,6 +156,7 @@ export default async function AccountTicketsPage({ params }: PageProps) {
           const startsAt = new Date(ticket.instance.starts_at).toLocaleString(locale, {
             dateStyle: "medium",
             timeStyle: "short",
+            timeZone: "Africa/Lusaka",
           });
           const statusKey = ticket.status as "issued" | "checked_in" | "transferred" | "void";
 

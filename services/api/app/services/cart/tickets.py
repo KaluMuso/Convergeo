@@ -35,6 +35,7 @@ from app.services.orders.audit import sql_literal
 from app.services.stock.claim import run_sql_script, sql_int, sql_uuid
 from app.services.tickets.inventory import claim_ticket_or_raise
 from app.services.tickets.purchase import (
+    DATE_ON_SALE_SQL,
     EVENT_TICKETS_CATEGORY,
     _load_ticket_context,
     _parse_dt,
@@ -154,6 +155,8 @@ def _line_from_row(row: dict[str, Any], *, now: datetime) -> TicketCartLine:
     reason: str | None = None
     if row.get("event_status") != "published":
         reason = "event_unavailable"
+    elif row.get("on_sale") is False:
+        reason = "date_ended"
     elif row.get("vendor_status") != "active":
         reason = "organiser_unavailable"
     elif kind == "free_rsvp" or unit <= 0:
@@ -212,7 +215,7 @@ SELECT json_build_object(
   'early_bird_until', tt.early_bird_until,
   'event_title', e.title, 'event_slug', e.slug, 'event_status', e.status,
   'vendor_status', v.status, 'fee_payer', e.platform_fee_payer,
-  'starts_at', ei.starts_at,
+  'starts_at', ei.starts_at, 'on_sale', {DATE_ON_SALE_SQL},
   'tiers', (
     SELECT json_agg(json_build_array(p.min_qty, p.price_ngwee) ORDER BY p.min_qty)
     FROM public.ticket_type_price_tiers p WHERE p.ticket_type_id = tt.id

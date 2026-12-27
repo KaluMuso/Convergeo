@@ -12,9 +12,12 @@ from app.errors import AppError
 from app.main import create_app
 from app.services.pilot_gate import (
     EVENTS_LIVE_FLAG,
+    PAID_TICKETS_LIVE_FLAG,
     SERVICES_LIVE_FLAG,
     events_live,
+    paid_tickets_live,
     require_events_live,
+    require_paid_tickets_live,
     require_services_live,
     services_live,
 )
@@ -77,6 +80,26 @@ def test_require_passes_when_flag_on() -> None:
     require_events_live(_Flags({EVENTS_LIVE_FLAG: True}))
 
 
+@pytest.mark.parametrize(
+    ("flags", "open_"),
+    [
+        ({}, False),
+        ({EVENTS_LIVE_FLAG: True}, False),
+        ({PAID_TICKETS_LIVE_FLAG: True}, False),
+        ({EVENTS_LIVE_FLAG: True, PAID_TICKETS_LIVE_FLAG: False}, False),
+        ({EVENTS_LIVE_FLAG: True, PAID_TICKETS_LIVE_FLAG: True}, True),
+    ],
+)
+def test_paid_tickets_need_both_switches(flags: dict[str, bool], open_: bool) -> None:
+    assert paid_tickets_live(_Flags(flags)) is open_
+    if open_:
+        require_paid_tickets_live(_Flags(flags))
+        return
+    with pytest.raises(AppError) as refused:
+        require_paid_tickets_live(_Flags(flags))
+    assert refused.value.code == "pilot.coming_soon"
+
+
 def _client(flags: dict[str, bool]) -> TestClient:
     app = create_app()
     app.dependency_overrides[get_current_user] = lambda: CurrentUser(
@@ -120,22 +143,24 @@ def test_entry_points_refuse_while_coming_soon(
     assert response.json()["error"]["code"] == "pilot.coming_soon"
 
 
-def test_flipping_the_flag_lets_requests_through_the_gate() -> None:
-    response = _client({EVENTS_LIVE_FLAG: True}).post(
-        "/cart/tickets", json={"instance_id": UUID, "ticket_type_id": UUID, "qty": 1}
-    )
-    assert response.json().get("error", {}).get("code") != "pilot.coming_soon"
-    # Events flag does not open services.
-    response = _client({EVENTS_LIVE_FLAG: True}).post(
-        f"/services/{UUID}/book", json={"idempotency_key": IDEM}
-    )
-    assert response.status_code == 403
+TICKET_BODY = {"instance_id": UUID, "ticket_type_id": UUID, "qty": 1}
 
 
-@pytest.mark.parametrize("path", ["/tickets/checkout", "/tickets/rsvp"])
-def test_direct_ticket_routes_open_only_when_events_live(path: str) -> None:
-    body = {"instance_id": UUID, "ticket_type_id": UUID, "qty": 1}
-    assert _client({}).post(path, json=body).status_code == 403
-    assert _client({SERVICES_LIVE_FLAG: True}).post(path, json=body).status_code == 403
-    opened = _client({EVENTS_LIVE_FLAG: True}).post(path, json=body)
-    assert opened.json().get("error", {}).get("code") != "pilot.coming_soon"
+def _refused(flags: dict[str, bool], path: str, body: dict[str, Any]) -> bool:
+    error = _client(flags).post(path, json=body).json().get("error", {})
+    return bool(error.get("code") == "pilot.coming_soon")
+
+
+def test_free_tickets_open_before_paid_ones() -> None:
+    free_only = {EVENTS_LIVE_FLAG: True}
+    assert not _refused(free_only, "/tickets/rsvp", TICKET_BODY)
+    assert _refused(free_only, "/cart/tickets", TICKET_BODY)
+    assert _refused(free_only, "/tickets/checkout", TICKET_BODY)
+
+
+@pytest.mark.parametrize("path", ["/cart/tickets", "/tickets/checkout", "/tickets/rsvp"])
+def test_both_switches_open_every_ticket_route_and_nothing_else(path: str) -> None:
+    both = {EVENTS_LIVE_FLAG: True, PAID_TICKETS_LIVE_FLAG: True}
+    assert not _refused(both, path, TICKET_BODY)
+    assert _refused({SERVICES_LIVE_FLAG: True}, path, TICKET_BODY)
+    assert _refused(both, f"/services/{UUID}/book", {"idempotency_key": IDEM})

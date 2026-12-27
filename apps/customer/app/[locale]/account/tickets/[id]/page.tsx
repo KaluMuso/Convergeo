@@ -226,6 +226,7 @@ export default async function AccountTicketDetailPage({ params }: PageProps) {
   const startsAt = new Date(detail.instance.starts_at).toLocaleString(locale, {
     dateStyle: "full",
     timeStyle: "short",
+    timeZone: "Africa/Lusaka",
   });
 
   const labels = {

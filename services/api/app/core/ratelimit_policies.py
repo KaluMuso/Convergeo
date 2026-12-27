@@ -291,6 +291,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "DELETE /admin/roles/{key}/users/{user_id}": ADMIN_WRITE,
     "POST /admin/events/{event_id}/high-value-verify": ADMIN_WRITE,
     "POST /admin/event-sponsors/{event_id}/review": ADMIN_WRITE,
+    "POST /admin/event-approvals/{event_id}/approve": ADMIN_WRITE,
+    "POST /admin/event-approvals/{event_id}/send-back": ADMIN_WRITE,
     "POST /admin/event-advance-debts/repayments": PAYMENT_WRITE,
     # 2026-11 governance: scoped operator tools and admin account lifecycle.
     "PATCH /admin/services/{service_id}/status": ADMIN_WRITE,
@@ -476,6 +478,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /organiser/events/{event_id}/team": STANDARD_WRITE,
     "DELETE /organiser/events/{event_id}/team/{member_id}": STANDARD_WRITE,
     "POST /organiser/events/{event_id}/promos": STANDARD_WRITE,
+    "POST /organiser/events/{event_id}/promos/{promo_id}/stop": STANDARD_WRITE,
     "POST /organiser/events/{event_id}/affiliates": STANDARD_WRITE,
     "POST /payments/card/session": PAYMENT_WRITE,
     "POST /payments/card/{payment_id}/verify": PAYMENT_WRITE,

@@ -3,6 +3,8 @@
 // (M10-P15) is authoritative; these guards give fast inline feedback and mirror
 // its rejections (discount must be below base, future cutoff, min_qty >= 2).
 
+import { fromLusakaInput } from "../../../_lib/event-time";
+
 import { zmwDecimalToNgwee } from "./money";
 
 import type { EarlyBirdInput, PriceTierRow } from "./tickets-client";
@@ -21,36 +23,6 @@ function toNgweeOrNull(zmw: string): number | null {
   } catch {
     return null;
   }
-}
-
-/** A `datetime-local` value ("YYYY-MM-DDTHH:mm", local time) -> UTC ISO, or null. */
-export function localDateTimeToIso(local: string): string | null {
-  const trimmed = local.trim();
-  if (!trimmed) {
-    return null;
-  }
-  const ms = Date.parse(trimmed);
-  if (Number.isNaN(ms)) {
-    return null;
-  }
-  return new Date(ms).toISOString();
-}
-
-/** An API ISO timestamp -> a `datetime-local` value in local time (empty if absent). */
-export function isoToLocalDateTime(iso: string | null): string {
-  if (!iso) {
-    return "";
-  }
-  const ms = Date.parse(iso);
-  if (Number.isNaN(ms)) {
-    return "";
-  }
-  const d = new Date(ms);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return (
-    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
-    `T${pad(d.getHours())}:${pad(d.getMinutes())}`
-  );
 }
 
 /**
@@ -78,10 +50,10 @@ export function resolveEarlyBird(
   if (ngwee >= basePriceNgwee) {
     return { ok: false, errorKey: "errors.notDiscount" };
   }
-  const iso = localDateTimeToIso(until);
-  if (iso === null) {
+  if (Number.isNaN(Date.parse(until))) {
     return { ok: false, errorKey: "errors.dateInvalid" };
   }
+  const iso = fromLusakaInput(until);
   if (Date.parse(iso) <= now.getTime()) {
     return { ok: false, errorKey: "errors.pastCutoff" };
   }
@@ -121,22 +93,4 @@ export function resolveTiers(rows: TierDraft[], basePriceNgwee: number): TiersRe
   }
   tiers.sort((a, b) => a.min_qty - b.min_qty);
   return { ok: true, tiers };
-}
-
-/** Map a server pricing rejection code to a `tickets.pricing.*` message key. */
-export function pricingErrorKey(code: string | undefined): string {
-  switch (code) {
-    case "early_bird_not_a_discount":
-      return "errors.notDiscount";
-    case "early_bird_cutoff_in_past":
-      return "errors.pastCutoff";
-    case "invalid_early_bird_cutoff":
-      return "errors.dateInvalid";
-    case "tier_not_a_discount":
-      return "errors.tierNotDiscount";
-    case "pricing_not_allowed_on_free":
-      return "errors.onFree";
-    default:
-      return "errors.saveFailed";
-  }
 }

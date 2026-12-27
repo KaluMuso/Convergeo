@@ -100,6 +100,7 @@ describe("event ticket box copy (#1824)", () => {
             },
           ]}
           isSoldOut={false}
+          paidTicketsLive
         />
       </NextIntlClientProvider>,
     );

@@ -28,7 +28,12 @@ from app.services.coupons.store import (
     flag_enabled,
 )
 from app.services.logistics.delivery_pricing import DEFAULT_AUTO_FREE_THRESHOLD_NGWEE
-from app.services.pilot_gate import events_live, services_live
+from app.services.pilot_gate import (
+    events_live,
+    paid_tickets_live,
+    services_live,
+    ticket_sending_live,
+)
 from app.services.pilot_hide import pilot_hide_public_config
 from app.services.pilot_limits import load_pilot_limits
 from fastapi import APIRouter, Depends, Response
@@ -140,6 +145,10 @@ class PublicStorefrontConfigResponse(StrictModel):
     # Pilot gate: services and events are "coming soon" until these flags are ON.
     services_live: bool = False
     events_live: bool = False
+    #: Buying tickets; False while events_live only opens free ones.
+    event_paid_tickets_live: bool = False
+    #: Sending a ticket to a friend.
+    event_ticket_sending_live: bool = False
     #: Max checkout total (ngwee) during the pilot; ``null`` when the limit is off.
     pilot_max_order_ngwee: int | None = None
     #: Per-order cash limit (ngwee), the same number checkout enforces. Read-only; the
@@ -189,6 +198,8 @@ def get_public_storefront_config(
         birthday_greetings_enabled=flag_enabled(service_client, BIRTHDAY_FLAG),
         services_live=services_live(service_client),
         events_live=events_live(service_client),
+        event_paid_tickets_live=paid_tickets_live(service_client),
+        event_ticket_sending_live=ticket_sending_live(service_client),
         pilot_max_order_ngwee=pilot_limits.max_order_ngwee,
         cod_cap_ngwee=_read_config_int(client, COD_CAP_KEY, DEFAULT_COD_CAP_NGEWEE),
         product_questions_enabled=flag_enabled(service_client, PRODUCT_QUESTIONS_FLAG),

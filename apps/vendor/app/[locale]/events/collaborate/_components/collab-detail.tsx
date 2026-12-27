@@ -5,12 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import {
-  Button,
-  FormField,
-  Spinner,
-  Textarea,
-} from "../../../listings/new/_lib/ui";
+import { Button, FormField, Spinner, Textarea } from "../../../listings/new/_lib/ui";
 import { type CollabRequest } from "../_lib/collab-client";
 import {
   bpsToPercent,
@@ -53,13 +48,9 @@ export function CollabDetail({ locale, requestId }: Props) {
   const [request, setRequest] = useState<CollabRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<
-    ReturnType<typeof fieldErrorsFromApi>
-  >([]);
+  const [fieldErrors, setFieldErrors] = useState<ReturnType<typeof fieldErrorsFromApi>>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [reasonMode, setReasonMode] = useState<"decline" | "changes" | null>(
-    null,
-  );
+  const [reasonMode, setReasonMode] = useState<"decline" | "changes" | null>(null);
   const [reason, setReason] = useState("");
 
   useEffect(() => {
@@ -122,8 +113,7 @@ export function CollabDetail({ locale, requestId }: Props) {
   const isOrganiser = request.my_role === "organiser";
   const isProposer = !isOrganiser;
   const editable =
-    isProposer &&
-    (request.status === "draft" || request.status === "changes_requested");
+    isProposer && (request.status === "draft" || request.status === "changes_requested");
 
   if (editable) {
     return (
@@ -185,24 +175,20 @@ export function CollabDetail({ locale, requestId }: Props) {
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
           <dt className="text-text-2">{t("events.collab.sections.venue")}</dt>
           <dd>
-            {[checklist.venue.name, checklist.venue.landmark]
-              .filter(Boolean)
-              .join(" · ") || "-"}
+            {[checklist.venue.name, checklist.venue.landmark].filter(Boolean).join(" · ") || "-"}
             {checklist.venue.lat !== null && checklist.venue.lng !== null
               ? ` (${checklist.venue.lat}, ${checklist.venue.lng})`
               : ""}
           </dd>
-          <dt className="text-text-2">
-            {t("events.collab.sections.schedule")}
-          </dt>
+          <dt className="text-text-2">{t("events.collab.sections.schedule")}</dt>
           <dd>
             {checklist.schedule.starts_at
-              ? new Date(checklist.schedule.starts_at).toLocaleString(locale)
+              ? new Date(checklist.schedule.starts_at).toLocaleString(locale, {
+                  timeZone: "Africa/Lusaka",
+                })
               : "-"}
           </dd>
-          <dt className="text-text-2">
-            {t("events.collab.sections.capacity")}
-          </dt>
+          <dt className="text-text-2">{t("events.collab.sections.capacity")}</dt>
           <dd>{checklist.capacity.capacity ?? "-"}</dd>
           <dt className="text-text-2">{t("events.collab.sections.tiers")}</dt>
           <dd>
@@ -222,10 +208,7 @@ export function CollabDetail({ locale, requestId }: Props) {
                 })}
           </dd>
         </dl>
-        <ul
-          className="mt-2 grid grid-cols-1 gap-1 text-sm"
-          data-testid="collab-item-list"
-        >
+        <ul className="mt-2 grid grid-cols-1 gap-1 text-sm" data-testid="collab-item-list">
           {(Object.keys(items) as ReadinessKey[]).map((key) => (
             <li key={key} className="flex items-center gap-2">
               <span aria-hidden="true">{items[key] ? "✓" : "○"}</span>
@@ -242,26 +225,18 @@ export function CollabDetail({ locale, requestId }: Props) {
                 )}
               </span>
               <span className="sr-only">
-                {items[key]
-                  ? t("events.collab.detail.done")
-                  : t("events.collab.detail.open")}
+                {items[key] ? t("events.collab.detail.done") : t("events.collab.detail.open")}
               </span>
             </li>
           ))}
         </ul>
       </section>
 
-      <p className="text-sm text-text-2">
-        {t("events.collab.detail.accountability")}
-      </p>
+      <p className="text-sm text-text-2">{t("events.collab.detail.accountability")}</p>
 
       <FieldErrorList errors={fieldErrors} />
       {error ? (
-        <p
-          role="alert"
-          className="text-sm text-danger"
-          data-testid="collab-error"
-        >
+        <p role="alert" className="text-sm text-danger" data-testid="collab-error">
           {error}
         </p>
       ) : null}
@@ -314,9 +289,7 @@ export function CollabDetail({ locale, requestId }: Props) {
                 loadingLabel={t("events.collab.form.saving")}
                 disabled={busy !== null}
                 data-testid="collab-approve"
-                onClick={() =>
-                  void run("approve", () => client.approve(request.id))
-                }
+                onClick={() => void run("approve", () => client.approve(request.id))}
               >
                 {t("events.collab.detail.approve")}
               </Button>
@@ -357,14 +330,10 @@ export function CollabDetail({ locale, requestId }: Props) {
       ) : null}
 
       {isProposer && request.status === "submitted" ? (
-        <p className="text-sm text-text-2">
-          {t("events.collab.detail.waiting")}
-        </p>
+        <p className="text-sm text-text-2">{t("events.collab.detail.waiting")}</p>
       ) : null}
       {isProposer && request.status === "approved" ? (
-        <p className="text-sm text-text-2">
-          {t("events.collab.detail.approvedWaiting")}
-        </p>
+        <p className="text-sm text-text-2">{t("events.collab.detail.approvedWaiting")}</p>
       ) : null}
       {request.status === "published" ? (
         <p className="text-sm text-text" data-testid="collab-published">
@@ -389,10 +358,7 @@ export function CollabDetail({ locale, requestId }: Props) {
         <h2 className="text-sm font-semibold uppercase tracking-wide text-text-3">
           {t("events.collab.detail.history")}
         </h2>
-        <ol
-          className="flex flex-col gap-1 text-sm text-text-2"
-          data-testid="collab-history"
-        >
+        <ol className="flex flex-col gap-1 text-sm text-text-2" data-testid="collab-history">
           {request.audit.map((entry, index) => (
             <li key={`${entry.created_at}-${index}`}>
               {t(`events.collab.audit.${entry.action}`)}

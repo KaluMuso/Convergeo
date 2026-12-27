@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 
+import { fromLusakaInput, toLusakaInput } from "../_lib/event-time";
 import { Button, FormField, Input } from "../_lib/ui";
 
 import type { EventInstanceInput } from "../_lib/events-client";
@@ -85,10 +86,8 @@ export function toInstanceDraft(
   },
   key?: string,
 ): InstanceDraft {
-  const startsAt = instance?.starts_at ? instance.starts_at.slice(0, 16) : "";
-  const endsAt = instance?.ends_at
-    ? instance.ends_at.slice(0, 16)
-    : defaultEndsAtForStart(startsAt);
+  const startsAt = toLusakaInput(instance?.starts_at);
+  const endsAt = toLusakaInput(instance?.ends_at) || defaultEndsAtForStart(startsAt);
   return {
     key: key ?? instance?.id ?? `new-${Math.random().toString(36).slice(2)}`,
     id: instance?.id,
@@ -102,9 +101,9 @@ export function toInstanceDraft(
 export function draftToPayload(drafts: InstanceDraft[]): EventInstanceInput[] {
   return drafts.map((draft) => ({
     id: draft.id,
-    starts_at: new Date(draft.startsAt).toISOString(),
+    starts_at: fromLusakaInput(draft.startsAt),
     // The editor validates this before serializing, so the API always receives an end.
-    ends_at: new Date(draft.endsAt).toISOString(),
+    ends_at: fromLusakaInput(draft.endsAt),
     capacity: Number.parseInt(draft.capacity, 10) || 0,
   }));
 }
@@ -209,7 +208,9 @@ export function InstanceEditor({ instances, onChange, disabled = false }: Instan
 
             {(instance.ticketsSold ?? 0) > 0 ? (
               <p className="text-xs text-muted">
-                {t("events.instances.sold", { count: instance.ticketsSold ?? 0 })}
+                {t("events.instances.sold", {
+                  count: instance.ticketsSold ?? 0,
+                })}
               </p>
             ) : null}
           </li>

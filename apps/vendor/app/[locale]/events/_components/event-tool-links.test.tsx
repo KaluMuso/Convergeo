@@ -9,7 +9,8 @@ vi.mock("@vergeo/auth/use-session", () => ({
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
 }));
-vi.mock("../_lib/events-client", () => ({
+vi.mock("../_lib/events-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../_lib/events-client")>()),
   createEventsClient: () => ({ listEvents }),
 }));
 vi.mock("../collaborate/_lib/collab-client", () => ({

@@ -2378,6 +2378,7 @@ EXPECTATIONS: TableExpectations = {
     "rate_counters": client_invisible(),
     "whatsapp_pending_actions": client_invisible(),
     "whatsapp_vendor_numbers": client_invisible(),
+    "event_approvals": client_invisible(),
     # Append-only F3 reports: authenticated SELECT is filtered to admins;
     # every client write is revoked, including admin writes.
     "reconciliation_report_versions": {
@@ -3707,6 +3708,9 @@ def _update_probe_sql(db: PgConn, table: str) -> str:
         # This receipt table uses payment_id and has no id/created_at.
         # Probe a real column so a missing-column error cannot mask its ACL.
         return f"UPDATE public.{table} SET accepted_at = accepted_at WHERE false"
+    if table == "event_approvals":
+        # Same reason: keyed by event_id.
+        return f"UPDATE public.{table} SET state = state WHERE false"
     col_result = db.run(
         f"""
         SELECT column_name FROM information_schema.columns

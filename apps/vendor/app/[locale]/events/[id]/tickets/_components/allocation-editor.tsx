@@ -1,10 +1,10 @@
 "use client";
 
-import { ApiError } from "@vergeo/config";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { Button, FormField, Input, Spinner } from "../../../../listings/new/_lib/ui";
+import { eventErrorText } from "../../../_lib/event-errors";
 
 import type { AllocationInput, AllocationRow } from "../_lib/tickets-client";
 
@@ -47,6 +47,7 @@ export function AllocationEditor({ locale, ticketTypeId, ticketsClient }: Alloca
         month: "short",
         hour: "2-digit",
         minute: "2-digit",
+        timeZone: "Africa/Lusaka",
       }),
     [locale],
   );
@@ -105,11 +106,7 @@ export function AllocationEditor({ locale, ticketTypeId, ticketsClient }: Alloca
       );
       setNotice(t("tickets.allocation.saved"));
     } catch (err) {
-      if (err instanceof ApiError && err.code === "allocation_below_sold") {
-        setError(t("tickets.allocation.errors.belowSold"));
-      } else {
-        setError(t("tickets.allocation.errors.saveFailed"));
-      }
+      setError(eventErrorText(err, t, "tickets.allocation.errors.saveFailed"));
     } finally {
       setSaving(false);
     }

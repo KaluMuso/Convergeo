@@ -8,6 +8,7 @@ export const MONEY_AFFECTING_FLAGS = new Set([
   "refunds",
   "pay_at_door",
   "event_organiser_advance",
+  "event_paid_tickets_live",
 ]);
 
 export function isMoneyAffectingFlag(flag: string): boolean {
@@ -47,7 +48,14 @@ const GROUP_SPECS: { key: string; flags: readonly string[] }[] = [
   },
   {
     key: "events",
-    flags: ["events_live", "events_collaboration", "event_organiser_advance"],
+    flags: [
+      "events_live",
+      "event_paid_tickets_live",
+      "event_approval_required",
+      "event_ticket_sending_live",
+      "events_collaboration",
+      "event_organiser_advance",
+    ],
   },
   {
     key: "services",

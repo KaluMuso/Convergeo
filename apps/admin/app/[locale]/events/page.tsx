@@ -3,6 +3,7 @@ import { setRequestLocale } from "next-intl/server";
 
 import { adminNavPageMetadata } from "../../../lib/admin-page-metadata";
 import { getAdminTranslator } from "../../../lib/admin-translator";
+import { AdminHubCard } from "../_components/admin-hub-card";
 import { AdminPage } from "../_components/admin-page";
 
 import { AdvanceDebts } from "./_components/AdvanceDebts";
@@ -30,6 +31,11 @@ export default async function HighValueEventsPage({ params }: PageProps) {
 
   return (
     <AdminPage title={t("title")} subtitle={t("subtitle")}>
+      <AdminHubCard
+        href={`/${locale}/events/approvals`}
+        title={t("approvals.title")}
+        body={t("approvals.linkBody")}
+      />
       <HighValueQueue />
       <AdvanceDebts />
     </AdminPage>

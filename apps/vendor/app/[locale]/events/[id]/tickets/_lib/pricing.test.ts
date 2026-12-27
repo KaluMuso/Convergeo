@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  isoToLocalDateTime,
-  localDateTimeToIso,
-  pricingErrorKey,
-  resolveEarlyBird,
-  resolveTiers,
-  type TierDraft,
-} from "./pricing";
+import { resolveEarlyBird, resolveTiers, type TierDraft } from "./pricing";
 
 const BASE = 7500; // K75.00 base price, in ngwee
 const NOW = new Date("2026-07-17T00:00:00Z");
@@ -57,7 +50,7 @@ describe("resolveEarlyBird", () => {
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.input.early_bird_price_ngwee).toBe(6000);
-      expect(res.input.early_bird_until).toBe(localDateTimeToIso(FUTURE));
+      expect(res.input.early_bird_until).toBe("2027-01-01T07:00:00.000Z");
     }
   });
 });
@@ -103,29 +96,5 @@ describe("resolveTiers", () => {
       ok: false,
       errorKey: "errors.tierNotDiscount",
     });
-  });
-});
-
-describe("pricingErrorKey", () => {
-  it("maps known server codes and falls back to saveFailed", () => {
-    expect(pricingErrorKey("early_bird_not_a_discount")).toBe("errors.notDiscount");
-    expect(pricingErrorKey("early_bird_cutoff_in_past")).toBe("errors.pastCutoff");
-    expect(pricingErrorKey("tier_not_a_discount")).toBe("errors.tierNotDiscount");
-    expect(pricingErrorKey("pricing_not_allowed_on_free")).toBe("errors.onFree");
-    expect(pricingErrorKey("something_else")).toBe("errors.saveFailed");
-    expect(pricingErrorKey(undefined)).toBe("errors.saveFailed");
-  });
-});
-
-describe("datetime round-trip", () => {
-  it("isoToLocalDateTime inverts localDateTimeToIso", () => {
-    const iso = localDateTimeToIso(FUTURE);
-    expect(iso).not.toBeNull();
-    expect(isoToLocalDateTime(iso)).toBe(FUTURE);
-  });
-
-  it("returns empty/null on blanks", () => {
-    expect(localDateTimeToIso("")).toBeNull();
-    expect(isoToLocalDateTime(null)).toBe("");
   });
 });

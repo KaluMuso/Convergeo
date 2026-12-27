@@ -1,9 +1,11 @@
 "use client";
 
+import { formatK } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getCustomerAppPathUrl } from "../../../../../../lib/customer-app";
+import { apiReason } from "../../../_lib/event-errors";
 import { Button, Input, Select } from "../../../_lib/ui";
 import {
   createDashboardClient,
@@ -13,6 +15,8 @@ import {
   type TeamList,
 } from "../_lib/dashboard-client";
 
+type ErrorPlace = "panel" | "team" | "promo" | "affiliate";
+
 type EventOpsPanelProps = {
   eventId: string;
   getToken: () => string | null;
@@ -21,11 +25,12 @@ type EventOpsPanelProps = {
 
 export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps) {
   const t = useTranslations("vendor.eventDashboard.ops");
+  const tVendor = useTranslations("vendor");
   const client = useMemo(() => createDashboardClient(getToken), [getToken]);
   const [team, setTeam] = useState<TeamList | null>(null);
   const [promos, setPromos] = useState<Promo[]>([]);
   const [affiliates, setAffiliates] = useState<Affiliate[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ place: ErrorPlace; text: string } | null>(null);
   const [invitePhone, setInvitePhone] = useState("");
   const [inviteRole, setInviteRole] = useState<"manager" | "door">("door");
   const [lastToken, setLastToken] = useState<string | null>(null);
@@ -46,7 +51,7 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
       setPromos(nextPromos.items);
       setAffiliates(nextAffiliates.items);
     } catch {
-      setError(t("loadFailed"));
+      setError({ place: "panel", text: t("loadFailed") });
     }
   }, [client, eventId, t]);
 
@@ -69,7 +74,7 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
       setInvitePhone("");
       await load();
     } catch {
-      setError(t("inviteFailed"));
+      setError({ place: "team", text: t("inviteFailed") });
     } finally {
       setBusy(false);
     }
@@ -86,8 +91,24 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
       });
       setPromoCode("");
       await load();
+    } catch (caught) {
+      setError({ place: "promo", text: apiReason(caught, tVendor) ?? t("promoFailed") });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onStopPromo = async (promo: Promo) => {
+    if (!window.confirm(t("promoStopConfirm", { code: promo.code }))) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await client.stopPromo(eventId, promo.id);
+      await load();
     } catch {
-      setError(t("promoFailed"));
+      setError({ place: "promo", text: t("promoStopFailed") });
     } finally {
       setBusy(false);
     }
@@ -100,12 +121,33 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
       await client.createAffiliate(eventId, { code: affiliateCode });
       setAffiliateCode("");
       await load();
-    } catch {
-      setError(t("affiliateFailed"));
+    } catch (caught) {
+      setError({ place: "affiliate", text: apiReason(caught, tVendor) ?? t("affiliateFailed") });
     } finally {
       setBusy(false);
     }
   };
+
+  const onRevoke = async (memberId: string) => {
+    setError(null);
+    try {
+      await client.revokeTeamMember(eventId, memberId);
+      await load();
+    } catch {
+      setError({ place: "team", text: t("revokeFailed") });
+    }
+  };
+
+  // Next to the button that failed: this panel is several screens long on a phone.
+  const errorAt = (place: ErrorPlace) =>
+    error?.place === place ? (
+      <p className="text-sm text-danger" role="alert">
+        {error.text}
+      </p>
+    ) : null;
+
+  const roleLabel = (role: string) =>
+    role === "door" ? t("roleDoor") : role === "manager" ? t("roleManager") : t("roleOwner");
 
   // The invite is accepted in the customer app: share a full link, not a bare path.
   const acceptPath = getCustomerAppPathUrl(`/${locale}/account/event-team/accept`);
@@ -114,26 +156,30 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
     <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-3 shadow-sm">
       <h2 className="text-sm font-semibold">{t("heading")}</h2>
       <p className="text-sm text-muted">{t("intro")}</p>
-      {error ? (
-        <p className="text-sm text-danger" role="alert">
-          {error}
-        </p>
-      ) : null}
+      {errorAt("panel")}
 
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-medium">{t("teamHeading")}</h3>
+        <div className="rounded-md bg-bg-2 p-3 text-sm text-text-2">
+          <p className="font-medium text-text">{t("gateRule.title")}</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            <li>{t("gateRule.onePhone")}</li>
+            <li>{t("gateRule.badSignal")}</li>
+            <li>{t("gateRule.sync")}</li>
+          </ul>
+        </div>
         <ul className="flex flex-col gap-1 text-sm">
           {(team?.members ?? []).map((member) => (
             <li key={member.id} className="flex items-center justify-between gap-2">
               <span>
-                {member.role} · {member.user_id.slice(0, 8)}
+                {roleLabel(member.role)} · {member.user_id.slice(0, 8)}
               </span>
               {member.role !== "owner" ? (
                 <button
                   type="button"
                   className="text-danger underline-offset-2 hover:underline"
                   onClick={() => {
-                    void client.revokeTeamMember(eventId, member.id).then(() => load());
+                    void onRevoke(member.id);
                   }}
                 >
                   {t("revoke")}
@@ -143,7 +189,7 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
           ))}
           {(team?.invites ?? []).map((invite) => (
             <li key={invite.id} className="text-muted">
-              {t("pendingInvite", { phone: invite.invitee_phone, role: invite.role })}
+              {t("pendingInvite", { phone: invite.invitee_phone, role: roleLabel(invite.role) })}
             </li>
           ))}
         </ul>
@@ -172,6 +218,7 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
             {t("inviteCta")}
           </Button>
         </div>
+        {errorAt("team")}
         {lastToken ? (
           <p className="break-all text-sm text-text">
             {t("shareToken", { token: lastToken, path: acceptPath })}
@@ -183,11 +230,26 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
         <h3 className="text-sm font-medium">{t("promoHeading")}</h3>
         <ul className="text-sm">
           {promos.map((promo) => (
-            <li key={promo.id}>
-              {promo.code} ·{" "}
-              {promo.discount_kind === "percent"
-                ? `${promo.discount_value}%`
-                : promo.discount_value}
+            <li key={promo.id} className="flex min-h-11 items-center justify-between gap-2">
+              <span>
+                {promo.code} ·{" "}
+                {promo.discount_kind === "percent"
+                  ? `${promo.discount_value}%`
+                  : formatK(promo.discount_value)}
+              </span>
+              {promo.active ? (
+                <button
+                  type="button"
+                  className="min-h-11 text-danger underline-offset-2 hover:underline"
+                  aria-label={t("promoStopLabel", { code: promo.code })}
+                  disabled={busy}
+                  onClick={() => void onStopPromo(promo)}
+                >
+                  {t("promoStop")}
+                </button>
+              ) : (
+                <span className="text-muted">{t("promoStopped")}</span>
+              )}
             </li>
           ))}
         </ul>
@@ -215,6 +277,7 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
             {t("promoCta")}
           </Button>
         </div>
+        {errorAt("promo")}
       </div>
 
       <div className="flex flex-col gap-2">
@@ -242,6 +305,7 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
             {t("affiliateCta")}
           </Button>
         </div>
+        {errorAt("affiliate")}
       </div>
     </section>
   );

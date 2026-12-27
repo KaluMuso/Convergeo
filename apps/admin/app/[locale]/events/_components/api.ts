@@ -36,6 +36,54 @@ export function verifyHighValueEvent(eventId: string): Promise<{ event_id: strin
   });
 }
 
+export type EventApproval = {
+  event_id: string;
+  version: string;
+  submitted_at: string;
+  was_live: boolean;
+  title: string;
+  description: string | null;
+  images: string[];
+  organiser_name: string;
+  visibility: string;
+  venue: string | null;
+  landmark: string | null;
+  city: string | null;
+  lat: number | null;
+  lng: number | null;
+  age_restriction: number | null;
+  terms: string | null;
+  dates: { starts_at: string; ends_at: string | null; capacity: number }[];
+  date_count: number;
+  ticket_types: {
+    name: string;
+    price_ngwee: number;
+    qty_cap: number | null;
+    early_bird_price_ngwee: number | null;
+    early_bird_until: string | null;
+    perks: string | null;
+    lowest_group_price_ngwee: number | null;
+  }[];
+};
+
+export function listEventApprovals(): Promise<{ items: EventApproval[]; total: number }> {
+  return eventsApi.request("/admin/event-approvals");
+}
+
+export function approveEvent(event: EventApproval): Promise<unknown> {
+  return eventsApi.request(`/admin/event-approvals/${event.event_id}/approve`, {
+    method: "POST",
+    body: JSON.stringify({ version: event.version }),
+  });
+}
+
+export function sendEventBack(event: EventApproval, reason: string): Promise<unknown> {
+  return eventsApi.request(`/admin/event-approvals/${event.event_id}/send-back`, {
+    method: "POST",
+    body: JSON.stringify({ version: event.version, reason }),
+  });
+}
+
 export type AdvanceDebtStatus = "open" | "settled" | "written_off";
 
 export type AdvanceDebt = {

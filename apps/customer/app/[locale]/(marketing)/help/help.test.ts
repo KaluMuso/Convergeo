@@ -219,6 +219,13 @@ describe("help pilot visibility", () => {
     expect(isHelpArticleVisible({ category: "events" }, { events: true })).toBe(true);
     expect(isHelpArticleVisible({ category: "buying" }, { events: false })).toBe(true);
   });
+
+  it("hides the ticket-sending article until sending is on, even with events live", () => {
+    const article = getArticleBySlug("transfer-a-ticket")!;
+    expect(isHelpArticleVisible(article, { events: true })).toBe(false);
+    expect(isHelpArticleVisible(article, { events: true, ticketSending: true })).toBe(true);
+    expect(isHelpArticleVisible(article, { events: false, ticketSending: true })).toBe(false);
+  });
 });
 
 describe("help cash-on-delivery gating (pay_at_door)", () => {

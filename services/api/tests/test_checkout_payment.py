@@ -699,7 +699,7 @@ class TestUnifiedCheckoutTicketsAreNeverCod:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setattr(
-            "app.routers.checkout_payment.require_events_live_for_group", lambda _s, _g: None
+            "app.routers.checkout_payment.require_paid_tickets_live_for_group", lambda _s, _g: None
         )
         session_id = str(uuid.uuid4())
         client = _client_with_service(

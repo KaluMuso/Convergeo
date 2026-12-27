@@ -8,6 +8,9 @@ reissues a fresh ``qr_secret``/``pin_hash`` (via the M10-FIX helpers in
 ``ticket_verify.py`` always re-reads the current secret from the row, so the
 old credentials simply stop matching.
 
+Sending and claiming are closed until ``event_ticket_sending_live`` is on. A sender can
+always cancel.
+
 Both the transfer-state flip and the ticket holder/secret reassignment on claim
 are server-controlled: ``ticket_transfers`` has no client insert/update/delete
 RLS policy (see migration 0026), and ``tickets`` is guarded by
@@ -32,6 +35,7 @@ from app.services.identity import AuthLookupError, lookup_confirmed_phone_strict
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.state import sql_uuid
+from app.services.pilot_gate import require_ticket_sending_live, ticket_sending_live
 from app.services.tickets.qr import generate_pin, generate_qr_secret, seal_pin_storage
 from fastapi import APIRouter, Depends, Request
 from postgrest.exceptions import APIError
@@ -409,6 +413,7 @@ async def initiate_transfer(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> InitiateTransferResponse:
+    require_ticket_sending_live(service_client)
     _rate_limit_transfer(request, current_user.id, service_client, scope="ticket_transfer_initiate")
     ticket = _load_ticket(service_client, ticket_id)
     _assert_holder(ticket, current_user.id)
@@ -517,6 +522,7 @@ async def claim_transfer(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> ClaimTransferResponse:
+    require_ticket_sending_live(service_client)
     _rate_limit_transfer(request, current_user.id, service_client, scope="ticket_transfer_claim")
     row = _load_transfer(service_client, transfer_id)
 
@@ -590,6 +596,8 @@ async def list_inbound_transfers(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> InboundTransfersResponse:
+    if not ticket_sending_live(service_client):
+        return InboundTransfersResponse(transfers=[])
     phone = _load_verified_phone(service_client, current_user.id)
     if phone is None:
         return InboundTransfersResponse(transfers=[])

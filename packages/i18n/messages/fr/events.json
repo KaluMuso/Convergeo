@@ -90,7 +90,7 @@
     },
     "refund": {
       "heading": "Politique de remboursement",
-      "platform_standard": "Plus de 7 jours avant le début : remboursement intégral moins 5 % de frais de gestion. De 1 à 7 jours : remboursement à 50 %. Moins de 24 heures : aucun remboursement (transfert toujours possible). Les remboursements sont traités en file d'attente, et non instantanément.",
+      "platform_standard": "Plus de 7 jours avant le début : remboursement intégral moins 5 % de frais de gestion. De 1 à 7 jours : remboursement à 50 %. Moins de 24 heures : aucun remboursement. Les remboursements sont traités en file d'attente, et non instantanément.",
       "no_refunds": "Les billets ne sont pas remboursables, sauf si l'organisateur annule l'événement.",
       "flexible": "Les remboursements sont étudiés au cas par cas — contactez l'organisateur avant d'acheter en cas de doute.",
       "unknown": "Renseignez-vous auprès de l'organisateur sur les remboursements avant d'acheter."
@@ -154,14 +154,18 @@
       "oneEvent": "Votre panier contient déjà des billets pour un autre événement ou une autre date. Payez-les d'abord ou retirez-les.",
       "rsvpCap": "Vous pouvez réserver au maximum 4 places gratuites.",
       "rsvpInProgress": "Votre réservation est déjà en cours de traitement.",
-      "rateLimited": "Trop de demandes. Veuillez patienter un instant."
+      "rateLimited": "Trop de demandes. Veuillez patienter un instant.",
+      "dateEnded": "Cette date est passée ou annulée. Choisissez une autre date.",
+      "comingSoon": "Ces billets ne sont pas encore disponibles."
     },
     "addToCart": "Ajouter au panier",
     "addingToCart": "Ajout…",
     "addedToCart": "Billets ajoutés au panier. Payez-les avec vos autres articles en une seule fois.",
     "viewCart": "Voir le panier",
     "going": "Vous y allez",
-    "viewTicket": "Voir le billet"
+    "viewTicket": "Voir le billet",
+    "comingSoonOption": "bientôt",
+    "paidComingSoon": "Les billets payants arrivent bientôt. Vous ne pouvez pas encore les acheter."
   },
   "wallet": {
     "title": "Mes billets",
@@ -207,19 +211,33 @@
       "voidBanner": "Ce billet a été annulé et ne peut pas être utilisé pour l'entrée.",
       "cancel": {
         "heading": "Annuler ou se retirer",
-        "policy": "Plus de 7 jours avant le début : remboursement intégral moins 5 % de frais. 1–7 jours : 50 %. Moins de 24 heures : pas de remboursement (le transfert reste possible). Les remboursements sont mis en file, pas payés instantanément.",
+        "policy": "Plus de 7 jours avant le début : remboursement intégral moins 5 % de frais. 1–7 jours : 50 %. Moins de 24 heures : pas de remboursement. Les remboursements sont mis en file, pas payés instantanément.",
         "cta": "Demander un remboursement",
         "optOutCta": "Refuser le report",
         "submitting": "Envoi…",
         "queued": "Remboursement de {amount} mis en file. Vous serez payé sur le même Mobile Money.",
         "voidedNoRefund": "Billet annulé. Aucun remboursement n'est dû pour cette fenêtre.",
-        "tooLate": "Ce billet ne peut plus être annulé pour un remboursement. Transférez-le plutôt.",
+        "tooLate": "Ce billet ne peut plus être annulé pour un remboursement.",
         "thisRefund": "Remboursement estimé si vous annulez maintenant : {amount}",
         "noReschedule": "Cet événement n'a pas été reporté.",
         "failed": "Impossible de terminer cette demande. Réessayez.",
-        "loginRequired": "Connectez-vous pour annuler ce billet."
+        "loginRequired": "Connectez-vous pour annuler ce billet.",
+        "freeHeading": "Vous ne pouvez pas venir ?",
+        "freePolicy": "Ce billet est gratuit. Annulez votre place avant le début de l’événement pour la laisser à quelqu’un d’autre.",
+        "freeCta": "Annuler ma place",
+        "freeDone": "Votre place est annulée.",
+        "freeTooLate": "L’événement a commencé : votre place ne peut plus être annulée.",
+        "confirmFree": "Annuler votre place ? Ce billet ne fonctionnera plus.",
+        "confirmPaid": "Annuler ce billet ? Il ne fonctionnera plus et {amount} vous seront remboursés.",
+        "confirmYes": "Oui, annuler",
+        "confirmNo": "Garder mon billet",
+        "confirmOptOut": "Refuser la nouvelle date ? Ce billet ne fonctionnera plus et votre remboursement sera mis en attente.",
+        "alreadyUsed": "Ce billet a déjà été utilisé ou annulé, il ne peut donc pas être annulé."
       }
-    }
+    },
+    "loadFailedTitle": "Impossible de charger vos billets",
+    "loadFailedBody": "Vos billets sont en sécurité. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer"
   },
   "transfer": {
     "back": "Retour au billet",
@@ -253,7 +271,8 @@
       "notPending": "Cet envoi de billet est déjà terminé.",
       "expired": "Cette offre de transfert a expiré.",
       "phoneMismatch": "Connectez-vous avec le numéro de téléphone auquel le billet a été envoyé.",
-      "rateLimited": "Trop de demandes. Réessayez bientôt."
+      "rateLimited": "Trop de demandes. Réessayez bientôt.",
+      "comingSoon": "L’envoi d’un billet à un ami arrive bientôt."
     }
   },
   "teamAccept": {
@@ -264,7 +283,9 @@
     "submitting": "Acceptation…",
     "success": "Vous faites maintenant partie de l'équipe d'entrée de cet événement.",
     "failed": "Cette invitation est invalide, expirée, ou a été envoyée à un autre numéro.",
-    "loginRequired": "Connectez-vous pour accepter cette invitation."
+    "loginRequired": "Connectez-vous pour accepter cette invitation.",
+    "openScanner": "Ouvrir le lecteur de billets",
+    "scannerHint": "Il faudra peut-être vous y reconnecter avec le même numéro de téléphone. Enregistrez la page pour l'ouvrir le jour de l'événement."
   },
   "access": {
     "title": "Accès à l'événement",

@@ -1,19 +1,14 @@
 "use client";
 
-import { ApiError } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { Button, FormField, Input, Spinner } from "../../../../listings/new/_lib/ui";
+import { eventErrorText } from "../../../_lib/event-errors";
+import { toLusakaInput } from "../../../_lib/event-time";
 import { ngweeToZmwInput } from "../_lib/money";
-import {
-  isoToLocalDateTime,
-  pricingErrorKey,
-  resolveEarlyBird,
-  resolveTiers,
-  type TierDraft,
-} from "../_lib/pricing";
+import { resolveEarlyBird, resolveTiers, type TierDraft } from "../_lib/pricing";
 
 import type { EarlyBirdInput, PriceTierRow, PricingConfig } from "../_lib/tickets-client";
 
@@ -57,7 +52,7 @@ export function PricingEditor({ ticketTypeId, ticketsClient }: PricingEditorProp
     setEbPrice(
       data.early_bird_price_ngwee === null ? "" : ngweeToZmwInput(data.early_bird_price_ngwee),
     );
-    setEbUntil(isoToLocalDateTime(data.early_bird_until));
+    setEbUntil(toLusakaInput(data.early_bird_until));
     setTierRows(tierDraftsFromConfig(data));
   }, []);
 
@@ -77,10 +72,8 @@ export function PricingEditor({ ticketTypeId, ticketsClient }: PricingEditorProp
     void load();
   }, [load]);
 
-  const apiErrorMessage = (err: unknown): string => {
-    const key = err instanceof ApiError ? pricingErrorKey(err.code) : "errors.saveFailed";
-    return t(`tickets.pricing.${key}`);
-  };
+  const apiErrorMessage = (err: unknown): string =>
+    eventErrorText(err, t, "tickets.pricing.errors.saveFailed");
 
   const handleSaveEarlyBird = async () => {
     if (!config) {
