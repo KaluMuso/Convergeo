@@ -241,6 +241,15 @@ def test_zero_and_negative_amounts_cost_nothing(store: Store) -> None:
     assert spend.delivery_cost_micros(store, bytes_served=0) == 0
 
 
+@pytest.mark.parametrize("value", ["NaN", "Infinity"])
+def test_a_rate_that_is_not_a_number_falls_back(store: Store, value: str) -> None:
+    store.rows("platform_config")[:] = [
+        {"key": spend.RATES_KEY, "value": {"transcode_per_clip": value}}
+    ]
+    spend.clear_clip_spend_cache()
+    assert spend.transcode_cost_micros(store, clips=1) == 20_000
+
+
 def test_an_invalid_configured_rate_falls_back_rather_than_crashing(store: Store) -> None:
     store.rows("platform_config").append(
         {"key": spend.RATES_KEY, "value": {"transcode_per_clip": "not-a-number"}}
@@ -401,9 +410,7 @@ def api(store: Store, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, 
             "caption": "solar lamp",
             "poster_url": "https://res.cloudinary.com/demo/a.webp",
             "duration_s": 30,
-            "renditions": {
-                "480p": {"url": "https://x/480.mp4", "width": 480, "bytes": 1_900_000}
-            },
+            "renditions": {"480p": {"url": "https://x/480.mp4", "width": 480, "bytes": 1_900_000}},
             "like_count": 0,
             "comment_count": 0,
             "view_count": 0,
@@ -416,9 +423,7 @@ def api(store: Store, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, 
     store.rows("audit_log")
     store.rows("feature_flags").append({"flag": "clips", "enabled": True})
     # Post-pilot behaviour: the allowlist gate is covered in test_clips_pilot.py.
-    store.rows("platform_config").append(
-        {"key": "clip_pilot_allowlist_enforced", "value": False}
-    )
+    store.rows("platform_config").append({"key": "clip_pilot_allowlist_enforced", "value": False})
 
     with TestClient(create_app(), raise_server_exceptions=False) as client:
         yield client

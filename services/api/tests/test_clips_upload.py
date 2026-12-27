@@ -19,7 +19,8 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -50,6 +51,9 @@ class FakeQuery:
         self._parent = parent
         self._filters: list[tuple[str, Any]] = []
         self._gte: list[tuple[str, Any]] = []
+        self._tests: list[Callable[[dict[str, Any]], bool]] = []
+        self._order: str | None = None
+        self._limit: int | None = None
         self._maybe_single = False
         self._op: str | None = None
         self._payload: dict[str, Any] | None = None
@@ -66,6 +70,27 @@ class FakeQuery:
         # matching everything is correct here and keeps the fake honest about
         # what it does NOT model (time windows are covered in test_vendor_clips).
         self._gte.append((column, value))
+        return self
+
+    def is_(self, column: str, value: str) -> FakeQuery:
+        assert value == "null"
+        self._tests.append(lambda row: row.get(column) is None)
+        return self
+
+    def lt(self, column: str, value: Any) -> FakeQuery:
+        self._tests.append(lambda row: row.get(column) is not None and row[column] < value)
+        return self
+
+    def gt(self, column: str, value: Any) -> FakeQuery:
+        self._tests.append(lambda row: row.get(column) is not None and row[column] > value)
+        return self
+
+    def order(self, column: str) -> FakeQuery:
+        self._order = column
+        return self
+
+    def limit(self, size: int) -> FakeQuery:
+        self._limit = size
         return self
 
     def maybe_single(self) -> FakeQuery:
@@ -85,6 +110,8 @@ class FakeQuery:
     def _match(self, row: dict[str, Any]) -> bool:
         if not all(row.get(column) == value for column, value in self._filters):
             return False
+        if not all(test(row) for test in self._tests):
+            return False
         return all(str(row.get(column) or "") >= str(value) for column, value in self._gte)
 
     def execute(self) -> MagicMock:
@@ -93,6 +120,8 @@ class FakeQuery:
             row = dict(self._payload)
             self._parent.enforce_unique(row)
             row.setdefault("id", f"{self._parent.name}-{len(self._parent.rows)}")
+            if self._parent.name == "webhook_events":
+                row.setdefault("created_at", datetime.now(UTC).isoformat())
             self._parent.rows.append(row)
             return MagicMock(data=[row])
 
@@ -106,6 +135,9 @@ class FakeQuery:
             return MagicMock(data=updated)
 
         rows = [dict(row) for row in self._parent.rows if self._match(row)]
+        if self._order is not None:
+            order = self._order
+            rows = sorted(rows, key=lambda row: str(row[order]))[: self._limit]
         if self._maybe_single:
             return MagicMock(data=rows[0] if rows else None)
         return MagicMock(data=rows)

@@ -7,6 +7,7 @@ from typing import Any
 from app.core.internal_token import InternalTokenMisconfigured, resolve_internal_token, tokens_match
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.routers.webhooks_cloudinary import finish_stored_callbacks
 from app.services.payments.lenco.client import LencoStrategy
 from app.services.payments.registry import get as get_payment_strategy
 from app.services.payouts.batching import run_payout_batch
@@ -139,3 +140,12 @@ async def expired_licences_sweeper_tick() -> dict[str, int]:
         "listings_removed": stats.listings_removed,
         "audit_rows": stats.audit_rows,
     }
+
+
+@router.post(
+    "/clip-callbacks",
+    dependencies=[Depends(require_internal_sweepers_token)],
+)
+def clip_callbacks_tick() -> dict[str, int]:
+    """Finish stored Cloudinary callbacks whose work broke. Counts each clip's cost once."""
+    return finish_stored_callbacks(next(get_supabase_client()))
