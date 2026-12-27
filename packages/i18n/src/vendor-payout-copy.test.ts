@@ -12,11 +12,11 @@ const messagesRoot = join(fileURLToPath(new URL("../messages", import.meta.url))
 
 /** King's exact payout threshold + fee wording (B3a / C-U7). */
 export const VENDOR_PAYOUT_PROMISE =
-  "When your balance reaches K300, we send it to your Mobile Money within 24 hours. The transfer fee (K8.50) is taken off each payout.";
+  "When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday. The transfer fee (K8.50) is taken off each payout.";
 
 /** Threshold sentence used where the fee line is shown elsewhere (settled copy, 12 Dec). */
 const VENDOR_PAYOUT_THRESHOLD =
-  "When your balance reaches K300, we send it to your Mobile Money within 24 hours.";
+  "When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday.";
 
 const TIME_PROMISE = /\b(daily|approves each payout|paid daily)\b/i;
 
@@ -110,7 +110,7 @@ describe("vendor payout copy (C-U7 / B3a)", () => {
     const fair = (raw.about as Record<string, unknown>).values as Record<string, unknown>;
     const fairBody = (fair.fair as Record<string, unknown>).body as string;
     expect(fairBody).toContain("K300");
-    expect(fairBody).toContain("24");
+    expect(fairBody).toContain("下一个工作日");
   });
 
   it("fr carries the K300 threshold and K8.50 fee on every payout surface", () => {

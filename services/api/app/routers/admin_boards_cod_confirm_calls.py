@@ -13,6 +13,7 @@ from uuid import UUID
 
 from app.deps import get_supabase_client
 from app.routers.admin_base import router as admin_router
+from app.services.orders.admin_lists import load_order_totals
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
@@ -59,7 +60,10 @@ def cod_confirm_calls_board(
     """Cash delivery orders whose customer phone has not been confirmed yet, oldest first."""
     response = (
         service_client.client.table("orders")
-        .select("id, status, total_ngwee, vendor_id, created_at")
+        .select(
+            "id, status, vendor_id, created_at, "
+            "delivery_fee_ngwee, platform_fee_ngwee, coupon_discount_ngwee"
+        )
         .eq("cod", True)
         .eq("fulfilment", "delivery")
         .is_("cod_phone_confirmed_at", "null")
@@ -83,11 +87,12 @@ def cod_confirm_calls_board(
         for vendor_row in vendor_resp.data or []:
             if isinstance(vendor_row, dict):
                 vendors[str(vendor_row["id"])] = str(vendor_row.get("display_name") or "")
+    totals = load_order_totals(service_client.client, rows)
     items = [
         CodConfirmCallRow(
             order_id=row["id"],
             order_status=str(row.get("status") or ""),
-            total_ngwee=max(0, int(row.get("total_ngwee") or 0)),
+            total_ngwee=totals[str(row["id"])],
             vendor_display_name=vendors.get(str(row.get("vendor_id") or ""), "—"),
             placed_at=_parse_timestamp(row.get("created_at")),
         )
