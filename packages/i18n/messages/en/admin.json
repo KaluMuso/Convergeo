@@ -1348,6 +1348,7 @@
       "undoYes": "Yes, undo",
       "undoNo": "Keep it",
       "courierBooked": "A courier is booked for this order. Cancel the courier first, then undo the confirmation.",
+      "ownShop": "This order is from your own shop. Ask another admin to handle the call.",
       "failure": "Could not save this. Refresh the page and try again.",
       "permissionDenied": "You do not have permission to record this call."
     },

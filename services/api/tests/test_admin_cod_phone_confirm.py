@@ -175,3 +175,26 @@ def test_owner_cannot_confirm_own_shop_order_unless_superadmin(
         confirm_cod_phone(service, order_id=ORDER_ID, actor_id=ADMIN_ID, actor_roles=actor_roles)
     assert exc.value.code == "cod_phone_confirm_own_shop"
     assert not fake_client.tables["orders"].rows[-1].get("cod_phone_confirmed_at")
+
+
+def test_owner_cannot_replay_a_confirmation_on_their_own_shop_order(
+    fake_client: FakeSupabaseClient,
+) -> None:
+    shop_id = "aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa"
+    fake_client.tables["vendors"].rows.append({"id": shop_id, "owner_user_id": ADMIN_ID})
+    fake_client.tables["orders"].rows.append(
+        {
+            "id": ORDER_ID,
+            "cod": True,
+            "vendor_id": shop_id,
+            "cod_phone_confirmed_at": "2026-01-01T10:00:00+00:00",
+            "cod_phone_confirmed_by": LOGISTICS_ID,
+        }
+    )
+    service = MagicMock()
+    service.client = fake_client
+    with pytest.raises(AppError) as exc:
+        confirm_cod_phone(
+            service, order_id=ORDER_ID, actor_id=ADMIN_ID, actor_roles=frozenset({"admin"})
+        )
+    assert exc.value.code == "cod_phone_confirm_own_shop"

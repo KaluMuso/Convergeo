@@ -50,6 +50,10 @@ def confirm_cod_phone(
             message="Phone confirmation applies only to cash-on-delivery orders",
             http_status=409,
         )
+    refuse_own_shop_cash_call(
+        service, vendor_id=row.get("vendor_id"), actor_id=actor_id, actor_roles=actor_roles
+    )
+
     if row.get("cod_phone_confirmed_at"):
         return {
             "order_id": order_id,
@@ -57,10 +61,6 @@ def confirm_cod_phone(
             "cod_phone_confirmed_by": row.get("cod_phone_confirmed_by"),
             "idempotent_replay": True,
         }
-
-    refuse_own_shop_cash_call(
-        service, vendor_id=row.get("vendor_id"), actor_id=actor_id, actor_roles=actor_roles
-    )
 
     confirmed_at = datetime.now(UTC).isoformat()
     update = (

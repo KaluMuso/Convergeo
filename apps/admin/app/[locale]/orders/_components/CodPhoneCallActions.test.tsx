@@ -4,7 +4,6 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-
 import { CodPhoneCallActions } from "./CodPhoneCallActions";
 
 const request = vi.hoisted(() => vi.fn());
@@ -89,6 +88,16 @@ describe("CodPhoneCallActions", () => {
     );
     await press("cod-phone-undo-yes");
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("courierBooked");
+  });
+
+  it("says the order is from the admin's own shop when the call is refused for that", async () => {
+    await mount("ready", true);
+    await press("cod-phone-undo");
+    request.mockRejectedValueOnce(
+      new ApiError("cod_phone_confirm_own_shop", "Own shop", { status: 403 }),
+    );
+    await press("cod-phone-undo-yes");
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("ownShop");
   });
 
   it("says when the undo failed, and offers nothing once the order was sent", async () => {
