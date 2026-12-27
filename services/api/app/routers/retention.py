@@ -34,6 +34,7 @@ from app.routers.catalog import (
 from app.services.db_chunk import chunked_in_query
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.moderation.contact_strip import PUBLIC_NOTICE, strip_contacts
+from app.services.notifications.alert_email import hidden_listing_ids
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.pilot_hide import (
     ADS_FLASH_DEALS_FLAG,
@@ -324,12 +325,13 @@ def create_listing_alert(
     _limit(supabase.client, STANDARD_WRITE, user.id)
     listing = _rows(
         supabase.client.table("vendor_listings")
-        .select("id, price_ngwee, status")
+        .select("id, price_ngwee, status, wholesale")
         .eq("id", body.listing_id)
         .eq("status", "active")
         .execute()
     )
-    if not listing:
+    # A wholesale or demo price must never become an alert's baseline.
+    if not listing or hidden_listing_ids(supabase.client, listing):
         raise AppError(code="not_found", message="Listing not found", http_status=404)
     current = _rows(
         supabase.client.table("listing_alert_subscriptions")

@@ -12,7 +12,7 @@ from app.core.internal_token import InternalTokenMisconfigured, resolve_internal
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.listings.availability import is_listing_available
-from app.services.notifications.alert_email import item_facts
+from app.services.notifications.alert_email import hidden_listing_ids, item_facts
 from app.services.notifications.alert_unsubscribe import alert_emails_enabled
 from app.services.notifications.dedupe import enqueue_outbox_row
 from fastapi import APIRouter, Depends, Request
@@ -30,7 +30,7 @@ FREQUENCY_INTERVAL = {
 }
 LISTING_COLUMNS = (
     "id, price_ngwee, status, stock_mode, stock_qty, min_steps, moq, product_class, "
-    "fulfilment_mode, vendor_capacity_per_week, title_override, vendor_id, product_id"
+    "fulfilment_mode, vendor_capacity_per_week, title_override, vendor_id, product_id, wholesale"
 )
 
 
@@ -105,6 +105,8 @@ def run_listing_alerts(client: Any, *, now: datetime, result: TickResult) -> Non
         )
         if row.get("status") == "active"
     }
+    for hidden in hidden_listing_ids(client, list(listings.values())):
+        listings.pop(hidden, None)
     by_email = alert_emails_enabled()
     channel = "email" if by_email else "whatsapp"
     for sub in subs:
