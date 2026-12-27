@@ -976,7 +976,8 @@ BEGIN;
 ALTER TABLE public.ledger_accounts DROP CONSTRAINT ledger_accounts_kind_check;
 ALTER TABLE public.ledger_accounts ADD CONSTRAINT ledger_accounts_kind_check CHECK (kind IN (
   'platform_cash', 'escrow', 'commission_revenue', 'vendor_payable', 'cod_receivable',
-  'fees', 'delivery_revenue', 'organiser_receivable', 'marketing_expense'));
+  'fees', 'delivery_revenue', 'door_payment_suspense', 'organiser_receivable',
+  'marketing_expense'));
 {widen}
 SELECT pg_get_constraintdef(oid) FROM pg_constraint
 WHERE conrelid = 'public.ledger_accounts'::regclass AND conname = 'ledger_accounts_kind_check';
@@ -993,7 +994,7 @@ BEGIN;
 ALTER TABLE public.ledger_accounts DROP CONSTRAINT ledger_accounts_kind_check;
 ALTER TABLE public.ledger_accounts ADD CONSTRAINT ledger_accounts_kind_check CHECK (kind IN (
   'platform_cash', 'escrow', 'commission_revenue', 'vendor_payable', 'cod_receivable',
-  'fees', 'delivery_revenue', 'door_payment_suspense')) NOT VALID;
+  'fees', 'delivery_revenue', 'marketing_expense', 'door_payment_suspense')) NOT VALID;
 {widen}
 SELECT pg_get_constraintdef(oid) FROM pg_constraint
 WHERE conrelid = 'public.ledger_accounts'::regclass AND conname = 'ledger_accounts_kind_check';

@@ -63,7 +63,7 @@
       "subheadline": "Touchez des acheteurs dans toute la Zambie avec des produits, services, événements, fournitures et votre profil professionnel — le tout depuis une seule application vendeur.",
       "secondaryCta": "Voir les commissions",
       "existingSellerCta": "Vous vendez déjà ? Ouvrir le portail vendeur",
-      "freeTierNote": "Une fois votre identité vérifiée et approuvée, vous pouvez publier 30 produits le premier mois, puis 20.",
+      "freeTierNote": "Une fois votre identité vérifiée et approuvée, vous pouvez ajouter jusqu'à 30 produits, brouillons compris. Après votre mois gratuit, 20 peuvent être en ligne à la fois avec le forfait Gratuit.",
       "primaryCta": "Planifier une visite",
       "subheadlineNow": "Touchez des acheteurs dans toute la Zambie avec vos produits et votre profil professionnel — le tout depuis une seule application vendeur."
     },
@@ -138,7 +138,7 @@
       "tiers": {
         "t1": {
           "badge": "Vendeur",
-          "description": "Photo du NRC + selfie. 30 produits le premier mois, puis 20 ; les 5 premières commandes sont plafonnées à K500 chacune.",
+          "description": "Photo du NRC + selfie. Jusqu'à 30 produits, brouillons compris ; après votre mois gratuit, 20 peuvent être en ligne à la fois. Les 5 premières commandes sont plafonnées à K500 chacune.",
           "title": "Commencer à vendre"
         },
         "t2": {
@@ -170,7 +170,7 @@
       "items": {
         "fees": {
           "question": "Y a-t-il des frais mensuels ?",
-          "answer": "Non. La publication sur Convergeo est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. Vous pouvez publier 30 produits le premier mois, puis 20."
+          "answer": "Non. La publication sur Convergeo est gratuite au lancement. Vous ne payez une commission que lorsque vous vendez. Vous pouvez ajouter jusqu'à 30 produits, brouillons compris. Après votre mois gratuit, 20 peuvent être en ligne à la fois avec le forfait Gratuit."
         },
         "payout": {
           "question": "Quand suis-je payé ?",
@@ -1632,6 +1632,10 @@
           "title": "{count, plural, one {# commande vous attend} other {# commandes vous attendent}}",
           "body": "La limite de 14 h est passée. Préparez-les maintenant pour qu'elles partent en premier à la prochaine tournée."
         },
+        "ordersWaitingClosed": {
+          "title": "{count, plural, one {# commande vous attend} other {# commandes vous attendent}}",
+          "body": "Aucune livraison ne part aujourd'hui. Préparez-les maintenant pour qu'elles partent le prochain jour ouvrable."
+        },
         "productsInReview": {
           "title": "{count, plural, one {# produit en attente de vérification} other {# produits en attente de vérification}}",
           "body": "Ces annonces sont actives de votre côté, mais les acheteurs ne les verront pas tant que Convergeo n'aura pas approuvé le produit."
@@ -1732,6 +1736,7 @@
     "refreshing": "Actualisation…",
     "pullToRefresh": "Relâchez pour actualiser",
     "offlineNotice": "Pas de connexion — dernières commandes enregistrées.",
+    "staleNotice": "Impossible d'actualiser pour le moment — voici vos dernières commandes enregistrées.",
     "empty": "Aucune commande ici pour le moment.",
     "emptyCta": "Retour à l'accueil",
     "filters": {
@@ -1791,7 +1796,9 @@
       "beforeBody": "Les livraisons acceptées, emballées et remises au coursier avant 14 h (heure de Lusaka) partent avec les coursiers du jour.",
       "urgentBody": "Moins d'une heure — terminez l'emballage maintenant pour les coursiers du jour.",
       "after": "La limite d'expédition de 14 h est passée",
-      "afterBody": "Les livraisons préparées maintenant partiront à la prochaine tournée. Les retraits ne sont pas concernés."
+      "afterBody": "Les livraisons préparées maintenant partiront à la prochaine tournée. Les retraits ne sont pas concernés.",
+      "closed": "Aucune livraison ne part aujourd'hui",
+      "closedBody": "Les commandes en livraison que vous préparez maintenant partent le prochain jour ouvrable. Les retraits ne sont pas concernés."
     }
   },
   "payouts": {
@@ -1955,7 +1962,7 @@
       "retry": "Réessayer",
       "wrongQr": {
         "title": "Pas un code de retrait",
-        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir le QR de retrait de sa commande depuis WhatsApp ou l'application Convergeo."
+        "body": "Cela ressemble à un billet d'événement ou à un autre QR — pas à un code de retrait de commande. Demandez au client d'ouvrir Mes commandes sur vergeo5.com et de montrer le QR de retrait depuis cette page."
       },
       "offline": {
         "title": "Vérification impossible hors ligne",
@@ -1967,7 +1974,11 @@
       },
       "invalidPin": {
         "title": "PIN invalide",
-        "body": "Le PIN ne correspond pas à cette commande. Demandez au client de vérifier son message WhatsApp."
+        "body": "Le PIN ne correspond pas à cette commande. Demandez au client d'ouvrir Mes commandes sur vergeo5.com et de relire le PIN."
+      },
+      "orderNotFound": {
+        "title": "Commande introuvable",
+        "body": "Aucune commande ne correspond à ce code. Vérifiez le code de commande et réessayez."
       },
       "alreadyClaimed": {
         "title": "Déjà récupérée",
@@ -1975,7 +1986,7 @@
       },
       "staleToken": {
         "title": "Code expiré",
-        "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'actualiser sa page de commande ou son message WhatsApp."
+        "body": "Le client a peut-être un code de retrait plus récent. Demandez-lui d'ouvrir de nouveau Mes commandes sur vergeo5.com."
       },
       "pinLocked": {
         "title": "Trop de PIN incorrects",
@@ -2006,7 +2017,8 @@
         "success": "{count} billets synchronisés",
         "error": "Échec de la synchronisation — vérifiez votre connexion",
         "lastSynced": "Dernière synchronisation {time}",
-        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes"
+        "neverSynced": "Pas encore synchronisé — connectez-vous et synchronisez avant l'ouverture des portes",
+        "tooEarly": "La liste des billets pour scanner sans connexion s'ouvre 12 heures avant le début. Vous pouvez déjà scanner avec une connexion."
       },
       "offline": {
         "title": "Vous êtes hors ligne",
@@ -2089,7 +2101,11 @@
         "holder": "Titulaire : {name}",
         "tier": "Billet : {name}",
         "idCheck": "Contrôle d'identité requis pour ce billet",
-        "scanAnother": "Scanner un autre"
+        "scanAnother": "Scanner un autre",
+        "wrongSession": {
+          "title": "Autre date ou autre événement",
+          "body": "Le billet {ticketId} n'est pas pour la séance que vous contrôlez. Vérifiez la séance en haut de la page."
+        }
       },
       "override": {
         "cta": "Admettre avec une dérogation organisateur",
@@ -2950,7 +2966,8 @@
       "offers": "Offres",
       "coupons": "Coupons",
       "extras": "Options",
-      "source": "S'approvisionner"
+      "source": "S'approvisionner",
+      "enquiries": "Messages des acheteurs"
     }
   },
   "intake": {
@@ -3446,7 +3463,7 @@
     "perMonth": "{price}/mois",
     "usage": "{count} annonces utilisées sur {max}",
     "usageUnlimited": "{count} annonces · sans limite",
-    "kycLimit": "Vous avez atteint la limite d'annonces de votre niveau de vérification. Faites vérifier votre entreprise pour en publier davantage.",
+    "kycLimit": "Vous avez ajouté 30 produits, brouillons compris. C'est la limite tant que vos documents d'entreprise ne sont pas vérifiés.",
     "atLimit": "Vous avez utilisé toutes les annonces de votre formule.",
     "overLimit": "Vous avez plus d'annonces que votre formule ne le permet.",
     "keepSelling": "Rien n'a été supprimé : vos annonces restent en ligne, et vous pouvez continuer à les modifier et à ajouter du stock. Pour ajouter de nouveaux produits, passez à une formule supérieure.",
@@ -3463,7 +3480,7 @@
     "trialNoCharge": "Aucun frais de forfait pendant votre essai gratuit.",
     "picker": {
       "title": "Forfaits",
-      "intro": "Comparez les forfaits. Les prix sont par boutique. Les brouillons ne comptent jamais dans votre limite d'annonces.",
+      "intro": "Comparez les forfaits. Les prix sont par boutique. Un forfait limite les produits en ligne. Les brouillons n'y comptent pas, mais ils comptent dans les 30 produits autorisés avant la vérification de vos documents d'entreprise.",
       "loading": "Chargement des forfaits…",
       "unavailable": "Les forfaits ne sont pas encore disponibles.",
       "annualNote": "Payez un an d'avance et économisez {pct} %.",
@@ -3620,7 +3637,7 @@
   },
   "trial": {
     "banner": "Forfait Business gratuit jusqu'au {date}",
-    "detail": "Aucun frais de forfait pendant votre essai. Votre premier mois commence à l'approbation de votre boutique : 30 produits le premier mois, puis 20."
+    "detail": "Aucun frais de forfait pendant votre mois gratuit, qui commence à l'approbation de votre boutique. Tant que vos documents d'entreprise ne sont pas vérifiés, vous pouvez ajouter jusqu'à 30 produits, brouillons compris. Après le mois gratuit, 20 peuvent être en ligne à la fois avec le forfait Gratuit."
   },
   "extras": {
     "title": "Options payantes",
@@ -3913,5 +3930,33 @@
         "errorBody": "Vérifiez votre connexion, puis réessayez."
       }
     }
+  },
+  "enquiries": {
+    "title": "Messages des acheteurs",
+    "intro": "Les questions des acheteurs sur vos produits, services et événements.",
+    "loading": "Chargement des messages…",
+    "loadFailed": "Impossible de charger vos messages. Vérifiez votre connexion et réessayez.",
+    "retry": "Réessayer",
+    "empty": "Aucun message pour le moment.",
+    "unknownSubject": "Une annonce",
+    "you": "Vous",
+    "them": "Acheteur",
+    "statusOpen": "Réponse attendue",
+    "statusAnswered": "Répondu",
+    "statusClosed": "Fermée",
+    "replyLabel": "Votre réponse",
+    "send": "Envoyer la réponse",
+    "sending": "Envoi…",
+    "sendFailed": "Votre réponse n'a pas été envoyée. Réessayez.",
+    "close": "Fermer la conversation",
+    "closeConfirm": "Oui, fermer",
+    "closeCancel": "Garder ouverte",
+    "closing": "Fermeture…",
+    "closeFailed": "Impossible de fermer cette conversation. Réessayez.",
+    "closedNote": "Cette conversation est fermée. Aucun nouveau message ne peut être envoyé.",
+    "sent": "Message envoyé.",
+    "sendRejected": "Ce message contient un contenu non autorisé. Modifiez-le et réessayez.",
+    "tooFast": "Vous envoyez trop vite. Attendez quelques minutes et réessayez.",
+    "older": "Voir les conversations plus anciennes"
   }
 }

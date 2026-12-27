@@ -1020,6 +1020,8 @@
       "retry": "重试",
       "title": "纠纷审核",
       "summary": "订单 {orderId} · {status} · {vendor}",
+      "customerStatement": "买家的说明",
+      "customerStatementEmpty": "没有保存买家的留言。",
       "vendorResponse": "商家回复",
       "evidenceTitle": "证据",
       "contextTitle": "订单背景",
@@ -1478,7 +1480,7 @@
     },
     "overview": {
       "commercialTitle": "订单与付款",
-      "commercialHint": "仅来自订单和付款数据。已付款指付款成功。",
+      "commercialHint": "仅来自订单和付款数据。已付款指在线付款成功，或现金已登记收取。",
       "behaviourTitle": "购物者行为",
       "dailyTitle": "每日已付款 GMV",
       "reconciliation": {

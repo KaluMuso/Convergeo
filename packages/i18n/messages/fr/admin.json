@@ -744,7 +744,7 @@
         "approve": "Approuver",
         "reject": "Rejeter",
         "rejectReason": "Motif du rejet",
-        "rejectReasonPlaceholder": "Expliquez pourquoi ce produit a été rejeté",
+        "rejectReasonPlaceholder": "Expliquez pourquoi ce produit a été rejeté. La boutique le verra.",
         "cancel": "Annuler",
         "submitting": "Enregistrement…",
         "success": "Décision enregistrée.",
@@ -765,7 +765,7 @@
       "review": "Examiner",
       "approve": "Approuver",
       "reject": "Rejeter",
-      "rejectReasonShort": "Motif (min. 3 caractères)"
+      "rejectReasonShort": "Motif (min. 3 caractères). La boutique le verra."
     }
   },
   "flags": {
@@ -1319,6 +1319,8 @@
       "retry": "Réessayer",
       "title": "Examen du litige",
       "summary": "Commande {orderId} · {status} · {vendor}",
+      "customerStatement": "Ce que l'acheteur a écrit",
+      "customerStatementEmpty": "Aucun message de l'acheteur n'a été enregistré.",
       "vendorResponse": "Réponse du vendeur",
       "evidenceTitle": "Preuves",
       "contextTitle": "Contexte de la commande",
@@ -1845,7 +1847,7 @@
     },
     "overview": {
       "commercialTitle": "Commandes et paiements",
-      "commercialHint": "Issu uniquement des commandes et des paiements. Payé signifie un paiement réussi.",
+      "commercialHint": "Issu uniquement des commandes et des paiements. Payé signifie un paiement en ligne réussi, ou des espèces enregistrées comme encaissées.",
       "behaviourTitle": "Comportement des acheteurs",
       "dailyTitle": "GMV payé par jour",
       "reconciliation": {
@@ -3094,6 +3096,10 @@
     "notifications": {
       "title": "Notifications échouées",
       "hint": "Aucun compteur de notifications échouées n'est encore disponible dans cette console. Consultez le journal support pour l'historique des messages."
+    },
+    "returns": {
+      "title": "Retours en attente de la boutique",
+      "hint": "Demandes de retour auxquelles la boutique n'a pas encore répondu."
     }
   },
   "app": {

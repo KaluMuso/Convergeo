@@ -1,6 +1,19 @@
 @import "tailwindcss";
 @import "@vergeo/ui/styles/theme.css";
 
+/* Shared form controls: their checked/disabled/invalid utilities are used only inside
+   packages/ui, so without these the chosen radio/checkbox/switch look empty. */
+@source "../../../packages/ui/src/checkbox.tsx";
+@source "../../../packages/ui/src/field-styles.ts";
+@source "../../../packages/ui/src/radio.tsx";
+@source "../../../packages/ui/src/select.tsx";
+@source "../../../packages/ui/src/textarea.tsx";
+@source "../../../packages/ui/src/input.tsx";
+@source "../../../packages/ui/src/otp-field.tsx";
+@source "../../../packages/ui/src/search-field.tsx";
+@source "../../../packages/ui/src/tabs.tsx";
+@source "../../../packages/ui/src/form-field.tsx";
+
 /* packages/ui is not in Tailwind's auto source scan (see theme.css), so the
    shared BottomNav's positioning utilities were purged in the vendor app: the
    mobile nav sat over the top of every page and hid its heading at 360px.
@@ -9,6 +22,7 @@
 @source "../../../packages/ui/src/stat-card.tsx";
 /* Without this the Switch track and thumb have no size and the thumb covers its label. */
 @source "../../../packages/ui/src/switch.tsx";
+@source "../../../packages/ui/src/enquiry-inbox.tsx";
 @source inline("fixed inset-x-0 bottom-0 z-50 border-t md:hidden mx-auto flex h-14 max-w-lg list-none items-stretch justify-around p-0 min-w-0 flex-1 relative min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 px-1 py-1 text-micro font-medium transition-[color,transform] duration-fast ease-std motion-reduce:transition-none text-primary text-text-3 h-6 w-6 absolute -right-1.5 -top-1 min-h-4 min-w-4 rounded-pill bg-accent text-[0.625rem] font-semibold leading-none text-surface truncate");
 
 html,
