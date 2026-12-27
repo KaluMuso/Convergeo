@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { bookAVisitPath } from "../../../../../lib/book-a-visit";
 
+import { allLive, NOTHING_LIVE, type SellLive } from "./sell-live";
 import { getVendorLoginUrl, getVendorPortalUrl } from "./vendor-app";
 
 type PitchTranslator = {
@@ -14,6 +15,7 @@ type PitchTranslator = {
 type HeroProps = {
   locale: string;
   t: PitchTranslator;
+  live?: SellLive;
 };
 
 const VERTICAL_KEYS = ["products", "services", "events", "supplies", "directory"] as const;
@@ -26,7 +28,11 @@ const VERTICAL_COLORS: Record<(typeof VERTICAL_KEYS)[number], string> = {
   directory: tokens.colors.catHealth,
 };
 
-export function Hero({ locale, t }: HeroProps) {
+export function Hero({ locale, t, live = NOTHING_LIVE }: HeroProps) {
+  const full = allLive(live);
+  const verticals = VERTICAL_KEYS.filter(
+    (key) => key === "products" || key === "directory" || live[key],
+  );
   const loginUrl = getVendorLoginUrl(locale);
   const portalUrl = getVendorPortalUrl(locale);
 
@@ -44,7 +50,9 @@ export function Hero({ locale, t }: HeroProps) {
             {t("hero.headline")}{" "}
             <em className="not-italic text-primary">{t("hero.headlineEmphasis")}</em>
           </h1>
-          <p className="text-body leading-relaxed text-text-2">{t("hero.subheadline")}</p>
+          <p className="text-body leading-relaxed text-text-2">
+            {t(full ? "hero.subheadline" : "hero.subheadlineNow")}
+          </p>
           <p className="text-sm text-text-3">{t("hero.freeTierNote")}</p>
         </div>
 
@@ -85,10 +93,10 @@ export function Hero({ locale, t }: HeroProps) {
 
         <div className="space-y-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-text-2">
-            {t("valueProps.heading")}
+            {t(full ? "valueProps.heading" : "valueProps.headingNow")}
           </h2>
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {VERTICAL_KEYS.map((key) => (
+            {verticals.map((key) => (
               <li key={key} className="rounded-lg border border-border bg-surface p-4 shadow-sm">
                 <div className="mb-2">
                   <Pill color={VERTICAL_COLORS[key]} label={t(`valueProps.${key}.title`)} />
