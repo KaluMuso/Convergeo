@@ -105,8 +105,6 @@ STATUS_UPDATE_ALLOWLIST = {
     APP_DIR / "services/kyc/state_machine.py",
     APP_DIR / "services/coupons/manage.py",
     APP_DIR / "services/returns/lane1.py",
-    # _mark_refund_failed_for_cap writes "failed" without a status compare-and-swap.
-    APP_DIR / "services/refunds/execute.py",
 }
 
 

@@ -6,6 +6,7 @@ import logging
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from typing import Any, Literal, Protocol, cast
 
@@ -24,6 +25,7 @@ from app.services.escrow.release_accounting import (
 from app.services.ledger.engine import post_transaction
 from app.services.ledger.templates import LedgerTemplate
 from app.services.offers.returns_guard import assert_service_booking_not_consumed
+from app.services.payments.references import make_refund_reference
 from app.services.payouts.gate import (
     REFUND_UNAVAILABLE_PAYOUTS_DISABLED,
     assert_customer_refund_allowed,
@@ -39,7 +41,10 @@ from app.services.refunds.math import (
     compute_lane2_refund,
 )
 from app.services.refunds.payout_port import CustomerRail, initiate_customer_refund_payout
-from app.services.refunds.state import mark_refund_awaiting_payout
+from app.services.refunds.state import (
+    mark_processing_refund_failed,
+    mark_refund_awaiting_payout,
+)
 from postgrest.exceptions import APIError
 
 Lane = Literal[1, 2]
@@ -49,6 +54,9 @@ _UNIQUE_VIOLATION = "23505"
 
 
 logger = logging.getLogger(__name__)
+
+#: Far longer than any request runs, so an older ``processing`` refund has no live caller.
+_ABANDONED_AFTER = timedelta(minutes=15)
 
 
 def _stable_ledger_key_base(idempotency_key: str | None, order_id: str) -> str:
@@ -721,18 +729,54 @@ def _mark_refund_failed_for_cap(
 ) -> None:
     """Best-effort ``failed`` marking for a refund the cap rejected.
 
-    If this write errors the row stays ``processing``; that is safe because a
-    same-key retry resumes through ``_resume_processing_refund``, which re-checks the
-    cap before doing anything. The caller still raises the original cap error.
+    Only a row still ``processing`` is marked: another call with the same key may already
+    have queued the customer's payout, and hiding that row as ``failed`` would drop a live
+    payout from the paid-amount cap. If this write errors the row stays ``processing``;
+    that is safe because a same-key retry resumes through ``_resume_processing_refund``,
+    which re-checks the cap before doing anything. The caller still raises the original
+    cap error.
     """
     failed_breakdown = dict(breakdown)
     failed_breakdown["rejected_reason"] = "refund_exceeds_paid"
     try:
-        service_client.client.table("refunds").update(
-            {"status": "failed", "breakdown": failed_breakdown}
-        ).eq("id", refund_id).execute()
+        marked = mark_processing_refund_failed(
+            service_client, refund_id=refund_id, breakdown=failed_breakdown
+        )
     except Exception:
         logger.exception("could not mark capped refund %s failed", refund_id)
+        return
+    if not marked:
+        logger.warning("capped refund %s had already moved on; left unchanged", refund_id)
+
+
+def _nothing_stands_behind(
+    service_client: ServiceRoleClient, refund: dict[str, Any], ledger_key_base: str
+) -> bool:
+    """True when a ``processing`` refund is surely abandoned: no money moved, none can.
+
+    The first call may still be working on this very row: it posts the ledger and creates
+    the payout while the row stays ``processing``. Marking it ``failed`` then would hide a
+    live payout from the paid-amount cap. So it must be old enough that no request can
+    still be running, with no posting and no payout. Otherwise it stays ``processing`` and
+    keeps counting, which is the safe side.
+    """
+    try:
+        created_at = datetime.fromisoformat(str(refund.get("created_at")))
+    except ValueError:
+        return False
+    if created_at.tzinfo is None or datetime.now(UTC) - created_at < _ABANDONED_AFTER:
+        return False
+    client = service_client.client
+    behind = [
+        client.table("ledger_transactions").select("id").eq("idempotency_key", key)
+        for key in (f"{ledger_key_base}-ledger", f"{ledger_key_base}-clawback")
+    ]
+    behind.append(
+        client.table("payouts")
+        .select("id")
+        .eq("lenco_reference", make_refund_reference(ledger_key_base))
+    )
+    return not any(_rows(query.limit(1).execute()) for query in behind)
 
 
 def _resume_processing_refund(
@@ -805,7 +849,10 @@ def _resume_processing_refund(
                 new_promo_return_ngwee=0,
             )
         except AppError:
-            _mark_refund_failed_for_cap(service_client, refund_id=refund_id, breakdown=breakdown)
+            if _nothing_stands_behind(service_client, existing, ledger_key_base):
+                _mark_refund_failed_for_cap(
+                    service_client, refund_id=refund_id, breakdown=breakdown
+                )
             raise
 
     return _complete_refund_money_path(
