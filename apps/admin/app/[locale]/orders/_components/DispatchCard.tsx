@@ -5,6 +5,7 @@ import { formatK } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { useAdminPermissions } from "../../../../lib/roles-api";
 import { classifyAdminRequestError } from "../../_components/admin-request";
 
 import { ordersApi } from "./api";
@@ -27,6 +28,7 @@ import {
   targetStatusFor,
   whatsAppShareUrl,
 } from "./dispatch-board-model";
+import { isPinReasonReady, PinReasonField } from "./PinReasonField";
 
 type DispatchCardProps = {
   dispatch: Dispatch;
@@ -55,6 +57,9 @@ export function DispatchCard({
   onChanged,
 }: DispatchCardProps) {
   const t = useTranslations("admin.dispatch");
+  const tPin = useTranslations("admin.orders.pinReason");
+  const permissions = useAdminPermissions();
+  const mayFinishWithoutPin = !permissions || permissions.unrestricted;
   const [openAction, setOpenAction] = useState<DispatchAction | null>(null);
   const [courierRef, setCourierRef] = useState(dispatch.courier_reference ?? "");
   const [reason, setReason] = useState("");
@@ -71,6 +76,11 @@ export function DispatchCard({
   const [cashMethod, setCashMethod] = useState<"cash" | "mobile_money">("cash");
   const [costText, setCostText] = useState(ngweeToKwachaText(dispatch.actual_cost_ngwee ?? null));
 
+  // Asked for only after the API says the buyer's delivery PIN was never entered.
+  const [pinReasonAsked, setPinReasonAsked] = useState(false);
+  const [pinReason, setPinReason] = useState("");
+  const pinOverride = pinReasonAsked ? { pin_override_reason: pinReason.trim() } : {};
+
   const actions = flagEnabled ? actionsFor(dispatch) : [];
   const stale = isStale(dispatch);
 
@@ -86,6 +96,18 @@ export function DispatchCard({
     };
     if (err instanceof ApiError && known[err.code]) {
       setError(t(known[err.code] as string));
+      return;
+    }
+    if (err instanceof ApiError && err.code === "delivery_pin_required" && mayFinishWithoutPin) {
+      setPinReasonAsked(true);
+      setError(tPin("required"));
+      return;
+    }
+    if (
+      err instanceof ApiError &&
+      (err.code === "delivery_pin_override_forbidden" || err.code === "delivery_pin_required")
+    ) {
+      setError(tPin("forbidden"));
       return;
     }
     if (err instanceof ApiError && err.code === "dispatch_invalid_transition") {
@@ -123,7 +145,15 @@ export function DispatchCard({
     }
   };
 
+  const needsPinReason =
+    pinReasonAsked &&
+    ((openAction === "complete" && code.trim().length === 0) || openAction === "deliverWithPhoto");
+
   const submitAction = async (action: DispatchAction) => {
+    if (needsPinReason && !isPinReasonReady(pinReason)) {
+      setError(tPin("tooShort"));
+      return;
+    }
     if (action === "complete") {
       const proofIsCode = code.trim().length > 0;
       if (proofIsCode && !isHandoverCodeWellFormed(code)) {
@@ -146,6 +176,7 @@ export function DispatchCard({
           pod_photo_public_id: proofIsCode ? null : podId.trim(),
           cod_collected_ngwee: cash,
           cod_collected_method: cashDue > 0 ? cashMethod : null,
+          ...(proofIsCode ? {} : pinOverride),
         },
         t("complete.success"),
       );
@@ -243,6 +274,7 @@ export function DispatchCard({
       failure_reason: action === "fail" ? reason.trim() : null,
       failure_code: action === "fail" ? failureCode : null,
       pod_photo_public_id: action === "deliverWithPhoto" ? podId.trim() : null,
+      ...(action === "deliverWithPhoto" ? pinOverride : {}),
     });
   };
 
@@ -586,6 +618,13 @@ export function DispatchCard({
                 </p>
               )}
             </div>
+          ) : null}
+          {needsPinReason ? (
+            <PinReasonField
+              id={`dispatch-${dispatch.id}`}
+              value={pinReason}
+              onChange={setPinReason}
+            />
           ) : null}
           {openAction === "returned" ? (
             <label className="block space-y-1 text-sm">

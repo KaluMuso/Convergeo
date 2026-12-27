@@ -243,6 +243,9 @@ class TestLegalTransitions:
             status=from_status.value,
             fulfilment=fulfilment,
         )
+        # This matrix test is about the state machine, not the buyer PIN (#1811, covered in
+        # test_delivery_pin_db.py): treat the order as a legacy one with no PIN.
+        db.run(f"DELETE FROM public.order_delivery_pins WHERE order_id = '{order_id}';")
         # PAY-01: fulfilment-progress events require a successful prepaid payment.
         from app.services.orders.state import PREPAID_PAYMENT_REQUIRED_EVENTS
 

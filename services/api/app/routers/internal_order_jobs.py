@@ -280,6 +280,11 @@ WHERE o.status = 'shipped'
     ORDER BY dr.created_at DESC, dr.id DESC
     LIMIT 1
   ), '') NOT IN ('failed', 'cancelled')
+  -- No automatic payment after 7 days without the buyer PIN: those go to the admin queue.
+  AND NOT EXISTS (
+    SELECT 1 FROM public.order_delivery_pins dp
+    WHERE dp.order_id = o.id AND dp.verified_at IS NULL
+  )
   {cursor_filter}
 ORDER BY o.id ASC
 LIMIT {int(limit)};

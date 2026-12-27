@@ -251,12 +251,28 @@ BEGIN
     WHERE customer_id = {customer_sql} AND cod
       AND checkout_group_id <> {session_sql}
       AND status NOT IN ({closed})
+      -- King 25 Dec: an order an admin must settle for want of the buyer PIN does not block
+      -- the next one. Its amount still counts towards the open cash total.
+      AND NOT EXISTS (
+        SELECT 1 FROM public.delivery_pin_admin_queue q WHERE q.order_id = orders.id
+      )
   ) THEN
     RAISE EXCEPTION '{COD_OPEN_ORDER_MARKER}';
   END IF;
 END
 $codlimit$;
 """
+
+
+def _cod_check_ids(response: Any, column: str) -> set[str]:
+    data = getattr(response, "data", None)
+    if not isinstance(data, list):
+        raise AppError(
+            code="checkout.cod_check_unavailable",
+            message="We could not check your cash on delivery orders. Please try again.",
+            http_status=503,
+        )
+    return {str(row[column]) for row in data}
 
 
 def enforce_one_open_cod_order(client: Any, *, customer_id: str, checkout_group_id: str) -> None:
@@ -274,15 +290,19 @@ def enforce_one_open_cod_order(client: Any, *, customer_id: str, checkout_group_
         .eq("cod", True)
         .neq("checkout_group_id", checkout_group_id)
         .not_.in_("status", list(_CLOSED_ORDER_STATUSES))
-        .limit(1)
         .execute()
     )
-    data = getattr(response, "data", None)
-    if not isinstance(data, list):
-        raise AppError(
-            code="checkout.cod_check_unavailable",
-            message="We could not check your cash on delivery orders. Please try again.",
-            http_status=503,
-        )
-    if data:
+    open_ids = _cod_check_ids(response, "id")
+    if not open_ids:
+        return
+    # King 25 Dec: an order that waits for an admin because the buyer PIN was never entered
+    # does not block the next one (its amount still counts towards the open cash total).
+    waiting = _cod_check_ids(
+        client.table("delivery_pin_admin_queue")
+        .select("order_id")
+        .in_("order_id", sorted(open_ids))
+        .execute(),
+        "order_id",
+    )
+    if open_ids - waiting:
         raise cod_open_order_error()

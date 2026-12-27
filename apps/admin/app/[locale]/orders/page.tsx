@@ -9,6 +9,7 @@ import { AdminPage } from "../_components/admin-page";
 
 import { CodConfirmCallsPanel } from "./_components/CodConfirmCallsPanel";
 import { OrderSearch } from "./_components/OrderSearch";
+import { PinQueuePanel } from "./_components/PinQueuePanel";
 
 import type { Metadata } from "next";
 
@@ -60,6 +61,7 @@ export default async function OrdersPage({ params }: PageProps) {
         ]}
       />
       <CodConfirmCallsPanel locale={locale} />
+      <PinQueuePanel locale={locale} />
       <OrderSearch locale={locale} />
     </AdminPage>
   );
