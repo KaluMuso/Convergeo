@@ -517,7 +517,9 @@ FROM public.orders WHERE id = '{order_id}';
         assert again.dispatch.id != dispatch_id
 
     def test_pod_photo_delivery_requires_public_id(self, db: PgConn) -> None:
+        db.run("UPDATE public.feature_flags SET enabled = true WHERE flag = 'delivery_pin';")
         order_id, _courier, dispatch_id = _create(db)
+        db.run("UPDATE public.feature_flags SET enabled = false WHERE flag = 'delivery_pin';")
         _advance_to_picked_up(dispatch_id)
         with pytest.raises(AppError) as exc:
             dispatch_service.transition_dispatch_admin(
@@ -531,13 +533,67 @@ FROM public.orders WHERE id = '{order_id}';
                 actor_id=ADMIN_ID,
                 pod_photo_public_id="https://evil.example/x.jpg",
             )
+        # #1811: a photo is not the buyer's PIN. Without a written reason the order gate
+        # refuses, and nothing moves (the dispatch stays picked up).
+        with pytest.raises(AppError) as pin_exc:
+            dispatch_service.transition_dispatch_admin(
+                dispatch_id=dispatch_id,
+                to_status=DispatchStatus.DELIVERED,
+                actor_id=ADMIN_ID,
+                pod_photo_public_id="convergeo/pod/ord-1",
+            )
+        assert pin_exc.value.code == "delivery_pin_required"
+        assert fetch_dispatch(dispatch_id).status is DispatchStatus.PICKED_UP
+        # A padded short reason is refused (422) BEFORE the dispatch or cash is committed.
+        for bad in (
+            "  short     ",
+            " " * 12,
+            "reason with a NUL \x00 byte inside",
+            "reason with $order_authority$ marker",
+        ):
+            with pytest.raises(AppError) as short_exc:
+                dispatch_service.transition_dispatch_admin(
+                    dispatch_id=dispatch_id,
+                    to_status=DispatchStatus.DELIVERED,
+                    actor_id=ADMIN_ID,
+                    pod_photo_public_id="convergeo/pod/ord-1",
+                    pin_override_reason=bad,
+                )
+            assert short_exc.value.http_status == 422
+            assert fetch_dispatch(dispatch_id).status is DispatchStatus.PICKED_UP
+        # A long note is not a reason: only the explicit field overrides.
+        with pytest.raises(AppError) as note_exc:
+            dispatch_service.transition_dispatch_admin(
+                dispatch_id=dispatch_id,
+                to_status=DispatchStatus.DELIVERED,
+                actor_id=ADMIN_ID,
+                pod_photo_public_id="convergeo/pod/ord-1",
+                note="A long note that is not an override reason",
+            )
+        assert note_exc.value.code == "delivery_pin_required"
+        with pytest.raises(AppError) as complete_exc:  # the one-step /complete path too
+            dispatch_service.complete_delivery(
+                dispatch_id=dispatch_id,
+                actor_id=ADMIN_ID,
+                handover_code=None,
+                pod_photo_public_id="convergeo/pod/ord-1",
+                cod_collected_ngwee=fetch_dispatch(dispatch_id).cod_amount_ngwee,
+                cod_collected_method="cash",
+            )
+        assert complete_exc.value.code == "delivery_pin_required"
+        assert fetch_dispatch(dispatch_id).status is DispatchStatus.PICKED_UP
         dispatch_service.transition_dispatch_admin(
             dispatch_id=dispatch_id,
             to_status=DispatchStatus.DELIVERED,
             actor_id=ADMIN_ID,
             pod_photo_public_id="convergeo/pod/ord-1",
+            pin_override_reason="Buyer was away, neighbour signed, photo attached",
         )
         assert fetch_dispatch(dispatch_id).delivered_via == "pod_photo"
+        assert db.run(
+            f"SELECT count(*) FROM public.audit_log WHERE entity_id = '{order_id}' "
+            "AND action = 'order.delivered_without_pin';"
+        ).rows == ["1"]
         assert _order_status(db, order_id) == "delivered"
 
     def test_db_guard_rejects_illegal_raw_update(self, db: PgConn) -> None:

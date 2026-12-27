@@ -331,5 +331,18 @@
     "previous": "Previous",
     "next": "Next",
     "page": "Page {page} of {total}"
+  },
+  "deliveryPin": {
+    "title": "Your delivery PIN",
+    "body": "Give this PIN only when your order is in your hands. It tells us that it arrived.",
+    "someoneElse": "Is someone else taking the order for you? Send them the PIN and ask them to give it only when the order arrives.",
+    "keepSafe": "Convergeo will never call or message you to ask for this PIN.",
+    "show": "Show my PIN",
+    "loading": "Getting your PIN…",
+    "hide": "Hide PIN",
+    "gone": "This order no longer needs a PIN.",
+    "needsReview": "There were too many wrong tries, so this PIN no longer works. Convergeo will check the delivery with you.",
+    "error": "We couldn't get your PIN. Check your internet and try again.",
+    "pinAria": "Your delivery PIN is {pin}"
   }
 }

@@ -123,6 +123,8 @@ UNVERIFIED: dict[tuple[str, str], str] = {
     ("PATCH", "/account/addresses/{address_id}"): _BODY
     + "; covered by test_account_addresses_authz.py",
     ("GET", "/account/orders/{order_id}/delivery"): _NO_DB,
+    ("GET", "/account/orders/{order_id}/delivery-pin"): _NO_DB
+    + "; covered by test_delivery_pin_db.py (only the buyer reads the PIN)",
     ("GET", "/account/orders/{order_id}/door-payment"): _NO_DB
     + "; covered by test_owner_scoped_artifacts.py",
     ("POST", "/account/orders/{order_id}/door-payment"): _NO_DB
@@ -153,6 +155,8 @@ UNVERIFIED: dict[tuple[str, str], str] = {
     ("POST", "/disputes/{dispute_id}/respond"): _NO_DB + "; covered by test_disputes_authz.py",
     ("GET", "/vendor/orders/{order_id}/delivery"): _NO_DB
     + "; covered by test_vendor_order_actions_authz.py",
+    ("POST", "/vendor/orders/{order_id}/delivered"): _NO_DB
+    + "; covered by test_delivery_pin_db.py (wrong shop never burns a PIN try)",
 }
 
 # Idempotent deletes pinned to the caller (``.eq(id, X).eq(user_id, me)``): they answer

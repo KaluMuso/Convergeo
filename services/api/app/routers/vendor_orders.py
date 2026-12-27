@@ -12,6 +12,7 @@ from app.services.branches.context import scope_owner_vendor_query
 from app.services.listings.variants import snapshot_options
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.order_item_titles import display_title, resolve_missing_titles
+from app.services.orders import delivery_pin
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.events import emit_order_lifecycle
 from app.services.orders.state import (
@@ -105,6 +106,8 @@ class OrderDetailResponse(StrictModel):
     customer_phone: str | None = None
     #: Cash order whose phone confirmation is not recorded yet: it cannot be marked sent.
     cash_phone_confirm_pending: bool = False
+    #: Whether this shop must enter the buyer's delivery PIN. The PIN itself is never sent here.
+    delivery_pin_state: delivery_pin.ShopPinState = "none"
     items: list[OrderItemSummary]
     timeline: list[OrderEventSummary]
     available_actions: list[VendorActionName]
@@ -320,6 +323,27 @@ def courier_dispatch_owns_shipping(order_id: str | None = None) -> bool:
         "AND status IN ('requested', 'accepted', 'picked_up');"
     )
     return bool(result.ok and result.rows and result.rows[0] != "0")
+
+
+def courier_delivers_order(order_id: str) -> bool:
+    """True when a Convergeo courier carries (or tried to carry) this order.
+
+    The buyer's PIN, the shop's PIN entry and the shop's delivered route all use this one rule,
+    so the buyer never gets a PIN the shop cannot use. It looks at the order's own dispatch and
+    not at the ``courier_dispatch`` flag: switching that flag must not strand an order that is
+    already on its way. An attempt that failed before pickup does not count: the parcel never
+    left the shop, so the shop may still deliver it. A failed lookup counts as a courier, so
+    nobody is handed a wrong code.
+    """
+    result = run_sql_script(
+        "SELECT count(*)::text FROM public.dispatch_requests "
+        f"WHERE order_id = {sql_literal(order_id)}::uuid AND (picked_up_at IS NOT NULL "
+        "OR status IN ('requested', 'accepted', 'picked_up', 'delivered'));"
+    )
+    if not result.ok or not result.rows:
+        logger.warning("courier_delivers_order_lookup_failed", extra={"order_id": order_id})
+        return True
+    return result.rows[0] != "0"
 
 
 def _available_vendor_actions(
@@ -556,6 +580,11 @@ def _build_order_detail(
     fulfilment = str(order_row["fulfilment"])
     paid = _is_paid_order(service_client, order_row)
     cod = bool(order_row.get("cod"))
+    by_courier = fulfilment == "delivery" and courier_dispatch_owns_shipping(order_id)
+    # A Convergeo courier proves the handover with the courier code, so the shop enters nothing.
+    needs_pin_check = (
+        status == "shipped" and fulfilment == "delivery" and not courier_delivers_order(order_id)
+    )
     return OrderDetailResponse(
         id=order_id,
         status=status,
@@ -567,6 +596,7 @@ def _build_order_detail(
         customer_id=str(order_row["customer_id"]),
         customer_phone=_load_cod_customer_phone(service_client, order_row),
         cash_phone_confirm_pending=cod and not order_row.get("cod_phone_confirmed_at"),
+        delivery_pin_state=delivery_pin.shop_pin_state(order_id) if needs_pin_check else "none",
         items=_load_order_items(service_client, order_id),
         timeline=_load_order_timeline(service_client, order_id),
         available_actions=_available_vendor_actions(
@@ -574,7 +604,7 @@ def _build_order_detail(
             fulfilment=fulfilment,
             paid=paid,
             cod=cod,
-            courier_dispatch=fulfilment == "delivery" and courier_dispatch_owns_shipping(order_id),
+            courier_dispatch=by_courier,
         ),
     )
 

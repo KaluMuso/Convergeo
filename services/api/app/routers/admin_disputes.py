@@ -6,13 +6,14 @@ from uuid import UUID
 
 from app.core.admin_audit import AdminAuditRecorder, get_admin_audit_recorder
 from app.core.admin_pii import can_view_full_phone, phone_for_admin, phone_matches
-from app.core.auth import CurrentUser, get_current_user, require_role
+from app.core.auth import CurrentUser, get_current_user, is_full_admin, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.services.disputes.evidence_paths import order_dispute_evidence_path_matches
 from app.services.disputes.service import ResolveDecision, resolve
 from app.services.order_item_titles import display_title, resolve_missing_titles
+from app.services.orders.state import delivery_pin_unverified
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, model_validator
 
@@ -613,7 +614,24 @@ async def get_dispute_detail(
     )
 
 
-_MONEY_STOP_CODES = frozenset({"dispute_release_not_posted", "dispute_release_already_posted"})
+DISPUTE_PIN_FORBIDDEN = "dispute_release_without_pin_forbidden"
+_MONEY_STOP_CODES = frozenset(
+    {"dispute_release_not_posted", "dispute_release_already_posted", DISPUTE_PIN_FORBIDDEN}
+)
+
+
+def _require_full_admin_to_pay_without_pin(
+    user: CurrentUser, *, order_id: str, decision: AdminDecisionType
+) -> None:
+    """Paying the shop while the buyer's PIN was never entered is a full-admin decision (#1811)."""
+    if decision == "full_refund" or is_full_admin(user):
+        return
+    if delivery_pin_unverified(order_id):
+        raise AppError(
+            code=DISPUTE_PIN_FORBIDDEN,
+            message="Only a full admin can pay the shop when the buyer's PIN was not entered",
+            http_status=403,
+        )
 
 
 @disputes_router.post("/{dispute_id}/decide", response_model=DecideDisputeResponse)
@@ -640,6 +658,9 @@ async def decide_dispute(
 
     resolve_decision = _map_admin_decision(body.decision)
     try:
+        _require_full_admin_to_pay_without_pin(
+            current_user, order_id=str(dispute_row["order_id"]), decision=body.decision
+        )
         record = resolve(
             service_client,
             dispute_id=str(dispute_id),
