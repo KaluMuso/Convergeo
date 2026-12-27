@@ -32,6 +32,10 @@ MESSAGE_PARKED_ACTION = "order.delivered_message_parked"
 #: Past it, the message is parked for staff, never sent by itself. Well beyond the retries
 #: (five attempts take about 15 minutes) and well inside the report window.
 DELIVERED_EMAIL_MAX_WAIT = timedelta(hours=2)
+#: The wait counts time the dispatcher kept looking. A longer break than this (an outage)
+#: starts it again, so a backlog is not parked on its first look.
+HELD_BREAK = timedelta(minutes=30)
+HELD_KEY = "_delivered_email_hold"
 # Faulty or wrong items go to the return page: it is the form that opens a return. The
 # "Report a problem" form is only for an order that never arrived.
 # Heading of that form on the customer order page.
@@ -197,7 +201,25 @@ def delivered_email_queued(client: Any, order_id: str) -> bool | None:
     return False
 
 
-def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> None:
+def hold_times(payload: dict[str, Any], now: datetime) -> dict[str, str]:
+    """``since`` and ``seen`` for an ordinary message that is still waiting at ``now``."""
+    held = payload.get(HELD_KEY)
+    since = now
+    if isinstance(held, dict):
+        try:
+            if now - datetime.fromisoformat(str(held["seen"])) <= HELD_BREAK:
+                since = datetime.fromisoformat(str(held["since"]))
+        except (KeyError, TypeError, ValueError):
+            since = now
+    return {"since": since.isoformat(), "seen": now.isoformat()}
+
+
+def waited_too_long(held: dict[str, str]) -> bool:
+    waited = datetime.fromisoformat(held["seen"]) - datetime.fromisoformat(held["since"])
+    return waited >= DELIVERED_EMAIL_MAX_WAIT
+
+
+def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> bool:
     """Put a row that needs a person where staff see it: the admin audit log."""
     try:
         client.table("audit_log").insert(
@@ -212,6 +234,8 @@ def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> None:
         ).execute()
     except Exception:
         logger.exception("delivered email audit_log write failed for outbox row %s", row_id)
+        return False
+    return True
 
 
 def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> None:
@@ -219,6 +243,6 @@ def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> None:
     _staff_note(client, order_id, DELIVERY_UNKNOWN_ACTION, row_id)
 
 
-def record_parked_message(client: Any, order_id: str, row_id: str) -> None:
+def record_parked_message(client: Any, order_id: str, row_id: str) -> bool:
     """An ordinary "delivered" message that waited too long for this email."""
-    _staff_note(client, order_id, MESSAGE_PARKED_ACTION, row_id)
+    return _staff_note(client, order_id, MESSAGE_PARKED_ACTION, row_id)

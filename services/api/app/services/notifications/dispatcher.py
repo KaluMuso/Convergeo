@@ -38,13 +38,15 @@ from app.services.notifications.fallback import (
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
 from app.services.orders.delivered_email import (
-    DELIVERED_EMAIL_MAX_WAIT,
     DELIVERED_REPORT_TEMPLATE,
+    HELD_KEY,
     delivered_email_queued,
     generic_delivered_order_id,
+    hold_times,
     order_delivered_email_enabled,
     record_parked_message,
     record_unknown_delivery,
+    waited_too_long,
 )
 from app.services.orders.new_order_details import fill_new_order
 from app.services.pickup.notify import (
@@ -947,20 +949,24 @@ class NotificationDispatcher:
                 # The email is still on its way, or cannot be read: leave this row pending,
                 # it is tried again when the claim lease ends. Not for ever: past the
                 # maximum wait it is parked for staff, and still not sent.
-                created_at = _parse_timestamp(fresh.get("created_at"))
-                if created_at is None or now - created_at < DELIVERED_EMAIL_MAX_WAIT:
+                held = hold_times(original_payload, now)
+                waiting = {**original_payload, HELD_KEY: held}
+                if not waited_too_long(held):
+                    self._owned_update(row_id, {"payload": _clean_payload(waiting)})
+                    return "skipped"
+                # The note first: a row is never parked without staff being able to see it.
+                if not record_parked_message(self.client, covered, row_id):
                     return "skipped"
                 if not self.mark_failed(
                     row_id,
                     attempts=int(fresh.get("attempts", 0)),
-                    payload={
-                        **original_payload,
-                        FAILURE_REASON_KEY: "delivered_email_still_pending",
-                    },
+                    payload={**waiting, FAILURE_REASON_KEY: "delivered_email_still_pending"},
                 ):
                     return "skipped"
-                record_parked_message(self.client, covered, row_id)
                 return "failed"
+            # It has an answer: an earlier wait must not count towards a later one.
+            original_payload.pop(HELD_KEY, None)
+            payload_dict.pop(HELD_KEY, None)
             if queued:
                 self.mark_suppressed(
                     row_id, reason="delivered_email_already_queued", payload=original_payload
