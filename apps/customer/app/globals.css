@@ -4,6 +4,7 @@
 /* Shared form controls: their checked/disabled/invalid utilities are used only inside
    packages/ui, so without these the chosen radio/checkbox/switch look empty. */
 @source "../../../packages/ui/src/checkbox.tsx";
+@source "../../../packages/ui/src/field-styles.ts";
 @source "../../../packages/ui/src/radio.tsx";
 @source "../../../packages/ui/src/textarea.tsx";
 @source "../../../packages/ui/src/input.tsx";
