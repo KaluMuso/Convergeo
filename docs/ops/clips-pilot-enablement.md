@@ -230,8 +230,10 @@ Only after §2 is complete and the drill passed.
   transcode callback; **delivery bytes are not recorded**, so bandwidth never trips
   the switch. During the pilot, bandwidth is watched in Cloudinary _Usage_ (and the
   §1.6 alert). At pilot scale this is small (§3), but it is the uncapped line.
-- If spend accounting itself fails inside the callback it is logged and skipped
-  (the transcode has already happened). Reconcile monthly against Cloudinary.
+- If spend accounting fails inside the callback, the API answers 500 and Cloudinary tries
+  again for about 20 minutes. If every try fails, the clip stays in `screening` uncounted;
+  `ops-money-checks` reports it (see "Stuck clips" in `ops-alerts.md`). Reconcile monthly
+  against Cloudinary.
 - `clip_pilot_allowlist_enforced`, `clip_weekly_caps`, `clip_monthly_cap_usd` and
   `clip_cost_rates` are not editable in the admin Config screen today (it only
   edits integer keys from a fixed list); use the SQL editor. The `config_audit`

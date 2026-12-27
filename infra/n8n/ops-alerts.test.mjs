@@ -226,6 +226,25 @@ test('money: API errors or a changed body never create money alerts; unreadable 
   for (let i = 0; i < 6; i++) out = run('ops-money-checks.json', 'Evaluate', { input: money({ lenco_available_balance_ngwee: null }), sd });
   assert.equal(out[0].severity, 'P1'); assert.equal(out[0].category, 'lenco_balance_unreadable');
 });
+test('money: a clip stuck in screening is P1 once, reminds daily, and clears', () => {
+  const sd = {}; const T = Date.parse('2026-12-27T10:00:00Z');
+  const t = (n, hours) => run('ops-money-checks.json', 'Evaluate', { input: money({ clips_stuck_screening_30m: n }), sd, now: T + hours * 3600000 });
+  assert.deepEqual(t(0, 0), []);
+  const a = t(2, 1); assert.equal(a.length, 1);
+  assert.deepEqual([a[0].severity, a[0].category, a[0].kind], ['P1', 'clips_stuck', 'open']); assert.match(a[0].summary, /^2 video clip/);
+  assert.deepEqual(t(2, 2.1), []); // money alerts repeat hourly, this one does not
+  assert.deepEqual(t(2, 24.9), []);
+  assert.match(t(2, 25)[0].summary, /Still open/);
+  assert.equal(t(0, 26)[0].kind, 'recover');
+});
+test('money: an unreadable or missing clip count neither opens nor clears the clip alert, and money alerts still work', () => {
+  const sd = {}; const t = (o) => run('ops-money-checks.json', 'Evaluate', { input: money(o), sd });
+  assert.deepEqual(t({}), []); // older API without the field
+  assert.equal(t({ clips_stuck_screening_30m: 1 }).length, 1);
+  assert.deepEqual(t({ clips_stuck_screening_30m: null }), []);
+  assert.deepEqual(t({ clips_stuck_screening_30m: null, payments_stuck_30m: 1 }).map((x) => x.category), ['payment_stuck']);
+  assert.deepEqual(t({ clips_stuck_screening_30m: 0, payments_stuck_30m: 1 }).map((x) => [x.category, x.kind]), [['clips_stuck', 'recover']]);
+});
 
 // ---- digest + lighthouse ----
 const env = { OPS_SUPABASE_DB_LIMIT_BYTES: '1000', OPS_SUPABASE_STORAGE_LIMIT_BYTES: '1000', OPS_FIXED_MONTHLY_USD: '30' };

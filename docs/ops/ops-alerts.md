@@ -26,6 +26,7 @@ subject `[Convergeo Alert P0] <category> - <key>` (the router still says Vergeo5
 | Payment stuck                                                            | P0  | `ops-money-checks`      | initiated/pending for over 30 min (created in the last 24 h)                |
 | Lenco balance below payouts due                                          | P0  | `ops-money-checks`      | 2 checks (10 min). Read-only `GET /accounts`; moves no money                |
 | Lenco balance unreadable                                                 | P1  | `ops-money-checks`      | 30 minutes (otherwise the low-balance alert would be silently blind)        |
+| Video clips stuck in screening                                           | P1  | `ops-money-checks`      | in `screening` for over 30 min; reminder once a day                         |
 | Cloudinary 70%, Supabase 80%, spend over $50, in-stock listings -10%/day | P2  | `ops-p2-digest`         | daily 08:00, email only when something crossed or could not be read         |
 | Weekly production Lighthouse under 90                                    | P2  | `ops-lighthouse-weekly` | Mondays 08:30, 3 pages, mobile                                              |
 
@@ -53,11 +54,25 @@ The in-stock listings number (`in_stock_listings`) is also in the `ops-money` re
 - Cloudinary `usage` field names and the Supabase read-only SQL call are written from docs; the dry run
   below confirms them against the live responses. Anything unreadable is reported in the digest, not hidden.
 
+## Stuck clips
+
+Cloudinary tells the API when a clip is ready. If the API can't finish that work, Cloudinary tries again 3, 6 and 9
+minutes later, then stops. The clip then stays in `screening`: not published, not in the admin queue, and its cost may
+not be counted.
+
+1. Find the clips (Supabase SQL editor, read-only):
+   `select id, vendor_id, updated_at from public.video_clips where status = 'screening' and updated_at < now() - interval '30 minutes' order by updated_at;`
+2. Look in the API log for `clip spend accounting failed` or a 5xx on `/webhooks/cloudinary`. If there is no callback at
+   all, check the notification URL (see `clips-pilot-enablement.md`, step 5 of the Cloudinary checks). Fix the cause first.
+3. Get the clip moving: an admin rejects it with a clear reason (`POST /admin/clips/{id}/reject`), and the vendor
+   uploads it again. The vendor gets the rejection message.
+4. The alert clears at the next check.
+
 ## API change (read-only)
 
 `GET /internal/n8n/reports/ops-money` (internal token). Returns counts and totals only: webhook
 bad-signature and unprocessed counts, stuck payments, Lenco available balance, payouts due, in-stock
-listings. No references, phones or emails. The Lenco balance uses `GET /accounts` only. It needs a prod
+listings, video clips stuck in screening. No references, phones or emails. The Lenco balance uses `GET /accounts` only. It needs a prod
 API release; until then `ops-money-checks` and `ops-p2-digest` get a 404 and stay quiet (no false alarms).
 
 ## Import steps (King or the Merge and deploy thread; staging not required, nothing is active)
