@@ -13,6 +13,7 @@ from typing import Any
 
 from app.services.db import run_sql_script
 from app.services.payouts.retry import _notify_customer_refund_paid
+from app.services.refunds.state import RefundFinish
 
 logger = logging.getLogger(__name__)
 
@@ -40,11 +41,14 @@ LIMIT {int(limit)};
 
 
 def finish_paid_refunds(service_client: Any, *, limit: int = FINISH_LIMIT) -> int:
-    """Complete each such refund the normal way. One failure never stops the others."""
+    """Complete each such refund the normal way. One failure never stops the others.
+
+    Counts only refunds this run finished itself, not one another worker got to first.
+    """
     finished = 0
     for payout_id in payouts_paid_with_refund_waiting(limit):
         try:
-            _notify_customer_refund_paid(
+            outcome = _notify_customer_refund_paid(
                 service_client, payout_id=payout_id, provider_status="successful"
             )
         except Exception:
@@ -53,5 +57,5 @@ def finish_paid_refunds(service_client: Any, *, limit: int = FINISH_LIMIT) -> in
                 extra={"payout_id": payout_id},
             )
             continue
-        finished += 1
+        finished += outcome is RefundFinish.FINISHED
     return finished
