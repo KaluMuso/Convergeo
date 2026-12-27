@@ -1074,10 +1074,17 @@ def _resend_tag_value(value: str) -> str:
     return _RESEND_TAG_INVALID.sub("_", value)[:256] or "unknown"
 
 
-#: Answers after which the provider may still have accepted the message.
-_MAYBE_ACCEPTED_STATUSES = frozenset({408, 500, 502, 504})
 #: Emails that must not be sent twice by themselves (``delivered_email.py``).
 _SEND_ONCE_TEMPLATES = frozenset({"order_delivered_report"})
+
+
+def _maybe_accepted(status_code: int) -> bool:
+    """Whether the provider may have taken the email despite this answer.
+
+    A timeout or any server error, including the 52x codes of the network in front of
+    Resend. A 429 is a plain refusal and is retried.
+    """
+    return status_code in {408, 499} or status_code >= 500
 
 
 def _map_resend_error(status_code: int) -> FailureKind:
@@ -1210,11 +1217,10 @@ class ResendEmailAdapter:
             )
             if response.status_code >= 400:
                 failure_kind = _map_resend_error(response.status_code)
-                if (
-                    message.template in _SEND_ONCE_TEMPLATES
-                    and response.status_code in _MAYBE_ACCEPTED_STATUSES
+                if message.template in _SEND_ONCE_TEMPLATES and _maybe_accepted(
+                    response.status_code
                 ):
-                    # The gateway gave up, not necessarily Resend: a retry could send it twice.
+                    # A gateway or server gave up, not necessarily before taking the email.
                     failure_kind = FailureKind.UNCERTAIN
                 error_detail = _format_resend_error_detail(response)
                 logger.warning(

@@ -519,8 +519,8 @@ def test_held_email_leaves_room_for_the_whatsapp_fallback(db: PgConn) -> None:
 
 
 @pytest.mark.usefixtures("switch_on")
-@pytest.mark.parametrize("status", [408, 500, 502, 504])
-def test_gateway_error_from_resend_is_never_sent_again(db: PgConn, status: int) -> None:
+@pytest.mark.parametrize("status", [408, 499, 500, 502, 503, 504, 520, 524, 429])
+def test_only_a_plain_refusal_from_resend_is_sent_again(db: PgConn, status: int) -> None:
     """The real Resend adapter: the provider may have accepted before the gateway gave up."""
     order_id = _delivered(db)
     _sql_ok(
@@ -546,6 +546,10 @@ def test_gateway_error_from_resend_is_never_sent_again(db: PgConn, status: int) 
     _sla_watch_row(db, order_id)
     _sql_ok(db, "UPDATE public.notification_outbox SET next_retry_at = NULL")
     _run(worker)
+    if status == 429:  # a plain refusal: tried again, and not reported to staff
+        assert len(posts) == 2
+        assert _staff_notes(db, order_id) == 0
+        return
     assert len(posts) == 1
     _assert_parked_and_nothing_else(db, order_id)
 
