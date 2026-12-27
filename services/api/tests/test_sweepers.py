@@ -15,7 +15,7 @@ from app.services.ledger.engine import post_transaction
 from app.services.ledger.templates import LedgerTemplate, commission_ngwee_from_bps
 from app.services.orders.state import SYSTEM_ACTOR_ID
 from app.services.payments.fulfillment import escrow_hold_idempotency_key
-from app.services.stock.claim import claim_reservation
+from app.services.stock.claim import claim_reservation, load_reservation_ttl_minutes
 from app.services.vendors.license_enforcement import (
     ExpiredLicenceTarget,
     LicenseEnforcementResult,
@@ -386,6 +386,7 @@ class TestCartReservationSweep:
             listing_id=listing_id,
             checkout_group_id=group_id,
             qty=2,
+            ttl_minutes=load_reservation_ttl_minutes(),
         )
         db.run(
             f"""
@@ -588,9 +589,7 @@ class TestExpiredLicenceSweep:
         assert result.listings_removed >= 1
         assert result.audit_rows >= 1
 
-        vendor = db.run(
-            f"SELECT status FROM public.vendors WHERE id = '{VENDOR_A}'::uuid;"
-        )
+        vendor = db.run(f"SELECT status FROM public.vendors WHERE id = '{VENDOR_A}'::uuid;")
         assert vendor.ok and vendor.rows
         assert vendor.rows[0] == "suspended_compliance"
 

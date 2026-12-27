@@ -220,7 +220,15 @@ def _extract_signed_upload(result: Any, *, path: str) -> tuple[str, str]:
 def _load_dispute_timeline(
     service_client: _ServiceRoleClient,
     dispute_id: str,
+    *,
+    opener_user_id: str,
+    staff_view: bool,
 ) -> list[DisputeAuditEntry]:
+    """Dispute history.
+
+    The buyer and the shop see each step, but not which staff member took it or what
+    they wrote; the only note they see is the one the buyer sent when opening it.
+    """
     response = (
         service_client.client.table("audit_log")
         .select("before, after, actor, at")
@@ -236,12 +244,17 @@ def _load_dispute_timeline(
         from_status = before.get("status") if isinstance(before, dict) else None
         to_status = after.get("status") if isinstance(after, dict) else "open"
         note = after.get("note") if isinstance(after, dict) else None
+        actor = str(row["actor"]) if row.get("actor") else None
+        if not staff_view:
+            opened_by_party = not from_status and actor == opener_user_id
+            note = note if opened_by_party else None
+            actor = None
         entries.append(
             DisputeAuditEntry(
                 from_status=str(from_status) if from_status else None,
                 to_status=str(to_status),
                 note=str(note) if note else None,
-                actor=str(row["actor"]) if row.get("actor") else None,
+                actor=actor,
                 at=str(row.get("at", "")),
             )
         )
@@ -251,6 +264,8 @@ def _load_dispute_timeline(
 def _to_response(
     service_client: _ServiceRoleClient,
     record: DisputeRecord,
+    *,
+    staff_view: bool = False,
 ) -> DisputeResponse:
     return DisputeResponse(
         id=record.id,
@@ -259,10 +274,15 @@ def _to_response(
         status=record.status,
         evidence_paths=record.evidence_paths,
         vendor_response=record.vendor_response,
-        admin_decision=record.admin_decision,
+        admin_decision=record.admin_decision if staff_view else None,
         created_at=record.created_at,
         updated_at=record.updated_at,
-        timeline=_load_dispute_timeline(service_client, record.id),
+        timeline=_load_dispute_timeline(
+            service_client,
+            record.id,
+            opener_user_id=record.opener_user_id,
+            staff_view=staff_view,
+        ),
     )
 
 
@@ -309,6 +329,7 @@ async def get_dispute_by_order(
     if snapshot is None:
         raise AppError(code="not_found", message="Dispute not found", http_status=404)
 
+    is_admin = "admin" in current_user.roles
     vendor_id: str | None = None
     if "vendor" in current_user.roles:
         try:
@@ -321,10 +342,10 @@ async def get_dispute_by_order(
         service_client,
         dispute_id=snapshot.id,
         user_id=current_user.id,
-        is_admin="admin" in current_user.roles,
+        is_admin=is_admin,
         vendor_id=vendor_id,
     )
-    return _to_response(service_client, record)
+    return _to_response(service_client, record, staff_view=is_admin)
 
 
 @router.get("/{dispute_id}", response_model=DisputeResponse)
@@ -333,6 +354,7 @@ async def get_dispute(
     current_user: Annotated[CurrentUser, Depends(get_current_user)],
     service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
 ) -> DisputeResponse:
+    is_admin = "admin" in current_user.roles
     vendor_id: str | None = None
     if "vendor" in current_user.roles:
         try:
@@ -345,10 +367,10 @@ async def get_dispute(
         service_client,
         dispute_id=dispute_id,
         user_id=current_user.id,
-        is_admin="admin" in current_user.roles,
+        is_admin=is_admin,
         vendor_id=vendor_id,
     )
-    return _to_response(service_client, record)
+    return _to_response(service_client, record, staff_view=is_admin)
 
 
 @router.get("/vendor/mine", response_model=list[DisputeResponse])
@@ -408,7 +430,7 @@ async def admin_escalate_dispute(
         admin_user_id=current_user.id,
         note=body.note,
     )
-    return _to_response(service_client, record)
+    return _to_response(service_client, record, staff_view=True)
 
 
 @router.post("/{dispute_id}/resolve", response_model=DisputeResponse)
@@ -429,7 +451,7 @@ async def admin_resolve_dispute(
         partial_refund_ngwee=body.partial_refund_ngwee,
         refund_idempotency_key=body.refund_idempotency_key,
     )
-    return _to_response(service_client, record)
+    return _to_response(service_client, record, staff_view=True)
 
 
 @router.post("/vendor/orders/{order_id}/evidence/sign", response_model=EvidenceSignResponse)

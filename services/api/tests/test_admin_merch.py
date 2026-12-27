@@ -362,7 +362,7 @@ def test_preview_token_gate(
     merch_client.post(
         f"/admin/merch/slots/{HERO_ID}/draft",
         headers={"Authorization": f"Bearer {VALID_TOKEN}"},
-        json={"variant_key": "carousel"},
+        json={"variant_key": "gradient-dark"},
     )
 
     invalid = merch_client.get("/merch/slots", params={"merch_preview": "wrong-token"})
@@ -375,8 +375,32 @@ def test_preview_token_gate(
         params={"merch_preview": PREVIEW_TOKEN},
     )
     hero_valid = next(slot for slot in valid.json() if slot["slot_key"] == "hero")
-    assert hero_valid["variant_key"] == "carousel"
+    assert hero_valid["variant_key"] == "gradient-dark"
     assert hero_valid["is_preview"] is True
+
+
+def test_carousel_is_not_offered_and_is_refused(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    offered = merch_client.get("/admin/merch/hero-variants", headers=headers).json()
+    assert [row["variant_key"] for row in offered] == [
+        "editorial-light",
+        "gradient-dark",
+        "default",
+    ]
+
+    response = merch_client.post(
+        f"/admin/merch/slots/{HERO_ID}/draft", headers=headers, json={"variant_key": "carousel"}
+    )
+    assert response.status_code == 422, response.text
 
 
 @pytest.mark.parametrize("env_value", [None, "", "   "])
@@ -395,7 +419,7 @@ def test_preview_fails_closed_when_token_unset(
     merch_client.post(
         f"/admin/merch/slots/{HERO_ID}/draft",
         headers={"Authorization": f"Bearer {VALID_TOKEN}"},
-        json={"variant_key": "carousel"},
+        json={"variant_key": "gradient-dark"},
     )
     if env_value is None:
         monkeypatch.delenv("MERCH_PREVIEW_TOKEN", raising=False)
@@ -547,3 +571,97 @@ def test_empty_schedule_window_falls_back() -> None:
 
 def test_draft_payload_key_constant() -> None:
     assert DRAFT_PAYLOAD_KEY == "_merch_draft"
+
+
+def test_clearing_the_end_date_really_clears_it(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    response = merch_client.patch(
+        f"/admin/merch/slots/{BANNER_ID}",
+        headers=headers,
+        json={"schedule_from": None, "schedule_to": None},
+    )
+    assert response.status_code == 200
+    assert response.json()["schedule_to"] is None
+    assert response.json()["schedule_from"] is None
+
+
+def test_an_untouched_end_date_is_kept_when_the_field_is_not_sent(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+
+    response = merch_client.patch(
+        f"/admin/merch/slots/{BANNER_ID}",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"position": 4},
+    )
+    assert response.status_code == 200
+    assert response.json()["schedule_to"] is not None
+
+
+def test_a_draft_that_clears_the_end_date_clears_it_when_published(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    saved = merch_client.post(
+        f"/admin/merch/slots/{BANNER_ID}/draft", headers=headers, json={"schedule_to": None}
+    )
+    assert saved.status_code == 200
+    published = merch_client.post(f"/admin/merch/slots/{BANNER_ID}/publish", headers=headers)
+    assert published.status_code == 200
+    assert published.json()["schedule_to"] is None
+
+
+def test_the_preview_shows_a_cleared_end_date() -> None:
+    from app.routers.admin_merch import DRAFT_PAYLOAD_KEY, _merge_preview_overlay
+
+    row = {
+        "payload": {DRAFT_PAYLOAD_KEY: {"schedule_to": None}},
+        "schedule_to": "2026-12-30T00:00:00+00:00",
+    }
+    assert _merge_preview_overlay(row)["schedule_to"] is None
+
+
+def test_a_partial_draft_does_not_report_dates_it_never_touched(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+
+    partial = merch_client.post(
+        f"/admin/merch/slots/{BANNER_ID}/draft", headers=headers, json={"position": 4}
+    )
+    assert partial.status_code == 200
+    assert "schedule_to" not in partial.json()["draft"]
+    assert partial.json()["schedule_to"] is not None
+
+    cleared = merch_client.post(
+        f"/admin/merch/slots/{BANNER_ID}/draft", headers=headers, json={"schedule_to": None}
+    )
+    assert cleared.json()["draft"]["schedule_to"] is None

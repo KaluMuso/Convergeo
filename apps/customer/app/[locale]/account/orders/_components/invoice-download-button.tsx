@@ -1,6 +1,5 @@
 "use client";
 
-import { createApiClient } from "@vergeo/config";
 import { useCallback, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
@@ -12,9 +11,12 @@ type InvoiceDownloadButtonProps = {
   errorLabel: string;
 };
 
+/** Safari reads the file after the click, so the address must outlive it. */
+const REVOKE_AFTER_MS = 60_000;
+
 /**
- * A plain `<a href>` cannot send the bearer header, so the owner-scoped PDF
- * stream 401s. Mint a short-lived signed link with the token, then open it.
+ * Fetches the PDF with the buyer's own sign-in and saves it. No link to the
+ * invoice is made, so none ends up in the browser history or gets passed on.
  */
 export function InvoiceDownloadButton({
   orderId,
@@ -32,14 +34,21 @@ export function InvoiceDownloadButton({
     setBusy(true);
     setFailed(false);
     try {
-      const client = createApiClient({
-        baseUrl: getApiBaseUrl(),
-        getToken: () => accessToken,
+      const response = await fetch(`${getApiBaseUrl()}/invoices/${encodeURIComponent(orderId)}`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+        cache: "no-store",
       });
-      const signed = await client.request<{ download_url: string }>(
-        `/invoices/${orderId}/signed-url`,
-      );
-      window.location.assign(`${getApiBaseUrl()}${signed.download_url}`);
+      if (!response.ok) {
+        throw new Error(`invoice download failed: ${response.status}`);
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `convergeo-invoice-${orderId.slice(0, 8)}.pdf`;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
     } catch {
       setFailed(true);
     } finally {
