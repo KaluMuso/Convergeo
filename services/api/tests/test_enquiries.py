@@ -47,6 +47,7 @@ class FakeQuery:
         self._order: tuple[str, bool] | None = None
         self._limit: int | None = None
         self._maybe_single = False
+        self._in: list[tuple[str, set[Any]]] = []
         self._op: str | None = None
         self._payload: dict[str, Any] | None = None
 
@@ -59,6 +60,10 @@ class FakeQuery:
 
     def neq(self, column: str, value: Any) -> FakeQuery:
         self._neq.append((column, value))
+        return self
+
+    def in_(self, column: str, values: list[Any]) -> FakeQuery:
+        self._in.append((column, set(values)))
         return self
 
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
@@ -84,6 +89,9 @@ class FakeQuery:
         return self
 
     def _match(self, row: dict[str, Any]) -> bool:
+        for column, values in self._in:
+            if row.get(column) not in values:
+                return False
         for column, value in self._eq:
             if row.get(column) != value:
                 return False
@@ -569,3 +577,42 @@ class TestRateLimit:
         assert response.status_code == 429
         assert response.json()["error"]["code"] == "rate_limited"
         assert len(fake.table("enquiry_messages").rows) == 1
+
+
+class TestInboxList:
+    def test_role_keeps_the_two_inboxes_apart(self, fake: FakeClient) -> None:
+        _open_enquiry(_make_client(user_id=CUSTOMER_A, fake=fake))
+        owner = _make_client(user_id=VENDOR_OWNER, fake=fake)
+        assert len(owner.get("/enquiries?role=vendor").json()["items"]) == 1
+        # The shop owner never asked anyone anything.
+        assert owner.get("/enquiries?role=customer").json()["items"] == []
+        buyer = _make_client(user_id=CUSTOMER_A, fake=fake)
+        assert len(buyer.get("/enquiries?role=customer").json()["items"]) == 1
+        assert buyer.get("/enquiries?role=vendor").json()["items"] == []
+
+    def test_list_names_what_each_thread_is_about(self, fake: FakeClient) -> None:
+        listing_id = _open_enquiry(_make_client(user_id=CUSTOMER_A, fake=fake)).json()["thread"][
+            "subject_id"
+        ]
+        for row in fake.table("vendor_listings").rows:
+            if row["id"] == listing_id:
+                row["title_override"] = "Leather sandals"
+        owner = _make_client(user_id=VENDOR_OWNER, fake=fake)
+        items = owner.get("/enquiries?role=vendor").json()["items"]
+        assert items[0]["subject_title"] == "Leather sandals"
+
+    @pytest.mark.parametrize("change", [{"status": "paused"}, {"wholesale": True}])
+    def test_buyer_loses_the_title_of_a_subject_they_can_no_longer_see(
+        self, fake: FakeClient, change: dict[str, Any]
+    ) -> None:
+        listing_id = _open_enquiry(_make_client(user_id=CUSTOMER_A, fake=fake)).json()["thread"][
+            "subject_id"
+        ]
+        for row in fake.table("vendor_listings").rows:
+            if row["id"] == listing_id:
+                row.update({"title_override": "Leather sandals", **change})
+        buyer = _make_client(user_id=CUSTOMER_A, fake=fake)
+        assert buyer.get("/enquiries?role=customer").json()["items"][0]["subject_title"] is None
+        owner = _make_client(user_id=VENDOR_OWNER, fake=fake)
+        items = owner.get("/enquiries?role=vendor").json()["items"]
+        assert items[0]["subject_title"] == "Leather sandals"
