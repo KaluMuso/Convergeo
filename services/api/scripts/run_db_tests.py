@@ -92,6 +92,7 @@ def _test_environment(server_url: str, slot: int) -> dict[str, str]:
         "SUPABASE_DB_URL": run_url,
         "ORDER_TEST_DB_URL": run_url,
         "FIXB_TEST_DB_URL": run_url,
+        "INTAKE_ATOMIC_TEST_DATABASE_URL": run_url,
         "IN_APP_NOTIF_TEST_DATABASE_URL": _database_url(
             server_url, f"db_tests_scratch_{slot}_test"
         ),
