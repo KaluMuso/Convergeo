@@ -20,6 +20,7 @@ import pytest
 from app.deps import get_supabase_client
 from app.main import create_app
 from app.services.intake import config as intake_config
+from app.services.intake import sessions
 from fastapi.testclient import TestClient
 
 SECRET = "test-waha-secret"
@@ -179,6 +180,45 @@ def store() -> Wrapper:
         {"id": BINDING_A, "vendor_id": VENDOR_A, "msisdn": MSISDN_A, "opted_out_at": None}
     )
     return w
+
+
+@pytest.fixture(autouse=True)
+def _in_memory_attach(monkeypatch: pytest.MonkeyPatch, store: Wrapper) -> None:
+    """The real step is SQL (test_intake_same_message_pg.py); this one uses the fake tables."""
+
+    def attach(
+        sender: sessions.VerifiedSender,
+        *,
+        provider_message_id: str,
+        kind: str,
+        raw_excerpt: str | None,
+    ) -> tuple[str, bool]:
+        for message in store.rows("intake_messages"):
+            if message["provider_message_id"] == provider_message_id:
+                return message["session_id"], False
+        waiting = [
+            s
+            for s in store.rows("intake_sessions")
+            if s["vendor_id"] == sender.vendor_id and s["status"] in ("collecting", "needs_details")
+        ]
+        if not waiting:
+            new = {
+                "vendor_id": sender.vendor_id,
+                "binding_id": sender.binding_id,
+                "status": "collecting",
+            }
+            waiting = store.client.table("intake_sessions").insert(new).execute().data
+        store.client.table("intake_messages").insert(
+            {
+                "session_id": waiting[0]["id"],
+                "provider_message_id": provider_message_id,
+                "kind": kind,
+                "raw_excerpt": raw_excerpt,
+            }
+        ).execute()
+        return waiting[0]["id"], True
+
+    monkeypatch.setattr(sessions, "_attach_message", attach)
 
 
 @pytest.fixture()

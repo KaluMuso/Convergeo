@@ -167,6 +167,45 @@ def client() -> FakeServiceClient:
     return sc
 
 
+@pytest.fixture(autouse=True)
+def _in_memory_attach(monkeypatch: pytest.MonkeyPatch, client: FakeServiceClient) -> None:
+    """The real step is SQL (test_intake_same_message_pg.py); this one uses the fake tables."""
+
+    def attach(
+        sender: sessions.VerifiedSender,
+        *,
+        provider_message_id: str,
+        kind: str,
+        raw_excerpt: str | None,
+    ) -> tuple[str, bool]:
+        for message in client.rows("intake_messages"):
+            if message["provider_message_id"] == provider_message_id:
+                return message["session_id"], False
+        waiting = [
+            s
+            for s in client.rows("intake_sessions")
+            if s["vendor_id"] == sender.vendor_id and s["status"] in ("collecting", "needs_details")
+        ]
+        if not waiting:
+            new = {
+                "vendor_id": sender.vendor_id,
+                "binding_id": sender.binding_id,
+                "status": "collecting",
+            }
+            waiting = client.client.table("intake_sessions").insert(new).execute().data
+        client.client.table("intake_messages").insert(
+            {
+                "session_id": waiting[0]["id"],
+                "provider_message_id": provider_message_id,
+                "kind": kind,
+                "raw_excerpt": raw_excerpt,
+            }
+        ).execute()
+        return waiting[0]["id"], True
+
+    monkeypatch.setattr(sessions, "_attach_message", attach)
+
+
 def _session(client: FakeServiceClient, status: str, session_id: str = SESSION_A) -> None:
     client.client.table("intake_sessions").rows.append(
         {"id": session_id, "vendor_id": VENDOR_A, "binding_id": BINDING_A, "status": status}
