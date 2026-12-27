@@ -121,7 +121,10 @@ class Query:
         hit = [r for r in rows if all(t(r) for t in self.tests)]
         if self.op == "update":
             for row in hit:
-                row.update(copy.deepcopy(self.body), updated_at=str(uuid.uuid4()))
+                # Like the trigger: a new, later timestamp on every update.
+                self.db.updates += 1
+                changed = self.db.now + timedelta(microseconds=self.db.updates)
+                row.update(copy.deepcopy(self.body), updated_at=changed.isoformat())
         if self.key is not None:
             key = self.key
             hit.sort(key=lambda r: r[key])
@@ -134,6 +137,7 @@ class Db:
         self.now = WED
         self.calls: list[str] = []
         self.broken: str | None = None
+        self.updates = 0
         self.sent: list[dict[str, Any]] = []
         self.scopes: list[str] = []
         self.emails: dict[str, str | None] = {U1: "buyer@example.com", U2: "two@example.com"}
@@ -216,6 +220,8 @@ class Db:
         return run_weekly_picks(self, now=now, after=after)
 
     async def dispatch(self, now: datetime = WED) -> Any:
+        self.now = now
+
         def handler(request: httpx.Request) -> httpx.Response:
             self.sent.append(json.loads(request.content))
             return httpx.Response(200, json={"id": "e1"})
@@ -458,6 +464,18 @@ def test_two_iso_weeks_are_never_back_to_back(db: Db, on: None) -> None:
 
 
 @pytest.mark.asyncio
+async def test_gap_is_counted_from_when_the_email_went_out(db: Db, on: None) -> None:
+    wednesday = datetime(2026, 12, 2, 8, 0, tzinfo=UTC)
+    sunday = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
+    db.tick(wednesday)
+    assert (await db.dispatch(sunday)).sent == 1
+    db.outbox[0]["payload"]["listing_ids"] = []  # only the gap can stop the next one
+    # Six days after queueing, but only two after the email arrived.
+    assert db.tick(sunday + timedelta(days=2)).enqueued == 0
+    assert db.tick(sunday + timedelta(days=7)).enqueued == 1
+
+
+@pytest.mark.asyncio
 async def test_quiet_hours_hold_the_email_until_morning(db: Db, on: None) -> None:
     db.tick()
     assert (await db.dispatch(WED.replace(hour=20))).skipped == 1  # 22:00 in Lusaka
@@ -532,6 +550,18 @@ def test_no_recent_activity_means_no_email(
 
 def test_bought_product_is_not_suggested(db: Db, on: None, signals: dict[str, UserSignals]) -> None:
     signals[U1] = UserSignals(purchased_listing_ids={"l1"})
+    db.tick()
+    assert db.outbox[0]["payload"]["listing_ids"] == ["l2", "l3", "l4", "l5"]
+
+
+def test_product_of_a_paused_bought_listing_is_not_suggested(
+    db: Db, on: None, signals: dict[str, UserSignals]
+) -> None:
+    # Bought from a shop whose listing is now paused, so discovery no longer offers it.
+    db.rows("vendor_listings").append(
+        {**db.item(1), "id": "old", "vendor_id": "v2", "status": "paused"}
+    )
+    signals[U1] = UserSignals(viewed_product_ids={"p2"}, purchased_listing_ids={"old"})
     db.tick()
     assert db.outbox[0]["payload"]["listing_ids"] == ["l2", "l3", "l4", "l5"]
 

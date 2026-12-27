@@ -91,6 +91,27 @@ def run_weekly_picks(
     return result
 
 
+def _gap_starts_at(row: dict[str, Any], payload: dict[str, Any]) -> datetime:
+    """When the email went out; for one that has not gone out, when it was queued."""
+    delivered = row.get("status") == "sent" and not payload.get("_suppressed")
+    # Marking a row sent is what last moved its ``updated_at``.
+    stamp = row["updated_at"] if delivered else row["created_at"]
+    return datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+
+
+def _product_ids(client: Any, listing_ids: set[str]) -> set[str]:
+    """Products behind the listings, including ones no longer offered in discovery."""
+    if not listing_ids:
+        return set()
+    rows = _rows(
+        client.table("vendor_listings")
+        .select("product_id")
+        .in_("id", sorted(listing_ids))
+        .execute()
+    )
+    return {str(row["product_id"]) for row in rows if row.get("product_id")}
+
+
 def _queue_for(
     service: ServiceRoleClient,
     user_id: str,
@@ -103,23 +124,19 @@ def _queue_for(
     keys = [build_dedupe_key(WEEKLY_PICKS_TEMPLATE, f"{user_id}:{week}", "email") for week in weeks]
     recent = _rows(
         client.table("notification_outbox")
-        .select("dedupe_key, payload, created_at")
+        .select("dedupe_key, payload, created_at, status, updated_at")
         .in_("dedupe_key", keys)
         .execute()
     )
     shown: set[str] = set()
     for row in recent:
-        queued_at = datetime.fromisoformat(str(row["created_at"]).replace("Z", "+00:00"))
-        if row.get("dedupe_key") == keys[0] or now - queued_at < MIN_GAP:
+        payload = row.get("payload") or {}
+        if row.get("dedupe_key") == keys[0] or now - _gap_starts_at(row, payload) < MIN_GAP:
             return False
-        shown.update(str(i) for i in (row.get("payload") or {}).get("listing_ids") or [])
+        shown.update(str(i) for i in payload.get("listing_ids") or [])
 
     signals = load_user_signals(client, user_id, now=now)
-    bought_products = {
-        row.listing.product_id
-        for row in candidates
-        if row.listing.product_id and row.listing.id in signals.purchased_listing_ids
-    }
+    bought_products = _product_ids(client, signals.purchased_listing_ids)
     ranked = [
         row.listing.id
         for row in rank_for_you(candidates, signals).candidates
