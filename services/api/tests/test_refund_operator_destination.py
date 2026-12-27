@@ -132,6 +132,7 @@ def test_dispute_resolve_pays_verified_number_not_request_number() -> None:
         patch.object(disputes_service, "resolve_transition", return_value=object()),
         patch.object(disputes_service, "ensure_refund_allowed"),
         patch.object(disputes_service, "_refuse_refund_after_release"),
+        patch.object(disputes_service, "assert_refund_not_by_hand"),
         patch.object(
             disputes_service,
             "resolve_operator_refund_destination",
@@ -163,6 +164,7 @@ def test_dispute_resolve_passes_resolved_destination_to_execute_refund() -> None
         patch.object(disputes_service, "resolve_transition", return_value=object()),
         patch.object(disputes_service, "ensure_refund_allowed"),
         patch.object(disputes_service, "_refuse_refund_after_release"),
+        patch.object(disputes_service, "assert_refund_not_by_hand"),
         patch.object(disputes_service, "resolve_operator_refund_destination", return_value=PAID_BY),
         patch.object(disputes_service, "execute_refund") as execute,
         patch.object(disputes_service, "transition_dispute", side_effect=RuntimeError("stop")),

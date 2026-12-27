@@ -137,12 +137,23 @@ export type OrderDeliveryResponse = {
   dispatch: CourierDelivery | null;
 };
 
+export type MyReturn = {
+  id: string;
+  order_item_id: string;
+  lane: number;
+  status: string;
+  refund_ngwee: number | null;
+  hand_refund_date: string | null;
+};
+
 export function createOrdersApiClient(getToken: () => string | null | Promise<string | null>) {
   const client = createApiClient({ baseUrl: getApiBaseUrl(), getToken });
 
   return {
     listOrders: () => client.request<{ groups: CheckoutGroup[] }>("/account/orders"),
     getOrder: (orderId: string) => client.request<OrderDetail>(`/account/orders/${orderId}`),
+    listMyReturns: (orderId: string) =>
+      client.request<MyReturn[]>(`/returns/mine?order_id=${encodeURIComponent(orderId)}`),
     getGiftReceipt: (orderId: string) =>
       client.request<GiftReceipt>(`/account/orders/${orderId}/gift-receipt`),
     getDelivery: (orderId: string) =>

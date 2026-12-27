@@ -118,6 +118,14 @@ def _build_template_args(
             return {"amount_ngwee": gross, "vendor_id": VENDOR_A}
         case LedgerTemplate.COUPON_FUNDING:
             return {"discount_ngwee": gross}
+        case LedgerTemplate.HAND_REFUND:
+            commission = rng.randint(0, gross)
+            return {
+                "vendor_id": VENDOR_A,
+                "vendor_net_ngwee": gross - commission,
+                "commission_ngwee": commission,
+                "delivery_ngwee": rng.randint(0, gross),
+            }
         case _:
             raise AssertionError(f"unhandled template {template}")
 

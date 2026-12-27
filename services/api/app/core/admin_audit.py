@@ -40,6 +40,25 @@ class AdminAuditRecorder:
     def is_recorded(self) -> bool:
         return self._recorded
 
+    @property
+    def request_id(self) -> str | None:
+        return self._request_id[:128] if self._request_id else None
+
+    def mark_recorded(self) -> None:
+        """Count the request as audited when the audit row was written elsewhere.
+
+        Money paths that must commit their audit row in the same database transaction as
+        the ledger posting write it themselves; this satisfies the per-request audit
+        check without a second, separate insert.
+        """
+        if self._recorded:
+            raise AppError(
+                code="audit_duplicate",
+                message="Admin mutation already recorded for this request",
+                http_status=500,
+            )
+        self._recorded = True
+
     def record(
         self,
         *,

@@ -47,6 +47,10 @@ const labels = {
   success: "Sent",
   error: "Failed",
   evidenceRequired: "Add a photo first",
+  statusWaiting: "Waiting for the shop",
+  statusAccepted: "Accepted",
+  statusRefunded: "Refunded",
+  statusNotAccepted: "Not accepted",
   openReturn: "Already open",
   loadingPreview: "Loading",
 };

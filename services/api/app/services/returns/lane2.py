@@ -11,10 +11,17 @@ from typing import Any, Literal, Protocol, cast
 from app.errors import AppError
 from app.services.payouts.gate import assert_customer_refund_allowed
 from app.services.refunds.config import load_restocking_fee_bps
-from app.services.refunds.execute import RefundExecutionResult, _coupon_share, execute_refund
+from app.services.refunds.execute import (
+    RefundExecutionResult,
+    _cod_cash_collected,
+    _coupon_share,
+    _order_is_cod,
+    execute_refund,
+)
 from app.services.refunds.math import compute_lane2_refund, normalize_restocking_fee_bps
 from app.services.refunds.payout_port import CustomerRail
 from app.services.returns.lane1 import load_verified_refund_destination
+from postgrest.exceptions import APIError
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +42,8 @@ IneligibleReason = Literal[
     "order_not_delivered",
     "unused_not_declared",
 ]
+
+logger = logging.getLogger(__name__)
 
 
 class ServiceRoleClient(Protocol):
@@ -72,7 +81,7 @@ class Lane2ReturnRecord:
     order_id: str
     order_item_id: str
     fee_breakdown: dict[str, int]
-    refund: RefundExecutionResult
+    refund: RefundExecutionResult | None
 
 
 def _rows(response: Any) -> list[dict[str, Any]]:
@@ -199,7 +208,7 @@ def _load_order(
 ) -> dict[str, Any]:
     response = (
         service_client.client.table("orders")
-        .select("id, customer_id, delivery_fee_ngwee, coupon_discount_ngwee, coupon_funder")
+        .select("id, customer_id, delivery_fee_ngwee, coupon_discount_ngwee, coupon_funder, cod")
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -435,6 +444,81 @@ def check_eligibility(
     return Lane2Eligibility(eligible=True, return_window_hours=window_hours)
 
 
+def _insert_return(service_client: ServiceRoleClient, row: dict[str, Any]) -> Any:
+    """Insert the return; two simultaneous requests for one item hit the unique index
+    (one live return per item) and the loser gets a clean 409, not a server error."""
+    try:
+        return service_client.client.table("returns").insert(row).execute()
+    except APIError as exc:
+        if getattr(exc, "code", None) == "23505":
+            raise AppError(
+                "validation_error", "A return is already in progress for this item", 409
+            ) from exc
+        raise
+
+
+def _create_cod_return_for_hand_refund(
+    service_client: ServiceRoleClient,
+    *,
+    order_id: str,
+    order_item_id: str,
+    item_ngwee: int,
+) -> Lane2ReturnRecord:
+    """Change-of-mind return on a cash order: item price only, refunded by hand.
+
+    Pilot rule: the delivery fee is not refunded when the buyer changed their mind, and
+    the shop pays K0 for the return trip. No refund row, ledger leg, payout or Lenco
+    call: the return waits in ``awaiting_hand_refund`` for an admin to record the
+    refund sent by hand (``hand_refund.py``).
+    """
+    if item_ngwee <= 0:
+        raise AppError("refund_amount_zero", "Computed refund amount is zero", 422)
+    if not _cod_cash_collected(order_id):
+        raise AppError(
+            "cod_not_collected",
+            "The cash for this order has not been confirmed as collected yet",
+            409,
+            {"order_id": order_id},
+        )
+    existing = (
+        service_client.client.table("returns")
+        .select("id, status")
+        .eq("order_item_id", order_item_id)
+        .in_("status", ["requested", "approved", "awaiting_hand_refund", "completed"])
+        .limit(1)
+        .execute()
+    )
+    if _rows(existing):
+        raise AppError("validation_error", "A return is already in progress for this item", 409)
+    breakdown = {
+        "item_ngwee": item_ngwee,
+        "delivery_ngwee": 0,
+        "total_ngwee": item_ngwee,
+    }
+    inserted = _single_row(
+        _insert_return(
+            service_client,
+            {
+                "id": str(uuid.uuid4()),
+                "order_item_id": order_item_id,
+                "lane": 2,
+                "evidence_paths": [],
+                "fee_breakdown": breakdown,
+                "status": "awaiting_hand_refund",
+            },
+        )
+    )
+    if inserted is None or not inserted.get("id"):
+        raise AppError("return_create_failed", "Could not create the return", 500)
+    return Lane2ReturnRecord(
+        return_id=str(inserted["id"]),
+        order_id=order_id,
+        order_item_id=order_item_id,
+        fee_breakdown=breakdown,
+        refund=None,
+    )
+
+
 def create_lane2_return(
     service_client: ServiceRoleClient,
     *,
@@ -480,6 +564,17 @@ def create_lane2_return(
 
     _assert_no_live_return_for_item(service_client, order_item_id=order_item_id)
     item_ngwee = _item_ngwee(order_item)
+    if _order_is_cod(order):
+        return _create_cod_return_for_hand_refund(
+            service_client,
+            order_id=order_id,
+            order_item_id=order_item_id,
+            # What the buyer actually paid for the item (coupon share taken off),
+            # the same figure the card path previews and refunds.
+            item_ngwee=_net_item_ngwee(
+                service_client, order=order, order_id=order_id, item_ngwee=item_ngwee
+            ),
+        )
     outbound_delivery = _prorated_outbound_delivery(
         service_client,
         order_id=order_id,
@@ -535,7 +630,7 @@ def create_lane2_return(
         "fee_breakdown": fee_breakdown,
         "status": "requested",
     }
-    insert_response = service_client.client.table("returns").insert(insert_row).execute()
+    insert_response = _insert_return(service_client, insert_row)
     inserted = _single_row(insert_response)
     if inserted is not None and inserted.get("id"):
         return_id = str(inserted["id"])

@@ -572,6 +572,22 @@ def _refunded_total_ngwee(service_client: ServiceRoleClient, order_id: str) -> i
     return total
 
 
+def _hand_refunded_ngwee(service_client: ServiceRoleClient, order_id: str) -> int:
+    """Refunds an admin sent by hand on a cash order (they drew on the same cash)."""
+    response = (
+        service_client.client.table("return_hand_refunds")
+        .select("amount_ngwee")
+        .eq("order_id", order_id)
+        .execute()
+    )
+    total = 0
+    for row in _rows(response):
+        amount = row.get("amount_ngwee")
+        if isinstance(amount, int) and not isinstance(amount, bool) and amount > 0:
+            total += amount
+    return total
+
+
 def _paid_ceiling_ngwee(
     service_client: ServiceRoleClient, *, order: dict[str, Any], order_id: str
 ) -> int:
@@ -590,6 +606,35 @@ def _paid_ceiling_ngwee(
     return _order_item_total_ngwee(service_client, order_id) + delivery_ngwee
 
 
+def _wait_for_order_money_lock(order_id: str) -> None:
+    """Wait for any in-flight hand refund on this cash order to commit (fail closed).
+
+    A hand refund checks the cumulative cap and writes its record in one transaction under
+    the per-order lock. Taking and dropping that lock here, after our own refund row is
+    visible, guarantees one of the two sees the other: either the hand refund already
+    counted our row, or we count its committed record in the re-check that follows.
+    """
+    from app.services.ledger.engine import _sql_uuid
+    from app.services.orders.audit import order_row_share_lock_sql, run_sql_script
+
+    order_sql = _sql_uuid(order_id, "order_id")
+    result = run_sql_script(
+        f"""
+BEGIN;
+{order_row_share_lock_sql(order_sql)}
+SELECT pg_advisory_xact_lock(hashtext('order_escrow:' || {order_sql}::text));
+COMMIT;
+"""
+    )
+    if not result.ok:
+        raise AppError(
+            "refund_cap_lock_failed",
+            "Could not confirm the refund cap against a hand refund; nothing was refunded",
+            503,
+            {"order_id": order_id},
+        )
+
+
 def _assert_within_paid_cap(
     service_client: ServiceRoleClient,
     *,
@@ -605,6 +650,9 @@ def _assert_within_paid_cap(
     ``new_*`` are 0 when re-verifying after our own row was inserted.
     """
     refunded = _refunded_total_ngwee(service_client, order_id)
+    if _order_is_cod(order):
+        # A cash order can also have been refunded by hand: count that too.
+        refunded += _hand_refunded_ngwee(service_client, order_id)
     ceiling = _paid_ceiling_ngwee(service_client, order=order, order_id=order_id)
     requested = new_refund_ngwee + new_promo_return_ngwee
     if refunded + requested > ceiling:
@@ -892,6 +940,32 @@ def _order_advance_recovered(order_id: str) -> bool:
     return summary.advance_recovered_ngwee > 0
 
 
+COD_REFUND_BY_HAND = "cod_refund_by_hand"
+
+
+def assert_refund_not_by_hand(service_client: ServiceRoleClient, order_id: str) -> None:
+    """Refuse an automatic refund on a cash order before anything else is looked up."""
+    if _order_is_cod_by_id(service_client, order_id):
+        raise AppError(
+            COD_REFUND_BY_HAND,
+            "Cash orders are refunded by hand, never automatically",
+            409,
+            {"order_id": order_id},
+        )
+
+
+def _order_is_cod_by_id(service_client: ServiceRoleClient, order_id: str) -> bool:
+    rows = (
+        service_client.client.table("orders")
+        .select("cod")
+        .eq("id", order_id)
+        .limit(1)
+        .execute()
+        .data
+    )
+    return bool(rows) and _order_is_cod(rows[0])
+
+
 def _return_or_resume_same_key(
     service_client: ServiceRoleClient,
     *,
@@ -947,6 +1021,13 @@ def execute_refund(
     so distinct item returns on the same order each get their own refund row/payout.
     """
     source_key = _refund_source_key(idempotency_key, order_id)
+    if source_key.startswith("return-") and _order_is_cod_by_id(service_client, order_id):
+        # Backstop: a return on a cash order is only ever hand-refunded (never Lenco).
+        raise AppError(
+            code="cod_return_manual_review",
+            message="Returns on cash orders are refunded by hand, never automatically",
+            http_status=409,
+        )
     _refuse_if_key_belongs_to_other_order(service_client, source_key=source_key, order_id=order_id)
     existing = _find_existing_refund(service_client, source_key=source_key)
     if existing is not None:
@@ -989,6 +1070,15 @@ def execute_refund(
         raise AppError(
             "cod_not_collected",
             "COD refunds require confirmed cash collection first",
+            409,
+            {"order_id": order_id},
+        )
+    # Collected cash is refunded by hand only (#1600). ``from_suspense`` pays back Mobile
+    # Money that really arrived late, so it is not cash and may go back automatically.
+    if _order_is_cod(order) and not from_suspense:
+        raise AppError(
+            COD_REFUND_BY_HAND,
+            "Cash orders are refunded by hand, never automatically",
             409,
             {"order_id": order_id},
         )
@@ -1279,6 +1369,8 @@ def execute_refund(
     # keys can both pass the pre-check; each now sees the other and the loser fails
     # closed BEFORE any ledger leg or payout is written.
     try:
+        if _order_is_cod(order):
+            _wait_for_order_money_lock(order_id)
         _assert_within_paid_cap(
             service_client,
             order=order,

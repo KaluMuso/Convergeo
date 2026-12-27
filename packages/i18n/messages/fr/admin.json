@@ -78,7 +78,8 @@
     "clips": "Modération des clips",
     "roles": "Rôles d'administrateur",
     "services": "Services",
-    "inventory": "Inventaire"
+    "inventory": "Inventaire",
+    "handRefunds": "Remboursements manuels"
   },
   "boards": {
     "states": {
@@ -3456,5 +3457,46 @@
       "permission": "Vous n'avez pas l'autorisation pour cette action."
     },
     "heldBy": "{action, select, hide {Masqué} block {Bloqué} other {Retenu}} par l'administrateur : {reason}"
+  },
+  "handRefunds": {
+    "title": "Remboursements manuels",
+    "subtitle": "Retours acceptés de commandes en espèces en attente d'un remboursement Mobile Money. Payez le montant indiqué, puis enregistrez-le ici. Faute de la boutique : article et livraison. Changement d'avis : article seulement.",
+    "loading": "Chargement des remboursements…",
+    "retry": "Réessayer",
+    "error": "Impossible de charger les remboursements manuels.",
+    "permissionDenied": "Accès refusé — un rôle finance est requis.",
+    "emptyTitle": "Rien à rembourser",
+    "empty": "Aucun retour accepté n'attend de remboursement manuel.",
+    "recorded": "Remboursement manuel enregistré.",
+    "itemFallback": "Article",
+    "qty": "Qté {qty}",
+    "order": "Commande {id}",
+    "amountToPay": "Remboursement à payer :",
+    "form": {
+      "amount": "Montant envoyé (K)",
+      "amountInvalid": "Saisissez un montant supérieur à K0.",
+      "amountTooHigh": "Le montant ne peut pas dépasser {max}.",
+      "date": "Date d'envoi",
+      "dateInvalid": "Choisissez aujourd'hui ou une date passée.",
+      "momo": "Numéro Mobile Money utilisé",
+      "momoInvalid": "Saisissez le numéro sous la forme +260 suivi de 9 chiffres.",
+      "reference": "Référence Mobile Money",
+      "referenceInvalid": "Saisissez la référence (120 caractères maximum).",
+      "review": "Vérifier",
+      "failure": "Impossible d'enregistrer ce remboursement. Réessayez."
+    },
+    "confirm": {
+      "title": "Enregistrer le remboursement manuel",
+      "summary": "Enregistrez que vous avez déjà envoyé {amount} à {momo} par Mobile Money. Cela ne peut pas être enregistré deux fois.",
+      "confirm": "Enregistrer le remboursement"
+    },
+    "cancel": {
+      "button": "Annuler ce remboursement",
+      "title": "Annuler le remboursement manuel",
+      "summary": "À utiliser si l'article n'est jamais revenu ou si le remboursement n'est plus dû. Le retour est clos, rien n'est payé et les gains de la boutique sur cette commande sont libérés.",
+      "reason": "Motif (obligatoire)",
+      "confirm": "Annuler le remboursement",
+      "failure": "Impossible d'annuler ce remboursement. Réessayez."
+    }
   }
 }

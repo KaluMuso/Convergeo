@@ -43,6 +43,7 @@ def _run(
         patch(S + "_lane2_return_transport_for_partial", return_value=0),
         patch(S + "evaluate_and_release", return_value=_RELEASED),
         patch(S + "_refuse_refund_after_release"),
+        patch(S + "assert_refund_not_by_hand"),
         patch(S + "transition_dispute", transition),
         patch(S + "_load_dispute_row", return_value=MagicMock()),
     ):
@@ -94,6 +95,7 @@ def test_failed_refund_refusal_keeps_dispute_open() -> None:
         patch(S + "resolve_operator_refund_destination", return_value=("260971234567", "mtn")),
         patch(S + "execute_refund", execute),
         patch(S + "_refuse_refund_after_release"),
+        patch(S + "assert_refund_not_by_hand"),
         patch(S + "transition_dispute", transition),
         pytest.raises(AppError) as exc_info,
     ):
@@ -118,6 +120,7 @@ def test_release_decision_ignores_refund_key() -> None:
         patch(S + "execute_refund", execute),
         patch(S + "evaluate_and_release", return_value=_RELEASED),
         patch(S + "_refuse_refund_after_release"),
+        patch(S + "assert_refund_not_by_hand"),
         patch(S + "transition_dispute"),
         patch(S + "_load_dispute_row", return_value=MagicMock()),
     ):

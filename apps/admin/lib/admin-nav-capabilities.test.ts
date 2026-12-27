@@ -84,7 +84,7 @@ describe("admin navigation from current API permissions", () => {
 
   it.each([
     // Analytics: revenue dashboards need finance (D3), the rest analytics.read.
-    ["finance.read", ["analytics", "orders", "codHandover"]],
+    ["finance.read", ["analytics", "orders", "handRefunds", "codHandover"]],
     ["events.manage", ["catalog", "events"]],
     ["products.manage", ["moderation", "catalog"]],
     [
@@ -106,7 +106,7 @@ describe("admin navigation from current API permissions", () => {
     ["services.read", ["services"]],
     ["inventory.read", ["inventory"]],
     // 2026-11 governance permissions.
-    ["finance.operate", ["analytics", "disputes", "orders", "codHandover"]],
+    ["finance.operate", ["analytics", "disputes", "orders", "handRefunds", "codHandover"]],
     ["support.manage", ["disputes", "support"]],
     ["services.manage", ["services"]],
     ["audit.read", ["auditLog"]],
@@ -124,6 +124,7 @@ describe("admin navigation from current API permissions", () => {
       "catalog",
       "intake",
       "orders",
+      "handRefunds",
       "codHandover",
       "business",
       "extras",
@@ -148,7 +149,7 @@ describe("admin navigation from current API permissions", () => {
     expect(keys).toContain("askAudit");
     expect(keys).toContain("importRequests");
     expect(keys).toContain("vendorListingPack");
-    expect(keys).toHaveLength(31);
+    expect(keys).toHaveLength(32);
     expect(keys).not.toContain("roles");
     expect(visible([], true, true)).toContain("roles");
   });
@@ -163,7 +164,12 @@ describe("admin navigation from current API permissions", () => {
   });
 
   it("removes previously visible items on role update and revocation", () => {
-    expect(visible(["finance.read"])).toEqual(["analytics", "orders", "codHandover"]);
+    expect(visible(["finance.read"])).toEqual([
+      "analytics",
+      "orders",
+      "handRefunds",
+      "codHandover",
+    ]);
     expect(visible(["products.manage"])).toEqual(["moderation", "catalog"]);
     expect(visible([])).toEqual([]);
   });
@@ -327,7 +333,12 @@ describe("mounted current-permission shell", () => {
       request.resolve(reply(grants()));
     });
     expect(container.querySelector('[data-protected-route="/en/orders"]')).not.toBeNull();
-    expect(navHrefs()).toEqual(["/en/analytics", "/en/orders", "/en/orders/cod-handover"]);
+    expect(navHrefs()).toEqual([
+      "/en/analytics",
+      "/en/orders",
+      "/en/hand-refunds",
+      "/en/orders/cod-handover",
+    ]);
     expect(calls[0]?.init.cache).toBe("no-store");
   });
 
@@ -376,6 +387,7 @@ describe("mounted current-permission shell", () => {
       "/en/moderation",
       "/en/catalog",
       "/en/orders",
+      "/en/hand-refunds",
       "/en/orders/cod-handover",
     ]);
     current = grants(["products.manage"]);

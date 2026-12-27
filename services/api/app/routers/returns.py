@@ -75,6 +75,7 @@ class VendorReturnQueueItem(StrictModel):
     item_title: str
     item_qty: int
     created_at: str | None = None
+    cod: bool = False
     order_created_at: str | None = None
     #: W8: free gifts that came with this line; they travel back with it (the
     #: refund never includes them — their price was 0) and the vendor sees
@@ -336,9 +337,32 @@ async def submit_return(
         id=record.return_id,
         order_item_id=record.order_item_id,
         lane=2,
-        status="requested",
+        status="requested" if record.refund is not None else "awaiting_hand_refund",
         fee_breakdown=record.fee_breakdown,
     )
+
+
+class MyReturnItem(StrictModel):
+    id: str
+    order_item_id: str
+    lane: int
+    #: requested | awaiting_hand_refund | completed | rejected | approved
+    status: str
+    refund_ngwee: int = 0
+    hand_refund_date: str | None = None
+
+
+@router.get("/mine", response_model=list[MyReturnItem])
+async def list_my_returns(
+    order_id: str,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    service_client: Annotated[_ServiceRoleClient, Depends(get_supabase_client)],
+) -> list[MyReturnItem]:
+    """The signed-in buyer's returns on one of their orders (status lines in the app)."""
+    rows = lane1_service.list_customer_returns_for_order(
+        service_client, order_id=order_id, customer_id=current_user.id
+    )
+    return [MyReturnItem(**row) for row in rows]
 
 
 @router.get("/vendor", response_model=list[VendorReturnQueueItem])

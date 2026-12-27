@@ -30,6 +30,7 @@ type VendorReturnItem = {
   item_title: string;
   item_qty: number;
   created_at: string | null;
+  cod?: boolean;
 };
 
 type PendingAction = { returnId: string; action: "accept" | "contest"; item: VendorReturnItem };
@@ -90,18 +91,24 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
           baseUrl: getApiBaseUrl(),
           getToken: () => token,
         });
-        await client.request(`/returns/${returnId}/respond`, {
+        const result = await client.request<{ status?: string }>(`/returns/${returnId}/respond`, {
           method: "POST",
           body: JSON.stringify({ action }),
         });
         setItems((current) => current.filter((row) => row.id !== returnId));
-        notify.success(
-          action === "accept"
-            ? t("toast.accepted", { amount: formatK(item.fee_breakdown.total_ngwee ?? 0) })
-            : t("toast.contested"),
-        );
-      } catch {
-        setActionError(t("errors.actionFailed"));
+        if (action === "contest") {
+          notify.success(t("toast.contested"));
+        } else if (result?.status === "awaiting_hand_refund") {
+          notify.success(t("toast.handRefundAccepted"));
+        } else {
+          notify.success(
+            t("toast.accepted", { amount: formatK(item.fee_breakdown.total_ngwee ?? 0) }),
+          );
+        }
+      } catch (error) {
+        // Show the server's real reason; the generic text is only the fallback.
+        const reason = error instanceof Error ? error.message.trim() : "";
+        setActionError(reason.length > 0 ? reason : t("errors.actionFailed"));
       } finally {
         setActingId(null);
         setPending(null);
@@ -268,7 +275,7 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
             </h2>
             <p className="mt-2 text-sm text-text-2">
               {pending.action === "accept"
-                ? t("confirm.acceptBody", {
+                ? t(pending.item.cod ? "confirm.acceptBodyCash" : "confirm.acceptBody", {
                     amount: formatK(pending.item.fee_breakdown.total_ngwee ?? 0),
                     title: pending.item.item_title,
                   })
