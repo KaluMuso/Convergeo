@@ -238,6 +238,13 @@ def resolve_unit_price(
     return min(candidates)
 
 
+#: A date (alias ``ei``) people can still get tickets for. Dates saved without an end
+#: count as two hours long, the same as on the event page.
+DATE_ON_SALE_SQL = (
+    "(ei.status = 'scheduled' AND coalesce(ei.ends_at, ei.starts_at + interval '2 hours') > now())"
+)
+
+
 def _load_ticket_context(
     service_client: Any,
     *,
@@ -247,32 +254,26 @@ def _load_ticket_context(
     del service_client
     instance_sql = sql_uuid(instance_id, "instance_id")
     type_sql = sql_uuid(ticket_type_id, "ticket_type_id")
-    script = f"""
-SELECT
-  tt.id::text,
-  tt.event_id::text,
-  tt.kind,
-  tt.name,
-  tt.price_ngwee::text,
-  ei.id::text,
-  ei.event_id::text,
-  ei.capacity::text,
-  e.organiser_vendor_id::text,
-  e.title,
-  e.status,
-  e.visibility,
-  tt.attendee_named::text,
-  coalesce(tt.early_bird_price_ngwee::text, ''),
-  coalesce(tt.early_bird_until::text, ''),
-  v.status,
-  e.platform_fee_payer
+    # JSON, not a joined row: titles and ticket names are free text.
+    result = run_sql_script(
+        f"""
+SELECT json_build_object(
+  'type_id', tt.id, 'event_id', tt.event_id, 'kind', tt.kind, 'name', tt.name,
+  'price_ngwee', tt.price_ngwee, 'attendee_named', tt.attendee_named,
+  'early_bird_price_ngwee', tt.early_bird_price_ngwee, 'early_bird_until', tt.early_bird_until,
+  'instance_id', ei.id, 'instance_event_id', ei.event_id, 'capacity', ei.capacity,
+  'on_sale', {DATE_ON_SALE_SQL},
+  'title', e.title, 'status', e.status, 'visibility', e.visibility,
+  'fee_payer', e.platform_fee_payer, 'vendor_id', e.organiser_vendor_id,
+  'vendor_status', v.status
+)::text
 FROM public.ticket_types tt
 INNER JOIN public.events e ON e.id = tt.event_id
 INNER JOIN public.vendors v ON v.id = e.organiser_vendor_id
 INNER JOIN public.event_instances ei ON ei.id = {instance_sql}
 WHERE tt.id = {type_sql};
 """
-    result = run_sql_script(script)
+    )
     if not result.ok:
         raise RuntimeError(f"load ticket context failed: {result.error}")
     if not result.rows:
@@ -282,58 +283,65 @@ WHERE tt.id = {type_sql};
             http_status=404,
             details={"ticket_type_id": ticket_type_id},
         )
+    row: dict[str, Any] = json.loads(result.rows[0])
+    event_id = str(row["event_id"])
+    vendor_id = str(row["vendor_id"])
 
-    parts = result.rows[0].split("|")
-    if len(parts) != 17:
-        raise RuntimeError("unexpected ticket context row shape")
-
-    if parts[6] != parts[1]:
+    if row["instance_event_id"] != row["event_id"]:
         raise AppError(
             code="tickets.instance_mismatch",
             message="Ticket type does not belong to this event instance",
             http_status=422,
             details={"instance_id": instance_id, "ticket_type_id": ticket_type_id},
         )
-    if parts[10] != "published":
+    if row["status"] != "published":
         raise AppError(
             code="tickets.event_not_published",
             message="Event is not available for purchase",
             http_status=409,
-            details={"event_id": parts[1]},
+            details={"event_id": event_id},
         )
-    if parts[15] != "active":
+    if not row["on_sale"]:
+        raise AppError(
+            code="tickets.date_ended",
+            message="This event date is over or no longer running",
+            http_status=409,
+            details={"event_id": event_id, "instance_id": instance_id},
+        )
+    if row["vendor_status"] != "active":
         raise AppError(
             code="tickets.organiser_not_active",
             message="Event organiser is not available for purchase",
             http_status=409,
-            details={"event_id": parts[1], "organiser_vendor_id": parts[8]},
+            details={"event_id": event_id, "organiser_vendor_id": vendor_id},
         )
 
+    early_bird = row["early_bird_price_ngwee"]
     return {
         "ticket_type": {
-            "id": parts[0],
-            "event_id": parts[1],
-            "kind": parts[2],
-            "name": parts[3],
-            "price_ngwee": int(parts[4]),
-            "attendee_named": parts[12] == "true",
-            "early_bird_price_ngwee": int(parts[13]) if parts[13].strip() else None,
-            "early_bird_until": _parse_dt(parts[14]),
+            "id": str(row["type_id"]),
+            "event_id": event_id,
+            "kind": str(row["kind"]),
+            "name": str(row["name"]),
+            "price_ngwee": int(row["price_ngwee"]),
+            "attendee_named": bool(row["attendee_named"]),
+            "early_bird_price_ngwee": None if early_bird is None else int(early_bird),
+            "early_bird_until": _parse_dt(str(row["early_bird_until"] or "")),
         },
         "instance": {
-            "id": parts[5],
-            "event_id": parts[6],
-            "capacity": int(parts[7]),
+            "id": str(row["instance_id"]),
+            "event_id": event_id,
+            "capacity": int(row["capacity"]),
         },
         "event": {
-            "id": parts[1],
-            "organiser_vendor_id": parts[8],
-            "title": parts[9],
-            "status": parts[10],
-            "visibility": parts[11],
-            "platform_fee_payer": normalize_fee_payer(parts[16]),
+            "id": event_id,
+            "organiser_vendor_id": vendor_id,
+            "title": str(row["title"]),
+            "status": str(row["status"]),
+            "visibility": str(row["visibility"]),
+            "platform_fee_payer": normalize_fee_payer(row["fee_payer"]),
         },
-        "organiser_vendor_id": parts[8],
+        "organiser_vendor_id": vendor_id,
     }
 
 
@@ -1195,9 +1203,34 @@ def rsvp(
 def _reserve_rsvp(
     *, event_id: str, customer_id: str, instance_id: str, ticket_type_id: str, qty: int
 ) -> bool:
-    """Insert the (event, user) RSVP anchor; False when one already exists."""
+    """Insert the (event, user) RSVP anchor; False when one already exists.
+
+    An anchor with nothing behind it does not count: every ticket was cancelled, or an
+    earlier attempt stopped half way and is long over. One that issued its tickets but was
+    never linked to the order is linked first, so it does count.
+    """
     result = run_sql_script(
         f"""
+UPDATE public.event_rsvps r SET order_id = (
+  SELECT oi.order_id FROM public.tickets t
+  JOIN public.order_items oi ON oi.id = t.order_item_id
+  JOIN public.orders o ON o.id = oi.order_id
+  WHERE o.customer_id = r.user_id AND t.instance_id = r.instance_id
+    AND t.ticket_type_id = r.ticket_type_id AND t.status <> 'void'
+  ORDER BY t.created_at DESC LIMIT 1
+)
+WHERE r.event_id = {sql_uuid(event_id, "event_id")}
+  AND r.user_id = {sql_uuid(customer_id, "customer_id")}
+  AND r.order_id IS NULL AND r.created_at < now() - interval '5 minutes';
+DELETE FROM public.event_rsvps r
+WHERE r.event_id = {sql_uuid(event_id, "event_id")}
+  AND r.user_id = {sql_uuid(customer_id, "customer_id")}
+  AND (r.order_id IS NOT NULL OR r.created_at < now() - interval '5 minutes')
+  AND NOT EXISTS (
+    SELECT 1 FROM public.tickets t
+    JOIN public.order_items oi ON oi.id = t.order_item_id
+    WHERE oi.order_id = r.order_id AND t.status <> 'void'
+  );
 INSERT INTO public.event_rsvps (event_id, user_id, instance_id, ticket_type_id, qty)
 VALUES ({sql_uuid(event_id, "event_id")}, {sql_uuid(customer_id, "customer_id")},
         {sql_uuid(instance_id, "instance_id")}, {sql_uuid(ticket_type_id, "ticket_type_id")},

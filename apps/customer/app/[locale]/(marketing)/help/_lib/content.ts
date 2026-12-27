@@ -24,6 +24,7 @@ export type HelpArticle = {
 };
 
 export const PAY_AT_DOOR_FLAG = "pay_at_door";
+export const TICKET_SENDING_FLAG = "event_ticket_sending_live";
 
 // Webpack bakes `import.meta.url` to the BUILD machine's source path (/vercel/build/...),
 // which does not exist in the deployed serverless function, so also try paths relative to
@@ -127,13 +128,16 @@ export function getAllArticles(): HelpArticle[] {
 
 /**
  * Pilot gates: event ticket articles are hidden while `events_live` is off, and any
- * article with `flag: pay_at_door` is hidden while `pay_at_door` is off. A missing
- * `payAtDoor` reading means OFF (fail closed).
+ * article with `flag: pay_at_door` or `flag: event_ticket_sending_live` is hidden while
+ * that switch is off. A missing reading means OFF (fail closed).
  */
 export function isHelpArticleVisible(
   article: Pick<HelpArticle, "category"> & { flag?: string | null },
-  availability: { events: boolean; payAtDoor?: boolean },
+  availability: { events: boolean; payAtDoor?: boolean; ticketSending?: boolean },
 ): boolean {
+  if (article.flag === TICKET_SENDING_FLAG && availability.ticketSending !== true) {
+    return false;
+  }
   if (article.flag === PAY_AT_DOOR_FLAG && availability.payAtDoor !== true) {
     return false;
   }

@@ -1856,7 +1856,8 @@
         "success": "已同步 {count} 张门票",
         "error": "同步失败——请检查您的网络连接",
         "lastSynced": "上次同步 {time}",
-        "neverSynced": "尚未同步——请在开场前连接并同步"
+        "neverSynced": "尚未同步——请在开场前连接并同步",
+        "tooEarly": "离线验票的票单在开始前 12 小时开放。有网络时您现在即可扫描。"
       },
       "offline": {
         "title": "您已离线",
@@ -1939,7 +1940,11 @@
         "holder": "持票人：{name}",
         "tier": "门票：{name}",
         "idCheck": "此票需要核验身份",
-        "scanAnother": "扫描下一个"
+        "scanAnother": "扫描下一个",
+        "wrongSession": {
+          "title": "日期或活动不符",
+          "body": "门票 {ticketId} 不属于您正在检票的场次。请查看页面顶部的场次。"
+        }
       },
       "override": {
         "cta": "主办方覆盖放行",
@@ -2081,7 +2086,13 @@
       "cancelSuccess": "活动已取消。",
       "end": "标记为已结束",
       "ending": "结束中…",
-      "endSuccess": "活动已标记为结束。"
+      "endSuccess": "活动已标记为结束。",
+      "keep": "保留活动",
+      "confirmCancelTitle": "取消此活动？",
+      "confirmCancelBody": "活动会立即下线，且无法恢复。",
+      "confirmCancelGuests": "{count, plural, other {已有 # 张票被预订。我们会通知每位来宾，门票将失效，已付款的门票会进入退款队列。}}",
+      "confirmEndTitle": "将此活动标记为已结束？",
+      "confirmEndBody": "请在最后一位来宾入场后再操作。门票在入口将失效，且活动无法重新开放。"
     },
     "errors": {
       "authRequired": "请登录以管理活动。",
@@ -2097,7 +2108,19 @@
       "not_editable": "此活动已无法编辑。",
       "invalid_transition": "该操作不适用于此活动。",
       "recurrenceRuleRequired": "重复活动需要填写重复规则和时区。",
-      "recurrenceSeedRequired": "重复系列只需一个起始日期，后续日期将自动生成。"
+      "recurrenceSeedRequired": "重复系列只需一个起始日期，后续日期将自动生成。",
+      "disputeSuspended": "由于活动纠纷，您的账户已暂停发布活动。请联系客服。",
+      "highValueVerificationRequired": "大型活动上线前需要额外核查，请联系客服安排。",
+      "instance_has_sales": "已有售出门票的日期不能删除。",
+      "invalidArchetypeDetails": "请检查活动详情后重试。",
+      "invalidCategory": "请选择其他类别。",
+      "no_instances": "请先添加至少一个日期。",
+      "not_found": "未找到活动。",
+      "accessCodeRequired": "请先设置访问码。私人活动必须有访问码。",
+      "event_not_over": "仍有来宾持有未来日期的门票。请等活动结束，或取消活动。",
+      "checkUnavailable": "暂时无法检查此活动，请稍后再试。",
+      "forbidden": "您无权访问此活动。",
+      "event_dates_over": "该活动的所有日期都已结束。请将其标记为已结束，或先添加新日期。"
     },
     "gate": {
       "title": "活动仅限已认证的主办方",
@@ -2293,6 +2316,18 @@
         "generic": "出了点问题，请重试。",
         "pickOrganiser": "请先选择主办方。"
       }
+    },
+    "approval": {
+      "statusPending": "等待审核",
+      "statusSentBack": "需要修改",
+      "hint": "每个活动上线前都会经过我们审核。准备好后请提交。",
+      "waiting": "我们正在审核此活动，通过后会立即上线。您仍可以编辑。",
+      "sentBackTitle": "此活动需要修改后才能上线",
+      "sentBackNext": "请修改并保存，然后重新提交审核。",
+      "liveHint": "此活动已上线。如果更改日期、地点或价格，活动会暂停售票，直到再次通过审核。已售出的门票仍然有效。",
+      "sendCta": "提交审核",
+      "sent": "已提交。上线前我们会进行审核。",
+      "savedAndWaiting": "已保存。由于日期、地点或价格有变，活动已暂停售票，需再次通过审核。"
     }
   },
   "tickets": {
@@ -2415,7 +2450,8 @@
       "duplicateFixed": "此活动已有固定价格类型",
       "oversell": "已售罄，此上限下已无余票",
       "unauthorized": "登录以管理门票类型"
-    }
+    },
+    "paidNotOpen": "Convergeo 暂未开放付费门票。您可以先设置好，目前只能预订免费门票。"
   },
   "disputes": {
     "meta": {
@@ -2688,7 +2724,15 @@
       "affiliateNote": "代码会记录在已支付订单上。此版本没有推广分成。",
       "affiliatePlaceholder": "PARTNER",
       "affiliateCta": "创建代码",
-      "affiliateFailed": "无法创建该追踪码。"
+      "affiliateFailed": "无法创建该追踪码。",
+      "gateRule": {
+        "title": "入口须知",
+        "onePhone": "每个入口只用一部手机。离线时，同一入口的第二部手机可能让同一张票入场两次。",
+        "badSignal": "如果场地信号不好，请只开放一个入口。没有网络时，手机之间无法互相提醒。",
+        "sync": "前往场地前，请在网络良好时同步每部手机。"
+      },
+      "revokeFailed": "无法移除此人，请重试。",
+      "roleOwner": "所有者"
     }
   },
   "eventRoster": {

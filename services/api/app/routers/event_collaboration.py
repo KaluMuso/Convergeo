@@ -21,6 +21,7 @@ from app.core.ratelimit_policies import POLICIES, RateLimitPolicy, route_id
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
+from app.services.events.approval import approval_required, take_off_sale_for_approval
 from app.services.events.collaboration import (
     EDITABLE_STATUSES,
     MAX_BPS,
@@ -783,10 +784,13 @@ async def publish_request(
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
 ) -> RequestView:
-    return _act(
+    view = _act(
         request_id,
         "publish",
         current_user,
         service_client,
         extra_check=lambda row, me: _publish_guards(row, me, service_client),
     )
+    if view.event_id and approval_required(service_client):
+        take_off_sale_for_approval(service_client.client, view.event_id, was_live=False)
+    return view

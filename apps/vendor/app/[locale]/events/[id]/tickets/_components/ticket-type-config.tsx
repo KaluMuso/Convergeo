@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { VendorErrorState } from "../../../../_components/async-state";
 import { Button, FormField, Input, Select, Spinner } from "../../../../listings/new/_lib/ui";
+import { EventApprovalNote } from "../../../_components/event-approval-note";
+import { createEventsClient, type EventReadResponse } from "../../../_lib/events-client";
 import {
   isValidFreePrice,
   isValidPaidPrice,
@@ -86,15 +88,27 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
   const [draft, setDraft] = useState<TypeDraft>(EMPTY_DRAFT);
   const [allocationTypeId, setAllocationTypeId] = useState<string | null>(null);
   const [pricingTypeId, setPricingTypeId] = useState<string | null>(null);
+  const [standing, setStanding] = useState<EventReadResponse | null>(null);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const ticketsClient = useMemo(() => createTicketsClient(getToken), [getToken]);
+
+  const eventsClient = useMemo(() => createEventsClient(getToken), [getToken]);
+
+  // Only for the notes at the top; the ticket types work without it.
+  const loadStanding = useCallback(async () => {
+    try {
+      setStanding(await eventsClient.getEvent(eventId));
+    } catch {
+      setStanding(null);
+    }
+  }, [eventId, eventsClient]);
 
   const loadTypes = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const rows = await ticketsClient.listTicketTypes(eventId);
+      const [rows] = await Promise.all([ticketsClient.listTicketTypes(eventId), loadStanding()]);
       setTypes(rows);
     } catch {
       setTypes([]);
@@ -102,7 +116,7 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
     } finally {
       setLoading(false);
     }
-  }, [eventId, t, ticketsClient]);
+  }, [eventId, loadStanding, t, ticketsClient]);
 
   useEffect(() => {
     if (sessionLoading) {
@@ -259,6 +273,19 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
         {t("tickets.backToEvent")}
       </Link>
 
+      {standing?.approval_required ? (
+        <EventApprovalNote
+          status={standing.event.status}
+          approval={standing.event.approval ?? null}
+          reason={standing.event.approval_reason ?? null}
+          approvalRequired
+        />
+      ) : null}
+      {standing?.paid_tickets_live === false && types.some((type) => type.kind !== "free_rsvp") ? (
+        <p className="rounded-md bg-bg-2 px-3 py-2 text-sm text-text-2" role="status">
+          {t("tickets.paidNotOpen")}
+        </p>
+      ) : null}
       {error ? (
         <p className="rounded-md bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">
           {error}
@@ -283,7 +310,9 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
                     {type.kind === "free_rsvp" ? formatK(0) : formatK(type.price_ngwee)}
                   </p>
                   <p className="text-xs text-muted">
-                    {t("tickets.fields.soldLabel", { count: type.tickets_sold })}
+                    {t("tickets.fields.soldLabel", {
+                      count: type.tickets_sold,
+                    })}
                   </p>
                   {type.attendee_named ? (
                     <p className="text-xs font-medium text-primary">
@@ -425,7 +454,10 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
                 inputMode="numeric"
                 value={draft.perCustomerCap}
                 onChange={(event) =>
-                  setDraft((c) => ({ ...c, perCustomerCap: event.target.value }))
+                  setDraft((c) => ({
+                    ...c,
+                    perCustomerCap: event.target.value,
+                  }))
                 }
                 placeholder={t("tickets.fields.perCustomerCapPlaceholder")}
               />
@@ -437,7 +469,10 @@ export function TicketTypeConfig({ locale, eventId }: TicketTypeConfigProps) {
                 className="mt-0.5 h-4 w-4 rounded border-border"
                 checked={draft.attendeeNamed}
                 onChange={(event) =>
-                  setDraft((c) => ({ ...c, attendeeNamed: event.target.checked }))
+                  setDraft((c) => ({
+                    ...c,
+                    attendeeNamed: event.target.checked,
+                  }))
                 }
               />
               <span className="flex flex-col gap-0.5">

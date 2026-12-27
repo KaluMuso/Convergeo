@@ -49,7 +49,7 @@ class _SqlDb:
             # Scoped to the holder, or NOT scoped at all (a leak): serve the row.
             row = "|".join(
                 [TICKET, "issued", OWNER, ITEM, "2099-01-01T10:00:00+00:00", EVENT, ORDER]
-                + ["1", "10000", OWNER, "0"]
+                + ["1", "10000", OWNER, "0", "false"]
             )
             return SimpleNamespace(ok=True, rows=[row], error="")
         return SimpleNamespace(ok=True, rows=[], error="")

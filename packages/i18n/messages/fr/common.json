@@ -14,7 +14,8 @@
     "retry": "Réessayer",
     "servicesComingSoon": "Les services arrivent bientôt. La réservation ouvrira dès que tout sera prêt.",
     "eventsComingSoon": "Les événements arrivent bientôt. La vente de billets ouvrira dès que tout sera prêt.",
-    "featureUnavailable": "Cette fonctionnalité n'est pas disponible pour le moment."
+    "featureUnavailable": "Cette fonctionnalité n'est pas disponible pour le moment.",
+    "paidTicketsComingSoon": "Les billets payants arrivent bientôt."
   },
   "errorPage": {
     "code": "500",

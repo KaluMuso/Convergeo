@@ -15,6 +15,15 @@ from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.categories.taxonomy import allowed_slugs
 from app.services.events.access import hash_access_code
+from app.services.events.approval import (
+    ApprovalState,
+    approval_required,
+    approval_view,
+    approvals_to_show,
+    load_approvals,
+    submit_for_approval,
+    watch_event_change,
+)
 from app.services.events.archetypes import (
     EventArchetype,
     has_pending_sponsor,
@@ -35,6 +44,7 @@ from app.services.events.type_policy import (
 )
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.notifications.events import emit_event
+from app.services.pilot_gate import paid_tickets_live
 from fastapi import APIRouter, Depends
 from pydantic import Field, field_validator
 
@@ -192,6 +202,10 @@ class EventSummary(StrictModel):
     title: str
     slug: str
     status: EventStatus
+    #: Set while a draft waits for an admin, or was sent back with a reason.
+    approval: ApprovalState | None = None
+    approval_reason: str | None = None
+    was_live: bool = False
     category: EventCategory | None = None
     event_type: EventType = "standard"
     archetype: EventArchetype = "generic"
@@ -215,6 +229,10 @@ class EventDetailResponse(StrictModel):
     title: str
     slug: str
     status: EventStatus
+    #: Set while a draft waits for an admin, or was sent back with a reason.
+    approval: ApprovalState | None = None
+    approval_reason: str | None = None
+    was_live: bool = False
     category: EventCategory | None = None
     event_type: EventType = "standard"
     archetype: EventArchetype = "generic"
@@ -249,6 +267,13 @@ class EventListResponse(StrictModel):
 
 class EventMutationResponse(StrictModel):
     event: EventDetailResponse
+
+
+class EventReadResponse(EventMutationResponse):
+    """The event plus the switches that decide what the organiser is told about it."""
+
+    approval_required: bool
+    paid_tickets_live: bool
 
 
 def _single_row(response: Any) -> dict[str, Any] | None:
@@ -643,6 +668,7 @@ def _serialize_event_detail(
     instance_rows: list[dict[str, Any]],
     *,
     sold_by_instance: dict[str, int],
+    approval_row: dict[str, Any] | None = None,
 ) -> EventDetailResponse:
     description = (
         event_row.get("description") if isinstance(event_row.get("description"), str) else None
@@ -661,6 +687,7 @@ def _serialize_event_detail(
     status = str(event_row.get("status") or "draft")
     if status not in {"draft", "published", "cancelled", "completed"}:
         status = "draft"
+    approval, approval_reason = approval_view(approval_row, status)
     age_restriction = event_row.get("age_restriction")
     archetype, archetype_source = _archetype_from_row(event_row)
     return EventDetailResponse(
@@ -668,6 +695,9 @@ def _serialize_event_detail(
         title=str(event_row.get("title") or ""),
         slug=str(event_row.get("slug") or ""),
         status=status,  # type: ignore[arg-type]
+        approval=approval,
+        approval_reason=approval_reason or None,
+        was_live=status == "draft" and _was_live(approval_row),
         category=_category_from_row(event_row),
         event_type=normalize_event_type(event_row.get("event_type")),
         archetype=archetype,
@@ -702,6 +732,7 @@ def _serialize_event_summary(
     instance_rows: list[dict[str, Any]],
     *,
     sold_by_instance: dict[str, int],
+    approval_row: dict[str, Any] | None = None,
 ) -> EventSummary:
     next_starts_at: datetime | None = None
     if instance_rows:
@@ -709,11 +740,15 @@ def _serialize_event_summary(
     status = str(event_row.get("status") or "draft")
     if status not in {"draft", "published", "cancelled", "completed"}:
         status = "draft"
+    approval, approval_reason = approval_view(approval_row, status)
     return EventSummary(
         id=str(event_row["id"]),
         title=str(event_row.get("title") or ""),
         slug=str(event_row.get("slug") or ""),
         status=status,  # type: ignore[arg-type]
+        approval=approval,
+        approval_reason=approval_reason or None,
+        was_live=status == "draft" and _was_live(approval_row),
         category=_category_from_row(event_row),
         event_type=normalize_event_type(event_row.get("event_type")),
         archetype=_archetype_from_row(event_row)[0],
@@ -953,6 +988,113 @@ def _assert_publishable_instances(instances: list[dict[str, Any]], *, now: datet
             )
 
 
+def _assert_publishable(
+    client: Any,
+    event_row: dict[str, Any],
+    instances: list[dict[str, Any]],
+    *,
+    now: datetime | None = None,
+    was_live: bool = False,
+) -> None:
+    now = now or datetime.now(UTC)
+    if was_live:
+        # A series that was already running may have dates behind it.
+        instances = [
+            row
+            for row in instances
+            if (_instance_ends_at(row) or _parse_starts_at(row["starts_at"])) >= now
+        ]
+        if not instances:
+            raise AppError(
+                code="event_dates_over",
+                message="Every date of this event is over",
+                http_status=422,
+                details={"message_key": "vendor.events.errors.event_dates_over"},
+            )
+        now = min((_parse_starts_at(row["starts_at"]) for row in instances), default=now)
+    _assert_publishable_instances(instances, now=now)
+    if str(event_row.get("visibility") or "public") == "private" and not _has_access_credential(
+        client, str(event_row["id"])
+    ):
+        raise AppError(
+            code="private_event_access_code_required",
+            message="A private event needs an access code before it can be published",
+            http_status=422,
+            details={
+                "field": "access_code",
+                "message_key": "vendor.events.errors.accessCodeRequired",
+            },
+        )
+    from app.services.events.disputes_policy import UPHELD_SUSPENSION_THRESHOLD
+    from app.services.events.high_value import (
+        assert_high_value_publish_allowed,
+        count_upheld_event_disputes,
+    )
+
+    vendor_id = str(event_row["organiser_vendor_id"])
+    if count_upheld_event_disputes(vendor_id) >= UPHELD_SUSPENSION_THRESHOLD:
+        raise AppError(
+            code="organiser_dispute_suspended",
+            message="Ticketed publishing is suspended after three upheld event disputes",
+            http_status=403,
+            details={"message_key": "vendor.events.errors.disputeSuspended"},
+        )
+    assert_high_value_publish_allowed(event_row)
+
+
+def assert_event_ready_to_publish(service_client: ServiceRoleClient, event_id: str) -> None:
+    """The organiser's own publish checks, run again when an admin approves."""
+    client = service_client.client
+    event = _single_row(
+        client.table("events")
+        .select("id, organiser_vendor_id, status, visibility, high_value_verified_at")
+        .eq("id", event_id)
+        .execute()
+    )
+    if event is None:
+        raise AppError(code="not_found", message="Event not found", http_status=404)
+    vendor = _single_row(
+        client.table("vendors")
+        .select("id, owner_user_id, status, kyc_tier")
+        .eq("id", event["organiser_vendor_id"])
+        .execute()
+    )
+    if vendor is None:
+        raise AppError(code="not_found", message="Organiser not found", http_status=404)
+    _require_active_kyc_vendor(service_client, vendor)
+    _assert_publishable(
+        client,
+        event,
+        _fetch_instances(client, event_id),
+        was_live=_was_live(load_approvals(client, [event_id]).get(event_id)),
+    )
+
+
+def _was_live(approval_row: dict[str, Any] | None) -> bool:
+    """The event was on sale before it went back for approval, so guests may hold tickets."""
+    return bool((approval_row or {}).get("was_live"))
+
+
+def _queue_for_approval(
+    client: Any, event_row: dict[str, Any], approval_row: dict[str, Any] | None
+) -> None:
+    if event_row.get("status") != "draft":
+        raise AppError(
+            code="invalid_transition",
+            message=f"Cannot send a {event_row.get('status')} event for approval",
+            http_status=422,
+            details={
+                "message_key": "vendor.events.errors.invalid_transition",
+                "from_status": str(event_row.get("status") or ""),
+                "to_status": "published",
+            },
+        )
+    event_id = str(event_row["id"])
+    # Asking twice keeps its place in the queue.
+    if (approval_row or {}).get("state") != "pending":
+        submit_for_approval(client, event_id, was_live=_was_live(approval_row))
+
+
 def _transition_status(
     service_client: ServiceRoleClient,
     *,
@@ -978,15 +1120,17 @@ def _transition_status(
         .update({"status": to_status})
         .eq("id", event_row["id"])
         .eq("organiser_vendor_id", vendor_id)
+        .eq("status", current)
         .execute()
     )
     updated = _single_row(response)
     if updated is None:
+        # Someone else changed it after we read it: never overwrite their decision.
         raise AppError(
-            code="not_found",
-            message="Event not found",
-            http_status=404,
-            details={"message_key": "vendor.events.errors.not_found"},
+            code="invalid_transition",
+            message="The event changed. Reload and try again.",
+            http_status=409,
+            details={"message_key": "vendor.events.errors.invalid_transition"},
         )
     return updated
 
@@ -1025,12 +1169,22 @@ async def list_organiser_events(
             .execute()
         )
     events = _rows(response)
+    approvals = approvals_to_show(
+        client, [str(event["id"]) for event in events if event.get("status") == "draft"]
+    )
     items: list[EventSummary] = []
     for event in events:
         event_id = str(event["id"])
         instances = _fetch_instances(client, event_id)
         sold = _count_sold_tickets(client, [str(row["id"]) for row in instances if row.get("id")])
-        items.append(_serialize_event_summary(event, instances, sold_by_instance=sold))
+        items.append(
+            _serialize_event_summary(
+                event,
+                instances,
+                sold_by_instance=sold,
+                approval_row=approvals.get(event_id),
+            )
+        )
     return EventListResponse(items=items)
 
 
@@ -1157,12 +1311,12 @@ async def create_organiser_event(
     )
 
 
-@router.get("/{event_id}", response_model=EventMutationResponse)
+@router.get("/{event_id}", response_model=EventReadResponse)
 async def get_organiser_event(
     event_id: str,
     current_user: Annotated[CurrentUser, Depends(require_role("vendor"))],
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
-) -> EventMutationResponse:
+) -> EventReadResponse:
     vendor = _load_vendor_for_owner(service_client, current_user.id)
     _require_active_kyc_vendor(service_client, vendor)
     vendor_id = str(vendor["id"])
@@ -1171,8 +1325,15 @@ async def get_organiser_event(
     event_row = _load_event_for_vendor(service_client, event_id=event_id, vendor_id=vendor_id)
     instances = _fetch_instances(client, event_id)
     sold = _count_sold_tickets(client, [str(row["id"]) for row in instances if row.get("id")])
-    return EventMutationResponse(
-        event=_serialize_event_detail(event_row, instances, sold_by_instance=sold)
+    return EventReadResponse(
+        approval_required=approval_required(service_client),
+        paid_tickets_live=paid_tickets_live(service_client),
+        event=_serialize_event_detail(
+            event_row,
+            instances,
+            sold_by_instance=sold,
+            approval_row=approvals_to_show(client, [event_id]).get(event_id),
+        ),
     )
 
 
@@ -1186,9 +1347,31 @@ async def update_organiser_event(
     vendor = _load_vendor_for_owner(service_client, current_user.id)
     _require_active_kyc_vendor(service_client, vendor)
     vendor_id = str(vendor["id"])
-    client = service_client.client
-
     event_row = _load_event_for_vendor(service_client, event_id=event_id, vendor_id=vendor_id)
+
+    with watch_event_change(service_client, event_id) as change:
+        result = _apply_event_update(
+            service_client, body, event_id, event_row, vendor_id, current_user.id
+        )
+    if change.needs_approval_again:
+        result.event.status = "draft"
+    if result.event.status == "draft":
+        waiting = approvals_to_show(service_client.client, [event_id]).get(event_id)
+        result.event.approval, reason = approval_view(waiting, "draft")
+        result.event.approval_reason = reason or None
+        result.event.was_live = _was_live(waiting)
+    return result
+
+
+def _apply_event_update(
+    service_client: ServiceRoleClient,
+    body: EventUpdateRequest,
+    event_id: str,
+    event_row: dict[str, Any],
+    vendor_id: str,
+    actor_id: str,
+) -> EventMutationResponse:
+    client = service_client.client
     status = str(event_row.get("status") or "")
     if status not in EDITABLE_STATUSES:
         raise AppError(
@@ -1358,7 +1541,7 @@ async def update_organiser_event(
             _record_event_reschedule(
                 client,
                 event_id=event_id,
-                actor_user_id=current_user.id,
+                actor_user_id=actor_id,
                 old_instances=instances_before,
                 new_instances=body.instances or [],
                 old_venue=str(venue_before or ""),
@@ -1394,30 +1577,20 @@ async def publish_organiser_event(
 
     event_row = _load_event_for_vendor(service_client, event_id=event_id, vendor_id=vendor_id)
     instances = _fetch_instances(client, event_id)
-    _assert_publishable_instances(instances, now=datetime.now(UTC))
-    if str(event_row.get("visibility") or "public") == "private" and not _has_access_credential(
-        client, event_id
-    ):
-        raise AppError(
-            code="private_event_access_code_required",
-            message="A private event needs an access code before it can be published",
-            http_status=422,
-            details={"field": "access_code"},
-        )
-    from app.services.events.disputes_policy import UPHELD_SUSPENSION_THRESHOLD
-    from app.services.events.high_value import (
-        assert_high_value_publish_allowed,
-        count_upheld_event_disputes,
-    )
+    approval_row = load_approvals(client, [event_id]).get(event_id)
+    _assert_publishable(client, event_row, instances, was_live=_was_live(approval_row))
 
-    if count_upheld_event_disputes(vendor_id) >= UPHELD_SUSPENSION_THRESHOLD:
-        raise AppError(
-            code="organiser_dispute_suspended",
-            message="Ticketed publishing is suspended after three upheld event disputes",
-            http_status=403,
-            details={"message_key": "vendor.events.errors.disputeSuspended"},
+    if approval_required(service_client):
+        _queue_for_approval(client, event_row, approval_row)
+        sold = _count_sold_tickets(client, [str(row["id"]) for row in instances if row.get("id")])
+        return EventMutationResponse(
+            event=_serialize_event_detail(
+                event_row,
+                instances,
+                sold_by_instance=sold,
+                approval_row={"state": "pending", "was_live": _was_live(approval_row)},
+            )
         )
-    assert_high_value_publish_allowed(event_row)
 
     event_row = _transition_status(
         service_client,
@@ -1482,14 +1655,24 @@ async def end_organiser_event(
 
     event_row = _load_event_for_vendor(service_client, event_id=event_id, vendor_id=vendor_id)
     instances = _fetch_instances(client, event_id)
+    sold = _count_sold_tickets(client, [str(row["id"]) for row in instances if row.get("id")])
+    now = datetime.now(UTC)
+    if any(sold.get(str(r["id"])) and _parse_starts_at(r["starts_at"]) > now for r in instances):
+        raise AppError(
+            code="event_not_over",
+            message="Guests hold tickets for a date that is still to come",
+            http_status=422,
+            details={"message_key": "vendor.events.errors.event_not_over"},
+        )
+    # An event that was taking place while it waited for approval can still be closed.
+    held = _was_live(load_approvals(client, [event_id]).get(event_id))
     event_row = _transition_status(
         service_client,
         event_row=event_row,
         vendor_id=vendor_id,
-        from_statuses=frozenset({"published"}),
+        from_statuses=frozenset({"published", "draft"} if held else {"published"}),
         to_status="completed",
     )
-    sold = _count_sold_tickets(client, [str(row["id"]) for row in instances if row.get("id")])
     return EventMutationResponse(
         event=_serialize_event_detail(event_row, instances, sold_by_instance=sold)
     )

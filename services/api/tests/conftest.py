@@ -99,5 +99,5 @@ def _ticket_payment_gate_open(
     if request.node.module.__name__.endswith("test_pilot_gate_payment"):
         return
     monkeypatch.setattr(
-        "app.services.payments.initiate.require_events_live_for_group", lambda *_a, **_k: None
+        "app.services.payments.initiate.require_paid_tickets_live_for_group", lambda *_a, **_k: None
     )

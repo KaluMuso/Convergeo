@@ -16,6 +16,7 @@ import {
   getRelatedArticles,
   isHelpArticleVisible,
   PAY_AT_DOOR_FLAG,
+  TICKET_SENDING_FLAG,
   resolveArticle,
 } from "../_lib/content";
 import { Markdown } from "../_lib/markdown";
@@ -74,11 +75,12 @@ export default async function HelpArticlePage({ params }: PageProps) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
   const rawArticle = getArticleBySlug(slug);
-  const [storefront, payAtDoor] = await Promise.all([
+  const [storefront, payAtDoor, ticketSending] = await Promise.all([
     getStorefrontAvailability(),
     readPublicFeatureFlag(PAY_AT_DOOR_FLAG),
+    readPublicFeatureFlag(TICKET_SENDING_FLAG),
   ]);
-  const availability = { ...storefront, payAtDoor };
+  const availability = { ...storefront, payAtDoor, ticketSending };
   if (!rawArticle || !isHelpArticleVisible(rawArticle, availability)) {
     notFound();
   }

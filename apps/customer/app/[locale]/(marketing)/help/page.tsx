@@ -23,6 +23,7 @@ import {
   getAllArticles,
   isHelpArticleVisible,
   PAY_AT_DOOR_FLAG,
+  TICKET_SENDING_FLAG,
   resolveArticle,
 } from "./_lib/content";
 
@@ -82,11 +83,12 @@ export default async function HelpPage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getMarketingTranslator(locale);
-  const [storefront, payAtDoor] = await Promise.all([
+  const [storefront, payAtDoor, ticketSending] = await Promise.all([
     getStorefrontAvailability(),
     readPublicFeatureFlag(PAY_AT_DOOR_FLAG),
+    readPublicFeatureFlag(TICKET_SENDING_FLAG),
   ]);
-  const availability = { ...storefront, payAtDoor };
+  const availability = { ...storefront, payAtDoor, ticketSending };
   // Pilot gates: hide event ticket articles while events_live is off, and cash-on-delivery
   // claims while pay_at_door is off (fail closed).
   const index = buildSearchIndex(

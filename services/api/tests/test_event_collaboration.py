@@ -261,7 +261,10 @@ def fake() -> FakeClient:
     c.tables["kyc_records"] = [
         {"id": "k1", "vendor_id": ORGANISER, "tier": 2, "status": "approved"}
     ]
-    c.tables["feature_flags"] = [{"flag": "events_collaboration", "enabled": True}]
+    c.tables["feature_flags"] = [
+        {"flag": "events_collaboration", "enabled": True},
+        {"flag": "event_approval_required", "enabled": False},
+    ]
     c.tables["event_collab_organiser_prefs"] = [
         {"vendor_id": ORGANISER, "accepts_requests": True, "blurb": "We do concerts"}
     ]
@@ -396,6 +399,17 @@ def test_approving_twice_is_rejected(api: TestClient) -> None:
     assert api.post(f"{BASE}/requests/{rid}/approve", headers=h("to")).status_code == 200
     again = api.post(f"{BASE}/requests/{rid}/approve", headers=h("to"))
     assert again.status_code == 409 and again.json()["error"]["code"] == "invalid_transition"
+
+
+def test_published_event_waits_for_an_admin(api: TestClient, fake: FakeClient) -> None:
+    fake.tables["feature_flags"][1]["enabled"] = True
+    rid = create(api)["id"]
+    api.post(f"{BASE}/requests/{rid}/submit", headers=h("tp"))
+    api.post(f"{BASE}/requests/{rid}/approve", headers=h("to"))
+    assert api.post(f"{BASE}/requests/{rid}/publish", headers=h("to")).status_code == 200
+    assert fake.tables["events"][-1]["status"] == "draft"
+    (queued,) = fake.tables["event_approvals"]
+    assert (queued["state"], queued["was_live"]) == ("pending", False)
 
 
 def test_non_organiser_cannot_approve_or_publish(api: TestClient) -> None:

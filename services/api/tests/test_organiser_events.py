@@ -8,6 +8,7 @@ from unittest.mock import MagicMock
 import pytest
 from app.deps import get_supabase_client
 from app.main import create_app
+from app.routers import organiser_events
 from fastapi.testclient import TestClient
 
 USER_A_ID = "11111111-1111-1111-1111-111111111111"
@@ -640,6 +641,9 @@ def test_publish_cancel_end_transitions(
     fake_client: FakeSupabaseClient,
 ) -> None:
     _seed_event(fake_client, status="draft")
+    fake_client.table("feature_flags").rows.append(
+        {"flag": "event_approval_required", "enabled": False}
+    )
 
     publish = organiser_client.post(
         f"/organiser/events/{EVENT_A_ID}/publish",
@@ -664,6 +668,44 @@ def test_publish_cancel_end_transitions(
     )
     assert cancel.status_code == 200
     assert cancel.json()["event"]["status"] == "cancelled"
+
+
+def test_event_with_guests_still_to_come_cannot_be_ended(
+    organiser_client: TestClient,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    _seed_event(fake_client, status="published")
+    _seed_ticket(fake_client)
+    response = organiser_client.post(f"/organiser/events/{EVENT_A_ID}/end", headers=_auth_headers())
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "event_not_over"
+    assert fake_client.tables["events"].rows[0]["status"] == "published"
+
+    fake_client.tables["event_instances"].rows[0]["starts_at"] = _past_iso()
+    response = organiser_client.post(f"/organiser/events/{EVENT_A_ID}/end", headers=_auth_headers())
+    assert response.status_code == 200, response.text
+
+
+def test_ending_never_overwrites_a_cancellation_that_landed_first(
+    organiser_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _seed_event(fake_client, status="published")
+
+    def cancelled_meanwhile(*_args: Any) -> dict[str, int]:
+        fake_client.tables["events"].rows[0]["status"] = "cancelled"
+        return {}
+
+    # The event is read as live, then cancelled before this request writes.
+    read = organiser_events._load_event_for_vendor
+    monkeypatch.setattr(
+        organiser_events, "_load_event_for_vendor", lambda *a, **k: dict(read(*a, **k))
+    )
+    monkeypatch.setattr(organiser_events, "_count_sold_tickets", cancelled_meanwhile)
+    response = organiser_client.post(f"/organiser/events/{EVENT_A_ID}/end", headers=_auth_headers())
+    assert response.status_code == 409
+    assert fake_client.tables["events"].rows[0]["status"] == "cancelled"
 
 
 def test_cancel_event_queues_refund_and_notifies(

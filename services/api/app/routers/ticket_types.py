@@ -9,6 +9,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import NgweeInt, StrictModel
 from app.services.branches.context import scope_owner_vendor_query
+from app.services.events.approval import watch_event_change
 from app.services.events.capacity_tree import (
     assert_allocation_capacity_tree,
     load_instance_capacities,
@@ -507,7 +508,8 @@ def create_ticket_type(
         "perks": body.perks.strip() if body.perks else None,
         "pass_kind": body.pass_kind,
     }
-    response = service_client.client.table("ticket_types").insert(payload).execute()
+    with watch_event_change(service_client, event_id):
+        response = service_client.client.table("ticket_types").insert(payload).execute()
     row = _single_row(response)
     if row is None:
         raise AppError(
@@ -555,12 +557,13 @@ def update_ticket_type(
     if "name" in updates:
         updates["name"] = next_name
 
-    response = (
-        service_client.client.table("ticket_types")
-        .update(updates)
-        .eq("id", ticket_type_id)
-        .execute()
-    )
+    with watch_event_change(service_client, str(existing["event_id"])):
+        response = (
+            service_client.client.table("ticket_types")
+            .update(updates)
+            .eq("id", ticket_type_id)
+            .execute()
+        )
     row = _single_row(response)
     if row is None:
         raise AppError(
@@ -594,7 +597,8 @@ def delete_ticket_type(
             details={"ticket_type_id": ticket_type_id, "tickets_sold": sold},
         )
 
-    service_client.client.table("ticket_types").delete().eq("id", ticket_type_id).execute()
+    with watch_event_change(service_client, str(existing["event_id"])):
+        service_client.client.table("ticket_types").delete().eq("id", ticket_type_id).execute()
 
 
 @router.get(
@@ -841,7 +845,10 @@ def set_early_bird(
         # Clear: both columns back to NULL (satisfies the both-or-neither constraint).
         update = {"early_bird_price_ngwee": None, "early_bird_until": None}
 
-    service_client.client.table("ticket_types").update(update).eq("id", ticket_type_id).execute()
+    with watch_event_change(service_client, str(ticket_type["event_id"])):
+        service_client.client.table("ticket_types").update(update).eq(
+            "id", ticket_type_id
+        ).execute()
 
     refreshed = _load_ticket_type(service_client, ticket_type_id)
     return _build_pricing_response(service_client, refreshed)
@@ -883,22 +890,23 @@ def set_price_tiers(
 
     # Upsert desired rows first so a tier that should stay is never transiently
     # dropped, then remove the min_qty rows no longer wanted.
-    if body.tiers:
-        payload = [
-            {
-                "ticket_type_id": ticket_type_id,
-                "min_qty": tier.min_qty,
-                "price_ngwee": tier.price_ngwee,
-            }
-            for tier in body.tiers
-        ]
-        service_client.client.table("ticket_type_price_tiers").upsert(
-            payload, on_conflict="ticket_type_id,min_qty"
-        ).execute()
-    if to_delete:
-        service_client.client.table("ticket_type_price_tiers").delete().eq(
-            "ticket_type_id", ticket_type_id
-        ).in_("min_qty", to_delete).execute()
+    with watch_event_change(service_client, str(ticket_type["event_id"])):
+        if body.tiers:
+            payload = [
+                {
+                    "ticket_type_id": ticket_type_id,
+                    "min_qty": tier.min_qty,
+                    "price_ngwee": tier.price_ngwee,
+                }
+                for tier in body.tiers
+            ]
+            service_client.client.table("ticket_type_price_tiers").upsert(
+                payload, on_conflict="ticket_type_id,min_qty"
+            ).execute()
+        if to_delete:
+            service_client.client.table("ticket_type_price_tiers").delete().eq(
+                "ticket_type_id", ticket_type_id
+            ).in_("min_qty", to_delete).execute()
 
     refreshed = _load_ticket_type(service_client, ticket_type_id)
     return _build_pricing_response(service_client, refreshed)

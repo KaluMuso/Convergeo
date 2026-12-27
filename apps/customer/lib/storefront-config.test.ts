@@ -20,6 +20,8 @@ describe("parseStorefrontConfig", () => {
       birthdays: false,
       servicesLive: false,
       eventsLive: false,
+      paidTicketsLive: false,
+      ticketSendingLive: false,
       pilotMaxOrderNgwee: null,
       productQuestionsEnabled: false,
     });
@@ -55,10 +57,18 @@ describe("parseStorefrontConfig", () => {
     expect(parseStorefrontConfig({ services_live: "true", events_live: 1 })).toMatchObject({
       servicesLive: false,
       eventsLive: false,
+      paidTicketsLive: false,
     });
+    expect(parseStorefrontConfig({ event_ticket_sending_live: true }).ticketSendingLive).toBe(true);
+    // Paid tickets need the events switch as well as their own.
+    expect(parseStorefrontConfig({ event_paid_tickets_live: true }).paidTicketsLive).toBe(false);
+    expect(
+      parseStorefrontConfig({ events_live: true, event_paid_tickets_live: true }).paidTicketsLive,
+    ).toBe(true);
     expect(parseStorefrontConfig({ services_live: true, events_live: true })).toMatchObject({
       servicesLive: true,
       eventsLive: true,
+      paidTicketsLive: false,
     });
   });
 

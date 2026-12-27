@@ -107,6 +107,19 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
     }
   };
 
+  const onRevoke = async (memberId: string) => {
+    setError(null);
+    try {
+      await client.revokeTeamMember(eventId, memberId);
+      await load();
+    } catch {
+      setError(t("revokeFailed"));
+    }
+  };
+
+  const roleLabel = (role: string) =>
+    role === "door" ? t("roleDoor") : role === "manager" ? t("roleManager") : t("roleOwner");
+
   // The invite is accepted in the customer app: share a full link, not a bare path.
   const acceptPath = getCustomerAppPathUrl(`/${locale}/account/event-team/accept`);
 
@@ -122,18 +135,26 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
 
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-medium">{t("teamHeading")}</h3>
+        <div className="rounded-md bg-bg-2 p-3 text-sm text-text-2">
+          <p className="font-medium text-text">{t("gateRule.title")}</p>
+          <ul className="mt-1 list-disc space-y-1 pl-5">
+            <li>{t("gateRule.onePhone")}</li>
+            <li>{t("gateRule.badSignal")}</li>
+            <li>{t("gateRule.sync")}</li>
+          </ul>
+        </div>
         <ul className="flex flex-col gap-1 text-sm">
           {(team?.members ?? []).map((member) => (
             <li key={member.id} className="flex items-center justify-between gap-2">
               <span>
-                {member.role} · {member.user_id.slice(0, 8)}
+                {roleLabel(member.role)} · {member.user_id.slice(0, 8)}
               </span>
               {member.role !== "owner" ? (
                 <button
                   type="button"
                   className="text-danger underline-offset-2 hover:underline"
                   onClick={() => {
-                    void client.revokeTeamMember(eventId, member.id).then(() => load());
+                    void onRevoke(member.id);
                   }}
                 >
                   {t("revoke")}
@@ -143,7 +164,7 @@ export function EventOpsPanel({ eventId, getToken, locale }: EventOpsPanelProps)
           ))}
           {(team?.invites ?? []).map((invite) => (
             <li key={invite.id} className="text-muted">
-              {t("pendingInvite", { phone: invite.invitee_phone, role: invite.role })}
+              {t("pendingInvite", { phone: invite.invitee_phone, role: roleLabel(invite.role) })}
             </li>
           ))}
         </ul>

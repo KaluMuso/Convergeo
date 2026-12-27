@@ -395,6 +395,7 @@ class WalletCancelPolicyResponse(StrictModel):
     admin_fee_ngwee: int
     hours_until_start: float
     cancellable: bool
+    is_free: bool = False
     reschedule_opt_out_open: bool
     reschedule_deadline: str | None = None
 
@@ -420,6 +421,7 @@ def get_wallet_cancel_policy(
         admin_fee_ngwee=preview.admin_fee_ngwee,
         hours_until_start=preview.hours_until_start,
         cancellable=preview.cancellable,
+        is_free=preview.is_free,
         reschedule_opt_out_open=preview.reschedule_opt_out_open,
         reschedule_deadline=preview.reschedule_deadline,
     )
