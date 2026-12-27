@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 import pytest
 from app.deps import get_supabase_client
 from app.main import create_app
+from app.routers import webhooks_whatsapp
 from app.routers.webhooks_whatsapp import verify_hub_signature
 from app.services import whatsapp_consent as consent
 from app.services.notifications.dedupe import build_dedupe_key
@@ -496,7 +497,7 @@ def test_forged_post_rejected_nothing_applied(
     }
 
 
-def test_stop_disables_all_channels(
+def test_stop_switches_off_whatsapp_only(
     webhook_client: TestClient,
     store: InMemoryStore,
 ) -> None:
@@ -514,7 +515,7 @@ def test_stop_disables_all_channels(
 
     assert response.status_code == 200
     prefs = store.profiles[PROFILE_ID]["notif_prefs"]
-    assert prefs == {"whatsapp": False, "sms": False, "email": False}
+    assert prefs == {"whatsapp": False, "sms": True, "email": True}
     assert store.profiles[PROFILE_ID]["whatsapp_opt_in_at"] is None
 
 
@@ -528,22 +529,42 @@ SAVED: dict[str, Any] = {
 }
 
 
-def test_stop_then_start_keeps_the_other_saved_settings(
+@pytest.mark.parametrize("email_on", [True, False])
+def test_stop_and_start_change_only_whatsapp_however_often(
     webhook_client: TestClient,
     store: InMemoryStore,
+    email_on: bool,
+) -> None:
+    saved = {**SAVED, "email": email_on, "marketing_email": email_on}
+    store.seed_profile(notif_prefs=dict(saved))
+    now = int(time.time())
+    steps = [("Stop!", 60, False), ("STOP", 50, False), ("START", 40, True), ("START", 30, True)]
+    for number, (word, ago, whatsapp) in enumerate(steps):
+        message_id = f"wamid.keep-{number}"
+        for _ in range(2):  # Meta can deliver the same message twice
+            status = _post_opt(
+                webhook_client, body=word, message_id=message_id, timestamp=now - ago
+            )
+            assert status == 200
+            assert store.profiles[PROFILE_ID]["notif_prefs"] == {**saved, "whatsapp": whatsapp}
+
+
+def test_stop_does_not_undo_an_email_choice_made_at_the_same_moment(
+    webhook_client: TestClient,
+    store: InMemoryStore,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     store.seed_profile(notif_prefs=dict(SAVED))
-    now = int(time.time())
-    assert (
-        _post_opt(webhook_client, body="Stop!", message_id="wamid.keep-1", timestamp=now - 60)
-        == 200
-    )
-    stopped = {**SAVED, "whatsapp": False, "sms": False, "email": False, "marketing_email": False}
-    assert store.profiles[PROFILE_ID]["notif_prefs"] == stopped
+    real = webhooks_whatsapp._write_stop
 
-    assert _post_opt(webhook_client, body="START", message_id="wamid.keep-2", timestamp=now) == 200
-    # Only WhatsApp comes back: agreeing to emails is a separate choice.
-    assert store.profiles[PROFILE_ID]["notif_prefs"] == {**stopped, "whatsapp": True}
+    def switch_email_off_first(*args: Any, **kwargs: Any) -> bool:
+        store.profiles[PROFILE_ID]["notif_prefs"] = {**SAVED, "email": False}
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(webhooks_whatsapp, "_write_stop", switch_email_off_first)
+    assert _post_opt(webhook_client, body="STOP") == 200
+    expected = {**SAVED, "email": False, "whatsapp": False}
+    assert store.profiles[PROFILE_ID]["notif_prefs"] == expected
 
 
 def test_start_changes_nothing_but_whatsapp(
@@ -574,7 +595,7 @@ def test_a_number_on_two_accounts_stops_both_and_starts_none(
 
     assert _post_opt(webhook_client, body="STOP") == 200
     prefs = [row["notif_prefs"] for row in store.profiles.values()]
-    assert prefs == [{"whatsapp": False, "sms": False, "email": False}] * 2
+    assert prefs == [{"whatsapp": False, "sms": True, "email": True}] * 2
     assert len(store.outbox) == 1
 
     assert _post_opt(webhook_client, body="START", message_id="wamid.start-both") == 200
@@ -645,7 +666,7 @@ def test_stop_inbound_enqueues_stop_confirmation(
     assert len(ack_rows) == 1
     ack = ack_rows[0]
     assert ack["dedupe_key"] == build_dedupe_key("whatsapp_opt_stop", inbound_id, "whatsapp")
-    assert "unsubscribed" in ack["payload"]["confirmation_body"].lower()
+    assert "not get any more WhatsApp messages" in ack["payload"]["confirmation_body"]
     # English text goes in the English template, whatever language the person uses.
     assert ack["payload"]["locale"] == "en"
     assert ack["payload"]["recipient_id"] == PROFILE_ID
@@ -672,7 +693,7 @@ def test_start_inbound_enqueues_start_confirmation(
     assert len(ack_rows) == 1
     ack = ack_rows[0]
     assert ack["dedupe_key"] == build_dedupe_key("whatsapp_opt_start", inbound_id, "whatsapp")
-    assert "subscribed" in ack["payload"]["confirmation_body"].lower()
+    assert "are on again" in ack["payload"]["confirmation_body"]
 
 
 def test_duplicate_stop_inbound_does_not_double_enqueue_confirmation(
@@ -1218,8 +1239,8 @@ def test_stop_still_applies_when_replayed(
     assert status == 200
     assert store.profiles[PROFILE_ID]["notif_prefs"] == {
         "whatsapp": False,
-        "sms": False,
-        "email": False,
+        "sms": True,
+        "email": True,
     }
 
 
@@ -1239,8 +1260,8 @@ def test_a_new_stop_after_switching_back_on_still_applies(
 
     assert store.profiles[PROFILE_ID]["notif_prefs"] == {
         "whatsapp": False,
-        "sms": False,
-        "email": False,
+        "sms": True,
+        "email": True,
     }
 
 

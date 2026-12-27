@@ -59,20 +59,14 @@ TEMPLATE_COMPLIANCE_CONFIRMATION = "compliance_confirmation"
 
 _DELIVERY_RANK = {"sent": 1, "delivered": 2, "read": 3, "failed": 0}
 
-_ALL_CHANNELS_OFF = {"whatsapp": False, "sms": False, "email": False}
-
 
 def _saved_prefs(stored: Any) -> dict[str, Any]:
     return dict(stored) if isinstance(stored, dict) else {}
 
 
 def _stopped_prefs(stored: Any) -> dict[str, Any]:
-    """Everything the person had switched on goes off. Other saved details stay as they are.
-
-    Order updates are not a choice: with every channel off they go out by email.
-    """
-    off = {key: False if value is True else value for key, value in _saved_prefs(stored).items()}
-    return {**off, **_ALL_CHANNELS_OFF}
+    """STOP on WhatsApp stops WhatsApp only. Every other saved choice, email too, stays."""
+    return {**_saved_prefs(stored), "whatsapp": False}
 
 
 class _ServiceRoleClient(Protocol):
@@ -503,6 +497,62 @@ def _whatsapp_pref_is_on(client: Any, profile_id: str) -> bool:
 _START_WRITE_ATTEMPTS = 4
 
 
+def _write_stop(client: Any, profile: dict[str, Any], *, stop_at_iso: str) -> bool:
+    """Switch WhatsApp off on the CURRENT row; False when a newer-or-equal STOP already holds it.
+
+    Compare-and-set like START, so an email choice changed a moment ago is not written back
+    from an older read. WhatsApp must go off in every case: when the row cannot be read, or
+    keeps changing, the last value we read is written without the comparison.
+    """
+    profile_id = str(profile["id"])
+    phone = profile.get("phone")
+    current = profile.get("notif_prefs")
+    for _ in range(_START_WRITE_ATTEMPTS):
+        try:
+            query = (
+                client.table(PROFILES_TABLE)
+                .update(
+                    {
+                        "notif_prefs": _stopped_prefs(current),
+                        "whatsapp_opt_in_at": None,
+                        consent.STOP_MARKER_COLUMN: stop_at_iso,
+                    }
+                )
+                .eq("id", profile_id)
+            )
+            if isinstance(phone, str) and phone:
+                query = query.eq("phone", phone)
+            if isinstance(current, dict):
+                query = query.eq("notif_prefs", json.dumps(current, separators=(",", ":")))
+            update = query.or_(consent.stop_marker_older_filter(stop_at_iso)).execute()
+            if getattr(update, "data", None):
+                return True
+            response = (
+                client.table(PROFILES_TABLE)
+                .select("notif_prefs")
+                .eq("id", profile_id)
+                .maybe_single()
+                .execute()
+            )
+        except Exception:
+            logger.warning("whatsapp stop write failed; writing it plainly", extra=error_fields())
+            break
+        row = getattr(response, "data", None)
+        if not isinstance(row, dict):
+            break
+        if row.get("notif_prefs") == current:
+            break  # not a settings change: a newer STOP or a new number holds the row
+        current = row.get("notif_prefs")
+    return _write_notif_prefs(
+        client,
+        profile_id,
+        _stopped_prefs(current),
+        opted_in=False,
+        stop_at_iso=stop_at_iso,
+        phone=phone if isinstance(phone, str) else None,
+    )
+
+
 def _write_start_prefs(
     client: Any,
     profile_id: str,
@@ -583,17 +633,17 @@ def _same_instant(left: Any, right: str) -> bool:
         return False
 
 
-def _revert_start(client: Any, profile_id: str, *, opt_in_at_iso: str) -> None:
+def _revert_start(client: Any, profile_id: str, *, opt_in_at_iso: str, saved: Any) -> None:
     """Undo THIS unverified START: switch WhatsApp off and leave SMS and email as they were.
 
     The post-write check fails closed, so it also fires when a consent lookup merely failed;
     wiping the other channels then would silently drop unrelated consents. The revert only
     applies while the subscription on the row is the one this START wrote (its opt-in time), so
     a newer START that re-subscribed meanwhile is never undone. Same compare-and-set shape as the
-    START write; if the row keeps changing under us, fall back to switching everything off (the
-    safe direction) unless the subscription is no longer ours.
+    START write; if the row keeps changing under us, or cannot be read, WhatsApp is switched
+    off with the last settings we read (``saved`` to begin with).
     """
-    current: Any = None
+    current = saved
     for _ in range(_START_WRITE_ATTEMPTS):
         response = (
             client.table(PROFILES_TABLE)
@@ -675,24 +725,14 @@ def _handle_opt_keyword(
                 keyword=keyword.strip(),
                 occurred_at_iso=event_iso or datetime.now(UTC).isoformat(),
             )
-        prefs = _stopped_prefs(profile.get("notif_prefs"))
         # Apply the opt-out immediately, whatever happened to the ledger write. The STOP's
         # time is stored on the profile in the same write, so an older START can never
         # re-enable it even while the ledger row is still missing.
         stop_iso = event_iso or datetime.now(UTC).isoformat()
-        stop_applied = _write_notif_prefs(
-            client, profile_id, prefs, opted_in=False, stop_at_iso=stop_iso, phone=profile_phone
-        )
+        stop_applied = _write_stop(client, profile, stop_at_iso=stop_iso)
         for other in profiles[1:]:
             # The number is saved on more than one account: the person meant all of them.
-            _write_notif_prefs(
-                client,
-                str(other["id"]),
-                _stopped_prefs(other.get("notif_prefs")),
-                opted_in=False,
-                stop_at_iso=stop_iso,
-                phone=other.get("phone") if isinstance(other.get("phone"), str) else None,
-            )
+            _write_stop(client, other, stop_at_iso=stop_iso)
         if stop_recorded == "unavailable":
             # The STOP is in force but not on the ledger: an older START could still pass the
             # STOP check later. Fail the webhook so Meta redelivers and the ledger row lands.
@@ -758,7 +798,7 @@ def _handle_opt_keyword(
         ) or consent.profile_stop_at_or_after(
             client, profile_id=profile_id, occurred_at_iso=event_iso
         ):
-            _revert_start(client, profile_id, opt_in_at_iso=opt_in_at)
+            _revert_start(client, profile_id, opt_in_at_iso=opt_in_at, saved=prefs)
             return _ignore_start(profile_id, reason="stop_won_race")
         # Only now promise the subscription.
         _enqueue_opt_confirmation(
@@ -770,7 +810,6 @@ def _handle_opt_keyword(
             "event": "opt_keyword",
             "profile_id": str(profile["id"]),
             "keyword": kind,
-            "notif_prefs": prefs,
         },
     )
     return True

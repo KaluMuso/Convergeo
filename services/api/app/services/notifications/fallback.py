@@ -176,7 +176,7 @@ def resolve_fallback_channel(
     """Resolve the next channel after WhatsApp/SMS failure or undelivered SLA.
 
     ``email_floor`` is for messages that are not a choice (an order update): email is then
-    used even when the person switched it off, for example after a STOP.
+    used even when the person switched it off.
     """
     prefs = notif_prefs or {}
     if email_floor:

@@ -591,6 +591,7 @@ async def test_transactional_row_still_sends_when_all_channels_disabled(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("email_on", [True, False])
 @pytest.mark.parametrize(
     ("template", "channel"),
     [("order_shipped", "email"), ("compliance_confirmation", "whatsapp")],
@@ -601,12 +602,13 @@ async def test_after_stop_order_updates_go_by_email_and_the_answer_to_stop_does_
     dispatcher: NotificationDispatcher,
     template: str,
     channel: str,
+    email_on: bool,
 ) -> None:
     store.profiles["user-1"] = {
         "id": "user-1",
         "phone": "+260970000000",
         "locale": "en",
-        "notif_prefs": {"whatsapp": False, "sms": False, "email": False},
+        "notif_prefs": {"whatsapp": False, "sms": True, "email": email_on},
     }
     enqueue_outbox_row(
         store,

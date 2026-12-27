@@ -217,7 +217,7 @@ def marketing_consent_ok(
 
 
 def needs_email_floor(template: str | None) -> bool:
-    """True for a message that is not a choice (an order update): email even after a STOP.
+    """True for a message that is not a choice (an order update): it has email as its last way.
 
     Marketing never is, and neither is an answer the person only expects on WhatsApp.
     """
@@ -364,7 +364,7 @@ def resolve_channel(
 ) -> str:
     """Honor recipient prefs; fall back through whatsapp → email when absent.
 
-    With every channel off (a STOP does that) the answer is email, never the channel the
+    With every channel off the answer is email, never the channel the
     person switched off. Marketing is then suppressed, because email is off as well.
     """
     prefs = notif_prefs or {}

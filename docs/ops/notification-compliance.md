@@ -36,15 +36,15 @@ Keys: `notifications.compliance.stopReply` (per locale file).
 
 ### STOP handling (M14-P03)
 
-1. Inbound WhatsApp message body matches `STOP` (case-insensitive, trimmed).
-2. Webhook handler updates `profiles.notif_prefs` — disables **all channels** (`whatsapp`, `sms`, `email`) for marketing; transactional order/auth messages may still be required for contract performance (document consent at checkout).
+1. The whole inbound WhatsApp message asks to stop: `STOP`, "please stop messaging me", "unsubscribe" and similar (`services/whatsapp/keywords.py`). "Cancel" alone does not count.
+2. **STOP stops WhatsApp only.** The webhook sets `whatsapp` to off in `profiles.notif_prefs` and clears the WhatsApp opt-in. No other saved choice changes, email included. Order updates go by email from then on.
 3. Auto-reply uses `notifications.compliance.stopConfirmation` (EN; bem/nya fall back until translated).
-4. Meta quality rating: honour STOP instantly — no further marketing sends after acknowledgement.
+4. Meta quality rating: honour STOP instantly. After the acknowledgement no order update or marketing message goes out on WhatsApp.
 
 ### START / re-opt-in
 
 - Keyword: `START` (`notifications.compliance.startKeyword`).
-- Re-enables marketing-capable channels per user action; confirmation via `notifications.compliance.startConfirmation`.
+- Turns WhatsApp back on, and nothing else. Repeating STOP or START is harmless; confirmation via `notifications.compliance.startConfirmation`.
 
 ## Consent capture points
 
@@ -53,7 +53,7 @@ Keys: `notifications.compliance.stopReply` (per locale file).
 | **Signup / checkout (M07-P05)** | Transactional order updates via preferred channel; link to Privacy Policy & Terms. | `profiles.dpa_consent_at`, checkout event log.                   |
 | **WhatsApp first message**      | Meta template opt-in (utility category); STOP footer on every template.            | WhatsApp delivery webhooks → `notification_outbox` status.       |
 | **Marketing nudges (n8n)**      | Only enqueued when user has not STOP'd; deferred outside quiet hours.              | `notif_prefs` channel flags; dedupe keys on outbox rows.         |
-| **STOP inbound (M14-P03)**      | Withdrawal of marketing across all channels.                                       | `notif_prefs` update + support log for unknown senders.          |
+| **STOP inbound (M14-P03)**      | Withdrawal of WhatsApp messages. Email is separate.                                | `notif_prefs` update + support log for unknown senders.          |
 | **Email receipts / KYC**        | Transactional — covered by account creation & vendor agreement.                    | Resend tags include `subject_key` / `body_key` for traceability. |
 
 ## Locale resolution
