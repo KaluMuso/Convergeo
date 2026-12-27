@@ -63,7 +63,8 @@
       "subheadline": "通过商品、服务、活动、供货和您的商户主页触达赞比亚各地的买家——尽在一个商家应用。",
       "secondaryCta": "查看佣金",
       "existingSellerCta": "Already selling? Open vendor portal",
-      "freeTierNote": "身份验证并获批后，首月可上架 30 个商品，之后为 20 个。"
+      "freeTierNote": "身份验证并获批后，首月可上架 30 个商品，之后为 20 个。",
+      "subheadlineNow": "通过您的商品和商户主页触达赞比亚各地的买家——尽在一个商家应用。"
     },
     "valueProps": {
       "heading": "五种增长方式",
@@ -86,7 +87,8 @@
       "directory": {
         "title": "商户目录",
         "description": "通过店铺主页、营业时间和地图位置被更多人发现。"
-      }
+      },
+      "headingNow": "增长方式"
     },
     "commission": {
       "heading": "佣金透明",
@@ -105,7 +107,8 @@
         "default": "所有其他类别",
         "free_events": "免费报名活动"
       },
-      "rate": "{rate}%"
+      "rate": "{rate}%",
+      "footnoteNow": "费率可能每季度调整。"
     },
     "howItWorks": {
       "heading": "运作方式",
@@ -134,12 +137,13 @@
         "t2": {
           "badge": "已认证企业",
           "title": "提升您的限额",
-          "description": "PACRA 证书 + 公司 TPIN。认证徽章、供货标签页和更高限额。"
+          "description": "PACRA 证书 + 公司 TPIN。认证徽章、供货标签页和更高限额。",
+          "descriptionNow": "PACRA 证书 + 公司 TPIN。认证徽章和更高限额。"
         },
         "t3": {
           "badge": "高级",
           "title": "受邀合作伙伴",
-          "description": "为高销量商家提供额外工具和横幅广告位资格。"
+          "description": "面向高销量商家，仅限受邀。"
         },
         "preferred": {
           "badge": "Convergeo 优选",
@@ -164,7 +168,8 @@
         },
         "whatCanISell": {
           "question": "我可以卖什么？",
-          "answer": "商品、服务、活动门票、批发供货和商户目录，涵盖我们的上线类别——食品杂货、美妆、时尚、电子产品、家居用品等。违禁物品（二手手机、酒类、药品等）被禁止。"
+          "answer": "商品、服务、活动门票、批发供货和商户目录，涵盖我们的上线类别——食品杂货、美妆、时尚、电子产品、家居用品等。违禁物品（二手手机、酒类、药品等）被禁止。",
+          "answerNow": "我们上线类别中的商品——食品杂货、美妆、时尚、电子产品、家居用品等——以及您店铺的目录页面。违禁物品（二手手机、酒类、药品等）被禁止。"
         },
         "kyc": {
           "question": "认证需要多长时间？"
