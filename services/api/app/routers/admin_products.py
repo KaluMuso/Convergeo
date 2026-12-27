@@ -880,6 +880,18 @@ def transition_canonical_moderation(
     shop_ids = sorted(
         {str(row["vendor_id"]) for row in _rows(shops_response) if row.get("vendor_id")}
     )
+    if not shop_ids:
+        # A first try may have removed the listings and then failed before the product was
+        # deleted. On the repeat those shops are still owed their message (sending it again
+        # is harmless: the outbox keeps one row per product and shop).
+        earlier = (
+            _table(service_client, "vendor_listings")
+            .select("vendor_id")
+            .eq("product_id", product_id)
+            .eq("status", "removed")
+            .execute()
+        )
+        shop_ids = sorted({str(row["vendor_id"]) for row in _rows(earlier) if row.get("vendor_id")})
     listings_response = (
         _table(service_client, "vendor_listings")
         .update({"status": "removed"})
@@ -1130,13 +1142,16 @@ def patch_canonical_product_status(
             after["canonical_images_seeded"] = seeded
     if str(result["status"]) == "rejected":
         _tell_shops_product_not_accepted(service_client, product_id_str, result)
-    recorder.record(
-        action=f"admin.products.canonical.{body.status}",
-        entity_type="product",
-        entity_id=product_id_str,
-        before=before,
-        after=after,
-    )
+    if not idempotent:
+        # An identical repeat (a double click, a replayed request) changed nothing, so it
+        # must not add a second line saying this admin made the decision.
+        recorder.record(
+            action=f"admin.products.canonical.{body.status}",
+            entity_type="product",
+            entity_id=product_id_str,
+            before=before,
+            after=after,
+        )
     return CanonicalStatusResponse(
         product_id=product_id,
         status=str(result["status"]),

@@ -413,6 +413,86 @@ def test_a_failed_message_does_not_undo_the_rejection(
     assert fake_client.tables["products"].rows == []
 
 
+def _audit_lines(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Like _mock_audit_insert, but keeps every audit row written."""
+    rows: list[dict[str, Any]] = []
+
+    class _Query:
+        def __init__(self, row: dict[str, Any]) -> None:
+            self._row = row
+
+        def execute(self) -> MagicMock:
+            rows.append(self._row)
+            return MagicMock(data=[{**self._row, "id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"}])
+
+    class _Table:
+        def insert(self, row: dict[str, Any]) -> _Query:
+            return _Query(row)
+
+    service_client = MagicMock()
+    service_client.client.table.side_effect = lambda name: (
+        _Table() if name == "audit_log" else MagicMock()
+    )
+    monkeypatch.setattr("app.core.admin_audit.get_supabase_service_client", lambda: service_client)
+    return rows
+
+
+def test_a_repeated_approve_adds_no_second_audit_line(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    audit = _audit_lines(monkeypatch)
+    _seed_pending_product(fake_client)
+
+    first = api_client.patch(
+        f"/admin/products/canonical/{PRODUCT_ID}/status",
+        headers=_auth_headers(),
+        json={"status": "active"},
+    )
+    second = api_client.patch(
+        f"/admin/products/canonical/{PRODUCT_ID}/status",
+        headers=_auth_headers(),
+        json={"status": "active"},
+    )
+
+    assert first.status_code == 200
+    assert first.json()["idempotent"] is False
+    assert second.status_code == 200
+    assert second.json()["idempotent"] is True
+    assert len(audit) == 1
+    assert fake_client.tables["products"].rows[0]["status"] == "active"
+
+
+def test_reject_repeated_after_listings_were_removed_still_tells_the_shop(
+    api_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A first try removed the listings, then failed before deleting the product."""
+    _mock_auth(monkeypatch, frozenset({"moderator"}))
+    audit = _audit_lines(monkeypatch)
+    _seed_pending_product(fake_client)
+    fake_client.tables["vendor_listings"].rows[0]["status"] = "removed"
+    sent: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        "app.routers.admin_products.enqueue_outbox_row",
+        lambda client, **kwargs: sent.append(kwargs),
+    )
+
+    response = api_client.patch(
+        f"/admin/products/canonical/{PRODUCT_ID}/status",
+        headers=_auth_headers(),
+        json={"status": "rejected", "reason": "Duplicate of an existing product"},
+    )
+
+    assert response.status_code == 200
+    assert fake_client.tables["products"].rows == []
+    assert [row["payload"]["vendor_id"] for row in sent] == [VENDOR_ID]
+    assert len(audit) == 1
+
+
 def test_canonical_endpoints_forbid_vendor(
     api_client: TestClient,
     fake_client: FakeSupabaseClient,
