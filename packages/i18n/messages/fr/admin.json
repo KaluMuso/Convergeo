@@ -946,10 +946,10 @@
     "title": "Opérations sur les commandes",
     "subtitle": "Recherchez n'importe quelle commande pour effectuer une expédition manuelle, des interventions de statut ou des blocages en séquestre.",
     "search": {
-      "orderId": "ID de commande",
-      "orderIdPlaceholder": "UUID",
+      "orderId": "Numéro de commande",
+      "orderIdPlaceholder": "1A2B3C4D",
       "phone": "Téléphone du client",
-      "phonePlaceholder": "+260…",
+      "phonePlaceholder": "097… ou +260…",
       "vendor": "Slug ou nom du vendeur",
       "vendorPlaceholder": "lusaka-electronics",
       "status": "Statut",
@@ -1402,13 +1402,13 @@
   },
   "support": {
     "title": "Boîte de réception de l'assistance",
-    "subtitle": "Recherchez des clients par téléphone ou ID, envoyez des réponses prédéfinies via la file d'envoi, et consultez l'historique des interactions.",
+    "subtitle": "Recherchez des clients par téléphone, numéro de commande ou ID, envoyez des réponses prédéfinies via la file d'envoi, et consultez l'historique des interactions.",
     "lookup": {
-      "label": "Téléphone ou ID",
-      "placeholder": "+260… ou UUID de commande/client",
+      "label": "Téléphone, numéro de commande ou ID",
+      "placeholder": "097…, 1A2B3C4D ou un ID complet",
       "submit": "Rechercher",
       "searching": "Recherche…",
-      "needQuery": "Saisissez un numéro de téléphone partiel ou un ID.",
+      "needQuery": "Saisissez un numéro de téléphone, un numéro de commande ou un ID.",
       "error": "Impossible d'effectuer la recherche d'assistance.",
       "empty": "Aucun client ou commande correspondant.",
       "multiple": "Plusieurs résultats — sélectionnez un client"

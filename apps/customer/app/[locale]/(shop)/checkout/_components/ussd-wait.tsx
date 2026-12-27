@@ -126,6 +126,14 @@ function nextPollDelay(attempt: number): number {
   return Math.min(delay, MAX_POLL_MS);
 }
 
+/** A failed read that says nothing about the payment: no connection, a timeout, or a server blip. */
+function isTemporaryReadFailure(error: unknown): boolean {
+  if (!(error instanceof ApiError)) {
+    return true;
+  }
+  return error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500;
+}
+
 function railHelp(rail: string | null, amount: string, labels: UssdWaitLabels): string {
   if (rail === "mtn") {
     return labels.mtnHelp.replace("{amount}", amount);
@@ -275,10 +283,18 @@ export function PendingPaymentShell({
   const { session, loading: sessionLoading } = useSession();
   const [statusPayload, setStatusPayload] = useState<PaymentStatusPayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // The status read failed because of the connection (or a server blip), not because the
+  // payment is wrong. We keep checking and tell the buyer, instead of giving up.
+  const [connectionProblem, setConnectionProblem] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const pollAttemptRef = useRef(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Lets the buttons and the "back online" / "screen on again" events check right now.
+  const pollNowRef = useRef<(() => void) | null>(null);
+  // True once a read showed a final answer (paid, failed, expired). A new attempt after
+  // "Try again" clears it, so the page can check the new prompt too.
+  const finishedRef = useRef(false);
 
   const orderPath = statusPayload
     ? `/${locale}/account/orders/${statusPayload.order_id}`
@@ -316,8 +332,12 @@ export function PendingPaymentShell({
     }
 
     let cancelled = false;
+    // Only the newest read may change the screen, so a slow answer that arrives after a
+    // newer check (or a manual "check again") cannot overwrite it or start a second timer chain.
+    let generation = 0;
 
     const poll = async () => {
+      const mine = ++generation;
       try {
         if (!getApiBaseUrl()) {
           if (!cancelled) {
@@ -326,13 +346,21 @@ export function PendingPaymentShell({
           return;
         }
         const payload = await fetchStatus();
-        if (cancelled || !payload) {
+        if (cancelled || mine !== generation) {
+          return;
+        }
+        if (!payload) {
+          // An empty answer (the connection dropped mid-reply) says nothing about the payment.
+          setConnectionProblem(true);
+          schedulePoll(poll);
           return;
         }
         setStatusPayload(payload);
         setLoadError(null);
+        setConnectionProblem(false);
 
         const outcome = resolveMomoPollOutcome(payload);
+        finishedRef.current = outcome !== "waiting";
         if (outcome === "confirming") {
           // Stop polling and hand the buyer to the effect below. Navigation
           // deliberately does NOT happen here — see the redirect effect.
@@ -347,18 +375,47 @@ export function PendingPaymentShell({
           schedulePoll(poll);
         }
       } catch (error) {
-        if (cancelled) {
+        if (cancelled || mine !== generation) {
+          return;
+        }
+        if (isTemporaryReadFailure(error)) {
+          // Dropped connection, timeout or server blip: keep reading the status (read only,
+          // never a new payment) and let the buyer see that we are still trying.
+          setConnectionProblem(true);
+          schedulePoll(poll);
           return;
         }
         setLoadError(apiErrorSentence(error, labels.apiErrors ?? {}) ?? labels.error);
       }
     };
 
+    const pollNow = () => {
+      if (cancelled || finishedRef.current) {
+        return;
+      }
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      pollAttemptRef.current = 0;
+      void poll();
+    };
+    pollNowRef.current = pollNow;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") {
+        pollNow();
+      }
+    };
+    window.addEventListener("online", pollNow);
+    document.addEventListener("visibilitychange", onVisible);
+
     pollAttemptRef.current = 0;
     void poll();
 
     return () => {
       cancelled = true;
+      pollNowRef.current = null;
+      window.removeEventListener("online", pollNow);
+      document.removeEventListener("visibilitychange", onVisible);
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
       }
@@ -446,6 +503,9 @@ export function PendingPaymentShell({
         status: result.status,
       });
       pollAttemptRef.current = 0;
+      // The new prompt is a new wait: read its status again (read only).
+      finishedRef.current = false;
+      pollNowRef.current?.();
     } catch (error) {
       setRetryError(apiErrorSentence(error, labels.apiErrors ?? {}) ?? labels.failed.retryError);
     } finally {
@@ -460,7 +520,10 @@ export function PendingPaymentShell({
       return "failed";
     }
     try {
-      const client = createApiClient({ baseUrl: apiBase, getToken: () => token });
+      const client = createApiClient({
+        baseUrl: apiBase,
+        getToken: () => token,
+      });
       await client.request("/payments/cancel-attempt", {
         method: "POST",
         body: JSON.stringify({ checkout_group_id: groupId }),
@@ -475,7 +538,20 @@ export function PendingPaymentShell({
     return null;
   };
 
-  if (sessionLoading || (!statusPayload && !loadError)) {
+  const checkAgainLabel = labels.ussd.noPromptCheck;
+  const checkAgainButton =
+    checkAgainLabel !== undefined ? (
+      <button
+        type="button"
+        onClick={() => pollNowRef.current?.()}
+        className="inline-flex min-h-11 w-full items-center justify-center rounded-card border border-border bg-surface px-4 font-body text-sm font-medium text-text focus-visible:outline-none focus-visible:shadow-focusRing"
+        data-testid="payment-check-again"
+      >
+        {checkAgainLabel}
+      </button>
+    ) : null;
+
+  if (sessionLoading || (!statusPayload && !loadError && !connectionProblem)) {
     return (
       <div className="space-y-4" aria-live="polite">
         <h1 className="font-display text-h1 text-display-ink">{labels.neutralTitle}</h1>
@@ -487,13 +563,14 @@ export function PendingPaymentShell({
     );
   }
 
-  if (loadError) {
+  if (loadError || (!statusPayload && connectionProblem)) {
     return (
       <div className="space-y-4" data-testid="payment-status-error">
         <h1 className="font-display text-h1 text-display-ink">{labels.neutralTitle}</h1>
         <p role="alert" className="font-body text-sm text-danger">
-          {loadError}
+          {loadError ?? labels.error}
         </p>
+        {checkAgainButton}
       </div>
     );
   }
@@ -687,19 +764,18 @@ export function PendingPaymentShell({
         labels={labels.ussd}
         payerPhone={statusPayload.payer_phone}
         onCancel={handleCancelUnanswered}
-        onCheckNow={() => {
-          void (async () => {
-            try {
-              const payload = await fetchStatus();
-              if (payload) {
-                setStatusPayload(payload);
-              }
-            } catch {
-              // The regular poll keeps running; a failed manual check changes nothing.
-            }
-          })();
-        }}
+        onCheckNow={() => pollNowRef.current?.()}
       />
+      {connectionProblem ? (
+        <div
+          role="status"
+          className="space-y-2 rounded-card border border-warning/40 bg-warning/10 px-4 py-3"
+          data-testid="payment-connection-lost"
+        >
+          <p className="font-body text-sm text-text">{labels.error}</p>
+          {checkAgainButton}
+        </div>
+      ) : null}
     </div>
   );
 }

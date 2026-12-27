@@ -28,6 +28,7 @@ import { SentryInit } from "../sentry-init";
 import { buildWhatsappLink } from "./(marketing)/contact/_components/config";
 import { type LegalTranslator } from "./(marketing)/legal/_components/legal-shell";
 import { ChunkErrorRecovery } from "./_components/chunk-error-recovery";
+import { FooterDisplayPreferences } from "./_components/footer-display-preferences";
 import { LazyFloatingActions } from "./_components/lazy-floating-actions";
 import { LocaleSwitcher } from "./_components/locale-switcher";
 import { MotionReady } from "./_components/motion-ready";
@@ -353,15 +354,10 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
                       trailing={
                         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
                           <LocaleSwitcher locale={locale} labels={localeSwitcherLabels} />
-                          <p className="m-0 text-micro" style={{ color: "var(--panel-muted)" }}>
-                            <SecondaryLink
-                              href={`/${locale}/account/preferences`}
-                              className="inline-flex min-h-11 items-center underline-offset-2 hover:underline"
-                              style={{ color: "var(--panel-muted)" }}
-                            >
-                              {tCommon("theme.displayPreferences")}
-                            </SecondaryLink>
-                          </p>
+                          <FooterDisplayPreferences
+                            locale={locale}
+                            label={tCommon("theme.displayPreferences")}
+                          />
                         </div>
                       }
                     />
