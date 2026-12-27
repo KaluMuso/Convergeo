@@ -1151,10 +1151,10 @@
     "title": "Order operations",
     "subtitle": "Search any order and run manual dispatch, status interventions, or escrow holds.",
     "search": {
-      "orderId": "Order ID",
-      "orderIdPlaceholder": "UUID",
+      "orderId": "Order number",
+      "orderIdPlaceholder": "1A2B3C4D",
       "phone": "Customer phone",
-      "phonePlaceholder": "+260…",
+      "phonePlaceholder": "097… or +260…",
       "vendor": "Vendor slug or name",
       "vendorPlaceholder": "lusaka-electronics",
       "status": "Status",
@@ -1632,13 +1632,13 @@
   },
   "support": {
     "title": "Support inbox",
-    "subtitle": "Look up customers by phone or ID, send canned replies via outbox, and review interaction history.",
+    "subtitle": "Look up customers by phone, order number or ID, send canned replies via outbox, and review interaction history.",
     "lookup": {
-      "label": "Phone or ID",
-      "placeholder": "+260… or order/customer UUID",
+      "label": "Phone, order number or ID",
+      "placeholder": "097…, 1A2B3C4D or a full ID",
       "submit": "Look up",
       "searching": "Searching…",
-      "needQuery": "Enter a partial phone number or ID.",
+      "needQuery": "Enter a phone number, an order number or an ID.",
       "error": "Could not run support lookup.",
       "empty": "No matching customers or orders.",
       "multiple": "Multiple matches — select a customer"

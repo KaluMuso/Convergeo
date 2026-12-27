@@ -14,6 +14,7 @@ from app.routers.admin_orders import (
     post_manual_escrow_transaction,
 )
 from app.services.escrow.release_accounting import ReleaseAccountingError
+from app.services.orders.admin_lists import load_order_totals
 from app.services.orders.state import OrderEvent
 from fastapi.testclient import TestClient
 
@@ -36,6 +37,7 @@ class FakeQuery:
         self._filters = filters
         self._order: tuple[str, bool] | None = None
         self._limit: int | None = None
+        self._start = 0
         self._maybe_single = False
         self._pending_op: str | None = None
         self._payload: dict[str, Any] | list[dict[str, Any]] | None = None
@@ -70,12 +72,24 @@ class FakeQuery:
         self._or_filter = expression
         return self
 
+    def gte(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("gte", column, value))
+        return self
+
+    def lte(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("lte", column, value))
+        return self
+
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
         self._order = (column, desc)
         return self
 
     def limit(self, count: int) -> FakeQuery:
         self._limit = count
+        return self
+
+    def range(self, start: int, end: int) -> FakeQuery:
+        self._start, self._limit = start, end - start + 1
         return self
 
     def maybe_single(self) -> FakeQuery:
@@ -119,7 +133,7 @@ class FakeQuery:
             column, desc = self._order
             rows = sorted(rows, key=lambda row: row.get(column, ""), reverse=desc)
         if self._limit is not None:
-            rows = rows[: self._limit]
+            rows = rows[self._start : self._start + self._limit]
         if self._maybe_single:
             return MagicMock(data=rows[0] if rows else None)
         return MagicMock(data=rows)
@@ -137,6 +151,10 @@ class FakeQuery:
             elif op == "ilike":
                 needle = value.strip("%").lower()
                 filtered = [row for row in filtered if needle in str(row.get(column, "")).lower()]
+            elif op == "gte":
+                filtered = [row for row in filtered if str(row.get(column)) >= value]
+            elif op == "lte":
+                filtered = [row for row in filtered if str(row.get(column)) <= value]
             elif op == "is" and value == "null":
                 filtered = [row for row in filtered if row.get(column) is None]
             elif op == "lt":
@@ -161,10 +179,14 @@ class FakeQuery:
 
 
 class FakeTable:
-    def __init__(self) -> None:
+    def __init__(self, *, absent_columns: frozenset[str] = frozenset()) -> None:
         self.rows: list[dict[str, Any]] = []
+        # Columns the real table does not have: asking for one is an error, as on Postgres.
+        self.absent_columns = absent_columns
 
     def select(self, columns: str, *, count: str | None = None) -> FakeQuery:
+        asked = {name.strip() for name in columns.split(",")}
+        assert not asked & self.absent_columns, f"no such column: {asked & self.absent_columns}"
         return FakeQuery(self, []).select(columns, count=count)
 
     def insert(self, payload: dict[str, Any]) -> FakeQuery:
@@ -177,7 +199,7 @@ class FakeTable:
 class FakeSupabaseClient:
     def __init__(self) -> None:
         self.tables: dict[str, FakeTable] = {
-            "orders": FakeTable(),
+            "orders": FakeTable(absent_columns=frozenset({"total_ngwee"})),
             "profiles": FakeTable(),
             "vendors": FakeTable(),
             "order_items": FakeTable(),
@@ -590,9 +612,8 @@ def test_search_without_criteria_lists_recent_orders_with_totals(
     _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
     _seed_search_fixtures(fake_client)
     fake_client.tables["orders"].rows[0].update(
-        {"delivery_fee_ngwee": 2500, "coupon_discount_ngwee": 1000, "total_ngwee": 22050}
+        {"delivery_fee_ngwee": 2500, "coupon_discount_ngwee": 1000, "platform_fee_ngwee": 300}
     )
-    fake_client.tables["orders"].rows[1].update({"total_ngwee": 40000})
     fake_client.tables["order_items"].rows.extend(
         [
             {"order_id": ORDER_ID, "qty": 2, "unit_price_ngwee": 10000},
@@ -609,9 +630,20 @@ def test_search_without_criteria_lists_recent_orders_with_totals(
     data = response.json()
     assert [item["id"] for item in data] == [ORDER_B_ID, ORDER_ID]
     assert data[0]["total_ngwee"] == 40000
-    # Stored orders.total_ngwee is authoritative (not recomputed from line items).
-    assert data[1]["total_ngwee"] == 22050
+    # Items 20550 + delivery 2500 + platform fee 300 - coupon 1000.
+    assert data[1]["total_ngwee"] == 22350
     assert data[1]["customer_display_name"] == "Jane Customer"
+
+
+def test_order_totals_read_every_item_row(
+    fake_client: FakeSupabaseClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("app.services.orders.admin_lists._ITEMS_PAGE_SIZE", 2)
+    fake_client.tables["order_items"].rows.extend(
+        {"id": str(number), "order_id": ORDER_ID, "qty": 1, "unit_price_ngwee": 1000}
+        for number in range(5)
+    )
+    assert load_order_totals(fake_client, [{"id": ORDER_ID}]) == {ORDER_ID: 5000}
 
 
 def test_recent_orders_page_with_before_cursor(
@@ -988,6 +1020,47 @@ def test_masked_admin_finds_orders_only_by_complete_number_or_last_four(
     # A contacting admin keeps partial search.
     _grant(monkeypatch, frozenset({"logistics.manage"}))
     assert count("phone=9712345") == 2
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        {"order_id": ORDER_ID[:8]},
+        {"order_id": f"#{ORDER_ID[:8].upper()}"},
+        {"q": ORDER_ID[:8]},
+        {"phone": "0971234567", "status": "processing"},
+    ],
+)
+def test_search_finds_an_order_by_its_number_or_a_local_phone_number(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    query: dict[str, str],
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _seed_search_fixtures(fake_client)
+    response = admin_orders_client.get(
+        "/admin/orders/search", params=query, headers={"Authorization": f"Bearer {VALID_TOKEN}"}
+    )
+    assert response.status_code == 200, response.text
+    assert [row["id"] for row in response.json()] == [ORDER_ID]
+
+
+def test_unknown_order_number_finds_nothing(
+    admin_orders_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {ADMIN_ID: frozenset({"admin"})})
+    _seed_search_fixtures(fake_client)
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+    response = admin_orders_client.get("/admin/orders/search?order_id=ffffffff", headers=headers)
+    assert response.status_code == 200
+    assert response.json() == []
+    response = admin_orders_client.get("/admin/orders/search?order_id=fffffff", headers=headers)
+    assert response.status_code == 422
 
 
 def test_text_search_with_digits_does_not_hit_customer_phones(
