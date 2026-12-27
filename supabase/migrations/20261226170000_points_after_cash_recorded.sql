@@ -5,8 +5,12 @@
 -- `cod-collect-<order>` ledger transaction first; until then the answer is
 -- 'not_yet' and the next sweep looks again. Nothing else in the function changes.
 --
+-- private.points_sweep takes the oldest 2,000 orders per run. Waiting orders would fill
+-- those places, so it now skips orders that can't earn yet for a lasting reason before it
+-- counts to 2,000, and still finds an order whose cash is recorded late.
+--
 -- Additive and inert: `loyalty_points` is off, so no points are earned today.
--- Reversible: re-run the function body from 20261117010100_loyalty_points.sql.
+-- Reversible: re-run both function bodies from 20261117010100_loyalty_points.sql.
 
 create or replace function private.points_award_order(
   p_order uuid,
@@ -140,3 +144,83 @@ $$;
 revoke all on function private.points_award_order(uuid, timestamptz)
   from public, anon, authenticated;
 grant execute on function private.points_award_order(uuid, timestamptz) to service_role;
+
+-- The tick: earn for orders past their window, re-check reversals, expire.
+create or replace function private.points_sweep(
+  p_now timestamptz default timezone('utc', now())
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, private
+as $$
+declare
+  v_order uuid;
+  v_outcome text;
+  v_awarded integer := 0;
+  v_reversed integer := 0;
+  v_expired integer := 0;
+begin
+  -- Reversals first and regardless of the flag: refunds must always claw back.
+  for v_order in
+    select distinct pl.order_id
+    from public.points_ledger pl
+    join public.refunds rf on rf.order_id = pl.order_id and rf.status = 'completed'
+    where pl.reason = 'order_completed' and pl.points > 0
+  loop
+    if private.points_reverse_order(v_order) > 0 then
+      v_reversed := v_reversed + 1;
+    end if;
+  end loop;
+
+  if not coalesce((select enabled from public.feature_flags where flag = 'loyalty_points'), false) then
+    return jsonb_build_object('enabled', false, 'awarded', 0, 'reversed', v_reversed, 'expired', 0);
+  end if;
+
+  for v_order in
+    select o.id
+    from public.orders o
+    left join public.ledger_transactions cash
+      on cash.idempotency_key = 'cod-collect-' || o.id::text
+      and cash.order_id = o.id
+    where o.status in ('delivered', 'completed')
+      -- Cash may be recorded long after the last change to the order.
+      and (
+        o.updated_at > p_now - interval '60 days'
+        or cash.created_at > p_now - interval '60 days'
+      )
+      and not exists (
+        select 1 from public.points_ledger pl
+        where pl.idempotency_key = 'earn-ord-' || o.id::text
+      )
+      -- Orders that can wait for weeks, or for ever, must not fill the batch: cash that
+      -- is not recorded, a prepaid order not released to the shop, a shop's own order.
+      -- points_award_order checks each of these again.
+      and (not o.cod or cash.id is not null)
+      and (o.cod or o.status = 'completed' or exists (
+        select 1 from public.ledger_transactions rel
+        where rel.order_id = o.id and rel.kind = 'release_to_vendor'
+      ))
+      and not exists (
+        select 1 from public.vendors v
+        where v.id = o.vendor_id and v.owner_user_id = o.customer_id
+      )
+    -- The id keeps two sweeps at once in the same order, so they can't lock each other out.
+    order by o.updated_at, o.id
+    limit 2000
+  loop
+    v_outcome := private.points_award_order(v_order, p_now);
+    if v_outcome = 'awarded' then
+      v_awarded := v_awarded + 1;
+    end if;
+  end loop;
+
+  v_expired := private.points_expire_inactive(p_now);
+  return jsonb_build_object(
+    'enabled', true, 'awarded', v_awarded, 'reversed', v_reversed, 'expired', v_expired
+  );
+end;
+$$;
+
+revoke all on function private.points_sweep(timestamptz) from public, anon, authenticated;
+grant execute on function private.points_sweep(timestamptz) to service_role;

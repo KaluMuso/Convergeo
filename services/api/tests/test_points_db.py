@@ -11,6 +11,7 @@ import json
 import os
 import uuid
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from tests.rls.conftest import PgConn, apply_migrations, seed_matrix_fixtures
@@ -169,6 +170,94 @@ def test_receivable_alone_is_not_cash(db: PgConn) -> None:
         f"VALUES ('cod-receivable-{order}', 'cod_receivable_opened', '{order}');",
     )
     assert _award(db, order) == "not_yet"
+
+
+def _many_orders(conn: PgConn, customer: str, count: int, *, cod: bool, vendor: str = VENDOR_A) -> None:
+    """Delivered orders older than every other one here, with nothing recorded for them."""
+    _ok(
+        conn,
+        f"""
+        WITH made AS (
+          SELECT gen_random_uuid() AS grp, gen_random_uuid() AS ord, n FROM generate_series(1, {count}) n
+        ), groups AS (
+          INSERT INTO public.checkout_groups (id, customer_id, idempotency_key, subtotal_ngwee,
+            delivery_fee_ngwee, total_ngwee, status)
+          SELECT grp, '{customer}', 'pts-' || grp, 100, 0, 100, 'completed' FROM made
+          RETURNING id
+        ), placed AS (
+          INSERT INTO public.orders (id, checkout_group_id, vendor_id, customer_id, status,
+            fulfilment, cod, created_at, updated_at)
+          SELECT made.ord, groups.id, '{vendor}', '{customer}', 'delivered', 'pickup',
+            {str(cod).lower()}, timestamptz '{NOW}' - interval '40 days',
+            timestamptz '{NOW}' - interval '40 days' + made.n * interval '1 second'
+          FROM made JOIN groups ON groups.id = made.grp
+          RETURNING id
+        )
+        INSERT INTO public.order_events (order_id, from_status, to_status, created_at)
+        SELECT id, 'shipped', 'delivered', timestamptz '{NOW}' - interval '40 days' FROM placed;
+        """,
+    )
+
+
+def _buyer(conn: PgConn) -> str:
+    buyer = str(uuid.uuid4())
+    _ok(conn, f"INSERT INTO auth.users (id) VALUES ('{buyer}');")
+    return buyer
+
+
+def _set_updated(conn: PgConn, order: str, days_ago: int) -> None:
+    # The table's trigger would write the real time over it.
+    _ok(
+        conn,
+        "BEGIN; SET LOCAL session_replication_role = replica; "
+        f"UPDATE public.orders SET updated_at = timestamptz '{NOW}' - interval '{days_ago} days' "
+        f"WHERE id = '{order}'; COMMIT;",
+    )
+
+
+@pytest.mark.parametrize("waiting", ["cash", "prepaid", "own"])
+def test_two_thousand_waiting_orders_do_not_block_the_next_buyer(
+    db: PgConn, waiting: str
+) -> None:
+    owner = VENDOR_A_OWNER if waiting == "own" else _buyer(db)
+    _many_orders(db, owner, 2000, cod=waiting != "prepaid")
+    if waiting == "own":
+        _ok(
+            db,
+            "INSERT INTO public.ledger_transactions (idempotency_key, kind, order_id) "
+            "SELECT 'cod-collect-' || id, 'cod_collected', id FROM public.orders "
+            f"WHERE customer_id = '{owner}' ON CONFLICT DO NOTHING;",
+        )
+    order = _order(db, customer=_buyer(db))
+    _ok(db, f"SELECT private.points_sweep('{NOW}');")
+    assert _points(db, order) == 123
+
+
+def test_cash_recorded_late_earns_on_the_next_sweep(db: PgConn) -> None:
+    order = _order(db, customer=_buyer(db), delivered_hours_ago=24 * 90, cash_recorded=False)
+    _set_updated(db, order, 90)
+    _ok(db, f"SELECT private.points_sweep('{NOW}');")
+    assert _points(db, order) == 0
+    _record_cash(db, order)
+    _ok(db, f"SELECT private.points_sweep('{NOW}');")
+    assert _points(db, order) == 123
+
+
+def test_sweeps_at_the_same_time_award_each_order_once(db: PgConn) -> None:
+    orders = [_order(db, customer=_buyer(db)) for _ in range(12)]
+    # The same time on every order: only the id decides who comes first.
+    for order in orders:
+        _set_updated(db, order, 5)
+    sweeps = [PgConn(db.dsn) for _ in range(4)]
+    with ThreadPoolExecutor(4) as pool:
+        results = list(
+            pool.map(lambda conn: conn.run(f"SELECT private.points_sweep('{NOW}');"), sweeps)
+        )
+    assert all(result.ok for result in results), [result.error for result in results]
+    for order in orders:
+        assert _points(db, order) == 123
+        rows = _scalar(db, f"SELECT count(*) FROM public.points_ledger WHERE order_id = '{order}';")
+        assert rows == "1"
 
 
 def test_idempotent_double_award(db: PgConn) -> None:
