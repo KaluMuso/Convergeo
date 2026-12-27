@@ -107,5 +107,17 @@
     },
     "privacy": "⚠ We never show ID documents, phone numbers, TPIN or payout details on this page.",
     "viewShop": "⚠ View shop on Convergeo"
+  },
+  "alertUnsubscribe": {
+    "title": "⚠ Turn off an alert",
+    "heading": "⚠ Turn off this alert?",
+    "body": "⚠ You will stop getting this alert. Your other alerts stay on.",
+    "button": "⚠ Turn off this alert",
+    "working": "⚠ Turning off…",
+    "doneHeading": "⚠ This alert is off",
+    "doneBody": "⚠ You will not get this alert again. You can set a new one on the item page at any time.",
+    "invalidHeading": "⚠ This link does not work",
+    "invalidBody": "⚠ Open the link again from your email. If it still does not work, contact support and we will turn the alert off for you.",
+    "failed": "⚠ We could not turn off the alert. Check your connection and try again."
   }
 }
