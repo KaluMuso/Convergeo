@@ -10,6 +10,7 @@ DEFAULT_IN_CHUNK_SIZE = 100
 POSTGREST_PAGE_SIZE = 1000
 # Half of PostgREST's 1,000-row cap, so a full page is never one the server cut short.
 FETCH_ALL_PAGE_SIZE = 500
+FETCH_ALL_MAX_ROWS = 100_000
 
 
 def unique_preserve_order(ids: Iterable[str]) -> list[str]:
@@ -56,7 +57,8 @@ def fetch_all_rows(
     PostgREST silently stops at 1,000 rows, so a plain ``.execute()`` can return a
     short list that looks complete. ``build`` returns a fresh filtered query for each
     page. ``key`` is a unique, selected column; pages follow it, so rows added or
-    removed while reading can't shift another row out of the result.
+    removed while reading can't shift another row out of the result. Raises at
+    ``FETCH_ALL_MAX_ROWS`` rather than return a partial list or read without end.
     """
     rows: list[dict[str, Any]] = []
     last: Any = None
@@ -68,6 +70,8 @@ def fetch_all_rows(
         rows.extend(page)
         if len(page) < page_size:
             return rows
+        if len(rows) >= FETCH_ALL_MAX_ROWS:
+            raise RuntimeError(f"query returned {FETCH_ALL_MAX_ROWS} rows or more")
         last = page[-1][key]
 
 

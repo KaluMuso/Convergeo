@@ -200,6 +200,38 @@ describe("ScanView flows", () => {
     });
   });
 
+  it("says the order was not found, not a wrong PIN, when the order code matches nothing", async () => {
+    render(<ScanView />);
+    await waitFor(() => {
+      expect(screen.getByTestId("scan-pin-fallback")).toBeInTheDocument();
+    });
+
+    await submitPin("ZZZZZZZZ", "123456");
+
+    await waitFor(() => {
+      expect(screen.getByText(/Order not found/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Invalid PIN/i)).toBeNull();
+    expect(verifyPinMock).not.toHaveBeenCalled();
+  });
+
+  it("points the customer to My orders, not WhatsApp, when the PIN is wrong", async () => {
+    verifyPinMock.mockRejectedValue(
+      new ApiError("pickup_invalid_pin", "Invalid pickup PIN", { status: 422 }),
+    );
+    render(<ScanView />);
+    await waitFor(() => {
+      expect(screen.getByTestId("scan-pin-fallback")).toBeInTheDocument();
+    });
+
+    await submitPin("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", "654321");
+
+    await waitFor(() => {
+      expect(screen.getByText(/open My orders on vergeo5\.com/i)).toBeInTheDocument();
+    });
+    expect(document.body.textContent ?? "").not.toMatch(/WhatsApp/i);
+  });
+
   it("shows offline notice when navigator is offline", () => {
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
 

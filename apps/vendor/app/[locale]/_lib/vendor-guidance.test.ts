@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import vendorMessages from "../../../../../packages/i18n/messages/en/vendor.json";
 import * as payoutsAvailability from "../../../lib/payouts-availability";
 import { buildKycChecklist } from "../onboarding/_lib/kyc-checklist";
 import {
@@ -44,6 +45,32 @@ describe("dispatchCutoffState (14:00 Lusaka)", () => {
     expect(dispatchCutoffState(new Date("2026-11-12T22:30:00.000Z"))).toMatchObject({
       phase: "before",
       minutesLeft: 810,
+    });
+  });
+});
+
+describe("dispatchCutoffState on days nothing is dispatched", () => {
+  it("is closed all day on a Sunday", () => {
+    expect(dispatchCutoffState(new Date("2026-11-15T07:00:00.000Z"))).toEqual({ phase: "closed" });
+  });
+
+  it("is closed on a public holiday, in the morning and the afternoon", () => {
+    expect(dispatchCutoffState(new Date("2026-12-25T07:00:00.000Z"))).toEqual({ phase: "closed" });
+    expect(dispatchCutoffState(new Date("2026-12-29T13:00:00.000Z"))).toEqual({ phase: "closed" });
+  });
+
+  it("uses the Lusaka day, not the UTC day", () => {
+    // 22:30 UTC on Saturday is 00:30 on Sunday in Lusaka.
+    expect(dispatchCutoffState(new Date("2026-11-14T22:30:00.000Z"))).toEqual({ phase: "closed" });
+    // 23:00 UTC on Sunday is 01:00 on Monday: the countdown is back.
+    expect(dispatchCutoffState(new Date("2026-11-15T23:00:00.000Z"))).toMatchObject({
+      phase: "before",
+    });
+  });
+
+  it("counts down on an ordinary Saturday, the day after a holiday", () => {
+    expect(dispatchCutoffState(new Date("2026-12-26T07:00:00.000Z"))).toMatchObject({
+      phase: "before",
     });
   });
 });
@@ -261,6 +288,19 @@ describe("buildHomeTasks", () => {
       sellerKind: "products",
     });
     expect(tasks.map((t) => t.key)).toEqual(["ordersWaiting", "kycPending", "catalogueProducts"]);
+  });
+
+  it("does not nag about the cut-off on a day nothing is dispatched", () => {
+    const tasks = buildHomeTasks({
+      kycOverall: "approved",
+      needsActionCount: 1,
+      hasDeliveryWaiting: true,
+      cutoff: { phase: "closed" },
+      sellerKind: "products",
+    });
+    expect(tasks[0]).toMatchObject({ key: "ordersWaitingClosed" });
+    const body = vendorMessages.home.tasks.items.ordersWaitingClosed.body;
+    expect(body).not.toMatch(/14:00|today's riders/);
   });
 
   it("escalates waiting delivery orders in the last hour before 14:00", () => {

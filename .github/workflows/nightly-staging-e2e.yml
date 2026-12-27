@@ -58,3 +58,28 @@ jobs:
             payload=$(jq -nc --arg t "${text}" '{text: $t}')
             curl -fsS -X POST -H 'Content-Type: application/json' --data "${payload}" "${SLACK_REPORTS_WEBHOOK}" >/dev/null
           fi
+      # The dispatcher job above only starts the run, so it is green even when the
+      # run stops before the browser tests. Say so here, in red.
+      - name: Fail when the browser journeys did not run and pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+          jobs=$(gh api --paginate "repos/${GH_REPO}/actions/runs/${RUN_ID}/attempts/${RUN_ATTEMPT}/jobs?per_page=100" --jq '.jobs[] | {name, conclusion}' | jq -s .)
+          verdict=$(jq -r '
+            def ran($prefix): map(select((.name | startswith($prefix)) and .conclusion != "skipped"));
+            if (ran("Owner-provisioned email login diagnostic") | length) > 0 then "email-diagnostic"
+            else (ran("Canonical setup and selected E2E")) as $e2e
+              | if ($e2e | length) > 0 and ($e2e | all(.conclusion == "success")) then "passed"
+                elif ($e2e | length) > 0 then "failed"
+                else "skipped" end
+            end' <<<"${jobs}")
+          echo "Browser journeys: ${verdict}" >> "${GITHUB_STEP_SUMMARY}"
+          if [ "${verdict}" = "skipped" ] || [ "${verdict}" = "failed" ]; then
+            echo "::error::staging browser journeys ${verdict}: see ${RUN_URL}"
+            exit 1
+          fi

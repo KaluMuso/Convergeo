@@ -265,25 +265,27 @@ describe("cart load failure (#1653)", () => {
   });
 
   it("Retry refetches the cart and shows the empty state only once it really is empty", async () => {
-    let attempt = 0;
+    // Down until Retry is pressed, not "down for the first call": the page may
+    // read the cart on its own before this test asks it to.
+    let serverUp = false;
     const fn = stubFetch(async (path) => {
       if (path === "/cart/revalidate") return json({ notices: [] });
-      attempt += 1;
-      return attempt === 1
-        ? json({ error: { code: "server_error", message: "boom" } }, 503)
-        : json(emptyCart);
+      return serverUp
+        ? json(emptyCart)
+        : json({ error: { code: "server_error", message: "boom" } }, 503);
     });
     renderInIntl(<CartPageView locale="en" labels={labels} />);
     await act(async () => {
       await refreshCart();
     });
     expect(await screen.findByTestId("cart-load-error")).toBeInTheDocument();
-    expect(cartGets(fn)).toBe(1);
+    const readsBefore = cartGets(fn);
 
+    serverUp = true;
     await userEvent.click(screen.getByTestId("cart-load-error-retry"));
 
     await waitFor(() => expect(screen.getByTestId("cart-empty-state")).toBeInTheDocument());
-    expect(cartGets(fn)).toBe(2);
+    expect(cartGets(fn)).toBe(readsBefore + 1);
     expect(screen.queryByTestId("cart-load-error")).not.toBeInTheDocument();
   });
 

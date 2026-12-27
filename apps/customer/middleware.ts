@@ -13,6 +13,7 @@ import { THEME_SCRIPT } from "@vergeo/ui/src/theme-script";
 import { type NextRequest } from "next/server";
 import createMiddleware from "next-intl/middleware";
 
+import { RETURN_HEADER } from "./lib/account-return";
 import { isPublicCustomerRoute } from "./lib/public-routes";
 
 const intlMiddleware = createMiddleware({
@@ -78,6 +79,10 @@ export default async function middleware(request: NextRequest) {
   if (isCspReportRequest(request)) {
     return handleCspReportRequest(request);
   }
+
+  // Always overwritten, so a visitor cannot choose it. The account guard reads it
+  // to bring a signed-out shopper back to the page they tapped.
+  request.headers.set(RETURN_HEADER, `${request.nextUrl.pathname}${request.nextUrl.search}`);
 
   // Public pages verify the session JWT offline (no Supabase round trip, no cookie
   // writes, cacheable). Everything else keeps the full server-side getUser() check.

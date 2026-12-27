@@ -32,10 +32,11 @@ def confirm_cod_phone(
     *,
     order_id: str,
     actor_id: str,
+    actor_roles: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     response = (
         service.client.table("orders")
-        .select("id, cod, cod_phone_confirmed_at, cod_phone_confirmed_by")
+        .select("id, cod, vendor_id, cod_phone_confirmed_at, cod_phone_confirmed_by")
         .eq("id", order_id)
         .maybe_single()
         .execute()
@@ -56,6 +57,13 @@ def confirm_cod_phone(
             "cod_phone_confirmed_by": row.get("cod_phone_confirmed_by"),
             "idempotent_replay": True,
         }
+
+    if "superadmin" not in actor_roles and _owns_shop(service, row.get("vendor_id"), actor_id):
+        raise AppError(
+            code="cod_phone_confirm_own_shop",
+            message="Another admin must confirm a cash order from your own shop",
+            http_status=403,
+        )
 
     confirmed_at = datetime.now(UTC).isoformat()
     update = (
@@ -83,3 +91,19 @@ def confirm_cod_phone(
         "cod_phone_confirmed_by": first.get("cod_phone_confirmed_by", actor_id),
         "idempotent_replay": False,
     }
+
+
+def _owns_shop(service: ServiceRoleClient, vendor_id: object, actor_id: str) -> bool:
+    if not vendor_id:
+        return False
+    response = (
+        service.client.table("vendors")
+        .select("owner_user_id")
+        .eq("id", str(vendor_id))
+        .maybe_single()
+        .execute()
+    )
+    row = response.data if response is not None else None
+    if not row:
+        return False
+    return str(row.get("owner_user_id")) == actor_id

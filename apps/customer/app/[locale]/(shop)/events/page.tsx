@@ -53,6 +53,8 @@ type PageProps = {
 type EventsTranslator = {
   has(key: string): boolean;
   (key: string, values?: Record<string, string | number>): string;
+  /** Unformatted message, for templates the client fills in itself. */
+  raw(key: string): unknown;
 };
 
 function parseDateWindow(value: string | undefined): EventDateWindow {
@@ -484,7 +486,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
               labels={{
                 previous: t("browse.pagination.previous"),
                 next: t("browse.pagination.next"),
-                page: t("browse.pagination.page"),
+                page: String(t.raw("browse.pagination.page")),
               }}
             />
             <LazyBackToTop label={tCatalog("plp.backToTop")} />
@@ -505,7 +507,7 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
               labels={{
                 previous: t("browse.pagination.previous"),
                 next: t("browse.pagination.next"),
-                page: t("browse.pagination.page"),
+                page: String(t.raw("browse.pagination.page")),
               }}
             />
           </>

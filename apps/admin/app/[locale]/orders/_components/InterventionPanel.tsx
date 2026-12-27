@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { adminErrorMessage } from "../../../../lib/admin-error";
 import { ConfirmModal } from "../../_components/ConfirmModal";
 
 import { type OrderDetail, type OrderEvent, ordersApi } from "./api";
@@ -24,6 +25,7 @@ type InterventionPanelProps = {
 
 export function InterventionPanel({ order, guard, payoutsOn, onSuccess }: InterventionPanelProps) {
   const t = useTranslations("admin.orders.intervention");
+  const te = useTranslations("admin.requestErrors");
   // Ship / mark-delivered carry courier details, so they live in the dispatch panel.
   const actions = allowedAdminActions(guard).filter((action) => !isDispatchEvent(action.event));
   const dispatchOffered = allowedAdminActions(guard).some((action) =>
@@ -61,8 +63,8 @@ export function InterventionPanel({ order, guard, payoutsOn, onSuccess }: Interv
       setSuccess(true);
       onSuccess();
       return true;
-    } catch {
-      setError(t("failure"));
+    } catch (err) {
+      setError(adminErrorMessage(err, te, t("failure")));
       return false;
     }
   };

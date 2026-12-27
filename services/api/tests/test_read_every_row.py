@@ -105,6 +105,17 @@ def test_every_row_comes_back_exactly_once(count: int) -> None:
     assert [row["id"] for row in rows] == _ids("t", count)
 
 
+def test_a_query_without_an_end_is_refused_not_cut_short() -> None:
+    db = _Db(things=[{"id": row_id} for row_id in _ids("t", 1500)])
+    with patch("app.services.db_chunk.FETCH_ALL_MAX_ROWS", 2000):
+        assert len(fetch_all_rows(lambda: db.table("things").select("id"))) == 1500
+    with (
+        patch("app.services.db_chunk.FETCH_ALL_MAX_ROWS", 1000),
+        pytest.raises(RuntimeError, match="1000 rows or more"),
+    ):
+        fetch_all_rows(lambda: db.table("things").select("id"))
+
+
 def test_a_row_removed_while_reading_does_not_hide_another() -> None:
     db = _Db(things=[{"id": row_id} for row_id in _ids("t", 1200)])
     calls = 0

@@ -2,6 +2,7 @@ import { isElectronicsCategoryPath } from "@vergeo/config";
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { Breadcrumbs } from "@vergeo/ui/src/breadcrumbs";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
+import { LinkButton } from "@vergeo/ui/src/link-button";
 import {
   buildBreadcrumbListJsonLd,
   buildCanonicalAlternates,
@@ -10,7 +11,7 @@ import {
 } from "@vergeo/ui/src/seo/json-ld";
 import { buildSocialMetadata } from "@vergeo/ui/src/seo/metadata";
 import Link from "next/link";
-import { permanentRedirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
@@ -41,7 +42,7 @@ import { PlpBrowseClient } from "../../_components/plp/load-more";
 import { decodePlpFilters, plpEmptyBodyMessageKey } from "../../_components/plp/plp-filters";
 import { type CatalogSort, SortBar } from "../../_components/plp/sort-bar";
 
-import { childCategoryRedirectPath } from "./category-redirect";
+import { childCategoryRedirectPath, isUnknownCategoryPath } from "./category-redirect";
 
 import type { Metadata } from "next";
 
@@ -231,6 +232,9 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
   if (childRedirect) {
     permanentRedirect(childRedirect);
   }
+  if (categoriesResult.ok && isUnknownCategoryPath(slug, categoriesResult.categories)) {
+    notFound();
+  }
   const categoryName =
     categoryDisplayName(
       categoriesResult.ok ? categoriesResult.categories : [],
@@ -245,6 +249,9 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
   const sort = (resolvedSearch.sort as CatalogSort | undefined) ?? "relevance";
   const hasLocation = Boolean(filterState.lat && filterState.lng);
   const plpEmptyBodyKey = plpEmptyBodyMessageKey(filterState);
+  // Nothing in this category and no filter to blame: sorting and filtering zero items is noise.
+  const categoryEmpty =
+    catalog !== null && catalog.items.length === 0 && plpEmptyBodyKey === "plp.emptyBodyNoFilters";
 
   // W8: offer pills ("Buy 2 get 1 free") — one cached read; no-op when `bundles` is off.
   const listings = await attachOfferBadges((catalog?.items ?? []).map(mapListing));
@@ -402,35 +409,37 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
 
         <section className="flex min-w-0 flex-col gap-4">
           {/* One compact bar: Filters (modal on < lg) + sort chips. */}
-          <div className="flex flex-row-reverse items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <SortBar
+          {categoryEmpty ? null : (
+            <div className="flex flex-row-reverse items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <SortBar
+                  labels={{
+                    label: t("plp.sort.label"),
+                    relevance: t("plp.sort.relevance"),
+                    cheapest: t("plp.sort.cheapest"),
+                    nearest: t("plp.sort.nearest"),
+                    newest: t("plp.sort.newest"),
+                    best: t("plp.sort.best"),
+                    verified: t("plp.sort.verified"),
+                    bundles: t("plp.sort.bundles"),
+                    cheapestChip: t("plp.sort.cheapestChip"),
+                  }}
+                  value={sort}
+                  hasLocation={hasLocation}
+                />
+              </div>
+              <LazyMobileFilterDrawer
                 labels={{
-                  label: t("plp.sort.label"),
-                  relevance: t("plp.sort.relevance"),
-                  cheapest: t("plp.sort.cheapest"),
-                  nearest: t("plp.sort.nearest"),
-                  newest: t("plp.sort.newest"),
-                  best: t("plp.sort.best"),
-                  verified: t("plp.sort.verified"),
-                  bundles: t("plp.sort.bundles"),
-                  cheapestChip: t("plp.sort.cheapestChip"),
+                  ...facetLabels,
+                  openFilters: t("plp.facets.openFilters"),
+                  filtersActive: t("plp.facets.filtersActive"),
                 }}
-                value={sort}
-                hasLocation={hasLocation}
+                facets={facets}
+                initialState={filterState}
+                showElectronicsFacets={showElectronicsFacets}
               />
             </div>
-            <LazyMobileFilterDrawer
-              labels={{
-                ...facetLabels,
-                openFilters: t("plp.facets.openFilters"),
-                filtersActive: t("plp.facets.filtersActive"),
-              }}
-              facets={facets}
-              initialState={filterState}
-              showElectronicsFacets={showElectronicsFacets}
-            />
-          </div>
+          )}
 
           <AppliedFilterBar
             pathname={plpPathname}
@@ -472,6 +481,13 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
             <EmptyState
               title={t("plp.emptyTitle")}
               body={t(plpEmptyBodyKey)}
+              action={
+                categoryEmpty && categoryPath !== undefined ? (
+                  <LinkButton href={`/${locale}/c/all`} variant="secondary" LinkComponent={Link}>
+                    {t("deals.browse")}
+                  </LinkButton>
+                ) : undefined
+              }
               data-testid="plp-empty"
             />
           ) : (
