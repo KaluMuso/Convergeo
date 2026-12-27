@@ -8,8 +8,8 @@
     "stopReply": "Répondez STOP pour vous désabonner.",
     "stopKeyword": "STOP",
     "startKeyword": "START",
-    "stopConfirmation": "Vous êtes désabonné des messages marketing Convergeo. Les mises à jour de commande vous seront toujours envoyées.",
-    "startConfirmation": "Vous êtes abonné aux mises à jour Convergeo. Répondez STOP pour vous désabonner."
+    "stopConfirmation": "Vous ne recevrez plus de messages WhatsApp de Convergeo. Vos réglages d'e-mail n'ont pas changé, et les nouvelles de vos commandes arrivent toujours par e-mail si nous avons votre adresse. Répondez START pour réactiver WhatsApp.",
+    "startConfirmation": "Les messages WhatsApp de Convergeo sont réactivés. Vos réglages d'e-mail n'ont pas changé. Répondez STOP pour arrêter les messages WhatsApp."
   },
   "whatsapp": {
     "order_confirmed": {

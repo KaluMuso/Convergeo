@@ -12,7 +12,7 @@ it (Meta's ``timestamp``), not the time we processed it. That gives three guaran
 The ledger alone is not enough: if a STOP's ledger insert fails, the opt-out is already in
 force but an older START could still pass the ledger check before Meta redelivers the STOP.
 So the STOP decision and its ordering time are also written to the profile row
-(``profiles.whatsapp_stop_at``) in the SAME update that switches the preferences off. That
+(``profiles.whatsapp_stop_at``) in the SAME update that switches WhatsApp off. That
 single write is the atomic record; START checks it as well as the ledger.
 """
 

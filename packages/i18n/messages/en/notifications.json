@@ -8,8 +8,8 @@
     "stopReply": "Reply STOP to opt out.",
     "stopKeyword": "STOP",
     "startKeyword": "START",
-    "stopConfirmation": "You have been unsubscribed from Convergeo marketing messages. Order updates will still be sent.",
-    "startConfirmation": "You are subscribed to Convergeo updates. Reply STOP to opt out."
+    "stopConfirmation": "You will not get any more WhatsApp messages from Convergeo. Your email settings have not changed, and order updates still go to your email if we have it. Reply START to turn WhatsApp back on.",
+    "startConfirmation": "WhatsApp messages from Convergeo are on again. Your email settings have not changed. Reply STOP to stop WhatsApp messages."
   },
   "whatsapp": {
     "order_confirmed": {

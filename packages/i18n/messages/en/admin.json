@@ -1388,7 +1388,8 @@
       "permissionDenied": "You do not have permission to record phone confirmation.",
       "requiredForDispatch": "Confirm this COD order by phone before dispatch.",
       "notApplicable": "Not a cash-on-delivery order.",
-      "ownShop": "This order is from your own shop. Ask another admin to call and confirm it."
+      "ownShop": "This order is from your own shop. Ask another admin to call and confirm it.",
+      "phoneNeeded": "Your account has no confirmed phone number, so we can't check this is not your own shop. Ask a superadmin to confirm it."
     },
     "delivery": {
       "title": "Delivery and cash",
@@ -2755,7 +2756,7 @@
     },
     "overview": {
       "commercialTitle": "Orders and payments",
-      "commercialHint": "From orders and payments only. Paid means a successful payment.",
+      "commercialHint": "From orders and payments only. Paid means a successful online payment, or cash recorded as collected.",
       "behaviourTitle": "Shopper behaviour",
       "dailyTitle": "Paid GMV by day",
       "reconciliation": {
