@@ -493,8 +493,8 @@ EXPECTATIONS: TableExpectations = {
     },
     # Links are visible with their published clip. The generic DEFAULT VALUES
     # probe reaches the domain trigger before RLS, so it cannot establish
-    # ownership. `test_clip_product_link_writes_are_vendor_owned` supplies a
-    # valid clip/listing pair for that policy proof.
+    # ownership. `test_clip_product_links_are_written_only_by_the_api` supplies a
+    # valid clip/listing pair for that proof.
     "clip_products": {
         Persona.ANON: {
             "select": "permit",
@@ -3598,6 +3598,43 @@ _D1_DENIED_CELLS: tuple[tuple[str, Persona, Verb], ...] = (
 for _table, _persona, _verb in _D1_DENIED_CELLS:
     assert EXPECTATIONS[_table][_persona][_verb] == "permit", (_table, _persona, _verb)
     EXPECTATIONS[_table][_persona] = {**EXPECTATIONS[_table][_persona], _verb: "deny"}
+
+# 20261225110000: no app writes these tables with a browser role, so the write privileges
+# are gone for every persona. Reads keep the cells above.
+API_WRITTEN_TABLES: tuple[str, ...] = (
+    "clip_comments",
+    "clip_likes",
+    "clip_products",
+    "clip_reports",
+    "event_instances",
+    "events",
+    "job_quotes",
+    "jobs",
+    "listing_images",
+    "offer_items",
+    "offers",
+    "products",
+    "reviews",
+    "service_reviews",
+    "services",
+    "ticket_type_instances",
+    "ticket_type_price_tiers",
+    "ticket_types",
+    "vendor_listings",
+    "vendor_locations",
+    "vendor_storefront_collection_items",
+    "vendor_storefront_collections",
+    "vendors",
+    "video_clips",
+)
+for _table in API_WRITTEN_TABLES:
+    for _persona, _cells in EXPECTATIONS[_table].items():
+        EXPECTATIONS[_table][_persona] = {
+            **_cells,
+            "insert": "deny",
+            "update": "deny",
+            "delete": "deny",
+        }
 
 MATRIX_SUMMARY: Counter[str] = Counter()
 

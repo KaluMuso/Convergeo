@@ -221,16 +221,6 @@ def test_each_user_sees_only_their_own_likes(db: PgConn) -> None:
         assert seen.ok, seen.error
         assert mine in seen.rows
         assert theirs not in seen.rows
-
-        added_and_removed = db.run_as(
-            "authenticated",
-            f"DELETE FROM public.clip_likes WHERE clip_id = '{clip}' AND user_id = '{mine}'; "
-            f"INSERT INTO public.clip_likes (clip_id, user_id) VALUES ('{clip}', '{mine}'); "
-            f"SELECT 'n=' || count(*) FROM public.clip_likes WHERE clip_id = '{clip}';",
-            user_id=mine,
-        )
-        assert added_and_removed.ok, added_and_removed.error
-        assert "n=1" in added_and_removed.rows
     finally:
         db.run(
             f"BEGIN; DELETE FROM public.video_clips WHERE id = '{clip}'; "

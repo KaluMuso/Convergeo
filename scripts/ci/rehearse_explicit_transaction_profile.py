@@ -222,6 +222,7 @@ REVIEWED_SUFFIX = (
     "20261223220000_lock_marketing_email_evidence.sql",
     "20261223221000_qa_flags_one_per_user.sql",
     "20261225100000_browser_read_columns_for_review_and_activity.sql",
+    "20261225110000_browser_access_follows_the_apps.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
@@ -816,9 +817,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 247 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 248 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 247 source migrations",
+            "disposable copy does not match 248 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -904,7 +905,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 247 migrations",
+                        "error: disposable failure cleanup could not restore 248 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1274,7 +1275,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 247 migrations"
+                    "normal full replay did not restore 248 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")

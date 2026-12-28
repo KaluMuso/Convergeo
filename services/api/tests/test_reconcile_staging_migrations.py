@@ -241,6 +241,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261223221000",
     # Browser read columns for review and activity (additive, documented down).
     "20261225100000",
+    # Browser access follows the apps (additive, documented down).
+    "20261225110000",
 }
 
 

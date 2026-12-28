@@ -224,6 +224,7 @@ FORWARD = [
     "20261223220000_lock_marketing_email_evidence.sql",
     "20261223221000_qa_flags_one_per_user.sql",
     "20261225100000_browser_read_columns_for_review_and_activity.sql",
+    "20261225110000_browser_access_follows_the_apps.sql",
 ]
 F1_MODULE = "tests/test_f1_payout_real_stack.py"
 F1_NODES = [
@@ -605,7 +606,7 @@ class Runner:
         current = ROOT / "supabase/migrations"
         old = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in baseline.glob("*.sql")}
         new = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in current.glob("*.sql")}
-        if len(old) != 127 or len(new) != 247 or set(new) - set(old) != set(FORWARD):
+        if len(old) != 127 or len(new) != 248 or set(new) - set(old) != set(FORWARD):
             raise RuntimeError("Unexpected source-bound migration inventory")
         if any(new.get(k) != v for k, v in old.items()):
             raise RuntimeError("An accepted baseline migration was modified or removed")
