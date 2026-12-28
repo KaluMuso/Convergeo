@@ -6,10 +6,14 @@ import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 import httpx
 from app.core.sentry import scrub
+from app.core.site_url import public_site_url
+from app.services.events.date_windows import format_lusaka_datetime
 from app.services.notifications.adapters.base import (
     ChannelAdapter,
     FailureKind,
@@ -105,12 +109,12 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "kyc_rejected": {
         "en": {
             "subject_key": "notifications.email.kyc.rejected.subject",
-            "subject": "Your Convergeo vendor verification needs attention",
+            "subject": "Your Convergeo ID check needs a fix",
             "body_key": "notifications.email.kyc.rejected.body",
             "body": (
-                "<p>We could not approve your vendor verification.</p>"
-                "<p><strong>Reason:</strong> {reason}</p>"
-                "<p>Please resubmit your documents from the vendor app.</p>"
+                "<p>We could not approve your ID check yet.</p>"
+                "<p>Open the Convergeo vendor app and choose Fix your ID verification "
+                "to see why, then send your documents again.</p>"
             ),
         },
     },
@@ -156,12 +160,14 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
     "payment_received": {
         "en": {
             "subject_key": "notifications.email.payment_received.subject",
-            "subject": "Payment received — Convergeo order {order_id}",
+            "subject": "Convergeo received your payment of K{amount}",
             "body_key": "notifications.email.payment_received.body",
             "body": (
                 "<p>We received your payment.</p>"
-                "<p><strong>Order:</strong> {order_id}</p>"
                 "<p><strong>Amount:</strong> K{amount}</p>"
+                # The event carries the payment reference, not an order number: one payment
+                # can cover orders from several shops.
+                "<p><strong>Payment reference:</strong> {order_id}</p>"
                 "<p>Funds are held safely by Convergeo until delivery.</p>"
             ),
         },
@@ -236,7 +242,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             "body": (
                 "<p>A customer is looking for {category} near {service_area}.</p>"
                 "<p>{description_preview}</p>"
-                "<p>Open Convergeo to send your quote.</p>"
+                "<p>Open the Convergeo vendor app and go to Jobs to send your quote.</p>"
             ),
         },
     },
@@ -267,10 +273,11 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             "body_key": "notifications.email.service_quote_accepted.body",
             "body": (
                 "<p>Good news — a customer accepted your quote.</p>"
-                "<p><strong>Deposit secured:</strong> K{deposit}</p>"
+                "<p><strong>Deposit:</strong> K{deposit}</p>"
                 "<p><strong>Job total:</strong> K{total}</p>"
-                "<p>The deposit is held safely by Convergeo escrow. "
-                "Open Convergeo to start the job.</p>"
+                # Sent at acceptance, before the customer has paid the deposit.
+                "<p>The customer still has to pay the deposit. "
+                "Wait for the payment before you start the job.</p>"
             ),
         },
     },
@@ -318,7 +325,7 @@ EMAIL_TEMPLATES: dict[str, dict[str, dict[str, str]]] = {
             "body": (
                 "<p>Your payment of K{amount} did not go through.</p>"
                 "<p>If you were charged, please contact support and we will sort it out.</p>"
-                "<p>You can try again: {retry_url}</p>"
+                "{retry_line}"
             ),
         },
     },
@@ -846,6 +853,75 @@ def _confirmed_payment_line(payload: dict[str, Any]) -> str:
     return ""
 
 
+def _display_order_id(payload: Mapping[str, Any]) -> str:
+    """The order number people see in the apps (``2D9521A0``), never a full UUID."""
+    value = str(
+        payload.get("order_reference") or payload.get("order_id") or payload.get("entity_id") or ""
+    )
+    if len(value) == 36 and value.count("-") == 4:
+        return value[:8].upper()
+    return value
+
+
+def _retry_line(payload: Mapping[str, Any]) -> str:
+    url = str(payload.get("retry_url") or "")
+    if not url:
+        return "<p>You can try again from your orders in Convergeo.</p>"
+    return f'<p><a href="{html.escape(url)}">Open your orders to try again</a></p>'
+
+
+def _rfq_reply_body(payload: Mapping[str, Any]) -> str:
+    """Buyer and shop wording for one template: the reader is whoever did not reply."""
+    recipient = str(payload.get("recipient_id") or "")
+    if recipient and recipient == str(payload.get("customer_id") or ""):
+        return (
+            "<p>A provider replied to your request.</p>"
+            "<p>Open Convergeo and go to Product quotes in your account.</p>"
+        )
+    return (
+        "<p>A customer replied to a request on your shop.</p>"
+        "<p>Open the Convergeo vendor app and go to Quote requests.</p>"
+    )
+
+
+def _payout_hold_label(payload: Mapping[str, Any]) -> str:
+    raw = str(payload.get("payout_hold_until") or "")
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return raw[:10] or "soon"
+    if parsed.tzinfo is None:
+        return raw[:10]
+    return format_lusaka_datetime(parsed)
+
+
+def _return_links(payload: dict[str, Any]) -> str:
+    """One "Request a return" link per returnable item, named when there are several."""
+    raw = payload.get("return_items")
+    items = [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
+    if not items:
+        url = html.escape(f"{public_site_url()}/en/account/orders")
+        return f'<p><a href="{url}">Request a return</a></p>'
+    links = []
+    for number, item in enumerate(items, start=1):
+        label = "Request a return"
+        if len(items) > 1:
+            label += f": {item.get('title') or f'item {number}'}"
+        url = html.escape(str(item.get("url") or ""))
+        links.append(f'<p><a href="{url}">{html.escape(label)}</a></p>')
+    return "".join(links)
+
+
+def _report_by(payload: dict[str, Any]) -> str:
+    """ "by Sunday 27 December 2026, 14:05 (Lusaka time)", rounded down to the minute."""
+    try:
+        deadline = datetime.fromisoformat(str(payload.get("report_deadline") or ""))
+    except ValueError:
+        return "as soon as you can"
+    local = deadline.astimezone(ZoneInfo("Africa/Lusaka"))
+    return f"by {local:%A} {local.day} {local:%B %Y, %H:%M} (Lusaka time)"
+
+
 def render_email_html(
     template: str | None,
     *,
@@ -866,14 +942,7 @@ def render_email_html(
     # are legacy fallbacks). All values are html-escaped; extra keys are harmless since
     # .format only consumes the placeholders present in the chosen template.
     vars_map = {
-        "order_id": html.escape(
-            str(
-                payload.get("order_reference")
-                or payload.get("order_id")
-                or payload.get("entity_id")
-                or ""
-            )
-        ),
+        "order_id": html.escape(_display_order_id(payload)),
         "amount": html.escape(_format_amount(payload)),
         "reason": html.escape(str(payload.get("reason") or "Please review your submission")),
         "tracking_info": html.escape(str(payload.get("tracking_info") or "")),
@@ -891,7 +960,8 @@ def render_email_html(
         "refund_detail": html.escape(
             str(payload.get("refund_detail") or "If you already paid, we will handle your refund.")
         ),
-        "retry_url": html.escape(str(payload.get("retry_url") or "open the Convergeo app")),
+        "retry_line": _retry_line(payload),
+        "rfq_reply_body": _rfq_reply_body(payload),
         "event_title": html.escape(str(payload.get("event_title") or "your event")),
         "resolution_summary": html.escape(
             str(payload.get("resolution_summary") or "Open the app to see the outcome.")
@@ -901,6 +971,12 @@ def render_email_html(
         ),
         "payout_fee_line": _payout_fee_line(payload),
         "payment_line": _confirmed_payment_line(payload),
+        "report_by": html.escape(_report_by(payload)),
+        "return_links": _return_links(payload),
+        "report_url": html.escape(
+            str(payload.get("report_url") or f"{public_site_url()}/en/account/orders")
+        ),
+        "delivered_word": "collected" if payload.get("fulfilment") == "pickup" else "delivered",
         "sent_amount": html.escape(_payout_sent_amount(payload)),
         "failure_hint": html.escape(
             str(payload.get("failure_hint") or "Please check your payout number in the vendor app.")
@@ -925,7 +1001,7 @@ def render_email_html(
                 str(payload.get("stock_qty") if "stock_qty" in payload else 0)
             ),
             "payout_last4": html.escape(msisdn_digits[-4:] or "----"),
-            "hold_until": html.escape(str(payload.get("payout_hold_until") or "")[:10] or "soon"),
+            "hold_until": html.escape(_payout_hold_label(payload)),
         }
     )
     vars_map.update(
@@ -1011,11 +1087,7 @@ def render_email_plain_text(
     """Plain-text part for multipart/alternative emails (Resend ``text`` field)."""
     if not template or template not in EMAIL_TEMPLATES:
         raise UnknownEmailTemplateError(f"no email template for {template!r}")
-    order_id = str(
-        payload.get("order_reference") or payload.get("order_id") or payload.get("entity_id") or ""
-    )
-    if len(order_id) == 36 and order_id.count("-") == 4:
-        order_id = order_id[:8].upper()
+    order_id = _display_order_id(payload)
     amount_major = _format_amount(payload)
     template_name = _effective_template(template, payload)
     if _payload_supports_rich_order(template_name, payload):
@@ -1039,6 +1111,19 @@ def _resend_tag_value(value: str) -> str:
     Resend answer 422 validation_error, so map every other character to ``_``.
     """
     return _RESEND_TAG_INVALID.sub("_", value)[:256] or "unknown"
+
+
+#: Emails that must not be sent twice by themselves (``delivered_email.py``).
+_SEND_ONCE_TEMPLATES = frozenset({"order_delivered_report"})
+
+
+def _maybe_accepted(status_code: int) -> bool:
+    """Whether the provider may have taken the email despite this answer.
+
+    A timeout or any server error, including the 52x codes of the network in front of
+    Resend. A 429 is a plain refusal and is retried.
+    """
+    return status_code in {408, 499} or status_code >= 500
 
 
 def _map_resend_error(status_code: int) -> FailureKind:
@@ -1181,6 +1266,11 @@ class ResendEmailAdapter:
             )
             if response.status_code >= 400:
                 failure_kind = _map_resend_error(response.status_code)
+                if message.template in _SEND_ONCE_TEMPLATES and _maybe_accepted(
+                    response.status_code
+                ):
+                    # A gateway or server gave up, not necessarily before taking the email.
+                    failure_kind = FailureKind.UNCERTAIN
                 error_detail = _format_resend_error_detail(response)
                 logger.warning(
                     f"Resend send failed: {error_detail} to={_mask_email_address(to)}",

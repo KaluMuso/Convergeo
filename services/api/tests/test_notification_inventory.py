@@ -190,6 +190,8 @@ def test_every_person_facing_transactional_has_in_app(entry: Any) -> None:
     assert entry.in_app in {"db_trigger", "table_trigger", "python", "n/a"}
     if entry.template == "import_quote_ready":
         return  # written by the admin quote endpoint itself
+    if entry.template == "order_delivered_report":
+        return  # the bell for a delivery comes from the ``order_delivered`` row
     assert entry.in_app != "n/a", f"{entry.template} would be email-only"
     if entry.in_app == "python":
         spec = in_app_spec(entry.template, {**SAMPLE, "customer_id": "c1"}, "u1")
@@ -240,6 +242,7 @@ class _Table:
         self.rows = rows
         self.unique = unique
         self._filters: list[tuple[str, Any]] = []
+        self._any_of: list[tuple[str, list[Any]]] = []
         self._op = "select"
         self._payload: Any = None
         self._single = False
@@ -250,6 +253,10 @@ class _Table:
 
     def eq(self, col: str, val: Any) -> _Table:
         self._filters.append((col, val))
+        return self
+
+    def in_(self, col: str, values: list[Any]) -> _Table:
+        self._any_of.append((col, list(values)))
         return self
 
     def or_(self, *_a: Any) -> _Table:
@@ -274,7 +281,12 @@ class _Table:
         return self
 
     def execute(self) -> SimpleNamespace:
-        match = [r for r in self.rows if all(r.get(c) == v for c, v in self._filters)]
+        match = [
+            r
+            for r in self.rows
+            if all(r.get(c) == v for c, v in self._filters)
+            and all(r.get(c) in values for c, values in self._any_of)
+        ]
         if self._op == "insert":
             key = [self._payload.get(c) for c in self.unique]
             if self.unique and any([r.get(c) for c in self.unique] == key for r in self.rows):
@@ -303,6 +315,7 @@ class _Client:
             "vendors": [{"id": "ven-1", "owner_user_id": "owner-1"}],
             "in_app_notifications": [],
             "orders": [],
+            "audit_log": [],
         }
         self.auth = SimpleNamespace(
             admin=SimpleNamespace(

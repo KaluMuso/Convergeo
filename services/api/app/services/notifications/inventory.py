@@ -63,6 +63,8 @@ INVENTORY: tuple[Entry, ...] = (
         "order_ready_pickup", "customer", "Order ready for pickup (PIN on order page)", "db_trigger"
     ),
     _e("order_delivered", "customer", "Order delivered", "db_trigger"),
+    # Email only: the bell for this event comes from the ``order_delivered`` row above.
+    _e("order_delivered_report", "customer", "Goods delivered: report deadline", "n/a"),
     _e("order_completed", "customer", "Order completed", "db_trigger"),
     _e("order_cancelled", "customer", "Order cancelled", "db_trigger"),
     _e("order_refund_required", "customer", "Vendor cancels a paid order", "python"),
@@ -222,6 +224,25 @@ def _type_for(template: str) -> str:
     return template.replace("-", "_")
 
 
+#: Where a tap on a python-written notice goes when the table above gives no path.
+#: Paths are inside the recipient's own app (customer or vendor).
+_IN_APP_LINKS: dict[str, str] = {
+    "review_received": "/reviews",
+    "review_removed": "/reviews",
+    "return-vendor-action-required": "/returns",
+    "product_question_asked": "/questions",
+    "low_stock_alert": "/listings",
+    "listing_removed": "/listings",
+    "listing_unpublished": "/listings",
+    "clip_approved": "/clips",
+    "clip_rejected": "/clips",
+    "clip_taken_down": "/clips",
+    "payout_held": "/payouts",
+    "payout_method_changed": "/payouts",
+    "rfq_expired": "/account/jobs",
+}
+
+
 def in_app_spec(
     template: str | None, payload: dict[str, Any], recipient_id: str
 ) -> dict[str, Any] | None:
@@ -247,7 +268,9 @@ def in_app_spec(
         params["title"] = product[:60] if isinstance(product, str) and product else "a product"
         note = payload.get("note")
         params["note"] = note[:120] if isinstance(note, str) else ""
-    link = entry.link_path
+    link = entry.link_path or _IN_APP_LINKS.get(template)
+    if template == "rfq_reply":
+        link = "/account/quotes" if audience == "customer" else "/rfq"
     if template in ("order_refund_required",) and isinstance(order_id, str) and order_id:
         link = f"/account/orders/{order_id}"
     return {

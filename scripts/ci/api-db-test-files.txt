@@ -17,6 +17,7 @@ tests/test_clip_transcode_counted_once.py
 tests/test_cod.py
 tests/test_cod_open_order_real_db.py
 tests/test_cod_phone_gate_on_ship.py
+tests/test_cod_phone_undo_pg.py
 tests/test_commissions_invoicing.py
 tests/test_comparison.py
 tests/test_coupons_db.py
@@ -34,6 +35,7 @@ tests/test_funnel.py
 tests/test_guard_rate_counters_mutation_auth_role.py
 tests/test_in_app_notifications_db.py replays-migrations
 tests/test_intake_canonical_insert_sql.py
+tests/test_intake_same_message_pg.py
 tests/test_late_collection_refund.py
 tests/test_ledger.py
 tests/test_licence_sweep_dry_run_pg.py
@@ -45,6 +47,7 @@ tests/test_offers_service_bundle_db.py
 tests/test_order_cancel_stock_release.py replays-migrations
 tests/test_order_cod_clears_cart.py
 tests/test_order_cod_vendor_notification.py
+tests/test_order_delivered_email_db.py
 tests/test_order_jobs.py
 tests/test_pay01_lifecycle_matrix.py
 tests/test_payment_state.py
@@ -60,6 +63,7 @@ tests/test_q1_batch_d_lenco_webhook_double_credit_failure_paths.py
 tests/test_q1_batch_e_refund_release_race_failure_paths.py
 tests/test_refund_execute.py
 tests/test_reservations.py
+tests/test_return_started_once_pg.py
 tests/test_reviews.py
 tests/test_search_product_price_projection.py empty-database replays-migrations
 tests/test_social_contacts_db.py

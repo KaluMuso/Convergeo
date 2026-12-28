@@ -32,6 +32,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `order_shipped`          | customer | Order shipped                              | orders@        | DB trigger on outbox | yes                   |
 | `order_ready_pickup`     | customer | Order ready for pickup (PIN on order page) | orders@        | DB trigger on outbox | yes                   |
 | `order_delivered`        | customer | Order delivered                            | orders@        | DB trigger on outbox | yes                   |
+| `order_delivered_report` | customer | Goods delivered, report deadline (off)     | orders@        | From row above       | no                    |
 | `order_completed`        | customer | Order completed                            | orders@        | DB trigger on outbox | yes                   |
 | `order_cancelled`        | customer | Order cancelled                            | orders@        | DB trigger on outbox | yes                   |
 | `order_refund_required`  | customer | Vendor cancels a paid order                | orders@        | Dispatcher writes it | no                    |
@@ -45,6 +46,35 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `event_schedule_changed` | customer | Event date/venue changed                   | orders@        | Dispatcher writes it | yes                   |
 | `ticket_issued`          | customer | Tickets issued                             | orders@        | DB trigger on table  | yes                   |
 | `flag_dismissed`         | customer | Admin dismisses the user's report          | orders@        | Dispatcher writes it | no                    |
+
+`order_delivered_report` is email only, once per goods order, and is off unless
+`ORDER_DELIVERED_EMAIL_ENABLED=true`. If the `order_delivered` WhatsApp row would also turn into
+an email for that order, the dispatcher closes it without sending.
+A send whose outcome is unknown counts as possibly sent: nothing else is emailed by itself, the
+row stays `failed` with `delivery_unknown`, and the order gets an `order.delivered_email_unknown`
+entry in the admin audit log. Staff check the email provider's log before doing anything by hand.
+The row is parked only once that entry is written; until then it stays pending and is not resent.
+The switch is checked again just before each send: switched off, a queued email or retry is held
+(`delivered_email_switched_off`) and the ordinary message goes as usual.
+While the email has no outcome the ordinary message waits, for at most 2 hours
+(`DELIVERED_EMAIL_MAX_WAIT`). Then it is parked `failed` with `delivered_email_still_pending`,
+never sent by itself, and the order gets an `order.delivered_message_parked` audit-log entry.
+The 2 hours count while the dispatcher keeps looking; after a break of 30 minutes they restart, unless the wait was within 10 minutes of its end.
+Once one message of an order is parked, its other "delivered" messages are parked too.
+A message waiting because the audit log cannot be read or written has the same limit. At the
+limit, an error is logged with `alert=delivered_message_needs_staff`. Sentry gets one issue per
+order, so one email each, for the first 5 orders of a day (UTC) in each server process; later
+orders share one "more-orders" issue for that day, so it emails once. Every order still has its
+own log line. A restart starts the count again. With the log unreadable,
+the message is sent only if the outbox shows that the email did not go and nothing of the order
+is parked; otherwise it is parked. If that send fails and is retried, the retry waits the same
+limit again. With the log refusing writes, a message to be parked is
+retried for 30 minutes more and then parked without its audit-log entry.
+A wait that has run out stays run out: if parking fails it is retried, and the message is not sent.
+If the message was still open when the email was then sent, `order.delivered_message_not_needed`
+follows the "parked" entry: nothing needs doing. No such line proves nothing either way.
+If the buyer's profile cannot be read, the email is not sent: it is retried for the same 2 hours,
+then fails as `delivered_email_recipient_unreadable`, and the ordinary message is parked too.
 
 ## Vendor, transactional
 
