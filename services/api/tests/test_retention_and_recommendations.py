@@ -486,6 +486,36 @@ def test_no_listing_alert_on_a_wholesale_or_demo_offer(
     assert fake.table("listing_alert_subscriptions").rows == []
 
 
+@pytest.mark.parametrize("how", ["wholesale", "demo", "ordinary"])
+def test_saved_search_alerts_ignore_wholesale_and_demo_offers(fake: FakeClient, how: str) -> None:
+    fake.table("saved_searches").rows.append(
+        {
+            "id": "s1",
+            "user_id": CUSTOMER_ID,
+            "query": "",
+            "filters": {},
+            "alert_enabled": True,
+            "alert_frequency": "daily",
+        }
+    )
+    fake.table("search_documents").rows.append(
+        {
+            "entity_id": LISTING_ID,
+            "entity_kind": "listing",
+            "is_public": True,
+            "updated_at": NOW.isoformat(),
+        }
+    )
+    fake.table("vendor_listings").rows.append({"id": LISTING_ID, "wholesale": how == "wholesale"})
+    if how == "demo":
+        fake.table("listing_images").rows.append(
+            {"listing_id": LISTING_ID, "cloudinary_public_id": "demo/kettle"}
+        )
+    result = TickResult()
+    run_saved_search_alerts(fake, now=NOW, result=result)
+    assert result.saved_search_enqueued == (1 if how == "ordinary" else 0)
+
+
 def test_deals_only_show_when_live_price_honours_deal(http: TestClient, fake: FakeClient) -> None:
     window = {
         "starts_at": (datetime.now(UTC) - timedelta(hours=1)).isoformat(),

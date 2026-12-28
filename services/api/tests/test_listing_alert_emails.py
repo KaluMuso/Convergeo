@@ -14,6 +14,7 @@ import pytest
 from app.main import create_app
 from app.routers.internal_retention import TickResult, run_listing_alerts
 from app.routers.retention import _saved_alert
+from app.services import db_chunk
 from app.services.notifications.adapters.base import FailureKind, NoopAdapter
 from app.services.notifications.adapters.email import ResendEmailAdapter
 from app.services.notifications.alert_unsubscribe import (
@@ -25,7 +26,7 @@ from app.services.notifications.dispatcher import NotificationDispatcher, market
 from app.supabase_client import SupabaseServiceClient
 from fastapi.testclient import TestClient
 from tests.test_dispatcher import InMemoryOutboxStore
-from tests.test_home_feed import FakeClient
+from tests.test_home_feed import FakeClient, FakeQuery
 
 SECRET = "unit-test-unsubscribe-secret-0123456789"
 DAY = datetime(2026, 11, 30, 10, 0, tzinfo=UTC)
@@ -745,3 +746,57 @@ async def test_an_offer_hidden_after_queueing_is_not_emailed(
     assert (await world.dispatch(DAY)).sent == 0
     assert world.sent == []
     assert world.row()["payload"]["suppression_reason"] == "alert_no_longer_valid"
+
+
+@pytest.mark.asyncio
+async def test_an_offer_that_was_wholesale_for_a_while_never_quotes_that_price(
+    world: World, on: None
+) -> None:
+    world.only(DROP)
+    listing = world.listing("l-drop")
+    listing.update(wholesale=True, price_ngwee=20_000)
+    world.tick()
+    listing.update(wholesale=False, price_ngwee=45_000)
+    world.tick()
+    assert (await world.dispatch()).sent == 1
+    (mail,) = world.sent
+    assert "K450.00" in mail["text"] and "K500.00" in mail["text"]
+    assert "K200.00" not in mail["text"]
+
+
+def test_a_failed_image_lookup_queues_and_changes_nothing(world: World, on: None) -> None:
+    sub = world.only(DROP)
+    world.broken = "listing_images"
+    with pytest.raises(RuntimeError):
+        world.tick()
+    assert world.outbox == {}
+    assert sub["baseline_price_ngwee"] == 50_000 and sub["active"] is True
+
+
+@pytest.mark.asyncio
+async def test_a_failed_image_lookup_at_send_time_retries(world: World, on: None) -> None:
+    world.only(DROP)
+    world.tick()
+    world.broken = "listing_images"
+    await world.dispatch()
+    assert world.sent == [] and world.row()["status"] == "pending"
+    world.broken = None
+    await world.dispatch(DAY + timedelta(hours=1))
+    assert len(world.sent) == 1
+
+
+def test_every_alert_is_read_past_one_page(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    run = FakeQuery.execute
+
+    def capped(query: FakeQuery) -> Any:
+        # Like PostgREST's max_rows: one alert per read, whatever limit was asked for.
+        response = run(query)
+        if query.table is world.db.table(SUBS) and query.op not in {"insert", "update", "delete"}:
+            response.data = response.data[:1]
+        return response
+
+    monkeypatch.setattr(FakeQuery, "execute", capped)
+    monkeypatch.setattr(db_chunk, "POSTGREST_PAGE_SIZE", 1)
+    result = TickResult()
+    run_listing_alerts(world, now=DAY, result=result)
+    assert (result.price_drop_enqueued, result.back_in_stock_enqueued) == (1, 1)
