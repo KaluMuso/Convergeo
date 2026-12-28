@@ -265,7 +265,10 @@ export function ReportProblemBlock({
               className="min-h-11 w-full rounded border border-border bg-bg px-3 text-sm text-display-ink"
               value={category}
               disabled={!canReport || submitting}
-              onChange={(event) => setCategory(event.target.value as ProblemCategory)}
+              onChange={(event) => {
+                setCategory(event.target.value as ProblemCategory);
+                setItemError(undefined);
+              }}
             >
               <option value="faulty">{labels.categoryFaulty}</option>
               <option value="wrong">{labels.categoryWrong}</option>
