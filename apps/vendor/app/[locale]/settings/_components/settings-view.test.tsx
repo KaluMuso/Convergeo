@@ -44,6 +44,17 @@ beforeEach(() => {
   }));
 });
 
+it("hides the supplier invoice card when its feature switch is off", () => {
+  render(
+    <NextIntlClientProvider locale="en" messages={{ vendor, common }}>
+      <ThemeProvider>
+        <SettingsView locale="en" supplierInvoiceEnabled={false} />
+      </ThemeProvider>
+    </NextIntlClientProvider>,
+  );
+  expect(screen.queryByTestId("settings-supplier-invoice")).toBeNull();
+});
+
 it("renders account, notifications, payout method and language sections", () => {
   render(
     <NextIntlClientProvider locale="en" messages={{ vendor, common }}>

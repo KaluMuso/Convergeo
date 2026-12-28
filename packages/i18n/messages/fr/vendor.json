@@ -3251,6 +3251,22 @@
         "band": "{label} : {fee}",
         "methodTitle": "Passer à un coursier Convergeo ?"
       }
+    },
+    "supplierInvoice": {
+      "heading": "⚠ Preuve de votre fournisseur",
+      "body": "⚠ Vous vendez une vraie marque ? Ajoutez une photo du papier que votre fournisseur vous a donné à l'achat du stock. Seuls les administrateurs principaux de Convergeo peuvent l'ouvrir, et chaque ouverture est enregistrée.",
+      "noteLabel": "⚠ Pour quelle marque ? (facultatif)",
+      "chooseFile": "⚠ Choisir une photo du papier",
+      "upload": "⚠ Envoyer la photo",
+      "uploading": "⚠ Envoi…",
+      "receivedTitle": "⚠ Reçu",
+      "receivedOn": "⚠ Reçu le {date}",
+      "none": "⚠ Vous n'avez pas encore envoyé de photo.",
+      "sent": "⚠ Merci. Nous avons bien reçu votre photo.",
+      "invalidType": "⚠ Choisissez une photo JPEG, PNG ou WebP.",
+      "tooLarge": "⚠ Cette photo est trop lourde. Choisissez-en une de moins de 10 Mo.",
+      "failed": "⚠ Impossible d'envoyer la photo. Réessayez.",
+      "loadFailed": "⚠ Impossible de charger vos photos."
     }
   },
   "offers": {
