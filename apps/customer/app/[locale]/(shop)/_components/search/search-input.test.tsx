@@ -140,6 +140,21 @@ describe("SearchInput request lifecycle", () => {
     expect(screen.getByRole("option", { name: "chitenge" })).toBeInTheDocument();
   });
 
+  it("does not open the recents listbox when the page section already shows them", () => {
+    addRecentSearch("chitenge");
+    render(<SearchInput locale="en" labels={labels} autoFocus preferPageLevelRecents />);
+    fireEvent.focus(screen.getByRole("combobox"));
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("does not open the recents listbox after clearing a query when page-level recents are preferred", () => {
+    addRecentSearch("paper");
+    render(<SearchInput locale="en" labels={labels} initialQuery="paper" preferPageLevelRecents />);
+    change("");
+    fireEvent.focus(screen.getByRole("combobox"));
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
   it("cancels a queued suggestion when cleared before debounce", async () => {
     request.mockResolvedValue(response("phone"));
     render(<SearchInput locale="en" labels={labels} />);
