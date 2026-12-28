@@ -6,6 +6,7 @@ them sees what it saved and leaves the confirmation alone.
 
 from __future__ import annotations
 
+import time
 from collections.abc import Generator
 from types import SimpleNamespace
 from typing import Any
@@ -121,6 +122,74 @@ def test_an_undo_waits_for_an_order_being_sent_and_is_then_refused(
     error = box.get("error")
     assert isinstance(error, AppError) and error.code == "cod_phone_call_too_late", box
     assert _confirmed(db, order_id)
+
+
+FIRST_CALL = "2026-12-01 10:00:00.123456+00"
+
+
+def _confirm_at(db: PgConn, order_id: str, moment: str) -> None:  # noqa: F811
+    _sql_ok(
+        db,
+        f"UPDATE public.orders SET cod_phone_confirmed_at = '{moment}', "
+        f"cod_phone_confirmed_by = '{ADMIN_ID}' WHERE id = '{order_id}' RETURNING id",
+    )
+
+
+@pytest.mark.parametrize("second_call", ["2026-12-01 10:00:00.123457+00", "2026-12-01 11:00:00+00"])
+def test_a_late_undo_leaves_a_newer_confirmation_alone(
+    db: PgConn,  # noqa: F811
+    second_call: str,
+) -> None:
+    """The undo read the first confirmation. Then it was undone and confirmed again."""
+    order_id, _ = _ready_order_and_courier(db)
+    _confirm_at(db, order_id, FIRST_CALL)
+    with psycopg.connect(db.dsn) as holder:
+        holder.execute("SELECT id FROM public.orders WHERE id = %s FOR UPDATE", (order_id,))
+        thread, box = _in_thread(lambda: _undo(db, order_id))
+        _wait_until_blocked(db, order_id, box)
+        holder.execute(
+            "UPDATE public.orders SET cod_phone_confirmed_at = %s WHERE id = %s",
+            (second_call, order_id),
+        )
+        holder.commit()
+    thread.join(timeout=20)
+    assert not thread.is_alive()
+    error = box.get("error")
+    assert isinstance(error, AppError) and error.code == "cod_phone_confirmed_again", box
+    still = f"SELECT cod_phone_confirmed_at = '{second_call}' FROM public.orders"
+    assert _sql_ok(db, f"{still} WHERE id = '{order_id}'")[0] == "t"
+
+
+def _wait_until_both_blocked(db: PgConn, undos: list[Any]) -> None:  # noqa: F811
+    for _ in range(400):
+        waiting = _sql_ok(
+            db,
+            "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+            "AND state = 'active' AND datname = current_database()",
+        )[0]
+        if int(waiting) >= 2:
+            return
+        time.sleep(0.05)
+    raise AssertionError(f"both undos should wait for the order: {undos}")
+
+
+def test_two_undos_at_once_clear_one_confirmation_once(db: PgConn) -> None:  # noqa: F811
+    order_id, _ = _ready_order_and_courier(db)
+    _confirm_at(db, order_id, FIRST_CALL)
+    with psycopg.connect(db.dsn) as holder:
+        holder.execute("SELECT id FROM public.orders WHERE id = %s FOR UPDATE", (order_id,))
+        undos = [_in_thread(lambda: _undo(db, order_id)) for _ in range(2)]
+        _wait_until_both_blocked(db, undos)
+        holder.commit()
+    for thread, _box in undos:
+        thread.join(timeout=20)
+        assert not thread.is_alive()
+    assert all("error" not in box for _thread, box in undos), undos
+    results = [box.get("result") for _thread, box in undos]
+    cleared = [result for result in results if result is not None]
+    assert len(cleared) == 1, results
+    assert cleared[0]["cod_phone_confirmed_by"] == ADMIN_ID
+    assert not _confirmed(db, order_id)
 
 
 def test_undo_returns_what_it_cleared_and_a_repeat_changes_nothing(

@@ -41,18 +41,19 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeSupabaseClient:
     )
 
     # The real step runs on Postgres: test_cod_phone_undo_pg.py.
-    def clear(order_id: str) -> dict[str, Any]:
+    def clear(order_id: str, *, confirmed_at: str) -> dict[str, Any]:
         order = client.tables["orders"].rows[0]
         assert order_id == order["id"]
         jobs = client.tables["dispatch_requests"].rows
         found = {
             "cod_phone_confirmed_at": order["cod_phone_confirmed_at"],
             "cod_phone_confirmed_by": order["cod_phone_confirmed_by"],
+            "same_confirmation": order["cod_phone_confirmed_at"] == confirmed_at,
             "still_open": order["status"] == "confirmed",
             "courier_booked": any(job["status"] == "accepted" for job in jobs),
         }
         found["cleared"] = bool(
-            found["cod_phone_confirmed_at"] and found["still_open"] and not found["courier_booked"]
+            found["same_confirmation"] and found["still_open"] and not found["courier_booked"]
         )
         if found["cleared"]:
             order.update(cod_phone_confirmed_at=None, cod_phone_confirmed_by=None)
