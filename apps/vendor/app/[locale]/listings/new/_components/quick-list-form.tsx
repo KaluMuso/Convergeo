@@ -67,6 +67,8 @@ type QuickListFormProps = {
     standaloneRequired: string;
     /** Listing cap reached (plan or KYC) — friendly upgrade copy. */
     listingLimit?: string;
+    /** Server reasons with their own wording (banned item, closed category, …). */
+    errorsByCode?: Record<string, string>;
     /** Server category/release-policy rejection (listing_policy_blocked). */
     policyBlocked?: string;
     /** "We couldn't save this draft" — structural field problems. */
@@ -207,6 +209,7 @@ export function QuickListForm({
         {
           standaloneRequired: labels.standaloneRequired,
           listingLimit: labels.listingLimit,
+          byCode: labels.errorsByCode,
           policyBlocked: labels.policyBlocked,
           draftInvalid: labels.draftInvalid,
           fieldErrors: labels.fieldErrors,

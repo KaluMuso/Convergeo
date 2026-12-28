@@ -140,22 +140,33 @@ def _load_profiles(
     return {str(row["id"]): row for row in _rows(response) if row.get("id")}
 
 
+MAX_DEDUPE_KEYS = 20000
+
+
 def _existing_dedupe_keys(
     client: Any,
     *,
     event_type: str,
 ) -> set[str]:
     prefix = f"{event_type}:"
-    response = (
-        _table(client, "notification_outbox")
-        .select("dedupe_key")
-        .like("dedupe_key", f"{prefix}%")
-        .limit(5000)
-        .execute()
-    )
-    return {
-        str(row["dedupe_key"]) for row in _rows(response) if isinstance(row.get("dedupe_key"), str)
-    }
+    keys: set[str] = set()
+    page = 1000  # the database returns at most 1,000 rows a call, whatever limit is asked
+    for start in range(0, MAX_DEDUPE_KEYS, page):
+        response = (
+            _table(client, "notification_outbox")
+            .select("dedupe_key")
+            .like("dedupe_key", f"{prefix}%")
+            .order("dedupe_key")
+            .range(start, start + page - 1)
+            .execute()
+        )
+        rows = _rows(response)
+        keys.update(
+            str(row["dedupe_key"]) for row in rows if isinstance(row.get("dedupe_key"), str)
+        )
+        if len(rows) < page:
+            break
+    return keys
 
 
 def _iso_week_label() -> str:
@@ -182,12 +193,15 @@ def _tick_envelope(
 
 
 def fetch_kyc_stalled(client: Any) -> list[dict[str, Any]]:
-    """KYC records pending longer than 48h (stalled vendor applications)."""
+    """KYC records waiting (submitted or under review) longer than 48h (stalled applications).
+
+    ``kyc_records.status`` has no "pending" value since migration 0056.
+    """
     cutoff = (_iso_now() - timedelta(hours=KYC_STALLED_HOURS)).isoformat()
     response = (
         _table(client, "kyc_records")
         .select("id, vendor_id, tier, status, created_at, updated_at")
-        .eq("status", "pending")
+        .in_("status", ["submitted", "under_review"])
         .lt("updated_at", cutoff)
         .order("updated_at")
         .limit(_BATCH_LIMIT)
@@ -546,7 +560,7 @@ def fetch_onboarding_nudges(client: Any) -> list[dict[str, Any]]:
         client, {str(row["owner_user_id"]) for row in vendor_rows if row.get("owner_user_id")}
     )
     steps = {
-        "kyc": "submit your ID and business details under Verification",
+        "kyc": "submit your ID and business details under Verify your ID",
         "payout": "add your Mobile Money payout number under Payouts",
         "listing": "publish your first listing",
     }

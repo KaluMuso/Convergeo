@@ -6,7 +6,7 @@ import { notify } from "@vergeo/ui/src/toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { VendorErrorState } from "../../../../_components/async-state";
 import { VendorFormLayout } from "../../../../_components/vendor-page";
@@ -90,6 +90,26 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   const [reloadKey, setReloadKey] = useState(0);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
+  // What the shop last loaded or saved. Publish, Pause and Resume send only the status, so
+  // they must not run while the form holds edits that were never saved.
+  const savedSnapshot = useRef<string | null>(null);
+  const snapshotPending = useRef(true);
+  const currentSnapshot = JSON.stringify([
+    fieldValues,
+    returnable,
+    returnWindowHours,
+    freeDelivery,
+    weightGrams,
+    compareAtZmw,
+    tiers,
+  ]);
+  useEffect(() => {
+    if (snapshotPending.current && fieldValues !== null) {
+      savedSnapshot.current = currentSnapshot;
+      snapshotPending.current = false;
+    }
+  });
+
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const manageClient = useMemo(() => createManageClient(getToken), [getToken]);
 
@@ -160,6 +180,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
         );
         setCompareAtZmw(row.compare_at_ngwee === null ? "" : ngweeToZmwInput(row.compare_at_ngwee));
         setTiers(tiersFromListing(row));
+        snapshotPending.current = true;
         setError(null);
       })
       .catch((caught: unknown) => {
@@ -310,6 +331,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
           : current,
       );
       setTiers(tiersFromListing(response.listing));
+      snapshotPending.current = true;
       const savedNotice = response.cart_revalidation?.has_changes
         ? t("listings.manage.edit.priceChangedNotice")
         : t("listings.manage.edit.saved");
@@ -339,6 +361,10 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
 
   const handlePauseToggle = async () => {
     if (!listing) {
+      return;
+    }
+    if (savedSnapshot.current !== null && currentSnapshot !== savedSnapshot.current) {
+      setError(t("listings.manage.edit.saveFirst"));
       return;
     }
     // A listing goes live only with at least one photo.

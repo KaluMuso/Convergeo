@@ -2,16 +2,16 @@
   "about": {
     "meta": {
       "title": "About Convergeo",
-      "description": "Convergeo is Zambia's mobile-first marketplace for products, services and events — pay with Mobile Money or card."
+      "description": "Convergeo is Zambia's mobile-first marketplace for products from Lusaka shops — pay with Mobile Money or card."
     },
     "hero": {
       "eyebrow": "About us",
       "headline": "Zambia's marketplace, built for trust",
-      "subhead": "Convergeo brings products, services and events into one place — with escrow on online payments."
+      "subhead": "Convergeo brings products from Lusaka shops into one place — with escrow on online payments."
     },
     "mission": {
       "heading": "Our mission",
-      "body": "Make buying and selling online in Zambia safe, simple and fast — even on a slow connection. Every conversation can happen on WhatsApp, and online payments stay in escrow until you are happy."
+      "body": "Make buying and selling online in Zambia safe, simple and fast — even on a slow connection. You can message sellers on WhatsApp where they share a number, and online payments stay in escrow until you are happy."
     },
     "values": {
       "heading": "What we stand for",
@@ -21,15 +21,15 @@
       },
       "local": {
         "title": "Built for Zambia",
-        "body": "Landmark addressing and Lusaka delivery, priced in Kwacha."
+        "body": "Tell us a landmark near you, no street address needed. Lusaka delivery, priced in Kwacha."
       },
       "fast": {
         "title": "Fast on any network",
-        "body": "Designed for 360px screens and 3G. Light pages, small images, no wasted data."
+        "body": "Works well on small phones and slow internet. Light pages, small images, no wasted data."
       },
       "fair": {
         "title": "Fair to vendors",
-        "body": "You see our fee before you sell. When your balance reaches K300, we send it to your Mobile Money within 24 hours."
+        "body": "You see our fee before you sell. When your balance reaches K300, we send it to your Mobile Money by the next working day, Monday to Saturday."
       }
     },
     "howItWorks": {
@@ -281,5 +281,17 @@
       }
     },
     "scheduleLine": "We visit Lusaka shops Mon–Sat. Call or WhatsApp us Monday to Saturday, 08:00 to 18:00."
+  },
+  "alertUnsubscribe": {
+    "title": "Turn off an alert",
+    "heading": "Turn off this alert?",
+    "body": "You will stop getting this alert. Your other alerts stay on.",
+    "button": "Turn off this alert",
+    "working": "Turning off…",
+    "doneHeading": "This alert is off",
+    "doneBody": "You will not get this alert again. You can set a new one on the item page at any time.",
+    "invalidHeading": "This link does not work",
+    "invalidBody": "Open the link again from your email. If it still does not work, contact support and we will turn the alert off for you.",
+    "failed": "We could not turn off the alert. Check your connection and try again."
   }
 }

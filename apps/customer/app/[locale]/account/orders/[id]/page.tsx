@@ -419,6 +419,19 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         <div className="min-w-0 order-13">
           <ReportProblemBlock
             orderId={order.id}
+            items={order.items.map((item) => ({
+              id: item.id,
+              title: item.title,
+              variant:
+                item.variant_options && item.variant_options.length > 0
+                  ? item.variant_options
+                      .map((option) =>
+                        t("detail.variantOption", { group: option.group, value: option.value }),
+                      )
+                      .join(t("detail.variantSeparator"))
+                  : null,
+              gift: item.is_offer_gift === true,
+            }))}
             accessToken={accessToken}
             status={order.status}
             labels={{
@@ -429,6 +442,11 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
               categoryWrong: t("report.categoryWrong"),
               categoryNotDelivered: t("report.categoryNotDelivered"),
               categoryOther: t("report.categoryOther"),
+              itemLabel: t("report.itemLabel"),
+              itemChoose: t("report.itemChoose"),
+              itemUnnamed: t("report.itemUnnamed"),
+              itemGift: t("report.itemGift"),
+              itemRequired: t("report.itemRequired"),
               descriptionLabel: t("report.descriptionLabel"),
               descriptionPlaceholder: t("report.descriptionPlaceholder"),
               evidenceLabel: t("report.evidenceLabel"),

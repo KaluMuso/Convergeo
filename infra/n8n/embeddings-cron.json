@@ -65,6 +65,7 @@
   },
   "active": false,
   "settings": {
+    "timezone": "Africa/Lusaka",
     "executionOrder": "v1"
   },
   "versionId": "m06-p01-embeddings-cron",

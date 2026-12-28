@@ -32,6 +32,12 @@ export type VariantRowDraft = {
   options: string[];
   sku: string;
   stock: string;
+  /**
+   * The stock this row showed when it was loaded from the server (not set for new rows).
+   * Sent back so the server can tell "the shop changed the stock" from "the shop left it
+   * alone" and keep the live number, which may have dropped through sales since the page loaded.
+   */
+  stockSeen?: string;
   /** ZMW decimal; empty = use the listing price. */
   price: string;
   imagePublicId: string;
@@ -48,6 +54,7 @@ export type VariantsPayload = {
     options: string[];
     sku: string | null;
     stock_qty: number | null;
+    stock_qty_seen?: number;
     price_ngwee: number | null;
     image_public_id: string | null;
     status: "active" | "archived";
@@ -234,6 +241,9 @@ export function toPayload(groups: GroupDraft[], rows: VariantRowDraft[]): Varian
       options: row.options,
       sku: row.sku.trim() || null,
       stock_qty: row.stock.trim() ? Number.parseInt(row.stock.trim(), 10) : null,
+      ...(row.stockSeen && /^\d{1,7}$/.test(row.stockSeen)
+        ? { stock_qty_seen: Number.parseInt(row.stockSeen, 10) }
+        : {}),
       price_ngwee: row.price.trim() ? zmwDecimalToNgwee(row.price.trim()) : null,
       image_public_id: row.imagePublicId || null,
       status: row.active ? "active" : "archived",

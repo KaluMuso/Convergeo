@@ -91,6 +91,8 @@ class OrderItemSummary(StrictModel):
     #: Chosen colour/size, from the immutable order-line snapshot.
     variant_options: list[OrderItemVariantOption] = Field(default_factory=list)
     variant_sku: str | None = None
+    #: A free gift that came with another item (priced 0, cannot be returned alone).
+    is_offer_gift: bool = False
 
 
 class TimelineStepOut(StrictModel):
@@ -274,7 +276,7 @@ def _load_order_items_many(
     response = (
         service_client.client.table("order_items")
         .select(
-            "id, order_id, qty, unit_price_ngwee, title_snapshot, "
+            "id, order_id, qty, unit_price_ngwee, title_snapshot, is_offer_gift, "
             "order_item_products(variant_snapshot)"
         )
         .in_("order_id", order_ids)
@@ -296,6 +298,7 @@ def _load_order_items_many(
                     for option in snapshot_options(snapshot)
                 ],
                 variant_sku=str(sku) if isinstance(sku, str) and sku else None,
+                is_offer_gift=row.get("is_offer_gift") is True,
             )
         )
     return grouped

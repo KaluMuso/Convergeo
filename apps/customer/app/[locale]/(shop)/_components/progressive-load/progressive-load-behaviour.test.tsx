@@ -180,6 +180,42 @@ describe("keeping the place for the Back button", () => {
     await waitFor(() => expect(fetchPage).toHaveBeenLastCalledWith("c2", expect.anything()));
   });
 
+  it("does not scroll again after the list is gone (no timer left behind)", async () => {
+    const fetchPage = vi.fn(async () => ({
+      items: [{ id: "b", title: "Beta" }],
+      nextCursor: "c2",
+    }));
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    const view = render(<Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />);
+    await userEvent.setup().click(screen.getByTestId("t-load-more"));
+    await waitFor(() => expect(screen.getByText("Beta")).toBeInTheDocument());
+    vi.useFakeTimers();
+    Object.defineProperty(window, "scrollY", { value: 640, configurable: true });
+    window.dispatchEvent(new Event("scroll"));
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
+    await waitFor(() =>
+      expect(Object.keys(window.sessionStorage).some((k) => k.endsWith(":y"))).toBe(true),
+    );
+    await placeSaved();
+    view.unmount();
+
+    vi.useFakeTimers();
+    try {
+      const again = render(
+        <Harness initialItems={first} initialCursor="c1" fetchPage={fetchPage} />,
+      );
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      // The shopper leaves before the follow-up scrolls are due.
+      again.unmount();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("starts at the top on a fresh visit to the same address", async () => {
     const fetchPage = vi.fn(async () => ({
       items: [{ id: "b", title: "Beta" }],

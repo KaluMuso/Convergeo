@@ -29,6 +29,7 @@ function renderGate() {
       signIn="sign in"
       createAccount="create"
       loading="loading"
+      browse="see products"
       empty={<p>empty cart</p>}
       checkout={<p>checkout shell</p>}
     />,
@@ -88,6 +89,7 @@ describe("CheckoutGuestGate", () => {
     sessionState.loading = true;
     renderGate();
     expect(screen.getByRole("status")).toHaveTextContent("loading");
+    expect(screen.getByRole("link", { name: "see products" })).toHaveAttribute("href", "/fr");
     expect(refreshCart).not.toHaveBeenCalled();
   });
 
@@ -106,6 +108,7 @@ describe("CheckoutGuestGate", () => {
           signIn="sign in"
           createAccount="create"
           loading="loading"
+          browse="see products"
           empty={<p>empty cart</p>}
           checkout={
             <GuestSignInPrompt

@@ -25,6 +25,7 @@ from app.services.ledger.templates import LedgerTemplate
 from app.services.payments.references import make_refund_reference
 from app.services.refunds.execute import RefundPhase, execute_refund
 from postgrest.exceptions import APIError
+from tests.rls.conftest import PgConn, seed_matrix_fixtures
 
 _PRE_RELEASE_GATE = RefundGateDecision(phase="pre_release", claimed=True)
 
@@ -186,9 +187,13 @@ class FakeTable:
             if self.name == "refunds":
                 source_key = row.get("source_key")
                 status = row.get("status")
-                if status in self._ACTIVE and source_key and any(
-                    r.get("source_key") == source_key and r.get("status") in self._ACTIVE
-                    for r in self.rows
+                if (
+                    status in self._ACTIVE
+                    and source_key
+                    and any(
+                        r.get("source_key") == source_key and r.get("status") in self._ACTIVE
+                        for r in self.rows
+                    )
                 ):
                     raise APIError(
                         {
@@ -233,11 +238,20 @@ class FakeServiceClient:
         self.client = client
 
 
-def _seed_order(fake: FakeSupabaseClient, *, item_total: int = 100_000, delivery_fee: int = 5_000,
-                released: bool = False) -> None:
+def _seed_order(
+    fake: FakeSupabaseClient,
+    *,
+    item_total: int = 100_000,
+    delivery_fee: int = 5_000,
+    released: bool = False,
+) -> None:
     fake.tables["orders"].rows.append(
-        {"id": ORDER_ID, "vendor_id": VENDOR_ID, "delivery_fee_ngwee": delivery_fee,
-         "status": "delivered"}
+        {
+            "id": ORDER_ID,
+            "vendor_id": VENDOR_ID,
+            "delivery_fee_ngwee": delivery_fee,
+            "status": "delivered",
+        }
     )
     fake.tables["order_items"].rows.append(
         {"order_id": ORDER_ID, "qty": 1, "unit_price_ngwee": item_total}
@@ -318,8 +332,7 @@ class TestConcurrentAndRetry:
         assert not errors, f"worker raised: {errors}"
         assert len(results) == 2
         # Exactly one active refund row for this source_key (0063 backstop held).
-        active = [r for r in fake.tables["refunds"].rows
-                  if r["status"] in FakeTable._ACTIVE]
+        active = [r for r in fake.tables["refunds"].rows if r["status"] in FakeTable._ACTIVE]
         assert len(active) == 1
         assert active[0]["source_key"] == CALLER_KEY
         # Exactly one payout — the loser returned the winner's refund, never paid out.
@@ -360,10 +373,20 @@ class TestConcurrentAndRetry:
                 ),
             ),
         ):
-            first = execute_refund(service_client=service, order_id=ORDER_ID, lane=1,
-                                   customer_momo=CUSTOMER_MOMO, idempotency_key=CALLER_KEY)
-            second = execute_refund(service_client=service, order_id=ORDER_ID, lane=1,
-                                    customer_momo=CUSTOMER_MOMO, idempotency_key=CALLER_KEY)
+            first = execute_refund(
+                service_client=service,
+                order_id=ORDER_ID,
+                lane=1,
+                customer_momo=CUSTOMER_MOMO,
+                idempotency_key=CALLER_KEY,
+            )
+            second = execute_refund(
+                service_client=service,
+                order_id=ORDER_ID,
+                lane=1,
+                customer_momo=CUSTOMER_MOMO,
+                idempotency_key=CALLER_KEY,
+            )
 
         assert first.created is True
         assert second.created is False
@@ -392,8 +415,13 @@ class TestConcurrentAndRetry:
             patch("app.services.refunds.execute.post_transaction", ledger),
             pytest.raises(AppError) as exc_info,
         ):
-            execute_refund(service_client=service, order_id=ORDER_ID, lane=1,
-                           customer_momo=CUSTOMER_MOMO, idempotency_key=CALLER_KEY)
+            execute_refund(
+                service_client=service,
+                order_id=ORDER_ID,
+                lane=1,
+                customer_momo=CUSTOMER_MOMO,
+                idempotency_key=CALLER_KEY,
+            )
 
         assert exc_info.value.code == "refund_previous_failed_use_new_key"
         assert exc_info.value.http_status == 409
@@ -422,8 +450,13 @@ class TestConcurrentAndRetry:
             patch("app.services.refunds.execute.post_transaction", ledger),
             pytest.raises(AppError) as exc_info,
         ):
-            execute_refund(service_client=service, order_id=ORDER_ID, lane=1,
-                           customer_momo=CUSTOMER_MOMO, idempotency_key=CALLER_KEY)
+            execute_refund(
+                service_client=service,
+                order_id=ORDER_ID,
+                lane=1,
+                customer_momo=CUSTOMER_MOMO,
+                idempotency_key=CALLER_KEY,
+            )
 
         assert exc_info.value.code == "refund_key_belongs_to_other_order"
         assert exc_info.value.http_status == 409
@@ -708,8 +741,13 @@ class TestKeyDerivation:
                 side_effect=_gate_decision_for_fake(fake),
             ),
         ):
-            result = execute_refund(service_client=service, order_id=ORDER_ID, lane=1,
-                                    customer_momo=CUSTOMER_MOMO, idempotency_key=CALLER_KEY)
+            result = execute_refund(
+                service_client=service,
+                order_id=ORDER_ID,
+                lane=1,
+                customer_momo=CUSTOMER_MOMO,
+                idempotency_key=CALLER_KEY,
+            )
 
         assert result.phase == RefundPhase.PRE_RELEASE
         assert ledger.keys == [f"{CALLER_KEY}-ledger"]
@@ -744,8 +782,13 @@ class TestKeyDerivation:
                 return_value=0,
             ),
         ):
-            result = execute_refund(service_client=service, order_id=ORDER_ID, lane=1,
-                                    customer_momo=CUSTOMER_MOMO, idempotency_key=CALLER_KEY)
+            result = execute_refund(
+                service_client=service,
+                order_id=ORDER_ID,
+                lane=1,
+                customer_momo=CUSTOMER_MOMO,
+                idempotency_key=CALLER_KEY,
+            )
 
         assert result.phase == RefundPhase.POST_RELEASE
         assert ledger.keys == [f"{CALLER_KEY}-clawback"]
@@ -764,8 +807,9 @@ class TestKeyDerivation:
                 side_effect=_gate_decision_for_fake(fake),
             ),
         ):
-            execute_refund(service_client=service, order_id=ORDER_ID, lane=1,
-                           customer_momo=CUSTOMER_MOMO)
+            execute_refund(
+                service_client=service, order_id=ORDER_ID, lane=1, customer_momo=CUSTOMER_MOMO
+            )
 
         assert ledger.keys == [f"{base}-ledger"]
         assert fake.tables["payouts"].rows[0]["lenco_reference"] == make_refund_reference(base)
@@ -783,19 +827,21 @@ def _psql(sql: str) -> subprocess.CompletedProcess[str]:
     assert _DB_URL is not None
     return subprocess.run(
         ["psql", _DB_URL, "-v", "ON_ERROR_STOP=1", "-At", "-c", sql],
-        capture_output=True, text=True, check=False,
+        capture_output=True,
+        text=True,
+        check=False,
     )
 
 
 @pytest.mark.skipif(_DB_URL is None, reason="FIXB_TEST_DB_URL not set")
 class TestPartialUniqueIndexRealPostgres:
     def test_index_rejects_duplicate_source_key_allows_second_item(self) -> None:
-        # Requires a seeded order+vendor; skip cleanly if fixtures are absent.
+        assert _DB_URL is not None
+        seed_matrix_fixtures(PgConn(_DB_URL))
         oid = _psql("select id::text from public.orders limit 1;")
         assert oid.returncode == 0, oid.stderr
         order_id = oid.stdout.strip()
-        if not order_id:
-            pytest.skip("no seed order available in target database")
+        assert order_id, "the shared fixtures seed orders"
 
         _psql(f"delete from public.refunds where order_id = '{order_id}';")
         first = _psql(
@@ -845,8 +891,12 @@ class TestItemScopedRefund:
         fake = FakeSupabaseClient()
         # Multi-item order: returned item 200_000 + a kept item 300_000.
         fake.tables["orders"].rows.append(
-            {"id": ORDER_ID, "vendor_id": VENDOR_ID, "delivery_fee_ngwee": 5_000,
-             "status": "delivered"}
+            {
+                "id": ORDER_ID,
+                "vendor_id": VENDOR_ID,
+                "delivery_fee_ngwee": 5_000,
+                "status": "delivered",
+            }
         )
         fake.tables["order_items"].rows.append(
             {"order_id": ORDER_ID, "qty": 1, "unit_price_ngwee": 200_000}
@@ -886,8 +936,12 @@ class TestItemScopedRefund:
 
         fake = FakeSupabaseClient()
         fake.tables["orders"].rows.append(
-            {"id": ORDER_ID, "vendor_id": VENDOR_ID, "delivery_fee_ngwee": 5_000,
-             "status": "delivered"}
+            {
+                "id": ORDER_ID,
+                "vendor_id": VENDOR_ID,
+                "delivery_fee_ngwee": 5_000,
+                "status": "delivered",
+            }
         )
         fake.tables["order_items"].rows.append(
             {"order_id": ORDER_ID, "qty": 1, "unit_price_ngwee": 200_000}
@@ -920,8 +974,12 @@ class TestItemScopedRefund:
         """Distinct source_keys on one order must not reuse the first refund amount."""
         fake = FakeSupabaseClient()
         fake.tables["orders"].rows.append(
-            {"id": ORDER_ID, "vendor_id": VENDOR_ID, "delivery_fee_ngwee": 5_000,
-             "status": "delivered"}
+            {
+                "id": ORDER_ID,
+                "vendor_id": VENDOR_ID,
+                "delivery_fee_ngwee": 5_000,
+                "status": "delivered",
+            }
         )
         fake.tables["order_items"].rows.append(
             {"order_id": ORDER_ID, "qty": 1, "unit_price_ngwee": 200_000}

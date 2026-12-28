@@ -138,4 +138,12 @@ describe("ListingGrid", () => {
     render(<ListingGrid locale="en" listings={[listing({ productSlug: null })]} labels={labels} />);
     expect(screen.getByRole("link")).toHaveAttribute("href", "/en/l/listing-1");
   });
+
+  it("shows the first cards without an entrance fade, so the main image paints at once", () => {
+    const { rerender } = render(<ListingGrid locale="en" listings={[listing()]} labels={labels} />);
+    const fading = () => screen.getByTestId("listing-grid").closest('[class*="motion-"]');
+    expect(fading()).toBeNull();
+    rerender(<ListingGrid locale="en" listings={[listing()]} labels={labels} layout="rail" />);
+    expect(fading()).toBeNull();
+  });
 });

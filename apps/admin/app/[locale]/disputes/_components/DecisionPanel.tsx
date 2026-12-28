@@ -5,6 +5,7 @@ import { formatK } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { adminErrorMessage } from "../../../../lib/admin-error";
 import { kwachaToNgwee } from "../../../../lib/kwacha-input";
 import { payoutsEnabled } from "../../../../lib/payout-posture";
 import { ConfirmModal } from "../../_components/ConfirmModal";
@@ -25,6 +26,7 @@ const REFUND_DESTINATION_MISMATCH = "refund.destination_mismatch";
 
 export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
   const t = useTranslations("admin.disputes.detail.decision");
+  const te = useTranslations("admin.requestErrors");
   const payoutsOn = payoutsEnabled();
   // No default outcome: the admin must choose one explicitly (a pre-selected full
   // refund or release is one mis-click away from moving the wrong money).
@@ -183,7 +185,7 @@ export function DecisionPanel({ detail, onDecided }: DecisionPanelProps) {
             ? t("destinationUnverified")
             : err instanceof ApiError && err.code === REFUND_DESTINATION_MISMATCH
               ? t("destinationMismatch")
-              : t("failure"),
+              : adminErrorMessage(err, te, t("failure")),
       );
       return false;
     } finally {

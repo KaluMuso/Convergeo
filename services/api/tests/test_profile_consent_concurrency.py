@@ -8,13 +8,14 @@ where a concurrent phone change, STOP or preference save would land.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from copy import deepcopy
 from typing import Any
 
 import pytest
 from app.errors import AppError
-from app.routers.webhooks_whatsapp import _write_notif_prefs
+from app.routers.webhooks_whatsapp import _write_start_prefs, _write_stop
 from app.services.notifications.dispatcher import marketing_consent_ok
 from app.services.profile_consent import (
     update_profile_if_unchanged,
@@ -48,8 +49,13 @@ class _Table:
         return self
 
     def eq(self, column: str, value: Any) -> _Table:
+        if column == "notif_prefs":
+            value = json.loads(value)  # PostgREST compares jsonb with a JSON literal
         self.filters.append((column, value))
         return self
+
+    def or_(self, _expression: str) -> _Table:
+        return self  # no STOP time is stored in these tests
 
     def is_(self, column: str, value: Any) -> _Table:
         self.filters.append((column, None if value == "null" else value))
@@ -125,22 +131,11 @@ class _Store:
         update_profile_if_unchanged(self, USER, build)
 
     def stop(self, from_phone: str) -> None:
-        _write_notif_prefs(
-            self,
-            USER,
-            {"whatsapp": False, "sms": False, "email": False},
-            opted_in=False,
-            phone=from_phone,
-        )
+        profile = {"id": USER, "phone": from_phone, "notif_prefs": self.row["notif_prefs"]}
+        _write_stop(self, profile, stop_at_iso="2026-12-21T10:00:00+00:00")
 
     def start(self, from_phone: str) -> None:
-        _write_notif_prefs(
-            self,
-            USER,
-            {"whatsapp": True, "sms": True, "email": True},
-            opted_in=True,
-            phone=from_phone,
-        )
+        _write_start_prefs(self, USER, start_at_iso="2026-12-21T10:00:00+00:00", phone=from_phone)
 
     # Invariant -------------------------------------------------------------------------------
     def assert_consent_belongs_to_current_phone(self) -> None:
