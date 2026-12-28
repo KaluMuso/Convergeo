@@ -135,6 +135,18 @@ export function MiniCartDrawer({ locale, labels }: MiniCartDrawerProps) {
     void refreshCart();
   }, []);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    if (drawerOpen) {
+      root.dataset.miniCartOpen = "on";
+    } else {
+      delete root.dataset.miniCartOpen;
+    }
+    return () => {
+      delete root.dataset.miniCartOpen;
+    };
+  }, [drawerOpen]);
+
   return (
     <>
       <p className="sr-only" aria-live="polite" aria-atomic="true" data-testid="mini-cart-live">
