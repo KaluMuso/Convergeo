@@ -16,6 +16,16 @@ from pydantic import BaseModel, Field
 
 router = APIRouter(prefix="/products", tags=["comparison"])
 
+
+def _single_row(response: Any) -> dict[str, Any] | None:
+    data = getattr(response, "data", None)
+    if isinstance(data, dict):
+        return data
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        return data[0]
+    return None
+
+
 EARTH_RADIUS_M = 6_371_000
 LUSAKA_DELIVERY_RADIUS_M = 35_000
 
@@ -181,15 +191,13 @@ class _ServiceClientAdapter:
 
 
 def _fetch_product_by_slug(client: Any, slug: str) -> dict[str, Any] | None:
-    response = (
+    return _single_row(
         client.table("products")
         .select("id, slug, status, merged_into_id")
         .eq("slug", slug)
         .maybe_single()
         .execute()
     )
-    row = response.data
-    return row if isinstance(row, dict) else None
 
 
 _PICKUP_OPTIONS = frozenset({"pickup_shop", "pickup_nationwide"})

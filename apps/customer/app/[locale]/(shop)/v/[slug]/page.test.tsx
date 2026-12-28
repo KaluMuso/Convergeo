@@ -218,7 +218,7 @@ describe("Business Home missing shop", () => {
     );
     render(await VendorProfilePage({ params: params("mama-chanda") }));
     expect(screen.getByTestId("vendor-unavailable")).toBeInTheDocument();
-    expect(screen.getByText("Product unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Shop unavailable")).toBeInTheDocument();
   });
 });
 

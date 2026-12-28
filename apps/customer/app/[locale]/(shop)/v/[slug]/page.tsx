@@ -265,9 +265,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     };
   }
   if (profileResult.kind !== "vendor") {
-    const tCatalog = await getCatalogTranslator(locale);
+    const t = await getDirectoryTranslator(locale);
     return {
-      title: tCatalog("pdp.unavailableTitle"),
+      title: t("profile.unavailableTitle"),
       robots: { index: false, follow: false },
     };
   }
@@ -437,9 +437,9 @@ export default async function VendorProfilePage({ params }: PageProps) {
       <ApiUnavailablePanel
         retryHref={`/${locale}/v/${encodeURIComponent(slug)}`}
         labels={{
-          title: tCatalog("pdp.unavailableTitle"),
-          body: tCatalog("pdp.unavailableBody"),
-          retry: tCatalog("pdp.unavailableRetry"),
+          title: t("profile.unavailableTitle"),
+          body: t("profile.unavailableBody"),
+          retry: t("profile.unavailableRetry"),
         }}
         testId="vendor-unavailable"
       />
