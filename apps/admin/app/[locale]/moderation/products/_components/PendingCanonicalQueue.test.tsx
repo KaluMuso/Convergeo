@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ApiError } from "@vergeo/config";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -94,5 +95,19 @@ describe("PendingCanonicalQueue approval", () => {
     expect(patch).not.toHaveBeenCalled();
     await click(host.querySelector('[data-testid="approve-without-photo"]'));
     expect(byText(host, "dialog.approve")?.disabled).toBe(false);
+  });
+
+  it("sends a save once and keeps the dialog open when the connection drops", async () => {
+    list.mockResolvedValue([ITEM]);
+    const host = await mount();
+    await click(byText(host, "review"));
+    patch.mockRejectedValue(new ApiError("network_error", "down", { status: 0 }));
+    await click(byText(host, "dialog.approve"));
+    // Longer than the old automatic retry waited (400 ms), so a repeat would show here.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+    });
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
   });
 });
