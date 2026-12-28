@@ -584,3 +584,22 @@ def test_an_old_refusal_covered_by_an_earlier_dispute_does_not_narrow_a_later_or
         _changed_mind(db, second)
     assert refused.value.code == "return_item_in_dispute"
     assert refunds == []
+
+
+def test_a_failed_change_of_mind_on_another_item_does_not_make_it_part_of_the_dispute(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+) -> None:
+    """Item A is contested. Item B's own refund attempt fails, which rejects its return so the
+    buyer can retry: B was never contested, so the retry must not be refused."""
+    order_id, (contested, other) = _delivered_order(db)
+    _contest(db, order_id, contested)
+    failed = _changed_mind(db, other)
+    _sql_ok(
+        db,
+        f"UPDATE public.returns SET status = 'rejected' WHERE id = '{failed.return_id}' RETURNING id",
+    )
+    refunds.clear()
+    assert _changed_mind(db, other).return_id in refunds

@@ -76,7 +76,8 @@ WITH in_dispute AS (
        AND d.status NOT IN ({ended_sql})
        AND (d.status IN ({full_sql})
             OR EXISTS (SELECT 1 FROM public.returns r
-                     WHERE r.order_item_id = oi.id AND r.status = 'rejected')
+                     WHERE r.order_item_id = oi.id AND r.status = 'rejected'
+                       AND r.lane = 1 AND r.updated_at <= d.created_at)
             OR NOT EXISTS (SELECT 1 FROM public.returns r2
                              JOIN public.order_items oi2 ON oi2.id = r2.order_item_id
                             WHERE oi2.order_id = oi.order_id AND r2.status = 'rejected'
