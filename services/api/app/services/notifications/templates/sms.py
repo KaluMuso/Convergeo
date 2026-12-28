@@ -88,8 +88,8 @@ def _service_quote_accepted(p: Mapping[str, Any]) -> str:
     deposit = _amount(p, "deposit_ngwee")
     total = _amount(p, "total_job_ngwee")
     return (
-        f"Convergeo: your quote was accepted! Deposit of K{deposit} (job total K{total}) "
-        "is secured in Convergeo escrow. Open Convergeo to start the job."
+        f"Convergeo: your quote was accepted! Deposit K{deposit} (job total K{total}). "
+        "The customer still has to pay it. Wait for the payment before you start."
     )
 
 

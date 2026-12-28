@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -11,6 +13,7 @@ from app.services.escrow import release
 from app.services.notifications import dispatcher as dispatcher_module
 from app.services.notifications import lifecycle
 from app.services.notifications.adapters.email import render_email_html, render_email_plain_text
+from app.services.notifications.staff_alert import DELIVERED_MESSAGE_ALERT
 from app.services.orders import delivered_email
 from app.services.orders.events import emit_order_lifecycle
 from app.services.returns import lane1
@@ -304,11 +307,292 @@ async def test_generic_email_waits_while_ours_cannot_be_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(dispatcher_module, "delivered_email_queued", lambda *_a: None)
-    client, email, _ = await _dispatch(
-        [_row("whatsapp", "order_delivered")], frozenset({"email"})
-    )
+    client, email, _ = await _dispatch([_row("whatsapp", "order_delivered")], frozenset({"email"}))
     assert email == []
     assert client.tables["notification_outbox"][0]["status"] == "pending"
+
+
+class _NoAuditLog(_Client):
+    def table(self, name: str) -> _Table:
+        if name == "audit_log":
+            raise RuntimeError("audit log down")
+        return super().table(name)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["whatsapp", "sms", "email"])
+@pytest.mark.parametrize("on", [False, True])
+async def test_an_unreadable_audit_log_does_not_hold_an_order_that_never_had_the_email(
+    channel: str, on: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "true" if on else "false")
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    client, _, _ = await _dispatch(
+        [_row(channel, "order_delivered")], frozenset({"whatsapp", "sms", "email"})
+    )
+    status = client.tables["notification_outbox"][0]["status"]
+    assert status == ("pending" if on else "sent")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["whatsapp", "email"])
+async def test_an_old_wait_on_such_an_order_does_not_hold_it_either(
+    channel: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "false")
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    row = _row(channel, "order_delivered")
+    row["payload"][delivered_email.HELD_KEY] = {
+        "since": "2026-12-01T00:00:00+00:00",
+        "seen": "2026-12-01T03:00:00+00:00",
+    }
+    client, _, _ = await _dispatch([row], frozenset({"whatsapp", "email"}))
+    saved = client.tables["notification_outbox"][0]
+    assert saved["status"] == "sent"
+    assert delivered_email.HELD_KEY not in saved["payload"]
+
+
+@pytest.mark.asyncio
+async def test_with_the_email_off_an_order_that_had_one_still_waits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "false")
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    report = {**_row("email", TEMPLATE), "status": "failed"}
+    client, email, _ = await _dispatch(
+        [report, _row("whatsapp", "order_delivered")], frozenset({"email"})
+    )
+    assert email == []
+    assert client.tables["notification_outbox"][1]["status"] == "pending"
+
+
+# --- an audit log that stays unreadable: a time limit and an alert, both switch positions ----
+
+
+def _held_for(row: dict[str, Any], waited: timedelta) -> dict[str, Any]:
+    now = datetime.now(UTC)
+    row["payload"][delivered_email.HELD_KEY] = {
+        "since": (now - waited).isoformat(),
+        "seen": now.isoformat(),
+    }
+    return row
+
+
+def _alerts(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [
+        r.getMessage()
+        for r in caplog.records
+        if getattr(r, "alert", None) == DELIVERED_MESSAGE_ALERT
+    ]
+
+
+def _report(status: str, **payload: Any) -> dict[str, Any]:
+    # A still-pending one is not due yet, so the batch leaves it as it is.
+    row = {**_row("email", TEMPLATE), "id": "row-report", "status": status}
+    row["next_retry_at"] = "2099-01-01T00:00:00+00:00" if status == "pending" else None
+    row["payload"] = {**row["payload"], **payload}
+    return row
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["whatsapp", "sms", "email"])
+async def test_within_the_limit_the_message_waits_and_keeps_its_own_clock(
+    channel: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    client, _, _ = await _dispatch(
+        [_row(channel, "order_delivered")], frozenset({"whatsapp", "sms", "email"})
+    )
+    saved = client.tables["notification_outbox"][0]
+    assert saved["status"] == "pending"
+    assert delivered_email.HELD_KEY in saved["payload"]
+    assert _alerts(caplog) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["whatsapp", "sms", "email"])
+@pytest.mark.parametrize(
+    ("on", "report"),
+    [(True, []), (True, [_report("failed")]), (False, [_report("failed")])],
+    ids=["on-never-queued", "on-refused", "off-refused"],
+)
+async def test_past_the_limit_a_message_whose_email_did_not_go_is_sent_with_an_alert(
+    channel: str,
+    on: bool,
+    report: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "true" if on else "false")
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    message = _held_for(_row(channel, "order_delivered"), timedelta(hours=3))
+    client, _, _ = await _dispatch(
+        [*copy.deepcopy(report), message], frozenset({"whatsapp", "sms", "email"})
+    )
+    saved = client.tables["notification_outbox"][-1]
+    assert saved["status"] == "sent"
+    assert not saved["payload"].get("_suppressed")
+    assert delivered_email.HELD_KEY not in saved["payload"]
+    assert len(_alerts(caplog)) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["whatsapp", "sms", "email"])
+@pytest.mark.parametrize("on", [False, True])
+@pytest.mark.parametrize(
+    "report",
+    [
+        _report("sent"),
+        _report("failed", delivery_unknown=True),
+        _report("pending"),
+    ],
+    ids=["sent", "maybe-sent", "in-flight"],
+)
+async def test_past_the_limit_a_message_whose_email_may_have_gone_is_parked(
+    channel: str,
+    on: bool,
+    report: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "true" if on else "false")
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    message = _held_for(_row(channel, "order_delivered"), timedelta(hours=3))
+    message["id"] = "row-message"
+    message["dedupe_key"] = f"order_delivered:{ORDER_ID}:{channel}-message"
+    client = _NoAuditLog()
+    client.tables["feature_flags"] = []
+    client.tables["notification_outbox"].extend([copy.deepcopy(report), message])
+    dispatcher, adapters = _dispatcher(client, frozenset({"whatsapp", "sms", "email"}))
+    await dispatcher.run_batch()
+    saved = client.tables["notification_outbox"][1]
+    assert saved["status"] == "failed"
+    assert saved["payload"]["failure_reason"] == delivered_email.PARKED_REASON
+    assert not [m for a in adapters.values() for m in a.sent if m.template == "order_delivered"]
+    assert len(_alerts(caplog)) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("readable", [False, True])
+async def test_a_message_parked_without_a_note_still_holds_the_others_of_the_order(
+    readable: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if not readable:
+        monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    parked = {**_row("sms", "order_delivered"), "status": "failed"}
+    parked["payload"]["failure_reason"] = delivered_email.PARKED_REASON
+    message = _row("whatsapp", "order_delivered")
+    if not readable:
+        _held_for(message, timedelta(hours=3))
+    client, _, whatsapps = await _dispatch([parked, message], frozenset({"whatsapp"}))
+    assert whatsapps == []
+    assert client.tables["notification_outbox"][1]["status"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_a_message_still_being_parked_holds_the_others_of_the_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    # Marked for parking, but a later write failed, so it is still pending and not due yet.
+    parking = _held_for(_row("sms", "order_delivered"), timedelta(hours=3))
+    parking["payload"][delivered_email.HELD_KEY][delivered_email.PARKING_MARK] = "1"
+    parking["next_retry_at"] = "2099-01-01T00:00:00+00:00"
+    message = _held_for(_row("whatsapp", "order_delivered"), timedelta(hours=3))
+    client, _, whatsapps = await _dispatch([parking, message], frozenset({"whatsapp"}))
+    assert whatsapps == []
+    assert client.tables["notification_outbox"][1]["status"] == "failed"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("marked", [False, True])
+async def test_with_the_email_off_a_parked_order_still_waits_and_parks_the_next(
+    marked: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "false")
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    message = _held_for(_row("email", "order_delivered"), timedelta(hours=3))
+    others: list[dict[str, Any]] = []
+    if marked:
+        message["payload"][delivered_email.HELD_KEY][delivered_email.PARKING_MARK] = "1"
+    else:
+        parked = {**_row("sms", "order_delivered"), "status": "failed"}
+        parked["payload"]["failure_reason"] = delivered_email.PARKED_REASON
+        others = [parked]
+    client, email, _ = await _dispatch([*others, message], frozenset({"email"}))
+    assert email == []
+    assert client.tables["notification_outbox"][-1]["status"] == "failed"
+
+
+class _ReadOnlyAuditTable(_Table):
+    def execute(self) -> SimpleNamespace:
+        if self._op == "insert":
+            raise RuntimeError("audit log refuses writes")
+        return super().execute()
+
+
+class _ReadOnlyAudit(_Client):
+    def table(self, name: str) -> _Table:
+        if name == "audit_log":
+            return _ReadOnlyAuditTable(self.tables[name])
+        return super().table(name)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("on", [False, True])
+@pytest.mark.parametrize(
+    ("waited", "status"),
+    [(timedelta(hours=2, minutes=10), "pending"), (timedelta(hours=3), "failed")],
+)
+async def test_an_audit_log_that_refuses_writes_delays_parking_only_so_long(
+    on: bool,
+    waited: timedelta,
+    status: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "true" if on else "false")
+    monkeypatch.setitem(globals(), "_Client", _ReadOnlyAudit)
+    message = _held_for(_row("whatsapp", "order_delivered"), waited)
+    client, _, whatsapps = await _dispatch([_report("pending"), message], frozenset({"whatsapp"}))
+    assert client.tables["notification_outbox"][1]["status"] == status
+    assert whatsapps == []
+    assert len(_alerts(caplog)) == (1 if status == "failed" else 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("readable", [False, True])
+@pytest.mark.parametrize("parked_is_the_vendors", [False, True])
+async def test_the_watch_and_vendor_messages_of_an_order_see_each_others_parking(
+    readable: bool, parked_is_the_vendors: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if not readable:
+        monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    watch = _row("sms", "order_delivered")
+    vendor = _row("whatsapp", "order_status_changed")
+    vendor["dedupe_key"] = f"order-status-changed:{ORDER_ID}:delivered:whatsapp"
+    vendor["payload"]["to_status"] = "delivered"
+    parked, message = (vendor, watch) if parked_is_the_vendors else (watch, vendor)
+    parked["status"] = "failed"
+    parked["payload"]["failure_reason"] = delivered_email.PARKED_REASON
+    message["id"] = "row-message"
+    if not readable:
+        _held_for(message, timedelta(hours=3))
+    client, emails, whatsapps = await _dispatch([parked, message], frozenset({"whatsapp", "sms"}))
+    assert emails == [] and whatsapps == []
+    assert client.tables["notification_outbox"][1]["status"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_a_row_already_chosen_for_parking_is_not_sent_when_the_log_goes_down(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    message = _held_for(_row("whatsapp", "order_delivered"), timedelta(hours=3))
+    message["payload"][delivered_email.HELD_KEY][delivered_email.PARKING_MARK] = "1"
+    client, _, whatsapps = await _dispatch([_report("failed"), message], frozenset({"whatsapp"}))
+    assert whatsapps == []
+    assert client.tables["notification_outbox"][1]["status"] == "failed"
 
 
 # --- every real producer of a "delivered" message, switch off and on ----------------------

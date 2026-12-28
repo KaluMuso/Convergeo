@@ -81,6 +81,10 @@ class _SqlQuery:
         self._where.append(f"{column} = {_lit(value)}")
         return self
 
+    def in_(self, column: str, values: list[str]) -> _SqlQuery:
+        self._where.append(f"{column} IN ({', '.join(_lit(v) for v in values)})")
+        return self
+
     def or_(self, filters: str) -> _SqlQuery:
         due = filters.partition("next_retry_at.lte.")[2]
         assert due, filters
@@ -923,3 +927,215 @@ def test_message_is_not_parked_until_staff_can_see_it(
     _run(_worker(db, email))
     assert email.calls == []
     _assert_message_parked(db, order_id)
+
+
+def _notes(db: PgConn, order_id: str, action: str) -> int:
+    [count] = _sql_ok(
+        db,
+        "SELECT count(*) FROM public.audit_log WHERE entity_type = 'order' "
+        f"AND entity_id = '{order_id}' AND action = '{action}'",
+    )
+    return int(count)
+
+
+def _break_audit_writes(monkeypatch: pytest.MonkeyPatch) -> None:
+    real = _SqlQuery.execute
+
+    def execute(query: _SqlQuery) -> SimpleNamespace:
+        if query._table == "audit_log" and query._insert is not None:
+            raise APIError({"code": "57014", "message": "statement timeout"})
+        return real(query)
+
+    monkeypatch.setattr(_SqlQuery, "execute", execute)
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_uncertain_send_keeps_its_staff_entry_when_the_first_write_fails(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order_id = _delivered(db)
+    email = _Provider(_UNCERTAIN)
+    with monkeypatch.context() as broken:
+        _break_audit_writes(broken)
+        _run(_worker(db, email))
+    assert _state(db, order_id)["order_delivered_report:email"][0] == "pending"
+    _retry_now(db)
+    _run(_worker(db, email))
+    assert email.calls == [delivered_email.DELIVERED_REPORT_TEMPLATE]
+    status, payload = _state(db, order_id)["order_delivered_report:email"]
+    assert (status, payload.get("delivery_unknown")) == ("failed", True)
+    assert _staff_notes(db, order_id) == 1
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_a_parked_entry_is_corrected_when_the_email_went(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order_id = _delivered(db)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET next_retry_at = now() + interval '1 day' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    _sla_watch_row(db, order_id)
+    _age_past_the_wait(db, order_id)
+    email = _Provider()
+    with monkeypatch.context() as broken:
+        broken.setattr(NotificationDispatcher, "mark_failed", lambda *args, **kwargs: False)
+        _run(_worker(db, email))
+    _retry_now(db)
+    _run(_worker(db, email))  # the report goes
+    _retry_now(db)
+    _run(_worker(db, email))
+    assert email.calls == [delivered_email.DELIVERED_REPORT_TEMPLATE]
+    status, payload = _state(db, order_id)["order_delivered:whatsapp"]
+    assert payload["suppression_reason"] == "delivered_email_already_queued"
+    assert _notes(db, order_id, delivered_email.MESSAGE_PARKED_ACTION) == 1
+    assert _notes(db, order_id, delivered_email.MESSAGE_NOT_NEEDED_ACTION) == 1
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_a_run_out_that_could_not_be_saved_survives_an_outage(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    order_id = _delivered(db)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET next_retry_at = now() + interval '1 day' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    _sla_watch_row(db, order_id)
+    _age_past_the_wait(db, order_id)
+    real = _SqlQuery.execute
+
+    def execute(query: _SqlQuery) -> SimpleNamespace:
+        update = getattr(query, "_update", None)
+        if query._table == "notification_outbox" and update and set(update) == {"payload"}:
+            raise APIError({"code": "57014", "message": "statement timeout"})
+        return real(query)
+
+    email = _Provider()
+    with monkeypatch.context() as broken:
+        broken.setattr(_SqlQuery, "execute", execute)
+        with pytest.raises(APIError):
+            _run(_worker(db, email))
+    # The stored wait is old and far from its limit, and nothing looked for a long time.
+    now = datetime.now(UTC)
+    stale = {
+        "since": (now - timedelta(hours=4)).isoformat(),
+        "seen": (now - timedelta(hours=3)).isoformat(),
+    }
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET next_retry_at = NULL, "
+        f"payload = payload || {_lit({delivered_email.HELD_KEY: stale})}::jsonb "
+        f"WHERE dedupe_key = 'order_delivered:{order_id}:whatsapp'",
+    )
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET status = 'failed' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    _run(_worker(db, email))
+    assert email.calls == []
+    _assert_message_parked(db, order_id)
+
+
+@pytest.mark.usefixtures("switch_on")
+@pytest.mark.parametrize("report", ["sent", "uncertain"])
+def test_a_parked_entry_is_corrected_only_for_a_known_send(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch, report: str
+) -> None:
+    order_id = _delivered(db)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET next_retry_at = now() + interval '1 day' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    _sla_watch_row(db, order_id)
+    _age_past_the_wait(db, order_id)
+    email = _Provider(_SENT if report == "sent" else _UNCERTAIN)
+    with monkeypatch.context() as broken:
+        broken.setattr(NotificationDispatcher, "mark_failed", lambda *args, **kwargs: False)
+        _run(_worker(db, email))
+    _retry_now(db)
+    _run(_worker(db, email))
+    _retry_now(db)
+    _run(_worker(db, email))
+    corrections = _notes(db, order_id, delivered_email.MESSAGE_NOT_NEEDED_ACTION)
+    assert corrections == (1 if report == "sent" else 0)
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_a_parked_entry_holds_the_message_on_whatsapp_too(db: PgConn) -> None:
+    order_id = _delivered(db)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET next_retry_at = now() + interval '1 day' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    _sla_watch_row(db, order_id)
+    now = datetime.now(UTC)
+    stale = {
+        "since": (now - timedelta(hours=4)).isoformat(),
+        "seen": (now - timedelta(hours=3)).isoformat(),
+    }
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET payload = payload || "
+        f"{_lit({delivered_email.HELD_KEY: stale})}::jsonb "
+        f"WHERE dedupe_key = 'order_delivered:{order_id}:whatsapp'",
+    )
+    [row] = _sql_ok(
+        db,
+        "SELECT row_to_json(t)::text FROM public.notification_outbox t "
+        f"WHERE dedupe_key = 'order_delivered:{order_id}:whatsapp'",
+    )
+    assert delivered_email.record_parked_message(_client(db), order_id, json.loads(row)["id"])
+    email, whatsapp = _Provider(), _Provider()
+    _run(_worker(db, email, whatsapp=whatsapp))
+    assert (email.calls, whatsapp.calls) == ([], [])
+    _assert_message_parked(db, order_id)
+
+
+@pytest.mark.usefixtures("switch_on")
+def test_another_message_of_a_parked_order_is_not_sent_by_whatsapp(db: PgConn) -> None:
+    order_id = _delivered(db)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET status = 'failed' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    _sla_watch_row(db, order_id)
+    assert delivered_email.record_parked_message(_client(db), order_id, "another-row")
+    email, whatsapp = _Provider(), _Provider()
+    _run(_worker(db, email, whatsapp=whatsapp))
+    assert (email.calls, whatsapp.calls) == ([], [])
+    status, payload = _state(db, order_id)["order_delivered:whatsapp"]
+    assert (status, payload["failure_reason"]) == ("failed", "delivered_email_still_pending")
+
+
+@pytest.mark.parametrize("live_whatsapp", [False, True], ids=["email", "whatsapp"])
+def test_an_unreadable_parked_record_holds_the_message_when_switched_off(
+    db: PgConn, monkeypatch: pytest.MonkeyPatch, switch_on: None, live_whatsapp: bool
+) -> None:
+    order_id = _delivered(db)
+    _sql_ok(
+        db,
+        "UPDATE public.notification_outbox SET status = 'failed' "
+        f"WHERE dedupe_key = 'order_delivered_report:{order_id}:email'",
+    )
+    _sla_watch_row(db, order_id)
+    monkeypatch.delenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV)
+    real = _SqlQuery.execute
+
+    def execute(query: _SqlQuery) -> SimpleNamespace:
+        if query._table == "audit_log":
+            raise APIError({"code": "57014", "message": "statement timeout"})
+        return real(query)
+
+    monkeypatch.setattr(_SqlQuery, "execute", execute)
+    email, whatsapp = _Provider(), _Provider()
+    _run(_worker(db, email, whatsapp=whatsapp if live_whatsapp else None))
+    assert (email.calls, whatsapp.calls) == ([], [])
+    assert _state(db, order_id)["order_delivered:whatsapp"][0] == "pending"

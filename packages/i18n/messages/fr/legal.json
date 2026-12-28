@@ -147,7 +147,7 @@
       },
       "lane2Refund": {
         "heading": "Volet 2 — Ce que vous récupérez",
-        "body": "Si vous changez d'avis, le prix de l'article vous est remboursé en totalité. Rien n'est déduit : pas de frais de remise en stock. Les frais de livraison payés ne sont pas remboursés. Convergeo prend en charge le trajet retour. Exemple : vous achetez un article à K1 000 avec K50 de livraison et le retournez par changement d'avis. Vous récupérez K1 000. Si la boutique avait été en tort, vous récupéreriez K1 050 (article et livraison). Pendant le pilote, les remboursements des commandes payées en espèces ou par Mobile Money sont versés sur votre numéro Mobile Money sous 24 heures après le retour de l'article à la boutique."
+        "body": "Si vous changez d'avis, le prix de l'article vous est remboursé en totalité. Rien n'est déduit : pas de frais de remise en stock. Les frais de livraison payés ne sont pas remboursés. Convergeo prend en charge le trajet retour. Exemple : vous achetez un article à K1 000 avec K50 de livraison et le retournez par changement d'avis. Vous récupérez K1 000. Si la boutique avait été en tort, vous récupéreriez K1 050 (article et livraison). Pendant le pilote, les remboursements des commandes payées par Mobile Money sont versés sur votre numéro Mobile Money sous 24 heures après le retour de l'article à la boutique."
       },
       "lane2Steps": {
         "heading": "Volet 2 — Comment retourner",

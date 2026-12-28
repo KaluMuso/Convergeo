@@ -53,6 +53,7 @@ an email for that order, the dispatcher closes it without sending.
 A send whose outcome is unknown counts as possibly sent: nothing else is emailed by itself, the
 row stays `failed` with `delivery_unknown`, and the order gets an `order.delivered_email_unknown`
 entry in the admin audit log. Staff check the email provider's log before doing anything by hand.
+The row is parked only once that entry is written; until then it stays pending and is not resent.
 The switch is checked again just before each send: switched off, a queued email or retry is held
 (`delivered_email_switched_off`) and the ordinary message goes as usual.
 While the email has no outcome the ordinary message waits, for at most 2 hours
@@ -60,7 +61,18 @@ While the email has no outcome the ordinary message waits, for at most 2 hours
 never sent by itself, and the order gets an `order.delivered_message_parked` audit-log entry.
 The 2 hours count while the dispatcher keeps looking; after a break of 30 minutes they restart, unless the wait was within 10 minutes of its end.
 Once one message of an order is parked, its other "delivered" messages are parked too.
+A message waiting because the audit log cannot be read or written has the same limit. At the
+limit, an error is logged with `alert=delivered_message_needs_staff`. Sentry gets one issue per
+order, so one email each, for the first 5 orders of a day (UTC) in each server process; later
+orders share one "more-orders" issue for that day, so it emails once. Every order still has its
+own log line. A restart starts the count again. With the log unreadable,
+the message is sent only if the outbox shows that the email did not go and nothing of the order
+is parked; otherwise it is parked. If that send fails and is retried, the retry waits the same
+limit again. With the log refusing writes, a message to be parked is
+retried for 30 minutes more and then parked without its audit-log entry.
 A wait that has run out stays run out: if parking fails it is retried, and the message is not sent.
+If the message was still open when the email was then sent, `order.delivered_message_not_needed`
+follows the "parked" entry: nothing needs doing. No such line proves nothing either way.
 If the buyer's profile cannot be read, the email is not sent: it is retried for the same 2 hours,
 then fails as `delivered_email_recipient_unreadable`, and the ordinary message is parked too.
 
