@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -190,6 +193,22 @@ describe("HeroCarousel", () => {
 
     expect(screen.getByTestId("hero-carousel-prev")).toHaveStyle({ minHeight: "44px" });
     expect(screen.getByTestId("hero-carousel-next")).toHaveStyle({ minWidth: "44px" });
+  });
+
+  it("gives carousel pagination dots 44px tap targets on phones", () => {
+    mockMatchMedia({ "(max-width: 47.99rem)": true });
+    render(<HeroCarousel slides={slides} labels={labels} />);
+
+    for (let index = 0; index < slides.length; index += 1) {
+      const dot = screen.getByTestId(`hero-carousel-dot-${index}`);
+      expect(dot).toHaveStyle({ minHeight: "44px" });
+      expect(dot).toHaveClass("v-hero__dot");
+    }
+  });
+
+  it("does not shrink dot tap targets below 44px on narrow viewports", () => {
+    const css = readFileSync(join(__dirname, "../styles/base.css"), "utf8");
+    expect(css).not.toMatch(/\.v-hero__dot[\s\S]{0,200}min-width:\s*24px/);
   });
 
   it("uses invisible edge zones (not visible arrow buttons) that stay focusable and labelled", () => {
