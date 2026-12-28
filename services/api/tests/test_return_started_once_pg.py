@@ -599,7 +599,28 @@ def test_a_failed_change_of_mind_on_another_item_does_not_make_it_part_of_the_di
     failed = _changed_mind(db, other)
     _sql_ok(
         db,
-        f"UPDATE public.returns SET status = 'rejected' WHERE id = '{failed.return_id}' RETURNING id",
+        "UPDATE public.returns SET status = 'rejected' "
+        f"WHERE id = '{failed.return_id}' RETURNING id",
     )
     refunds.clear()
     assert _changed_mind(db, other).return_id in refunds
+
+
+def test_a_shop_refusal_on_another_item_after_the_dispute_opened_keeps_that_item_blocked(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+) -> None:
+    """Item A is contested. The shop then refuses a faulty return on B; the buyer's contest of
+    that refusal opens its own dispute in a later step, so until then B is already blocked."""
+    order_id, (contested, other) = _delivered_order(db)
+    _contest(db, order_id, contested)
+    row = _faulty(db, order_id, other)
+    _sql_ok(
+        db, f"UPDATE public.returns SET status = 'rejected' WHERE id = '{row['id']}' RETURNING id"
+    )
+    with pytest.raises(AppError) as refused:
+        _changed_mind(db, other)
+    assert refused.value.code == "return_item_in_dispute"
+    assert refunds == []
