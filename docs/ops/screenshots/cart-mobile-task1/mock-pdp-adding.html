@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PDP adding mock</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --surface: #fff;
+        --text: #1a1a1a;
+        --border: #ddd6cb;
+        --primary: #0d6e4f;
+        font-family: system-ui, sans-serif;
+      }
+      [data-theme="dark"] {
+        --surface: #1c211d;
+        --text: #f2f2f0;
+        --border: #2f3731;
+        --primary: #3ecf9a;
+      }
+      body {
+        margin: 0;
+        background: var(--surface);
+        color: var(--text);
+        padding: 16px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--primary);
+        color: #fff;
+        font-weight: 600;
+        padding: 12px 20px;
+        min-height: 48px;
+        font-size: 16px;
+      }
+      [data-theme="dark"] .btn {
+        color: #052014;
+      }
+      .spinner {
+        width: 16px;
+        height: 16px;
+        border: 2px solid currentColor;
+        border-top-color: transparent;
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      body.before .label {
+        content: "Add to cart";
+      }
+    </style>
+  </head>
+  <body class="after">
+    <h1 style="font-size: 18px">A4 Copy Paper Ream</h1>
+    <button class="btn" type="button" id="atc">
+      <span class="spinner" id="spin"></span>
+      <span id="label">Adding…</span>
+    </button>
+    <script>
+      const params = new URLSearchParams(location.search);
+      const phase = params.get("phase") === "before" ? "before" : "after";
+      document.body.className = phase;
+      document.documentElement.dataset.theme = params.get("theme") === "dark" ? "dark" : "light";
+      document.getElementById("label").textContent = phase === "before" ? "Add to cart" : "Adding…";
+      document.getElementById("spin").style.display = phase === "before" ? "inline-block" : "inline-block";
+    </script>
+  </body>
+</html>

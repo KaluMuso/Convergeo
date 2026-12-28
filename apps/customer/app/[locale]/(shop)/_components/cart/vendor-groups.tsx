@@ -514,6 +514,7 @@ function CartPageBody({
   // While the full order summary is on screen the round Ask button would sit on top of its
   // right-aligned amounts, so hide the button then (data-cart-summary-view, see globals.css).
   const orderSummaryRef = useRef<HTMLElement | null>(null);
+  const [orderSummaryInView, setOrderSummaryInView] = useState(false);
   useEffect(() => {
     const el = orderSummaryRef.current;
     if (!hasSummary || !el || typeof IntersectionObserver === "undefined") {
@@ -521,7 +522,9 @@ function CartPageBody({
     }
     const root = document.documentElement;
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) {
+      const visible = Boolean(entry?.isIntersecting);
+      setOrderSummaryInView(visible);
+      if (visible) {
         root.dataset.cartSummaryView = "on";
       } else {
         delete root.dataset.cartSummaryView;
@@ -531,6 +534,7 @@ function CartPageBody({
     return () => {
       observer.disconnect();
       delete root.dataset.cartSummaryView;
+      setOrderSummaryInView(false);
     };
   }, [hasSummary]);
   const { refresh, updateQty, removeItem, removeUnavailableItems, saveForLater } = useCartActions();
@@ -738,7 +742,14 @@ function CartPageBody({
 
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] lg:items-start lg:gap-8">
-      <div className="flex min-w-0 flex-col gap-4">
+      <div
+        className="flex min-w-0 flex-col gap-4"
+        style={
+          hasSummary && !orderSummaryInView
+            ? { paddingBottom: "calc(var(--cart-summary-h, 5rem) + var(--sp-3, 0.75rem))" }
+            : undefined
+        }
+      >
         {omitPageHeader ? (
           cart ? (
             <p className="font-body text-sm text-text-2" data-testid="cart-page-item-count">
@@ -839,9 +850,13 @@ function CartPageBody({
           // full breakdown follows in the page.
           <div
             ref={summaryRef}
-            className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] z-20 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-2 shadow-2 lg:hidden"
+            className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] z-20 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-2 shadow-2 lg:hidden${
+              orderSummaryInView ? " hidden" : ""
+            }`}
             data-testid="cart-sticky-bar"
             data-cart-sticky
+            data-cart-sticky-active={orderSummaryInView ? undefined : "true"}
+            aria-hidden={orderSummaryInView ? true : undefined}
           >
             <p className="m-0 flex min-w-0 flex-col">
               <span className="text-xs text-text-2">{labels.total}</span>
@@ -904,51 +919,56 @@ function CartPageBody({
               </span>
             </div>
           ) : null}
-          <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
-            <span className="font-medium text-text">{labels.total}</span>
-            <span
-              className="font-mono text-lg font-semibold text-[var(--price)]"
-              data-testid="cart-subtotal"
-            >
-              {formatK(cart.subtotal_ngwee + (cart.platform_fee_ngwee ?? 0))}
-            </span>
-          </div>
-          {cart.online_payments_open === false ? null : (
-            <ol
-              aria-label={labels.escrowTeaser}
-              data-testid="cart-escrow-ladder"
-              className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-micro font-semibold uppercase tracking-wide text-text-2"
-            >
-              {labels.escrowSteps.map((step, index) => (
-                <li key={index} className="flex items-center gap-2">
-                  {index > 0 ? (
-                    <IconChevronDown aria-hidden className="-rotate-90 text-text-3" />
-                  ) : null}
-                  <span className="rounded border border-border bg-bg-2 px-2.5 py-1 text-text-2">
-                    {step}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {pilotCapMessage ? (
-            <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
-          ) : null}
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full min-h-11"
-            loading={false}
-            loadingLabel={labels.checkoutCta}
-            disabled={checkoutDisabled}
-            aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
-            data-testid="cart-checkout-cta"
-            onClick={() => {
-              window.location.href = `/${locale}/checkout`;
-            }}
+          <div
+            className={`flex flex-col gap-3${orderSummaryInView ? "" : " max-lg:hidden"}`}
+            data-testid="cart-mobile-summary-checkout"
           >
-            {labels.checkoutCta}
-          </Button>
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
+              <span className="font-medium text-text">{labels.total}</span>
+              <span
+                className="font-mono text-lg font-semibold text-[var(--price)]"
+                data-testid="cart-subtotal"
+              >
+                {formatK(cart.subtotal_ngwee + (cart.platform_fee_ngwee ?? 0))}
+              </span>
+            </div>
+            {cart.online_payments_open === false ? null : (
+              <ol
+                aria-label={labels.escrowTeaser}
+                data-testid="cart-escrow-ladder"
+                className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-micro font-semibold uppercase tracking-wide text-text-2"
+              >
+                {labels.escrowSteps.map((step, index) => (
+                  <li key={index} className="flex items-center gap-2">
+                    {index > 0 ? (
+                      <IconChevronDown aria-hidden className="-rotate-90 text-text-3" />
+                    ) : null}
+                    <span className="rounded border border-border bg-bg-2 px-2.5 py-1 text-text-2">
+                      {step}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {pilotCapMessage ? (
+              <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+            ) : null}
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full min-h-11"
+              loading={false}
+              loadingLabel={labels.checkoutCta}
+              disabled={checkoutDisabled}
+              aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
+              data-testid="cart-checkout-cta"
+              onClick={() => {
+                window.location.href = `/${locale}/checkout`;
+              }}
+            >
+              {labels.checkoutCta}
+            </Button>
+          </div>
         </aside>
       ) : null}
     </div>

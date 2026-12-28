@@ -568,7 +568,7 @@ export function BuyBox({
             aria-label={listing.inStock ? labels.addToCartLabel : labels.outOfStockLabel}
             onClick={onAdd}
           >
-            {labels.addToCartLabel}
+            {isAdding ? labels.addingToCartLabel : labels.addToCartLabel}
           </Button>
           {wishlistSlot}
         </div>

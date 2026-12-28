@@ -201,7 +201,7 @@ export function StickyMobileAtc({
               aria-label={labels.addToCartLabel}
               onClick={purchase.handleAddToCart}
             >
-              {labels.addToCartLabel}
+              {purchase.adding ? labels.addingToCartLabel : labels.addToCartLabel}
             </Button>
           ) : (
             <Button

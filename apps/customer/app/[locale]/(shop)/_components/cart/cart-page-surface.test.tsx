@@ -381,3 +381,41 @@ describe("cart order summary vs the floating Ask button", () => {
     expect(document.documentElement.dataset.cartSummaryView).toBeUndefined();
   });
 });
+
+describe("cart phone bar vs order summary", () => {
+  type ObserverCallback = (entries: Array<{ isIntersecting: boolean }>) => void;
+  let callbacks: ObserverCallback[] = [];
+
+  beforeEach(() => {
+    callbacks = [];
+    class FakeIntersectionObserver {
+      constructor(callback: ObserverCallback) {
+        callbacks.push(callback);
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("shows only the sticky checkout until the full summary scrolls into view", () => {
+    storeState.loading = false;
+    storeState.cart = populatedCart;
+
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    expect(callbacks).toHaveLength(1);
+
+    const sticky = screen.getByTestId("cart-sticky-bar");
+    const summaryCheckout = screen.getByTestId("cart-mobile-summary-checkout");
+    expect(sticky).toHaveAttribute("data-cart-sticky-active", "true");
+    expect(summaryCheckout.className).toContain("max-lg:hidden");
+
+    act(() => callbacks[0]?.([{ isIntersecting: true }]));
+    expect(sticky).not.toHaveAttribute("data-cart-sticky-active");
+    expect(summaryCheckout.className).not.toContain("max-lg:hidden");
+  });
+});
