@@ -98,18 +98,16 @@ export function ClipPilotPanel() {
     );
   }
 
-  if (error && !data) {
+  if (!data) {
     return (
       <AdminLoadFailure
         permissionDenied={permissionDenied}
-        message={error}
+        message={error ?? t("loadFailed")}
         retryLabel={tRoot("error.retry")}
         onRetry={() => void load()}
       />
     );
   }
-
-  if (!data) return null;
 
   const posture = pilotPosture(data);
 
