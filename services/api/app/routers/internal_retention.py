@@ -211,6 +211,13 @@ def _search_matches(client: Any, search: dict[str, Any], *, after: str) -> Any:
     return query
 
 
+def _rows_changed_at(
+    client: Any, search: dict[str, Any], at: str, *, after: str
+) -> list[dict[str, Any]]:
+    """Every match changed at exactly ``at``."""
+    return fetch_all_rows(lambda: _search_matches(client, search, after=after).eq("updated_at", at))
+
+
 def _read_matches(
     client: Any, search: dict[str, Any], *, after: str
 ) -> tuple[list[dict[str, Any]], str | None]:
@@ -231,10 +238,8 @@ def _read_matches(
         if len(page) < SEARCH_SCAN:
             return found + _shown_to_shoppers(client, page), None
         cursor = str(page[-1]["updated_at"])
-        tied = fetch_all_rows(
-            lambda at=cursor: _search_matches(client, search, after=after).eq("updated_at", at)
-        )
-        batch = [row for row in page if str(row["updated_at"]) != cursor] + tied
+        batch = [row for row in page if str(row["updated_at"]) != cursor]
+        batch += _rows_changed_at(client, search, cursor, after=after)
         found += _shown_to_shoppers(client, batch)
         if len(found) >= MATCH_CAP:
             break
