@@ -47,18 +47,21 @@ from app.services.logistics.area_pricing import (
     AreaQuote,
     DeliveryPromise,
     PricingSwitches,
-    delivery_promise,
+    areas_named_in_text,
+    common_open_days,
     load_areas,
     load_switches,
     log_quote,
     quote_checkout_delivery,
     resolve_customer_area,
+    shop_delivery_promise,
 )
 from app.services.logistics.delivery_pricing import (
     GroupDeliveryPrice,
     RawLine,
     base_group_fee,
     price_checkout_delivery,
+    required_zone_fee,
 )
 from app.services.offers.apply import OfferPricing, price_unified
 from app.services.orders.create import checkout_has_orders
@@ -77,6 +80,7 @@ from app.services.stock.claim import (
     sql_uuid,
 )
 from app.services.stock.release import release_reservation
+from app.services.vendors.hours import weekly_schedule
 from app.services.wholesale.access import wholesale_pricing_eligible
 from app.settings import Settings, get_settings
 from fastapi import APIRouter, Depends, Request
@@ -203,6 +207,8 @@ class VendorGroupOut(BaseModel):
     delivery_offered: bool = True
     pickup_offered: bool = True
     pickup_location: PickupLocationOut | None = None
+    #: Weekdays ("mon".."sun") the shop is open, from its published hours; None when unknown.
+    open_days: list[str] | None = None
     gifts: list[OfferGiftOut] = Field(default_factory=list)
     savings_ngwee: int = 0
 
@@ -299,7 +305,7 @@ class GroupFulfilmentResult(BaseModel):
 
 
 class DeliveryPromiseOut(BaseModel):
-    """ "Order before 2 pm, get it today": the promised day and window (Lusaka clock)."""
+    """The buyer-facing promise: the next working day and window (Lusaka clock), never today."""
 
     day: Literal["today", "tomorrow", "later"]
     date: str
@@ -328,6 +334,8 @@ class FulfilmentStepResponse(BaseModel):
     resolved_zone_key: str | None = None
     pickup_only: bool = False
     delivery_promise: DeliveryPromiseOut | None = None
+    # True when the shop hours leave no day to promise: the shop confirms the day.
+    delivery_promise_needs_shop: bool = False
     #: Display name of the delivery area (picked or recognised), if any.
     delivery_area_name: str | None = None
     #: True when the charged fee is the area-pair fee (``area_pricing_live``).
@@ -538,7 +546,7 @@ def compute_group_delivery_fee_ngwee(
     del subtotal_ngwee, free_delivery_threshold_ngwee
     if zone_key is None:
         return 0
-    return zone_fees.get(zone_key, 0)
+    return required_zone_fee(zone_key, zone_fees)
 
 
 def _fetch_active_cart_by_user(client: Client, user_id: str) -> dict[str, Any] | None:
@@ -633,6 +641,25 @@ def _load_fallback_delivery_zone(
     return None
 
 
+def _named_inactive_zones(
+    service: ServiceRoleClient, zones: dict[str, dict[str, Any]], landmark: str | None
+) -> list[str]:
+    """Zones that are not active but hold an area the landmark names.
+
+    The keyword matcher knows fewer names than the ``areas`` table, so the
+    landmark is checked against that table too. A few names are ordinary
+    words too ("garden gate", "ask for Linda"): they count, because picking the area in the
+    list settles it, while a guess could be wrong.
+    """
+    try:
+        areas = load_areas(service.client, include_inactive=True)
+    except Exception:  # noqa: BLE001 - can't rule a closed band out: treat it as named
+        logger.warning("checkout.areas_unavailable", extra={"event": "areas_unavailable"})
+        return [band for band in _BAND_RANK if band not in zones]
+    named = areas_named_in_text(landmark, areas.values())
+    return [area.zone_key for area in named if area.zone_key not in zones]
+
+
 def resolve_address_zone(
     service: ServiceRoleClient,
     zones: dict[str, dict[str, Any]],
@@ -643,11 +670,19 @@ def resolve_address_zone(
 ) -> str | None:
     """Delivery zone for an address, with the operator fallback for bare landmarks.
 
+    An address in a zone that is not active has no delivery (``None`` = pickup only).
     The fulfilment step and ``POST /orders`` both price delivery through this one
     rule, so the zone an order is created with is the zone the buyer was quoted.
     """
     zone = resolve_delivery_zone(lat=lat, lng=lng, landmark=landmark)
-    if zone is None and lat is None and lng is None and not landmark_names_other_town(landmark):
+    by_landmark = lat is None and lng is None and not landmark_names_other_town(landmark)
+    # The matcher reads the landmark whenever either coordinate is missing.
+    if lat is None or lng is None:
+        closed = _named_inactive_zones(service, zones, landmark)
+        # As in the matcher, the farthest band named wins.
+        if closed and (zone is None or _farthest_band([zone, *closed]) != zone):
+            return None
+    if zone is None and by_landmark:
         zone = _load_fallback_delivery_zone(service, zones)
         if zone is not None:
             # Ops review these daily to grow the area keywords / town list.
@@ -660,26 +695,38 @@ def resolve_address_zone(
                     "landmark_excerpt": _normalise_landmark(landmark or "")[:60],
                 },
             )
-    return zone
+    return zone if zone in zones else None
+
+
+class AreaZoneInactiveError(Exception):
+    """The picked area's delivery zone is not active: no delivery there."""
 
 
 def area_zone(
     service: ServiceRoleClient, zones: dict[str, dict[str, Any]], area_slug: str | None
 ) -> str | None:
-    """Zone of a picked area, when the area is active and its zone is active."""
+    """Zone of a picked area; ``None`` when no active area is picked.
+
+    Raises ``AreaZoneInactiveError`` when the area's own zone is not active (also when the
+    area was switched off with it), so the caller never prices the address with another
+    zone guessed from its landmark or GPS.
+    """
     if not area_slug:
         return None
     response = (
         service.client.table("areas")
-        .select("zone_key")
+        .select("zone_key, active")
         .eq("slug", area_slug)
-        .eq("active", True)
         .maybe_single()
         .execute()
     )
     data = _extract_data(response)
     zone = data.get("zone_key") if isinstance(data, dict) else None
-    return zone if isinstance(zone, str) and zone in zones else None
+    if not isinstance(zone, str):
+        return None
+    if zone not in zones:
+        raise AreaZoneInactiveError(zone)
+    return zone if data.get("active") is True else None
 
 
 def _load_areas_safely(service: ServiceRoleClient) -> dict[str, Area]:
@@ -700,14 +747,22 @@ def area_quote_for_checkout(
     zone_fees: dict[str, int],
     address_type: Literal["home", "work"],
     now: datetime,
-) -> tuple[AreaQuote | None, bool, DeliveryPromise]:
-    """(quote or None, live?, promise). A failure here never blocks a checkout."""
+    open_days: list[str] | None = None,
+) -> tuple[AreaQuote | None, bool, DeliveryPromise | None]:
+    """(quote or None, live?, promise). A failure here never blocks a checkout.
+
+    The promise is None when the shop hours leave no day to promise (the shop confirms).
+
+    ``open_days`` (the days every delivering shop is open) only moves the promised day
+    shown to the buyer. The fee is quoted from the shop-blind promise, so shop hours never
+    change what is charged.
+    """
     try:
         switches = load_switches(service.client)
     except Exception:  # noqa: BLE001 - defaults: shadow on, live off, no rain
         logger.warning("checkout.area_switches_failed", extra={"event": "area_switches_failed"})
         switches = PricingSwitches()
-    promise = delivery_promise(now, address_type, rain=switches.rain)
+    promise = shop_delivery_promise(now, address_type, rain=switches.rain, open_days=open_days)
     if not (switches.shadow or switches.live) or not delivered_vendor_ids:
         return None, False, promise
     try:
@@ -728,10 +783,11 @@ def area_quote_for_checkout(
 
 
 def load_zone_fees(zones: dict[str, dict[str, Any]]) -> dict[str, int]:
+    """Fee per active zone. A zone without a readable fee is left out."""
     return {
-        key: int(zone.get("fee_ngwee", 0))
+        key: zone["fee_ngwee"]
         for key, zone in zones.items()
-        if isinstance(zone.get("fee_ngwee"), int)
+        if isinstance(zone.get("fee_ngwee"), int) and not isinstance(zone["fee_ngwee"], bool)
     }
 
 
@@ -839,6 +895,28 @@ def _enforce_listing_fulfilment_options(
                         ],
                     },
                 )
+
+
+def _open_days_of(location: PickupLocationOut | None) -> list[str] | None:
+    """Open weekdays from a shop's published hours; None when no usable hours exist."""
+    if location is None:
+        return None
+    days = [day for day, _opens, _closes in weekly_schedule(location.hours)]
+    return days or None
+
+
+def _delivering_open_days(service: ServiceRoleClient, vendor_ids: list[str]) -> list[str] | None:
+    """Days every delivering shop is open. A lookup failure never blocks a checkout.
+
+    When the hours cannot be read the answer is an empty list, not "unknown": no day is
+    promised and the shop confirms it.
+    """
+    try:
+        locations = _fetch_vendor_locations(service, vendor_ids)
+    except Exception:  # noqa: BLE001 - no day is promised; the shop confirms it
+        logger.warning("checkout.shop_hours_failed", extra={"event": "shop_hours_failed"})
+        return []
+    return common_open_days(_open_days_of(locations.get(vendor_id)) for vendor_id in vendor_ids)
 
 
 def _fetch_vendor_locations(
@@ -1489,6 +1567,7 @@ async def create_checkout_session(
                 delivery_offered=offered_by_vendor[group.vendor_id][0],
                 pickup_offered=offered_by_vendor[group.vendor_id][1],
                 pickup_location=pickup_locations.get(group.vendor_id),
+                open_days=_open_days_of(pickup_locations.get(group.vendor_id)),
                 gifts=_gift_outs(offer_pricing, group.vendor_id),
                 savings_ngwee=sum(
                     (item.list_line_total_ngwee or item.line_total_ngwee) - item.line_total_ngwee
@@ -1779,15 +1858,23 @@ async def validate_fulfilment_step(
         if picked_area is not None and picked_area.zone_key in zones:
             # A picked area is priced by its own band; the landmark is directions only.
             resolved_zone = picked_area.zone_key
+        elif picked_area is not None:
+            # The picked area's zone is not active: collection only, never another band.
+            resolved_zone = None
         else:
-            picked_area = None
-            resolved_zone = resolve_address_zone(
-                service,
-                zones,
-                lat=body.address.lat,
-                lng=body.address.lng,
-                landmark=body.address.landmark,
-            )
+            try:
+                resolved_zone = area_zone(service, zones, body.address.area_slug)
+                zone_open = True
+            except AreaZoneInactiveError:
+                zone_open = False
+            if resolved_zone is None and zone_open:
+                resolved_zone = resolve_address_zone(
+                    service,
+                    zones,
+                    lat=body.address.lat,
+                    lng=body.address.lng,
+                    landmark=body.address.landmark,
+                )
         if resolved_zone is None:
             pickup_only = True
             for choice in body.groups:
@@ -1834,6 +1921,7 @@ async def validate_fulfilment_step(
     quoted_at = datetime.now(UTC)
     area_fees: dict[str, int] = {}
     promise_out: DeliveryPromiseOut | None = None
+    promise_needs_shop = False
     customer_area: Area | None = None
     if resolved_zone is not None and body.address is not None:
         delivered = sorted(v for v, zone in delivery_zones.items() if zone is not None)
@@ -1852,8 +1940,10 @@ async def validate_fulfilment_step(
             zone_fees=zone_fees,
             address_type=body.address.address_type,
             now=quoted_at,
+            open_days=_delivering_open_days(service, delivered),
         )
-        promise_out = DeliveryPromiseOut.of(promise)
+        promise_out = DeliveryPromiseOut.of(promise) if promise is not None else None
+        promise_needs_shop = promise is None
         if quote is not None:
             if live:
                 area_fees = dict(quote.fees_by_vendor)
@@ -1961,6 +2051,7 @@ async def validate_fulfilment_step(
         ticket_subtotal_ngwee=ticket_subtotal,
         platform_fee_ngwee=platform_fee,
         delivery_promise=promise_out,
+        delivery_promise_needs_shop=promise_needs_shop,
         delivery_area_name=customer_area.name if customer_area is not None else None,
         area_priced=bool(area_fees),
     )

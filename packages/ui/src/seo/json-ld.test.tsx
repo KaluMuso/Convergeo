@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, SEO_INDEXABLE_LOCALES } from "@vergeo/i18n";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -13,7 +14,9 @@ import {
   buildWebSiteJsonLd,
   canBuildProductJsonLd,
   getSiteUrl,
+  JsonLdScript,
   ngweeToZmwDecimal,
+  serializeJsonLd,
   stripCanonicalParams,
 } from "./json-ld";
 
@@ -328,5 +331,38 @@ describe("getSiteUrl plane safety", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://staging.example.test");
     vi.stubEnv("NEXT_PUBLIC_DEPLOYMENT_PLANE", "staging");
     expect(getSiteUrl()).toBe("https://staging.example.test");
+  });
+});
+
+describe("serializeJsonLd (script-tag safe)", () => {
+  const hostile = {
+    name: 'Shop </script><script>alert(1)</script> & <!-- x --> "q"',
+    description: "line\u2028break\u2029end > less < amp &",
+    nested: [{ text: "</SCRIPT>" }],
+  };
+
+  it("never emits a raw <, >, & or line-separator character", () => {
+    const out = serializeJsonLd(hostile);
+    expect(out).not.toMatch(/[<>&\u2028\u2029]/);
+    expect(out.toLowerCase()).not.toContain("</script");
+  });
+
+  it("parses back to exactly the same values", () => {
+    expect(JSON.parse(serializeJsonLd(hostile))).toEqual(hostile);
+    expect(JSON.parse(serializeJsonLd([{ a: "1 < 2" }]))).toEqual([{ a: "1 < 2" }]);
+  });
+
+  it("leaves plain data unchanged", () => {
+    const plain = { "@type": "Product", name: "Tomatoes", price: "12.50" };
+    expect(serializeJsonLd(plain)).toBe(JSON.stringify(plain));
+  });
+
+  it("JsonLdScript renders a single script whose HTML cannot be closed early", () => {
+    const html = renderToStaticMarkup(<JsonLdScript data={hostile} />);
+    expect(html.match(/<script/g)).toHaveLength(1);
+    expect(html.match(/<\/script>/g)).toHaveLength(1);
+    expect(html.endsWith("</script>")).toBe(true);
+    const body = html.slice(html.indexOf(">") + 1, html.lastIndexOf("</script>"));
+    expect(JSON.parse(body)).toEqual(hostile);
   });
 });

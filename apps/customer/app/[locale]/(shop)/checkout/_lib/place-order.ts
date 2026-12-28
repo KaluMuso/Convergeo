@@ -99,8 +99,27 @@ export type PlaceOrderFailure =
   | { kind: "return_to_cart"; notice: CartNotice }
   | { kind: "cod_ineligible" }
   | { kind: "cod_open_order" }
+  | {
+      kind: "pilot_limit";
+      limit: PilotLimitKind;
+      limitNgwee?: number;
+      remainingNgwee?: number;
+    }
   | { kind: "redo_fulfilment" }
   | { kind: "unavailable" };
+
+/** Which pilot spending limit refused the order. */
+export type PilotLimitKind = "order" | "daily_customer" | "daily_platform";
+
+const PILOT_LIMITS: Record<string, PilotLimitKind> = {
+  "checkout.pilot_order_limit": "order",
+  "checkout.pilot_daily_limit_customer": "daily_customer",
+  "checkout.pilot_daily_limit_platform": "daily_platform",
+};
+
+function ngwee(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
 
 /** Codes where the cart is stale and only a fresh checkout can succeed. */
 const RETURN_TO_CART: Record<string, CartNotice> = {
@@ -122,6 +141,15 @@ export function classifyPlaceOrderError(error: unknown): PlaceOrderFailure {
   if (error.code === "checkout.cod_ineligible") return { kind: "cod_ineligible" };
   // Pilot: one open cash order per account.
   if (error.code === "checkout.cod_open_order_limit") return { kind: "cod_open_order" };
+  const pilotLimit = PILOT_LIMITS[error.code];
+  if (pilotLimit) {
+    return {
+      kind: "pilot_limit",
+      limit: pilotLimit,
+      limitNgwee: ngwee(error.details.limit_ngwee),
+      remainingNgwee: ngwee(error.details.remaining_ngwee),
+    };
+  }
   // The server re-prices from the delivery/pickup choices it recorded; when
   // those are missing or no longer match, only redoing that step can succeed.
   if (

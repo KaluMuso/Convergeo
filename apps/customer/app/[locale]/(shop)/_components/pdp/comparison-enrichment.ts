@@ -63,6 +63,7 @@ export function buildComparisonValueRow(
       fulfilmentMode,
       leadTimeDays: listing.leadTimeDays,
       inStock: listing.inStock,
+      openDays: listing.vendor.openDays,
     }),
     labels.delivery,
   );

@@ -32,6 +32,7 @@ from app.services.vendor_plans.canonical_photos import (
     merge_listing_gallery,
 )
 from app.services.vendor_plans.resolver import shared_photos_enabled
+from app.services.vendors.hours import weekly_schedule
 from app.services.wholesale.access import get_wholesale_buyer
 from fastapi import APIRouter, Depends, Response
 from fastapi.responses import RedirectResponse
@@ -96,6 +97,9 @@ class VendorSummaryResponse(BaseModel):
     location: VendorLocationResponse | None = None
     verified: bool = False
     member_since: str | None = None
+    #: Weekdays ("mon".."sun") the shop publishes opening hours for. None means no usable
+    #: hours are published (unknown, not closed); the storefront then assumes Monday to Saturday.
+    open_days: list[str] | None = None
 
 
 class OptionValueResponse(BaseModel):
@@ -217,6 +221,14 @@ def _vendor_member_since(row: dict[str, Any]) -> str | None:
     return created.split("T", maxsplit=1)[0]
 
 
+def _vendor_open_days(location_row: dict[str, Any] | None) -> list[str] | None:
+    """Open weekdays from the first branch's hours; None when no usable hours are published."""
+    if location_row is None:
+        return None
+    days = [day for day, _opens, _closes in weekly_schedule(location_row.get("hours"))]
+    return days or None
+
+
 def _parse_vendor_row(
     row: dict[str, Any],
     *,
@@ -238,6 +250,7 @@ def _parse_vendor_row(
             lng=float(location_row.get("lng") or 0),
         )
 
+    open_days = _vendor_open_days(location_row)
     return VendorSummaryResponse(
         id=str(row["id"]),
         slug=str(row["slug"]),
@@ -248,6 +261,7 @@ def _parse_vendor_row(
         location=location,
         verified=_vendor_is_verified(row),
         member_since=_vendor_member_since(row),
+        open_days=open_days,
     )
 
 
@@ -261,8 +275,7 @@ def _aggregate_vendor_ratings(
 
     ratings = load_public_ratings(client, "vendor", vendor_ids)
     return {
-        vendor_id: (rating.rating_avg, rating.rating_count)
-        for vendor_id, rating in ratings.items()
+        vendor_id: (rating.rating_avg, rating.rating_count) for vendor_id, rating in ratings.items()
     }
 
 
@@ -509,7 +522,7 @@ def build_product_detail(
             "fulfilment_mode, lead_time_days, vendor_capacity_per_week, defect_notes, "
             "vendors!inner("
             "id, slug, display_name, preferred_badge, status, kyc_tier, created_at, "
-            "vendor_locations(landmark, lat, lng)"
+            "vendor_locations(landmark, lat, lng, hours)"
             ")"
         )
         .eq("product_id", product_id)

@@ -93,6 +93,16 @@ export function DisputeReviewDetail({ locale, disputeId }: DisputeReviewDetailPr
         </p>
       </header>
 
+      <section
+        className="space-y-2 rounded-md border border-border p-4"
+        data-testid="dispute-customer-statement"
+      >
+        <h2 className="text-sm font-semibold text-text">{t("customerStatement")}</h2>
+        <p className="whitespace-pre-line break-words text-sm text-text">
+          {detail.customer_statement ?? t("customerStatementEmpty")}
+        </p>
+      </section>
+
       {detail.vendor_response ? (
         <section className="space-y-2 rounded-md border border-border p-4">
           <h2 className="text-sm font-semibold text-text">{t("vendorResponse")}</h2>

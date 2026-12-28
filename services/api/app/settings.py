@@ -45,18 +45,23 @@ STAGING_PREVIEW_ORIGIN_REGEX = (
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=None, extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=None,
+        extra="ignore",
+        # A startup validation error must name the variable, never print its value.
+        hide_input_in_errors=True,
+    )
 
     supabase_url: str = Field(alias="SUPABASE_URL")
-    supabase_service_role_key: str = Field(alias="SUPABASE_SERVICE_ROLE_KEY")
-    supabase_anon_key: str = Field(alias="SUPABASE_ANON_KEY")
+    supabase_service_role_key: str = Field(alias="SUPABASE_SERVICE_ROLE_KEY", repr=False)
+    supabase_anon_key: str = Field(alias="SUPABASE_ANON_KEY", repr=False)
     env: Literal["development", "staging", "production"] = Field(alias="ENV", default="development")
     log_level: str = Field(alias="LOG_LEVEL", default="INFO")
     cors_origins: str = Field(
         alias="CORS_ORIGINS",
         default="http://localhost:3000,http://localhost:3001,http://localhost:3002",
     )
-    cloudinary_url: str = Field(alias="CLOUDINARY_URL", default="")
+    cloudinary_url: str = Field(alias="CLOUDINARY_URL", default="", repr=False)
     # Staging shares the production Cloudinary cloud (free plan: one environment).
     # When set (staging: "staging"), every signed upload folder is placed under
     # this prefix and no asset outside it may be modified. Empty in prod/dev.
@@ -67,10 +72,12 @@ class Settings(BaseSettings):
     cloudinary_notification_url: str = Field(alias="CLOUDINARY_NOTIFICATION_URL", default="")
     # Callback signing secret. Kept separate from the API secret so it can be
     # rotated without re-issuing upload credentials.
-    cloudinary_webhook_secret: str = Field(alias="CLOUDINARY_WEBHOOK_SECRET", default="")
+    cloudinary_webhook_secret: str = Field(
+        alias="CLOUDINARY_WEBHOOK_SECRET", default="", repr=False
+    )
     # Observability (M16-P06). DSN unset -> Sentry is a strict no-op (dev/CI safe);
     # never commit a DSN. release = git sha, environment defaults to `env`.
-    sentry_dsn: str = Field(alias="SENTRY_DSN", default="")
+    sentry_dsn: str = Field(alias="SENTRY_DSN", default="", repr=False)
     sentry_environment: str = Field(alias="SENTRY_ENVIRONMENT", default="")
     sentry_release: str = Field(alias="SENTRY_RELEASE", default="")
     sentry_traces_sample_rate: float = Field(alias="SENTRY_TRACES_SAMPLE_RATE", default=0.0)
@@ -84,15 +91,17 @@ class Settings(BaseSettings):
     public_api_host: str = Field(alias="PUBLIC_API_HOST", default="")
     # Outbound n8n webhook for domain events (order.created, vendor.kyc_updated, …).
     # Empty = no-op (dev/CI safe).
-    n8n_webhook_url: str = Field(alias="N8N_WEBHOOK_URL", default="")
+    n8n_webhook_url: str = Field(alias="N8N_WEBHOOK_URL", default="", repr=False)
     # On-demand ISR for apps/customer (POST /api/revalidate). Empty = skip (dev/CI safe).
     customer_revalidate_url: str = Field(alias="CUSTOMER_REVALIDATE_URL", default="")
-    customer_revalidate_secret: str = Field(alias="CUSTOMER_REVALIDATE_SECRET", default="")
+    customer_revalidate_secret: str = Field(
+        alias="CUSTOMER_REVALIDATE_SECRET", default="", repr=False
+    )
     # Upstash Redis REST — OTP per-number rate limiting (3 requests / 15 min).
     upstash_redis_rest_url: str = Field(alias="UPSTASH_REDIS_REST_URL", default="")
-    upstash_redis_rest_token: str = Field(alias="UPSTASH_REDIS_REST_TOKEN", default="")
+    upstash_redis_rest_token: str = Field(alias="UPSTASH_REDIS_REST_TOKEN", default="", repr=False)
     # T8 — pepper for phone discovery hashes (HMAC of client SHA-256). No default in prod.
-    social_phone_pepper: str = Field(alias="SOCIAL_PHONE_PEPPER", default="")
+    social_phone_pepper: str = Field(alias="SOCIAL_PHONE_PEPPER", default="", repr=False)
 
     @field_validator("sentry_sample_rate", mode="after")
     @classmethod

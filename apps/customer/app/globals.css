@@ -1,16 +1,12 @@
 @import "tailwindcss";
 @import "@vergeo/ui/styles/theme.css";
 
-/* packages/ui is not in Tailwind's auto source scan (see theme.css). Scan the
-   shared components whose utilities the customer app otherwise loses: the
-   account AppHeader gutters, the hero arrows, the Select chevron and the
-   ProductCard body padding, and the Tabs underline. */
-@source "../../../packages/ui/src/app-header.tsx";
-@source "../../../packages/ui/src/merch/hero-carousel.tsx";
-@source "../../../packages/ui/src/select.tsx";
-@source "../../../packages/ui/src/switch.tsx";
-@source "../../../packages/ui/src/tabs.tsx";
-@source "../../../packages/ui/src/product-card.tsx";
+/* packages/ui is not in Tailwind's auto scan, so any utility used only inside a shared
+   component was missing from the app CSS (empty radios, unticked-looking boxes, tiny
+   accent dots). Scan the whole folder so a new shared file can't be missed again. */
+@source "../../../packages/ui/src";
+@source not "../../../packages/ui/src/**/*.{test,stories,spec}.{ts,tsx}";
+@source not "../../../packages/ui/src/**/__snapshots__";
 
 /* Clip sideways overflow without making html/body a scroll container. `overflow-x: hidden` on
    both turned body into a scroll container that never scrolls, so `position: sticky` bars

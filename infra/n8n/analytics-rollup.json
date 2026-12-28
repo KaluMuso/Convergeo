@@ -8,14 +8,14 @@
             {
               "field": "days",
               "daysInterval": 1,
-              "triggerAtHour": 2,
+              "triggerAtHour": 4,
               "triggerAtMinute": 15
             }
           ]
         }
       },
       "id": "schedule-trigger",
-      "name": "Daily 02:15 UTC",
+      "name": "Daily 04:15 Lusaka",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [260, 300]
@@ -54,7 +54,7 @@
     }
   ],
   "connections": {
-    "Daily 02:15 UTC": {
+    "Daily 04:15 Lusaka": {
       "main": [
         [
           {
@@ -69,7 +69,7 @@
   "active": false,
   "settings": {
     "executionOrder": "v1",
-    "timezone": "UTC"
+    "timezone": "Africa/Lusaka"
   },
   "versionId": "intel-1b-01-analytics-rollup",
   "meta": {

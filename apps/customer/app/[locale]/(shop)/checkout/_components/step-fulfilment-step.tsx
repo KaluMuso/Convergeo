@@ -13,11 +13,10 @@ import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import {
   type AddressType,
   type DeliveryPromise,
-  LUSAKA_CUTOFF_HOUR,
   deliveryPromise,
-  lusakaHour,
 } from "../../../../../lib/delivery-estimate";
 import { isOverPilotOrderCap, pilotOrderLimitMessage } from "../../../../../lib/pilot-order-cap";
+import { commonOpenDays, shopConfirmsDay } from "../../../../../lib/shop-open-days";
 import { PilotOrderCapNotice } from "../../_components/pilot-order-cap-notice";
 
 import { AreaPicker, type DeliveryArea } from "./area-picker";
@@ -81,15 +80,19 @@ type StepFulfilmentProps = {
   pilotMaxOrderNgwee?: number | null;
 };
 
-/** First route the buyer can actually use: delivery when eligible and offered, else pickup. */
+/**
+ * First route the buyer can actually use: delivery when the shop offers it, else pickup.
+ * `delivery_eligible` is the retired free-delivery flag (the API no longer sets it), so it
+ * must not decide anything here: delivery is priced by the buyer's area at the next step.
+ */
 export function defaultFulfilment(group: {
-  delivery_eligible: boolean;
+  delivery_eligible?: boolean;
   delivery_offered?: boolean;
   pickup_offered?: boolean;
 }): "delivery" | "pickup" {
   const deliveryOffered = group.delivery_offered !== false;
   const pickupOffered = group.pickup_offered !== false;
-  if (group.delivery_eligible && deliveryOffered) {
+  if (deliveryOffered) {
     return "delivery";
   }
   if (pickupOffered) {
@@ -118,6 +121,8 @@ export function StepFulfilment({
   // undefined = not loaded yet; null = failed (the landmark still prices delivery).
   const [areas, setAreas] = useState<DeliveryArea[] | null | undefined>(undefined);
   const [serverPromise, setServerPromise] = useState<DeliveryPromise | null>(null);
+  // The API found no day to promise (shop hours): the shop confirms it.
+  const [serverNeedsShop, setServerNeedsShop] = useState(false);
   const [choices, setChoices] = useState<GroupChoice[]>(
     session.vendor_groups.map((group) => ({
       vendor_id: group.vendor_id,
@@ -146,6 +151,9 @@ export function StepFulfilment({
       current.map((choice) => (choice.vendor_id === vendorId ? { ...choice, fulfilment } : choice)),
     );
     setTotals(null);
+    // The promise depends on which shops deliver, so the old server answer is stale.
+    setServerPromise(null);
+    setServerNeedsShop(false);
   };
 
   const deliveryWanted = choices.some((choice) => choice.fulfilment === "delivery");
@@ -206,6 +214,7 @@ export function StepFulfilment({
         total_ngwee: number;
         groups: FulfilmentGroupResult[];
         delivery_promise?: ApiPromise | null;
+        delivery_promise_needs_shop?: boolean;
       }>("/checkout/steps/fulfilment", {
         method: "POST",
         body: JSON.stringify({
@@ -221,6 +230,7 @@ export function StepFulfilment({
         }),
       });
       const apiPromise = response.delivery_promise;
+      setServerNeedsShop(response.delivery_promise_needs_shop === true);
       setServerPromise(
         apiPromise
           ? {
@@ -238,6 +248,16 @@ export function StepFulfilment({
         groups: response.groups ?? [],
         addressId,
         landmark: deliveryNeeded ? landmark.trim() : null,
+        deliveryOpenDays: commonOpenDays(
+          choices
+            .filter((choice) => choice.fulfilment === "delivery")
+            .map(
+              (choice) =>
+                session.vendor_groups.find((g) => g.vendor_id === choice.vendor_id)?.open_days,
+            ),
+        ),
+        addressType,
+        promiseNeedsShop: response.delivery_promise_needs_shop === true,
       };
       setTotals(nextTotals);
       if (isOverPilotOrderCap(nextTotals.total_ngwee, pilotMaxOrderNgwee)) {
@@ -264,6 +284,9 @@ export function StepFulfilment({
 
   const displaySubtotal = totals?.subtotal_ngwee ?? session.subtotal_ngwee;
   const displayDelivery = totals?.delivery_fee_ngwee ?? 0;
+  // Until the server has priced the order, K0.00 would read as "free". Say the fee comes next.
+  const deliveryFeePending =
+    totals === null && choices.some((choice) => choice.fulfilment === "delivery");
   const displayTotal = totals?.total_ngwee ?? session.subtotal_ngwee;
   const overPilotCap = useMemo(
     () => isOverPilotOrderCap(displayTotal, pilotMaxOrderNgwee),
@@ -276,11 +299,19 @@ export function StepFulfilment({
   }, [overPilotCap, pilotMaxOrderNgwee, labels.pilotOrderLimitTemplate]);
   const guide = labels.guide;
   const deliverySelected = choices.some((choice) => choice.fulfilment === "delivery");
-  const hasMadeToOrder = session.vendor_groups.some((group) =>
-    group.items.some((item) => item.fulfilment_mode === "made_to_order"),
+  const items = session.vendor_groups.flatMap((group) => group.items);
+  const hasMadeToOrder = items.some((item) => item.fulfilment_mode === "made_to_order");
+  // Made-for-you items go out when ready, not the next working day: a cart with only those
+  // gets no arrival sentence, and a mixed cart gets no single promised day.
+  const onlyMadeToOrder =
+    items.length > 0 && items.every((item) => item.fulfilment_mode === "made_to_order");
+  const openDays = commonOpenDays(
+    choices
+      .filter((choice) => choice.fulfilment === "delivery")
+      .map(
+        (choice) => session.vendor_groups.find((g) => g.vendor_id === choice.vendor_id)?.open_days,
+      ),
   );
-  // Lusaka clock, read once per render; the copy is advisory (vendor confirms dispatch).
-  const afterCutoff = lusakaHour(new Date()) >= LUSAKA_CUTOFF_HOUR;
   // The same-day cut-off is a Lusaka dispatch promise: only for delivery, and only
   // while the address is (or may still be) inside a Lusaka delivery zone. Pickup
   // orders and addresses the API placed outside every zone never see it.
@@ -288,17 +319,25 @@ export function StepFulfilment({
     errorMessage === labels.outsideZone ||
     (totals?.groups ?? []).some((group) => group.fulfilment === "delivery" && !group.delivery_zone);
   const showDispatchCutoff = Boolean(guide) && deliverySelected && !outsideZone;
-  const promise = serverPromise ?? deliveryPromise(new Date(), addressType);
-  const promiseLine = deliverySelected
-    ? promiseCopy(promise, guide, (iso) =>
-        new Intl.DateTimeFormat(`${locale}-ZM`, {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-          timeZone: "UTC",
-        }).format(new Date(`${iso}T00:00:00Z`)),
-      )
-    : null;
+  // The buyer is promised the next working day, never today. An API that still answers "today"
+  // (an older release) must not put a same-day promise next to that sentence.
+  const usableServerPromise = serverPromise && serverPromise.day !== "today" ? serverPromise : null;
+  const promise = shopConfirmsDay(openDays)
+    ? null
+    : (usableServerPromise ?? deliveryPromise(new Date(), addressType, false, openDays));
+  // No day can be promised (no shared open day, Sunday only, hours unreadable): the shop confirms.
+  const needsShop = deliverySelected && (serverNeedsShop || promise === null);
+  const promiseLine =
+    deliverySelected && promise
+      ? promiseCopy(promise, guide, (iso) =>
+          new Intl.DateTimeFormat(`${locale}-ZM`, {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            timeZone: "UTC",
+          }).format(new Date(`${iso}T00:00:00Z`)),
+        )
+      : null;
 
   return (
     <div className="space-y-5">
@@ -322,10 +361,12 @@ export function StepFulfilment({
           data-testid="checkout-dispatch-cutoff"
         >
           <p className="font-body text-sm font-semibold text-text">{guide.cutoffTitle}</p>
-          <p className="font-body text-sm text-text-2">
-            {afterCutoff ? guide.cutoffAfter : guide.cutoffBefore}
-          </p>
-          {promiseLine ? (
+          {onlyMadeToOrder ? null : (
+            <p className="font-body text-sm text-text-2">
+              {needsShop ? guide.shopConfirmsDay : guide.cutoffBefore}
+            </p>
+          )}
+          {promiseLine && !needsShop && !hasMadeToOrder ? (
             <p className="font-body text-sm font-semibold text-text" data-testid="checkout-promise">
               {promiseLine}
             </p>
@@ -346,12 +387,14 @@ export function StepFulfilment({
                 setAreaSlug(slug);
                 setTotals(null);
                 setServerPromise(null);
+                setServerNeedsShop(false);
               }}
               addressType={addressType}
               onAddressTypeChange={(type) => {
                 setAddressType(type);
                 setTotals(null);
                 setServerPromise(null);
+                setServerNeedsShop(false);
               }}
               labels={areaLabels}
             />
@@ -418,10 +461,7 @@ export function StepFulfilment({
                     name={`fulfilment-${group.vendor_id}`}
                     label={labels.delivery}
                     checked={fulfilment === "delivery"}
-                    disabled={
-                      (!group.delivery_eligible && group.pickup_offered !== false) ||
-                      group.delivery_offered === false
-                    }
+                    disabled={group.delivery_offered === false}
                     aria-describedby={
                       guide ? `fulfilment-help-delivery-${group.vendor_id}` : undefined
                     }
@@ -490,10 +530,6 @@ export function StepFulfilment({
                   {labels.notOffered}
                 </p>
               ) : null}
-
-              {!group.delivery_eligible && group.delivery_offered !== false ? (
-                <p className="font-body text-xs text-text-2">{labels.outsideZone}</p>
-              ) : null}
             </section>
           );
         })}
@@ -506,7 +542,11 @@ export function StepFulfilment({
         </div>
         <div className="flex justify-between">
           <span>{labels.deliveryFees}</span>
-          <span>{formatK(displayDelivery, { locale: `${locale}-ZM` })}</span>
+          <span data-testid="delivery-fees-value">
+            {deliveryFeePending
+              ? labels.deliveryFeesPending
+              : formatK(displayDelivery, { locale: `${locale}-ZM` })}
+          </span>
         </div>
         <div className="flex justify-between font-semibold text-text">
           <span>{labels.total}</span>

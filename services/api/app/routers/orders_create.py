@@ -10,6 +10,7 @@ from app.core.supabase import get_user_client
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.checkout import (
+    AreaZoneInactiveError,
     _ensure_session_active,
     _extract_data,
     _load_delivery_zones,
@@ -292,8 +293,12 @@ def _authoritative_groups(
         address = _load_own_address(service, address_id=address_id, customer_id=customer_id)
         landmark = address.get("landmark")
         slug = address.get("area_slug")
-        address_zone = area_zone(service, zones, slug if isinstance(slug, str) else None)
-        if address_zone is None:
+        try:
+            address_zone = area_zone(service, zones, slug if isinstance(slug, str) else None)
+            zone_open = True
+        except AreaZoneInactiveError:
+            zone_open = False
+        if address_zone is None and zone_open:
             address_zone = resolve_address_zone(
                 service,
                 zones,

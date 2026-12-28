@@ -41,7 +41,7 @@ export function EvidenceViewer({ evidence, evidenceAvailable }: EvidenceViewerPr
       {item.signed_url ? (
         isImagePath(item.path) ? (
           <img
-            alt={item.path}
+            alt={item.path.split("/").pop() ?? ""}
             className="max-h-64 w-full rounded-md object-contain"
             src={item.signed_url}
           />

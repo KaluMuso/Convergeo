@@ -1,6 +1,6 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { LinkButton } from "@vergeo/ui/src/link-button";
-import { buildLocaleCanonical } from "@vergeo/ui/src/seo/json-ld";
+import { buildLocaleCanonical, JsonLdScript } from "@vergeo/ui/src/seo/json-ld";
 import { buildSocialMetadata } from "@vergeo/ui/src/seo/metadata";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -100,10 +100,7 @@ export default async function HelpArticlePage({ params }: PageProps) {
   return (
     <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
       <div className="mx-auto max-w-3xl">
-        <script
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
-          type="application/ld+json"
-        />
+        <JsonLdScript data={articleSchema} />
 
         <nav className="mb-6">
           <Link
