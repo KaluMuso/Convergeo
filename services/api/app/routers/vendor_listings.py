@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
 from app.core.auth import CurrentUser, require_role
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError, field_value_error
 from app.schemas.base import NgweeInt, StrictModel
@@ -40,7 +41,11 @@ from app.services.search import SuggestResponse, run_suggest
 from fastapi import APIRouter, Depends, Query
 from pydantic import Field, ValidationError, field_validator, model_validator
 
-router = APIRouter(prefix="/vendor/listings", tags=["vendor-listings"])
+router = APIRouter(
+    prefix="/vendor/listings",
+    tags=["vendor-listings"],
+    dependencies=[Depends(enforce_registered_policy)],
+)
 
 ListingMode = Literal["attach", "new_canonical", "quick_list"]
 ListingStatus = Literal["draft", "active"]

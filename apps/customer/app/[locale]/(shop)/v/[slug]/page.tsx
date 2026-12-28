@@ -621,7 +621,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
             <div aria-hidden className="v-cover-fallback h-full w-full" />
           )}
         </div>
-        <div className="flex flex-col items-center gap-2 px-1 pt-2 text-center sm:flex-row sm:items-start sm:gap-4 sm:px-4 sm:pt-3 sm:text-left">
+        <div className="flex flex-col items-center gap-2 px-1 pt-2 text-center sm:flex-row sm:flex-wrap sm:items-start sm:gap-4 sm:px-4 sm:pt-3 sm:text-left lg:flex-nowrap">
           {/* relative + z-10: the cover is positioned, so the logo must be too or it paints behind the banner. */}
           <div className="relative z-10 -mt-12 shrink-0 sm:-mt-12" data-testid="vendor-logo-wrap">
             <VendorLogo
@@ -671,7 +671,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
           </div>
           {/* Three buttons (§8.3): Follow, WhatsApp, Directions — plus Share. */}
           <div
-            className="grid w-full max-w-sm shrink-0 grid-cols-2 gap-2 sm:flex sm:mt-3 sm:w-auto sm:max-w-none sm:flex-wrap [&>*]:w-full sm:[&>*]:w-auto [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1"
+            className="grid w-full max-w-sm shrink-0 grid-cols-2 gap-2 sm:flex sm:mt-1 sm:w-full sm:max-w-none sm:flex-wrap lg:mt-3 lg:w-auto [&>*]:w-full sm:[&>*]:w-auto [&>*:last-child:nth-child(odd)]:col-span-2 sm:[&>*:last-child:nth-child(odd)]:col-span-1"
             data-testid="vendor-actions"
           >
             <FollowVendorButton
@@ -802,6 +802,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
           day: (day) => t(`profile.home.${dayKey[day]}`),
           open: t("profile.home.openNow"),
           closed: t("profile.home.closedNow"),
+          holidayNote: t("profile.home.holidayNote"),
         }}
       />
 

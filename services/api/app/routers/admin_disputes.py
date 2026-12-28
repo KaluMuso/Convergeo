@@ -11,7 +11,12 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
 from app.services.disputes.evidence_paths import order_dispute_evidence_path_matches
-from app.services.disputes.service import ResolveDecision, resolve
+from app.services.disputes.service import (
+    DEFAULT_NOT_DELIVERED_NOTE,
+    DEFAULT_OPEN_NOTE,
+    ResolveDecision,
+    resolve,
+)
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, model_validator
@@ -107,6 +112,8 @@ class DisputeDetailOut(BaseModel):
     order_id: UUID
     status: str
     opener_user_id: UUID
+    # What the buyer wrote when opening the dispute.
+    customer_statement: str | None
     vendor_response: str | None
     admin_decision: str | None
     created_at: datetime
@@ -144,6 +151,31 @@ class DecideDisputeResponse(BaseModel):
     status: str
     decision: AdminDecisionType
     admin_decision: str
+
+
+def _load_customer_statement(
+    service_client: ServiceRoleClient, dispute_id: str, opener_user_id: str
+) -> str | None:
+    """The buyer's own words, kept as the note on the first dispute history row."""
+    response = (
+        _table(service_client, "audit_log")
+        .select("before, after, actor, at")
+        .eq("entity_type", "dispute")
+        .eq("entity_id", dispute_id)
+        .eq("action", "dispute.transition")
+        .order("at", desc=False)
+        .limit(1)
+        .execute()
+    )
+    row = _single_row(response)
+    if row is None or str(row.get("actor") or "") != opener_user_id:
+        return None
+    before = row.get("before")
+    after = row.get("after")
+    if (isinstance(before, dict) and before.get("status")) or not isinstance(after, dict):
+        return None
+    note = str(after.get("note") or "").strip()
+    return note if note and note not in {DEFAULT_OPEN_NOTE, DEFAULT_NOT_DELIVERED_NOTE} else None
 
 
 def _table(client: ServiceRoleClient, name: str) -> Any:
@@ -598,6 +630,9 @@ async def get_dispute_detail(
         order_id=row["order_id"],
         status=status,
         opener_user_id=row["opener_user_id"],
+        customer_statement=_load_customer_statement(
+            service_client, str(dispute_id), str(row["opener_user_id"])
+        ),
         vendor_response=(
             str(row["vendor_response"]) if row.get("vendor_response") is not None else None
         ),

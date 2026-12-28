@@ -137,6 +137,7 @@
   },
   "active": false,
   "settings": {
+    "timezone": "Africa/Lusaka",
     "executionOrder": "v1"
   },
   "versionId": "m18-p07-waha-intake-sweeps",

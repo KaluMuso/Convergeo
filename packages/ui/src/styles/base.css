@@ -39,6 +39,10 @@
   --warning: #b7791f;
   /* Text-safe warning (>=4.5:1 on its own 10% tint). --warning is for fills/borders only. */
   --warning-ink: #7a4f0a;
+  /* Text-safe success/danger (>=4.5:1 on every ground and on its own 10-15% tint). --success and
+     --danger stay for fills, borders and icons; text uses these (text-success / text-danger). */
+  --success-ink: #176a41;
+  --danger-ink: #a8231b;
   --info: #1d5e8c;
   --on-danger: #ffffff;
   --price: #18181b;
@@ -148,6 +152,8 @@
   --border: rgba(255, 255, 255, 0.1);
   --border-input: #8a8a93;
   --warning-ink: #f2c066;
+  --success-ink: #4cc38a;
+  --danger-ink: #f28b82;
   --text: #fafafa;
   --text-2: #a1a1aa;
   --text-3: #a1a1aa;
@@ -1644,6 +1650,8 @@
   --border: var(--chrome-line);
   --border-input: #8a8a93;
   --warning-ink: #f2c066;
+  --success-ink: #4cc38a;
+  --danger-ink: #f28b82;
   --text: var(--chrome-ink);
   --text-2: #d4d4d8;
   --text-3: #a1a1aa;
@@ -1672,6 +1680,12 @@
   color-scheme: dark;
 }
 
+/* The shared Checkbox tick follows the theme, but chrome (the filter sheet, header) is black
+   with a near-white --primary in BOTH themes, so its ticked box needs the dark tick. */
+.v-chrome input[type="checkbox"]:checked {
+  background-image: var(--checkbox-tick-dark);
+}
+
 .v-chrome--top {
   border-block-end-width: 1px;
 }
@@ -1695,6 +1709,8 @@
     --border: inherit;
     --border-input: inherit;
     --warning-ink: inherit;
+    --success-ink: inherit;
+    --danger-ink: inherit;
     --text: inherit;
     --text-2: inherit;
     --text-3: inherit;

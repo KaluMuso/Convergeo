@@ -199,14 +199,15 @@ export function VendorReviewsQueue({ locale = "en" }: VendorReviewsQueueProps) {
                 {review.photos.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
                     {review.photos.map((publicId) => (
-                      <CloudinaryImage
-                        key={publicId}
-                        publicId={publicId}
-                        alt={t("card.photoAlt")}
-                        ratio={1}
-                        width={128}
-                        className="h-16 w-16"
-                      />
+                      // The image box is always 100% wide, so this wrapper sets its size.
+                      <div key={publicId} className="size-16 shrink-0 overflow-hidden rounded-md">
+                        <CloudinaryImage
+                          publicId={publicId}
+                          alt={t("card.photoAlt")}
+                          ratio={1}
+                          width={128}
+                        />
+                      </div>
                     ))}
                   </div>
                 ) : null}

@@ -169,7 +169,9 @@ function LivePayoutsView({ locale }: { locale: string }) {
 
       {balances?.payout_msisdn ? (
         <p className="text-sm text-text-2" data-testid="payout-saved-number">
-          {t("payouts.savedNumber", { last4: balances.payout_msisdn.slice(-4) })}
+          {t("payouts.savedNumber", {
+            last4: balances.payout_msisdn.slice(-4),
+          })}
         </p>
       ) : null}
 
@@ -238,7 +240,7 @@ function LivePayoutsView({ locale }: { locale: string }) {
             {t("payouts.history.heading")}
           </h2>
           <Link
-            className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
             href={`/${locale}/payouts/method`}
           >
             {t("payouts.method.link")}

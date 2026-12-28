@@ -53,25 +53,27 @@ export function ZeroResults({ query, locale, labels, showAskVergeo = true }: Zer
         ) : null}
       </div>
 
-      <section aria-labelledby="search-suggestion-terms">
-        <h2 id="search-suggestion-terms" className="mb-2 text-sm font-semibold text-text">
-          {labels.suggestionsTitle}
-        </h2>
-        <ul className="flex flex-wrap gap-2">
-          {labels.suggestionTerms.map((term) => (
-            <li key={term}>
-              <LinkButton
-                href={`/${locale}/search?q=${encodeURIComponent(term)}`}
-                variant="secondary"
-                className="rounded-pill bg-bg px-3 text-sm text-primary hover:border-primary"
-                LinkComponent={Link}
-              >
-                {term}
-              </LinkButton>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {labels.suggestionTerms.length > 0 ? (
+        <section aria-labelledby="search-suggestion-terms">
+          <h2 id="search-suggestion-terms" className="mb-2 text-sm font-semibold text-text">
+            {labels.suggestionsTitle}
+          </h2>
+          <ul className="flex flex-wrap gap-2">
+            {labels.suggestionTerms.map((term) => (
+              <li key={term}>
+                <LinkButton
+                  href={`/${locale}/search?q=${encodeURIComponent(term)}`}
+                  variant="secondary"
+                  className="rounded-pill bg-bg px-3 text-sm text-primary hover:border-primary"
+                  LinkComponent={Link}
+                >
+                  {term}
+                </LinkButton>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {labels.categories.length > 0 ? (
         <section aria-labelledby="search-category-suggestions">

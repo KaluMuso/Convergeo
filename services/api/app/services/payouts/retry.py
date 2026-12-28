@@ -38,7 +38,7 @@ from app.services.payouts.obligation import (
 from app.services.payouts.ops_alerts import alert_destination_changed_after_hold
 from app.services.payouts.policy import sent_amount_ngwee, snapshot_fee_ngwee
 from app.services.payouts.resolve_check import VendorPayoutProfile, load_vendor_payout_profile
-from app.services.refunds.state import complete_refund_from_provider_payout
+from app.services.refunds.state import RefundFinish, finish_refund_from_provider_payout
 
 logger = logging.getLogger(__name__)
 
@@ -183,8 +183,8 @@ def _notify_customer_refund_paid(
     *,
     payout_id: str,
     provider_status: str | None = None,
-) -> None:
-    complete_refund_from_provider_payout(
+) -> RefundFinish:
+    outcome = finish_refund_from_provider_payout(
         service_client,
         payout_id=payout_id,
         provider_status=provider_status,
@@ -202,6 +202,7 @@ def _notify_customer_refund_paid(
         from app.services.events.refund_jobs import sync_event_refund_job_for_refund
 
         sync_event_refund_job_for_refund(service_client, refund_id=str(refund_row["id"]))
+    return outcome
 
 
 def _claim_first_dispatch(

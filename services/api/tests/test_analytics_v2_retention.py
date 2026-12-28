@@ -76,9 +76,10 @@ def test_storage_endpoint(client: TestClient, monkeypatch: pytest.MonkeyPatch) -
     assert client.get("/internal/analytics/storage", headers=TOKEN).status_code == 503
 
 
-def test_n8n_workflow_chains_v2_tick_in_utc() -> None:
+def test_n8n_workflow_chains_v2_tick_at_0300_utc() -> None:
     workflow = json.loads(WORKFLOW.read_text())
-    assert workflow["settings"]["timezone"] == "UTC"
+    assert workflow["settings"]["timezone"] == "Africa/Lusaka"
+    assert workflow["nodes"][0]["parameters"]["rule"]["interval"][0]["triggerAtHour"] == 5
     urls = [n["parameters"].get("url", "") for n in workflow["nodes"]]
     assert any(u.endswith("/internal/analytics/retention-tick") for u in urls)
     assert any(u.endswith("/internal/analytics/v2-retention-tick") for u in urls)

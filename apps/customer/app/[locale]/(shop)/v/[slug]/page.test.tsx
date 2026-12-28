@@ -263,6 +263,18 @@ describe("Business Home section switches", () => {
     expect(within(actions).getByTestId("bh-directions")).toBeInTheDocument();
   });
 
+  it("drops the buttons below the name on tablet widths so they never cover it", async () => {
+    render(await VendorProfilePage({ params: params() }));
+    // sm..lg (about 640 to 1023 px): the row wraps and the buttons take their own full-width line.
+    // Side by side (lg and up) they keep their own width next to the name.
+    const actions = screen.getByTestId("vendor-actions");
+    expect(actions.className).toContain("sm:w-full");
+    expect(actions.className).toContain("lg:w-auto");
+    expect(actions.className).not.toContain("sm:w-auto");
+    expect(actions.parentElement?.className).toContain("sm:flex-wrap");
+    expect(actions.parentElement?.className).toContain("lg:flex-nowrap");
+  });
+
   it("hides a section the API switched off even when the shop has items", async () => {
     vi.stubGlobal(
       "fetch",

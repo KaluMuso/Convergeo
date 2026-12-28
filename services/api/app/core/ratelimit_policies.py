@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import timedelta
@@ -299,6 +301,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /admin/accounts/{user_id}/deactivate": SENSITIVE_WRITE,
     "POST /admin/orders/{order_id}/cod/confirm-collection": PAYMENT_WRITE,
     "POST /admin/orders/{order_id}/cod/confirm-phone": ADMIN_WRITE,
+    "POST /admin/orders/{order_id}/cod/phone-no-answer": ADMIN_WRITE,
+    "POST /admin/orders/{order_id}/cod/undo-confirm-phone": ADMIN_WRITE,
     "POST /admin/orders/{order_id}/cod/refuse-collection": PAYMENT_WRITE,
     "POST /analytics/collect": PUBLIC_BEACON,
     "POST /analytics/identify": ANALYTICS_IDENTIFY,
@@ -411,6 +415,9 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "DELETE /me/saved-searches/{search_id}": STANDARD_WRITE,
     "POST /me/listing-alerts": STANDARD_WRITE,
     "DELETE /me/listing-alerts/{alert_id}": STANDARD_WRITE,
+    # Signed link in alert emails, per IP. Mail providers POST for many people from one
+    # address, so it uses the standard ceiling, not the sensitive one.
+    "POST /alerts/unsubscribe": STANDARD_WRITE,
     # Product Q&A free text — SENSITIVE like comments.
     "POST /products/{slug}/questions": SENSITIVE_WRITE,
     "POST /questions/{question_id}/answers": SENSITIVE_WRITE,
@@ -423,6 +430,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /internal/sentry-test": INTERNAL_CRON,
     "POST /internal/stock-sweeper/tick": INTERNAL_CRON,
     "POST /internal/sweepers/cart-reservations": INTERNAL_CRON,
+    "POST /internal/sweepers/clip-callbacks": INTERNAL_CRON,
     "POST /internal/sweepers/daily-summary": INTERNAL_CRON,
     "POST /internal/sweepers/escrow": INTERNAL_CRON,
     "POST /internal/sweepers/expired-licences": INTERNAL_CRON,
@@ -465,7 +473,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /orders/{order_id}/escrow": PAYMENT_WRITE,
     "POST /orders/{order_id}/evidence/sign": SENSITIVE_WRITE,
     "POST /orders/{order_id}/intervene": ADMIN_WRITE,
-    "POST /orders/{order_id}/report-problem": STANDARD_WRITE,
+    "POST /orders/{order_id}/report-problem": SENSITIVE_WRITE,
     "POST /organiser/events": STANDARD_WRITE,
     "POST /organiser/events/{event_id}/cancel": STANDARD_WRITE,
     "POST /organiser/advance/undertaking": STANDARD_WRITE,
@@ -743,13 +751,43 @@ async def _rate_limit_actor_key(request: Request) -> str:
     return trusted_client_key(request)
 
 
+#: At most one outage report per process in this window, so a limiter outage is
+#: visible in error tracking without one event per request.
+LIMITER_OUTAGE_REPORT_SECONDS = 300.0
+
+_outage_lock = threading.Lock()
+_outage_last_report: float | None = None
+_outage_unreported = 0
+
+
+def _report_limiter_outage(rid: str) -> None:
+    """Log a fail-open limiter error, at most once per reporting window."""
+    global _outage_last_report, _outage_unreported
+    now = time.monotonic()
+    with _outage_lock:
+        _outage_unreported += 1
+        last = _outage_last_report
+        if last is not None and now - last < LIMITER_OUTAGE_REPORT_SECONDS:
+            return
+        count, _outage_unreported = _outage_unreported, 0
+        _outage_last_report = now
+    logger.error(
+        "rate limiter unavailable, requests allowed without a limit "
+        "(route=%s, failures_since_last_report=%d)",
+        rid,
+        count,
+        exc_info=True,
+    )
+
+
 async def enforce_registered_policy(request: Request) -> None:
     """Enforce the :data:`POLICIES` entry for the matched mutating route.
 
     Mounted as ``APIRouter(dependencies=[Depends(enforce_registered_policy)])`` on
     routers that declare policies in the registry but do not bump inline. Limits
     are keyed per user id (when a bearer token verifies) else per IP. Fail-open when
-    the limiter backend is unavailable so a DB outage does not block writes.
+    the limiter backend is unavailable so a DB outage does not block writes; the
+    outage is reported through :func:`_report_limiter_outage`.
     """
     if request.method not in MUTATING_METHODS:
         return
@@ -776,11 +814,7 @@ async def enforce_registered_policy(request: Request) -> None:
             limit=policy.limit,
         )
     except Exception:  # noqa: BLE001 — fail-open on limiter outage.
-        logger.debug(
-            "registered policy rate-limit check failed for %s (allowing)",
-            rid,
-            exc_info=True,
-        )
+        _report_limiter_outage(rid)
         return
 
     if not allowed:

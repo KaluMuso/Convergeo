@@ -212,7 +212,7 @@
     },
     "deliveryZones": {
       "title": "配送区域",
-      "subtitle": "卢萨卡配送区间与费用（ngwee）。",
+      "subtitle": "卢萨卡配送区间与费用（克瓦查）。",
       "zoneKey": "区域",
       "feeNgwee": "费用（ngwee）",
       "active": "生效"
@@ -717,10 +717,10 @@
     "title": "订单运营",
     "subtitle": "搜索任意订单，执行人工调度、状态干预或托管冻结/释放操作。",
     "search": {
-      "orderId": "订单 ID",
-      "orderIdPlaceholder": "UUID",
+      "orderId": "订单号",
+      "orderIdPlaceholder": "1A2B3C4D",
       "phone": "客户电话",
-      "phonePlaceholder": "+260…",
+      "phonePlaceholder": "097… 或 +260…",
       "vendor": "商家 slug 或名称",
       "vendorPlaceholder": "lusaka-electronics",
       "status": "状态",
@@ -1020,6 +1020,8 @@
       "retry": "重试",
       "title": "纠纷审核",
       "summary": "订单 {orderId} · {status} · {vendor}",
+      "customerStatement": "买家的说明",
+      "customerStatementEmpty": "没有保存买家的留言。",
       "vendorResponse": "商家回复",
       "evidenceTitle": "证据",
       "contextTitle": "订单背景",
@@ -1084,13 +1086,13 @@
   },
   "support": {
     "title": "客服收件箱",
-    "subtitle": "按电话或 ID 查找客户，通过发件箱发送预设回复，并查看互动历史。",
+    "subtitle": "按电话、订单号或 ID 查找客户，通过发件箱发送预设回复，并查看互动历史。",
     "lookup": {
-      "label": "电话或 ID",
-      "placeholder": "+260… 或订单/客户 UUID",
+      "label": "电话、订单号或 ID",
+      "placeholder": "097…、1A2B3C4D 或完整 ID",
       "submit": "查找",
       "searching": "搜索中…",
-      "needQuery": "请输入部分电话号码或 ID。",
+      "needQuery": "请输入电话号码、订单号或 ID。",
       "error": "无法执行客服查找。",
       "empty": "没有匹配的客户或订单。",
       "multiple": "存在多个匹配项——请选择一位客户"
@@ -1478,7 +1480,7 @@
     },
     "overview": {
       "commercialTitle": "订单与付款",
-      "commercialHint": "仅来自订单和付款数据。已付款指付款成功。",
+      "commercialHint": "仅来自订单和付款数据。已付款指在线付款成功，或现金已登记收取。",
       "behaviourTitle": "购物者行为",
       "dailyTitle": "每日已付款 GMV",
       "reconciliation": {

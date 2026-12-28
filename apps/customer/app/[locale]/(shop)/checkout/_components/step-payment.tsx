@@ -76,6 +76,10 @@ export type PaymentStepLabels = {
   codGuide?: PaymentCodGuideLabels;
   /** ICU template `checkout.payment.pilotOrderLimit` ({limit}). */
   pilotOrderLimitTemplate?: string;
+  /** `checkout.payment.pilotDailyLimit` ({limit}, {remaining}), shown on a refused order. */
+  pilotDailyLimitTemplate?: string;
+  /** `checkout.payment.pilotPlatformLimit`, shown on a refused order. */
+  pilotPlatformLimit?: string;
 };
 
 export type PaymentCodGuideLabels = {

@@ -8,6 +8,7 @@ client with stack traces or internal details.
 from __future__ import annotations
 
 import logging
+import re
 from datetime import timedelta
 from typing import Literal
 
@@ -66,6 +67,8 @@ async def ingest_frontend_error(request: Request, body: FrontendErrorReport) -> 
     _enforce_rate_limit(request)
 
     message = str(scrub(body.message))[:MAX_MESSAGE_CHARS]
+    # Path only: a page address can carry a sign-in or signed-link token.
+    page = str(scrub(re.split(r"[?#]", body.url, maxsplit=1)[0])) if body.url else None
     stack = str(scrub(body.stack))[:MAX_STACK_CHARS] if body.stack else None
 
     logger.error(
@@ -74,14 +77,14 @@ async def ingest_frontend_error(request: Request, body: FrontendErrorReport) -> 
         body.application,
         body.locale,
         body.digest,
-        body.url,
+        page,
         message,
         extra={
             "boundary": body.boundary,
             "application": body.application,
             "locale": body.locale,
             "digest": body.digest,
-            "url": body.url,
+            "url": page,
             "user_agent": body.user_agent,
             "stack": stack,
             "path": request.url.path,

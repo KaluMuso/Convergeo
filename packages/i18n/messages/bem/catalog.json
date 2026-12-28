@@ -58,7 +58,7 @@
         },
         "office": {
           "title": "⚠ Office and stationery for work and school",
-          "subtitle": "⚠ Paper, pens, notebooks, and supplies from Zambian shops.",
+          "subtitle": "⚠ A4 paper from Zambian shops.",
           "cta": "⚠ Shop office and stationery"
         },
         "protection": {
@@ -68,7 +68,7 @@
         },
         "sell": {
           "title": "⚠ Sell on Convergeo",
-          "subtitle": "⚠ Open your shop, list your products, and reach buyers across Zambia.",
+          "subtitle": "⚠ Selling is by invitation during the pilot. List your products for buyers in Lusaka.",
           "cta": "⚠ Start selling"
         }
       }
@@ -80,7 +80,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Amashiwi ya delivery no pickup",
-      "message": "⚠ Mobile Money and card payments held in escrow · Lusaka delivery"
+      "message": "⚠ Online payments are held by Convergeo until you confirm delivery · Lusaka delivery"
     },
     "rails": {
       "departmentTitle": "Ifyapya mu {category}",
@@ -469,7 +469,10 @@
           "pct20": "⚠ 20% lower"
         },
         "cta": "⚠ Set price alert",
-        "subscribed": "⚠ We'll notify you when the price drops"
+        "subscribed": "⚠ We'll notify you when the price drops",
+        "saved": "⚠ Your price alert is saved.",
+        "needsOffers": "⚠ Your alert is saved, but we will not email you yet. To get price drop emails, switch on \"Send me offers\" and email in your settings.",
+        "settingsLink": "⚠ Open notification settings"
       }
     },
     "sectionNav": {
@@ -618,7 +621,7 @@
   },
   "delivery": {
     "deliveryToday": "⚠ Leaves the shop today. Most arrive the next working day",
-    "deliveryTomorrow": "⚠ Leaves the shop tomorrow",
+    "deliveryTomorrow": "⚠ Delivery tomorrow",
     "deliveryDays": "⚠ Lusaka delivery in {min}–{max} days",
     "pickupToday": "Pickup today",
     "pickupTomorrow": "Pickup tomorrow",

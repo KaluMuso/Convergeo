@@ -34,12 +34,15 @@ export function Checkbox({ label, className, disabled, id, ...rest }: CheckboxPr
           "motion-reduce:transition-none",
           "focus-visible:outline-none focus-visible:shadow-focusRing",
           "checked:border-primary checked:bg-primary",
-          "checked:bg-[length:0.75rem_0.75rem] checked:bg-center checked:bg-no-repeat",
+          "checked:bg-[image:var(--checkbox-tick)] dark:checked:bg-[image:var(--checkbox-tick-dark)] checked:bg-[length:0.75rem_0.75rem] checked:bg-center checked:bg-no-repeat",
           "disabled:cursor-not-allowed",
         )}
         style={{
-          backgroundImage:
+          // Only a custom property here: the tick is painted by `checked:` above, never when unticked.
+          ["--checkbox-tick" as string]:
             "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 6l2.5 2.5 4.5-5' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")",
+          ["--checkbox-tick-dark" as string]:
+            "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 6l2.5 2.5 4.5-5' stroke='%23111' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")",
         }}
       />
       <span className="font-body text-body text-text">{label}</span>

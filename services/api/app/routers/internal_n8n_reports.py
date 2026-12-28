@@ -18,6 +18,7 @@ from app.routers.internal_n8n import (
     _table,
     require_internal_n8n_token,
 )
+from app.services.clips.state_machine import SCREENING
 from app.services.payments.lenco.reconciliation import LencoReconciliationAdapter
 from app.services.payouts.batching import list_vendors_with_released_balance
 from app.services.payouts.eligibility import check_velocity_deferred, compute_eligibility
@@ -248,6 +249,20 @@ def build_ops_money(client: Any, *, lenco_balance_ngwee: int | None) -> dict[str
     except Exception:  # noqa: BLE001 - a broken prep must not hide the other signals
         logger.warning("ops_money_payouts_due_unreadable")
         payouts_due_ngwee = None
+    # A clip is in ``screening`` from the moment the upload slot is given out. After 30
+    # minutes it was either never uploaded, or its callback is missing or still broken
+    # (Cloudinary tries for about 20, then clip-callbacks-sweep). No queue shows it.
+    clips_stuck: int | None
+    try:
+        clips_stuck = _count(
+            client,
+            "video_clips",
+            status=SCREENING,
+            updated_at__lt=iso(timedelta(minutes=30)),
+        )
+    except Exception:  # noqa: BLE001 - a broken clip count must not hide the money signals
+        logger.warning("ops_money_clips_stuck_unreadable")
+        clips_stuck = None
     return {
         "generated_at": now.isoformat(),
         "lenco_webhook_bad_signature_15m": _n(bad_signature),
@@ -262,6 +277,7 @@ def build_ops_money(client: Any, *, lenco_balance_ngwee: int | None) -> dict[str
         "lenco_available_balance_ngwee": lenco_balance_ngwee,
         "payouts_due_ngwee": payouts_due_ngwee,
         "in_stock_listings": _count(client, "vendor_listings", status="active", stock_qty__gte=1),
+        "clips_stuck_screening_30m": clips_stuck,
     }
 
 

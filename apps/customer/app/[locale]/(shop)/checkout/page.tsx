@@ -165,6 +165,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       continue: t("checkout.fulfilment.continue"),
       subtotal: t("checkout.fulfilment.subtotal"),
       deliveryFees: t("checkout.fulfilment.deliveryFees"),
+      deliveryFeesPending: t("checkout.fulfilment.deliveryFeesPending"),
       total: t("checkout.fulfilment.total"),
       loading: t("checkout.contact.loading"),
       error: t("checkout.error"),
@@ -249,6 +250,8 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
         editCart: t("checkout.payment.codGuide.editCart"),
       },
       pilotOrderLimit: String(t.raw("checkout.payment.pilotOrderLimit")),
+      pilotDailyLimit: String(t.raw("checkout.payment.pilotDailyLimit")),
+      pilotPlatformLimit: t("checkout.payment.pilotPlatformLimit"),
     },
     review: {
       title: t("checkout.review.title"),
@@ -485,7 +488,8 @@ export default async function CheckoutPage({ params, searchParams }: PageProps) 
             body={t("guestGate.body")}
             signIn={t("guestGate.signIn")}
             createAccount={t("guestGate.createAccount")}
-            loading={t("checkout.contact.loading")}
+            loading={t("cart.loading")}
+            browse={t("cart.browseCta")}
             empty={empty}
             checkout={
               <CheckoutShellLazy locale={locale} labels={buildCheckoutLabels(locale, messages)} />
