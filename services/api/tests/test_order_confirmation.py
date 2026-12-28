@@ -128,6 +128,7 @@ class FakeSupabaseClient:
             "notification_outbox": FakeTable(),
             "order_items": FakeTable(),
             "returns": FakeTable(),
+            "order_item_products": FakeTable(),
         }
         self._storage_recorder = recorder if recorder is not None else {}
         self.storage = _FakeStorage(self._storage_recorder)
@@ -609,7 +610,7 @@ def test_an_item_with_a_return_already_open_reaches_support_not_an_error(
     assert response.json()["route"] == "support"
     create.assert_not_called()
     support.assert_called_once()
-    assert "a return is already open" in support.call_args.kwargs["description"]
+    assert "a return was already started" in support.call_args.kwargs["description"]
 
 
 @patch("app.routers.order_confirmation._within_report_window", return_value=True)
@@ -657,6 +658,57 @@ def test_a_real_conflict_that_is_not_an_open_return_still_errors(_mock_window: M
     ):
         response = client.post(f"/orders/{ORDER_A_ID}/report-problem", json=_faulty_body())
     assert response.status_code == 409
+
+
+@patch("app.routers.order_confirmation._within_report_window", return_value=True)
+def test_support_names_the_item_even_when_it_has_no_saved_title(_mock_window: MagicMock) -> None:
+    """Most product lines have no title_snapshot; the listing's own title is used instead."""
+    fake = FakeSupabaseClient()
+    _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
+    fake.tables["order_items"].rows.extend(
+        [
+            {"id": ITEM_1, "order_id": ORDER_A_ID, "title_snapshot": None},
+            {"id": ITEM_2, "order_id": ORDER_A_ID, "title_snapshot": None},
+        ]
+    )
+    fake.tables["returns"].rows.append(
+        {"id": "ret-open", "order_item_id": ITEM_1, "status": "requested"}
+    )
+    fake.tables["order_item_products"].rows.append(
+        {
+            "order_item_id": ITEM_1,
+            "vendor_listings": {
+                "id": "l1",
+                "title_override": None,
+                "products": {"name": "Toaster"},
+            },
+        }
+    )
+    client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
+    with patch("app.routers.order_confirmation.queue_support_request", return_value=1) as support:
+        response = client.post(
+            f"/orders/{ORDER_A_ID}/report-problem", json=_faulty_body(order_item_id=ITEM_1)
+        )
+    assert response.status_code == 200, response.text
+    assert "Item: Toaster (" in support.call_args.kwargs["description"]
+
+
+@patch("app.routers.order_confirmation._within_report_window", return_value=True)
+def test_a_report_without_a_photo_still_names_the_item(_mock_window: MagicMock) -> None:
+    fake = FakeSupabaseClient()
+    _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
+    _seed_items(fake, ITEM_1, ITEM_2)
+    client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
+    with patch("app.routers.order_confirmation.queue_support_request", return_value=1) as support:
+        for item in (ITEM_1, ITEM_2):
+            client.post(
+                f"/orders/{ORDER_A_ID}/report-problem",
+                json=_faulty_body(order_item_id=item, evidence_paths=[]),
+            )
+    assert support.call_count == 2
+    first, second = (c.kwargs for c in support.call_args_list)
+    assert "no photo sent" in first["description"]
+    assert first["request_id"] != second["request_id"]  # two items, two requests
 
 
 @patch("app.routers.order_confirmation._within_report_window", return_value=True)

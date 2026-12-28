@@ -16,6 +16,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
 from app.services.offers.returns_guard import assert_not_offer_gift
+from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.state import (
     ActorRole,
     OrderEvent,
@@ -238,6 +239,7 @@ def _order_item_ids(service_client: _StorageServiceClient, order_id: str) -> lis
 
 
 def _item_title(service_client: _StorageServiceClient, order_id: str, item_id: str) -> str:
+    """The item's name for support: the snapshot, else the listing's own title, else 'Item'."""
     rows = _rows(
         service_client.client.table("order_items")
         .select("id, title_snapshot")
@@ -245,8 +247,10 @@ def _item_title(service_client: _StorageServiceClient, order_id: str, item_id: s
         .eq("id", item_id)
         .execute()
     )
-    title = rows[0].get("title_snapshot") if rows else None
-    return str(title) if title else "Item"
+    if not rows:
+        return "Item"
+    resolved = resolve_missing_titles(service_client.client, rows)
+    return display_title(rows[0], resolved) or "Item"
 
 
 def _send_to_support(
@@ -348,7 +352,7 @@ async def confirm_received(
     )
 
 
-REASON_RETURN_OPEN = "a return is already open for this item"
+REASON_RETURN_OPEN = "a return was already started for this item"
 REASON_GIFT = "free gift, cannot be returned on its own"
 REASON_SERVICE = "bundle service line, cancelled or disputed rather than returned"
 
@@ -447,12 +451,14 @@ async def report_problem(
                 within_window=True,
             )
         if not body.evidence_paths:
-            # A return needs a photo; a report without one still reaches a person.
+            # A return needs a photo; a report without one still reaches a person, with the item.
             _send_to_support(
                 order_id=order_id,
                 category=body.category,
                 description=body.description,
                 evidence_paths=body.evidence_paths,
+                item_id=chosen,
+                item_line=f"Item: {_item_title(service_client, order_id, chosen)} (no photo sent)",
             )
             return ReportProblemResponse(
                 order_id=order_id,
