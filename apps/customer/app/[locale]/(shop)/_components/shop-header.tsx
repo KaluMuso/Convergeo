@@ -17,7 +17,7 @@ import { openMobileMenu } from "./mega-menu/menu-events";
 import { IconMenu } from "./mega-menu/menu-icons";
 import { MobileMenuButton, MobileMenuHost } from "./mega-menu/mobile-menu-host";
 import { MerchPreviewLink, useMerchPreviewToken, withMerchPreviewParam } from "./merch-preview-nav";
-import { isLocaleSearchPath } from "./mobile-header-search";
+import { isLocaleSearchPath } from "./search/is-locale-search-path";
 
 import type { MegaMenuLabels } from "./mega-menu/labels";
 import type { SearchInputLabels } from "./search/search-input";
