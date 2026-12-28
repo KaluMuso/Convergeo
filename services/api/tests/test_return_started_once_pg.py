@@ -372,3 +372,255 @@ def test_only_a_refused_return_lets_a_new_one_start(
     assert not thread.is_alive()
     assert ("result" in box) is starts, box
     assert len(_returns(db, item_id)) == (2 if starts else 1)
+
+
+# --- An item in an open dispute cannot be returned again (refunded twice) -------------------
+
+
+def _contest(db: PgConn, order_id: str, item_id: str) -> str:  # noqa: F811
+    """The shop refuses a faulty return and the buyer contests it: rejected plus an open dispute."""
+    row = _faulty(db, order_id, item_id)
+    _sql_ok(
+        db, f"UPDATE public.returns SET status = 'rejected' WHERE id = '{row['id']}' RETURNING id"
+    )
+    _sql_ok(
+        db,
+        "INSERT INTO public.disputes (order_id, opener_user_id, status) "
+        f"VALUES ('{order_id}', '{CUSTOMER_ID}', 'open') RETURNING id",
+    )
+    return str(row["id"])
+
+
+def _set_dispute(db: PgConn, order_id: str, status: str) -> None:  # noqa: F811
+    _sql_ok(
+        db,
+        f"UPDATE public.disputes SET status = '{status}' "
+        f"WHERE order_id = '{order_id}' RETURNING id",
+    )
+
+
+def test_a_contested_item_cannot_be_returned_for_a_refund_while_the_dispute_is_open(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+) -> None:
+    order_id, (item_id, _) = _delivered_order(db)
+    _contest(db, order_id, item_id)
+    with pytest.raises(AppError) as refused:
+        _changed_mind(db, item_id)
+    assert (refused.value.code, refused.value.http_status) == ("return_item_in_dispute", 409)
+    assert "dispute" in refused.value.message
+    assert refunds == []  # nothing was refunded for the item
+
+
+def test_the_same_holds_for_a_faulty_return_on_a_contested_item(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+) -> None:
+    order_id, (item_id, _) = _delivered_order(db)
+    _contest(db, order_id, item_id)
+    with pytest.raises(AppError) as refused:
+        _faulty(db, order_id, item_id)
+    assert refused.value.code == "return_item_in_dispute"
+
+
+def test_another_item_of_the_order_can_still_be_returned_during_the_dispute(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+) -> None:
+    order_id, (contested, other) = _delivered_order(db)
+    _contest(db, order_id, contested)
+    record = _changed_mind(db, other)
+    assert refunds == [record.return_id]
+
+
+@pytest.mark.parametrize("ended", ["resolved_release", "rejected"])
+def test_a_dispute_that_ended_without_a_refund_no_longer_blocks_the_item(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+    ended: str,
+) -> None:
+    order_id, (item_id, _) = _delivered_order(db)
+    _contest(db, order_id, item_id)
+    _set_dispute(db, order_id, ended)
+    record = _changed_mind(db, item_id)
+    assert refunds == [record.return_id]
+
+
+@pytest.mark.parametrize("ended", ["resolved_refund", "resolved_partial"])
+def test_a_dispute_that_ended_with_a_refund_keeps_blocking_the_item(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+    ended: str,
+) -> None:
+    """The dispute may have paid for the item: a return must not pay it a second time."""
+    order_id, (item_id, other) = _delivered_order(db)
+    _contest(db, order_id, item_id)
+    _set_dispute(db, order_id, ended)
+    with pytest.raises(AppError) as refused:
+        _changed_mind(db, item_id)
+    assert refused.value.code == "return_item_in_dispute"
+    assert refunds == []
+    if ended == "resolved_partial":  # a partial refund is about the contested item only
+        assert _changed_mind(db, other).return_id in refunds
+
+
+def test_a_dispute_on_the_order_itself_blocks_every_item_of_it(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    refunds: list[str],
+) -> None:
+    """No item has a refused return: nobody can say which item the dispute is about."""
+    order_id, (first, second) = _delivered_order(db)
+    _sql_ok(
+        db,
+        "INSERT INTO public.disputes (order_id, opener_user_id, status) "
+        f"VALUES ('{order_id}', '{CUSTOMER_ID}', 'open') RETURNING id",
+    )
+    for item in (first, second):
+        with pytest.raises(AppError) as refused:
+            _changed_mind(db, item)
+        assert refused.value.code == "return_item_in_dispute"
+    assert refunds == []
+
+
+def test_an_item_that_already_has_a_return_still_answers_already_filed(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    refunds: list[str],
+) -> None:
+    order_id, (item_id, other) = _delivered_order(db)
+    _changed_mind(db, item_id)
+    _sql_ok(
+        db,
+        "INSERT INTO public.disputes (order_id, opener_user_id, status) "
+        f"VALUES ('{order_id}', '{CUSTOMER_ID}', 'open') RETURNING id",
+    )
+    with pytest.raises(AppError) as refused:
+        _changed_mind(db, item_id)
+    assert refused.value.code == "return_already_filed"
+
+
+def test_after_a_full_refund_no_item_of_the_order_can_be_returned(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+) -> None:
+    """A full refund paid the whole order; closing an unanswered return must not reopen it."""
+    order_id, (contested, other) = _delivered_order(db)
+    _contest(db, order_id, contested)
+    _set_dispute(db, order_id, "resolved_refund")
+    with pytest.raises(AppError) as refused:
+        _changed_mind(db, other)
+    assert refused.value.code == "return_item_in_dispute"
+    assert refunds == []
+
+
+def _order_dispute(db: PgConn, order_id: str) -> None:  # noqa: F811
+    _sql_ok(
+        db,
+        "INSERT INTO public.disputes (order_id, opener_user_id, status) "
+        f"VALUES ('{order_id}', '{CUSTOMER_ID}', 'open') RETURNING id",
+    )
+
+
+def test_a_failed_change_of_mind_does_not_turn_an_order_dispute_into_an_item_dispute(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    refunds: list[str],
+) -> None:
+    order_id, (first, second) = _delivered_order(db)
+    row = _changed_mind(db, first)
+    _sql_ok(
+        db,
+        f"UPDATE public.returns SET status = 'rejected' WHERE id = '{row.return_id}' RETURNING id",
+    )
+    refunds.clear()
+    _order_dispute(db, order_id)
+    with pytest.raises(AppError) as refused:
+        _changed_mind(db, second)
+    assert refused.value.code == "return_item_in_dispute"
+    assert refunds == []
+
+
+def test_a_refusal_made_after_an_order_dispute_opened_does_not_free_the_other_items(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+) -> None:
+    order_id, (first, second) = _delivered_order(db)
+    row = _faulty(db, order_id, first)
+    _order_dispute(db, order_id)
+    _sql_ok(
+        db, f"UPDATE public.returns SET status = 'rejected' WHERE id = '{row['id']}' RETURNING id"
+    )
+    with pytest.raises(AppError) as refused:
+        _changed_mind(db, second)
+    assert refused.value.code == "return_item_in_dispute"
+    assert refunds == []
+
+
+def test_an_old_refusal_covered_by_an_earlier_dispute_does_not_narrow_a_later_order_dispute(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+) -> None:
+    order_id, (first, second) = _delivered_order(db)
+    _contest(db, order_id, first)
+    _set_dispute(db, order_id, "resolved_release")
+    _order_dispute(db, order_id)
+    with pytest.raises(AppError) as refused:
+        _changed_mind(db, second)
+    assert refused.value.code == "return_item_in_dispute"
+    assert refunds == []
+
+
+def test_a_failed_change_of_mind_on_another_item_does_not_make_it_part_of_the_dispute(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+) -> None:
+    """Item A is contested. Item B's own refund attempt fails, which rejects its return so the
+    buyer can retry: B was never contested, so the retry must not be refused."""
+    order_id, (contested, other) = _delivered_order(db)
+    _contest(db, order_id, contested)
+    failed = _changed_mind(db, other)
+    _sql_ok(
+        db,
+        "UPDATE public.returns SET status = 'rejected' "
+        f"WHERE id = '{failed.return_id}' RETURNING id",
+    )
+    refunds.clear()
+    assert _changed_mind(db, other).return_id in refunds
+
+
+def test_a_shop_refusal_on_another_item_after_the_dispute_opened_keeps_that_item_blocked(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+) -> None:
+    """Item A is contested. The shop then refuses a faulty return on B; the buyer's contest of
+    that refusal opens its own dispute in a later step, so until then B is already blocked."""
+    order_id, (contested, other) = _delivered_order(db)
+    _contest(db, order_id, contested)
+    row = _faulty(db, order_id, other)
+    _sql_ok(
+        db, f"UPDATE public.returns SET status = 'rejected' WHERE id = '{row['id']}' RETURNING id"
+    )
+    with pytest.raises(AppError) as refused:
+        _changed_mind(db, other)
+    assert refused.value.code == "return_item_in_dispute"
+    assert refunds == []

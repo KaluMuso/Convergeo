@@ -364,6 +364,7 @@ async def confirm_received(
 
 
 REASON_RETURN_OPEN = "a return was already started for this item"
+REASON_IN_DISPUTE = "item is part of a dispute, a person decides"
 REASON_GIFT = "free gift, cannot be returned on its own"
 REASON_SERVICE = "bundle service line, cancelled or disputed rather than returned"
 
@@ -486,12 +487,16 @@ async def report_problem(
                     evidence_paths=body.evidence_paths,
                 )
             except AppError as exc:
+                if exc.code == "return_item_in_dispute":
+                    # A dispute covers this item: the report goes to a person, never an error.
+                    why = REASON_IN_DISPUTE
                 # Two taps at once: the other one filed the return between our check and ours.
-                if exc.http_status != 409 or not lane1_service.item_has_open_return(
+                elif exc.http_status != 409 or not lane1_service.item_has_open_return(
                     service_client, chosen
                 ):
                     raise
-                why = REASON_RETURN_OPEN
+                else:
+                    why = REASON_RETURN_OPEN
             else:
                 return ReportProblemResponse(
                     order_id=order_id,
