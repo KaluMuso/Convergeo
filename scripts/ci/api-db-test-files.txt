@@ -9,6 +9,7 @@ tests/test_analytics_unify.py
 tests/test_area_pricing.py
 tests/test_ask_service_role_auth_role.py
 tests/test_bump_rate_counter_service_role_auth.py
+tests/test_cancel_vs_courier_dispatch_pg.py
 tests/test_catalog.py
 tests/test_catalog_moderation_db.py
 tests/test_cleanup_expired_rate_counters_auth_role.py
@@ -34,6 +35,7 @@ tests/test_in_app_notifications_db.py replays-migrations
 tests/test_intake_canonical_insert_sql.py
 tests/test_late_collection_refund.py
 tests/test_ledger.py
+tests/test_licence_sweep_dry_run_pg.py
 tests/test_logistics_alerts.py
 tests/test_logistics_delivery_funding_ledger.py
 tests/test_logistics_dispatch.py
@@ -61,6 +63,7 @@ tests/test_search_product_price_projection.py empty-database replays-migrations
 tests/test_social_contacts_db.py
 tests/test_sweepers.py
 tests/test_telemetry_views.py
+tests/test_undo_confirm_vs_courier_booking_pg.py
 tests/test_unified_checkout_db.py
 tests/test_unpaid_order_cancel.py
 tests/test_vendor_analytics_summary.py
