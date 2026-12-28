@@ -510,18 +510,16 @@ export function HeroCarousel({
 
           <div
             data-testid="hero-carousel-dots"
+            className="v-hero__pagination"
             style={{
-              position: "absolute",
-              insetInline: 0,
-              bottom: "calc(var(--sp-3) + var(--hero-overlap, 0px))",
               display: "flex",
               justifyContent: "center",
               alignItems: "center",
               gap: "var(--sp-2)",
               zIndex: 3,
               pointerEvents: "none",
-              flexWrap: "wrap",
-              paddingInline: "var(--sp-3)",
+              flexWrap: "nowrap",
+              paddingInline: 0,
             }}
           >
             {showPauseControl ? (
@@ -560,6 +558,7 @@ export function HeroCarousel({
               style={{
                 display: "flex",
                 pointerEvents: "auto",
+                maxWidth: "100%",
               }}
             >
               {slides.map((slide, index) => (

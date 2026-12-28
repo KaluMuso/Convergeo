@@ -206,9 +206,28 @@ describe("HeroCarousel", () => {
     }
   });
 
-  it("does not shrink dot tap targets below 44px on narrow viewports", () => {
+  it("fits eight pagination dots on phones with flex-shrink before dropping below 44px width", () => {
+    mockMatchMedia({ "(max-width: 47.99rem)": true });
+    const eight = Array.from({ length: 8 }, (_, index) => ({
+      key: `slide-${index}`,
+      title: `Slide ${index + 1}`,
+      media: <div data-testid={`slide-media-${index}`} />,
+    }));
+    render(<HeroCarousel slides={eight} labels={labels} autoAdvanceMs={1000} />);
+
+    expect(screen.getAllByTestId(/^hero-carousel-dot-/)).toHaveLength(8);
+    expect(screen.getByTestId("hero-carousel-pause")).toBeInTheDocument();
+
     const css = readFileSync(join(__dirname, "../styles/base.css"), "utf8");
-    expect(css).not.toMatch(/\.v-hero__dot[\s\S]{0,200}min-width:\s*24px/);
+    expect(css).toMatch(/flex:\s*0 1 44px/);
+    expect(css).toMatch(/min-width:\s*24px/);
+    expect(css).toMatch(/\.v-hero__pagination \.v-hero__pause[\s\S]*top:\s*var\(--sp-3\)/);
+
+    for (let index = 0; index < eight.length; index += 1) {
+      expect(screen.getByTestId(`hero-carousel-dot-${index}`)).toHaveStyle({
+        minHeight: "44px",
+      });
+    }
   });
 
   it("uses invisible edge zones (not visible arrow buttons) that stay focusable and labelled", () => {
@@ -302,6 +321,15 @@ describe("HeroCarousel", () => {
     expect(pause).toHaveAccessibleName("Pause");
     expect(pause.style.minWidth).toBe("44px");
     expect(pause.style.minHeight).toBe("44px");
+  });
+
+  it("keeps the pause button outside the bottom dot pill on narrow viewports", () => {
+    mockMatchMedia({ "(max-width: 47.99rem)": true });
+    render(<HeroCarousel slides={slides} labels={labels} autoAdvanceMs={1000} />);
+    const dotsRow = screen.getByTestId("hero-carousel-dots");
+    expect(dotsRow).toHaveClass("v-hero__pagination");
+    const pill = dotsRow.querySelector(".v-hero__dots-pill");
+    expect(pill?.contains(screen.getByTestId("hero-carousel-pause"))).toBe(false);
   });
 
   it("steps long headlines down one size so they hold two lines on phones", () => {

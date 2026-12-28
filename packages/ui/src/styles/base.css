@@ -1292,13 +1292,51 @@
 
 .v-hero__dots-pill {
   gap: var(--sp-1);
-}
-
-.v-hero__dots-pill {
   border-radius: var(--r-pill);
   padding: var(--sp-1);
   /* Glass card is surface-coloured (pale in light mode), so ink must be --text, not --panel-text. */
   color: var(--text);
+}
+
+.v-hero__pagination {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--sp-3) + var(--hero-overlap, 0px));
+  pointer-events: none;
+}
+
+/* Phones: pagination spans the slide so pause can sit top-right; dot pill fits 8 slides. */
+@media (max-width: 47.99rem) {
+  .v-hero__pagination {
+    top: 0;
+    bottom: 0;
+    align-items: flex-end;
+    padding-bottom: calc(var(--sp-3) + var(--hero-overlap, 0px));
+  }
+
+  .v-hero__pagination .v-hero__pause {
+    position: absolute;
+    top: var(--sp-3);
+    inset-inline-end: var(--sp-3);
+    bottom: auto;
+    z-index: 4;
+  }
+
+  .v-hero__dots-pill {
+    gap: 0;
+    padding: 0;
+  }
+
+  .v-hero__dot {
+    flex: 0 1 44px;
+    min-width: 24px;
+  }
+}
+
+@media (min-width: 48rem) {
+  .v-hero__pagination {
+    padding-inline: var(--sp-3);
+  }
 }
 
 .v-hero__pause {
