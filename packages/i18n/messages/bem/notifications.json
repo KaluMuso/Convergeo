@@ -8,8 +8,8 @@
     "stopReply": "Lemeni STOP ukuleka.",
     "stopKeyword": "STOP",
     "startKeyword": "START",
-    "stopConfirmation": "⚠ Mwalekele ukulandwa kwa ma-message ya marketing ya Convergeo. Ama-update ya order yakonka kuluma ukutumwa.",
-    "startConfirmation": "⚠ Mwalipokele ukulandwa kwa ma-update ya Convergeo. Lemeni STOP ukuleka."
+    "stopConfirmation": "⚠ You will not get any more WhatsApp messages from Convergeo. Your email settings have not changed, and order updates still go to your email if we have it. Reply START to turn WhatsApp back on.",
+    "startConfirmation": "⚠ WhatsApp messages from Convergeo are on again. Your email settings have not changed. Reply STOP to stop WhatsApp messages."
   },
   "whatsapp": {
     "order_confirmed": {
@@ -85,7 +85,7 @@
       "body": "⚠ You received a quote of {quote_price} on Convergeo. Open the app to review it. Reply STOP to opt out."
     },
     "service_quote_accepted": {
-      "body": "⚠ Good news! Your quote was accepted. A deposit of {deposit} (job total {total}) is secured in Convergeo escrow. Open the app to start the job."
+      "body": "⚠ Good news! Your quote was accepted. Deposit {deposit} (job total {total}). The customer still has to pay it. Wait for the payment before you start."
     }
   },
   "sms": {
@@ -288,6 +288,7 @@
       "kyc_suspended": "⚠ Your vendor verification was suspended.",
       "kyc_under_review": "⚠ Your verification is being reviewed.",
       "listing_removed": "⚠ One of your listings was removed.",
+      "product_not_accepted": "⚠ Your product {title} was not accepted, so your listing for it was removed. Reason: {note}",
       "listing_unpublished": "⚠ One of your listings was unpublished after a report.",
       "low_stock_alert": "⚠ One of your listings is running low on stock.",
       "payout_held": "⚠ A payout is on hold while we check your payout details.",

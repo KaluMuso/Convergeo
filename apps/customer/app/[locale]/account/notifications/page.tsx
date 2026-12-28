@@ -8,16 +8,19 @@ import { CustomerNotificationsPage } from "./notifications-client";
 
 import type { Metadata } from "next";
 
-export const metadata: Metadata = {
-  robots: {
-    index: false,
-    follow: false,
-  },
-};
-
 type PageProps = {
   params: Promise<{ locale: string }>;
 };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { locale } = await params;
+  if (!LOCALES.includes(locale as Locale)) {
+    return { robots: { index: false, follow: false } };
+  }
+  const messages = await notificationClientMessages(locale);
+  const t = createTranslator({ locale, messages, namespace: "notifications" });
+  return { title: t("center.title"), robots: { index: false, follow: false } };
+}
 
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));

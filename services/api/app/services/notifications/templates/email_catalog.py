@@ -97,6 +97,20 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p>We will email you again when it is ready for pickup or on its way. "
         "Track it any time in My orders at vergeo5.com.</p>",
     ),
+    # Goods order marked delivered (ORDER_DELIVERED_EMAIL_ENABLED): the report deadline.
+    "order_delivered_report": (
+        ORDERS,
+        "Your Convergeo order {order_id} was {delivered_word}",
+        "<p>Your order <strong>{order_id}</strong> was {delivered_word}.</p>"
+        "<p>If an item is faulty or not what you ordered, request a return "
+        "<strong>{report_by}</strong>.</p>"
+        "{return_links}"
+        "<p>Sign in first. You need to add at least one photo.</p>"
+        "<p>If you did not get this order, "
+        '<a href="{report_url}">report a problem</a> straight away and choose '
+        "<strong>Order not delivered</strong>.</p>"
+        "<p>If everything is fine, you do not need to do anything.</p>",
+    ),
     "order_refund_required": (
         ORDERS,
         "A refund is being arranged for order {order_id}",
@@ -109,8 +123,8 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     "rfq_reply": (
         ORDERS,
         "You have a new reply on Convergeo",
-        "<p>A provider replied to your request.</p>"
-        "<p>Open Convergeo and go to Quotes to read the message and answer.</p>",
+        # Sent to whichever side did not write the reply, so the words depend on who reads it.
+        "{rfq_reply_body}",
     ),
     "rfq_expired": (
         ORDERS,
@@ -149,7 +163,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         ORDERS,
         "A customer sent you a request on Convergeo",
         "<p>A customer opened a request with you.</p>"
-        "<p>Open the Convergeo vendor app and go to Requests to reply.</p>",
+        "<p>Open the Convergeo vendor app and go to Quote requests to answer.</p>",
     ),
     "enquiry_opened": (
         ORDERS,
@@ -162,7 +176,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         ORDERS,
         "A customer asked about your product on Convergeo",
         "<p>A customer asked a question about one of your products.</p>"
-        "<p>Convergeo support will help you answer it. You do not need to do anything yet.</p>",
+        "<p>Open the Convergeo vendor app and go to Product Q&amp;A to answer it.</p>",
     ),
     "review_received": (
         ORDERS,
@@ -210,7 +224,8 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         VENDORS,
         "Please resend a document for your Convergeo verification",
         "<p>We need a clearer or additional document to finish your verification.</p>"
-        "<p>Open the vendor app and go to Verification to upload it again.</p>",
+        "<p>Open the Convergeo vendor app and choose Fix your ID verification "
+        "to send it again.</p>",
     ),
     "kyc_suspended": (
         VENDORS,
@@ -236,6 +251,15 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "One of your Convergeo listings was removed",
         "<p>We removed one of your listings because it broke our marketplace rules.</p>"
         "<p>{note}</p>",
+    ),
+    "product_not_accepted": (
+        VENDORS,
+        "A product you added was not accepted on Convergeo",
+        "<p>We did not accept the product <strong>{product_title}</strong> for the Convergeo "
+        "catalogue, so your listing for it was removed. Customers can no longer see it.</p>"
+        "<p>Reason: {note}</p>"
+        "<p>If you can fix this, you can add the product again. If you are not sure, "
+        "contact support.</p>",
     ),
     "review_removed": (
         VENDORS,
@@ -300,6 +324,17 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         "<p>Open the admin app, go to Orders, and look under "
         "\u201cCash orders waiting for a call\u201d. Call the customer, then press "
         "\u201cConfirmed by phone\u201d on the order.</p>",
+    ),
+    # Ops: a paid order was cancelled and its refund did not start; money is owed by hand.
+    "admin_refund_owed": (
+        ORDERS,
+        "Refund owed: order {order_id} (K{amount})",
+        "<p>A paid order was cancelled and its refund may not have started by itself.</p>"
+        "<p>Order <strong>{order_id}</strong>: up to <strong>K{amount}</strong> may be owed "
+        "back to the buyer. We promised the money back within 24 hours.</p>"
+        "<p>Open the admin app, find the order, and check its refund and payout status "
+        "first. Pay by hand only if no refund or payout exists for it. "
+        "This email is sent once per order.</p>",
     ),
     # Ops: a shopper's report that needs a person (sent to the admins who handle support).
     "admin_order_support_request": (

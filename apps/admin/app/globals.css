@@ -1,10 +1,12 @@
 @import "tailwindcss";
 @import "@vergeo/ui/styles/theme.css";
 
-/* packages/ui is not in Tailwind's auto source scan (see theme.css): scan the
-   shared PageHeader (title/actions wrap) and StatCard (responsive value). */
-@source "../../../packages/ui/src/page-header.tsx";
-@source "../../../packages/ui/src/stat-card.tsx";
+/* packages/ui is not in Tailwind's auto scan, so any utility used only inside a shared
+   component was missing from the app CSS (empty radios, unticked-looking boxes, tiny
+   accent dots). Scan the whole folder so a new shared file can't be missed again. */
+@source "../../../packages/ui/src";
+@source not "../../../packages/ui/src/**/*.{test,stories,spec}.{ts,tsx}";
+@source not "../../../packages/ui/src/**/__snapshots__";
 
 html,
 body {

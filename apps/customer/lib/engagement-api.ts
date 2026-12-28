@@ -182,7 +182,7 @@ export async function setVendorFollow(vendorId: string, follow: boolean): Promis
 export async function subscribePriceDrop(
   listingId: string,
   targetPriceNgwee?: number,
-): Promise<"ok" | "signed_out" | "error"> {
+): Promise<"ok" | "needs_offers" | "saved" | "signed_out" | "error"> {
   const token = await getAccessToken();
   if (!token) {
     return "signed_out";
@@ -203,7 +203,15 @@ export async function subscribePriceDrop(
       },
       body: JSON.stringify(body),
     });
-    return response.ok ? "ok" : "error";
+    if (!response.ok) {
+      return "error";
+    }
+    const saved = (await response.json()) as { price_drop_email_ok?: boolean | null };
+    // No clear answer (emails off, older API): say it is saved and promise nothing.
+    if (saved.price_drop_email_ok === true) {
+      return "ok";
+    }
+    return saved.price_drop_email_ok === false ? "needs_offers" : "saved";
   } catch {
     return "error";
   }

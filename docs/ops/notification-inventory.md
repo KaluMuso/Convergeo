@@ -32,6 +32,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `order_shipped`          | customer | Order shipped                              | orders@        | DB trigger on outbox | yes                   |
 | `order_ready_pickup`     | customer | Order ready for pickup (PIN on order page) | orders@        | DB trigger on outbox | yes                   |
 | `order_delivered`        | customer | Order delivered                            | orders@        | DB trigger on outbox | yes                   |
+| `order_delivered_report` | customer | Goods delivered, report deadline (off)     | orders@        | From row above       | no                    |
 | `order_completed`        | customer | Order completed                            | orders@        | DB trigger on outbox | yes                   |
 | `order_cancelled`        | customer | Order cancelled                            | orders@        | DB trigger on outbox | yes                   |
 | `order_refund_required`  | customer | Vendor cancels a paid order                | orders@        | Dispatcher writes it | no                    |
@@ -45,6 +46,35 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `event_schedule_changed` | customer | Event date/venue changed                   | orders@        | Dispatcher writes it | yes                   |
 | `ticket_issued`          | customer | Tickets issued                             | orders@        | DB trigger on table  | yes                   |
 | `flag_dismissed`         | customer | Admin dismisses the user's report          | orders@        | Dispatcher writes it | no                    |
+
+`order_delivered_report` is email only, once per goods order, and is off unless
+`ORDER_DELIVERED_EMAIL_ENABLED=true`. If the `order_delivered` WhatsApp row would also turn into
+an email for that order, the dispatcher closes it without sending.
+A send whose outcome is unknown counts as possibly sent: nothing else is emailed by itself, the
+row stays `failed` with `delivery_unknown`, and the order gets an `order.delivered_email_unknown`
+entry in the admin audit log. Staff check the email provider's log before doing anything by hand.
+The row is parked only once that entry is written; until then it stays pending and is not resent.
+The switch is checked again just before each send: switched off, a queued email or retry is held
+(`delivered_email_switched_off`) and the ordinary message goes as usual.
+While the email has no outcome the ordinary message waits, for at most 2 hours
+(`DELIVERED_EMAIL_MAX_WAIT`). Then it is parked `failed` with `delivered_email_still_pending`,
+never sent by itself, and the order gets an `order.delivered_message_parked` audit-log entry.
+The 2 hours count while the dispatcher keeps looking; after a break of 30 minutes they restart, unless the wait was within 10 minutes of its end.
+Once one message of an order is parked, its other "delivered" messages are parked too.
+A message waiting because the audit log cannot be read or written has the same limit. At the
+limit, an error is logged with `alert=delivered_message_needs_staff`. Sentry gets one issue per
+order, so one email each, for the first 5 orders of a day (UTC) in each server process; later
+orders share one "more-orders" issue for that day, so it emails once. Every order still has its
+own log line. A restart starts the count again. With the log unreadable,
+the message is sent only if the outbox shows that the email did not go and nothing of the order
+is parked; otherwise it is parked. If that send fails and is retried, the retry waits the same
+limit again. With the log refusing writes, a message to be parked is
+retried for 30 minutes more and then parked without its audit-log entry.
+A wait that has run out stays run out: if parking fails it is retried, and the message is not sent.
+If the message was still open when the email was then sent, `order.delivered_message_not_needed`
+follows the "parked" entry: nothing needs doing. No such line proves nothing either way.
+If the buyer's profile cannot be read, the email is not sent: it is retried for the same 2 hours,
+then fails as `delivered_email_recipient_unreadable`, and the ordinary message is parked too.
 
 ## Vendor, transactional
 
@@ -73,6 +103,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `kyc_revoked`                   | vendor | KYC revoked                              | vendors@       | Dispatcher writes it | no                    |
 | `listing_unpublished`           | vendor | Moderation: listing unpublished          | vendors@       | Dispatcher writes it | no                    |
 | `listing_removed`               | vendor | Moderation: listing removed              | vendors@       | Dispatcher writes it | no                    |
+| `product_not_accepted`          | vendor | Moderation: new product not accepted     | vendors@       | Dispatcher writes it | no                    |
 | `review_removed`                | vendor | Moderation: review removed               | vendors@       | Dispatcher writes it | no                    |
 | `vendor_warned`                 | vendor | Moderation: warning                      | vendors@       | Dispatcher writes it | no                    |
 | `vendor_suspended`              | vendor | Moderation: suspension                   | vendors@       | Dispatcher writes it | no                    |
@@ -108,6 +139,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `dispatch_stale_alert`           | ops | Courier did not accept      | orders@        | -      | yes                   |
 | `vendor_order_unconfirmed_alert` | ops | Vendor slow to confirm      | none           | -      | yes                   |
 | `admin_cod_confirm_call`         | ops | Cash order needs a call     | orders@        | -      | no                    |
+| `admin_refund_owed`              | ops | Refund owed, paid by hand   | orders@        | -      | no                    |
 | `payout_failure_alert`           | ops | Founder alert via n8n email | none           | -      | no                    |
 | `admin_order_support_request`    | ops | Shopper problem report      | orders@        | -      | no                    |
 | `admin-support-reply`            | ops | Admin support reply         | none           | -      | no                    |
@@ -120,8 +152,8 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `vendor_weekly_digest`    | vendor   | Weekly digest               | vendors@       | DB trigger on outbox | yes                   |
 | `points_earned`           | customer | Loyalty points              | none           | DB trigger on outbox | yes                   |
 | `birthday_greeting`       | customer | Birthday offer              | none           | DB trigger on outbox | yes                   |
-| `price_drop_alert`        | customer | Saved item price drop       | none           | -                    | no                    |
-| `back_in_stock_alert`     | customer | Saved item restocked        | none           | -                    | no                    |
+| `price_drop_alert`        | customer | Saved item price drop       | orders@ (off)  | -                    | no                    |
+| `back_in_stock_alert`     | customer | Saved item restocked        | orders@ (off)  | -                    | no                    |
 | `saved_search_alert`      | customer | Saved search match          | none           | -                    | no                    |
 | `review_request`          | customer | Review nudge                | orders@        | -                    | no                    |
 | `abandoned_cart_recovery` | customer | Cart nudge                  | orders@        | -                    | no                    |
@@ -139,7 +171,13 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
   the vendor owner cannot be resolved yet. Email copy and in-app type exist; add the vendor
   id to the payload before turning that lane on.
 - `otp_login`: login codes are sent by Supabase Auth email, not this outbox.
-- Marketing nudges (price drop, back in stock, saved search, review request, abandoned
-  cart, KYC nudge) have no email copy by design until consent rules for email are agreed.
+- Saved search alerts have no email copy by design until consent rules for email are agreed.
+- Price drop and back in stock emails (#1389) are off by default (`LISTING_ALERT_EMAILS`).
+  Back in stock: the per-item subscription is the consent. Price drop: the person must also have
+  ticked "Send me offers" (checked at sending time; King, 27 Dec 2026). Email switched off in
+  the profile wins for both. A price drop reached before the tick is not emailed later.
+  Before switching it on or off, let queued alert rows drain: a row queued in one mode is
+  not sent correctly in the other. The tick uses up alerts while emails are off, so a
+  restock alert that fired then does not email later.
 - `order_status_changed` and the lifecycle `order_confirmed`/`order_shipped` can both fire
   for one vendor action; customers may see two bell rows (pre-existing).

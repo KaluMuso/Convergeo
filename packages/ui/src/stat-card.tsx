@@ -22,11 +22,11 @@ function cx(...parts: Array<string | false | undefined>): string {
 const deltaStyle: Record<"up" | "down" | "neutral", { background: string; color: string }> = {
   up: {
     background: "color-mix(in srgb, var(--success) 12%, transparent)",
-    color: "var(--success)",
+    color: "var(--success-ink)",
   },
   down: {
     background: "color-mix(in srgb, var(--danger) 12%, transparent)",
-    color: "var(--danger)",
+    color: "var(--danger-ink)",
   },
   neutral: { background: "var(--bg-2)", color: "var(--text-2)" },
 };

@@ -63,6 +63,8 @@ INVENTORY: tuple[Entry, ...] = (
         "order_ready_pickup", "customer", "Order ready for pickup (PIN on order page)", "db_trigger"
     ),
     _e("order_delivered", "customer", "Order delivered", "db_trigger"),
+    # Email only: the bell for this event comes from the ``order_delivered`` row above.
+    _e("order_delivered_report", "customer", "Goods delivered: report deadline", "n/a"),
     _e("order_completed", "customer", "Order completed", "db_trigger"),
     _e("order_cancelled", "customer", "Order cancelled", "db_trigger"),
     _e("order_refund_required", "customer", "Vendor cancels a paid order", "python"),
@@ -73,7 +75,7 @@ INVENTORY: tuple[Entry, ...] = (
     _e("rfq_quoted", "customer", "Provider sends a quote", "db_trigger"),
     _e("rfq_reply", "auto", "Counterparty replies on a request", "python"),
     _e("rfq_expired", "customer", "Request expired with no quote", "python"),
-    _e("enquiry_reply", "customer", "Seller replies to a question", "python"),
+    _e("enquiry_reply", "customer", "Seller replies to a question", "python", "/account/enquiries"),
     _e("event_cancelled", "customer", "Event cancelled", "python", "/account/tickets"),
     _e(
         "event_schedule_changed",
@@ -89,7 +91,7 @@ INVENTORY: tuple[Entry, ...] = (
     _e("service_quote_accepted", "vendor", "Customer accepts a quote", "db_trigger"),
     _e("rfq_opened", "vendor", "Customer opens a request", "db_trigger"),
     _e("rfq_job_broadcast", "vendor", "Job matches the vendor's category", "db_trigger"),
-    _e("enquiry_opened", "vendor", "Customer asks a question", "python"),
+    _e("enquiry_opened", "vendor", "Customer asks a question", "python", "/enquiries"),
     _e("product_question_asked", "vendor", "Customer asks a product question", "python"),
     _e("review_received", "vendor", "Customer leaves a review", "python"),
     _e("return-vendor-action-required", "vendor", "Customer starts a return", "python"),
@@ -115,6 +117,13 @@ INVENTORY: tuple[Entry, ...] = (
     _e("kyc_revoked", "vendor", "KYC revoked", "python", "/onboarding/status"),
     _e("listing_unpublished", "vendor", "Moderation: listing unpublished", "python"),
     _e("listing_removed", "vendor", "Moderation: listing removed", "python"),
+    _e(
+        "product_not_accepted",
+        "vendor",
+        "Moderation: new product not accepted",
+        "python",
+        "/listings",
+    ),
     _e("review_removed", "vendor", "Moderation: review removed", "python"),
     _e("vendor_warned", "vendor", "Moderation: warning", "python"),
     _e("vendor_suspended", "vendor", "Moderation: suspension", "python"),
@@ -143,6 +152,7 @@ INVENTORY: tuple[Entry, ...] = (
     _e("dispatch_stale_alert", "ops", "Courier did not accept", "n/a", kind=_OPS),
     _e("vendor_order_unconfirmed_alert", "ops", "Vendor slow to confirm", "n/a", kind=_OPS),
     _e("admin_cod_confirm_call", "ops", "Cash order needs a confirmation call", "n/a", kind=_OPS),
+    _e("admin_refund_owed", "ops", "Refund owed on a cancelled paid order", "n/a", kind=_OPS),
     _e("payout_failure_alert", "ops", "Founder alert via n8n email", "n/a", kind=_OPS),
     _e("admin_order_support_request", "ops", "Shopper problem report to support", "n/a", kind=_OPS),
     _e("admin-support-reply", "ops", "Admin support reply", "n/a", kind=_OPS),
@@ -214,6 +224,25 @@ def _type_for(template: str) -> str:
     return template.replace("-", "_")
 
 
+#: Where a tap on a python-written notice goes when the table above gives no path.
+#: Paths are inside the recipient's own app (customer or vendor).
+_IN_APP_LINKS: dict[str, str] = {
+    "review_received": "/reviews",
+    "review_removed": "/reviews",
+    "return-vendor-action-required": "/returns",
+    "product_question_asked": "/questions",
+    "low_stock_alert": "/listings",
+    "listing_removed": "/listings",
+    "listing_unpublished": "/listings",
+    "clip_approved": "/clips",
+    "clip_rejected": "/clips",
+    "clip_taken_down": "/clips",
+    "payout_held": "/payouts",
+    "payout_method_changed": "/payouts",
+    "rfq_expired": "/account/jobs",
+}
+
+
 def in_app_spec(
     template: str | None, payload: dict[str, Any], recipient_id: str
 ) -> dict[str, Any] | None:
@@ -231,7 +260,17 @@ def in_app_spec(
     title = payload.get("event_title")
     if isinstance(title, str) and title:
         params["title"] = title[:120]
-    link = entry.link_path
+    if template == "product_not_accepted":
+        # The bell must say which product and why: the listing is gone, so the link alone
+        # cannot show it.
+        # Kept short: the table limits params to 1024 bytes and Chinese text is 3 bytes a letter.
+        product = payload.get("title")
+        params["title"] = product[:60] if isinstance(product, str) and product else "a product"
+        note = payload.get("note")
+        params["note"] = note[:120] if isinstance(note, str) else ""
+    link = entry.link_path or _IN_APP_LINKS.get(template)
+    if template == "rfq_reply":
+        link = "/account/quotes" if audience == "customer" else "/rfq"
     if template in ("order_refund_required",) and isinstance(order_id, str) and order_id:
         link = f"/account/orders/{order_id}"
     return {

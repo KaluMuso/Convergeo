@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchRead, isConnectionFailure } from "./fetch-read";
+import { fetchRead, hasUsedRetry, isConnectionFailure } from "./fetch-read";
 
 function connectError(code: string): TypeError {
   const error = new TypeError("fetch failed");
@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe("fetchRead retries a loading page once", () => {
-  it.each(["ETIMEDOUT", "ECONNRESET"])(
+  it.each(["ETIMEDOUT", "ECONNRESET", "UND_ERR_SOCKET"])(
     "retries a GET after %s and returns the second answer",
     async (code) => {
       const fetchMock = vi
@@ -33,6 +33,27 @@ describe("fetchRead retries a loading page once", () => {
       expect(fetchMock).toHaveBeenCalledTimes(2);
     },
   );
+
+  it("gives up after one retry when the other side closes both times", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(connectError("UND_ERR_SOCKET"));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchRead("https://api.example/x", undefined, 0)).rejects.toThrow("fetch failed");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("marks the error it throws after using its retry, and only then", async () => {
+    const second = connectError("UND_ERR_HEADERS_TIMEOUT");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockRejectedValueOnce(connectError("UND_ERR_SOCKET")).mockRejectedValueOnce(second),
+    );
+    await expect(fetchRead("https://api.example/x", undefined, 0)).rejects.toBe(second);
+    expect(hasUsedRetry(second)).toBe(true);
+    const unretried = connectError("UND_ERR_HEADERS_TIMEOUT");
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(unretried));
+    await expect(fetchRead("https://api.example/x", undefined, 0)).rejects.toBe(unretried);
+    expect(hasUsedRetry(unretried)).toBe(false);
+  });
 
   it("retries a HEAD request", async () => {
     const fetchMock = vi
@@ -86,7 +107,8 @@ describe("fetchRead retries a loading page once", () => {
   it("recognises connection failures only", () => {
     expect(isConnectionFailure(connectError("ECONNRESET"))).toBe(true);
     expect(isConnectionFailure(new Error("fetch failed"))).toBe(false);
-    // bare undici "fetch failed" without a known code, and a server-closed socket
+    // a bare undici "fetch failed" does not; a server-closed socket is retried by
+    // fetchRead but is not a "could not connect" failure for the page loaders
     expect(isConnectionFailure(new TypeError("fetch failed"))).toBe(false);
     expect(isConnectionFailure(connectError("UND_ERR_SOCKET"))).toBe(false);
   });
@@ -151,7 +173,7 @@ describe("fetchRead never sends a saving request twice", () => {
   it.each(savingInits)(
     "%s is attempted exactly once when the connection drops",
     async (_name, init) => {
-      const fetchMock = vi.fn().mockRejectedValue(connectError("ECONNRESET"));
+      const fetchMock = vi.fn().mockRejectedValue(connectError("UND_ERR_SOCKET"));
       vi.stubGlobal("fetch", fetchMock);
       await expect(fetchRead("https://api.example/orders", init, 0)).rejects.toThrow(
         "fetch failed",

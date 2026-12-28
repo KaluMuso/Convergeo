@@ -10,6 +10,7 @@ from app.core.auth import CurrentUser, require_moderator, require_role
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
+from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.vendor_plans.canonical_photos import seed_canonical_images_from_listings
 from app.services.vendor_plans.resolver import shared_photos_enabled
 from app.settings import get_settings
@@ -869,6 +870,28 @@ def transition_canonical_moderation(
         }, False
 
     # reject: remove draft listings, delete pending canonical
+    shops_response = (
+        _table(service_client, "vendor_listings")
+        .select("vendor_id")
+        .eq("product_id", product_id)
+        .in_("status", ["draft", "active", "paused"])
+        .execute()
+    )
+    shop_ids = sorted(
+        {str(row["vendor_id"]) for row in _rows(shops_response) if row.get("vendor_id")}
+    )
+    if not shop_ids:
+        # A first try may have removed the listings and then failed before the product was
+        # deleted. On the repeat those shops are still owed their message (sending it again
+        # is harmless: the outbox keeps one row per product and shop).
+        earlier = (
+            _table(service_client, "vendor_listings")
+            .select("vendor_id")
+            .eq("product_id", product_id)
+            .eq("status", "removed")
+            .execute()
+        )
+        shop_ids = sorted({str(row["vendor_id"]) for row in _rows(earlier) if row.get("vendor_id")})
     listings_response = (
         _table(service_client, "vendor_listings")
         .update({"status": "removed"})
@@ -895,6 +918,8 @@ def transition_canonical_moderation(
         "status": "rejected",
         "listings_updated": listings_updated,
         "reason": reason.strip() if reason else None,
+        "vendor_ids": shop_ids,
+        "product_name": str(product.get("name") or ""),
     }, False
 
 
@@ -1056,6 +1081,53 @@ def patch_canonical_product_details(
     )
 
 
+def _tell_shops_product_not_accepted(
+    service_client: ServiceRoleClient, product_id: str, result: dict[str, Any]
+) -> None:
+    """Tell each shop whose listing was removed that the product was not accepted.
+
+    Without this the listing just disappears. Never raises: the decision is already made.
+    """
+    for vendor_id in result.get("vendor_ids") or []:
+        try:
+            enqueue_outbox_row(
+                service_client.client,
+                event_type="product_not_accepted",
+                entity_id=f"{product_id}:{vendor_id}",
+                channel="email",
+                template="product_not_accepted",
+                payload={
+                    "vendor_id": str(vendor_id),
+                    "product_id": product_id,
+                    "title": result.get("product_name") or "",
+                    "note": result.get("reason") or "",
+                },
+            )
+        except Exception:
+            logger.warning(
+                "product-not-accepted notification failed for %s", vendor_id, exc_info=True
+            )
+
+
+def _decision_already_logged(
+    service_client: ServiceRoleClient, action: str, product_id: str
+) -> bool:
+    """True when the audit log already holds this decision for the product (fails open)."""
+    try:
+        rows = _rows(
+            _table(service_client, "audit_log")
+            .select("id")
+            .eq("action", action)
+            .eq("entity_id", product_id)
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        logger.warning("audit lookup failed for %s", product_id, exc_info=True)
+        return False
+    return bool(rows)
+
+
 @canonical_router.patch("/{product_id}/status", response_model=CanonicalStatusResponse)
 def patch_canonical_product_status(
     product_id: UUID,
@@ -1087,13 +1159,21 @@ def patch_canonical_product_status(
         seeded = _seed_canonical_photos(service_client, product_id_str)
         if seeded:
             after["canonical_images_seeded"] = seeded
-    recorder.record(
-        action=f"admin.products.canonical.{body.status}",
-        entity_type="product",
-        entity_id=product_id_str,
-        before=before,
-        after=after,
-    )
+    if str(result["status"]) == "rejected":
+        _tell_shops_product_not_accepted(service_client, product_id_str, result)
+    action = f"admin.products.canonical.{body.status}"
+    # An identical repeat (a double click, a replayed request) changed nothing, so it must
+    # not add a second line saying this admin made the decision. But a first try can fail
+    # after the status was already changed and before its line was written; then the
+    # repeat is the only chance to log it, so it is skipped only when a line exists.
+    if not idempotent or not _decision_already_logged(service_client, action, product_id_str):
+        recorder.record(
+            action=action,
+            entity_type="product",
+            entity_id=product_id_str,
+            before=before,
+            after=after,
+        )
     return CanonicalStatusResponse(
         product_id=product_id,
         status=str(result["status"]),

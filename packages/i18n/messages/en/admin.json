@@ -202,6 +202,24 @@
           "alt": "Return photo {number}"
         }
       },
+      "refundsOwed": {
+        "title": "Refunds owed",
+        "subtitle": "Paid orders that were cancelled and have not been refunded yet. Read-only: this list moves no money.",
+        "promise": "Buyers are promised a refund within {hours} hours. Refunds are sent by hand.",
+        "byHandNote": "A refund sent by hand stays on this list for now. Check the Hand payments sheet before you pay, so nobody is paid twice. Orders that never arrived but were not cancelled are not shown here.",
+        "empty": "No cancelled paid orders are waiting for a refund.",
+        "retry": "Try again",
+        "permissionDenied": "You do not have permission to view refunds owed.",
+        "error": "Could not load refunds owed.",
+        "cancelledAt": "Cancelled {at}",
+        "dueBy": "Refund due by {at}",
+        "left": "{h} h {m} min left",
+        "late": "{h} h {m} min late",
+        "cutOff": "Only the 200 oldest rows are shown and more orders are waiting. Ask for the list to be extended before you rely on it.",
+        "releasedToShop": "Some or all of this order's money was already released to the shop. Check the amount before you refund.",
+        "refundStarted": "A refund has been started.",
+        "openOrder": "Open order"
+      },
       "whatsappOutbox": {
         "title": "WhatsApp outbox",
         "subtitle": "Recent WhatsApp notification queue rows — destinations masked. Read-only.",
@@ -897,7 +915,7 @@
       "review": "Review",
       "approve": "Approve",
       "reject": "Reject",
-      "rejectReasonShort": "Reason (min 3 characters)",
+      "rejectReasonShort": "Reason (min 3 characters). The shop will see it.",
       "dialog": {
         "title": "Review canonical product",
         "images": "Listing images",
@@ -907,7 +925,7 @@
         "approve": "Approve",
         "reject": "Reject",
         "rejectReason": "Rejection reason",
-        "rejectReasonPlaceholder": "Explain why this product was rejected",
+        "rejectReasonPlaceholder": "Explain why this product was rejected. The shop will see it.",
         "cancel": "Cancel",
         "submitting": "Saving…",
         "success": "Decision recorded.",
@@ -1357,6 +1375,20 @@
       "error": "Could not load the cash orders waiting for a call.",
       "retry": "Try again"
     },
+    "codPhoneCalls": {
+      "noAnswer": "No answer",
+      "noAnswerCount": "{count, plural, one {# call without an answer, at {at}} other {# calls without an answer, last at {at}}}",
+      "undo": "Undo the confirmation",
+      "undoQuestion": "Undo the phone confirmation? The order can't be sent until someone confirms it again.",
+      "undoYes": "Yes, undo",
+      "undoNo": "Keep it",
+      "courierBooked": "A courier is booked for this order. Cancel the courier first, then undo the confirmation.",
+      "confirmedAgain": "Someone confirmed this order again just now, so nothing was undone. Check the time of the new confirmation before you undo it.",
+      "ownShop": "This order is from your own shop. Ask another admin to handle the call.",
+      "phoneNeeded": "Your account has no confirmed phone number, so we can't check this is not your own shop. Ask a superadmin to handle the call.",
+      "failure": "Could not save this. Refresh the page and try again.",
+      "permissionDenied": "You do not have permission to record this call."
+    },
     "codPhoneConfirm": {
       "checkoutPhoneLabel": "Phone typed at checkout (not verified)",
       "checkoutPhoneMissing": "No phone number was typed at checkout. Ask the shop or customer another way.",
@@ -1370,7 +1402,8 @@
       "permissionDenied": "You do not have permission to record phone confirmation.",
       "requiredForDispatch": "Confirm this COD order by phone before dispatch.",
       "notApplicable": "Not a cash-on-delivery order.",
-      "ownShop": "This order is from your own shop. Ask another admin to call and confirm it."
+      "ownShop": "This order is from your own shop. Ask another admin to call and confirm it.",
+      "phoneNeeded": "Your account has no confirmed phone number, so we can't check this is not your own shop. Ask a superadmin to confirm it."
     },
     "delivery": {
       "title": "Delivery and cash",
@@ -2737,7 +2770,7 @@
     },
     "overview": {
       "commercialTitle": "Orders and payments",
-      "commercialHint": "From orders and payments only. Paid means a successful payment.",
+      "commercialHint": "From orders and payments only. Paid means a successful online payment, or cash recorded as collected.",
       "behaviourTitle": "Shopper behaviour",
       "dailyTitle": "Paid GMV by day",
       "reconciliation": {
@@ -3454,6 +3487,7 @@
     "statusLabel": "Status: {status}",
     "heldBy": "{action, select, hide {Hidden} block {Blocked} other {Held}} by admin: {reason}",
     "vendorSuspendedNote": "Vendor not active — hidden everywhere until the vendor is restored.",
+    "demoMediaNote": "Not shown to customers: it uses demo or placeholder photos. Real photos are needed before it appears.",
     "open": "Open on site",
     "copyId": "Copy ID",
     "productLine": "Product: {name}",

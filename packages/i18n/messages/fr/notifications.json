@@ -8,8 +8,8 @@
     "stopReply": "Répondez STOP pour vous désabonner.",
     "stopKeyword": "STOP",
     "startKeyword": "START",
-    "stopConfirmation": "Vous êtes désabonné des messages marketing Convergeo. Les mises à jour de commande vous seront toujours envoyées.",
-    "startConfirmation": "Vous êtes abonné aux mises à jour Convergeo. Répondez STOP pour vous désabonner."
+    "stopConfirmation": "Vous ne recevrez plus de messages WhatsApp de Convergeo. Vos réglages d'e-mail n'ont pas changé, et les nouvelles de vos commandes arrivent toujours par e-mail si nous avons votre adresse. Répondez START pour réactiver WhatsApp.",
+    "startConfirmation": "Les messages WhatsApp de Convergeo sont réactivés. Vos réglages d'e-mail n'ont pas changé. Répondez STOP pour arrêter les messages WhatsApp."
   },
   "whatsapp": {
     "order_confirmed": {
@@ -77,7 +77,7 @@
       "body": "Vous avez reçu un devis de {quote_price} sur Convergeo. Ouvrez l'application pour le consulter. Répondez STOP pour vous désabonner."
     },
     "service_quote_accepted": {
-      "body": "Bonne nouvelle ! Votre devis a été accepté. Un acompte de {deposit} (total du travail {total}) est sécurisé dans le séquestre Convergeo. Ouvrez l'application pour démarrer."
+      "body": "Bonne nouvelle ! Votre devis a été accepté. Acompte : {deposit} (total du travail {total}). Le client doit encore le payer. Attendez le paiement avant de commencer."
     },
     "event_cancelled": {
       "body": "L'événement Convergeo « {event_title} » du {event_date} a été annulé. {refund_detail} Répondez STOP pour vous désabonner.",
@@ -306,6 +306,7 @@
       "kyc_suspended": "Votre vérification vendeur a été suspendue.",
       "kyc_under_review": "Votre vérification est en cours d'examen.",
       "listing_removed": "Une de vos annonces a été supprimée.",
+      "product_not_accepted": "Votre produit {title} n'a pas été accepté ; votre annonce a donc été supprimée. Motif : {note}",
       "listing_unpublished": "Une de vos annonces a été dépubliée après un signalement.",
       "low_stock_alert": "Le stock de l'une de vos annonces est bas.",
       "payout_held": "Un versement est suspendu pendant la vérification de vos informations.",

@@ -16,6 +16,12 @@ export type ReportProblemLabels = {
   categoryWrong: string;
   categoryNotDelivered: string;
   categoryOther: string;
+  itemLabel: string;
+  itemChoose: string;
+  itemUnnamed: string;
+  /** Shown after the name of a free gift, e.g. "free gift". */
+  itemGift: string;
+  itemRequired: string;
   descriptionLabel: string;
   descriptionPlaceholder: string;
   evidenceLabel: string;
@@ -34,8 +40,18 @@ export type ReportProblemLabels = {
 
 type ProblemCategory = "faulty" | "wrong" | "not_delivered" | "other";
 
+export type ReportProblemItem = {
+  id: string;
+  title: string | null;
+  variant?: string | null;
+  /** A free gift that came with another item. */
+  gift?: boolean;
+};
+
 type ReportProblemBlockProps = {
   orderId: string;
+  /** The order's items. With more than one, a faulty or wrong-item report must say which. */
+  items: ReportProblemItem[];
   accessToken: string;
   status: string;
   labels: ReportProblemLabels;
@@ -82,8 +98,14 @@ function successMessage(route: ReportResponse["route"], labels: ReportProblemLab
   }
 }
 
+/** Faulty and wrong-item reports are about one item; the other kinds are about the order. */
+function categoryNeedsItem(category: ProblemCategory): boolean {
+  return category === "faulty" || category === "wrong";
+}
+
 export function ReportProblemBlock({
   orderId,
+  items,
   accessToken,
   status,
   labels,
@@ -92,6 +114,8 @@ export function ReportProblemBlock({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState<ProblemCategory>("faulty");
   const [description, setDescription] = useState("");
+  const [itemId, setItemId] = useState("");
+  const [itemError, setItemError] = useState<string | undefined>();
   const [evidencePaths, setEvidencePaths] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -167,6 +191,12 @@ export function ReportProblemBlock({
       setDescriptionError(labels.requiredDescription);
       return;
     }
+    const needsItem = items.length > 1 && categoryNeedsItem(category);
+    if (needsItem && !itemId) {
+      setItemError(labels.itemRequired);
+      return;
+    }
+    setItemError(undefined);
     setDescriptionError(undefined);
     setFormError(undefined);
     setSubmitting(true);
@@ -181,6 +211,7 @@ export function ReportProblemBlock({
           category,
           description: trimmed,
           evidence_paths: evidencePaths,
+          ...(needsItem ? { order_item_id: itemId } : {}),
         }),
       });
       setSubmitted(true);
@@ -201,6 +232,8 @@ export function ReportProblemBlock({
     category,
     description,
     evidencePaths,
+    itemId,
+    items.length,
     labels,
     orderId,
     router,
@@ -240,7 +273,10 @@ export function ReportProblemBlock({
               className="min-h-11 w-full rounded border border-border bg-bg px-3 text-sm text-display-ink"
               value={category}
               disabled={!canReport || submitting}
-              onChange={(event) => setCategory(event.target.value as ProblemCategory)}
+              onChange={(event) => {
+                setCategory(event.target.value as ProblemCategory);
+                setItemError(undefined);
+              }}
             >
               <option value="faulty">{labels.categoryFaulty}</option>
               <option value="wrong">{labels.categoryWrong}</option>
@@ -248,6 +284,29 @@ export function ReportProblemBlock({
               <option value="other">{labels.categoryOther}</option>
             </select>
           </FormField>
+
+          {items.length > 1 && categoryNeedsItem(category) ? (
+            <FormField id="problem-item" label={labels.itemLabel} errorMessage={itemError}>
+              <select
+                className="min-h-11 w-full rounded border border-border bg-bg px-3 text-sm text-display-ink"
+                value={itemId}
+                disabled={!canReport || submitting}
+                onChange={(event) => {
+                  setItemId(event.target.value);
+                  setItemError(undefined);
+                }}
+              >
+                <option value="">{labels.itemChoose}</option>
+                {items.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title ?? labels.itemUnnamed}
+                    {item.variant ? ` (${item.variant})` : ""}
+                    {item.gift ? ` - ${labels.itemGift}` : ""}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          ) : null}
 
           <FormField
             id="problem-description"
