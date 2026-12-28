@@ -9,8 +9,6 @@ import { HELP_CATEGORIES, searchArticles, type HelpSearchDoc } from "../_lib/sea
 type HelpSearchProps = {
   index: HelpSearchDoc[];
   locale: string;
-  /** When false, empty-search hints point to the contact form instead of call/WhatsApp. */
-  supportChannels?: boolean;
 };
 
 function ArticleLink({ doc, locale }: { doc: HelpSearchDoc; locale: string }) {
@@ -27,7 +25,7 @@ function ArticleLink({ doc, locale }: { doc: HelpSearchDoc; locale: string }) {
   );
 }
 
-export function HelpSearch({ index, locale, supportChannels = true }: HelpSearchProps) {
+export function HelpSearch({ index, locale }: HelpSearchProps) {
   const t = useTranslations("marketing.help");
   const [query, setQuery] = useState("");
 
@@ -67,9 +65,7 @@ export function HelpSearch({ index, locale, supportChannels = true }: HelpSearch
           {results.length === 0 ? (
             <div className="rounded-lg border border-border bg-bg-2 p-4 py-8 text-center lg:p-5">
               <p className="font-body text-text">{t("search.noResults")}</p>
-              <p className="mt-1 text-sm text-text-2">
-                {t(supportChannels ? "search.noResultsHint" : "search.noResultsHintNoPhone")}
-              </p>
+              <p className="mt-1 text-sm text-text-2">{t("search.noResultsHint")}</p>
             </div>
           ) : (
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

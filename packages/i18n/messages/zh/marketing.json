@@ -101,17 +101,15 @@
     "hero": {
       "eyebrow": "帮助中心",
       "headline": "我们能帮您什么？",
-      "subhead": "搜索答案，或按主题浏览。仍需帮助？请发送邮件至 support@vergeo5.com 或致电支持团队。",
-      "subheadNoPhone": "⚠ 搜索答案，或按主题浏览。仍需帮助？请给我们留言。"
+      "subhead": "搜索答案，或按主题浏览。仍需帮助？请发送邮件至 support@vergeo5.com 或致电支持团队。"
     },
     "search": {
       "label": "搜索帮助文章",
-      "placeholder": "⚠ 搜索帮助主题",
+      "placeholder": "搜索——例如：付款、配送、退款",
       "clear": "清除搜索",
       "resultsCount": "{count, plural, =0 {未找到文章} one {# 篇文章} other {# 篇文章}}",
       "noResults": "没有文章与您的搜索匹配。",
-      "noResultsHint": "请尝试其他关键词，或发送邮件至 support@vergeo5.com。",
-      "noResultsHintNoPhone": "⚠ 请尝试其他关键词，或给我们留言。"
+      "noResultsHint": "请尝试其他关键词，或发送邮件至 support@vergeo5.com。"
     },
     "categories": {
       "buying": "购买与支付",
@@ -134,8 +132,7 @@
       "heading": "没有找到答案？",
       "contact": "给我们留言",
       "phone": "致电 {phone}",
-      "body": "请发送邮件至 support@vergeo5.com 或致电支持团队。我们的服务时间为周一至周六 08:00 至 18:00。",
-      "bodyNoPhone": "⚠ 请给我们留言。我们的服务时间为周一至周六 08:00 至 18:00。"
+      "body": "请发送邮件至 support@vergeo5.com 或致电支持团队。我们的服务时间为周一至周六 08:00 至 18:00。"
     }
   },
   "notFound": {

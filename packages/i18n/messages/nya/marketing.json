@@ -52,15 +52,8 @@
     "meta": {
       "description": "⚠ Answers about payments, delivery, returns, tickets and selling on Convergeo."
     },
-    "hero": {
-      "subheadNoPhone": "⚠ Search for an answer, or look by topic. Still stuck? Send us a message."
-    },
     "search": {
-      "placeholder": "⚠ Search help topics",
-      "noResultsHintNoPhone": "⚠ Try a different word, or send us a message."
-    },
-    "cta": {
-      "bodyNoPhone": "⚠ Send us a message. We answer Monday to Saturday, 08:00 to 18:00."
+      "placeholder": "⚠ Search — e.g. payment, delivery, refund"
     },
     "categories": {
       "escrow": "⚠ Payments & safety"
