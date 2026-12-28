@@ -499,7 +499,7 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
           locale={locale}
           initialQuery={query || (normalized.status === "invalid" ? (q?.trim() ?? "") : "")}
           autoFocus={!query && normalized.status !== "invalid"}
-          preferPageLevelRecents={!query}
+          preferPageLevelRecents
           labels={{
             placeholder: t("placeholder"),
             submit: t("submit"),
