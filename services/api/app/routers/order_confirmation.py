@@ -237,21 +237,40 @@ def _order_item_ids(service_client: _StorageServiceClient, order_id: str) -> lis
     return [str(row["id"]) for row in _rows(response) if row.get("id")]
 
 
+def _item_title(service_client: _StorageServiceClient, order_id: str, item_id: str) -> str:
+    rows = _rows(
+        service_client.client.table("order_items")
+        .select("id, title_snapshot")
+        .eq("order_id", order_id)
+        .eq("id", item_id)
+        .execute()
+    )
+    title = rows[0].get("title_snapshot") if rows else None
+    return str(title) if title else "Item"
+
+
 def _send_to_support(
     *,
     order_id: str,
     category: ProblemCategory,
     description: str,
     evidence_paths: list[str],
+    item_id: str | None = None,
+    item_line: str | None = None,
 ) -> None:
-    # Stable per (order, kind, words): a double tap or retry is the same report, so support
-    # is emailed once. A different report on the same order is a new one.
+    # Stable per (order, kind, item, words): a double tap or retry is the same report, so
+    # support is emailed once. A different report on the same order is a new one.
     digest = hashlib.sha256(description.strip().encode("utf-8")).hexdigest()
+    seed = f"report:{order_id}:{category}:{digest}"
+    if item_id is not None:
+        seed = f"report:{order_id}:{category}:{item_id}:{digest}"
+    # The item and why a person is needed come first; the buyer's own words follow unchanged.
+    words = f"{item_line}\n\n{description}" if item_line else description
     queue_support_request(
-        request_id=str(uuid5(NAMESPACE_URL, f"report:{order_id}:{category}:{digest}")),
+        request_id=str(uuid5(NAMESPACE_URL, seed)),
         order_id=order_id,
         category_label=CATEGORY_LABELS[category],
-        description=description,
+        description=words,
         evidence_count=len(evidence_paths),
     )
 
@@ -327,6 +346,26 @@ async def confirm_received(
         status="completed",
         already_confirmed=False,
     )
+
+
+REASON_RETURN_OPEN = "a return is already open for this item"
+REASON_GIFT = "free gift, cannot be returned on its own"
+REASON_SERVICE = "bundle service line, cancelled or disputed rather than returned"
+
+
+def _why_a_person_must_handle(service_client: _StorageServiceClient, item_id: str) -> str | None:
+    """Why this item cannot start a return, or None when it can. Never refuses the buyer."""
+    try:
+        assert_not_offer_gift(service_client, item_id)
+    except AppError as exc:
+        if exc.code == "returns.offer_gift_not_returnable":
+            return REASON_GIFT
+        if exc.code == "returns.offer_service_not_returnable":
+            return REASON_SERVICE
+        raise
+    if lane1_service.item_has_open_return(service_client, item_id):
+        return REASON_RETURN_OPEN
+    return None
 
 
 @router.post("/{order_id}/report-problem", response_model=ReportProblemResponse)
@@ -420,19 +459,44 @@ async def report_problem(
                 route="support",
                 within_window=True,
             )
-        assert_not_offer_gift(service_client, chosen)
-        row = lane1_service.create_lane1_return(
-            service_client,
-            order_item_id=chosen,
-            customer_id=current_user.id,
+        why = _why_a_person_must_handle(service_client, chosen)
+        if why is None:
+            try:
+                row = lane1_service.create_lane1_return(
+                    service_client,
+                    order_item_id=chosen,
+                    customer_id=current_user.id,
+                    evidence_paths=body.evidence_paths,
+                )
+            except AppError as exc:
+                # Two taps at once: the other one filed the return between our check and ours.
+                if exc.http_status != 409 or not lane1_service.item_has_open_return(
+                    service_client, chosen
+                ):
+                    raise
+                why = REASON_RETURN_OPEN
+            else:
+                return ReportProblemResponse(
+                    order_id=order_id,
+                    route="lane1",
+                    within_window=True,
+                    guidance_key="report.guidance.lane1",
+                    return_id=str(row["id"]),
+                )
+        # A free gift, a bundle service line, or an item with a return already open cannot
+        # start a return, but the buyer's report still reaches a person, never an error.
+        _send_to_support(
+            order_id=order_id,
+            category=body.category,
+            description=body.description,
             evidence_paths=body.evidence_paths,
+            item_id=chosen,
+            item_line=f"Item: {_item_title(service_client, order_id, chosen)} ({why})",
         )
         return ReportProblemResponse(
             order_id=order_id,
-            route="lane1",
+            route="support",
             within_window=True,
-            guidance_key="report.guidance.lane1",
-            return_id=str(row["id"]),
         )
 
     return ReportProblemResponse(

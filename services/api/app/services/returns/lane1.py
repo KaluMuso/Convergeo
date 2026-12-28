@@ -290,6 +290,19 @@ def _notify_vendor(
     )
 
 
+def item_has_open_return(service_client: ServiceRoleClient, order_item_id: str) -> bool:
+    """True when this item already has a return that is open or finished."""
+    existing = (
+        service_client.client.table("returns")
+        .select("id, status")
+        .eq("order_item_id", order_item_id)
+        .in_("status", ["requested", "approved", "awaiting_hand_refund", "completed"])
+        .limit(1)
+        .execute()
+    )
+    return bool(_rows(existing))
+
+
 def create_lane1_return(
     service_client: ServiceRoleClient,
     *,
@@ -325,15 +338,7 @@ def create_lane1_return(
             details={"window_hours": REPORT_WINDOW_HOURS},
         )
 
-    existing = (
-        service_client.client.table("returns")
-        .select("id, status")
-        .eq("order_item_id", order_item_id)
-        .in_("status", ["requested", "approved", "awaiting_hand_refund", "completed"])
-        .limit(1)
-        .execute()
-    )
-    if _rows(existing):
+    if item_has_open_return(service_client, order_item_id):
         raise AppError(
             code="validation_error",
             message="A return is already in progress for this item",
