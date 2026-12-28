@@ -15,6 +15,7 @@ from app.services.refunds.execute import RefundExecutionResult, _coupon_share, e
 from app.services.refunds.math import compute_lane2_refund, normalize_restocking_fee_bps
 from app.services.refunds.payout_port import CustomerRail
 from app.services.returns.lane1 import load_verified_refund_destination
+from app.services.returns.start import LIVE_RETURN_STATUSES, start_return
 
 logger = logging.getLogger(__name__)
 
@@ -210,16 +211,21 @@ def _load_order(
     return row
 
 
-#: A return in any of these states already owns the item's refund (a rejected one does not).
-LIVE_RETURN_STATUSES = frozenset({"requested", "approved", "awaiting_hand_refund", "completed"})
+def _already_filed(order_item_id: str) -> AppError:
+    return AppError(
+        "return_already_filed",
+        "A return for this item is already filed",
+        409,
+        {"order_item_id": order_item_id},
+    )
 
 
 def _assert_no_live_return_for_item(
     service_client: ServiceRoleClient, *, order_item_id: str
 ) -> None:
     """One live return per order item: a second request (double tap, a second tab, lane 1
-    plus lane 2) must not be refunded again. The database unique index that closes the
-    simultaneous-request race ships with #1608; this is the application check.
+    plus lane 2) must not be refunded again. This answers early, before any other work;
+    ``start_return`` checks again on the locked item, which settles simultaneous requests.
     """
     response = (
         service_client.client.table("returns")
@@ -228,12 +234,7 @@ def _assert_no_live_return_for_item(
         .execute()
     )
     if any(str(row.get("status")) in LIVE_RETURN_STATUSES for row in _rows(response)):
-        raise AppError(
-            "return_already_filed",
-            "A return for this item is already filed",
-            409,
-            {"order_item_id": order_item_id},
-        )
+        raise _already_filed(order_item_id)
 
 
 def _release_return_without_refund(service_client: ServiceRoleClient, *, return_id: str) -> None:
@@ -527,18 +528,16 @@ def create_lane2_return(
 
     return_id = str(uuid.uuid4())
     fee_breakdown = breakdown.as_dict()
-    insert_row = {
-        "id": return_id,
-        "order_item_id": order_item_id,
-        "lane": 2,
-        "evidence_paths": [],
-        "fee_breakdown": fee_breakdown,
-        "status": "requested",
-    }
-    insert_response = service_client.client.table("returns").insert(insert_row).execute()
-    inserted = _single_row(insert_response)
-    if inserted is not None and inserted.get("id"):
-        return_id = str(inserted["id"])
+    started = start_return(
+        return_id=return_id,
+        order_item_id=order_item_id,
+        lane=2,
+        evidence_paths=[],
+        fee_breakdown=fee_breakdown,
+    )
+    if started is None:
+        # Another request started one after the check above: only that one is refunded.
+        raise _already_filed(order_item_id)
 
     refund = _execute_refund_or_release(
         service_client,
