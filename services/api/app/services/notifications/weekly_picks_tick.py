@@ -151,12 +151,12 @@ def _queue_for(
         shown.update(str(i) for i in payload.get("listing_ids") or [])
 
     signals = load_user_signals(client, user_id, now=now)
-    bought_products = _product_ids(client, signals.purchased_listing_ids)
+    # The same product from another shop is still the thing they bought or were shown.
+    taken = _product_ids(client, signals.purchased_listing_ids | shown)
     ranked = [
         row.listing.id
         for row in rank_for_you(candidates, signals).candidates
-        # The same product from another shop is still the thing they just bought.
-        if row.listing.id not in shown and row.listing.product_id not in bought_products
+        if row.listing.id not in shown and row.listing.product_id not in taken
     ]
     picks = live_picks(client, ranked[:MAX_LISTING_IDS])
     if len(picks) < MIN_PICKS or not lookup_user_email(service, user_id=user_id):

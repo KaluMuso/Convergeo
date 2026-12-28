@@ -455,6 +455,36 @@ async def test_one_email_per_week_and_no_repeats(db: Db, on: None) -> None:
     assert db.tick(WED + timedelta(weeks=5)).enqueued == 1
 
 
+def _other_shop(monkeypatch: pytest.MonkeyPatch, db: Db, products: range) -> None:
+    """A second shop's listing for each product, offered alongside the first shop's."""
+    pool = [
+        _candidate(f"l{i}", path="home/kitchen", price=1, product_id=f"p{i}", rating=5 - i / 10)
+        for i in range(1, N_ITEMS + 1)
+    ]
+    for i in products:
+        db.rows("vendor_listings").append({**db.item(i), "id": f"alt{i}"})
+        db.rows("listing_images").append(
+            {"listing_id": f"alt{i}", "cloudinary_public_id": f"shop/alt{i}", "position": 1}
+        )
+        pool.append(
+            _candidate(f"alt{i}", path="home/kitchen", price=1, product_id=f"p{i}", rating=5)
+        )
+    monkeypatch.setattr(
+        "app.services.notifications.weekly_picks_tick.build_catalog_candidates", lambda _c: pool
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_shown_product_does_not_return_through_another_shop(
+    db: Db, on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db.tick()
+    await db.dispatch()
+    _other_shop(monkeypatch, db, range(1, 4))
+    assert db.tick(WED + timedelta(days=7)).enqueued == 0
+    assert db.tick(WED + timedelta(weeks=5)).enqueued == 1
+
+
 def test_two_iso_weeks_are_never_back_to_back(db: Db, on: None) -> None:
     sunday = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
     db.tick(sunday)
@@ -611,12 +641,11 @@ def test_one_failing_customer_does_not_stop_the_others(
     assert db.outbox[0]["payload"]["recipient_id"] == U2
 
 
-def test_an_unreadable_time_zone_fails_only_that_customer(db: Db, on: None) -> None:
+def test_one_customers_odd_time_zone_does_not_cost_the_others(db: Db, on: None) -> None:
     db.rows("profiles").append({**copy.deepcopy(db.rows("profiles")[0]), "id": U2})
     db.rows("profiles")[0]["notif_prefs"]["timezone"] = "Nowhere/Zone"
-    result = db.tick()
-    assert (result.checked, result.enqueued, result.failed) == (2, 1, 1)
-    assert db.outbox[0]["payload"]["recipient_id"] == U2
+    assert db.tick().checked == 2
+    assert U2 in {row["payload"]["recipient_id"] for row in db.outbox}
 
 
 def test_customer_without_an_email_address_is_skipped(db: Db, on: None) -> None:

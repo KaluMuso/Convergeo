@@ -172,9 +172,9 @@ then fails as `delivered_email_recipient_unreadable`, and the ordinary message i
   `ALERT_UNSUBSCRIBE_SECRET`). Rules:
   - Only customers with email on, "Send me offers" on **and** its recorded time. Checked when
     queued, when dispatched and again right before sending.
-  - At most one per customer per Lusaka calendar week, at least 6 days apart, and no item
-    repeated within 4 weeks. Quiet hours hold it until 07:00; one held into the next week is
-    dropped.
+  - At most one per customer per Lusaka calendar week, at least 6 days apart, and no product
+    repeated within 4 weeks, whichever shop offers it. Quiet hours hold it until 07:00; one held into
+    the next week is dropped.
   - 3 to 6 items from the customer's recent views, cart and purchases ("For you" ranking).
     Price, stock, shop and product are read again at send time. No recent activity or fewer
     than 3 items means no email.
