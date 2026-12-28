@@ -419,7 +419,18 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         <div className="min-w-0 order-13">
           <ReportProblemBlock
             orderId={order.id}
-            items={order.items.map((item) => ({ id: item.id, title: item.title }))}
+            items={order.items.map((item) => ({
+              id: item.id,
+              title: item.title,
+              variant:
+                item.variant_options && item.variant_options.length > 0
+                  ? item.variant_options
+                      .map((option) =>
+                        t("detail.variantOption", { group: option.group, value: option.value }),
+                      )
+                      .join(t("detail.variantSeparator"))
+                  : null,
+            }))}
             accessToken={accessToken}
             status={order.status}
             labels={{

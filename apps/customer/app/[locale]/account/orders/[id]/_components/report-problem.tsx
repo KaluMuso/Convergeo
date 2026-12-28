@@ -38,7 +38,7 @@ export type ReportProblemLabels = {
 
 type ProblemCategory = "faulty" | "wrong" | "not_delivered" | "other";
 
-export type ReportProblemItem = { id: string; title: string | null };
+export type ReportProblemItem = { id: string; title: string | null; variant?: string | null };
 
 type ReportProblemBlockProps = {
   orderId: string;
@@ -292,6 +292,7 @@ export function ReportProblemBlock({
                 {items.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.title ?? labels.itemUnnamed}
+                    {item.variant ? ` (${item.variant})` : ""}
                   </option>
                 ))}
               </select>

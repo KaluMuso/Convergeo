@@ -54,7 +54,7 @@ const two = [
   { id: "item-b", title: null },
 ];
 
-function renderBlock(items: { id: string; title: string | null }[]) {
+function renderBlock(items: { id: string; title: string | null; variant?: string | null }[]) {
   render(
     <ReportProblemBlock
       orderId="order-1"
@@ -79,6 +79,15 @@ afterEach(() => {
 });
 
 describe("report a problem item picker", () => {
+  it("tells two sizes of the same item apart", () => {
+    renderBlock([
+      { id: "item-a", title: "T-shirt", variant: "Size: M" },
+      { id: "item-b", title: "T-shirt", variant: "Size: L" },
+    ]);
+    expect(screen.getByRole("option", { name: "T-shirt (Size: M)" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "T-shirt (Size: L)" })).toBeInTheDocument();
+  });
+
   it("asks which item when the order has several, and will not send without a choice", async () => {
     renderBlock(two);
     expect(screen.getByLabelText("Which item?")).toBeInTheDocument();
