@@ -476,6 +476,30 @@ async def test_gap_is_counted_from_when_the_email_went_out(db: Db, on: None) -> 
 
 
 @pytest.mark.asyncio
+async def test_sunday_night_leaves_the_week_to_monday(db: Db, on: None) -> None:
+    # 21:00 Sunday in Lusaka: quiet hours would hold the email into next week, where it is dropped.
+    sunday = datetime(2026, 12, 6, 19, 0, tzinfo=UTC)
+    assert db.tick(sunday - timedelta(minutes=1)).enqueued == 1
+    db.outbox.clear()
+    assert db.tick(sunday).enqueued == 0
+    assert db.outbox == []
+    monday = datetime(2026, 12, 7, 8, 0, tzinfo=UTC)
+    assert db.tick(monday).enqueued == 1
+    assert (await db.dispatch(monday)).sent == 1
+
+
+@pytest.mark.asyncio
+async def test_an_unclear_send_counts_the_gap_from_the_attempt(db: Db, on: None) -> None:
+    wednesday = datetime(2026, 12, 2, 8, 0, tzinfo=UTC)
+    sunday = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
+    db.tick(wednesday)
+    db.outbox[0].update(status="failed", updated_at=sunday.isoformat())
+    db.outbox[0]["payload"].update(delivery_unknown=True, listing_ids=[])
+    assert db.tick(sunday + timedelta(days=2)).enqueued == 0
+    assert db.tick(sunday + timedelta(days=7)).enqueued == 1
+
+
+@pytest.mark.asyncio
 async def test_quiet_hours_hold_the_email_until_morning(db: Db, on: None) -> None:
     db.tick()
     assert (await db.dispatch(WED.replace(hour=20))).skipped == 1  # 22:00 in Lusaka
@@ -582,6 +606,14 @@ def test_one_failing_customer_does_not_stop_the_others(
 ) -> None:
     db.rows("profiles").append({**copy.deepcopy(db.rows("profiles")[0]), "id": U2})
     del signals[U1]
+    result = db.tick()
+    assert (result.checked, result.enqueued, result.failed) == (2, 1, 1)
+    assert db.outbox[0]["payload"]["recipient_id"] == U2
+
+
+def test_an_unreadable_time_zone_fails_only_that_customer(db: Db, on: None) -> None:
+    db.rows("profiles").append({**copy.deepcopy(db.rows("profiles")[0]), "id": U2})
+    db.rows("profiles")[0]["notif_prefs"]["timezone"] = "Nowhere/Zone"
     result = db.tick()
     assert (result.checked, result.enqueued, result.failed) == (2, 1, 1)
     assert db.outbox[0]["payload"]["recipient_id"] == U2

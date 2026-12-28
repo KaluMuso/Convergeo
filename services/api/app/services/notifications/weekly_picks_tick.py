@@ -16,6 +16,10 @@ from app.routers.catalog import CatalogCandidate, build_catalog_candidates
 from app.services.home_feed.personalization import load_user_signals, rank_for_you
 from app.services.identity import ServiceRoleClient, lookup_user_email
 from app.services.notifications.dedupe import build_dedupe_key, enqueue_outbox_row
+from app.services.notifications.dispatcher import (
+    next_marketing_send_at,
+    resolve_recipient_timezone,
+)
 from app.services.notifications.fallback import channel_consented, offers_email_consented
 from app.services.notifications.weekly_picks_email import (
     MAX_LISTING_IDS,
@@ -32,7 +36,7 @@ logger = logging.getLogger(__name__)
 PAGE_SIZE = 100
 #: An item is not repeated to the same customer within this many weeks.
 NO_REPEAT_WEEKS = 4
-#: Two weeks' emails are never queued back to back (e.g. Sunday then Monday).
+#: Two weeks' emails never go back to back (e.g. Sunday then Monday).
 MIN_GAP = timedelta(days=6)
 
 
@@ -82,6 +86,9 @@ def run_weekly_picks(
         ):
             continue
         try:
+            # Inside the ``try``: one unreadable time zone must not stop the page.
+            if _would_miss_its_week(prefs, now):
+                continue
             if _queue_for(service, str(customer["id"]), candidates, now=now):
                 result.enqueued += 1
         except Exception:
@@ -92,11 +99,19 @@ def run_weekly_picks(
 
 
 def _gap_starts_at(row: dict[str, Any], payload: dict[str, Any]) -> datetime:
-    """When the email went out; for one that has not gone out, when it was queued."""
-    delivered = row.get("status") == "sent" and not payload.get("_suppressed")
-    # Marking a row sent is what last moved its ``updated_at``.
+    """When the email went out, or may have; otherwise when it was queued."""
+    delivered = (row.get("status") == "sent" and not payload.get("_suppressed")) or bool(
+        payload.get("delivery_unknown")
+    )
+    # Marking a row sent, or unclear, is what last moved its ``updated_at``.
     stamp = row["updated_at"] if delivered else row["created_at"]
     return datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+
+
+def _would_miss_its_week(prefs: dict[str, Any], now: datetime) -> bool:
+    """Quiet hours would hold the email into next week, where it is dropped unsent."""
+    send_at = next_marketing_send_at(now, resolve_recipient_timezone(prefs, {}))
+    return week_key(send_at) != week_key(now)
 
 
 def _product_ids(client: Any, listing_ids: set[str]) -> set[str]:

@@ -6,10 +6,13 @@ import os
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 import httpx
 from app.core.sentry import scrub
+from app.core.site_url import public_site_url
 from app.services.notifications.adapters.base import (
     ChannelAdapter,
     FailureKind,
@@ -854,6 +857,33 @@ def _confirmed_payment_line(payload: dict[str, Any]) -> str:
     return ""
 
 
+def _return_links(payload: dict[str, Any]) -> str:
+    """One "Request a return" link per returnable item, named when there are several."""
+    raw = payload.get("return_items")
+    items = [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
+    if not items:
+        url = html.escape(f"{public_site_url()}/en/account/orders")
+        return f'<p><a href="{url}">Request a return</a></p>'
+    links = []
+    for number, item in enumerate(items, start=1):
+        label = "Request a return"
+        if len(items) > 1:
+            label += f": {item.get('title') or f'item {number}'}"
+        url = html.escape(str(item.get("url") or ""))
+        links.append(f'<p><a href="{url}">{html.escape(label)}</a></p>')
+    return "".join(links)
+
+
+def _report_by(payload: dict[str, Any]) -> str:
+    """ "by Sunday 27 December 2026, 14:05 (Lusaka time)", rounded down to the minute."""
+    try:
+        deadline = datetime.fromisoformat(str(payload.get("report_deadline") or ""))
+    except ValueError:
+        return "as soon as you can"
+    local = deadline.astimezone(ZoneInfo("Africa/Lusaka"))
+    return f"by {local:%A} {local.day} {local:%B %Y, %H:%M} (Lusaka time)"
+
+
 def render_email_html(
     template: str | None,
     *,
@@ -909,6 +939,12 @@ def render_email_html(
         ),
         "payout_fee_line": _payout_fee_line(payload),
         "payment_line": _confirmed_payment_line(payload),
+        "report_by": html.escape(_report_by(payload)),
+        "return_links": _return_links(payload),
+        "report_url": html.escape(
+            str(payload.get("report_url") or f"{public_site_url()}/en/account/orders")
+        ),
+        "delivered_word": "collected" if payload.get("fulfilment") == "pickup" else "delivered",
         "sent_amount": html.escape(_payout_sent_amount(payload)),
         "failure_hint": html.escape(
             str(payload.get("failure_hint") or "Please check your payout number in the vendor app.")
@@ -1047,6 +1083,19 @@ def _resend_tag_value(value: str) -> str:
     Resend answer 422 validation_error, so map every other character to ``_``.
     """
     return _RESEND_TAG_INVALID.sub("_", value)[:256] or "unknown"
+
+
+#: Emails that must not be sent twice by themselves (``delivered_email.py``).
+_SEND_ONCE_TEMPLATES = frozenset({"order_delivered_report"})
+
+
+def _maybe_accepted(status_code: int) -> bool:
+    """Whether the provider may have taken the email despite this answer.
+
+    A timeout or any server error, including the 52x codes of the network in front of
+    Resend. A 429 is a plain refusal and is retried.
+    """
+    return status_code in {408, 499} or status_code >= 500
 
 
 def _map_resend_error(status_code: int) -> FailureKind:
@@ -1191,6 +1240,11 @@ class ResendEmailAdapter:
             )
             if response.status_code >= 400:
                 failure_kind = _map_resend_error(response.status_code)
+                if message.template in _SEND_ONCE_TEMPLATES and _maybe_accepted(
+                    response.status_code
+                ):
+                    # A gateway or server gave up, not necessarily before taking the email.
+                    failure_kind = FailureKind.UNCERTAIN
                 error_detail = _format_resend_error_detail(response)
                 logger.warning(
                     f"Resend send failed: {error_detail} to={_mask_email_address(to)}",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -103,6 +104,7 @@ def test_report_has_only_counts_and_totals(monkeypatch: pytest.MonkeyPatch) -> N
         "lenco_available_balance_ngwee",
         "payouts_due_ngwee",
         "in_stock_listings",
+        "clips_stuck_screening_30m",
     }
 
 
@@ -128,6 +130,42 @@ def test_unprocessed_webhooks_use_is_null_and_a_grace_period(
     assert ("is", ("processed_at", "null")) in wh
     assert any(op == "lt" and a[0] == "created_at" for op, a in wh)
     assert ("eq", ("provider", "lenco")) in wh
+
+
+def test_stuck_clips_are_those_in_screening_for_30_minutes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _prep(monkeypatch)
+    client = _Client({"video_clips": [{"id": "c1"}, {"id": "c2"}]})
+    before = datetime.now(UTC) - timedelta(minutes=30)
+    out = reports.build_ops_money(client, lenco_balance_ngwee=None)
+    after = datetime.now(UTC) - timedelta(minutes=30)
+    assert out["clips_stuck_screening_30m"] == 2
+    asked = [(op, a) for t, op, a in client.log if t == "video_clips"]
+    assert ("eq", ("status", "screening")) in asked
+    # No lower bound: a clip that nobody handled stays in the count.
+    assert [op for op, _ in asked] == ["eq", "lt"]
+    column, limit = next(a for op, a in asked if op == "lt")
+    assert column == "updated_at"
+    assert before <= datetime.fromisoformat(limit) <= after
+
+
+def test_broken_clip_count_does_not_hide_the_money_signals(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _prep(monkeypatch)
+    client = _Client({"payments": [{"id": "p"}]})
+    real = client.table
+
+    def table(name: str) -> _Table:
+        if name == "video_clips":
+            raise RuntimeError("clips unreadable")
+        return real(name)
+
+    monkeypatch.setattr(client, "table", table)
+    out = reports.build_ops_money(client, lenco_balance_ngwee=7)
+    assert out["clips_stuck_screening_30m"] is None
+    assert out["payments_stuck_30m"] == 1
 
 
 def test_broken_payout_prep_does_not_hide_other_signals(monkeypatch: pytest.MonkeyPatch) -> None:
