@@ -35,6 +35,36 @@ describe("childCategoryRedirectPath", () => {
   });
 });
 
+describe("childCategoryRedirectPath with stray slashes", () => {
+  it("never redirects a category to itself when its saved path starts with a slash", () => {
+    const rows = [{ slug: "stg-catalogue", path: "/stg-catalogue" }];
+    expect(childCategoryRedirectPath("en", ["stg-catalogue"], rows)).toBeNull();
+  });
+
+  it("ignores a trailing slash as well", () => {
+    const rows = [{ slug: "stg-catalogue", path: "stg-catalogue/" }];
+    expect(childCategoryRedirectPath("en", ["stg-catalogue"], rows)).toBeNull();
+  });
+
+  it("still sends a real child to a clean full path when the saved path has a leading slash", () => {
+    const rows = [{ slug: "paper-notebooks", path: "/office-stationery/paper-notebooks" }];
+    expect(childCategoryRedirectPath("en", ["paper-notebooks"], rows)).toBe(
+      "/en/c/office-stationery/paper-notebooks",
+    );
+  });
+
+  it("never returns the address it was asked for, whatever the saved path looks like", () => {
+    const paths = ["/x", "x/", "//x", "/x/", "x", "a/x", "/a/x/", "///"];
+    for (const path of paths) {
+      const target = childCategoryRedirectPath("en", ["x"], [{ slug: "x", path }]);
+      expect(target).not.toBe("/en/c/x");
+      if (target) {
+        expect(target).not.toContain("//");
+      }
+    }
+  });
+});
+
 describe("isUnknownCategoryPath", () => {
   it("flags an address that is not a category", () => {
     expect(isUnknownCategoryPath(["nope-nothing"], ROWS)).toBe(true);

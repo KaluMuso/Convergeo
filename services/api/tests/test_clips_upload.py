@@ -19,7 +19,8 @@ from __future__ import annotations
 import hashlib
 import json
 import time
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -33,7 +34,7 @@ from app.media.cloudinary_signing import (
     build_signed_clip_params,
     sign_upload_parameters,
 )
-from app.services.clips import screen, state_machine
+from app.services.clips import screen, spend, state_machine
 from fastapi.testclient import TestClient
 
 VENDOR_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
@@ -50,6 +51,9 @@ class FakeQuery:
         self._parent = parent
         self._filters: list[tuple[str, Any]] = []
         self._gte: list[tuple[str, Any]] = []
+        self._tests: list[Callable[[dict[str, Any]], bool]] = []
+        self._order: str | None = None
+        self._limit: int | None = None
         self._maybe_single = False
         self._op: str | None = None
         self._payload: dict[str, Any] | None = None
@@ -66,6 +70,27 @@ class FakeQuery:
         # matching everything is correct here and keeps the fake honest about
         # what it does NOT model (time windows are covered in test_vendor_clips).
         self._gte.append((column, value))
+        return self
+
+    def is_(self, column: str, value: str) -> FakeQuery:
+        assert value == "null"
+        self._tests.append(lambda row: row.get(column) is None)
+        return self
+
+    def lt(self, column: str, value: Any) -> FakeQuery:
+        self._tests.append(lambda row: row.get(column) is not None and row[column] < value)
+        return self
+
+    def gt(self, column: str, value: Any) -> FakeQuery:
+        self._tests.append(lambda row: row.get(column) is not None and row[column] > value)
+        return self
+
+    def order(self, column: str) -> FakeQuery:
+        self._order = column
+        return self
+
+    def limit(self, size: int) -> FakeQuery:
+        self._limit = size
         return self
 
     def maybe_single(self) -> FakeQuery:
@@ -85,6 +110,8 @@ class FakeQuery:
     def _match(self, row: dict[str, Any]) -> bool:
         if not all(row.get(column) == value for column, value in self._filters):
             return False
+        if not all(test(row) for test in self._tests):
+            return False
         return all(str(row.get(column) or "") >= str(value) for column, value in self._gte)
 
     def execute(self) -> MagicMock:
@@ -93,6 +120,8 @@ class FakeQuery:
             row = dict(self._payload)
             self._parent.enforce_unique(row)
             row.setdefault("id", f"{self._parent.name}-{len(self._parent.rows)}")
+            if self._parent.name == "webhook_events":
+                row.setdefault("created_at", datetime.now(UTC).isoformat())
             self._parent.rows.append(row)
             return MagicMock(data=[row])
 
@@ -106,6 +135,9 @@ class FakeQuery:
             return MagicMock(data=updated)
 
         rows = [dict(row) for row in self._parent.rows if self._match(row)]
+        if self._order is not None:
+            order = self._order
+            rows = sorted(rows, key=lambda row: str(row[order]))[: self._limit]
         if self._maybe_single:
             return MagicMock(data=rows[0] if rows else None)
         return MagicMock(data=rows)
@@ -194,6 +226,8 @@ def api(store: Store, monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, 
     for module in ("app.routers.clips_upload", "app.routers.webhooks_cloudinary"):
         monkeypatch.setattr(f"{module}.get_supabase_client", lambda: wrapper, raising=False)
     monkeypatch.setattr("app.media.authz.get_supabase_client", lambda: wrapper, raising=False)
+    # Counted in the database itself; test_clip_transcode_counted_once.py runs the real one.
+    monkeypatch.setattr(spend, "record_clip_transcode_once", lambda _c, *, clip_id: True)
     with TestClient(create_app(), raise_server_exceptions=False) as client:
         yield client
     from app.settings import get_settings
@@ -523,6 +557,16 @@ def test_a_valid_callback_advances_to_pending_review(api: TestClient, store: Sto
     assert row["poster_url"] == "https://cdn/poster.webp"
 
 
+def test_a_clip_shorter_than_a_second_is_stored_as_one(api: TestClient, store: Store) -> None:
+    """The database refuses a duration of 0, on this try and on every retry."""
+    raw = _callback_body(clip_id=_seed_screening_clip(store), duration=0.6)
+    assert (
+        api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw)).status_code
+        == 200
+    )
+    assert store.rows("video_clips")[0]["duration_s"] == 1
+
+
 def test_a_bad_signature_is_403(api: TestClient, store: Store) -> None:
     clip_id = _seed_screening_clip(store)
     raw = _callback_body(clip_id=clip_id)
@@ -569,6 +613,45 @@ def test_a_replayed_callback_is_a_no_op(api: TestClient, store: Store) -> None:
     second = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
     assert second.status_code == 200
     assert len(store.rows("audit_log")) == audit_before, "replay caused a second effect"
+
+
+def test_a_callback_that_broke_half_way_runs_again_on_retry(
+    api: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cloudinary sends a 5xx again. The first claim must not swallow that retry."""
+    clip_id = _seed_screening_clip(store)
+    raw = _callback_body(clip_id=clip_id)
+    real_screen = screen.apply_screen
+
+    def broken(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("database connection lost")
+
+    monkeypatch.setattr(screen, "apply_screen", broken)
+    first = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+    assert first.status_code == 500
+    assert store.rows("video_clips")[0]["status"] == state_machine.SCREENING
+    assert store.rows("webhook_events")[0].get("processed_at") is None
+
+    monkeypatch.setattr(screen, "apply_screen", real_screen)
+    second = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+    assert second.status_code == 200
+    assert store.rows("video_clips")[0]["status"] == state_machine.PENDING_REVIEW
+    assert store.rows("webhook_events")[0]["processed_at"] is not None
+
+
+def test_a_claim_that_cannot_be_stored_is_not_acknowledged(
+    api: TestClient, store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clip_id = _seed_screening_clip(store)
+    raw = _callback_body(clip_id=clip_id)
+
+    def refuse(_row: dict[str, Any]) -> None:
+        raise RuntimeError("database connection lost")
+
+    monkeypatch.setattr(store.client.table("webhook_events"), "enforce_unique", refuse)
+    response = api.post("/webhooks/cloudinary", content=raw, headers=_sign_callback(raw))
+    assert response.status_code == 500
+    assert store.rows("video_clips")[0]["status"] == state_machine.SCREENING
 
 
 def test_a_callback_for_an_unknown_clip_creates_nothing(api: TestClient, store: Store) -> None:

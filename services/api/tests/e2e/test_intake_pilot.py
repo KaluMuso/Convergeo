@@ -43,9 +43,10 @@ import pytest
 from app.deps import get_supabase_client
 from app.main import create_app
 from app.services.intake import config as intake_config
-from app.services.intake import orchestrator, state_machine
+from app.services.intake import orchestrator, sessions, state_machine
 from fastapi.testclient import TestClient
 from postgrest.exceptions import APIError
+from tests.intake_fakes import in_memory_attach
 
 SECRET = "test-waha-secret"
 SESSION_NAME = "vergeo-intake"
@@ -324,6 +325,11 @@ class Store:
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
+@pytest.fixture(autouse=True)
+def _in_memory_attach(monkeypatch: pytest.MonkeyPatch, store: Store) -> None:
+    monkeypatch.setattr(sessions, "_attach_message", in_memory_attach(store))
+
+
 @pytest.fixture()
 def env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(intake_config.ENV_WEBHOOK_SECRET, SECRET)

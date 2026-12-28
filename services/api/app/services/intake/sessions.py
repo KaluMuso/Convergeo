@@ -26,6 +26,8 @@ from typing import Any, Final, Protocol
 
 from app.errors import AppError
 from app.services.intake import state_machine
+from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.stock.claim import sql_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -170,34 +172,63 @@ def resolve_verified_sender(
     return VerifiedSender(vendor_id=vendor_id, binding_id=binding_id)
 
 
-def _open_session(
-    service_client: ServiceRoleClient, sender: VerifiedSender
-) -> dict[str, Any] | None:
-    """Return the vendor's in-flight session, if one is still collecting."""
-    response = (
-        _table(service_client, SESSIONS_TABLE)
-        .select("*")
-        .eq("vendor_id", sender.vendor_id)
-        .in_("status", [state_machine.COLLECTING, state_machine.NEEDS_DETAILS])
-        .order("last_activity_at", desc=True)
-        .execute()
-    )
-    rows = _rows(response)
-    return rows[0] if rows else None
+def _attach_message(
+    sender: VerifiedSender,
+    *,
+    provider_message_id: str,
+    kind: str,
+    raw_excerpt: str | None,
+) -> tuple[str, bool]:
+    """Save the message in the vendor's open session. Returns (session id, message is new).
 
-
-def _existing_message(
-    service_client: ServiceRoleClient, provider_message_id: str
-) -> dict[str, Any] | None:
-    response = (
-        _table(service_client, MESSAGES_TABLE)
-        .select("id, session_id")
-        .eq("provider_message_id", provider_message_id)
-        .maybe_single()
-        .execute()
+    One transaction, one vendor at a time: two copies of a message that arrive together
+    leave one session with one message, and a message is never saved without its session or
+    a session without its message. The second copy waits for the first, then finds it.
+    """
+    vendor = sql_uuid(sender.vendor_id, "vendor_id")
+    binding = sql_uuid(sender.binding_id, "binding_id")
+    message_id = sql_literal(provider_message_id)
+    # Postgres text can't hold a NUL or half an emoji; neither may block a message's delivery.
+    excerpt = "NULL"
+    if raw_excerpt is not None:
+        clean = raw_excerpt.replace("\x00", "").encode("utf-8", "replace").decode()
+        excerpt = sql_literal(clean)
+    open_statuses = ", ".join(
+        sql_literal(status) for status in (state_machine.COLLECTING, state_machine.NEEDS_DETAILS)
     )
-    rows = _rows(response)
-    return rows[0] if rows else None
+    result = run_sql_script(f"""
+DO $lock$ BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended('intake:' || {vendor}::text, 0));
+END $lock$;
+WITH seen AS (
+  SELECT m.session_id FROM public.{MESSAGES_TABLE} m
+  WHERE m.provider_message_id = {message_id}
+), open_session AS (
+  SELECT s.id FROM public.{SESSIONS_TABLE} s
+  WHERE s.vendor_id = {vendor} AND s.status IN ({open_statuses})
+    AND NOT EXISTS (SELECT 1 FROM seen)
+  ORDER BY s.last_activity_at DESC
+  LIMIT 1
+), new_session AS (
+  INSERT INTO public.{SESSIONS_TABLE} (vendor_id, binding_id, status)
+  SELECT {vendor}, {binding}, {sql_literal(state_machine.COLLECTING)}
+  WHERE NOT EXISTS (SELECT 1 FROM seen) AND NOT EXISTS (SELECT 1 FROM open_session)
+  RETURNING id
+), saved AS (
+  INSERT INTO public.{MESSAGES_TABLE} (session_id, provider_message_id, kind, raw_excerpt)
+  SELECT target.id, {message_id}, {sql_literal(kind)}, {excerpt}
+  FROM (SELECT id FROM open_session UNION ALL SELECT id FROM new_session) target
+  RETURNING session_id
+)
+SELECT session_id::text || ' new' FROM saved
+UNION ALL
+SELECT session_id::text || ' seen' FROM seen;
+""")
+    if not result.ok or len(result.rows) != 1:
+        # The driver's text can quote the message, so it is not repeated here.
+        raise RuntimeError("intake message could not be saved")
+    session_id, state = result.rows[0].split(" ")
+    return session_id, state == "new"
 
 
 def record_inbound(
@@ -216,38 +247,17 @@ def record_inbound(
     if kind not in MESSAGE_KINDS:
         kind = "unsupported"
 
-    existing = _existing_message(service_client, provider_message_id)
-    if existing is not None:
+    session_id, is_new = _attach_message(
+        sender,
+        provider_message_id=provider_message_id,
+        kind=kind,
+        # Minimised: an excerpt for extraction, purged by the M18-P07 sweep.
+        raw_excerpt=raw_excerpt,
+    )
+    session = state_machine.load_session(service_client, session_id)
+    if not is_new:
         # Replay. Return what we already have and change nothing.
-        return state_machine.load_session(service_client, str(existing["session_id"]))
-
-    session = _open_session(service_client, sender)
-    if session is None:
-        created = (
-            _table(service_client, SESSIONS_TABLE)
-            .insert(
-                {
-                    "vendor_id": sender.vendor_id,
-                    "binding_id": sender.binding_id,
-                    "status": state_machine.COLLECTING,
-                }
-            )
-            .execute()
-        )
-        rows = _rows(created)
-        session = rows[0] if rows else {}
-
-    session_id = str(session.get("id") or "")
-
-    _table(service_client, MESSAGES_TABLE).insert(
-        {
-            "session_id": session_id,
-            "provider_message_id": provider_message_id,
-            "kind": kind,
-            # Minimised: an excerpt for extraction, purged by the M18-P07 sweep.
-            "raw_excerpt": raw_excerpt,
-        }
-    ).execute()
+        return session
 
     state_machine.record_ingestion(
         service_client,

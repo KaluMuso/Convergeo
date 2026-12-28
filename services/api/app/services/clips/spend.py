@@ -29,10 +29,13 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Final, Protocol
 
 from app.errors import AppError
+from app.services.orders.audit import run_sql_script, sql_literal
 
 logger = logging.getLogger(__name__)
 
 SPEND_TABLE: Final = "clip_spend_monthly"
+# ``webhook_events`` provider of the "this clip was counted" marks, one per clip.
+TRANSCODE_MARK_PROVIDER: Final = "cloudinary-transcode-cost"
 CONFIG_TABLE: Final = "platform_config"
 
 #: Inside the $50/mo infrastructure ceiling, alongside Ask Vergeo's $15.
@@ -127,7 +130,10 @@ def unit_rates(service_client: ServiceRoleClient) -> dict[str, Decimal]:
     if isinstance(raw, dict):
         for name, value in raw.items():
             try:
-                rates[str(name)] = Decimal(str(value))
+                rate = Decimal(str(value))
+                if not rate.is_finite():
+                    raise ValueError("not a finite number")
+                rates[str(name)] = rate
             except Exception:
                 logger.warning("skipping invalid clip cost rate for %s", name)
     return rates
@@ -238,6 +244,32 @@ def record_spend(
         if isinstance(total, int):
             return total
     return current_month_total_micros(service_client, month_key=key)
+
+
+def record_clip_transcode_once(service_client: ServiceRoleClient, *, clip_id: str) -> bool:
+    """Count one clip's transcode, once; ``False`` when it was counted before.
+
+    The mark for the clip and the increment are one statement. So a callback that runs
+    again, or two at the same time, count once, and a failure leaves neither behind.
+    """
+    result = run_sql_script(
+        f"""
+WITH first AS (
+  INSERT INTO public.webhook_events (provider, event_id, processed_at)
+  VALUES ({sql_literal(TRANSCODE_MARK_PROVIDER)}, {sql_literal(clip_id)}, now())
+  ON CONFLICT (provider, event_id) DO NOTHING
+  RETURNING id
+)
+SELECT public.clip_record_spend(
+  {sql_literal(current_month_key())},
+  {max(0, int(transcode_cost_micros(service_client, clips=1)))},
+  1, 0, {int(monthly_cap_usd_micros(service_client))}
+)::text FROM first;
+"""
+    )
+    if not result.ok:
+        raise RuntimeError(f"clip transcode was not counted: {result.error}")
+    return bool(result.rows)
 
 
 def reset_kill_switch(service_client: ServiceRoleClient, *, month_key: str | None = None) -> bool:

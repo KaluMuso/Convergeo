@@ -19,7 +19,13 @@ export function childCategoryRedirectPath(
     return null;
   }
   const row = rows.find((candidate) => candidate.slug === leaf);
-  if (!row || row.path === leaf || !row.path.endsWith(`/${leaf}`)) {
+  if (!row) {
+    return null;
+  }
+  // A saved path can carry stray slashes ("/leaf"). Trim them, so a one-segment path is never
+  // treated as a parent path and a category can never redirect to its own address.
+  const path = row.path.replace(/^\/+|\/+$/g, "");
+  if (path === leaf || !path.endsWith(`/${leaf}`)) {
     return null;
   }
   const query = new URLSearchParams();
@@ -29,7 +35,7 @@ export function childCategoryRedirectPath(
     }
   }
   const suffix = query.size > 0 ? `?${query.toString()}` : "";
-  return `/${locale}/c/${row.path}${suffix}`;
+  return `/${locale}/c/${path}${suffix}`;
 }
 
 /**

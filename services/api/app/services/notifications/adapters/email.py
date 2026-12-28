@@ -8,9 +8,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 import httpx
 from app.core.sentry import scrub
+from app.core.site_url import public_site_url
 from app.services.events.date_windows import format_lusaka_datetime
 from app.services.notifications.adapters.base import (
     ChannelAdapter,
@@ -20,6 +22,7 @@ from app.services.notifications.adapters.base import (
     transport_failure_kind,
     transport_reason,
 )
+from app.services.notifications.alert_email import render_alert_email
 from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.email_blocks import build_recommendations_html
 from app.services.notifications.email_markup import build_order_jsonld
@@ -892,6 +895,33 @@ def _payout_hold_label(payload: Mapping[str, Any]) -> str:
     return format_lusaka_datetime(parsed)
 
 
+def _return_links(payload: dict[str, Any]) -> str:
+    """One "Request a return" link per returnable item, named when there are several."""
+    raw = payload.get("return_items")
+    items = [item for item in raw if isinstance(item, dict)] if isinstance(raw, list) else []
+    if not items:
+        url = html.escape(f"{public_site_url()}/en/account/orders")
+        return f'<p><a href="{url}">Request a return</a></p>'
+    links = []
+    for number, item in enumerate(items, start=1):
+        label = "Request a return"
+        if len(items) > 1:
+            label += f": {item.get('title') or f'item {number}'}"
+        url = html.escape(str(item.get("url") or ""))
+        links.append(f'<p><a href="{url}">{html.escape(label)}</a></p>')
+    return "".join(links)
+
+
+def _report_by(payload: dict[str, Any]) -> str:
+    """ "by Sunday 27 December 2026, 14:05 (Lusaka time)", rounded down to the minute."""
+    try:
+        deadline = datetime.fromisoformat(str(payload.get("report_deadline") or ""))
+    except ValueError:
+        return "as soon as you can"
+    local = deadline.astimezone(ZoneInfo("Africa/Lusaka"))
+    return f"by {local:%A} {local.day} {local:%B %Y, %H:%M} (Lusaka time)"
+
+
 def render_email_html(
     template: str | None,
     *,
@@ -941,6 +971,12 @@ def render_email_html(
         ),
         "payout_fee_line": _payout_fee_line(payload),
         "payment_line": _confirmed_payment_line(payload),
+        "report_by": html.escape(_report_by(payload)),
+        "return_links": _return_links(payload),
+        "report_url": html.escape(
+            str(payload.get("report_url") or f"{public_site_url()}/en/account/orders")
+        ),
+        "delivered_word": "collected" if payload.get("fulfilment") == "pickup" else "delivered",
         "sent_amount": html.escape(_payout_sent_amount(payload)),
         "failure_hint": html.escape(
             str(payload.get("failure_hint") or "Please check your payout number in the vendor app.")
@@ -1077,6 +1113,19 @@ def _resend_tag_value(value: str) -> str:
     return _RESEND_TAG_INVALID.sub("_", value)[:256] or "unknown"
 
 
+#: Emails that must not be sent twice by themselves (``delivered_email.py``).
+_SEND_ONCE_TEMPLATES = frozenset({"order_delivered_report"})
+
+
+def _maybe_accepted(status_code: int) -> bool:
+    """Whether the provider may have taken the email despite this answer.
+
+    A timeout or any server error, including the 52x codes of the network in front of
+    Resend. A 429 is a plain refusal and is retried.
+    """
+    return status_code in {408, 499} or status_code >= 500
+
+
 def _map_resend_error(status_code: int) -> FailureKind:
     if status_code in {400, 401, 403, 404, 422}:
         return FailureKind.PERMANENT
@@ -1158,7 +1207,9 @@ class ResendEmailAdapter:
                 reason="email_recipient_missing",
             )
 
-        if not message.template or message.template not in EMAIL_TEMPLATES:
+        # Price-drop / back-in-stock alerts; None unless switched on with live facts.
+        alert = render_alert_email(message.template, message.payload)
+        if not message.template or (alert is None and message.template not in EMAIL_TEMPLATES):
             # Never render an unknown template as a payment receipt to a real person.
             return SendResult(
                 success=False,
@@ -1168,16 +1219,24 @@ class ResendEmailAdapter:
             )
 
         locale = str(message.payload.get("locale") or "en")
-        subject, html_body, subject_key, body_key = render_email_html(
-            message.template,
-            locale=locale,
-            payload=message.payload,
-        )
-        text_part: dict[str, str] = {}
-        if order_emails_v2_enabled():
-            text_part["text"] = render_email_plain_text(
-                message.template, locale=locale, payload=message.payload
+        extra_parts: dict[str, Any] = {}
+        if alert is not None:
+            stream = email_stream_for(message.template)
+            subject = f"{stream.subject_prefix} {alert.subject}"
+            html_body = alert.html_body
+            subject_key = f"notifications.email.{message.template}.subject"
+            body_key = f"notifications.email.{message.template}.body"
+            extra_parts = {"text": alert.text, "headers": alert.headers}
+        else:
+            subject, html_body, subject_key, body_key = render_email_html(
+                message.template,
+                locale=locale,
+                payload=message.payload,
             )
+            if order_emails_v2_enabled():
+                extra_parts["text"] = render_email_plain_text(
+                    message.template, locale=locale, payload=message.payload
+                )
 
         owns_client = self.client is None
         http = self.client or httpx.AsyncClient(timeout=15.0)
@@ -1194,7 +1253,7 @@ class ResendEmailAdapter:
                     "reply_to": self.reply_to,
                     "subject": subject,
                     "html": html_body,
-                    **text_part,
+                    **extra_parts,
                     "tags": [
                         {
                             "name": "template",
@@ -1207,6 +1266,11 @@ class ResendEmailAdapter:
             )
             if response.status_code >= 400:
                 failure_kind = _map_resend_error(response.status_code)
+                if message.template in _SEND_ONCE_TEMPLATES and _maybe_accepted(
+                    response.status_code
+                ):
+                    # A gateway or server gave up, not necessarily before taking the email.
+                    failure_kind = FailureKind.UNCERTAIN
                 error_detail = _format_resend_error_detail(response)
                 logger.warning(
                     f"Resend send failed: {error_detail} to={_mask_email_address(to)}",

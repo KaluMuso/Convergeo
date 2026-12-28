@@ -96,7 +96,9 @@ def _test_environment(server_url: str, slot: int) -> dict[str, str]:
         "IN_APP_NOTIF_TEST_DATABASE_URL": _database_url(
             server_url, f"db_tests_scratch_{slot}_test"
         ),
+        "LICENCE_SWEEP_PG_DSN": _database_url(server_url, "postgres"),
         "CATALOG_MODERATION_ISOLATED_DB": "1",
+        "REFUNDS_OWED_ISOLATED_DB": "1",
         "SOCIAL_CONTACTS_ISOLATED_DB": "1",
     }
 
