@@ -11,7 +11,7 @@ export const SOCIAL_IMAGE_HEIGHT = 630;
 export function defaultSocialImages(locale: string) {
   return [
     {
-      url: `/${locale}/opengraph-image`,
+      url: `/${locale}/opengraph-image?type=home`,
       width: SOCIAL_IMAGE_WIDTH,
       height: SOCIAL_IMAGE_HEIGHT,
       alt: "Convergeo",

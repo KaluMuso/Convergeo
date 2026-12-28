@@ -1,11 +1,14 @@
+import { parseOgImageQuery } from "../../../../lib/seo/opengraph-image-query";
 import { createOpenGraphImageResponse } from "../../../../lib/seo/opengraph-image-render";
+import { resolveOpenGraphImageFields } from "../../../../lib/seo/resolve-opengraph-image";
 
 import type { NextRequest } from "next/server";
 
 /**
- * Dynamic share card (name + optional price). Implemented as a Route Handler so
- * query params work; Next.js does not pass searchParams to `opengraph-image.tsx`.
- * Keep imports tiny — no `@vergeo/i18n` or `@vergeo/ui` (Vercel 1 MB edge limit).
+ * Dynamic share card. Implemented as a Route Handler so query params work;
+ * Next.js does not pass searchParams to `opengraph-image.tsx`.
+ * Only `type` + `slug` are read; name/price come from public catalog reads.
+ * Keep imports tiny — no `@vergeo/i18n` request wiring or `@vergeo/ui` (edge limit).
  */
 export const runtime = "edge";
 
@@ -16,8 +19,11 @@ type RouteContext = {
 export async function GET(request: NextRequest, context: RouteContext): Promise<Response> {
   const { locale } = await context.params;
   const { searchParams } = new URL(request.url);
-  const name = searchParams.get("name");
-  const price = searchParams.get("price");
+  const parsed = parseOgImageQuery(searchParams);
+  const resolved = await resolveOpenGraphImageFields(parsed);
 
-  return createOpenGraphImageResponse(locale, { name, price });
+  return createOpenGraphImageResponse(locale, {
+    name: resolved?.name ?? null,
+    price: resolved?.price ?? null,
+  });
 }
