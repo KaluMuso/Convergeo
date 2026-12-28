@@ -29,6 +29,8 @@ from app.services.payments.reconcile import (
     LencoAccountSnapshot,
     LencoTransactionRow,
     PollResult,
+    _DrainCursor,
+    _fetch_pending_webhook_events,
     build_reconciliation_diff,
     drain_pending_webhook_events,
     extract_lenco_reference,
@@ -68,8 +70,7 @@ class FakeQuery:
         self._maybe_single = False
         self._pending_op: str | None = None
         self._payload: dict[str, Any] | list[dict[str, Any]] | None = None
-        self._order_column: str | None = None
-        self._order_desc = False
+        self._orders: list[tuple[str, bool]] = []
         self._limit: int | None = None
 
     def select(self, columns: str, *, count: str | None = None) -> FakeQuery:
@@ -88,13 +89,16 @@ class FakeQuery:
         self._filters.append(("lt", column, value))
         return self
 
+    def gt(self, column: str, value: Any) -> FakeQuery:
+        self._filters.append(("gt", column, value))
+        return self
+
     def is_(self, column: str, value: Any) -> FakeQuery:
         self._filters.append(("is", column, value))
         return self
 
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
-        self._order_column = column
-        self._order_desc = desc
+        self._orders.append((column, desc))
         return self
 
     def limit(self, count: int) -> FakeQuery:
@@ -134,12 +138,8 @@ class FakeQuery:
             return MagicMock(data=updated)
 
         rows = [row for row in self._parent.rows if self._row_matches(row)]
-        if self._order_column is not None:
-            order_column = self._order_column
-            rows.sort(
-                key=lambda r: str(r.get(order_column, "")),
-                reverse=self._order_desc,
-            )
+        for column, desc in reversed(self._orders):
+            rows.sort(key=lambda r, c=column: str(r.get(c, "")), reverse=desc)  # type: ignore[misc]
         if self._limit is not None:
             rows = rows[: self._limit]
         if self._maybe_single:
@@ -154,6 +154,8 @@ class FakeQuery:
             if op == "in" and cell not in set(value):
                 return False
             if op == "lt" and not (str(cell) < str(value)):
+                return False
+            if op == "gt" and not (str(cell) > str(value)):
                 return False
             if op == "is":
                 if value == "null" and cell is not None:
@@ -238,6 +240,11 @@ class FakeServiceClient:
     @property
     def client(self) -> FakeSupabaseTables:
         return self._fake
+
+
+@pytest.fixture(autouse=True)
+def _drain_starts_at_the_oldest(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(_DrainCursor, "position", None)
 
 
 @pytest.fixture
@@ -1413,3 +1420,179 @@ def test_webhook_drain_isolates_anomaly_and_continues_batch(
     # Healthy row processed; anomalous row left for the poller / admin visibility.
     assert webhooks[healthy_webhook]["processed_at"] is not None
     assert webhooks[poison_webhook]["processed_at"] is None
+
+
+def test_webhook_drain_reaches_new_events_behind_a_full_batch_of_stuck_ones(
+    fake_service: FakeServiceClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Old rows that can never be applied must not hide a new confirmation."""
+    stuck_payment = str(uuid.uuid4())
+    _seed_payment(
+        fake_service,
+        payment_id=stuck_payment,
+        reference="ord-stuck",
+        status=PaymentStatus.USSD_PUSHED,
+    )
+    stuck = [
+        _seed_webhook(
+            fake_service,
+            event_id=f"evt-stuck-{index}",
+            event="collection.successful",
+            reference="ord-stuck",
+            status="successful",
+            created_at=f"2026-07-15T09:00:0{index}Z",
+        )
+        for index in range(3)
+    ]
+    for row in fake_service.client.tables["webhook_events"].rows:
+        # Signed, but for another amount: held for review, never applied.
+        row["raw"]["data"]["amount"] = "1.00"
+        row["payload_sha256"] = canonical_payload_sha256(row["raw"])
+
+    new_payment = str(uuid.uuid4())
+    _seed_payment(
+        fake_service,
+        payment_id=new_payment,
+        reference="ord-new",
+        status=PaymentStatus.USSD_PUSHED,
+    )
+    new_event = _seed_webhook(
+        fake_service,
+        event_id="evt-new",
+        event="collection.successful",
+        reference="ord-new",
+        status="successful",
+        created_at="2026-07-15T10:00:00Z",
+    )
+
+    result = drain_pending_webhook_events(fake_service, limit=3)
+
+    assert result == DrainResult(scanned=4, applied=1, skipped=0, errors=3)
+    payments = {row["id"]: row for row in fake_service.client.tables["payments"].rows}
+    assert payments[new_payment]["status"] == PaymentStatus.SUCCESS.value
+    assert payments[stuck_payment]["status"] == PaymentStatus.USSD_PUSHED.value
+    webhooks = {row["id"]: row for row in fake_service.client.tables["webhook_events"].rows}
+    assert webhooks[new_event]["processed_at"] is not None
+    assert all(webhooks[row_id]["processed_at"] is None for row_id in stuck)
+    assert "webhook drain backlog" in caplog.text
+
+
+def test_webhook_drain_finishes_an_event_whose_mark_was_lost(
+    fake_service: FakeServiceClient,
+) -> None:
+    """The payment was settled but the row was never marked: settle once, mark now."""
+    payment_id = str(uuid.uuid4())
+    _seed_payment(
+        fake_service,
+        payment_id=payment_id,
+        reference="ord-lost-mark",
+        status=PaymentStatus.USSD_PUSHED,
+    )
+    webhook_id = _seed_webhook(
+        fake_service,
+        event_id="evt-lost-mark",
+        event="collection.successful",
+        reference="ord-lost-mark",
+        status="successful",
+        created_at="2026-07-15T10:00:00Z",
+    )
+    drain_pending_webhook_events(fake_service)
+    events = {row["id"]: row for row in fake_service.client.tables["webhook_events"].rows}
+    events[webhook_id]["processed_at"] = None
+
+    result = drain_pending_webhook_events(fake_service)
+
+    assert result == DrainResult(scanned=1, applied=0, skipped=1, errors=0)
+    assert events[webhook_id]["processed_at"] is not None
+    assert len(fake_service.client.tables["audit_log"].rows) == 1
+
+
+def _seed_stuck(service: FakeServiceClient, name: str, count: int, created_at: str) -> list[str]:
+    """Signed confirmations for another amount: held for review, never applied."""
+    ids = [
+        _seed_webhook(
+            service,
+            event_id=f"evt-{name}-{index}",
+            event="collection.successful",
+            reference="ord-stuck",
+            status="successful",
+            created_at=created_at.format(index=index),
+        )
+        for index in range(count)
+    ]
+    for row in service.client.tables["webhook_events"].rows:
+        if row["id"] in ids:
+            row["raw"]["data"]["amount"] = "1.00"
+            row["payload_sha256"] = canonical_payload_sha256(row["raw"])
+    return ids
+
+
+def test_webhook_drain_reaches_an_event_stuck_between_two_full_ends(
+    fake_service: FakeServiceClient,
+) -> None:
+    """200 stuck, one real confirmation, then 50 stuck: the default sizes hide it at first."""
+    _seed_payment(
+        fake_service,
+        payment_id=str(uuid.uuid4()),
+        reference="ord-stuck",
+        status=PaymentStatus.USSD_PUSHED,
+    )
+    _seed_stuck(fake_service, "old", 200, "2026-07-15T09:{index:03d}Z")
+    payment_id = str(uuid.uuid4())
+    _seed_payment(
+        fake_service,
+        payment_id=payment_id,
+        reference="ord-middle",
+        status=PaymentStatus.USSD_PUSHED,
+    )
+    middle = _seed_webhook(
+        fake_service,
+        event_id="evt-middle",
+        event="collection.successful",
+        reference="ord-middle",
+        status="successful",
+        created_at="2026-07-15T10:00Z",
+    )
+    _seed_stuck(fake_service, "new", 50, "2026-07-15T11:{index:03d}Z")
+
+    first = drain_pending_webhook_events(fake_service)
+    assert (first.scanned, first.applied) == (250, 0)
+    second = drain_pending_webhook_events(fake_service)
+    assert second.applied == 1
+    payments = {row["id"]: row for row in fake_service.client.tables["payments"].rows}
+    assert payments[payment_id]["status"] == PaymentStatus.SUCCESS.value
+    webhooks = {row["id"]: row for row in fake_service.client.tables["webhook_events"].rows}
+    assert webhooks[middle]["processed_at"] is not None
+    # Applied once, however often the drain goes round.
+    assert drain_pending_webhook_events(fake_service).applied == 0
+    assert drain_pending_webhook_events(fake_service).applied == 0
+
+
+@pytest.mark.parametrize("created_at", ["2026-07-15T09:{index:03d}Z", "2026-07-15T09:00Z"])
+def test_webhook_drain_gives_every_stuck_event_its_turn(
+    fake_service: FakeServiceClient, monkeypatch: pytest.MonkeyPatch, created_at: str
+) -> None:
+    """Also when they all arrived at the same moment."""
+    monkeypatch.setattr("app.services.payments.reconcile.WEBHOOK_DRAIN_NEWEST_LIMIT", 0)
+    ids = _seed_stuck(fake_service, "stuck", 10, created_at)
+    runs = [
+        [str(row["id"]) for row in _fetch_pending_webhook_events(fake_service, limit=4)]
+        for _ in range(5)
+    ]
+    assert all(len(set(run)) == 4 for run in runs)
+    # Five runs of four are exactly two rounds over the ten events.
+    seen = [row_id for run in runs for row_id in run]
+    assert sorted(seen) == sorted(ids * 2)
+
+
+def test_webhook_drain_starts_over_once_the_backlog_is_gone(
+    fake_service: FakeServiceClient,
+) -> None:
+    ids = _seed_stuck(fake_service, "stuck", 5, "2026-07-15T09:{index:03d}Z")
+    _fetch_pending_webhook_events(fake_service, limit=4)
+    for row in fake_service.client.tables["webhook_events"].rows[1:4]:
+        row["processed_at"] = "2026-07-15T12:00Z"
+    rows = _fetch_pending_webhook_events(fake_service, limit=4)
+    assert [row["id"] for row in rows] == [ids[0], ids[4]]
+    assert _DrainCursor.position is None

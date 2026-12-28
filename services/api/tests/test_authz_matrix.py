@@ -225,6 +225,10 @@ PUBLIC_OPEN_ROUTES: frozenset[tuple[str, str]] = frozenset(
 SIGNED_LINK_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
         ("GET", "/invoices/download"),
+        # Unsubscribe link in alert emails: works without sign-in, the HMAC token names one
+        # alert, GET only redirects to the page and POST only turns that alert off.
+        ("GET", "/alerts/unsubscribe"),
+        ("POST", "/alerts/unsubscribe"),
     }
 )
 

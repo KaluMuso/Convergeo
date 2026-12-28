@@ -174,6 +174,7 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/admin/boards/orders-today"): ("finance.read", "finance.operate"),
     ("GET", "/admin/boards/service-requests"): ("services.read", "services.manage"),
     ("GET", "/admin/boards/returns"): ("finance.read", "finance.operate", "support.manage"),
+    ("GET", "/admin/boards/refunds-owed"): ("finance.read", "finance.operate"),
     ("GET", "/admin/boards/returns/{return_id}/photos"): (
         "finance.read",
         "finance.operate",
