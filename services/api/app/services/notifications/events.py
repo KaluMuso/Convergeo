@@ -46,6 +46,7 @@ EVENT_REGISTRY: dict[str, NotificationMapping | None] = {
     "payment_failed": NotificationMapping("payment_failed", Audience.CUSTOMER),
     "payout_sent": NotificationMapping("payout_sent", Audience.VENDOR),
     "payout_failed": NotificationMapping("payout_failed", Audience.VENDOR),
+    "refund_sent": NotificationMapping("refund_sent", Audience.CUSTOMER),
     # --- KYC ------------------------------------------------------------
     "kyc_approved": None,  # email-only path handled elsewhere; no WA template
     "kyc_rejected": None,  # email-only path handled elsewhere; no WA template

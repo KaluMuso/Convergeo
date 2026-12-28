@@ -95,6 +95,9 @@
     },
     "vendor_order_unconfirmed_alert": {
       "body": "Convergeo ops: order {order_reference} from {vendor_name} is still unconfirmed after {minutes_waiting} min. Call the shop."
+    },
+    "refund_sent": {
+      "body": "Your refund of {amount} for order {order_reference} has been sent to {destination_label}. Reply STOP to opt out."
     }
   },
   "sms": {
@@ -166,6 +169,9 @@
     },
     "vendor_order_unconfirmed_alert": {
       "body": "Convergeo ops: {order_reference} not confirmed by {vendor_name} after {minutes_waiting} min."
+    },
+    "refund_sent": {
+      "body": "Convergeo: your refund of K{amount} for order {order_reference} was sent to {destination_label}."
     }
   },
   "email": {
@@ -273,7 +279,8 @@
       "order_refund_required": "The seller could not complete your order, so we are arranging your refund.",
       "payment_received": "We received your payment. It is held safely by Convergeo until delivery.",
       "rfq_expired": "Your service request expired without a quote. You can post it again.",
-      "rfq_reply": "You have a new reply on your request."
+      "rfq_reply": "You have a new reply on your request.",
+      "refund_sent": "Your refund was sent to your Mobile Money number."
     },
     "vendor": {
       "order_placed": "New order {ref}. Confirm it to start.",

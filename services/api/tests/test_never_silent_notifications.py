@@ -19,6 +19,7 @@ NEW_EVENTS = {
     "payment_failed": Audience.CUSTOMER,
     "payout_sent": Audience.VENDOR,
     "payout_failed": Audience.VENDOR,
+    "refund_sent": Audience.CUSTOMER,
     "ticket_issued": Audience.CUSTOMER,
     "dispute_opened": Audience.VENDOR,
     "dispute_resolved": Audience.CUSTOMER,

@@ -66,6 +66,13 @@ INVENTORY: tuple[Entry, ...] = (
     _e("order_completed", "customer", "Order completed", "db_trigger"),
     _e("order_cancelled", "customer", "Order cancelled", "db_trigger"),
     _e("order_refund_required", "customer", "Vendor cancels a paid order", "python"),
+    _e(
+        "refund_sent",
+        "customer",
+        "Refund sent to the paying Mobile Money number",
+        "python",
+        "/account/orders",
+    ),
     _e("dispute_resolved", "customer", "Dispute resolved", "db_trigger"),
     _e("business_verified", "customer", "Business buyer verified", "python", "/account"),
     _e("business_rejected", "customer", "Business buyer rejected", "python", "/account"),
