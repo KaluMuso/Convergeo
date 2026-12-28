@@ -45,8 +45,6 @@ const labels: ReturnFormLabels = {
   submitting: "Submitting",
   success: "Sent",
   error: "Failed",
-  previewError: "Preview failed",
-  previewRetry: "Try again",
   evidenceRequired: "Add a photo first",
   openReturn: "Already open",
   loadingPreview: "Loading return form…",
@@ -93,8 +91,7 @@ describe("return form states", () => {
     render(<ReturnForm orderId="ord-1" orderItemId="item-1" accessToken="token" labels={labels} />);
 
     await waitFor(() => {
-      expect(screen.getByRole("alert")).toHaveTextContent(labels.previewError);
+      expect(screen.getByRole("alert")).toHaveTextContent(labels.error);
     });
-    expect(screen.getByRole("button", { name: labels.previewRetry })).toBeInTheDocument();
   });
 });

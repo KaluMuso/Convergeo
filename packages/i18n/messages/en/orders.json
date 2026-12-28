@@ -26,7 +26,6 @@
     "fulfilmentDelivery": "Delivery",
     "subtotal": "Items subtotal",
     "lineQty": "{title} × {qty}",
-    "qtySuffix": "× {qty}",
     "deliveryFee": "Delivery fee",
     "total": "Order total",
     "relatedTitle": "Other sellers in this order",
@@ -224,8 +223,6 @@
     "windowExpired": "More than 48 hours have passed, so returns are closed. Contact us for help.",
     "openReturn": "A return for this item is already open. We will update you on this page when the shop responds.",
     "loading": "Loading return form…",
-    "previewError": "We couldn't load this return form. Check your connection and try again.",
-    "previewRetry": "Try again",
     "submit": "Send return request",
     "submitting": "Submitting…",
     "success": "We sent your return request. The seller will answer soon.",
@@ -233,8 +230,7 @@
     "errors": {
       "rateLimited": "Too many tries. Wait a minute, then try again."
     },
-    "chooseItem": "Which item do you want to return?",
-    "chooseItemHint": "Tap the item to continue."
+    "chooseItem": "Which item do you want to return?"
   },
   "reviewPrompt": {
     "title": "How was your order?",

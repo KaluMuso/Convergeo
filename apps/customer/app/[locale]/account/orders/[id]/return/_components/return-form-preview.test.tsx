@@ -46,8 +46,6 @@ const labels = {
   submitting: "Submitting",
   success: "Sent",
   error: "Failed",
-  previewError: "Preview failed",
-  previewRetry: "Try again",
   evidenceRequired: "Add a photo first",
   openReturn: "Already open",
   loadingPreview: "Loading",
