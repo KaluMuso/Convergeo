@@ -239,6 +239,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261223220000",
     # One flag per person per Q&A item (additive, documented down).
     "20261223221000",
+    # Browser read columns for review and activity (additive, documented down).
+    "20261225100000",
 }
 
 
