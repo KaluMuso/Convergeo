@@ -130,6 +130,10 @@ export function parseBlocks(markdown: string): Block[] {
 
 const LINK_PREFIX = /^\[([^\]]+)\]\(([^)]+)\)/;
 
+/** WCAG 2.5.5: help article inline links need a 44px-tall tap target without overlapping neighbours. */
+export const HELP_MARKDOWN_LINK_CLASS =
+  "inline-flex min-h-11 items-center rounded-sm text-primary underline underline-offset-2 hover:underline focus-visible:shadow-focusRing focus-visible:outline-none";
+
 function indexOfItalicDelimiter(text: string, from: number): number {
   for (let index = from; index < text.length; index += 1) {
     if (text[index] !== "*") {
@@ -182,7 +186,7 @@ function renderNonBoldInline(text: string, keyStart = 0): { nodes: ReactNode[]; 
         nodes.push(
           <a
             key={key}
-            className="text-primary underline underline-offset-2"
+            className={HELP_MARKDOWN_LINK_CLASS}
             href={linkMatch[2] ?? "#"}
             rel="noopener noreferrer"
           >
@@ -281,7 +285,7 @@ export function Markdown({ content }: { content: string }): ReactNode {
           }
           case "ul":
             return (
-              <ul key={key} className="list-disc space-y-1 ps-5">
+              <ul key={key} className="list-disc space-y-2 ps-5">
                 {block.items.map((item, itemIndex) => (
                   <li key={itemIndex}>{renderInline(item)}</li>
                 ))}
@@ -289,7 +293,7 @@ export function Markdown({ content }: { content: string }): ReactNode {
             );
           case "ol":
             return (
-              <ol key={key} className="list-decimal space-y-1 ps-5">
+              <ol key={key} className="list-decimal space-y-2 ps-5">
                 {block.items.map((item, itemIndex) => (
                   <li key={itemIndex}>{renderInline(item)}</li>
                 ))}

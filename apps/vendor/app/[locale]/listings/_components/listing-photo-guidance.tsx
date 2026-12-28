@@ -1,5 +1,6 @@
 "use client";
 
+import { LcImage } from "@vergeo/ui/src/lucide-icons";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
@@ -13,6 +14,48 @@ import {
 const DISMISS_STORAGE_KEY = "vergeo5.vendor.listing-photo-guidance.dismissed";
 
 const TIP_KEYS = ["background", "light", "angles", "limit", "cover", "clean", "minSize"] as const;
+
+function ListingPhotoExampleFrame({
+  publicId,
+  alt,
+  borderClass,
+  badTreatment,
+}: {
+  publicId: string | undefined;
+  alt: string;
+  borderClass: string;
+  badTreatment?: boolean;
+}) {
+  if (!publicId) {
+    return (
+      <div
+        className={`flex aspect-square w-full items-center justify-center rounded-lg border bg-bg-2 ${borderClass}`}
+        data-testid="listing-photo-example-placeholder"
+        aria-hidden={alt === "" ? true : undefined}
+      >
+        <LcImage className="size-10 text-text-3" aria-hidden />
+      </div>
+    );
+  }
+
+  const image = <CloudinaryImage publicId={publicId} alt={alt} width={160} ratio={1} />;
+
+  if (badTreatment) {
+    return (
+      <div
+        className={`overflow-hidden rounded-lg border bg-surface ${borderClass}`}
+        style={{ filter: "blur(2px) brightness(0.55) contrast(0.85)" }}
+        aria-hidden
+      >
+        {image}
+      </div>
+    );
+  }
+
+  return (
+    <div className={`overflow-hidden rounded-lg border bg-surface ${borderClass}`}>{image}</div>
+  );
+}
 
 /**
  * Dismissible photo tips at the upload step. Native `<details>` for zero-JS
@@ -80,31 +123,22 @@ export function ListingPhotoGuidance() {
         aria-label={t("listings.images.guidance.examplesLabel")}
       >
         <figure className="m-0 flex flex-col gap-1">
-          <div className="overflow-hidden rounded-lg border border-success/40 bg-surface">
-            <CloudinaryImage
-              publicId={LISTING_PHOTO_EXAMPLE_GOOD_PUBLIC_ID}
-              alt={t("listings.images.guidance.goodAlt")}
-              width={160}
-              ratio={1}
-            />
-          </div>
+          <ListingPhotoExampleFrame
+            publicId={LISTING_PHOTO_EXAMPLE_GOOD_PUBLIC_ID}
+            alt={t("listings.images.guidance.goodAlt")}
+            borderClass="border-success/40"
+          />
           <figcaption className="text-xs font-medium text-success">
             {t("listings.images.guidance.goodLabel")}
           </figcaption>
         </figure>
         <figure className="m-0 flex flex-col gap-1">
-          <div
-            className="overflow-hidden rounded-lg border border-danger/40 bg-surface"
-            style={{ filter: "blur(2px) brightness(0.55) contrast(0.85)" }}
-            aria-hidden="true"
-          >
-            <CloudinaryImage
-              publicId={LISTING_PHOTO_EXAMPLE_BAD_PUBLIC_ID}
-              alt=""
-              width={160}
-              ratio={1}
-            />
-          </div>
+          <ListingPhotoExampleFrame
+            publicId={LISTING_PHOTO_EXAMPLE_BAD_PUBLIC_ID}
+            alt=""
+            borderClass="border-danger/40"
+            badTreatment
+          />
           <figcaption className="text-xs font-medium text-danger">
             {t("listings.images.guidance.badLabel")}
           </figcaption>

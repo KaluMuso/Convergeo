@@ -146,9 +146,9 @@ export function HomeHeroCarousel({
             sizes="100vw"
             className="h-full w-full [&_img]:h-full [&_img]:w-full [&_img]:object-cover"
           />
-        ) : (
+        ) : isPrimary || def.alwaysShown ? (
           <HeroIllustration priority={priority} />
-        ),
+        ) : undefined,
         cta:
           def.ctaPath && def.ctaLabelKey ? (
             <Link href={`/${locale}${def.ctaPath}`} className={HERO_PRIMARY_CTA}>

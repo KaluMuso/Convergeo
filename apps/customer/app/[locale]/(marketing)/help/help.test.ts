@@ -11,7 +11,7 @@ import {
   resolveArticle,
   toArticle,
 } from "./_lib/content";
-import { parseBlocks, renderInline } from "./_lib/markdown";
+import { HELP_MARKDOWN_LINK_CLASS, parseBlocks, renderInline } from "./_lib/markdown";
 import { HELP_CATEGORIES, searchArticles } from "./_lib/search";
 
 function inlineHtml(text: string): string {
@@ -67,6 +67,12 @@ describe("help content collection", () => {
 });
 
 describe("help markdown renderer", () => {
+  it("gives inline article links a 44px-tall tap target class", () => {
+    const html = inlineHtml("See [How escrow works](how-escrow-works).");
+    expect(html).toContain("min-h-11");
+    expect(HELP_MARKDOWN_LINK_CLASS).toContain("min-h-11");
+  });
+
   it("parses headings, lists and paragraphs into blocks", () => {
     const blocks = parseBlocks("## Title\n\nA paragraph.\n\n- one\n- two");
     expect(blocks[0]).toMatchObject({ kind: "heading", level: 2 });

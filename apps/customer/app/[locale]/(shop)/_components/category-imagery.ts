@@ -3,21 +3,17 @@
  *
  * Merch payloads (`category_grid.images`) always win; these defaults keep the
  * home category rail photographic when no campaign art is configured. They
- * point at the seeded Cloudinary `demo/categories/*` set (real product
- * photography, no people, no brand marks).
- *
- * TODO(design): swap to `vergeo5/categories/<slug>` once the commissioned /
- * generated set is uploaded — Cloudinary generation was unavailable when this
- * shipped (token lacked the media_generation scope).
+ * point at Pexels-sourced art on Cloudinary under `categories/2026-12/*`
+ * (see `docs/ops/category-photos-2026-12.md`).
  */
 export const DEFAULT_CATEGORY_IMAGES: Readonly<Record<string, string>> = {
-  "groceries-staples": "demo/categories/rice-grains",
-  "personal-care-beauty": "demo/categories/skincare",
-  fashion: "demo/categories/chitenge-fabric",
-  electronics: "demo/categories/mobile-phones",
-  "home-living": "demo/categories/home-decor",
-  "office-stationery": "demo/categories/paper-notebooks",
-  "light-hardware": "demo/categories/hand-tools",
+  "groceries-staples": "categories/2026-12/rice-grains",
+  "personal-care-beauty": "categories/2026-12/skincare",
+  fashion: "categories/2026-12/chitenge-fabric",
+  electronics: "categories/2026-12/mobile-phones",
+  "home-living": "categories/2026-12/home-decor",
+  // "office-stationery": "categories/2026-12/paper-notebooks",
+  "light-hardware": "categories/2026-12/hand-tools",
 };
 
 export function defaultCategoryImage(slug: string): string | undefined {
