@@ -1,7 +1,8 @@
 "use client";
 
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import { notify } from "@vergeo/ui/src/toast";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { adminPrimaryButtonClass } from "../../_components/admin-primary-button";
@@ -149,6 +150,7 @@ const buttonClass =
   "inline-flex min-h-11 items-center rounded-md border border-border px-3 text-xs font-medium";
 
 export function HomeFeedBoard() {
+  const locale = useLocale();
   const t = useTranslations("admin.homeFeed");
   const [rows, setRows] = useState<FeedSectionRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -328,8 +330,10 @@ export function HomeFeedBoard() {
                 <td className="px-2 py-3 text-muted">
                   {row.starts_at || row.ends_at
                     ? t("scheduleRange", {
-                        from: row.starts_at ? new Date(row.starts_at).toLocaleString() : "—",
-                        to: row.ends_at ? new Date(row.ends_at).toLocaleString() : "—",
+                        from: row.starts_at
+                          ? formatLusakaDateTime(new Date(row.starts_at), locale)
+                          : "—",
+                        to: row.ends_at ? formatLusakaDateTime(new Date(row.ends_at), locale) : "—",
                       })
                     : t("scheduleOpen")}
                 </td>
