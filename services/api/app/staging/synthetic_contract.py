@@ -21,6 +21,7 @@ from app.core.env_guards import (
     assert_staging_supabase_isolated,
     extract_supabase_project_ref,
 )
+from app.staging.synthetic_variants import VARIANT_LISTING_ID, VARIANT_STOCK_TOTAL
 
 # Synthetic prefix reserved in staging-test-data-register.md
 SEED_PREFIX: Final = "stg-rv-20260719"
@@ -42,7 +43,7 @@ PersonaKey = Literal[
     "ADMIN_KYC_REVIEWER",
 ]
 
-ProductKey = Literal["PRODUCT_A", "PRODUCT_B", "PRODUCT_C", "PRODUCT_D"]
+ProductKey = Literal["PRODUCT_A", "PRODUCT_B", "PRODUCT_C", "PRODUCT_D", "PRODUCT_E"]
 
 EventKey = Literal["EVENT_LAUNCH_EXPO"]
 
@@ -538,6 +539,30 @@ CATALOG_FIXTURES: tuple[ProductFixture, ...] = (
                 returnable=False,
                 listing_status="active",
                 location_stock_qty=120,
+            ),
+        ),
+    ),
+    ProductFixture(
+        key="PRODUCT_E",
+        category_id=CATEGORY_FIXTURE["category_id"],
+        product_id="e1000000-0000-4000-8000-000000000005",
+        product_name="Synthetic size and colour product E",
+        product_slug=f"{SEED_PREFIX}-product-e",
+        product_alias=f"{SEED_PREFIX}-product-e",
+        product_status="active",
+        image_public_id=f"{SYNTHETIC_IMAGE_PREFIX}/product-e",
+        listings=(
+            ListingFixture(
+                listing_id=VARIANT_LISTING_ID,
+                vendor_key="APPROVED_VENDOR_A",
+                sku=f"{SEED_PREFIX}-list-prd-e-variants",
+                price_ngwee=9_900,
+                stock_qty=VARIANT_STOCK_TOTAL,
+                wholesale=False,
+                moq=1,
+                returnable=False,
+                listing_status="active",
+                location_stock_qty=VARIANT_STOCK_TOTAL,
             ),
         ),
     ),

@@ -70,6 +70,7 @@ function fromResponse(response: ListingVariantsResponse): {
       options: variant.options,
       sku: variant.sku ?? "",
       stock: variant.stock_qty === null ? "" : String(variant.stock_qty),
+      stockSeen: variant.stock_qty === null ? undefined : String(variant.stock_qty),
       price: variant.price_ngwee === null ? "" : ngweeToZmwInput(variant.price_ngwee),
       imagePublicId: variant.image_public_id ?? "",
       active: variant.status === "active",
@@ -99,8 +100,12 @@ export function VariantsEditor({
   const clientRef = useRef(client);
   clientRef.current = client;
 
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadFailed(false);
     clientRef.current
       .getVariants(listingId)
       .then((response) => {
@@ -124,8 +129,8 @@ export function VariantsEditor({
     return () => {
       cancelled = true;
     };
-    // Load once per listing; never re-fetch (and wipe the vendor's draft) on re-render.
-  }, [listingId]);
+    // Load once per listing (or when the shop taps "Try again"); never re-fetch on re-render.
+  }, [listingId, loadAttempt]);
 
   const errorText = useCallback(
     (key: VariantErrorKey | undefined) =>
@@ -200,6 +205,31 @@ export function VariantsEditor({
 
   if (loading) {
     return <Spinner label={t("listings.variants.loading")} />;
+  }
+
+  if (loadFailed) {
+    // Never show an empty, savable editor after a failed load: saving it would replace the
+    // listing's real sizes and stock with nothing.
+    return (
+      <section
+        className="flex flex-col gap-3 rounded-lg border border-border p-3"
+        data-testid="variants-editor"
+      >
+        <h2 className="font-display text-h4 text-display-ink">{t("listings.variants.heading")}</h2>
+        <p role="alert" className="text-sm text-danger" data-testid="variants-load-failed">
+          {t("listings.variants.loadFailed")}
+        </p>
+        <Button
+          type="button"
+          variant="secondary"
+          loadingLabel={t("listings.variants.loadRetry")}
+          data-testid="variants-retry-load"
+          onClick={() => setLoadAttempt((n) => n + 1)}
+        >
+          {t("listings.variants.loadRetry")}
+        </Button>
+      </section>
+    );
   }
 
   return (
@@ -506,12 +536,6 @@ export function VariantsEditor({
       {errors.variants || errors.groups ? (
         <p className="text-sm text-danger" role="alert">
           {errorText(errors.variants ?? errors.groups)}
-        </p>
-      ) : null}
-
-      {loadFailed && !status ? (
-        <p role="alert" className="text-sm text-danger">
-          {t("listings.variants.loadFailed")}
         </p>
       ) : null}
 

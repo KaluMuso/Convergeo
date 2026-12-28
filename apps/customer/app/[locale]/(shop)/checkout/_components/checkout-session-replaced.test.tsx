@@ -57,6 +57,8 @@ vi.mock("@vergeo/config", () => ({
               items: [],
               subtotal_ngwee: 15_000,
               delivery_eligible: false,
+              // A pickup-only shop: this test is about the session, not an address.
+              delivery_offered: false,
               pickup_location: null,
             },
           ],

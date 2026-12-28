@@ -1,7 +1,7 @@
 import { createApiClient } from "@vergeo/config";
 
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
-import { fetchRead, isConnectionFailure } from "../../../../../lib/fetch-read";
+import { fetchRead, hasUsedRetry, isConnectionFailure } from "../../../../../lib/fetch-read";
 export type VendorProfilePayload = Record<string, unknown>;
 export type VendorFetchResult =
   | { kind: "vendor"; data: VendorProfilePayload }
@@ -45,8 +45,9 @@ export async function fetchVendorProfile(
       ? { cache: "no-store" }
       : { next: { revalidate, tags: [`vendor:${slug}`, "directory"] } };
   let rateLimited = false;
+  let response: Response | undefined;
   try {
-    const response = await fetchRead(url, {
+    response = await fetchRead(url, {
       ...cacheInit,
       redirect: "manual",
     });
@@ -64,7 +65,8 @@ export async function fetchVendorProfile(
   } catch (firstError) {
     if (rateLimited) throw new VendorRateLimitedError();
     // fetchRead already tried twice on a connection failure: stop there (King: one retry).
-    if (isConnectionFailure(firstError)) return { kind: "unavailable" };
+    if (isConnectionFailure(firstError) || hasUsedRetry(firstError) || hasUsedRetry(response))
+      return { kind: "unavailable" };
     try {
       const client = createApiClient({ baseUrl: getApiBaseUrl() });
       return {

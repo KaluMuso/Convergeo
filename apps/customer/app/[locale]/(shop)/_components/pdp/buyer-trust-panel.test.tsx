@@ -2,13 +2,23 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { BuyerTrustPanel } from "./buyer-trust-panel";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
+
+const deliveryLabels = {
+  deliveryToday: "Leaves the shop today",
+  deliveryTomorrow: "Leaves the shop tomorrow",
+  deliveryDays: "Arrives in {min} to {max} days",
+  pickupToday: "Ready today",
+  pickupTomorrow: "Ready tomorrow",
+  pickupDays: "Ready in {min} to {max} days",
+};
 
 const pillLabels = {
   delivery: "Lusaka delivery",
@@ -64,5 +74,42 @@ describe("BuyerTrustPanel", () => {
       />,
     );
     expect(screen.getByTestId("pdp-trust-return-eligibility")).toHaveTextContent("48 hours");
+  });
+
+  it("works out the delivery line itself and never promises dispatch on Christmas Day", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-25T07:00:00Z")); // Friday 25 Dec, 09:00 Lusaka: a holiday
+    render(
+      <BuyerTrustPanel
+        sellerStatusLabel="Seller"
+        returnsLabel="Returns"
+        returnsHref="/en/legal/returns"
+        escrowLabel="Escrow"
+        delivery={{
+          input: {
+            deliveryAvailable: true,
+            pickupAvailable: false,
+            fulfilmentMode: "stocked",
+            inStock: true,
+          },
+          labels: deliveryLabels,
+        }}
+      />,
+    );
+    const line = screen.getByTestId("pdp-delivery-estimate");
+    expect(line).toBeInTheDocument();
+    expect(line).not.toHaveTextContent("today");
+  });
+
+  it("shows no delivery line without delivery input", () => {
+    render(
+      <BuyerTrustPanel
+        sellerStatusLabel="Seller"
+        returnsLabel="Returns"
+        returnsHref="/en/legal/returns"
+        escrowLabel="Escrow"
+      />,
+    );
+    expect(screen.queryByTestId("pdp-delivery-estimate")).not.toBeInTheDocument();
   });
 });

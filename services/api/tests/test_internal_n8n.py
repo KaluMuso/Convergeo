@@ -71,6 +71,10 @@ class FakeQuery:
         self._limit = count
         return self
 
+    def range(self, start: int, end: int) -> FakeQuery:
+        self._range = (start, end)
+        return self
+
     def maybe_single(self) -> FakeQuery:
         self._maybe_single = True
         return self
@@ -100,6 +104,9 @@ class FakeQuery:
             rows = sorted(rows, key=lambda row: row.get(column, ""), reverse=desc)
         if self._limit is not None:
             rows = rows[: self._limit]
+        window = getattr(self, "_range", None)
+        if window is not None:
+            rows = rows[window[0] : window[1] + 1]
         if self._maybe_single:
             return MagicMock(data=rows[0]) if rows else None
         return MagicMock(data=rows)
@@ -248,7 +255,7 @@ class TestKycStalledEndpoint:
                 "id": KYC_ID,
                 "vendor_id": VENDOR_ID,
                 "tier": 1,
-                "status": "pending",
+                "status": "submitted",
                 "updated_at": _stale_iso(50),
             }
         )
@@ -265,6 +272,26 @@ class TestKycStalledEndpoint:
         assert item["phone_e164"] == "+260971111111"
         assert item["recipient_id"] == USER_ID
 
+    def test_under_review_counts_and_finished_records_do_not(
+        self, n8n_client: TestClient, fake_client: FakeSupabaseClient
+    ) -> None:
+        _seed_common(fake_client)
+        for i, status in enumerate(("under_review", "approved", "rejected")):
+            fake_client.tables["kyc_records"].rows.append(
+                {
+                    "id": f"kyc-{i}",
+                    "vendor_id": VENDOR_ID,
+                    "tier": 1,
+                    "status": status,
+                    "updated_at": _stale_iso(50),
+                }
+            )
+        response = n8n_client.get(
+            "/internal/n8n/kyc-stalled",
+            headers={"X-Internal-Token": VALID_TOKEN},
+        )
+        assert [i["kyc_record_id"] for i in response.json()["items"]] == ["kyc-0"]
+
     def test_excludes_recent_pending(
         self, n8n_client: TestClient, fake_client: FakeSupabaseClient
     ) -> None:
@@ -274,7 +301,7 @@ class TestKycStalledEndpoint:
                 "id": KYC_ID,
                 "vendor_id": VENDOR_ID,
                 "tier": 1,
-                "status": "pending",
+                "status": "submitted",
                 "updated_at": _recent_iso(1),
             }
         )
@@ -1140,7 +1167,7 @@ class TestEmailOnlyRecipients:
                 "id": KYC_ID,
                 "vendor_id": VENDOR_ID,
                 "tier": 1,
-                "status": "pending",
+                "status": "submitted",
                 "created_at": _stale_iso(60),
                 "updated_at": _stale_iso(60),
             }

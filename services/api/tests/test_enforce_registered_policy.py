@@ -219,3 +219,48 @@ def test_guest_keyed_by_cart_cookie_else_ip(monkeypatch: pytest.MonkeyPatch) -> 
     assert "gc:" in keys[0] and "198.51.100.7" not in keys[0]
     assert keys[2].endswith("198.51.100.7")  # forged cookie falls back to IP
     assert keys[3] == keys[2]
+
+
+def test_limiter_outage_is_reported_once_per_window(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    clock = {"now": 1000.0}
+    monkeypatch.setattr("app.core.ratelimit_policies.time.monotonic", lambda: clock["now"])
+    monkeypatch.setattr(rp, "_outage_last_report", None)
+    monkeypatch.setattr(rp, "_outage_unreported", 0)
+
+    def reports() -> list[str]:
+        return [r.getMessage() for r in caplog.records if r.levelname == "ERROR"]
+
+    with caplog.at_level("ERROR", logger=rp.logger.name):
+        for _ in range(3):
+            rp._report_limiter_outage("POST /x")
+        assert len(reports()) == 1
+
+        clock["now"] += rp.LIMITER_OUTAGE_REPORT_SECONDS
+        rp._report_limiter_outage("POST /x")
+
+    assert len(reports()) == 2
+    assert "failures_since_last_report=3" in reports()[1]
+
+
+def test_fail_open_path_reports_the_outage(monkeypatch: pytest.MonkeyPatch) -> None:
+    rid = route_id("POST", SYNTHETIC_PATH)
+    monkeypatch.setitem(rp.POLICIES, rid, STANDARD_WRITE)
+    reported: list[str] = []
+    monkeypatch.setattr(rp, "_report_limiter_outage", reported.append)
+
+    def boom(**_: Any) -> tuple[bool, int]:
+        raise RuntimeError("limiter down")
+
+    monkeypatch.setattr(rp, "bump_rate_counter", boom)
+    app = FastAPI()
+    router = APIRouter(dependencies=[Depends(enforce_registered_policy)])
+
+    @router.post(SYNTHETIC_PATH)
+    async def write() -> dict[str, str]:
+        return {"ok": "1"}
+
+    app.include_router(router)
+    assert TestClient(app).post(SYNTHETIC_PATH).status_code == 200
+    assert reported == [rid]

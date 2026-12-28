@@ -27,7 +27,9 @@ const ADMIN_TRANSITIONS: Record<string, Spec[]> = {
     { event: "cancel", to: "cancelled" },
   ],
   ready: [
-    { event: "verify_pickup", to: "delivered" },
+    { event: "verify_pickup", to: "delivered", fulfilment: "pickup" },
+    // Manual hand-over to a rider, only while no courier dispatch is open (see below).
+    { event: "ship", to: "shipped", fulfilment: "delivery" },
     { event: "cancel", to: "cancelled" },
   ],
   shipped: [
@@ -47,6 +49,11 @@ export type OrderGuardInput = {
   cod: boolean;
   /** At least one successful payment on the checkout group. */
   paid: boolean;
+  /**
+   * A courier dispatch is open for this order. The Dispatch board then moves it
+   * (accepted, picked up, handover code), so the manual "ship" is not offered.
+   */
+  courierOpen?: boolean;
 };
 
 export type AllowedAction = { event: OrderEvent; to: string };
@@ -59,6 +66,7 @@ export function allowedAdminActions(order: OrderGuardInput): AllowedAction[] {
   const specs = ADMIN_TRANSITIONS[order.status] ?? [];
   return specs
     .filter((spec) => !spec.fulfilment || spec.fulfilment === order.fulfilment)
+    .filter((spec) => !(order.courierOpen && order.status === "ready" && spec.event === "ship"))
     .filter((spec) => order.cod || order.paid || CANCELLATION_EVENTS.includes(spec.event))
     .map(({ event, to }) => ({ event, to }));
 }

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, time, timedelta
 from enum import StrEnum
@@ -14,9 +15,18 @@ from app.services.notifications.adapters.base import (
     ChannelAdapter,
     FailureKind,
     OutboxMessage,
+    SendResult,
 )
 from app.services.notifications.adapters.sms import sms_configured
 from app.services.notifications.adapters.whatsapp import whatsapp_configured
+from app.services.notifications.alert_email import (
+    AlertFactsUnavailable,
+    alert_email_allowed,
+    record_announced_price,
+    reopen_alert,
+    with_alert_facts,
+)
+from app.services.notifications.alert_unsubscribe import is_alert_email
 from app.services.notifications.dedupe import (
     DEFAULT_CHANNEL_ORDER,
     is_pending_dispatch,
@@ -35,6 +45,29 @@ from app.services.notifications.fallback import (
     resolve_primary_channel,
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
+from app.services.notifications.staff_alert import alert_staff
+from app.services.orders.delivered_email import (
+    DELIVERED_REPORT_TEMPLATE,
+    HELD_KEY,
+    MESSAGE_PARKED_ACTION,
+    PARKED_REASON,
+    PARKING_MARK,
+    RECIPIENT_UNREADABLE,
+    delivered_email_queued,
+    generic_delivered_order_id,
+    hold_times,
+    may_send_without_audit_log,
+    message_parked,
+    note_overdue,
+    noted,
+    nothing_to_wait_for,
+    order_delivered_email_enabled,
+    record_parked_message,
+    record_parked_message_not_needed,
+    record_unknown_delivery,
+    waited_too_long,
+)
+from app.services.orders.new_order_details import fill_new_order
 from app.services.pickup.notify import (
     PIN_PLACEHOLDER_DETAILS,
     PinResolveTransientError,
@@ -67,6 +100,19 @@ DELIVERY_UNKNOWN_KEY = "delivery_unknown"
 
 def _clean_payload(payload: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in payload.items() if k != SEND_STARTED_KEY}
+
+
+#: Why a row ended ``failed``, kept in its payload so support can read it.
+FAILURE_REASON_KEY = "failure_reason"
+_SAFE_REASON = re.compile(r"[A-Za-z0-9_]{1,80}")
+
+
+def failure_reason(result: SendResult) -> str:
+    """The adapter's fixed code, never ``result.message``: provider text can echo a
+    token, a phone number or the message itself."""
+    if result.reason and _SAFE_REASON.fullmatch(result.reason):
+        return result.reason
+    return "unspecified"
 
 
 DEFAULT_BACKOFF_BASE_SECONDS = 60
@@ -127,6 +173,8 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     # Logistics phase 1 (order_cancelled is classified above)
     "vendor_order_unconfirmed_alert": TemplateClass.TRANSACTIONAL,
     "admin_cod_confirm_call": TemplateClass.TRANSACTIONAL,
+    "admin_refund_owed": TemplateClass.TRANSACTIONAL,
+    "admin_order_support_request": TemplateClass.TRANSACTIONAL,
     # Engagement / nudge — quiet hours apply
     "review_request": TemplateClass.MARKETING,
     "abandoned_cart_recovery": TemplateClass.MARKETING,
@@ -154,6 +202,7 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
         "kyc_nudge",
         "vendor_onboarding_nudge",
         "stale_listing_alert",
+        DELIVERED_REPORT_TEMPLATE,
     }
 )
 
@@ -165,16 +214,18 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
 #: Missing, null, false or any other value (e.g. a revoked subscription) means no send.
 TOPIC_OPT_OUT_TEMPLATES: frozenset[str] = frozenset({"review_request"})
 
-EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset({"vendor_onboarding_nudge", "stale_listing_alert"})
+EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset(
+    {"vendor_onboarding_nudge", "stale_listing_alert", DELIVERED_REPORT_TEMPLATE}
+)
 
 
 #: Customer promotional emails: sent by email only when the customer switched "Send me
 #: offers" on (``notif_prefs["marketing_email"] is True``). The general email preference,
-#: which defaults to on, is not agreement to offers. Alerts the customer asked for one by
-#: one (price drop, back in stock, saved search), review requests (own topic setting) and
-#: vendor emails are not in this set.
+#: which defaults to on, is not agreement to offers. Price drops are in this set (King,
+#: 27 Dec 2026). Back in stock and saved search alerts, which the customer asked for one by
+#: one, review requests (own topic setting) and vendor emails are not.
 OFFERS_EMAIL_TEMPLATES: frozenset[str] = frozenset(
-    {"birthday_greeting", "abandoned_cart_recovery", "points_earned"}
+    {"birthday_greeting", "abandoned_cart_recovery", "points_earned", "price_drop_alert"}
 )
 
 
@@ -188,6 +239,12 @@ def marketing_consent_ok(
     if channel == "sms":
         # Marketing is never sent by SMS, whatever the stored preference says.
         return False
+    if channel == "email" and is_alert_email(template):
+        # Price drops also need "Send me offers". Back in stock was asked for item by item:
+        # that subscription is its consent.
+        if template in OFFERS_EMAIL_TEMPLATES and not offers_email_consented(notif_prefs):
+            return False
+        return alert_email_allowed(notif_prefs)
     if not channel_consented(channel, notif_prefs):
         return False
     if (
@@ -199,6 +256,14 @@ def marketing_consent_ok(
     if channel == "whatsapp" and not recipient.get("whatsapp_opt_in_at"):
         return False
     return True
+
+
+def needs_email_floor(template: str | None) -> bool:
+    """True for a message that is not a choice (an order update): it has email as its last way.
+
+    Marketing never is, and neither is an answer the person only expects on WhatsApp.
+    """
+    return not is_marketing_template(template) and template not in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
 
 
 def get_template_class(template: str | None) -> TemplateClass:
@@ -339,7 +404,11 @@ def resolve_channel(
     requested_channel: str,
     notif_prefs: dict[str, Any] | None,
 ) -> str:
-    """Honor recipient prefs; fall back through whatsapp → email when absent."""
+    """Honor recipient prefs; fall back through whatsapp → email when absent.
+
+    With every channel off the answer is email, never the channel the
+    person switched off. Marketing is then suppressed, because email is off as well.
+    """
     prefs = notif_prefs or {}
     order = DEFAULT_CHANNEL_ORDER
 
@@ -353,7 +422,7 @@ def resolve_channel(
         if channel_enabled(channel, prefs):
             return channel
 
-    return requested_channel
+    return "email"
 
 
 class NotificationDispatcher:
@@ -419,7 +488,11 @@ class NotificationDispatcher:
         return {}
 
     def whatsapp_opt_in_required(self) -> bool:
-        """``feature_flags.whatsapp_opt_in_required``; False on any error or missing row."""
+        """``feature_flags.whatsapp_opt_in_required``; False when the row is missing.
+
+        When it cannot be read the answer is True: a person without a recorded opt-in then
+        gets this message by SMS or email instead of a WhatsApp message they never agreed to.
+        """
         try:
             response = (
                 self.client.table("feature_flags")
@@ -437,7 +510,7 @@ class NotificationDispatcher:
             )
         except Exception:
             logger.debug("Failed to read whatsapp_opt_in_required flag", extra=error_fields())
-            return False
+            return True
 
     def fetch_recipient(self, recipient_id: str) -> dict[str, Any]:
         """Load the recipient's contact + prefs (phone, locale, notif_prefs)."""
@@ -562,6 +635,68 @@ class NotificationDispatcher:
             },
         )
 
+    def _wait_for_audit_log(
+        self,
+        row_id: str,
+        fresh: dict[str, Any],
+        order_id: str,
+        payload: dict[str, Any],
+        payload_dict: dict[str, Any],
+        *,
+        now: datetime,
+    ) -> str | None:
+        """An ordinary "delivered" message whose audit log cannot be read.
+
+        Held on the outbox row's own clock. At the limit staff are alerted through the error
+        log, and the message is sent (``None``) only if the outbox alone shows that the email
+        did not go and nothing of the order is parked. Otherwise it is parked, never sent.
+        """
+        held = hold_times(payload, now)
+        waiting = {**payload, HELD_KEY: held}
+        if not waited_too_long(held):
+            self._owned_update(row_id, {"payload": _clean_payload(waiting)})
+            return "skipped"
+        send = PARKING_MARK not in held and may_send_without_audit_log(self.client, order_id)
+        alert_staff(
+            logger,
+            "audit log unreadable past the limit: %s delivered message, order %s",
+            "sending" if send else "parking",
+            order_id=order_id,
+            today=now.date(),
+        )
+        if not send:
+            held[PARKING_MARK] = "1"
+            return self._park_delivered_message(row_id, fresh, waiting)
+        payload.pop(HELD_KEY, None)
+        payload_dict.pop(HELD_KEY, None)
+        return None
+
+    def _park_delivered_message(
+        self, row_id: str, fresh: dict[str, Any], payload: dict[str, Any]
+    ) -> str:
+        if not self.mark_failed(
+            row_id,
+            attempts=int(fresh.get("attempts", 0)),
+            payload={**payload, FAILURE_REASON_KEY: PARKED_REASON},
+        ):
+            return "skipped"
+        return "failed"
+
+    def _park_unknown(self, row_id: str, *, template: Any, payload: dict[str, Any]) -> bool:
+        """``mark_delivery_unknown``, after a staff-visible note for the delivered email.
+
+        The note comes first: if it cannot be written the row stays pending with its
+        send-started marker, so it is never resent and is parked on a later look.
+        """
+        order_id = payload.get("order_id")
+        if (
+            template == DELIVERED_REPORT_TEMPLATE
+            and order_id
+            and not record_unknown_delivery(self.client, str(order_id), row_id)
+        ):
+            return False
+        return self.mark_delivery_unknown(row_id, payload=payload)
+
     def mark_failed(
         self, row_id: str, *, attempts: int, payload: dict[str, Any] | None = None
     ) -> bool:
@@ -624,6 +759,7 @@ class NotificationDispatcher:
         decision = resolve_fallback_channel(
             DeliveryContext(channel=channel, send_failed=True, failure_kind=failure_kind),
             notif_prefs,
+            email_floor=needs_email_floor(template),
         )
         if decision.next_channel is None or decision.next_channel == channel:
             return
@@ -691,8 +827,9 @@ class NotificationDispatcher:
                 "Outbox row has an unrecorded send attempt; parking without resend",
                 extra={"event": "outbox_delivery_unknown", "row_id": row_id},
             )
-            self.mark_delivery_unknown(row_id, payload=raw_payload)
-            return "failed"
+            if self._park_unknown(row_id, template=fresh.get("template"), payload=raw_payload):
+                return "failed"
+            return "skipped"
         payload_dict = raw_payload
         # The enqueue-time payload, kept untouched: later code injects phone/email/locale
         # into `payload_dict`, and none of that may be written back on a successful send.
@@ -722,6 +859,7 @@ class NotificationDispatcher:
             payload_dict.setdefault("locale", locale)
 
         template_name = fresh.get("template") if isinstance(fresh.get("template"), str) else None
+        fill_new_order(self.client, template_name, payload_dict)
         template_class = get_template_class(template_name)
         recipient_tz = resolve_recipient_timezone(notif_prefs, payload_dict)
         if not should_send_now(template_class, now, recipient_tz):
@@ -744,7 +882,24 @@ class NotificationDispatcher:
             )
 
         requested_channel = str(fresh.get("channel", "whatsapp"))
-        channel = resolve_channel(requested_channel, notif_prefs)
+        alert_email = is_alert_email(template_name)
+        answers_the_person = template_name in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
+        channel = (
+            # A sign-in code or the answer to STOP goes where the person is waiting for it, and
+            # an order email never turns into the WhatsApp message that has just failed.
+            # A message that only exists as email still follows the person's email setting below.
+            # Price-drop / back-in-stock alerts exist only as email.
+            "email"
+            if alert_email
+            else requested_channel
+            if (requested_channel == "whatsapp" and answers_the_person)
+            or (
+                requested_channel == "email"
+                and template_name not in EMAIL_ONLY_TEMPLATES
+                and not is_marketing_template(template_name)
+            )
+            else resolve_channel(requested_channel, notif_prefs)
+        )
         if (
             channel == "whatsapp"
             and recipient_id is not None
@@ -776,6 +931,36 @@ class NotificationDispatcher:
                     outbox_id=row_id,
                     event_type=split_dedupe_key(str(fresh.get("dedupe_key", "")))[0],
                 )
+        if template_name == DELIVERED_REPORT_TEMPLATE and not order_delivered_email_enabled():
+            self.mark_suppressed(
+                row_id, reason="delivered_email_switched_off", payload=original_payload
+            )
+            return "skipped"
+        if template_name == DELIVERED_REPORT_TEMPLATE and not recipient:
+            # The buyer's email choice cannot be checked, so nothing is sent. Tried again
+            # until the maximum wait, then given up; the ordinary message stays held.
+            report_hold = hold_times(original_payload, now)
+            waiting = {**original_payload, HELD_KEY: report_hold}
+            attempts = int(fresh.get("attempts", 0))
+            if not waited_too_long(report_hold):
+                self.schedule_retry(
+                    row_id,
+                    attempts=attempts,
+                    next_retry_at=now + timedelta(seconds=CLAIM_LEASE_SECONDS),
+                    payload=waiting,
+                )
+                return "retried"
+            self.mark_failed(
+                row_id,
+                attempts=attempts,
+                payload={**waiting, FAILURE_REASON_KEY: RECIPIENT_UNREADABLE},
+            )
+            return "failed"
+        if template_name == DELIVERED_REPORT_TEMPLATE and not channel_enabled("email", notif_prefs):
+            # Decided before the live-channel routing below, which would turn a WhatsApp
+            # choice back into email. The ordinary "delivered" message still goes.
+            self.mark_suppressed(row_id, reason="channel_opt_out", payload=original_payload)
+            return "skipped"
         if not is_marketing_template(template_name):
             # Transactional messages ignore a "email off" preference when nothing else is
             # live; the bell row above always lands.
@@ -828,9 +1013,10 @@ class NotificationDispatcher:
             if not recipient:
                 attempts = int(fresh.get("attempts", 0)) + 1
                 if attempts >= self._max_attempts:
-                    self.mark_suppressed(
+                    if self.mark_suppressed(
                         row_id, reason="marketing_consent_unknown", payload=original_payload
-                    )
+                    ):
+                        self._reopen_alert(row_id, template_name, original_payload)
                     return "skipped"
                 self.schedule_retry(
                     row_id,
@@ -866,10 +1052,135 @@ class NotificationDispatcher:
                     return "skipped"
                 channel = consented
 
+        covered = generic_delivered_order_id(
+            str(fresh.get("dedupe_key", "")), template_name, original_payload
+        )
+        # One message of this order parked means no other goes by itself, on any channel.
+        # The email rows are looked up below, where the report's answer is read.
+        sibling_parked = False
+        # Set once an unreadable audit log has been waited for long enough to send anyway.
+        gave_up = False
+        if covered and channel != "email":
+            found = message_parked(self.client, covered)
+            if found is None:
+                outcome = self._wait_for_audit_log(
+                    row_id, fresh, covered, original_payload, payload_dict, now=now
+                )
+                if outcome is not None:
+                    return outcome
+                gave_up = True
+            sibling_parked = bool(found)
+        run_out = sibling_parked
+        if covered and HELD_KEY in original_payload:
+            # A "parked" entry counts as run out whatever the stored wait says.
+            entry = noted(self.client, covered, MESSAGE_PARKED_ACTION, row_id)
+            if entry is None:
+                if not nothing_to_wait_for(self.client, covered):
+                    outcome = self._wait_for_audit_log(
+                        row_id, fresh, covered, original_payload, payload_dict, now=now
+                    )
+                    if outcome is not None:
+                        return outcome
+                    gave_up = True
+                # Drop the wait: it could never be parked either, with the log unreadable.
+                original_payload.pop(HELD_KEY, None)
+                payload_dict.pop(HELD_KEY, None)
+                entry = False
+            run_out = (
+                run_out
+                or entry
+                or (
+                    HELD_KEY in original_payload
+                    and waited_too_long(hold_times(original_payload, now))
+                )
+            )
+        if not gave_up and (channel == "email" or run_out):
+            # A generic "delivered" row that ends up as an email (WhatsApp off, or not
+            # chosen, or a fallback row) would be a second email next to the one with the deadline.
+            queued = delivered_email_queued(self.client, covered) if covered else False
+            # One message of this order parked means the others are not sent either.
+            parked = message_parked(self.client, covered) if covered and queued is False else False
+            if parked is None:
+                # Unreadable: hold, on or off, up to the same limit.
+                outcome = self._wait_for_audit_log(
+                    row_id, fresh, covered, original_payload, payload_dict, now=now
+                )
+                if outcome is not None:
+                    return outcome
+                run_out = False
+            held = hold_times(original_payload, now) if covered and queued is not True else None
+            # ``None``: the email is still on its way, or cannot be read, so this row stays
+            # pending and is tried again when the claim lease ends. Not for ever: past the
+            # maximum wait it is parked for staff and never sent, whatever the email does then.
+            if held is not None and (
+                queued is None
+                or parked
+                or run_out
+                or (HELD_KEY in original_payload and waited_too_long(held))
+            ):
+                waiting = {**original_payload, HELD_KEY: held}
+                if parked or run_out or waited_too_long(held):
+                    held[PARKING_MARK] = "1"
+                # Saved first: if the note or the parking fails, the next look still knows.
+                try:
+                    saved = self._owned_update(row_id, {"payload": _clean_payload(waiting)})
+                except Exception:
+                    # A run-out wait that could not be saved would start again after an
+                    # outage. The staff note outlives that, and holds the message by itself.
+                    if waited_too_long(held):
+                        record_parked_message(self.client, covered, row_id)
+                    raise
+                if not saved:
+                    return "skipped"
+                if not (parked or run_out or waited_too_long(held)):
+                    return "skipped"
+                # The note next, so staff can see the row. Not for ever: if it still cannot be
+                # written well past the limit, the row is parked and the error log is the alert.
+                if not record_parked_message(self.client, covered, row_id):
+                    if not note_overdue(held):
+                        return "skipped"
+                    alert_staff(
+                        logger,
+                        "delivered message parked for staff without an audit log entry, order %s",
+                        order_id=covered,
+                        today=now.date(),
+                    )
+                return self._park_delivered_message(row_id, fresh, waiting)
+            # An entry may already say "parked": say that the email went after all.
+            if (
+                queued
+                and HELD_KEY in original_payload
+                and not record_parked_message_not_needed(self.client, covered, row_id)
+            ):
+                correcting = hold_times(original_payload, now)
+                if not note_overdue(correcting):
+                    waiting = {**original_payload, HELD_KEY: correcting}
+                    self._owned_update(row_id, {"payload": _clean_payload(waiting)})
+                    return "skipped"
+                # Close it anyway: the email went, so nothing is owed to the buyer.
+                alert_staff(
+                    logger,
+                    "delivered message closed with its staff entry uncorrected, order %s",
+                    order_id=covered,
+                    today=now.date(),
+                )
+            # It has an answer: an earlier wait must not count towards a later one.
+            original_payload.pop(HELD_KEY, None)
+            payload_dict.pop(HELD_KEY, None)
+            if queued:
+                self.mark_suppressed(
+                    row_id, reason="delivered_email_already_queued", payload=original_payload
+                )
+                return "skipped"
+
         adapter = self._adapters.get(channel)
         if adapter is None:
             logger.error("No adapter registered for channel", extra={"channel": channel})
-            self.mark_failed(row_id, attempts=int(fresh.get("attempts", 0)) + 1)
+            self.mark_failed(
+                row_id,
+                attempts=int(fresh.get("attempts", 0)) + 1,
+                payload={**original_payload, FAILURE_REASON_KEY: "no_channel_adapter"},
+            )
             return "failed"
 
         # Email is the tertiary channel and its recipient lives only in auth.users
@@ -888,29 +1199,23 @@ class NotificationDispatcher:
         # the PIN is derived here, in memory only. `payload_dict` (reference form) is
         # what every persisting path below (fallback rows, suppression) keeps using.
         try:
-            send_payload = resolve_pickup_secrets(self.client, payload_dict)
-        except PinResolveTransientError:
+            if alert_email and template_name is not None:
+                # Live price, stock and subscription; the unsubscribe token is never stored.
+                send_payload = with_alert_facts(
+                    self.client, template_name, payload_dict, str(recipient_id)
+                )
+            else:
+                send_payload = resolve_pickup_secrets(self.client, payload_dict)
+        except (PinResolveTransientError, AlertFactsUnavailable):
             # Temporary DB/network error: keep the row pending and retry with backoff
             # (terminal `failed` once attempts are exhausted), never silently drop it.
-            attempts = int(fresh.get("attempts", 0)) + 1
-            if attempts >= self._max_attempts:
-                self.mark_failed(row_id, attempts=attempts)
-                return "failed"
-            self.schedule_retry(
-                row_id,
-                attempts=attempts,
-                next_retry_at=now
-                + timedelta(
-                    seconds=compute_backoff_seconds(
-                        attempts, base_seconds=self._backoff_base_seconds
-                    )
-                ),
-            )
-            return "retried"
+            return self._retry_unavailable(row_id, fresh, original_payload, now=now)
         if send_payload is None:
             # Token re-issued, order no longer ready, or unresolvable: sending a stale
             # or missing PIN would mislead the customer. Close the row without sending.
-            self.mark_suppressed(row_id, reason="pickup_pin_unavailable", payload=original_payload)
+            # Same for an alert that was turned off or is no longer true.
+            reason = "alert_no_longer_valid" if alert_email else "pickup_pin_unavailable"
+            self.mark_suppressed(row_id, reason=reason, payload=original_payload)
             return "skipped"
 
         if channel == "email" and "pickup_pin" in send_payload:
@@ -927,13 +1232,33 @@ class NotificationDispatcher:
             payload=send_payload,
         )
 
-        if is_marketing_template(template_name) and not self._marketing_consent_still_valid(
-            channel, template_name, recipient_id
-        ):
+        try:
+            consent_lost = is_marketing_template(
+                template_name
+            ) and not self._marketing_consent_still_valid(channel, template_name, recipient_id)
+        except AlertFactsUnavailable:
+            return self._retry_unavailable(row_id, fresh, original_payload, now=now)
+        if consent_lost:
             # A STOP (or a revoke) can land while we waited on pacing or resolved secrets.
             # Re-read consent as the last step before the provider call: no send, no fallback.
             self.mark_suppressed(
                 row_id, reason="consent_revoked_before_send", payload=original_payload
+            )
+            return "skipped"
+
+        if template_name == DELIVERED_REPORT_TEMPLATE and recipient_id is not None:
+            latest = self.fetch_recipient(str(recipient_id))
+            if not latest:
+                return "skipped"  # looked at again when the claim lease ends
+            prefs = latest.get("notif_prefs")
+            if not channel_enabled("email", prefs if isinstance(prefs, dict) else {}):
+                self.mark_suppressed(row_id, reason="channel_opt_out", payload=original_payload)
+                return "skipped"
+        if template_name == DELIVERED_REPORT_TEMPLATE and not order_delivered_email_enabled():
+            # Switched off after this was queued (or before a retry): hold it. A suppressed
+            # row does not count as sent, so the ordinary message goes as usual.
+            self.mark_suppressed(
+                row_id, reason="delivered_email_switched_off", payload=original_payload
             )
             return "skipped"
 
@@ -950,7 +1275,7 @@ class NotificationDispatcher:
                 "Provider outcome unknown after transport error; parking without resend",
                 extra={"event": "outbox_delivery_unknown", "row_id": row_id, "channel": channel},
             )
-            if self.mark_delivery_unknown(row_id, payload=original_payload):
+            if self._park_unknown(row_id, template=message.template, payload=original_payload):
                 return "failed"
             return "skipped"
         if result.success:
@@ -959,6 +1284,15 @@ class NotificationDispatcher:
                 payload=original_payload,
                 provider_message_id=result.provider_message_id,
             ):
+                if alert_email:
+                    try:
+                        record_announced_price(self.client, send_payload)
+                    except Exception:
+                        # The email is already out: worst case is one repeat next tick.
+                        logger.warning(
+                            "Could not record the announced price",
+                            extra={"event": "alert_baseline_update_failed", "row_id": row_id},
+                        )
                 return "sent"
             return "skipped"
 
@@ -979,8 +1313,16 @@ class NotificationDispatcher:
                 payload=original_payload,
                 attempts=attempts,
             )
-            if not self.mark_failed(row_id, attempts=attempts, payload=original_payload):
+            # The fallback row above was queued from the clean payload: the reason
+            # belongs to this channel's row only.
+            failed_payload = {
+                **original_payload,
+                FAILURE_REASON_KEY: failure_reason(result),
+            }
+            if not self.mark_failed(row_id, attempts=attempts, payload=failed_payload):
                 return "skipped"
+            if failure_kind is not FailureKind.PERMANENT:
+                self._reopen_alert(row_id, template_name, original_payload)
             return "failed"
 
         delay_seconds = compute_backoff_seconds(
@@ -996,6 +1338,36 @@ class NotificationDispatcher:
             return "skipped"
         return "retried"
 
+    def _reopen_alert(self, row_id: str, template: str | None, payload: dict[str, Any]) -> None:
+        if template is None or not is_alert_email(template):
+            return
+        try:
+            reopen_alert(self.client, template, payload)
+        except Exception:
+            logger.warning(
+                "Could not reopen the alert",
+                extra={"event": "alert_reopen_failed", "row_id": row_id},
+            )
+
+    def _retry_unavailable(
+        self, row_id: str, fresh: dict[str, Any], payload: dict[str, Any], *, now: datetime
+    ) -> str:
+        """A temporary read failure before sending: back off, then close the row as failed."""
+        attempts = int(fresh.get("attempts", 0)) + 1
+        template = fresh.get("template") if isinstance(fresh.get("template"), str) else None
+        if attempts >= self._max_attempts:
+            reason = (
+                "alert_lookup_failed" if is_alert_email(template) else "pickup_pin_lookup_failed"
+            )
+            if self.mark_failed(
+                row_id, attempts=attempts, payload={**payload, FAILURE_REASON_KEY: reason}
+            ):
+                self._reopen_alert(row_id, template, payload)
+            return "failed"
+        delay = compute_backoff_seconds(attempts, base_seconds=self._backoff_base_seconds)
+        self.schedule_retry(row_id, attempts=attempts, next_retry_at=now + timedelta(seconds=delay))
+        return "retried"
+
     def _marketing_consent_still_valid(
         self, channel: str, template_name: str | None, recipient_id: Any
     ) -> bool:
@@ -1008,6 +1380,8 @@ class NotificationDispatcher:
             logger.warning("consent re-check failed; not sending", extra=error_fields())
             return False
         if not fresh_recipient:
+            if is_alert_email(template_name):
+                raise AlertFactsUnavailable  # a failed read, not a STOP: retry the alert
             return False
         raw = fresh_recipient.get("notif_prefs")
         prefs = raw if isinstance(raw, dict) else {}

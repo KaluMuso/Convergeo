@@ -51,7 +51,7 @@ export function HoursEditor({ hours, disabled, onChange }: HoursEditorProps) {
                 <span className="text-sm font-medium text-text">
                   {t(`profile.hours.days.${day}`)}
                 </span>
-                <label className="flex items-center gap-2 text-sm text-text-2">
+                <label className="flex min-h-11 items-center gap-2 text-sm text-text-2">
                   <input
                     type="checkbox"
                     checked={isClosed}

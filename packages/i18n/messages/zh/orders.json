@@ -133,6 +133,11 @@
     "categoryWrong": "收到错误商品",
     "categoryNotDelivered": "订单未送达",
     "categoryOther": "其他问题",
+    "itemLabel": "涉及哪件商品？",
+    "itemChoose": "请选择商品",
+    "itemUnnamed": "商品",
+    "itemGift": "赠品",
+    "itemRequired": "请选择是哪件商品。",
     "descriptionLabel": "描述问题",
     "descriptionPlaceholder": "发生了什么？请写下有助于我们核查的细节。",
     "evidenceLabel": "加照片（可选）",
@@ -224,7 +229,8 @@
     "error": "退货申请发送失败。请检查网络后重试。",
     "errors": {
       "rateLimited": "尝试次数太多。请等一分钟再试。"
-    }
+    },
+    "chooseItem": "您想退回哪件商品？"
   },
   "reviewPrompt": {
     "title": "您的订单体验如何？",

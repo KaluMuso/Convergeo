@@ -1,4 +1,4 @@
-"""Atomic pickup claim + state-machine transition to delivered."""
+"""Pickup check: the scan and the move to delivered are one guarded transition."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ from app.services.orders.state import (
     ActorRole,
     OrderEvent,
     OrderStatus,
+    OrderTransitionError,
+    PrepaidPaymentRequiredError,
     TransitionOutcome,
     resolve_transition,
     sql_uuid,
@@ -75,6 +77,14 @@ def _assert_vendor_scope(*, expected_vendor_id: str, order_vendor_id: str) -> No
         )
 
 
+def _already_claimed() -> AppError:
+    return AppError(
+        code="pickup_already_claimed",
+        message="Pickup has already been collected",
+        http_status=409,
+    )
+
+
 def _assert_token_version(*, expected_version: int, current_version: int) -> None:
     if expected_version != current_version:
         raise AppError(
@@ -82,36 +92,6 @@ def _assert_token_version(*, expected_version: int, current_version: int) -> Non
             message="Pickup token has expired or was re-issued",
             http_status=409,
         )
-
-
-def _atomic_claim_pickup(*, order_id: str, vendor_id: str, token_version: int) -> bool:
-    """Single-use claim: exactly one concurrent caller may set pickup_collected_at."""
-    order_sql = sql_uuid(order_id, "order_id")
-    vendor_sql = sql_uuid(vendor_id, "vendor_id")
-    script = f"""
-BEGIN;
-WITH locked AS (
-  SELECT id
-  FROM public.orders
-  WHERE id = {order_sql}
-    AND vendor_id = {vendor_sql}
-    AND pickup_collected_at IS NULL
-    AND pickup_token_version = {token_version}
-    AND status = 'ready'
-    AND fulfilment = 'pickup'
-  FOR UPDATE
-)
-UPDATE public.orders o
-SET pickup_collected_at = timezone('utc', now())
-FROM locked l
-WHERE o.id = l.id
-RETURNING o.id::text;
-COMMIT;
-"""
-    result = run_sql_script(script)
-    if not result.ok:
-        raise RuntimeError(f"pickup claim failed: {result.error}")
-    return bool(result.rows)
 
 
 PIN_LOCK_MAX_FAILURES = 5
@@ -266,12 +246,9 @@ def _verify_pickup(
             message="Pickup verification applies only to pickup fulfilment orders",
             http_status=409,
         )
-    if bool(row["collected"]):
-        raise AppError(
-            code="pickup_already_claimed",
-            message="Pickup has already been collected",
-            http_status=409,
-        )
+    # Collected but still ready: the status change never followed. A repeat scan finishes it.
+    if bool(row["collected"]) and str(row["status"]) != OrderStatus.READY.value:
+        raise _already_claimed()
 
     current_version = int(str(row["token_version"]))
     if current_version < 1:
@@ -300,24 +277,26 @@ def _verify_pickup(
             },
         )
 
-    if not _atomic_claim_pickup(
-        order_id=order_id,
-        vendor_id=order_vendor_id,
-        token_version=token_version,
-    ):
-        raise AppError(
-            code="pickup_already_claimed",
-            message="Pickup has already been collected",
-            http_status=409,
+    try:
+        transition = transition_order(
+            order_id=order_id,
+            event=OrderEvent.VERIFY_PICKUP,
+            actor_role=ActorRole.VENDOR,
+            actor_id=actor_id,
+            note=note,
+            pickup_token_version=token_version,
         )
-
-    transition = transition_order(
-        order_id=order_id,
-        event=OrderEvent.VERIFY_PICKUP,
-        actor_role=ActorRole.VENDOR,
-        actor_id=actor_id,
-        note=note,
-    )
+    except PrepaidPaymentRequiredError:
+        raise
+    except OrderTransitionError:
+        # Lost a race: say what the other request did, if it was a scan or a new code.
+        latest = _fetch_pickup_state(order_id)
+        if bool(latest["collected"]) and str(latest["status"]) != OrderStatus.READY.value:
+            raise _already_claimed() from None
+        _assert_token_version(
+            expected_version=token_version, current_version=int(str(latest["token_version"]))
+        )
+        raise
 
     return PickupVerifyResult(
         order_id=order_id,

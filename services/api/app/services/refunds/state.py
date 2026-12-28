@@ -6,6 +6,7 @@ reports the linked ``rfd-*`` transfer successful (payout sweeper / status re-que
 
 from __future__ import annotations
 
+import json
 from enum import StrEnum
 from typing import Any, Protocol, cast
 
@@ -41,6 +42,14 @@ class RefundEvent(StrEnum):
     PAYOUT_QUEUED = "payout_queued"
     PROVIDER_PAID = "provider_paid"
     PROVIDER_FAILED = "provider_failed"
+
+
+class RefundFinish(StrEnum):
+    """What one attempt to complete a paid refund did."""
+
+    FINISHED = "finished"
+    ALREADY_DONE = "already_done"
+    DECLINED = "declined"
 
 
 class ServiceRoleClient(Protocol):
@@ -93,6 +102,50 @@ def _write_audit(
             "after": payload,
         }
     ).execute()
+
+
+def _move_refund_with_audit(
+    *,
+    refund_id: str,
+    event: RefundEvent,
+    before_status: str,
+    after_status: str,
+    detail: dict[str, Any],
+) -> bool:
+    """Move one refund and write its audit row in one statement; ``True`` for the winner.
+
+    The status the caller read is part of the UPDATE, and the audit row is made from the
+    row that UPDATE returns. So of two workers that read the same status only one moves the
+    refund, only that one is audited, and if the audit row can't be written the refund does
+    not move either.
+    """
+    after = {
+        "refund_id": refund_id,
+        "event": event.value,
+        "from_status": before_status,
+        "to_status": after_status,
+        **detail,
+    }
+    result = run_sql_script(
+        f"""
+WITH moved AS (
+  UPDATE public.refunds SET status = {sql_literal(after_status)}
+  WHERE id = {sql_literal(refund_id)}::uuid AND status = {sql_literal(before_status)}
+  RETURNING id
+), audited AS (
+  INSERT INTO public.audit_log (actor, action, entity_type, entity_id, before, after)
+  SELECT {sql_literal(SYSTEM_ACTOR_ID)}::uuid, {sql_literal(REFUND_AUDIT_ACTION)}, 'refund',
+         moved.id, {sql_literal(json.dumps({"status": before_status}))}::jsonb,
+         {sql_literal(json.dumps(after))}::jsonb
+  FROM moved
+  RETURNING id
+)
+SELECT count(*)::text FROM audited;
+"""
+    )
+    if not result.ok or not result.rows:
+        raise RuntimeError(f"refund transition failed: {result.error}")
+    return result.rows[-1].strip() == "1"
 
 
 def _load_refund_row(service_client: ServiceRoleClient, refund_id: str) -> dict[str, Any] | None:
@@ -163,39 +216,53 @@ def mark_refund_awaiting_payout(
     )
 
 
+def finish_refund_from_provider_payout(
+    service_client: ServiceRoleClient,
+    *,
+    payout_id: str,
+    provider_status: str | None = None,
+) -> RefundFinish:
+    """Mark the refund completed when Lenco confirms the customer payout.
+
+    Says what this call did, so a caller can count only the refunds it finished itself.
+    """
+    refund = _find_refund_by_payout_ref(service_client, payout_id)
+    if refund is None:
+        return RefundFinish.DECLINED
+
+    refund_id = str(refund["id"])
+    current = str(refund.get("status") or "")
+    if current == RefundStatus.COMPLETED.value:
+        return RefundFinish.ALREADY_DONE
+    if current not in AWAITING_PROVIDER_STATUSES:
+        return RefundFinish.DECLINED
+
+    if _move_refund_with_audit(
+        refund_id=refund_id,
+        event=RefundEvent.PROVIDER_PAID,
+        before_status=current,
+        after_status=RefundStatus.COMPLETED.value,
+        detail={"payout_ref": payout_id, "provider_status": provider_status},
+    ):
+        return RefundFinish.FINISHED
+    # Another worker moved it after the read above: report what it is now.
+    row = _load_refund_row(service_client, refund_id)
+    if row is not None and str(row.get("status") or "") == RefundStatus.COMPLETED.value:
+        return RefundFinish.ALREADY_DONE
+    return RefundFinish.DECLINED
+
+
 def complete_refund_from_provider_payout(
     service_client: ServiceRoleClient,
     *,
     payout_id: str,
     provider_status: str | None = None,
 ) -> bool:
-    """Idempotently mark refund completed when Lenco confirms the customer payout."""
-    refund = _find_refund_by_payout_ref(service_client, payout_id)
-    if refund is None:
-        return False
-
-    refund_id = str(refund["id"])
-    current = str(refund.get("status") or "")
-    if current == RefundStatus.COMPLETED.value:
-        return True
-    if current not in AWAITING_PROVIDER_STATUSES:
-        return False
-
-    service_client.client.table("refunds").update({"status": RefundStatus.COMPLETED.value}).eq(
-        "id", refund_id
-    ).execute()
-    _write_audit(
-        service_client,
-        refund_id=refund_id,
-        event=RefundEvent.PROVIDER_PAID,
-        before_status=current,
-        after_status=RefundStatus.COMPLETED.value,
-        detail={
-            "payout_ref": payout_id,
-            "provider_status": provider_status,
-        },
+    """``True`` when the refund is completed, by this call or an earlier one."""
+    outcome = finish_refund_from_provider_payout(
+        service_client, payout_id=payout_id, provider_status=provider_status
     )
-    return True
+    return outcome is not RefundFinish.DECLINED
 
 
 def refund_reversal_idempotency_key(transaction_id: str) -> str:

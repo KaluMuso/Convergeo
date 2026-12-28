@@ -348,6 +348,115 @@ class TestTicketVerifyBatch:
 
 
 @pytest.mark.usefixtures("db", "db_url_env")
+class TestTicketVerifyBatchOffline:
+    """Scans made with no signal and sent when the phone reconnects."""
+
+    SCANNED_AT = datetime(2026, 7, 10, 12, 0, 0, tzinfo=UTC)
+
+    def _scan(
+        self,
+        db: PgConn,
+        *,
+        secret: str = "offline-secret",
+        code_at: datetime | None = None,
+        scanned_at: datetime | None = None,
+    ) -> BatchScanItem:
+        ticket_id = str(uuid.uuid4())
+        _insert_ticket(db, ticket_id=ticket_id, qr_secret="offline-secret")
+        return BatchScanItem(
+            ticket_id=ticket_id,
+            code=build_qr_code(
+                ticket_id=ticket_id,
+                ticket_secret=secret,
+                window=current_window(code_at or self.SCANNED_AT),
+            ),
+            scanned_at=scanned_at or self.SCANNED_AT,
+        )
+
+    def _verify(self, scans: list[BatchScanItem], *, synced_after: timedelta) -> list[Any]:
+        return verify_batch_scans(
+            scans=scans,
+            vendor_id=SHOP_B,
+            now=self.SCANNED_AT + synced_after,
+            expected_event_id=FESTIVAL_EVENT,
+            expected_instance_id=FESTIVAL_INSTANCE,
+        )
+
+    def test_scan_synced_hours_later_is_checked_in(self, db: PgConn) -> None:
+        scan = self._scan(db)
+        [result] = self._verify([scan], synced_after=timedelta(hours=5))
+        assert result.outcome == "checked_in"
+        assert _ticket_status(db, scan.ticket_id) == "checked_in"
+
+    def test_code_from_another_time_is_still_stale(self, db: PgConn) -> None:
+        scan = self._scan(db, code_at=self.SCANNED_AT - timedelta(minutes=10))
+        [result] = self._verify([scan], synced_after=timedelta(hours=5))
+        assert (result.outcome, result.error_code) == ("rejected", "ticket_qr_stale")
+        assert _ticket_status(db, scan.ticket_id) == "issued"
+
+    def test_forged_code_is_rejected(self, db: PgConn) -> None:
+        scan = self._scan(db, secret="some-other-secret")
+        [result] = self._verify([scan], synced_after=timedelta(hours=5))
+        assert (result.outcome, result.error_code) == ("rejected", "ticket_invalid_code")
+        assert _ticket_status(db, scan.ticket_id) == "issued"
+
+    @pytest.mark.parametrize("synced_after", [timedelta(hours=49), timedelta(minutes=-10)])
+    def test_implausible_scan_time_is_rejected(self, db: PgConn, synced_after: timedelta) -> None:
+        scan = self._scan(db)
+        [result] = self._verify([scan], synced_after=synced_after)
+        assert (result.outcome, result.error_code) == ("rejected", "ticket_scan_time_invalid")
+        assert _ticket_status(db, scan.ticket_id) == "issued"
+
+    def test_unknown_and_malformed_tickets_do_not_block_the_rest(self, db: PgConn) -> None:
+        good = self._scan(db)
+        unknown = good.model_copy(update={"ticket_id": str(uuid.uuid4())})
+        malformed = good.model_copy(update={"ticket_id": "not-a-ticket"})
+        results = self._verify([unknown, malformed, good], synced_after=timedelta(hours=1))
+        assert [result.outcome for result in results] == ["rejected", "rejected", "checked_in"]
+        assert [result.error_code for result in results[:2]] == ["not_found", "not_found"]
+
+    def test_another_organisers_ticket_is_refused(self, db: PgConn) -> None:
+        good = self._scan(db)
+        results = verify_batch_scans(
+            scans=[good], vendor_id=SHOP_A, now=self.SCANNED_AT + timedelta(hours=1)
+        )
+        assert [(r.outcome, r.error_code) for r in results] == [("rejected", "forbidden")]
+        assert _ticket_status(db, good.ticket_id) == "issued"
+
+    def test_unknown_ticket_does_not_block_the_rest(self, db: PgConn) -> None:
+        good = self._scan(db)
+        unknown = good.model_copy(update={"ticket_id": str(uuid.uuid4())})
+        results = self._verify([unknown, good], synced_after=timedelta(hours=1))
+        assert [result.outcome for result in results] == ["rejected", "checked_in"]
+
+    def test_bad_first_scan_does_not_use_up_the_ticket(self, db: PgConn) -> None:
+        good = self._scan(db)
+        bad = good.model_copy(
+            update={
+                "code": f"{good.ticket_id}:{current_window(self.SCANNED_AT)}:0000000000000000",
+                "scanned_at": self.SCANNED_AT - timedelta(seconds=5),
+            }
+        )
+        results = self._verify([bad, good], synced_after=timedelta(hours=1))
+        assert [result.outcome for result in results] == ["rejected", "checked_in"]
+
+    def test_only_one_pin_per_ticket_is_tried_in_a_batch(self, db: PgConn) -> None:
+        ticket_id = str(uuid.uuid4())
+        _insert_ticket(db, ticket_id=ticket_id, pin="123456")
+        scans = [
+            BatchScanItem(ticket_id=written_as, pin=pin, scanned_at=self.SCANNED_AT)
+            for written_as, pin in (
+                (ticket_id, "000000"),
+                (ticket_id, "123456"),
+                (ticket_id.upper(), "123456"),
+            )
+        ]
+        results = self._verify(scans, synced_after=timedelta(0))
+        assert [result.outcome for result in results] == ["rejected", "duplicate", "duplicate"]
+        assert _ticket_status(db, ticket_id) == "issued"
+
+
+@pytest.mark.usefixtures("db", "db_url_env")
 class TestTicketVerifyAuthzAndStatus:
     def test_wrong_event_and_instance_are_rejected(self, db: PgConn) -> None:
         ticket_id = str(uuid.uuid4())
@@ -411,8 +520,7 @@ class TestTicketVerifyAuthzAndStatus:
         def validate_then_unpublish(**kwargs: Any) -> None:
             original_validate(**kwargs)
             result = db.run(
-                "UPDATE public.events SET status = 'draft' "
-                f"WHERE id = '{fixture['event_id']}';"
+                f"UPDATE public.events SET status = 'draft' WHERE id = '{fixture['event_id']}';"
             )
             assert result.ok
 
@@ -499,8 +607,7 @@ class TestTicketVerifyAuthzAndStatus:
         def validate_then_cancel(**kwargs: Any) -> None:
             original_validate(**kwargs)
             assert db.run(
-                "UPDATE public.events SET status = 'cancelled' "
-                f"WHERE id = '{fixture['event_id']}';"
+                f"UPDATE public.events SET status = 'cancelled' WHERE id = '{fixture['event_id']}';"
             ).ok
 
         monkeypatch.setattr(ticket_verify_router, "_validate_qr_credentials", validate_then_cancel)
@@ -770,9 +877,7 @@ class TestTicketVerifyEndToEnd:
         )
         issue_tickets_for_paid_order(service, checkout.order_id)
         ticket_id = checkout.claimed_ticket_ids[0]
-        row = db.run(
-            f"SELECT qr_secret FROM public.tickets WHERE id = '{ticket_id}';"
-        )
+        row = db.run(f"SELECT qr_secret FROM public.tickets WHERE id = '{ticket_id}';")
         assert row.ok and row.rows and row.rows[0]
         secret = row.rows[0]
         now = datetime(2026, 7, 10, 12, 0, 0, tzinfo=UTC)
@@ -808,9 +913,7 @@ class TestTicketVerifyEndToEnd:
         )
         issue_tickets_for_paid_order(service, checkout.order_id)
         ticket_id = checkout.claimed_ticket_ids[0]
-        pin_row = db.run(
-            f"SELECT pin_hash FROM public.tickets WHERE id = '{ticket_id}';"
-        )
+        pin_row = db.run(f"SELECT pin_hash FROM public.tickets WHERE id = '{ticket_id}';")
         assert pin_row.ok and pin_row.rows
         pin_hash = pin_row.rows[0]
         pin = extract_pin_for_holder(pin_hash, ticket_id=ticket_id)

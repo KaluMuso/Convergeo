@@ -40,6 +40,11 @@ class AdminAuditRecorder:
     def is_recorded(self) -> bool:
         return self._recorded
 
+    @property
+    def request_id(self) -> str | None:
+        """For a change that writes its own audit line inside its transaction."""
+        return self._request_id[:128] if self._request_id else None
+
     def record(
         self,
         *,

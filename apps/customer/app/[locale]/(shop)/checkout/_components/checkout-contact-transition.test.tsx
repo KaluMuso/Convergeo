@@ -112,6 +112,8 @@ const checkout = {
       items: [],
       subtotal_ngwee: 10000,
       delivery_eligible: false,
+      // A pickup-only shop: this test is about the contact step, not an address.
+      delivery_offered: false,
       pickup_location: null,
     },
   ],
@@ -209,6 +211,17 @@ it("persists accepted contact before creating checkout across the real auth-stor
   const contact = mocks.fetch.mock.calls.find(([url]) => String(url).endsWith("/steps/contact"));
   expect(JSON.parse(contact![1].body)).toEqual({ phone: account.user.phone });
   expect(mocks.verify).toHaveBeenCalledOnce();
+});
+it("stays put on first load, then returns to the top when the step changes", async () => {
+  const scrollTo = vi.fn();
+  window.scrollTo = scrollTo as unknown as typeof window.scrollTo;
+  const user = userEvent.setup({ delay: null });
+  render(<CheckoutShell locale="en" labels={labels} />);
+  await editablePhoneField();
+  expect(scrollTo).not.toHaveBeenCalled();
+  await fillContactAndOtp(user);
+  await screen.findByText("Fixture vendor");
+  await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "auto" }));
 });
 it("shows merge failure and retries reconciliation without asking for a spent OTP", async () => {
   const normal = mocks.fetch.getMockImplementation()!;

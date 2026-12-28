@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from app.errors import AppError
+from app.routers.vendor_listings import DEFAULT_FULFILMENT_OPTIONS
 from app.services.intake.handoff import DraftNotSubmittable
 from app.services.kyc.state_machine import ServiceRoleClient
 from postgrest.exceptions import APIError
@@ -28,6 +29,16 @@ def insert_intake_class_a_listing(
     payload: dict[str, Any],
 ) -> dict[str, Any]:
     """Use the caller's client; failures must never use another insert/DSN."""
+    # The database function has no fulfilment_options key and refuses unknown ones; the row
+    # takes the column default. Intake only ever sends that same default.
+    row_payload = dict(payload)
+    options = row_payload.pop("fulfilment_options", None)
+    if options is not None and set(options) != set(DEFAULT_FULFILMENT_OPTIONS):
+        raise AppError(
+            code="internal_error",
+            message="Intake listings only support the default delivery options",
+            http_status=500,
+        )
     try:
         response = service_client.client.rpc(
             RPC_NAME,
@@ -35,7 +46,7 @@ def insert_intake_class_a_listing(
                 "p_vendor_id": vendor_id,
                 "p_product_id": product_id,
                 "p_expected_category_id": expected_category_id,
-                "p_listing_payload": payload,
+                "p_listing_payload": row_payload,
             },
         ).execute()
     except APIError as exc:

@@ -63,6 +63,10 @@ describe("TodayBoard streaming", () => {
     api.request.mockImplementation((path: string) => {
       if (path.startsWith("/admin/vendors")) return Promise.resolve([{}, {}]);
       if (path === "/admin/disputes") return slowDisputes.promise;
+      if (path === "/admin/boards/returns")
+        return Promise.resolve({
+          items: [{ sla_badge: "overdue" }, { sla_badge: "on_track" }, { sla_badge: null }],
+        });
       return Promise.resolve({ flag_enabled: true, ready_orders: [{}] });
     });
     api.products.mockResolvedValue([{}, {}, {}, {}]);
@@ -71,6 +75,8 @@ describe("TodayBoard streaming", () => {
     expect(card("today-kyc").textContent).toContain("2");
     expect(card("today-products").textContent).toContain("4");
     expect(card("today-dispatch").textContent).toContain("1");
+    // Only returns that wait for the shop, the ones with a badge, are counted.
+    expect(card("today-returns").querySelector(".font-mono")?.textContent).toBe("2");
     // The slow request is still pending: only its card shows the loading state.
     expect(card("today-disputes").querySelector('[role="status"]')).not.toBeNull();
     expect(card("today-kyc").querySelector('[role="status"]')).toBeNull();
@@ -89,6 +95,10 @@ describe("TodayBoard streaming", () => {
         return kycCalls === 1 ? first.promise : Promise.resolve([{}, {}, {}]);
       }
       if (path === "/admin/disputes") return Promise.resolve([]);
+      if (path === "/admin/boards/returns")
+        return Promise.resolve({
+          items: [{ sla_badge: "overdue" }, { sla_badge: "on_track" }, { sla_badge: null }],
+        });
       return Promise.resolve({ flag_enabled: true, ready_orders: [] });
     });
     api.products.mockResolvedValue([]);

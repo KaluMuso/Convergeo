@@ -14,7 +14,6 @@ import {
   type ReactNode,
 } from "react";
 
-import { estimateDelivery, formatDeliveryEstimate } from "../../../../../lib/delivery-estimate";
 import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
 import { catalogDeliveryLabels } from "../plp/delivery-labels";
 import { catalogLogisticsLabels } from "../plp/logistics-pills";
@@ -123,6 +122,7 @@ export type ProductListing = {
     landmark: string | null;
     verified?: boolean;
     memberSince?: string | null;
+    openDays?: string[] | null;
   };
   images: Array<{ publicId: string; alt: string }>;
   /** Colour/size axes; empty when the listing has no variants. */
@@ -394,7 +394,7 @@ export function PdpInteractiveBody({
 
   return (
     /* Mobile (<1024px): gallery → buy-box → compare cards → vendor.
-       lg+: two-column grid — gallery left, sticky buy-box right; comparison table + vendor full width. */
+       lg+: two-column grid — gallery left, buy-box right, sticky inside its own row only when the window is at least 820px tall; comparison table + vendor full width. */
     <div
       className="flex flex-col gap-5 md:grid md:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] md:items-start md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)] lg:gap-8"
       data-testid="pdp-interactive-body"
@@ -414,96 +414,101 @@ export function PdpInteractiveBody({
       </div>
 
       {buyBoxListing && selectedListing && purchase ? (
-        <div
-          data-pdp-zoom-target
-          className="flex flex-col gap-3 md:sticky md:top-24 md:col-start-2 md:row-start-1"
-        >
-          {/* Title, brand and seller count sit beside the gallery (Amazon/Takealot). */}
-          {headerSlot}
-          <BuyBox
-            listing={buyBoxListing}
-            singleVendor={singleVendor}
-            labels={buyBoxLabels}
-            pickupLabels={pickupLabels}
-            locale={locale}
-            purchase={purchase}
-            buyBoxRef={buyBoxRef}
-            seller={{
-              displayName: selectedListing.vendor.displayName,
-              vendorSlug: selectedListing.vendor.slug,
-              ratingLabel: sellerRatingLabel,
-              preferred: selectedListing.vendor.preferredBadge,
-            }}
-            preferredBadgeLabel={vendorLabels.preferredBadge}
-            priceContextLabel={priceContextLabel}
-            compareHref={compareHref}
-            compareLabel={comparePageLabel}
-            compareAtNgwee={selectedVariant?.compareAtNgwee ?? null}
-            deliveryFeeNgwee={selectedDeliveryFeeNgwee}
-            codCapNgwee={comparisonCodCapNgwee}
-            showCashOnDelivery={showCashOnDelivery}
-            variantSlot={
-              hasVariants ? (
-                <VariantPicker
-                  groups={optionGroups}
-                  variants={listingVariants}
-                  selection={variantSelection}
-                  onSelect={handleVariantSelect}
-                  showMissing={purchase.showMissingOptions}
+        // The outer box fills the grid row, so the sticky panel inside can only travel within that
+        // row and never over the sellers table below. In a window under 820px tall it does not stick.
+        <div className="md:col-start-2 md:row-start-1 md:self-stretch">
+          <div
+            data-pdp-zoom-target
+            className="flex flex-col gap-3 [@media(min-width:768px)_and_(min-height:820px)]:sticky [@media(min-width:768px)_and_(min-height:820px)]:top-24"
+          >
+            {/* Title, brand and seller count sit beside the gallery (Amazon/Takealot). */}
+            {headerSlot}
+            <BuyBox
+              listing={buyBoxListing}
+              singleVendor={singleVendor}
+              labels={buyBoxLabels}
+              pickupLabels={pickupLabels}
+              locale={locale}
+              purchase={purchase}
+              buyBoxRef={buyBoxRef}
+              seller={{
+                displayName: selectedListing.vendor.displayName,
+                vendorSlug: selectedListing.vendor.slug,
+                ratingLabel: sellerRatingLabel,
+                preferred: selectedListing.vendor.preferredBadge,
+              }}
+              preferredBadgeLabel={vendorLabels.preferredBadge}
+              priceContextLabel={priceContextLabel}
+              compareHref={compareHref}
+              compareLabel={comparePageLabel}
+              compareAtNgwee={selectedVariant?.compareAtNgwee ?? null}
+              deliveryFeeNgwee={selectedDeliveryFeeNgwee}
+              codCapNgwee={comparisonCodCapNgwee}
+              showCashOnDelivery={showCashOnDelivery}
+              variantSlot={
+                hasVariants ? (
+                  <VariantPicker
+                    groups={optionGroups}
+                    variants={listingVariants}
+                    selection={variantSelection}
+                    onSelect={handleVariantSelect}
+                    showMissing={purchase.showMissingOptions}
+                  />
+                ) : null
+              }
+              wishlistSlot={
+                <PdpWishlistButton
+                  productId={productId}
+                  productSlug={productSlug}
+                  addLabel={wishlistLabels.add}
+                  removeLabel={wishlistLabels.remove}
+                  savedAnnounceLabel={wishlistLabels.saved}
                 />
-              ) : null
-            }
-            wishlistSlot={
-              <PdpWishlistButton
-                productId={productId}
-                productSlug={productSlug}
-                addLabel={wishlistLabels.add}
-                removeLabel={wishlistLabels.remove}
-                savedAnnounceLabel={wishlistLabels.saved}
+              }
+            />
+            {askVergeo ? (
+              <PriceDropAlert
+                listingId={selectedListing.id}
+                locale={locale}
+                currentPriceNgwee={buyBoxListing.priceNgwee}
               />
-            }
-          />
-          {askVergeo ? (
-            <PriceDropAlert
-              listingId={selectedListing.id}
-              locale={locale}
-              currentPriceNgwee={buyBoxListing.priceNgwee}
+            ) : null}
+            {selectedListing.productClass === "E" ? (
+              <RequestQuoteButton
+                locale={locale}
+                listingId={selectedListing.id}
+                vendorName={selectedListing.vendor.displayName}
+                labels={requestQuoteLabels}
+                className="w-full"
+              />
+            ) : null}
+            <BuyerTrustPanel
+              sellerStatusLabel={t(
+                selectedListing.vendor.preferredBadge
+                  ? "pdp.trust.preferredSeller"
+                  : "pdp.trust.seller",
+                { name: selectedListing.vendor.displayName },
+              )}
+              deliveryAvailable={selectedComparison?.deliveryAvailable ?? false}
+              pickupAvailable={selectedComparison?.pickupAvailable ?? false}
+              logisticsPillLabels={logisticsPillLabels}
+              returnsLabel={trustLabels.returns}
+              returnEligibilityLabel={trustLabels.returnEligibility}
+              returnsHref={`/${locale}/legal/returns`}
+              escrowLabel={trustLabels.escrow}
+              delivery={{
+                input: {
+                  deliveryAvailable: selectedComparison?.deliveryAvailable ?? false,
+                  pickupAvailable: selectedComparison?.pickupAvailable ?? false,
+                  fulfilmentMode: selectedListing.leadTimeDays ? "made_to_order" : "stocked",
+                  leadTimeDays: selectedListing.leadTimeDays,
+                  inStock: selectedListing.inStock,
+                  openDays: selectedListing.vendor.openDays,
+                },
+                labels: catalogDeliveryLabels((key) => t.raw(key)),
+              }}
             />
-          ) : null}
-          {selectedListing.productClass === "E" ? (
-            <RequestQuoteButton
-              locale={locale}
-              listingId={selectedListing.id}
-              vendorName={selectedListing.vendor.displayName}
-              labels={requestQuoteLabels}
-              className="w-full"
-            />
-          ) : null}
-          <BuyerTrustPanel
-            sellerStatusLabel={t(
-              selectedListing.vendor.preferredBadge
-                ? "pdp.trust.preferredSeller"
-                : "pdp.trust.seller",
-              { name: selectedListing.vendor.displayName },
-            )}
-            deliveryAvailable={selectedComparison?.deliveryAvailable ?? false}
-            pickupAvailable={selectedComparison?.pickupAvailable ?? false}
-            logisticsPillLabels={logisticsPillLabels}
-            returnsLabel={trustLabels.returns}
-            returnEligibilityLabel={trustLabels.returnEligibility}
-            returnsHref={`/${locale}/legal/returns`}
-            escrowLabel={trustLabels.escrow}
-            deliveryEstimate={formatDeliveryEstimate(
-              estimateDelivery({
-                deliveryAvailable: selectedComparison?.deliveryAvailable ?? false,
-                pickupAvailable: selectedComparison?.pickupAvailable ?? false,
-                fulfilmentMode: selectedListing.leadTimeDays ? "made_to_order" : "stocked",
-                leadTimeDays: selectedListing.leadTimeDays,
-                inStock: selectedListing.inStock,
-              }),
-              catalogDeliveryLabels((key) => t.raw(key)),
-            )}
-          />
+          </div>
         </div>
       ) : null}
 

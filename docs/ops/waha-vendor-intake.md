@@ -191,6 +191,7 @@ Operational steps for the **founder/operator**. **Do not run any of this until �
 - [ ] `WAHA_INTAKE_*` secrets generated (`openssl rand -hex 32` for the webhook secret) and stored **only** in that host's secret store — never in the repo.
 - [ ] Webhook route reachable **only** over TLS and **only** from `WAHA_INTAKE_ALLOWED_IPS`; signature verification tested fail-closed (bad signature ⇒ `403`).
 - [ ] `waha_vendor_intake` flag exists and is `false`; pilot `waha_intake_vendor_allowlist` holds the hand-picked pilot vendor IDs.
+- [ ] The fix for two identical messages arriving together is live first (`tests/test_intake_same_message_pg.py` is on the API version in use).
 - [ ] Audit logging (§11) and retention sweep (§12) verified working in the pilot environment.
 
 ### R2. Enable the pilot
