@@ -9,6 +9,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TEST_LABELS } from "./mega-menu/test-fixtures";
 import { ShopHeader } from "./shop-header";
 
+const usePathname = vi.hoisted(() => vi.fn(() => "/en"));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => usePathname(),
+}));
+
 const cartMocks = vi.hoisted(() => ({
   refreshCart: vi.fn().mockResolvedValue(null),
   openMiniCart: vi.fn(),
@@ -109,6 +115,36 @@ const labels = {
 };
 
 describe("ShopHeader", () => {
+  afterEach(() => {
+    usePathname.mockReturnValue("/en");
+  });
+
+  it("drops the mobile search row on the in-page search route", () => {
+    usePathname.mockReturnValue("/en/search");
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    );
+    render(
+      <ThemeProvider>
+        <ShopHeader
+          locale="en"
+          labels={{
+            ...labels,
+            theme: { label: "Theme", light: "Light", dark: "Dark", system: "System" },
+          }}
+          mobileSearchSlot={<div data-testid="mobile-search-slot" />}
+        />
+      </ThemeProvider>,
+    );
+    expect(screen.queryByTestId("mobile-search-slot")).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("header-theme-toggle").length).toBeGreaterThan(0);
+  });
+
   it("hides the Services and Events links while their pilot flags are off", () => {
     render(<ShopHeader locale="en" labels={labels} showServices={false} showEvents={false} />);
 

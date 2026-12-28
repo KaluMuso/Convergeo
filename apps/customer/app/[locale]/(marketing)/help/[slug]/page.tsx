@@ -141,7 +141,7 @@ export default async function HelpArticlePage({ params }: PageProps) {
               {related.map((item) => (
                 <li key={item.slug}>
                   <Link
-                    className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline focus-visible:shadow-focusRing focus-visible:outline-none"
+                    className="flex min-h-11 w-full items-center rounded px-1 text-primary underline-offset-2 hover:underline focus-visible:shadow-focusRing focus-visible:outline-none"
                     href={`/${locale}/help/${item.slug}`}
                   >
                     {item.title}
