@@ -1,6 +1,8 @@
 import { formatK, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { brandThemeStyle } from "@vergeo/ui/src/brand-theme";
 import { CornerRibbon } from "@vergeo/ui/src/corner-ribbon";
+import { EmptyState } from "@vergeo/ui/src/empty-state";
+import { LinkButton } from "@vergeo/ui/src/link-button";
 import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
 import { cldUrl } from "@vergeo/ui/src/media/cloudinary-url";
 import {
@@ -12,7 +14,7 @@ import {
 import { Tabs, type TabItem } from "@vergeo/ui/src/tabs";
 import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
@@ -255,9 +257,17 @@ function buildVendorJsonLd(
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale, slug } = await params;
   const profileResult = await fetchVendorProfile(slug);
-  if (profileResult.kind !== "vendor") {
+  if (profileResult.kind === "not_found") {
+    const t = await getDirectoryTranslator(locale);
     return {
-      title: "Vendor not found",
+      title: t("profile.shopNotFoundTitle"),
+      robots: { index: false, follow: false },
+    };
+  }
+  if (profileResult.kind !== "vendor") {
+    const t = await getDirectoryTranslator(locale);
+    return {
+      title: t("profile.unavailableTitle"),
       robots: { index: false, follow: false },
     };
   }
@@ -403,16 +413,33 @@ export default async function VendorProfilePage({ params }: PageProps) {
     redirect(`/${locale}/v/${encodeURIComponent(profileResult.slug)}`);
   }
   if (profileResult.kind === "not_found") {
-    notFound();
+    return (
+      <div className="mx-auto w-full max-w-3xl py-10" data-testid="vendor-not-found">
+        <EmptyState
+          title={t("profile.shopNotFoundTitle")}
+          body={t("profile.shopNotFoundBody")}
+          action={
+            <LinkButton
+              href={`/${locale}/vendors`}
+              variant="primary"
+              className="rounded-lg text-sm"
+              LinkComponent={Link}
+            >
+              {t("profile.shopNotFoundBrowse")}
+            </LinkButton>
+          }
+        />
+      </div>
+    );
   }
   if (profileResult.kind === "unavailable") {
     return (
       <ApiUnavailablePanel
         retryHref={`/${locale}/v/${encodeURIComponent(slug)}`}
         labels={{
-          title: tCatalog("pdp.unavailableTitle"),
-          body: tCatalog("pdp.unavailableBody"),
-          retry: tCatalog("pdp.unavailableRetry"),
+          title: t("profile.unavailableTitle"),
+          body: t("profile.unavailableBody"),
+          retry: t("profile.unavailableRetry"),
         }}
         testId="vendor-unavailable"
       />
