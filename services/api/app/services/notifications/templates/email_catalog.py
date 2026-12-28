@@ -123,8 +123,8 @@ CATALOG: dict[str, tuple[str, str, str]] = {
     "rfq_reply": (
         ORDERS,
         "You have a new reply on Convergeo",
-        "<p>A provider replied to your request.</p>"
-        "<p>Open Convergeo and go to Quotes to read the message and answer.</p>",
+        # Sent to whichever side did not write the reply, so the words depend on who reads it.
+        "{rfq_reply_body}",
     ),
     "rfq_expired": (
         ORDERS,
@@ -163,7 +163,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         ORDERS,
         "A customer sent you a request on Convergeo",
         "<p>A customer opened a request with you.</p>"
-        "<p>Open the Convergeo vendor app and go to Requests to reply.</p>",
+        "<p>Open the Convergeo vendor app and go to Quote requests to answer.</p>",
     ),
     "enquiry_opened": (
         ORDERS,
@@ -176,7 +176,7 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         ORDERS,
         "A customer asked about your product on Convergeo",
         "<p>A customer asked a question about one of your products.</p>"
-        "<p>Convergeo support will help you answer it. You do not need to do anything yet.</p>",
+        "<p>Open the Convergeo vendor app and go to Product Q&amp;A to answer it.</p>",
     ),
     "review_received": (
         ORDERS,
@@ -224,7 +224,8 @@ CATALOG: dict[str, tuple[str, str, str]] = {
         VENDORS,
         "Please resend a document for your Convergeo verification",
         "<p>We need a clearer or additional document to finish your verification.</p>"
-        "<p>Open the vendor app and go to Verification to upload it again.</p>",
+        "<p>Open the Convergeo vendor app and choose Fix your ID verification "
+        "to send it again.</p>",
     ),
     "kyc_suspended": (
         VENDORS,

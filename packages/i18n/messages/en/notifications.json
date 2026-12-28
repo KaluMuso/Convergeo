@@ -183,8 +183,8 @@
         "body": "<p>Good news. Your ID check is approved.</p><p>You can now put your products on Convergeo.</p>"
       },
       "rejected": {
-        "subject": "Your Convergeo vendor verification needs attention",
-        "body": "<p>We could not approve your vendor verification.</p><p><strong>Reason:</strong> {reason}</p><p>Please resubmit your documents from the vendor app.</p>"
+        "subject": "Your Convergeo ID check needs a fix",
+        "body": "<p>We could not approve your ID check yet.</p><p>Open the Convergeo vendor app and choose Fix your ID verification to see why, then send your documents again.</p>"
       }
     },
     "courier_dispatch_request": {
