@@ -335,13 +335,14 @@ describe("cart page surface contract", () => {
 
 describe("cart order summary vs the floating Ask button", () => {
   type ObserverCallback = (entries: Array<{ isIntersecting: boolean }>) => void;
-  let callbacks: ObserverCallback[] = [];
+  type Observed = { callback: ObserverCallback; options?: IntersectionObserverInit };
+  let observers: Observed[] = [];
 
   beforeEach(() => {
-    callbacks = [];
+    observers = [];
     class FakeIntersectionObserver {
-      constructor(callback: ObserverCallback) {
-        callbacks.push(callback);
+      constructor(callback: ObserverCallback, options?: IntersectionObserverInit) {
+        observers.push({ callback, options });
       }
       observe() {}
       disconnect() {}
@@ -359,13 +360,14 @@ describe("cart order summary vs the floating Ask button", () => {
     storeState.cart = populatedCart;
 
     renderInIntl(<CartPageView locale="en" labels={labels} />);
-    expect(callbacks).toHaveLength(1);
+    const askObserver = observers.find((o) => o.options === undefined)?.callback;
+    expect(askObserver).toBeDefined();
     expect(document.documentElement.dataset.cartSummaryView).toBeUndefined();
 
-    act(() => callbacks[0]?.([{ isIntersecting: true }]));
+    act(() => askObserver?.([{ isIntersecting: true }]));
     expect(document.documentElement.dataset.cartSummaryView).toBe("on");
 
-    act(() => callbacks[0]?.([{ isIntersecting: false }]));
+    act(() => askObserver?.([{ isIntersecting: false }]));
     expect(document.documentElement.dataset.cartSummaryView).toBeUndefined();
   });
 
@@ -374,7 +376,8 @@ describe("cart order summary vs the floating Ask button", () => {
     storeState.cart = populatedCart;
 
     const view = renderInIntl(<CartPageView locale="en" labels={labels} />);
-    act(() => callbacks[0]?.([{ isIntersecting: true }]));
+    const askObserver = observers.find((o) => o.options === undefined)?.callback;
+    act(() => askObserver?.([{ isIntersecting: true }]));
     expect(document.documentElement.dataset.cartSummaryView).toBe("on");
 
     view.unmount();
@@ -382,40 +385,72 @@ describe("cart order summary vs the floating Ask button", () => {
   });
 });
 
-describe("cart phone bar vs order summary", () => {
+describe("cart sticky bar visibility (360×640 / 360×740)", () => {
   type ObserverCallback = (entries: Array<{ isIntersecting: boolean }>) => void;
-  let callbacks: ObserverCallback[] = [];
+  type Observed = { callback: ObserverCallback; options?: IntersectionObserverInit };
+  let observers: Observed[] = [];
 
   beforeEach(() => {
-    callbacks = [];
+    observers = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          free_delivery_threshold_ngwee: 50_000,
+          pilot_max_order_ngwee: null,
+        }),
+      ),
+    );
     class FakeIntersectionObserver {
-      constructor(callback: ObserverCallback) {
-        callbacks.push(callback);
+      constructor(callback: ObserverCallback, options?: IntersectionObserverInit) {
+        observers.push({ callback, options });
       }
       observe() {}
       disconnect() {}
     }
     vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+    storeState.loading = false;
+    storeState.cart = populatedCart;
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it("shows only the sticky checkout until the full summary scrolls into view", () => {
-    storeState.loading = false;
-    storeState.cart = populatedCart;
+  function checkoutObserver() {
+    return observers.find((o) => o.options?.rootMargin === "0px 0px -56px 0px")?.callback;
+  }
 
+  function deliveryObserver() {
+    return observers.find((o) => o.options?.rootMargin?.includes("cart-summary-h"))?.callback;
+  }
+
+  it("leaves cart-subtotal visible on phones without max-lg:hidden (shop-checkout-momo)", () => {
     renderInIntl(<CartPageView locale="en" labels={labels} />);
-    expect(callbacks).toHaveLength(1);
+    expect(screen.getByTestId("cart-mobile-summary-checkout").className).not.toContain(
+      "max-lg:hidden",
+    );
+    expect(screen.getByTestId("cart-subtotal")).toBeVisible();
+  });
 
+  it("at 360×640 uses invisible on the sticky bar while the summary CTA is pinned", () => {
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 640 });
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    act(() => deliveryObserver()?.([{ isIntersecting: true }]));
     const sticky = screen.getByTestId("cart-sticky-bar");
-    const summaryCheckout = screen.getByTestId("cart-mobile-summary-checkout");
-    expect(sticky).toHaveAttribute("data-cart-sticky-active", "true");
-    expect(summaryCheckout.className).toContain("max-lg:hidden");
+    act(() => checkoutObserver()?.([{ isIntersecting: true }]));
+    expect(sticky.className).toContain("invisible");
+    expect(sticky.className).not.toContain(" hidden");
+    expect(screen.getByTestId("cart-checkout-cta")).toBeInTheDocument();
+  });
 
-    act(() => callbacks[0]?.([{ isIntersecting: true }]));
-    expect(sticky).not.toHaveAttribute("data-cart-sticky-active");
-    expect(summaryCheckout.className).not.toContain("max-lg:hidden");
+  it("at 360×740 keeps the sticky bar active until the delivery notice clears", () => {
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 740 });
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    const sticky = screen.getByTestId("cart-sticky-bar");
+    act(() => deliveryObserver()?.([{ isIntersecting: false }]));
+    expect(sticky.className).toContain("invisible");
+    act(() => deliveryObserver()?.([{ isIntersecting: true }]));
+    expect(sticky).toHaveAttribute("data-cart-sticky-active", "true");
   });
 });

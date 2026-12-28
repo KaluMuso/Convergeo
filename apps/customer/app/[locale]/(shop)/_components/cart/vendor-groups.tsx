@@ -514,7 +514,11 @@ function CartPageBody({
   // While the full order summary is on screen the round Ask button would sit on top of its
   // right-aligned amounts, so hide the button then (data-cart-summary-view, see globals.css).
   const orderSummaryRef = useRef<HTMLElement | null>(null);
-  const [orderSummaryInView, setOrderSummaryInView] = useState(false);
+  const [checkoutCtaFullyVisible, setCheckoutCtaFullyVisible] = useState(false);
+  const [deliveryNoticeClear, setDeliveryNoticeClear] = useState(false);
+  const stickyBarSuppressed = checkoutCtaFullyVisible || !deliveryNoticeClear;
+
+  // Ask FAB: hide while the full order-summary panel overlaps the floating buttons.
   useEffect(() => {
     const el = orderSummaryRef.current;
     if (!hasSummary || !el || typeof IntersectionObserver === "undefined") {
@@ -522,9 +526,7 @@ function CartPageBody({
     }
     const root = document.documentElement;
     const observer = new IntersectionObserver(([entry]) => {
-      const visible = Boolean(entry?.isIntersecting);
-      setOrderSummaryInView(visible);
-      if (visible) {
+      if (entry?.isIntersecting) {
         root.dataset.cartSummaryView = "on";
       } else {
         delete root.dataset.cartSummaryView;
@@ -534,9 +536,54 @@ function CartPageBody({
     return () => {
       observer.disconnect();
       delete root.dataset.cartSummaryView;
-      setOrderSummaryInView(false);
     };
   }, [hasSummary]);
+
+  // Phone bar: tuck away (invisible, still reserving height) once the summary
+  // checkout button is fully clear of the bottom tab bar.
+  useEffect(() => {
+    if (!hasSummary || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const el = document.querySelector<HTMLButtonElement>('[data-testid="cart-checkout-cta"]');
+    if (!el) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setCheckoutCtaFullyVisible(Boolean(entry?.isIntersecting)),
+      { threshold: 1, rootMargin: "0px 0px -56px 0px" },
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      setCheckoutCtaFullyVisible(false);
+    };
+  }, [hasSummary, cart]);
+
+  // Phone bar: stay invisible while the first seller delivery notice would sit under it.
+  useEffect(() => {
+    if (!hasSummary || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const notice = document.querySelector('[data-testid="cart-delivery-scope-note"]');
+    if (!notice) {
+      setDeliveryNoticeClear(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setDeliveryNoticeClear(Boolean(entry?.isIntersecting)),
+      {
+        threshold: 1,
+        rootMargin:
+          "0px 0px calc(-3.5rem - env(safe-area-inset-bottom, 0px) - var(--cart-summary-h, 5rem)) 0px",
+      },
+    );
+    observer.observe(notice);
+    return () => {
+      observer.disconnect();
+      setDeliveryNoticeClear(false);
+    };
+  }, [hasSummary, cart]);
   const { refresh, updateQty, removeItem, removeUnavailableItems, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [removingUnavailable, setRemovingUnavailable] = useState(false);
@@ -742,14 +789,7 @@ function CartPageBody({
 
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] lg:items-start lg:gap-8">
-      <div
-        className="flex min-w-0 flex-col gap-4"
-        style={
-          hasSummary && !orderSummaryInView
-            ? { paddingBottom: "calc(var(--cart-summary-h, 5rem) + var(--sp-3, 0.75rem))" }
-            : undefined
-        }
-      >
+      <div className="flex min-w-0 flex-col gap-4">
         {omitPageHeader ? (
           cart ? (
             <p className="font-body text-sm text-text-2" data-testid="cart-page-item-count">
@@ -851,12 +891,12 @@ function CartPageBody({
           <div
             ref={summaryRef}
             className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] z-20 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-2 shadow-2 lg:hidden${
-              orderSummaryInView ? " hidden" : ""
+              stickyBarSuppressed ? " invisible pointer-events-none" : ""
             }`}
             data-testid="cart-sticky-bar"
             data-cart-sticky
-            data-cart-sticky-active={orderSummaryInView ? undefined : "true"}
-            aria-hidden={orderSummaryInView ? true : undefined}
+            data-cart-sticky-active={stickyBarSuppressed ? undefined : "true"}
+            aria-hidden={stickyBarSuppressed ? true : undefined}
           >
             <p className="m-0 flex min-w-0 flex-col">
               <span className="text-xs text-text-2">{labels.total}</span>
@@ -919,10 +959,7 @@ function CartPageBody({
               </span>
             </div>
           ) : null}
-          <div
-            className={`flex flex-col gap-3${orderSummaryInView ? "" : " max-lg:hidden"}`}
-            data-testid="cart-mobile-summary-checkout"
-          >
+          <div className="flex flex-col gap-3" data-testid="cart-mobile-summary-checkout">
             <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
               <span className="font-medium text-text">{labels.total}</span>
               <span
