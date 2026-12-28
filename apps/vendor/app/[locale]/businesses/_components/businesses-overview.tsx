@@ -37,7 +37,10 @@ export function BusinessesOverview({ locale }: { locale: string }) {
   const { session } = useSession();
   const token = session?.access_token ?? null;
   const client = useMemo(() => createBusinessesClient(() => token), [token]);
-  const [data, setData] = useState<{ enabled: boolean; businesses: Business[] } | null>(null);
+  const [data, setData] = useState<{
+    enabled: boolean;
+    businesses: Business[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -163,7 +166,10 @@ function BusinessCard({
         <p className="m-0 text-sm text-text-2">
           {business.staff_seats === null
             ? t("staff.unlimited", { used: business.staff_used })
-            : t("staff.seats", { used: business.staff_used, seats: business.staff_seats })}
+            : t("staff.seats", {
+                used: business.staff_used,
+                seats: business.staff_seats,
+              })}
         </p>
         {!business.owner_kyc_approved ? (
           <p className="m-0 text-sm text-accent-deep">{t("ownerKycNeeded")}</p>
@@ -297,7 +303,7 @@ function RegistrationForm({
 
   return (
     <details className="rounded border border-border p-3">
-      <summary className="cursor-pointer text-sm font-medium text-text">
+      <summary className="cursor-pointer py-3 text-sm font-medium text-text">
         {t("registration.title")}
       </summary>
       <div className="mt-3 space-y-3">

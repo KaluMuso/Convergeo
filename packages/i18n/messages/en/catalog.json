@@ -105,7 +105,7 @@
     },
     "serviceBar": {
       "ariaLabel": "Delivery and pickup information",
-      "message": "Mobile Money and card payments held in escrow · Lusaka delivery"
+      "message": "Online payments are held by Convergeo until you confirm delivery · Lusaka delivery"
     },
     "merchPreview": {
       "banner": "Draft preview — merchandising changes are not live until you publish in admin."
@@ -151,7 +151,7 @@
         },
         "office": {
           "title": "Office and stationery for work and school",
-          "subtitle": "Paper, pens, notebooks, and supplies from Zambian shops.",
+          "subtitle": "A4 paper from Zambian shops.",
           "cta": "Shop office and stationery"
         },
         "protection": {
@@ -161,7 +161,7 @@
         },
         "sell": {
           "title": "Sell on Convergeo",
-          "subtitle": "Open your shop, list your products, and reach buyers across Zambia.",
+          "subtitle": "Selling is by invitation during the pilot. List your products for buyers in Lusaka.",
           "cta": "Start selling"
         }
       }
@@ -606,15 +606,11 @@
           "pct20": "20% lower"
         },
         "cta": "Set price alert",
-        "subscribed": "We'll notify you when the price drops"
+        "subscribed": "We'll notify you when the price drops",
+        "saved": "Your price alert is saved.",
+        "needsOffers": "Your alert is saved, but we will not email you yet. To get price drop emails, switch on \"Send me offers\" and email in your settings.",
+        "settingsLink": "Open notification settings"
       }
-    },
-    "support": {
-      "heading": "Need help from Convergeo?",
-      "body": "Call or WhatsApp our support team — Monday to Saturday, 08:00–18:00.",
-      "phone": "Call support",
-      "whatsapp": "WhatsApp support",
-      "whatsappPrefill": "Hi Convergeo — I need help with a product on the site."
     }
   },
   "returnableBadge": {
@@ -633,7 +629,7 @@
     "title": "Compare sellers",
     "subtitle": "See prices from different sellers for the same thing.",
     "noProductTitle": "Choose a product to compare",
-    "noProductBody": "Open a product page with more than one seller, then use Compare sellers. This page never invents comparison data.",
+    "noProductBody": "Open a product page with more than one seller, then use Compare sellers. We only show details the shop gave us.",
     "unavailableTitle": "Comparison unavailable",
     "unavailableBody": "We could not load seller comparison for this product. The product page may still work.",
     "singleSellerTitle": "Only one seller right now",
@@ -754,8 +750,8 @@
     "failed": "Couldn't save this search. Try again."
   },
   "delivery": {
-    "deliveryToday": "Leaves the shop today. Most arrive tomorrow",
-    "deliveryTomorrow": "Leaves the shop tomorrow",
+    "deliveryToday": "Leaves the shop today. Most arrive the next working day",
+    "deliveryTomorrow": "Delivery tomorrow",
     "deliveryDays": "Lusaka delivery in {min}–{max} days",
     "pickupToday": "Pickup today",
     "pickupTomorrow": "Pickup tomorrow",

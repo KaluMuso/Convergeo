@@ -16,6 +16,7 @@ export type HomeTaskKey =
   | "ordersWaiting"
   | "ordersWaitingUrgent"
   | "ordersWaitingAfterCutoff"
+  | "ordersWaitingClosed"
   | "catalogueProducts"
   | "catalogueServices"
   | "catalogueEvents"
@@ -74,6 +75,8 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
       tone = "danger";
     } else if (input.hasDeliveryWaiting && input.cutoff.phase === "after") {
       key = "ordersWaitingAfterCutoff";
+    } else if (input.hasDeliveryWaiting && input.cutoff.phase === "closed") {
+      key = "ordersWaitingClosed";
     }
     tasks.push({ key, href: "/orders", tone, count: input.needsActionCount });
   }

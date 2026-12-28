@@ -15,6 +15,7 @@ export type AccountNavLabels = {
   tickets: string;
   jobs: string;
   quotes: string;
+  enquiries: string;
   saved: string;
   following: string;
   people?: string;
@@ -58,6 +59,7 @@ const NAV_ITEMS: NavItem[] = [
   { key: "tickets", href: (locale) => `/${locale}/account/tickets` },
   { key: "jobs", href: (locale) => `/${locale}/account/jobs` },
   { key: "quotes", href: (locale) => `/${locale}/account/quotes` },
+  { key: "enquiries", href: (locale) => `/${locale}/account/enquiries` },
   { key: "saved", href: (locale) => `/${locale}/wishlist` },
   { key: "following", href: (locale) => `/${locale}/account/following` },
   { key: "people", href: (locale) => `/${locale}/account/people/contacts` },

@@ -34,6 +34,8 @@ export type OrderItem = {
   /** Chosen colour/size, snapshotted when the order was placed. */
   variant_options?: Array<{ group: string; value: string }>;
   variant_sku?: string | null;
+  /** A free gift that came with another item (cannot be returned on its own). */
+  is_offer_gift?: boolean;
 };
 
 export type TimelineStep = {

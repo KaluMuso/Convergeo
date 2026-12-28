@@ -58,13 +58,13 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 5 * * *"
+              "expression": "0 2 * * *"
             }
           ]
         }
       },
       "id": "schedule-daily",
-      "name": "Daily At 05:00 UTC",
+      "name": "Daily 02:00 Lusaka",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [260, 520]
@@ -206,7 +206,7 @@
         ]
       ]
     },
-    "Daily At 05:00 UTC": {
+    "Daily 02:00 Lusaka": {
       "main": [
         [
           {
@@ -276,6 +276,7 @@
   },
   "active": false,
   "settings": {
+    "timezone": "Africa/Lusaka",
     "executionOrder": "v1"
   },
   "versionId": "vd-p06-reconciliation",

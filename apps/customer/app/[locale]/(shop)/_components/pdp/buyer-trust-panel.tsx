@@ -1,5 +1,11 @@
 import Link from "next/link";
 
+import {
+  estimateDelivery,
+  formatDeliveryEstimate,
+  type DeliveryEstimateInput,
+  type DeliveryEstimateLabels,
+} from "../../../../../lib/delivery-estimate";
 import { FulfillmentLogisticsPills, type LogisticsPillLabels } from "../plp/logistics-pills";
 
 export type BuyerTrustPanelProps = {
@@ -12,8 +18,12 @@ export type BuyerTrustPanelProps = {
   /** Pilot return promise shown next to delivery (e.g. "Report faulty items within 48 hours"). */
   returnEligibilityLabel?: string;
   escrowLabel: string;
-  /** "Delivery in Lusaka tomorrow" (Lusaka-clock estimate); omitted when unknown. */
-  deliveryEstimate?: string | null;
+  /**
+   * What the "Delivery in Lusaka tomorrow" line is worked out from. The estimate is computed
+   * here, not in the page body, so the delivery and holiday code stays out of the product
+   * page's first-load JavaScript (this panel loads as its own chunk).
+   */
+  delivery?: { input: DeliveryEstimateInput; labels: DeliveryEstimateLabels };
 };
 
 /**
@@ -30,8 +40,11 @@ export function BuyerTrustPanel({
   returnsHref,
   returnEligibilityLabel,
   escrowLabel,
-  deliveryEstimate,
+  delivery,
 }: BuyerTrustPanelProps) {
+  const deliveryEstimate = delivery
+    ? formatDeliveryEstimate(estimateDelivery(delivery.input), delivery.labels)
+    : null;
   return (
     <aside
       data-testid="pdp-buyer-trust"

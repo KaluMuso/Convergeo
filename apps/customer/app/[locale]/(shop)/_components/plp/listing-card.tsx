@@ -7,13 +7,12 @@ import { emitToastKey } from "@vergeo/ui/src/toast";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { estimateDelivery } from "../../../../../lib/delivery-estimate";
-import { queueListingImpression } from "../../../../../lib/listing-view-telemetry";
 import { isDemoListingPublicId, shouldShowSampleListingBadge } from "../demo-listing";
 import { offerBadgeLabel, type OfferBadgeLabels } from "../offers/offer-badge";
 import { formatMadeToOrderBadge, type MadeToOrderLabels } from "../sale-quantity";
 import { SoldByVendorLabel } from "../seller-name-link";
 
+import { CardLinkPending } from "./card-link-pending";
 import { ListingLogisticsPills, type LogisticsPillLabels } from "./logistics-pills";
 import { useLocalWishlist } from "./use-local-wishlist";
 
@@ -64,8 +63,6 @@ export type ListingCardLabels = {
   offerBadge?: OfferBadgeLabels;
   /** common.value.listing.sellersFrom — `{count}` and `{price}` (pre-formatted). */
   sellersFrom?: string;
-  /** common.value.listing.deliversToday — short pill when ETA is today in Lusaka. */
-  deliversTodayPill?: string;
 };
 
 /** Map listing.condition to a label; unknown values render nothing (no invention). */
@@ -195,7 +192,10 @@ export function ListingCard({
 
         eligibleTimer = setTimeout(() => {
           eligibleTimer = null;
-          queueListingImpression(listing.id);
+          // Loaded on first use to keep telemetry out of the first-load bundle.
+          void import("../../../../../lib/listing-view-telemetry")
+            .then((mod) => mod.queueListingImpression(listing.id))
+            .catch(() => undefined);
           observer.disconnect();
         }, IMPRESSION_MIN_VISIBLE_MS);
       },
@@ -236,15 +236,6 @@ export function ListingCard({
     quickAdding,
   ]);
 
-  // Lusaka-clock estimate from lead time; null when not in stock / no fulfilment.
-  const deliveryEstimate = estimateDelivery({
-    deliveryAvailable: listing.deliveryAvailable,
-    pickupAvailable: listing.pickupAvailable,
-    fulfilmentMode: listing.fulfilmentMode,
-    leadTimeDays: listing.leadTimeDays,
-    inStock: listing.inStock,
-  });
-
   const sellersFromLine =
     labels.sellersFrom &&
     typeof listing.productSellerCount === "number" &&
@@ -254,14 +245,6 @@ export function ListingCard({
       ? labels.sellersFrom
           .replace("{count}", String(listing.productSellerCount))
           .replace("{price}", formatK(listing.productLowestPriceNgwee))
-      : null;
-
-  const deliversTodayPill =
-    labels.deliversTodayPill &&
-    listing.deliveryAvailable &&
-    deliveryEstimate?.kind === "delivery" &&
-    deliveryEstimate.when === "today"
-      ? labels.deliversTodayPill
       : null;
 
   const madeToOrderLine = labels.madeToOrder
@@ -304,11 +287,7 @@ export function ListingCard({
         unavailable={!listing.inStock}
         mediaEmptyLabel={labels.mediaEmpty}
         meta={
-          conditionLabel ||
-          showLogisticsPills ||
-          madeToOrderLine ||
-          sellersFromLine ||
-          deliversTodayPill ? (
+          conditionLabel || showLogisticsPills || madeToOrderLine || sellersFromLine ? (
             <div className="flex flex-col gap-0.5">
               {sellersFromLine ? (
                 <span
@@ -316,11 +295,6 @@ export function ListingCard({
                   data-testid="listing-card-sellers-from"
                 >
                   {sellersFromLine}
-                </span>
-              ) : null}
-              {deliversTodayPill ? (
-                <span data-testid="listing-card-delivers-today" className="w-fit">
-                  <Badge variant="public" label={deliversTodayPill} />
                 </span>
               ) : null}
               {madeToOrderLine ? (
@@ -354,13 +328,19 @@ export function ListingCard({
   );
 
   return (
-    <div ref={cardRef} className="relative min-w-0" data-testid="listing-card">
+    <div
+      ref={cardRef}
+      className="relative min-w-0 transition-opacity has-[[data-link-pending]]:opacity-60"
+      data-testid="listing-card"
+    >
       <Link
         href={href}
         className="absolute inset-0 z-0 rounded-lg focus-visible:outline-none focus-visible:shadow-focusRing"
         aria-label={listing.title}
         data-testid="listing-card-link"
-      />
+      >
+        <CardLinkPending />
+      </Link>
       <div className="relative z-[1] pointer-events-none [&_.v-card__action]:pointer-events-auto [&_a]:pointer-events-auto">
         {card}
       </div>

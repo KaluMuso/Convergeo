@@ -1,6 +1,4 @@
 {
-  "compliance.startConfirmation": "⚠ Mwalembeshiwa ku fipya fya Convergeo. Asukeni STOP pa kuleka.",
-  "compliance.stopConfirmation": "⚠ Mwafuma mu bukombe bwa kusabankanya bwa Convergeo. Ifipya pa ma-order ficili fikalatumwa.",
   "email.courier_dispatch_request.body": "⚠ <p>Umulimo upya wa kutwala ukufuma ku Convergeo.</p><p>{dispatch_message}</p>",
   "email.courier_dispatch_request.subject": "⚠ Icilombo ca kutwala ca Convergeo {order_id}",
   "email.dispatch_stale_alert.body": "⚠ <p>Ukutuma kwa order {order_id} kucili kulelolela uwatwala ukusumina.</p>",
@@ -110,7 +108,6 @@
   "whatsapp.payout_sent.body": "⚠ Ukufumya kwenu kwa {amount} kuli mu nshila ukuya ku {destination_label} yenu.",
   "whatsapp.points_earned.body": "⚠ Mwakwata amapointi {points}. Nomba muli na {balance}. Pa {threshold} mukaisula kuponi ya cilambu.",
   "whatsapp.rfq_quoted.body": "⚠ Mwapoka umutengo wa {quote_price} pa Convergeo. Isuleni app pa kuupitulukamo. Asukeni STOP pa kuleka.",
-  "whatsapp.service_quote_accepted.body": "⚠ Imbila nsuma! Umutengo wenu wasuminishiwa. Indalama sha ntanshi {deposit} (umulimo wonse {total}) shasungwa bwino muli Convergeo. Isuleni app pa kutendeka umulimo.",
   "whatsapp.ticket_issued.body": "⚠ Tikitiki yenu ya {event_title} naiteyanya. Langeni kodi ya QR pa mulyango: {ticket_url} Asukeni STOP pa kuleka.",
   "whatsapp.vendor_new_order.body": "⚠ Order iyipya {order_reference} pa Convergeo: {product_title} × {quantity}. Shinikizheni mu app ya mushitisha.",
   "whatsapp.vendor_order_unconfirmed_alert.body": "⚠ Convergeo ops: order {order_reference} ukufuma kuli {vendor_name} tailashinikishiwa pa numa ya maminiti {minutes_waiting}. Tumeniko shopu foni.",

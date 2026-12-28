@@ -1,0 +1,85 @@
+{
+  "masked": [
+    {
+      "text": "key sb_secret_EXAMPLE0example1example here",
+      "expect": "key [redacted-token] here"
+    },
+    {
+      "text": "cloudinary://111:example@demo failed",
+      "expect": "[redacted-token] failed"
+    },
+    {
+      "text": "postgres://user:example@db.invalid/x",
+      "expect": "postgres://[redacted-token]@db.invalid/x"
+    },
+    {
+      "text": "GET https://db.example.invalid/rest/v1/profiles?full_name=eq.Jane&x=1 200",
+      "expect": "GET https://db.example.invalid/rest/v1/profiles?[redacted-query] 200"
+    },
+    {
+      "text": "at https://example.invalid/en#access=abc",
+      "expect": "at https://example.invalid/en?[redacted-query]"
+    },
+    {
+      "text": "nrc 123456/78/9 rejected",
+      "expect": "nrc [redacted-id] rejected"
+    },
+    {
+      "text": "DETAIL: Failing row contains (1, Jane, 2000-01-01).",
+      "expect": "DETAIL: Failing row contains ([redacted])."
+    },
+    {
+      "text": "Key (slug)=(jane-shop) already exists.",
+      "expect": "Key (slug)=([redacted]) already exists."
+    },
+    {
+      "text": "\"GET /invoices/download?order_id=1&token=abc HTTP/1.1\" 200",
+      "expect": "\"GET /invoices/download?[redacted-query] HTTP/1.1\" 200"
+    },
+    {
+      "text": "key sk_live_exampleexampleexample end",
+      "expect": "key [redacted-token] end"
+    },
+    {
+      "text": "redis://:example@cache.invalid/0",
+      "expect": "redis://[redacted-token]@cache.invalid/0"
+    },
+    {
+      "text": "Failing row contains (1, 12 Road\nnext to Jane, 2000-01-01).\nCONTEXT: x",
+      "expect": "Failing row contains ([redacted]).\nCONTEXT: x"
+    },
+    {
+      "text": "Failing row contains (1, cut off",
+      "expect": "Failing row contains ([redacted])"
+    },
+    {
+      "text": "Key (lower(email))=(jane shop) already exists.",
+      "expect": "Key (lower(email))=([redacted]) already exists."
+    },
+    {
+      "text": "Key (name)=(Jane (Lusaka) Banda) already exists.",
+      "expect": "Key (name)=([redacted]) already exists."
+    },
+    {
+      "text": "Key (a)=(Jane) conflicts with existing key (a)=(Mary).",
+      "expect": "Key (a)=([redacted]) conflicts with existing key (a)=([redacted])."
+    },
+    {
+      "text": "Failing row contains (1, Case (black). Contact Jane, 5 Road).",
+      "expect": "Failing row contains ([redacted])."
+    },
+    {
+      "text": "Key (name)=(Shop (Lsk). Jane) already exists.",
+      "expect": "Key (name)=([redacted]) already exists."
+    }
+  ],
+  "untouched": [
+    "re_engagement_notification_template sent",
+    "task-list-with-long-name-2026 done",
+    "paid 2026/12/25 on time",
+    "https://example.invalid/en/orders",
+    "order ord-abc123 total K1,234.56",
+    "GET /en/orders 200",
+    "either/or? yes"
+  ]
+}

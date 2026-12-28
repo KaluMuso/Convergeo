@@ -12,7 +12,8 @@
     "./security-headers": "./src/security-headers.ts",
     "./api-base-url": "./src/api-base-url.ts",
     "./ci-perf-server": "./src/ci-perf-server.ts",
-    "./zambia-network": "./src/zambia-network.ts"
+    "./zambia-network": "./src/zambia-network.ts",
+    "./zambia-holidays": "./src/zambia-holidays.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",

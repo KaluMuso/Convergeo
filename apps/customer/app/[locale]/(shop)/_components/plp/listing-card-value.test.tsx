@@ -3,8 +3,6 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import * as deliveryEstimate from "../../../../../lib/delivery-estimate";
-
 import { ListingCard, type ListingCardLabels } from "./listing-card";
 
 import type { CatalogListing } from "./listing-grid";
@@ -31,7 +29,6 @@ const baseLabels: ListingCardLabels = {
   wishlist: "Save",
   outOfStock: "Out",
   sellersFrom: "{count} sellers from {price}",
-  deliversTodayPill: "Delivers today (Lusaka)",
 };
 
 function listing(overrides: Partial<CatalogListing> = {}): CatalogListing {
@@ -79,14 +76,5 @@ describe("ListingCard value hints", () => {
     expect(screen.getByTestId("listing-card-sellers-from")).toHaveTextContent(
       "3 sellers from K2,450.00",
     );
-  });
-
-  it("shows delivers-today pill only for today delivery estimates", () => {
-    vi.spyOn(deliveryEstimate, "estimateDelivery").mockReturnValue({
-      kind: "delivery",
-      when: "today",
-    });
-    render(<ListingCard locale="en" listing={listing()} labels={baseLabels} />);
-    expect(screen.getByTestId("listing-card-delivers-today")).toBeInTheDocument();
   });
 });

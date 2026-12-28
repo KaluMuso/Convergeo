@@ -4,6 +4,7 @@ import re
 from typing import Annotated, Any, Protocol
 
 from app.core.auth import CurrentUser, require_role
+from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
@@ -12,7 +13,11 @@ from app.services.brand_theme import HEX_RE, read_brand_theme, sanitize_brand_th
 from fastapi import APIRouter, Depends
 from pydantic import Field, field_validator
 
-router = APIRouter(prefix="/vendor/profile", tags=["vendor-profile"])
+router = APIRouter(
+    prefix="/vendor/profile",
+    tags=["vendor-profile"],
+    dependencies=[Depends(enforce_registered_policy)],
+)
 
 SLUG_PATTERN = re.compile(r"^[a-z0-9-]+$")
 TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
