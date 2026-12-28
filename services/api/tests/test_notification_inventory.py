@@ -242,6 +242,7 @@ class _Table:
         self.rows = rows
         self.unique = unique
         self._filters: list[tuple[str, Any]] = []
+        self._any_of: list[tuple[str, list[Any]]] = []
         self._op = "select"
         self._payload: Any = None
         self._single = False
@@ -252,6 +253,10 @@ class _Table:
 
     def eq(self, col: str, val: Any) -> _Table:
         self._filters.append((col, val))
+        return self
+
+    def in_(self, col: str, values: list[Any]) -> _Table:
+        self._any_of.append((col, list(values)))
         return self
 
     def or_(self, *_a: Any) -> _Table:
@@ -276,7 +281,12 @@ class _Table:
         return self
 
     def execute(self) -> SimpleNamespace:
-        match = [r for r in self.rows if all(r.get(c) == v for c, v in self._filters)]
+        match = [
+            r
+            for r in self.rows
+            if all(r.get(c) == v for c, v in self._filters)
+            and all(r.get(c) in values for c, values in self._any_of)
+        ]
         if self._op == "insert":
             key = [self._payload.get(c) for c in self.unique]
             if self.unique and any([r.get(c) for c in self.unique] == key for r in self.rows):

@@ -49,11 +49,14 @@ from app.services.orders.delivered_email import (
     DELIVERED_REPORT_TEMPLATE,
     HELD_KEY,
     MESSAGE_PARKED_ACTION,
+    PARKED_REASON,
     RECIPIENT_UNREADABLE,
     delivered_email_queued,
     generic_delivered_order_id,
     hold_times,
+    may_send_without_audit_log,
     message_parked,
+    note_overdue,
     noted,
     nothing_to_wait_for,
     order_delivered_email_enabled,
@@ -99,6 +102,8 @@ def _clean_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 #: Why a row ended ``failed``, kept in its payload so support can read it.
 FAILURE_REASON_KEY = "failure_reason"
+#: ``alert`` field of the error log for a delivered message that staff must look at.
+DELIVERED_MESSAGE_ALERT = "delivered_message_needs_staff"
 _SAFE_REASON = re.compile(r"[A-Za-z0-9_]{1,80}")
 
 
@@ -630,6 +635,56 @@ class NotificationDispatcher:
             },
         )
 
+    def _wait_for_audit_log(
+        self,
+        row_id: str,
+        fresh: dict[str, Any],
+        order_id: str,
+        payload: dict[str, Any],
+        payload_dict: dict[str, Any],
+        *,
+        now: datetime,
+    ) -> str | None:
+        """An ordinary "delivered" message whose audit log cannot be read.
+
+        Held on the outbox row's own clock. At the limit staff are alerted through the error
+        log, and the message is sent (``None``) only if the outbox alone shows that the email
+        did not go and nothing of the order is parked. Otherwise it is parked, never sent.
+        """
+        held = hold_times(payload, now)
+        waiting = {**payload, HELD_KEY: held}
+        if not waited_too_long(held):
+            self._owned_update(row_id, {"payload": _clean_payload(waiting)})
+            return "skipped"
+        send = may_send_without_audit_log(self.client, order_id)
+        logger.error(
+            "audit log unreadable past the limit: delivered message %s",
+            "sent" if send else "parked for staff",
+            extra={"alert": DELIVERED_MESSAGE_ALERT, "row_id": row_id, "order_id": order_id},
+        )
+        if not send:
+            return self._park_delivered_message(row_id, fresh, waiting)
+        payload.pop(HELD_KEY, None)
+        payload_dict.pop(HELD_KEY, None)
+        return None
+
+    def _alert_parked_without_note(self, row_id: str, order_id: str) -> None:
+        logger.error(
+            "delivered message parked for staff without an audit log entry",
+            extra={"alert": DELIVERED_MESSAGE_ALERT, "row_id": row_id, "order_id": order_id},
+        )
+
+    def _park_delivered_message(
+        self, row_id: str, fresh: dict[str, Any], payload: dict[str, Any]
+    ) -> str:
+        if not self.mark_failed(
+            row_id,
+            attempts=int(fresh.get("attempts", 0)),
+            payload={**payload, FAILURE_REASON_KEY: PARKED_REASON},
+        ):
+            return "skipped"
+        return "failed"
+
     def _park_unknown(self, row_id: str, *, template: Any, payload: dict[str, Any]) -> bool:
         """``mark_delivery_unknown``, after a staff-visible note for the delivered email.
 
@@ -1006,20 +1061,32 @@ class NotificationDispatcher:
         # One message of this order parked means no other goes by itself, on any channel.
         # The email rows are looked up below, where the report's answer is read.
         sibling_parked = False
+        # Set once an unreadable audit log has been waited for long enough to send anyway.
+        gave_up = False
         if covered and channel != "email":
             found = message_parked(self.client, covered)
             if found is None:
-                return "skipped"
-            sibling_parked = found
+                outcome = self._wait_for_audit_log(
+                    row_id, fresh, covered, original_payload, payload_dict, now=now
+                )
+                if outcome is not None:
+                    return outcome
+                gave_up = True
+            sibling_parked = bool(found)
         run_out = sibling_parked
         if covered and HELD_KEY in original_payload:
             # A "parked" entry counts as run out whatever the stored wait says.
             entry = noted(self.client, covered, MESSAGE_PARKED_ACTION, row_id)
             if entry is None:
                 if not nothing_to_wait_for(self.client, covered):
-                    return "skipped"
+                    outcome = self._wait_for_audit_log(
+                        row_id, fresh, covered, original_payload, payload_dict, now=now
+                    )
+                    if outcome is not None:
+                        return outcome
+                    gave_up = True
                 # Drop the wait: it could never be parked either, with the log unreadable.
-                original_payload.pop(HELD_KEY)
+                original_payload.pop(HELD_KEY, None)
                 payload_dict.pop(HELD_KEY, None)
                 entry = False
             run_out = (
@@ -1030,15 +1097,20 @@ class NotificationDispatcher:
                     and waited_too_long(hold_times(original_payload, now))
                 )
             )
-        if channel == "email" or run_out:
+        if not gave_up and (channel == "email" or run_out):
             # A generic "delivered" row that ends up as an email (WhatsApp off, or not
             # chosen, or a fallback row) would be a second email next to the one with the deadline.
             queued = delivered_email_queued(self.client, covered) if covered else False
             # One message of this order parked means the others are not sent either.
             parked = message_parked(self.client, covered) if covered and queued is False else False
             if parked is None:
-                # Unreadable: hold, on or off. A parked order must never go by itself.
-                return "skipped"
+                # Unreadable: hold, on or off, up to the same limit.
+                outcome = self._wait_for_audit_log(
+                    row_id, fresh, covered, original_payload, payload_dict, now=now
+                )
+                if outcome is not None:
+                    return outcome
+                run_out = False
             held = hold_times(original_payload, now) if covered and queued is not True else None
             # ``None``: the email is still on its way, or cannot be read, so this row stays
             # pending and is tried again when the claim lease ends. Not for ever: past the
@@ -1063,23 +1135,33 @@ class NotificationDispatcher:
                     return "skipped"
                 if not (parked or run_out or waited_too_long(held)):
                     return "skipped"
-                # The note next: a row is never parked without staff being able to see it.
+                # The note next, so staff can see the row. Not for ever: if it still cannot be
+                # written well past the limit, the row is parked and the error log is the alert.
                 if not record_parked_message(self.client, covered, row_id):
-                    return "skipped"
-                if not self.mark_failed(
-                    row_id,
-                    attempts=int(fresh.get("attempts", 0)),
-                    payload={**waiting, FAILURE_REASON_KEY: "delivered_email_still_pending"},
-                ):
-                    return "skipped"
-                return "failed"
+                    if not note_overdue(held):
+                        return "skipped"
+                    self._alert_parked_without_note(row_id, covered)
+                return self._park_delivered_message(row_id, fresh, waiting)
             # An entry may already say "parked": say that the email went after all.
             if (
                 queued
                 and HELD_KEY in original_payload
                 and not record_parked_message_not_needed(self.client, covered, row_id)
             ):
-                return "skipped"
+                correcting = hold_times(original_payload, now)
+                if not note_overdue(correcting):
+                    waiting = {**original_payload, HELD_KEY: correcting}
+                    self._owned_update(row_id, {"payload": _clean_payload(waiting)})
+                    return "skipped"
+                # Close it anyway: the email went, so nothing is owed to the buyer.
+                logger.error(
+                    "delivered message closed without correcting its staff entry",
+                    extra={
+                        "alert": DELIVERED_MESSAGE_ALERT,
+                        "row_id": row_id,
+                        "order_id": covered,
+                    },
+                )
             # It has an answer: an earlier wait must not count towards a later one.
             original_payload.pop(HELD_KEY, None)
             payload_dict.pop(HELD_KEY, None)

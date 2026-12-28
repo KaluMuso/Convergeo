@@ -81,6 +81,10 @@ class _SqlQuery:
         self._where.append(f"{column} = {_lit(value)}")
         return self
 
+    def in_(self, column: str, values: list[str]) -> _SqlQuery:
+        self._where.append(f"{column} IN ({', '.join(_lit(v) for v in values)})")
+        return self
+
     def or_(self, filters: str) -> _SqlQuery:
         due = filters.partition("next_retry_at.lte.")[2]
         assert due, filters
