@@ -1,13 +1,13 @@
 "use client";
 
-import { getBrowserClient } from "@vergeo/auth/browser-client-lazy";
 import { formatK } from "@vergeo/i18n";
 import { glassClass } from "@vergeo/ui/src/glass";
 import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { decisionFailureReference, withDecisionRetry } from "../../../../../lib/decision-retry";
+import { adminErrorMessage } from "../../../../../lib/admin-error";
+import { decisionFailureReference } from "../../../../../lib/decision-retry";
 import { AdminLoadFailure } from "../../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../../_components/queue-load-failure";
 
@@ -23,6 +23,7 @@ type PendingCanonicalQueueProps = {
 
 export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
   const t = useTranslations("admin.moderation.canonical");
+  const te = useTranslations("admin.requestErrors");
   const [items, setItems] = useState<CanonicalQueueItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +37,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
   const [actionHint, setActionHint] = useState<string | null>(null);
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+  const [approveWithoutPhoto, setApproveWithoutPhoto] = useState(false);
   // A ref, not state: two fast clicks land before React re-renders with `submitting`.
   const inFlight = useRef(false);
 
@@ -63,6 +65,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
     setSelected(null);
     setMode("view");
     setReason("");
+    setApproveWithoutPhoto(false);
     setActionError(null);
     setActionHint(null);
   };
@@ -72,6 +75,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
     status: "active" | "rejected",
     rejectReasonText?: string,
   ) => {
+    if (selected?.id !== item.id) setApproveWithoutPhoto(false);
     setSelected(item);
     const effectiveReason = rejectReasonText ?? reason;
     if (status === "rejected" && effectiveReason.trim().length < 3) {
@@ -85,36 +89,22 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
     setActionError(null);
     setActionHint(null);
     try {
-      // The decision is idempotent server-side, so one automatic retry (after forcing a
-      // fresh session token) is safe and hides a stale-token or dropped first request.
-      await withDecisionRetry(
-        () =>
-          patchCanonicalProductStatus(item.id, {
-            status,
-            reason: status === "rejected" ? effectiveReason.trim() : null,
-          }),
-        {
-          beforeRetry: async () => {
-            const client = await getBrowserClient();
-            await client.auth.refreshSession();
-          },
-        },
-      );
+      // A save is sent once and never repeated automatically: the request client reads a
+      // fresh session token on every call, and a second send could not be told apart from
+      // a first one that already worked.
+      await patchCanonicalProductStatus(item.id, {
+        status,
+        reason: status === "rejected" ? effectiveReason.trim() : null,
+      });
       closeDialog();
       setMessage(t("dialog.success"));
       notify.success(t("dialog.success"));
       await load();
     } catch (err) {
-      setActionError(t("dialog.failure"));
+      setActionError(adminErrorMessage(err, te, t("dialog.failure")));
       const reference = decisionFailureReference(err);
-      setActionHint(
-        [
-          t("dialog.failureRetryHint"),
-          reference ? t("dialog.failureReference", { id: reference }) : null,
-        ]
-          .filter(Boolean)
-          .join(" "),
-      );
+      // The cause sentence says what to do; "nothing was saved" is not always true here.
+      setActionHint(reference ? t("dialog.failureReference", { id: reference }) : "");
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -197,14 +187,6 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
                       <div className="flex flex-wrap justify-end gap-2">
                         <button
                           type="button"
-                          disabled={submitting}
-                          className="inline-flex min-h-11 items-center rounded-md bg-success px-3 text-sm font-medium text-on-danger"
-                          onClick={() => void decide(item, "active")}
-                        >
-                          {t("approve")}
-                        </button>
-                        <button
-                          type="button"
                           className="inline-flex min-h-11 items-center rounded-md border border-danger px-3 text-sm font-medium text-danger"
                           onClick={() => {
                             setRejectingId(rejectingId === item.id ? null : item.id);
@@ -220,6 +202,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
                             setSelected(item);
                             setMode("view");
                             setReason("");
+                            setApproveWithoutPhoto(false);
                             setActionError(null);
                           }}
                         >
@@ -276,6 +259,22 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
               {selected.name} · {selected.slug}
             </p>
 
+            <dl
+              className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm"
+              data-testid="approval-summary"
+            >
+              <dt className="text-muted">{t("vendor")}</dt>
+              <dd className="break-words text-text">{selected.vendor_display_name ?? "—"}</dd>
+              <dt className="text-muted">{t("price")}</dt>
+              <dd className="text-text">
+                {typeof selected.price_ngwee === "number"
+                  ? formatK(selected.price_ngwee, { locale })
+                  : "—"}
+              </dd>
+              <dt className="text-muted">{t("dialog.category")}</dt>
+              <dd className="break-words text-text">{selected.category_name ?? "—"}</dd>
+            </dl>
+
             <section className="mt-4 space-y-2">
               <h4 className="text-sm font-semibold text-text">{t("dialog.images")}</h4>
               {selected.image_urls.length > 0 ? (
@@ -290,7 +289,20 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
                   ))}
                 </div>
               ) : (
-                <p className="text-sm text-muted">{t("dialog.noImages")}</p>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted">{t("dialog.noImages")}</p>
+                  {mode === "view" ? (
+                    <label className="flex items-center gap-2 text-sm text-text">
+                      <input
+                        type="checkbox"
+                        data-testid="approve-without-photo"
+                        checked={approveWithoutPhoto}
+                        onChange={(event) => setApproveWithoutPhoto(event.target.checked)}
+                      />
+                      {t("dialog.approveWithoutPhoto")}
+                    </label>
+                  ) : null}
+                </div>
               )}
             </section>
 
@@ -337,9 +349,11 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
                   </button>
                   <button
                     type="button"
-                    className="inline-flex min-h-11 items-center rounded-md bg-success px-4 text-sm font-medium text-white"
+                    className="inline-flex min-h-11 items-center rounded-md bg-success px-4 text-sm font-medium text-white disabled:opacity-60"
                     onClick={() => void submit("active")}
-                    disabled={submitting}
+                    disabled={
+                      submitting || (selected.image_urls.length === 0 && !approveWithoutPhoto)
+                    }
                   >
                     {submitting ? t("dialog.submitting") : t("dialog.approve")}
                   </button>

@@ -73,6 +73,7 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `kyc_revoked`                   | vendor | KYC revoked                              | vendors@       | Dispatcher writes it | no                    |
 | `listing_unpublished`           | vendor | Moderation: listing unpublished          | vendors@       | Dispatcher writes it | no                    |
 | `listing_removed`               | vendor | Moderation: listing removed              | vendors@       | Dispatcher writes it | no                    |
+| `product_not_accepted`          | vendor | Moderation: new product not accepted     | vendors@       | Dispatcher writes it | no                    |
 | `review_removed`                | vendor | Moderation: review removed               | vendors@       | Dispatcher writes it | no                    |
 | `vendor_warned`                 | vendor | Moderation: warning                      | vendors@       | Dispatcher writes it | no                    |
 | `vendor_suspended`              | vendor | Moderation: suspension                   | vendors@       | Dispatcher writes it | no                    |
@@ -108,9 +109,9 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `dispatch_stale_alert`           | ops | Courier did not accept      | orders@        | -      | yes                   |
 | `vendor_order_unconfirmed_alert` | ops | Vendor slow to confirm      | none           | -      | yes                   |
 | `admin_cod_confirm_call`         | ops | Cash order needs a call     | orders@        | -      | no                    |
+| `admin_refund_owed`              | ops | Refund owed, paid by hand   | orders@        | -      | no                    |
 | `payout_failure_alert`           | ops | Founder alert via n8n email | none           | -      | no                    |
-| `order-support-request`          | ops | Support record              | none           | -      | no                    |
-| `lane1-return-intent`            | ops | Return intent record        | none           | -      | no                    |
+| `admin_order_support_request`    | ops | Shopper problem report      | orders@        | -      | no                    |
 | `admin-support-reply`            | ops | Admin support reply         | none           | -      | no                    |
 | `beta_feedback`                  | ops | Beta feedback to the team   | none           | -      | no                    |
 
@@ -121,8 +122,8 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
 | `vendor_weekly_digest`    | vendor   | Weekly digest               | vendors@       | DB trigger on outbox | yes                   |
 | `points_earned`           | customer | Loyalty points              | none           | DB trigger on outbox | yes                   |
 | `birthday_greeting`       | customer | Birthday offer              | none           | DB trigger on outbox | yes                   |
-| `price_drop_alert`        | customer | Saved item price drop       | none           | -                    | no                    |
-| `back_in_stock_alert`     | customer | Saved item restocked        | none           | -                    | no                    |
+| `price_drop_alert`        | customer | Saved item price drop       | orders@ (off)  | -                    | no                    |
+| `back_in_stock_alert`     | customer | Saved item restocked        | orders@ (off)  | -                    | no                    |
 | `saved_search_alert`      | customer | Saved search match          | none           | -                    | no                    |
 | `review_request`          | customer | Review nudge                | orders@        | -                    | no                    |
 | `abandoned_cart_recovery` | customer | Cart nudge                  | orders@        | -                    | no                    |
@@ -140,7 +141,13 @@ without an entry, lacks email copy or an in-app row, or if a PIN reaches an emai
   the vendor owner cannot be resolved yet. Email copy and in-app type exist; add the vendor
   id to the payload before turning that lane on.
 - `otp_login`: login codes are sent by Supabase Auth email, not this outbox.
-- Marketing nudges (price drop, back in stock, saved search, review request, abandoned
-  cart, KYC nudge) have no email copy by design until consent rules for email are agreed.
+- Saved search alerts have no email copy by design until consent rules for email are agreed.
+- Price drop and back in stock emails (#1389) are off by default (`LISTING_ALERT_EMAILS`).
+  Back in stock: the per-item subscription is the consent. Price drop: the person must also have
+  ticked "Send me offers" (checked at sending time; King, 27 Dec 2026). Email switched off in
+  the profile wins for both. A price drop reached before the tick is not emailed later.
+  Before switching it on or off, let queued alert rows drain: a row queued in one mode is
+  not sent correctly in the other. The tick uses up alerts while emails are off, so a
+  restock alert that fired then does not email later.
 - `order_status_changed` and the lifecycle `order_confirmed`/`order_shipped` can both fire
   for one vendor action; customers may see two bell rows (pre-existing).

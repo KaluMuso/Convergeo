@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { useSession } from "../../../../../lib/customer-session";
@@ -13,6 +14,8 @@ type CheckoutGuestGateProps = {
   signIn: string;
   createAccount: string;
   loading: string;
+  /** Link text shown while the cart is read, so a buyer is never left at a dead end. */
+  browse: string;
   /** The ordinary empty-cart state. */
   empty: ReactNode;
   /** The checkout itself, which has its own loading and error states. */
@@ -32,6 +35,7 @@ export function CheckoutGuestGate({
   signIn,
   createAccount,
   loading,
+  browse,
   empty,
   checkout,
 }: CheckoutGuestGateProps) {
@@ -66,9 +70,17 @@ export function CheckoutGuestGate({
   if (signedOut && cart === "empty") return empty;
   if (!signedOut || cart === "reading") {
     return (
-      <p role="status" className="font-body text-sm text-text-2">
-        {loading}
-      </p>
+      <div className="space-y-2">
+        <p role="status" className="font-body text-sm text-text-2">
+          {loading}
+        </p>
+        <Link
+          href={`/${locale}`}
+          className="inline-flex min-h-11 items-center font-body text-sm font-medium text-primary underline-offset-2 hover:underline"
+        >
+          {browse}
+        </Link>
+      </div>
     );
   }
 

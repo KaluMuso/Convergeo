@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from typing import Annotated, Any
 
@@ -85,7 +86,7 @@ async def search(
         include_kind_totals=include_kind_totals,
         analytics_session_id=analytics_session,
     )
-    _attach_offer_badges(supabase.client, response)
+    await asyncio.to_thread(_attach_offer_badges, supabase.client, response)
     return response
 
 

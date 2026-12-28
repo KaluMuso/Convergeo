@@ -33,7 +33,7 @@ export function PageHeader({
   return (
     <header
       data-testid={dataTestId ?? "page-header"}
-      className={cx("flex flex-col gap-3 border-b border-border pb-5", className)}
+      className={cx("flex flex-col gap-3 border-b border-border pb-0 sm:pb-5", className)}
     >
       {breadcrumbs && breadcrumbs.length > 0 ? (
         <Breadcrumbs
@@ -43,7 +43,7 @@ export function PageHeader({
         />
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-[min(100%,16rem)] flex-1 space-y-1">
+        <div className="flex-1 space-y-1 sm:min-w-[min(100%,16rem)]">
           <h1 className="font-display text-h2 tracking-tight text-display-ink">{title}</h1>
           {subtitle ? <p className="max-w-prose text-body text-text-2">{subtitle}</p> : null}
         </div>

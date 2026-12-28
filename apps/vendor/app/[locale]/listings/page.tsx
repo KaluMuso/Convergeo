@@ -1,9 +1,11 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import Link from "next/link";
 import { setRequestLocale } from "next-intl/server";
+import { Suspense } from "react";
 
 import { isVendorCollectionsAccessible } from "../../../lib/vendor-collections-access";
 import { VendorPage } from "../_components/vendor-page";
+import { ListSkeleton } from "../_components/vendor-skeletons";
 
 import { ListingsManageList } from "./_components/listings-manage-list";
 
@@ -37,7 +39,7 @@ export default async function ListingsPage({ params }: PageProps) {
   const vendorMessages = (await loadNamespace(
     (LOCALES.includes(locale as Locale) ? locale : "en") as Locale,
     "vendor",
-  )) as { collections: { title: string } };
+  )) as { collections: { title: string }; listings: { manage: { loading: string } } };
 
   return (
     <VendorPage width="full">
@@ -51,7 +53,10 @@ export default async function ListingsPage({ params }: PageProps) {
           </Link>
         </p>
       ) : null}
-      <ListingsManageList locale={locale} />
+      {/* The list reads ?wholesale=1 from the URL, which needs a boundary on a static page. */}
+      <Suspense fallback={<ListSkeleton label={vendorMessages.listings.manage.loading} />}>
+        <ListingsManageList locale={locale} />
+      </Suspense>
     </VendorPage>
   );
 }

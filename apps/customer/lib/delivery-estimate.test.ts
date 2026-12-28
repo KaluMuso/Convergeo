@@ -41,9 +41,9 @@ describe("delivery estimate (Africa/Lusaka)", () => {
     expect(lusakaHour(evening)).toBe(16);
   });
 
-  it("stocked delivery before the 14:00 cut-off lands today, after it tomorrow", () => {
+  it("stocked delivery arrives the next working day at any hour, never today", () => {
     expect(formatDeliveryEstimate(estimateDelivery(base, morning), labels)).toBe(
-      "Delivery in Lusaka today",
+      "Delivery in Lusaka tomorrow",
     );
     expect(formatDeliveryEstimate(estimateDelivery(base, evening), labels)).toBe(
       "Delivery in Lusaka tomorrow",
@@ -170,6 +170,57 @@ describe("Lusaka clock arithmetic (fixed UTC+2)", () => {
   });
 });
 
+describe("product page on a Friday: homes get Saturday, offices wait for Monday", () => {
+  const stocked = {
+    deliveryAvailable: true,
+    pickupAvailable: true,
+    fulfilmentMode: "stocked",
+    inStock: true,
+  } as const;
+  const at = (iso: string) => new Date(`${iso}T07:00:00Z`); // 09:00 Lusaka
+
+  it("a Friday shows both ends instead of tomorrow (Saturday homes, Monday offices)", () => {
+    const estimate = estimateDelivery(stocked, at("2026-12-18"));
+    expect(estimate).toEqual({ kind: "delivery", when: "days", min: 1, max: 3 });
+    const text = formatDeliveryEstimate(estimate, {
+      deliveryToday: catalog.delivery.deliveryToday,
+      deliveryTomorrow: catalog.delivery.deliveryTomorrow,
+      deliveryDays: catalog.delivery.deliveryDays,
+      pickupToday: catalog.delivery.pickupToday,
+      pickupTomorrow: catalog.delivery.pickupTomorrow,
+      pickupDays: catalog.delivery.pickupDays,
+    });
+    expect(text).not.toMatch(/tomorrow|today/i);
+    // Checkout gives a home address the first end and an office the last end.
+    expect(deliveryPromise(at("2026-12-18"), "home")?.date).toBe("2026-12-19");
+    expect(deliveryPromise(at("2026-12-18"), "work")?.date).toBe("2026-12-21");
+  });
+
+  it("Monday to Thursday still say tomorrow", () => {
+    for (const day of ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"]) {
+      expect(estimateDelivery(stocked, at(day))).toEqual({ kind: "delivery", when: "tomorrow" });
+    }
+  });
+
+  it("a shop closed on Saturdays has the same day for homes and offices", () => {
+    const openDays = ["mon", "tue", "wed", "thu", "fri"];
+    const estimate = estimateDelivery({ ...stocked, openDays }, at("2026-12-18"));
+    expect(estimate).toMatchObject({ kind: "delivery", when: "days", min: 3 });
+  });
+
+  it("pickup and made-to-order estimates do not change on a Friday", () => {
+    expect(estimateDelivery({ ...stocked, deliveryAvailable: false }, at("2026-12-18"))).toEqual({
+      kind: "pickup",
+      when: "today",
+    });
+    const made = estimateDelivery(
+      { ...stocked, fulfilmentMode: "made_to_order", leadTimeDays: 2 },
+      at("2026-12-18"),
+    );
+    expect(made).toMatchObject({ kind: "delivery", when: "days" });
+  });
+});
+
 describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
   const stocked = {
     deliveryAvailable: true,
@@ -180,11 +231,14 @@ describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
   // Lusaka is UTC+2, so 07:00Z is 09:00 on the same Lusaka date.
   const at = (iso: string) => new Date(`${iso}T07:00:00Z`);
 
-  it("Christmas Eve morning still dispatches today", () => {
-    expect(estimateDelivery(stocked, at("2026-12-24"))).toEqual({
-      kind: "delivery",
-      when: "today",
-    });
+  it("Christmas Eve morning: delivery skips the 25th (never today)", () => {
+    expect(estimateDelivery(stocked, at("2026-12-24"))?.when).toBe("days");
+    expect(
+      estimateDelivery(
+        { ...stocked, deliveryAvailable: false, pickupAvailable: true },
+        at("2026-12-24"),
+      ),
+    ).toEqual({ kind: "pickup", when: "today" });
   });
 
   it("Christmas Eve after the cut-off waits for the 26th, range end skips Sunday", () => {
@@ -206,14 +260,17 @@ describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
       pickupTomorrow: catalog.delivery.pickupTomorrow,
       pickupDays: catalog.delivery.pickupDays,
     });
-    expect(text).toBe("Leaves the shop tomorrow");
+    // Friday: Saturday for homes, Monday for offices (Sunday has no delivery).
+    expect(text).toBe("Lusaka delivery in 1–3 days");
     expect(text).not.toMatch(/today/i);
   });
 
-  it("Christmas Day itself is not a dispatch day (Saturday the 26th is, so tomorrow)", () => {
+  it("Christmas Day itself is not a dispatch day (Saturday the 26th is for homes, offices wait for Monday)", () => {
     expect(estimateDelivery(stocked, at("2026-12-25"))).toEqual({
       kind: "delivery",
-      when: "tomorrow",
+      when: "days",
+      min: 1,
+      max: 3,
     });
   });
 
@@ -238,13 +295,13 @@ describe("no dispatch on Sundays, public holidays or shop-closed days", () => {
       kind: "delivery",
       when: "tomorrow",
     });
-    expect(estimateDelivery(stocked, wed)).toEqual({ kind: "delivery", when: "today" });
+    expect(estimateDelivery(stocked, wed)).toEqual({ kind: "delivery", when: "tomorrow" });
   });
 
   it("unknown hours (missing) count as open Monday to Saturday; an empty list promises nothing", () => {
     const wed = at("2026-12-23");
-    expect(estimateDelivery({ ...stocked, openDays: undefined }, wed)?.when).toBe("today");
-    expect(estimateDelivery({ ...stocked, openDays: null }, wed)?.when).toBe("today");
+    expect(estimateDelivery({ ...stocked, openDays: undefined }, wed)?.when).toBe("tomorrow");
+    expect(estimateDelivery({ ...stocked, openDays: null }, wed)?.when).toBe("tomorrow");
     expect(estimateDelivery({ ...stocked, openDays: [] }, wed)).toBeNull();
   });
 

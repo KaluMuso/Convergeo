@@ -11,6 +11,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { offerBadgeLabel, type OfferBadge, type OfferBadgeLabels } from "../offers/offer-badge";
+import { CardLinkPending } from "../plp/card-link-pending";
 import { useLocalWishlist } from "../plp/use-local-wishlist";
 import {
   ProgressiveLoadControls,
@@ -224,7 +225,7 @@ function SearchResultRow({
 
   return (
     <article
-      className="flex gap-3 rounded-lg border border-border bg-surface p-2.5"
+      className="flex gap-3 rounded-lg border border-border bg-surface p-2.5 transition-opacity has-[[data-link-pending]]:opacity-60"
       data-testid="search-result-row"
     >
       {imagePublicId ? (
@@ -249,6 +250,7 @@ function SearchResultRow({
             className="hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
           >
             {hit.title}
+            <CardLinkPending />
           </Link>
         </h3>
         {hit.body ? <p className="mt-1 line-clamp-2 text-sm text-text-2">{hit.body}</p> : null}
@@ -348,7 +350,10 @@ export function SearchProductCard({
 
   // Stretched link sibling — keeps wishlist control out of the anchor.
   return (
-    <div className="relative min-w-0" data-testid="search-product-card">
+    <div
+      className="relative min-w-0 transition-opacity has-[[data-link-pending]]:opacity-60"
+      data-testid="search-product-card"
+    >
       {card}
       {distance ? (
         <span
@@ -371,7 +376,9 @@ export function SearchProductCard({
         className="absolute inset-0 z-[1] rounded-lg focus-visible:outline-none focus-visible:shadow-focusRing"
         aria-label={hit.title}
         data-testid="search-product-card-link"
-      />
+      >
+        <CardLinkPending />
+      </Link>
     </div>
   );
 }

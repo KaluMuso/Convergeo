@@ -206,6 +206,7 @@
       "continue": "Continue",
       "subtotal": "Subtotal",
       "deliveryFees": "Delivery fees",
+      "deliveryFeesPending": "Worked out next",
       "total": "Total",
       "guide": {
         "deliveryHelp": "A rider brings it to you in Lusaka. You'll see the fee before you place the order.",
@@ -253,7 +254,7 @@
     "emptyCart": "Your cart is empty.",
     "retry": "Try again",
     "backToCart": "Back to cart",
-    "overCodCap": "Cash on delivery is only for orders up to {cap}. Pay with MTN or Airtel Mobile Money or card for this total, or remove some items to go on.",
+    "overCodCap": "Cash on delivery is only for orders up to {cap}, including delivery. Online payment is not available right now. Remove some items to go on.",
     "loading": "Starting checkout…",
     "error": "Something went wrong. Check your internet and try again.",
     "payment": {

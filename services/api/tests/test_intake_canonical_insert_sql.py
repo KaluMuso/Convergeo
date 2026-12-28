@@ -1,9 +1,11 @@
-"""Actual RPC/constraints and two-session locks in an explicitly owned container.
+"""Actual RPC/constraints and two-session locks in an explicitly owned database.
 
-No DSN fallback, schema reset, migration application or provider connection is
-performed by this suite. Replay source beforehand in a network-none/tmpfs
-container labelled convergeo.intake-atomic-test=true, then set
-INTAKE_ATOMIC_TEST_CONTAINER to that container's name.
+No fallback database, schema reset, migration application or provider connection is
+performed by this suite. Name one already migrated, disposable target:
+
+- INTAKE_ATOMIC_TEST_DATABASE_URL: a local database whose name ends in ``_test`` (CI), or
+- INTAKE_ATOMIC_TEST_CONTAINER: a network-none/tmpfs container labelled
+  convergeo.intake-atomic-test=true.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import time
 import uuid
 from collections.abc import Generator
 from typing import Any, cast
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -23,16 +26,10 @@ SIGNATURE = "public.insert_intake_class_a_listing(uuid,uuid,uuid,jsonb)"
 
 
 class Database:
-    def __init__(self, container: str) -> None:
+    def __init__(self, psql: list[str]) -> None:
         self.command = [
-            "docker",
-            "exec",
-            "-i",
-            container,
-            "psql",
+            *psql,
             "-XAtq",
-            "-U",
-            "postgres",
             "-v",
             "ON_ERROR_STOP=1",
             "-v",
@@ -60,9 +57,17 @@ class Database:
 
 @pytest.fixture(scope="module")
 def database() -> Database:
+    url = os.environ.get("INTAKE_ATOMIC_TEST_DATABASE_URL")
+    if url:
+        parsed = urlsplit(url)
+        assert parsed.hostname in {"127.0.0.1", "localhost"}, "Local database only"
+        assert parsed.path.endswith("_test"), "Disposable *_test database only"
+        db = Database(["psql", url])
+        assert db.scalar(f"select to_regprocedure('{SIGNATURE}') is not null;") == "t"
+        return db
     container = os.environ.get("INTAKE_ATOMIC_TEST_CONTAINER")
     if not container:
-        pytest.skip("explicit owned disposable intake test container was not supplied")
+        pytest.skip("explicit owned disposable intake test database was not supplied")
     inspected = subprocess.run(
         ["docker", "inspect", container], capture_output=True, text=True, check=True, timeout=10
     )
@@ -71,7 +76,7 @@ def database() -> Database:
     assert info["HostConfig"]["NetworkMode"] == "none"
     assert "/var/lib/postgresql/data" in info["HostConfig"]["Tmpfs"]
     assert not info["HostConfig"].get("PortBindings")
-    db = Database(container)
+    db = Database(["docker", "exec", "-i", container, "psql", "-U", "postgres"])
     assert db.scalar(f"select to_regprocedure('{SIGNATURE}') is not null;") == "t"
     return db
 
@@ -252,6 +257,7 @@ def test_real_shared_creation_payload(
     from types import SimpleNamespace
 
     from app.routers.vendor_listings import create_listing_for_vendor
+    from app.services.intake.canonical_insert import insert_intake_class_a_listing
     from app.services.intake.handoff import build_listing_request
     from tests.test_listing_create import FakeSupabaseClient, _seed_base
 
@@ -262,10 +268,22 @@ def test_real_shared_creation_payload(
     fake.tables["products"].rows[0]["id"] = case["product"]
     fake.tables["products"].rows[0]["categories"] = {"commission_key": "default"}
 
+    class RealRpc:
+        """The production wrapper, with only the network hop replaced by psql."""
+
+        def rpc(self, name: str, params: dict[str, Any]) -> Any:
+            assert name == "insert_intake_class_a_listing"
+            receipt = json.loads(database.scalar(rpc(case, params["p_listing_payload"])))
+            return SimpleNamespace(execute=lambda: SimpleNamespace(data=[receipt]))
+
     def insert(row: dict[str, Any]) -> dict[str, Any]:
-        receipt = json.loads(database.scalar(rpc(case, row)))
-        assert receipt["status"] == "draft" and receipt["product_id"] == case["product"]
-        return cast(dict[str, Any], receipt)
+        return insert_intake_class_a_listing(
+            cast(Any, SimpleNamespace(client=RealRpc())),
+            vendor_id=case["vendor"],
+            product_id=case["product"],
+            expected_category_id=case["category"],
+            payload=row,
+        )
 
     created = create_listing_for_vendor(
         SimpleNamespace(client=fake),
@@ -278,10 +296,11 @@ def test_real_shared_creation_payload(
     )
     assert (
         database.scalar(
-            "select condition||'|'||condition_detail||'|'||price_ngwee::text||'|'||status "
+            "select condition||'|'||condition_detail||'|'||price_ngwee::text||'|'||status||'|'"
+            "||array_to_string(fulfilment_options, ',') "
             f"from public.vendor_listings where id='{created.listing_id}';"
         )
-        == f"{condition}|{condition}|350000|draft"
+        == f"{condition}|{condition}|350000|draft|lusaka_delivery,pickup_shop"
     )
     assert not fake.tables["vendor_listings"].rows
 

@@ -224,7 +224,8 @@
     "error": "退货申请发送失败。请检查网络后重试。",
     "errors": {
       "rateLimited": "尝试次数太多。请等一分钟再试。"
-    }
+    },
+    "chooseItem": "您想退回哪件商品？"
   },
   "reviewPrompt": {
     "title": "您的订单体验如何？",
