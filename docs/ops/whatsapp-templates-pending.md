@@ -6,6 +6,15 @@ Until a template is approved, sends for that event fail permanently on WhatsApp 
 
 Already approved and reused, so no new submission: `rfq_quoted` (event `quote_received`) and `service_quote_accepted` (event `quote_accepted`).
 
+**`service_quote_accepted` needs an edit before WhatsApp sends it again.** It is sent at acceptance,
+before the customer has paid the deposit, so it must not say the money is secured. In WhatsApp Manager
+→ Message templates → `service_quote_accepted`, the English body becomes (not submitted yet):
+
+> Good news! Your quote was accepted. Deposit {{1}} (job total {{2}}). The customer still has to pay it. Wait for the payment before you start.
+
+{{1}} deposit and {{2}} job total, both K-formatted. Change any other approved language the same way,
+and keep whatever footer the template has now.
+
 Registry source: `services/api/app/services/notifications/templates/whatsapp.py`.
 
 ## 1. `order_cancelled` (Utility, Customer-facing)

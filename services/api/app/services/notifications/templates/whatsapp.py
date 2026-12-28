@@ -264,8 +264,8 @@ def _map_rfq_quoted(payload: Mapping[str, Any]) -> tuple[str, ...]:
 
 
 def _map_service_quote_accepted(payload: Mapping[str, Any]) -> tuple[str, ...]:
-    # Provider-facing: their quote was accepted. Body params are the deposit secured
-    # in Convergeo escrow and the total job value — both integer ngwee (no float), so a
+    # Provider-facing: their quote was accepted, before the customer has paid. Body
+    # params are the deposit due and the total job value — both integer ngwee (no float), so a
     # malformed/absent amount raises TemplateRenderError and the send fails
     # deterministically rather than sending a wrong figure.
     deposit = format_k(_require_int(payload, "deposit_ngwee"))
