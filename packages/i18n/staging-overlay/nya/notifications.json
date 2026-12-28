@@ -108,7 +108,6 @@
   "whatsapp.payout_sent.body": "⚠ Malipiro anu a {amount} ali m'njira kupita ku {destination_label} yanu.",
   "whatsapp.points_earned.body": "⚠ Mwapeza mapointi {points}. Tsopano muli ndi {balance}. Pa {threshold} mudzatsegula kuponi ya mphatso.",
   "whatsapp.rfq_quoted.body": "⚠ Mwalandira mtengo wa {quote_price} pa Convergeo. Tsegulani app kuti muuyang'ane. Yankhani STOP kuti muleke.",
-  "whatsapp.service_quote_accepted.body": "⚠ Nkhani yabwino! Mtengo wanu wavomerezedwa. Dipoziti ya {deposit} (ntchito yonse {total}) yasungidwa bwino mu Convergeo. Tsegulani app kuti muyambe ntchitoyo.",
   "whatsapp.ticket_issued.body": "⚠ Tikiti yanu ya {event_title} yakonzeka. Onetsani kodi ya QR pakhomo: {ticket_url} Yankhani STOP kuti muleke.",
   "whatsapp.vendor_new_order.body": "⚠ Order yatsopano {order_reference} pa Convergeo: {product_title} × {quantity}. Tsimikizani mu app ya ogulitsa.",
   "whatsapp.vendor_order_unconfirmed_alert.body": "⚠ Convergeo ops: order {order_reference} kuchokera kwa {vendor_name} siinatsimikizidwe pakatha mphindi {minutes_waiting}. Imbirani shopuyo.",
