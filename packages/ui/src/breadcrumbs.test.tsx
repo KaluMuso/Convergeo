@@ -59,4 +59,17 @@ describe("Breadcrumbs", () => {
     const current = container.querySelector('[aria-current="page"]');
     expect(current).toHaveTextContent("Phones");
   });
+
+  it("gives each breadcrumb link a 44px tall tap target", () => {
+    render(
+      <Breadcrumbs
+        items={items}
+        ariaLabel="Breadcrumb"
+        ellipsisLabel="More"
+        collapseAtWidth={9999}
+      />,
+    );
+    const link = screen.getByRole("link", { name: "Shop" });
+    expect(link).toHaveClass("leading-[2.75rem]", "min-w-11");
+  });
 });
