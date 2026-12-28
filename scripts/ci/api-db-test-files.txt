@@ -63,6 +63,7 @@ tests/test_q1_batch_d_lenco_webhook_double_credit_failure_paths.py
 tests/test_q1_batch_e_refund_release_race_failure_paths.py
 tests/test_refund_execute.py
 tests/test_reservations.py
+tests/test_return_started_once_pg.py
 tests/test_reviews.py
 tests/test_search_product_price_projection.py empty-database replays-migrations
 tests/test_social_contacts_db.py
