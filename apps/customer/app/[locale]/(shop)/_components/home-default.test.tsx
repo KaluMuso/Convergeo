@@ -285,7 +285,7 @@ describe("HomeHeroBand", () => {
     expect(screen.queryAllByTestId("cloudinary-image")).toHaveLength(0);
     advanceHero(3);
     const images = screen.getAllByTestId("cloudinary-image");
-    expect(images[0]).toHaveAttribute("data-public-id", "demo/categories/chitenge-fabric");
+    expect(images[0]).toHaveAttribute("data-public-id", "categories/2026-12/chitenge-fabric");
     expect(images.every((image) => image.getAttribute("data-priority") === "false")).toBe(true);
     vi.unstubAllEnvs();
   });
@@ -303,14 +303,15 @@ describe("HomeHeroBand", () => {
     vi.unstubAllEnvs();
   });
 
-  it("falls back to the illustration on every slide when Cloudinary is not configured", () => {
+  it("keeps the brand illustration only on slide 1 when Cloudinary is not configured", () => {
     vi.stubEnv("NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME", "");
     renderHomeHeroBand({ locale: "en", t, brandName: "Convergeo" });
     expect(screen.queryAllByTestId("cloudinary-image")).toHaveLength(0);
-    advanceHero(1);
     expect(
-      screen.getByTestId("hero-carousel-slide-1").querySelector("img")?.getAttribute("src"),
+      screen.getByTestId("hero-carousel-slide-0").querySelector("img")?.getAttribute("src"),
     ).toContain("marketplace-1280.webp");
+    advanceHero(1);
+    expect(screen.getByTestId("hero-carousel-slide-1").querySelector("img")).toBeNull();
     vi.unstubAllEnvs();
   });
 
