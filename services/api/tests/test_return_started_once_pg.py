@@ -568,3 +568,19 @@ def test_a_refusal_made_after_an_order_dispute_opened_does_not_free_the_other_it
         _changed_mind(db, second)
     assert refused.value.code == "return_item_in_dispute"
     assert refunds == []
+
+
+def test_an_old_refusal_covered_by_an_earlier_dispute_does_not_narrow_a_later_order_dispute(
+    db: PgConn,  # noqa: F811
+    db_url_env: None,  # noqa: F811
+    shop_notices: list[str],
+    refunds: list[str],
+) -> None:
+    order_id, (first, second) = _delivered_order(db)
+    _contest(db, order_id, first)
+    _set_dispute(db, order_id, "resolved_release")
+    _order_dispute(db, order_id)
+    with pytest.raises(AppError) as refused:
+        _changed_mind(db, second)
+    assert refused.value.code == "return_item_in_dispute"
+    assert refunds == []

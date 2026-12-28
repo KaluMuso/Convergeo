@@ -54,7 +54,8 @@ def start_return(
     when no item of the order has one (a dispute opened on the order itself). Only a shop's
     refusal of a faulty return (lane 1) made before the dispute opened counts as that: a refusal
     made later, or a change-of-mind return that failed, does not turn an order dispute into one
-    about a single item. Another item,
+    about a single item, and neither does a refusal an earlier dispute already covered.
+    Another item,
     in a dispute that is about a refused item, stays returnable; after a full refund no item
     is returnable. Raises ``return_item_in_dispute`` (409).
     """
@@ -79,7 +80,11 @@ WITH in_dispute AS (
             OR NOT EXISTS (SELECT 1 FROM public.returns r2
                              JOIN public.order_items oi2 ON oi2.id = r2.order_item_id
                             WHERE oi2.order_id = oi.order_id AND r2.status = 'rejected'
-                             AND r2.lane = 1 AND r2.updated_at <= d.created_at))
+                             AND r2.lane = 1 AND r2.updated_at <= d.created_at
+                             AND NOT EXISTS (SELECT 1 FROM public.disputes d0
+                                              WHERE d0.order_id = d.order_id
+                                                AND d0.created_at < d.created_at
+                                                AND r2.updated_at <= d0.created_at)))
   ) AND NOT EXISTS (
     SELECT 1 FROM public.returns r3
      WHERE r3.order_item_id = {item_sql} AND r3.status IN ({live_sql})
