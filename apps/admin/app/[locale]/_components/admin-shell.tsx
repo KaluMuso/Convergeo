@@ -165,9 +165,9 @@ export function AdminShell({ locale, children }: AdminShellProps) {
           rest.startsWith("/moderation/flags"))));
 
   const chrome = (
-    <div className="flex h-dvh flex-col overflow-hidden bg-bg text-text">
+    <div className="flex h-dvh min-w-0 flex-col overflow-x-clip bg-bg text-text">
       <header className={`shrink-0 ${chromeClass("top")}`}>
-        <div className="flex w-full items-center justify-between gap-3 px-3 py-2">
+        <div className="flex w-full min-w-0 items-center justify-between gap-2 px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] py-2 sm:gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <span className="hidden sm:block">
               <AdminNavIcon itemKey="home" size={40} />
@@ -181,7 +181,7 @@ export function AdminShell({ locale, children }: AdminShellProps) {
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
             <AdminCommandPalette locale={locale} />
             <span className="hidden sm:block">
               <AdminDensityToggle />
@@ -201,7 +201,7 @@ export function AdminShell({ locale, children }: AdminShellProps) {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:flex-row">
         <nav
           ref={navScrollRef}
           aria-label={t("shell.navAriaLabel")}
@@ -259,39 +259,44 @@ export function AdminShell({ locale, children }: AdminShellProps) {
 
         <section
           aria-label={t("shell.mobileNavLabel")}
-          className="shrink-0 border-b border-border px-3 py-2 lg:hidden"
+          className="shrink-0 border-b border-border px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] py-2 lg:hidden"
+          data-testid="admin-mobile-nav"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <button
               ref={menuButtonRef}
               type="button"
-              className="inline-flex min-h-11 flex-1 items-center justify-between rounded-md border border-border bg-surface px-3 text-sm font-medium text-text"
+              className="inline-flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-sm font-medium text-text"
               aria-expanded={menuOpen}
               aria-controls={menuId}
               onClick={() => setMenuOpen((open) => !open)}
             >
-              <span>{t("shell.mobileNavLabel")}</span>
-              <span className="text-xs text-muted">
+              <span className="min-w-0 truncate">{t("shell.mobileNavLabel")}</span>
+              <span className="shrink-0 text-xs text-muted">
                 {activeGroup
                   ? t(`nav.groups.${activeGroup}` as "nav.groups.overview")
                   : t("nav.home")}
               </span>
             </button>
-            {capabilities.orders ? (
-              <Link
-                href={adminItemHref(locale, "orders")}
-                className={navLinkClass(activeKey === "orders", true)}
-              >
-                {t("nav.orders")}
-              </Link>
-            ) : null}
-            {capabilities.kyc ? (
-              <Link
-                href={adminItemHref(locale, "kyc")}
-                className={navLinkClass(activeKey === "kyc", true)}
-              >
-                {t("nav.kyc")}
-              </Link>
+            {capabilities.orders || capabilities.kyc ? (
+              <div className="flex min-w-0 flex-wrap gap-2" data-testid="admin-mobile-quick-links">
+                {capabilities.orders ? (
+                  <Link
+                    href={adminItemHref(locale, "orders")}
+                    className={`${navLinkClass(activeKey === "orders", true)} min-w-0 max-w-full`}
+                  >
+                    {t("nav.orders")}
+                  </Link>
+                ) : null}
+                {capabilities.kyc ? (
+                  <Link
+                    href={adminItemHref(locale, "kyc")}
+                    className={`${navLinkClass(activeKey === "kyc", true)} min-w-0 max-w-full`}
+                  >
+                    {t("nav.kyc")}
+                  </Link>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </section>
@@ -299,7 +304,7 @@ export function AdminShell({ locale, children }: AdminShellProps) {
         <main
           ref={mainRef}
           data-testid="admin-main"
-          className="admin-main min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain bg-bg px-3 py-4 sm:px-4"
+          className="admin-main min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-bg px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] py-4 sm:px-4"
         >
           {grantError ? (
             <p role="alert" className="animate-page-in text-sm text-danger">

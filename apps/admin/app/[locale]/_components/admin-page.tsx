@@ -31,7 +31,10 @@ export function AdminPage({
 }: AdminPageProps) {
   return (
     <div
-      className={cx("animate-page-in mx-auto w-full max-w-7xl space-y-4", className)}
+      className={cx(
+        "animate-page-in mx-auto w-full min-w-0 max-w-7xl space-y-4 overflow-x-hidden",
+        className,
+      )}
       data-testid={dataTestId}
     >
       <PageHeader
