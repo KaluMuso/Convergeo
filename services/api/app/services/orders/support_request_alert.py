@@ -16,7 +16,8 @@ from app.services.stock.claim import sql_uuid
 
 SUPPORT_REQUEST_TEMPLATE: Final = "admin_order_support_request"
 SUPPORT_PERMISSIONS: Final = ("support.manage",)
-MAX_DESCRIPTION_CHARS: Final = 2000
+# Buyer words are capped at 2000 on the way in; the room above that is for the item line.
+MAX_DESCRIPTION_CHARS: Final = 2500
 
 
 def support_request_alert_sql(
