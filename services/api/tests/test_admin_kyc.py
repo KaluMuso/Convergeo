@@ -788,6 +788,10 @@ def test_only_full_admin_can_approve(
         "app.core.auth.load_admin_permissions",
         lambda user, service_client: frozenset({"vendors.manage"}),
     )
+    monkeypatch.setattr(
+        "app.core.auth.load_custom_role_permissions",
+        lambda user, service_client: frozenset({"vendors.manage"}),
+    )
     _mock_audit_insert(monkeypatch)
     _seed_single_pending(fake_client)
 

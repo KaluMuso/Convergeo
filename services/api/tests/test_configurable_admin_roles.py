@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from itertools import product
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from urllib.parse import urlparse
 from uuid import uuid4
 
@@ -214,8 +214,8 @@ def test_moderator_with_an_unrelated_custom_role_stays_a_moderator() -> None:
         roles=frozenset({"moderator", "rbac_finance"}),
         token="test",
     )
-    assert load_custom_role_permissions(user, service) == {"finance.read"}
-    assert "vendors.manage" in load_admin_permissions(user, service)
+    assert load_custom_role_permissions(user, cast(Any, service)) == {"finance.read"}
+    assert "vendors.manage" in load_admin_permissions(user, cast(Any, service))
 
 
 def test_moderator_with_an_unrelated_custom_role_is_refused_admin_only_routes(
