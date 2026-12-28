@@ -110,8 +110,9 @@ def test_exports_are_short_lived_and_the_daily_job_is_wired(
     nodes = {node["name"]: node for node in workflow["nodes"]}
     trigger = next(n for n in nodes.values() if n["type"] == "n8n-nodes-base.scheduleTrigger")
     assert trigger["parameters"]["rule"]["interval"] == [
-        {"field": "days", "daysInterval": 1, "triggerAtHour": 4}
+        {"field": "days", "daysInterval": 1, "triggerAtHour": 6}
     ]
+    assert workflow["settings"]["timezone"] == "Africa/Lusaka"  # 06:00 there is 04:00 UTC
     following = [step["node"] for step in workflow["connections"][trigger["name"]]["main"][0]]
     call = next(nodes[name]["parameters"] for name in following)
     path = "/internal/privacy/export-purge-tick"
