@@ -304,11 +304,63 @@ async def test_generic_email_waits_while_ours_cannot_be_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(dispatcher_module, "delivered_email_queued", lambda *_a: None)
-    client, email, _ = await _dispatch(
-        [_row("whatsapp", "order_delivered")], frozenset({"email"})
-    )
+    client, email, _ = await _dispatch([_row("whatsapp", "order_delivered")], frozenset({"email"}))
     assert email == []
     assert client.tables["notification_outbox"][0]["status"] == "pending"
+
+
+class _NoAuditLog(_Client):
+    def table(self, name: str) -> _Table:
+        if name == "audit_log":
+            raise RuntimeError("audit log down")
+        return super().table(name)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["whatsapp", "sms", "email"])
+@pytest.mark.parametrize("on", [False, True])
+async def test_an_unreadable_audit_log_does_not_hold_an_order_that_never_had_the_email(
+    channel: str, on: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "true" if on else "false")
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    client, _, _ = await _dispatch(
+        [_row(channel, "order_delivered")], frozenset({"whatsapp", "sms", "email"})
+    )
+    status = client.tables["notification_outbox"][0]["status"]
+    assert status == ("pending" if on else "sent")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("channel", ["whatsapp", "email"])
+async def test_an_old_wait_on_such_an_order_does_not_hold_it_either(
+    channel: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "false")
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    row = _row(channel, "order_delivered")
+    row["payload"][delivered_email.HELD_KEY] = {
+        "since": "2026-12-01T00:00:00+00:00",
+        "seen": "2026-12-01T03:00:00+00:00",
+    }
+    client, _, _ = await _dispatch([row], frozenset({"whatsapp", "email"}))
+    saved = client.tables["notification_outbox"][0]
+    assert saved["status"] == "sent"
+    assert delivered_email.HELD_KEY not in saved["payload"]
+
+
+@pytest.mark.asyncio
+async def test_with_the_email_off_an_order_that_had_one_still_waits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "false")
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    report = {**_row("email", TEMPLATE), "status": "failed"}
+    client, email, _ = await _dispatch(
+        [report, _row("whatsapp", "order_delivered")], frozenset({"email"})
+    )
+    assert email == []
+    assert client.tables["notification_outbox"][1]["status"] == "pending"
 
 
 # --- every real producer of a "delivered" message, switch off and on ----------------------

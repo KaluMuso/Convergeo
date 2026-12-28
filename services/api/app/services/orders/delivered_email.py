@@ -263,8 +263,31 @@ def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> bool:
     return True
 
 
+def nothing_to_wait_for(client: Any, order_id: str) -> bool:
+    """The email is off and the outbox says this order never had one queued.
+
+    Such a message must not wait on an unreadable audit log.
+    """
+    if order_delivered_email_enabled():
+        return False
+    try:
+        return not _rows(
+            client.table("notification_outbox")
+            .select("id")
+            .eq("dedupe_key", build_dedupe_key(DELIVERED_REPORT_EVENT, order_id, "email"))
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        logger.warning("delivered email lookup failed", exc_info=True)
+        return False
+
+
 def message_parked(client: Any, order_id: str) -> bool | None:
-    """Whether an ordinary message of this order was already parked; ``None`` if unreadable."""
+    """Whether an ordinary message of this order was already parked.
+
+    ``None`` (hold) if unreadable, except where ``nothing_to_wait_for``.
+    """
     try:
         rows = _rows(
             client.table("audit_log")
@@ -275,7 +298,9 @@ def message_parked(client: Any, order_id: str) -> bool | None:
             .execute()
         )
     except Exception:
-        logger.warning("parked message lookup failed", exc_info=True)
+        logger.error("parked message lookup failed", exc_info=True)
+        if nothing_to_wait_for(client, order_id):
+            return False
         return None
     return bool(rows)
 

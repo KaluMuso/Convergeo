@@ -886,6 +886,8 @@ def test_service_quote_accepted_renders_on_sms_and_email_fallback() -> None:
     assert sms_body.startswith("Convergeo")
     assert "K1250.00" in sms_body  # deposit
     assert "K2500.00" in sms_body  # total
+    assert "secured" not in sms_body  # sent at acceptance, before the deposit is paid
+    assert "Wait for the payment" in sms_body
 
     subject, html_body, _sk, _bk = render_email_html(
         "service_quote_accepted",

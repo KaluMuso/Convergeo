@@ -55,6 +55,7 @@ from app.services.orders.delivered_email import (
     hold_times,
     message_parked,
     noted,
+    nothing_to_wait_for,
     order_delivered_email_enabled,
     record_parked_message,
     record_parked_message_not_needed,
@@ -1015,8 +1016,20 @@ class NotificationDispatcher:
             # A "parked" entry counts as run out whatever the stored wait says.
             entry = noted(self.client, covered, MESSAGE_PARKED_ACTION, row_id)
             if entry is None:
-                return "skipped"
-            run_out = run_out or entry or waited_too_long(hold_times(original_payload, now))
+                if not nothing_to_wait_for(self.client, covered):
+                    return "skipped"
+                # Drop the wait: it could never be parked either, with the log unreadable.
+                original_payload.pop(HELD_KEY)
+                payload_dict.pop(HELD_KEY, None)
+                entry = False
+            run_out = (
+                run_out
+                or entry
+                or (
+                    HELD_KEY in original_payload
+                    and waited_too_long(hold_times(original_payload, now))
+                )
+            )
         if channel == "email" or run_out:
             # A generic "delivered" row that ends up as an email (WhatsApp off, or not
             # chosen, or a fallback row) would be a second email next to the one with the deadline.
