@@ -23,6 +23,10 @@ class _LimitQuery(FakeQuery):
         return self
 
     def execute(self) -> MagicMock:
+        if self.op == "insert" and "dedupe_key" in self.payload:
+            key = self.payload["dedupe_key"]
+            if any(row.get("dedupe_key") == key for row in self.table.rows):
+                return MagicMock(data=[])  # UNIQUE(dedupe_key)
         response = super().execute()
         if self.count is not None:
             response.data = response.data[: self.count]
@@ -145,3 +149,58 @@ def test_one_searchs_recent_alert_does_not_hold_back_another() -> None:
     assert _run(client) == 1
     sent = client.table("notification_outbox").rows[-1]["payload"]
     assert sent["saved_search_id"] == "s2"
+
+
+def test_a_listing_changed_between_two_pages_is_alerted_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = _client(*[True] * 250, False)
+    late = client.table("search_documents").rows[0]  # the newest, visible one
+    pages = internal_retention._shown_to_shoppers
+
+    def edited_mid_scan(db: Any, matches: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        late["updated_at"] = (NOW + timedelta(seconds=1)).isoformat()
+        return pages(db, matches)
+
+    monkeypatch.setattr(internal_retention, "_shown_to_shoppers", edited_mid_scan)
+    assert _run(client) == 0  # changed after this run started: not this run's to report
+    assert _checkpoint(client) == NOW.isoformat()
+    monkeypatch.setattr(internal_retention, "_shown_to_shoppers", pages)
+    assert _run(client, timedelta(days=1)) == 1
+    assert _run(client, timedelta(days=2)) == 0
+    assert _counts(client) == [1]
+
+
+def test_a_second_instant_alert_the_same_day_has_its_own_key() -> None:
+    client = _client(False)
+    search = client.table("saved_searches").rows[0]
+    search["alert_frequency"] = "instant"
+    assert _run(client) == 1
+    client.table("notification_outbox").rows[0]["created_at"] = NOW.isoformat()
+    client.table("search_documents").rows[0]["updated_at"] = (NOW + timedelta(hours=1)).isoformat()
+    assert _run(client, timedelta(hours=2)) == 1
+    keys = [row["dedupe_key"] for row in client.table("notification_outbox").rows]
+    assert len(set(keys)) == 2
+
+
+def test_a_lost_checkpoint_write_does_not_lose_later_changes() -> None:
+    client = _client(False)
+    before = _checkpoint(client)
+    assert _run(client) == 1
+    client.table("saved_searches").rows[0]["last_alerted_at"] = before  # the write was lost
+    client.table("notification_outbox").rows[0]["created_at"] = NOW.isoformat()
+    client.table("search_documents").rows.append(
+        {
+            "id": "d99999",
+            "entity_id": "l99999",
+            "entity_kind": "listing",
+            "is_public": True,
+            "updated_at": (NOW + timedelta(hours=1)).isoformat(),
+        }
+    )
+    client.table("vendor_listings").rows.append({"id": "l99999", "wholesale": False})
+    assert _run(client, timedelta(days=1)) == 0  # already queued: not counted twice
+    assert _checkpoint(client) == NOW.isoformat()  # where that alert's scan ended
+    client.table("notification_outbox").rows[0]["created_at"] = before
+    assert _run(client, timedelta(days=2)) == 1
+    assert _counts(client) == [1, 1]
