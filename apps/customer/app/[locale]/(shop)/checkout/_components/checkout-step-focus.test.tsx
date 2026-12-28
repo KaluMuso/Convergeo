@@ -168,10 +168,8 @@ type CheckoutShellComponent = typeof import("./step-fulfilment").CheckoutShell;
 let CheckoutShell: CheckoutShellComponent;
 
 async function expectStepTitleHasFocus(title: string) {
-  await waitFor(() => {
-    const heading = screen.getByRole("heading", { level: 2, name: title });
-    expect(heading).toHaveFocus();
-  });
+  const heading = await screen.findByRole("heading", { level: 2, name: title });
+  await waitFor(() => expect(heading).toHaveFocus());
 }
 
 beforeEach(async () => {
@@ -213,6 +211,9 @@ beforeEach(async () => {
     }
     return json({});
   });
+  await import("./step-fulfilment-step");
+  await import("./step-payment");
+  await import("./step-review");
   ({ CheckoutShell } = await import("./step-fulfilment"));
 });
 

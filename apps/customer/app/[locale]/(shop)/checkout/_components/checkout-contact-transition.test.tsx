@@ -140,6 +140,7 @@ let CheckoutShell: CheckoutShellComponent;
 
 beforeEach(async () => {
   vi.resetModules();
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
   vi.stubGlobal("fetch", mocks.fetch);
   router.push.mockReset();
   router.replace.mockReset();
@@ -165,6 +166,9 @@ beforeEach(async () => {
     }
     return json({});
   });
+  await import("./step-fulfilment-step");
+  await import("./step-payment");
+  await import("./step-review");
   ({ CheckoutShell } = await import("./step-fulfilment"));
 });
 afterEach(() => {
