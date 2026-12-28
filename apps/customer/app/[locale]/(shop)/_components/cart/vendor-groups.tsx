@@ -517,6 +517,8 @@ function CartPageBody({
   const [checkoutCtaFullyVisible, setCheckoutCtaFullyVisible] = useState(false);
   const [deliveryNoticeClear, setDeliveryNoticeClear] = useState(false);
   const stickyBarSuppressed = checkoutCtaFullyVisible || !deliveryNoticeClear;
+  /** Phones: tab bar (56px) + sticky total/checkout bar (~80px). IO margins must stay px-only. */
+  const cartStickyBottomInsetPx = 136;
 
   // Ask FAB: hide while the full order-summary panel overlaps the floating buttons.
   useEffect(() => {
@@ -550,8 +552,13 @@ function CartPageBody({
       return;
     }
     const observer = new IntersectionObserver(
-      ([entry]) => setCheckoutCtaFullyVisible(Boolean(entry?.isIntersecting)),
-      { threshold: 1, rootMargin: "0px 0px -56px 0px" },
+      ([entry]) => {
+        if (!entry) {
+          return;
+        }
+        setCheckoutCtaFullyVisible(entry.intersectionRatio >= 0.99);
+      },
+      { threshold: [0, 1], rootMargin: "0px 0px -56px 0px" },
     );
     observer.observe(el);
     return () => {
@@ -571,12 +578,14 @@ function CartPageBody({
       return;
     }
     const observer = new IntersectionObserver(
-      ([entry]) => setDeliveryNoticeClear(Boolean(entry?.isIntersecting)),
-      {
-        threshold: 1,
-        rootMargin:
-          "0px 0px calc(-3.5rem - env(safe-area-inset-bottom, 0px) - var(--cart-summary-h, 5rem)) 0px",
+      ([entry]) => {
+        if (!entry) {
+          return;
+        }
+        const rootBottom = entry.rootBounds?.bottom ?? window.innerHeight - cartStickyBottomInsetPx;
+        setDeliveryNoticeClear(entry.boundingClientRect.bottom <= rootBottom);
       },
+      { threshold: [0, 1], rootMargin: `0px 0px -${cartStickyBottomInsetPx}px 0px` },
     );
     observer.observe(notice);
     return () => {
