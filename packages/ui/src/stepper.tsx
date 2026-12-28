@@ -58,9 +58,9 @@ export function Stepper({
   }
 
   return (
-    <div className={mergeClasses("w-full", className)} role="group">
+    <div className={mergeClasses("relative w-full", className)} role="group">
       <p className="sr-only">{stepAnnouncement(currentStep + 1, total)}</p>
-      <ol className="m-0 flex list-none items-start justify-between gap-1 p-0 sm:gap-2">
+      <ol className="relative z-[1] m-0 flex list-none items-start justify-between gap-1 p-0 sm:gap-2">
         {steps.map((step, index) => {
           const state = getStepState(index, currentStep);
           const stepNumber = index + 1;
@@ -111,7 +111,15 @@ export function Stepper({
           );
         })}
       </ol>
-      <div className="relative -mt-6 flex px-4" aria-hidden>
+      {/* The line runs between the circle centres (circles are 44px, so their middle is 1.375rem
+          from the top) and sits behind them. It is pinned to the top, not pulled up from the
+          labels, so a two-line label cannot move it onto the text. */}
+      <div
+        className="pointer-events-none absolute top-[calc(1.375rem-1px)] flex"
+        style={{ left: `${50 / total}%`, right: `${50 / total}%` }}
+        aria-hidden
+        data-testid="stepper-connectors"
+      >
         {steps.slice(0, -1).map((step, index) => {
           const state = getStepState(index, currentStep);
           return (
@@ -121,7 +129,6 @@ export function Stepper({
                 "h-0.5 flex-1",
                 state === "done" ? "bg-primary" : "bg-border",
               )}
-              style={{ marginTop: "1rem" }}
             />
           );
         })}
