@@ -50,6 +50,7 @@ from app.services.orders.delivered_email import (
     HELD_KEY,
     MESSAGE_PARKED_ACTION,
     PARKED_REASON,
+    PARKING_MARK,
     RECIPIENT_UNREADABLE,
     delivered_email_queued,
     generic_delivered_order_id,
@@ -656,13 +657,17 @@ class NotificationDispatcher:
         if not waited_too_long(held):
             self._owned_update(row_id, {"payload": _clean_payload(waiting)})
             return "skipped"
-        send = may_send_without_audit_log(self.client, order_id)
+        send = PARKING_MARK not in held and may_send_without_audit_log(self.client, order_id)
+        # Ids in the text too: the JSON log line drops unknown extra fields.
         logger.error(
-            "audit log unreadable past the limit: delivered message %s",
-            "sent" if send else "parked for staff",
+            "audit log unreadable past the limit: %s delivered message, order %s, row %s",
+            "sending" if send else "parking",
+            order_id,
+            row_id,
             extra={"alert": DELIVERED_MESSAGE_ALERT, "row_id": row_id, "order_id": order_id},
         )
         if not send:
+            held[PARKING_MARK] = "1"
             return self._park_delivered_message(row_id, fresh, waiting)
         payload.pop(HELD_KEY, None)
         payload_dict.pop(HELD_KEY, None)
@@ -670,7 +675,9 @@ class NotificationDispatcher:
 
     def _alert_parked_without_note(self, row_id: str, order_id: str) -> None:
         logger.error(
-            "delivered message parked for staff without an audit log entry",
+            "delivered message parked for staff without an audit log entry, order %s, row %s",
+            order_id,
+            row_id,
             extra={"alert": DELIVERED_MESSAGE_ALERT, "row_id": row_id, "order_id": order_id},
         )
 
@@ -1122,6 +1129,8 @@ class NotificationDispatcher:
                 or (HELD_KEY in original_payload and waited_too_long(held))
             ):
                 waiting = {**original_payload, HELD_KEY: held}
+                if parked or run_out or waited_too_long(held):
+                    held[PARKING_MARK] = "1"
                 # Saved first: if the note or the parking fails, the next look still knows.
                 try:
                     saved = self._owned_update(row_id, {"payload": _clean_payload(waiting)})
@@ -1155,7 +1164,9 @@ class NotificationDispatcher:
                     return "skipped"
                 # Close it anyway: the email went, so nothing is owed to the buyer.
                 logger.error(
-                    "delivered message closed without correcting its staff entry",
+                    "delivered message closed with its staff entry uncorrected, order %s, row %s",
+                    covered,
+                    row_id,
                     extra={
                         "alert": DELIVERED_MESSAGE_ALERT,
                         "row_id": row_id,

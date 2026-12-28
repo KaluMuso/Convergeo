@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 
 ORDER_DELIVERED_EMAIL_ENV = "ORDER_DELIVERED_EMAIL_ENABLED"
 ORDER_DELIVERED_EVENT = "order_delivered"
+#: Event of a vendor's own status change. Hyphens, unlike the template's name.
+STATUS_CHANGE_EVENT = "order-status-changed"
 DELIVERED_REPORT_EVENT = "order_delivered_report"
 DELIVERED_REPORT_TEMPLATE = "order_delivered_report"
 DELIVERY_UNKNOWN_ACTION = "order.delivered_email_unknown"
@@ -39,6 +41,8 @@ DELIVERED_EMAIL_MAX_WAIT = timedelta(hours=2)
 HELD_BREAK = timedelta(minutes=30)
 RECIPIENT_UNREADABLE = "delivered_email_recipient_unreadable"
 NEAR_LIMIT = timedelta(minutes=10)
+#: In a stored wait: this row was chosen for parking, so it is never sent by itself.
+PARKING_MARK = "parking"
 #: How much longer a staff entry that cannot be written is retried, past the maximum wait.
 NOTE_GRACE = timedelta(minutes=30)
 PARKED_REASON = "delivered_email_still_pending"
@@ -229,7 +233,10 @@ def hold_times(payload: dict[str, Any], now: datetime) -> dict[str, str]:
                 since = datetime.fromisoformat(str(held["since"]))
         except (KeyError, TypeError, ValueError):
             since = now
-    return {"since": since.isoformat(), "seen": now.isoformat()}
+    times = {"since": since.isoformat(), "seen": now.isoformat()}
+    if isinstance(held, dict) and held.get(PARKING_MARK):
+        times[PARKING_MARK] = "1"
+    return times
 
 
 def _waited(held: dict[str, Any]) -> timedelta:
@@ -302,7 +309,7 @@ def _parked_in_outbox(client: Any, order_id: str) -> bool | None:
         build_dedupe_key(event, entity, channel)
         for event, entity in (
             (ORDER_DELIVERED_EVENT, order_id),
-            ("order_status_changed", f"{order_id}:delivered"),
+            (STATUS_CHANGE_EVENT, f"{order_id}:delivered"),
         )
         for channel in ("whatsapp", "sms", "email")
     ]

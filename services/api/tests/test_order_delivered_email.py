@@ -524,6 +524,41 @@ async def test_an_audit_log_that_refuses_writes_delays_parking_only_so_long(
     assert len(_alerts(caplog)) == (1 if status == "failed" else 0)
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("readable", [False, True])
+@pytest.mark.parametrize("parked_is_the_vendors", [False, True])
+async def test_the_watch_and_vendor_messages_of_an_order_see_each_others_parking(
+    readable: bool, parked_is_the_vendors: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if not readable:
+        monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    watch = _row("sms", "order_delivered")
+    vendor = _row("whatsapp", "order_status_changed")
+    vendor["dedupe_key"] = f"order-status-changed:{ORDER_ID}:delivered:whatsapp"
+    vendor["payload"]["to_status"] = "delivered"
+    parked, message = (vendor, watch) if parked_is_the_vendors else (watch, vendor)
+    parked["status"] = "failed"
+    parked["payload"]["failure_reason"] = delivered_email.PARKED_REASON
+    message["id"] = "row-message"
+    if not readable:
+        _held_for(message, timedelta(hours=3))
+    client, emails, whatsapps = await _dispatch([parked, message], frozenset({"whatsapp", "sms"}))
+    assert emails == [] and whatsapps == []
+    assert client.tables["notification_outbox"][1]["status"] == "failed"
+
+
+@pytest.mark.asyncio
+async def test_a_row_already_chosen_for_parking_is_not_sent_when_the_log_goes_down(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    message = _held_for(_row("whatsapp", "order_delivered"), timedelta(hours=3))
+    message["payload"][delivered_email.HELD_KEY][delivered_email.PARKING_MARK] = "1"
+    client, _, whatsapps = await _dispatch([_report("failed"), message], frozenset({"whatsapp"}))
+    assert whatsapps == []
+    assert client.tables["notification_outbox"][1]["status"] == "failed"
+
+
 # --- every real producer of a "delivered" message, switch off and on ----------------------
 
 

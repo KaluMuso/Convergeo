@@ -64,7 +64,8 @@ Once one message of an order is parked, its other "delivered" messages are parke
 A message waiting because the audit log cannot be read or written has the same limit. At the
 limit, an error is logged with `alert=delivered_message_needs_staff`. With the log unreadable,
 the message is sent only if the outbox shows that the email did not go and nothing of the order
-is parked; otherwise it is parked. With the log refusing writes, a message to be parked is
+is parked; otherwise it is parked. If that send fails and is retried, the retry waits the same
+limit again. With the log refusing writes, a message to be parked is
 retried for 30 minutes more and then parked without its audit-log entry.
 A wait that has run out stays run out: if parking fails it is retried, and the message is not sent.
 If the message was still open when the email was then sent, `order.delivered_message_not_needed`
