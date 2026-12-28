@@ -45,7 +45,7 @@ export function VerifyResult({ state, onScanAnother, onRetry }: VerifyResultProp
             margin: 0,
             fontFamily: "var(--font-display)",
             fontSize: "var(--fs-h3)",
-            color: "var(--success)",
+            color: "var(--success-ink)",
           }}
         >
           {t("scan.success.title")}
@@ -93,7 +93,7 @@ export function VerifyResult({ state, onScanAnother, onRetry }: VerifyResultProp
           margin: 0,
           fontFamily: "var(--font-display)",
           fontSize: "var(--fs-h3)",
-          color: "var(--danger)",
+          color: "var(--danger-ink)",
         }}
       >
         {t(`${messageKey}.title`)}
