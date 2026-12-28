@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 import pytest
 from app.deps import get_supabase_client
 from app.main import create_app
+from app.services.orders import cod_phone_calls as calls
 from fastapi.testclient import TestClient
 from tests.test_admin_orders import (
     ADMIN_ID,
@@ -149,6 +150,28 @@ def test_refusals_change_and_record_nothing(
     assert response.status_code == 409
     assert response.json()["error"]["code"] == code
     assert _order(fake)["cod_phone_confirmed_at"] == CONFIRMED_AT
+    assert audit == []
+
+
+def test_a_late_undo_is_refused_when_the_order_was_confirmed_again(
+    http: TestClient,
+    fake: FakeSupabaseClient,
+    audit: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _order(fake).update(cod_phone_confirmed_at=CONFIRMED_AT, cod_phone_confirmed_by=ADMIN_ID)
+    clear = calls._clear_confirmation
+    newer = "2026-01-01T11:00:00+00:00"
+
+    def confirmed_again_first(order_id: str, *, confirmed_at: str) -> dict[str, Any]:
+        _order(fake)["cod_phone_confirmed_at"] = newer
+        return clear(order_id, confirmed_at=confirmed_at)
+
+    monkeypatch.setattr(calls, "_clear_confirmation", confirmed_again_first)
+    response = http.post(f"{BASE}/undo-confirm-phone", headers=HEADERS)
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "cod_phone_confirmed_again"
+    assert _order(fake)["cod_phone_confirmed_at"] == newer
     assert audit == []
 
 

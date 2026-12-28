@@ -68,7 +68,11 @@ class _Orders:
     def execute(self) -> SimpleNamespace:
         query = f"SELECT {self._columns} FROM public.orders WHERE id = %s"
         with psycopg.connect(self._dsn, row_factory=dict_row) as conn:
-            return SimpleNamespace(data=conn.execute(query, (self._id,)).fetchone())
+            row = conn.execute(query, (self._id,)).fetchone()
+        # PostgREST answers in JSON, so the time arrives as text.
+        if row and row["cod_phone_confirmed_at"]:
+            row["cod_phone_confirmed_at"] = row["cod_phone_confirmed_at"].isoformat()
+        return SimpleNamespace(data=row)
 
 
 def _undo(db: PgConn, order_id: str) -> Any:  # noqa: F811
