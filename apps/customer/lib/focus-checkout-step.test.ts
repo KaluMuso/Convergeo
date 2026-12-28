@@ -49,11 +49,22 @@ describe("focusCheckoutStep", () => {
 });
 
 describe("scheduleFocusCheckoutStep", () => {
+  it("scrolls to the top before the lazy step heading mounts", () => {
+    const scrollTo = vi.mocked(window.scrollTo);
+    document.body.innerHTML = `<div id="surface"><p>Loading</p></div>`;
+    const surface = document.getElementById("surface") as HTMLElement;
+    const cancel = scheduleFocusCheckoutStep(surface);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "auto" });
+    expect(document.activeElement).not.toHaveAttribute("data-checkout-step-focus");
+    cancel();
+  });
+
   it("waits until the lazy step heading mounts, then focuses it once", async () => {
     const scrollTo = vi.mocked(window.scrollTo);
     document.body.innerHTML = `<div id="surface"><p>Loading</p></div>`;
     const surface = document.getElementById("surface") as HTMLElement;
     const cancel = scheduleFocusCheckoutStep(surface);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
     await new Promise<void>((resolve) => {
       requestAnimationFrame(() => {
         const heading = document.createElement("h2");
@@ -68,7 +79,56 @@ describe("scheduleFocusCheckoutStep", () => {
     await vi.waitFor(() => {
       expect(document.activeElement).toHaveAttribute("data-checkout-step-focus", "");
     });
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "auto" });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    cancel();
+  });
+
+  it("still focuses the heading when it mounts about five seconds later", async () => {
+    vi.useFakeTimers();
+    const scrollTo = vi.mocked(window.scrollTo);
+    document.body.innerHTML = `<div id="surface"><p>Loading</p></div>`;
+    const surface = document.getElementById("surface") as HTMLElement;
+    const cancel = scheduleFocusCheckoutStep(surface);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    const heading = document.createElement("h2");
+    heading.setAttribute("data-checkout-step-focus", "");
+    heading.tabIndex = -1;
+    heading.textContent = "Review your order";
+    surface.innerHTML = "";
+    surface.append(heading);
+
+    await vi.waitFor(() => {
+      expect(document.activeElement).toHaveAttribute("data-checkout-step-focus", "");
+    });
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    cancel();
+    vi.useRealTimers();
+  });
+
+  it("does not move focus when the buyer has already focused a field in the step", async () => {
+    const scrollTo = vi.mocked(window.scrollTo);
+    document.body.innerHTML = `<div id="surface"><input id="field" type="text" /></div>`;
+    const surface = document.getElementById("surface") as HTMLElement;
+    const field = document.getElementById("field") as HTMLInputElement;
+    field.focus();
+
+    const cancel = scheduleFocusCheckoutStep(surface);
+
+    const heading = document.createElement("h2");
+    heading.setAttribute("data-checkout-step-focus", "");
+    heading.tabIndex = -1;
+    heading.textContent = "Delivery or pickup?";
+    surface.prepend(heading);
+
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve());
+    });
+
+    expect(document.activeElement).toBe(field);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
     cancel();
   });
 });
