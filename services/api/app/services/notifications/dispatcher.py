@@ -662,7 +662,7 @@ class NotificationDispatcher:
             "audit log unreadable past the limit: %s delivered message, order %s",
             "sending" if send else "parking",
             order_id=order_id,
-            today=datetime.now(UTC).date(),
+            today=now.date(),
         )
         if not send:
             held[PARKING_MARK] = "1"

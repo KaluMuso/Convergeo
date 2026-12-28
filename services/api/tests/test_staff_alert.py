@@ -57,6 +57,9 @@ def test_a_burst_shares_one_issue_after_the_limit(events: list[dict[str, Any]]) 
     assert events[-1]["fingerprint"][1] == "order-0"
     _alert("order-99", date(2026, 12, 29))
     assert events[-1]["fingerprint"][1] == "order-99"
+    for n in range(100, 110):
+        _alert(f"order-{n}", DAY)
+    assert events[-1]["fingerprint"][1] == "more-orders"
 
 
 def test_the_fingerprint_does_not_leak_onto_the_next_error(

@@ -22,7 +22,8 @@ _orders: set[str] = set()
 
 def fingerprint(order_id: str, today: date) -> list[str]:
     global _day
-    if _day != today:
+    # Only forwards: a batch that began before midnight must not restart the count.
+    if _day is None or today > _day:
         _day = today
         _orders.clear()
     if order_id in _orders or len(_orders) < ORDERS_EMAILED_PER_DAY:
