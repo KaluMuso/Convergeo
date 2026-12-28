@@ -9,6 +9,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { VENDOR_TEXT_LINK_UNDERLINE_CLASS } from "../../../../lib/vendor-text-link";
 import { VendorPageSkeleton } from "../../_components/page-skeleton";
 import {
   SOURCE_TABS,
@@ -220,7 +221,7 @@ export function SourceHub({ showImportTab = true }: SourceHubProps) {
         </>
       )}
       <p>
-        <Link href={`/${locale}/source/profile`} className="text-sm text-primary underline">
+        <Link href={`/${locale}/source/profile`} className={VENDOR_TEXT_LINK_UNDERLINE_CLASS}>
           {t("profile.manage")}
         </Link>
       </p>
