@@ -514,6 +514,13 @@ function CartPageBody({
   // While the full order summary is on screen the round Ask button would sit on top of its
   // right-aligned amounts, so hide the button then (data-cart-summary-view, see globals.css).
   const orderSummaryRef = useRef<HTMLElement | null>(null);
+  const [checkoutCtaFullyVisible, setCheckoutCtaFullyVisible] = useState(false);
+  const [deliveryNoticeClear, setDeliveryNoticeClear] = useState(false);
+  const stickyBarSuppressed = checkoutCtaFullyVisible || !deliveryNoticeClear;
+  /** Phones: tab bar (56px) + sticky total/checkout bar (~80px). IO margins must stay px-only. */
+  const cartStickyBottomInsetPx = 136;
+
+  // Ask FAB: hide while the full order-summary panel overlaps the floating buttons.
   useEffect(() => {
     const el = orderSummaryRef.current;
     if (!hasSummary || !el || typeof IntersectionObserver === "undefined") {
@@ -533,6 +540,59 @@ function CartPageBody({
       delete root.dataset.cartSummaryView;
     };
   }, [hasSummary]);
+
+  // Phone bar: tuck away (invisible, still reserving height) once the summary
+  // checkout button is fully clear of the bottom tab bar.
+  useEffect(() => {
+    if (!hasSummary || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const el = document.querySelector<HTMLButtonElement>('[data-testid="cart-checkout-cta"]');
+    if (!el) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) {
+          return;
+        }
+        setCheckoutCtaFullyVisible(entry.intersectionRatio >= 0.99);
+      },
+      { threshold: [0, 1], rootMargin: "0px 0px -56px 0px" },
+    );
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      setCheckoutCtaFullyVisible(false);
+    };
+  }, [hasSummary, cart]);
+
+  // Phone bar: stay invisible while the first seller delivery notice would sit under it.
+  useEffect(() => {
+    if (!hasSummary || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const notice = document.querySelector('[data-testid="cart-delivery-scope-note"]');
+    if (!notice) {
+      setDeliveryNoticeClear(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) {
+          return;
+        }
+        const rootBottom = entry.rootBounds?.bottom ?? window.innerHeight - cartStickyBottomInsetPx;
+        setDeliveryNoticeClear(entry.boundingClientRect.bottom <= rootBottom);
+      },
+      { threshold: [0, 1], rootMargin: `0px 0px -${cartStickyBottomInsetPx}px 0px` },
+    );
+    observer.observe(notice);
+    return () => {
+      observer.disconnect();
+      setDeliveryNoticeClear(false);
+    };
+  }, [hasSummary, cart]);
   const { refresh, updateQty, removeItem, removeUnavailableItems, saveForLater } = useCartActions();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [removingUnavailable, setRemovingUnavailable] = useState(false);
@@ -839,9 +899,13 @@ function CartPageBody({
           // full breakdown follows in the page.
           <div
             ref={summaryRef}
-            className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] z-20 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-2 shadow-2 lg:hidden"
+            className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] z-20 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-2 shadow-2 lg:hidden${
+              stickyBarSuppressed ? " invisible pointer-events-none" : ""
+            }`}
             data-testid="cart-sticky-bar"
             data-cart-sticky
+            data-cart-sticky-active={stickyBarSuppressed ? undefined : "true"}
+            aria-hidden={stickyBarSuppressed ? true : undefined}
           >
             <p className="m-0 flex min-w-0 flex-col">
               <span className="text-xs text-text-2">{labels.total}</span>
@@ -904,51 +968,53 @@ function CartPageBody({
               </span>
             </div>
           ) : null}
-          <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
-            <span className="font-medium text-text">{labels.total}</span>
-            <span
-              className="font-mono text-lg font-semibold text-[var(--price)]"
-              data-testid="cart-subtotal"
+          <div className="flex flex-col gap-3" data-testid="cart-mobile-summary-checkout">
+            <div className="flex items-center justify-between gap-3 border-t border-border pt-2">
+              <span className="font-medium text-text">{labels.total}</span>
+              <span
+                className="font-mono text-lg font-semibold text-[var(--price)]"
+                data-testid="cart-subtotal"
+              >
+                {formatK(cart.subtotal_ngwee + (cart.platform_fee_ngwee ?? 0))}
+              </span>
+            </div>
+            {cart.online_payments_open === false ? null : (
+              <ol
+                aria-label={labels.escrowTeaser}
+                data-testid="cart-escrow-ladder"
+                className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-micro font-semibold uppercase tracking-wide text-text-2"
+              >
+                {labels.escrowSteps.map((step, index) => (
+                  <li key={index} className="flex items-center gap-2">
+                    {index > 0 ? (
+                      <IconChevronDown aria-hidden className="-rotate-90 text-text-3" />
+                    ) : null}
+                    <span className="rounded border border-border bg-bg-2 px-2.5 py-1 text-text-2">
+                      {step}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+            {pilotCapMessage ? (
+              <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
+            ) : null}
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full min-h-11"
+              loading={false}
+              loadingLabel={labels.checkoutCta}
+              disabled={checkoutDisabled}
+              aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
+              data-testid="cart-checkout-cta"
+              onClick={() => {
+                window.location.href = `/${locale}/checkout`;
+              }}
             >
-              {formatK(cart.subtotal_ngwee + (cart.platform_fee_ngwee ?? 0))}
-            </span>
+              {labels.checkoutCta}
+            </Button>
           </div>
-          {cart.online_payments_open === false ? null : (
-            <ol
-              aria-label={labels.escrowTeaser}
-              data-testid="cart-escrow-ladder"
-              className="m-0 flex list-none flex-wrap items-center gap-x-2 gap-y-1 p-0 text-micro font-semibold uppercase tracking-wide text-text-2"
-            >
-              {labels.escrowSteps.map((step, index) => (
-                <li key={index} className="flex items-center gap-2">
-                  {index > 0 ? (
-                    <IconChevronDown aria-hidden className="-rotate-90 text-text-3" />
-                  ) : null}
-                  <span className="rounded border border-border bg-bg-2 px-2.5 py-1 text-text-2">
-                    {step}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-          {pilotCapMessage ? (
-            <PilotOrderCapNotice id={pilotCapNoticeId} message={pilotCapMessage} />
-          ) : null}
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full min-h-11"
-            loading={false}
-            loadingLabel={labels.checkoutCta}
-            disabled={checkoutDisabled}
-            aria-describedby={pilotCapMessage ? pilotCapNoticeId : undefined}
-            data-testid="cart-checkout-cta"
-            onClick={() => {
-              window.location.href = `/${locale}/checkout`;
-            }}
-          >
-            {labels.checkoutCta}
-          </Button>
         </aside>
       ) : null}
     </div>
