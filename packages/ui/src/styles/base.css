@@ -1302,6 +1302,7 @@
   position: absolute;
   inset-inline: 0;
   bottom: calc(var(--sp-3) + var(--hero-overlap, 0px));
+  align-items: center;
   pointer-events: none;
 }
 

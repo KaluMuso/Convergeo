@@ -514,7 +514,6 @@ export function HeroCarousel({
             style={{
               display: "flex",
               justifyContent: "center",
-              alignItems: "center",
               gap: "var(--sp-2)",
               zIndex: 3,
               pointerEvents: "none",

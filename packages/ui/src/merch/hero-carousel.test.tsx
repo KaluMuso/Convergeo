@@ -206,6 +206,12 @@ describe("HeroCarousel", () => {
     }
   });
 
+  it("does not set inline align-items on the pagination row", () => {
+    render(<HeroCarousel slides={slides} labels={labels} autoAdvanceMs={1000} />);
+    const pagination = screen.getByTestId("hero-carousel-dots");
+    expect(pagination.style.alignItems).toBe("");
+  });
+
   it("fits eight pagination dots on phones with flex-shrink before dropping below 44px width", () => {
     mockMatchMedia({ "(max-width: 47.99rem)": true });
     const eight = Array.from({ length: 8 }, (_, index) => ({
