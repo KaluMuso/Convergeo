@@ -24,10 +24,14 @@ logger = logging.getLogger(__name__)
 
 ORDER_DELIVERED_EMAIL_ENV = "ORDER_DELIVERED_EMAIL_ENABLED"
 ORDER_DELIVERED_EVENT = "order_delivered"
+#: Event of a vendor's own status change. Hyphens, unlike the template's name.
+STATUS_CHANGE_EVENT = "order-status-changed"
 DELIVERED_REPORT_EVENT = "order_delivered_report"
 DELIVERED_REPORT_TEMPLATE = "order_delivered_report"
 DELIVERY_UNKNOWN_ACTION = "order.delivered_email_unknown"
 MESSAGE_PARKED_ACTION = "order.delivered_message_parked"
+#: Follows a "parked" entry whose email was then sent, so staff do not act on it.
+MESSAGE_NOT_NEEDED_ACTION = "order.delivered_message_not_needed"
 #: How long the ordinary "delivered" message waits for this email to be sent or refused.
 #: Past it, the message is parked for staff, never sent by itself. Well beyond the retries
 #: (five attempts take about 15 minutes) and well inside the report window.
@@ -37,6 +41,11 @@ DELIVERED_EMAIL_MAX_WAIT = timedelta(hours=2)
 HELD_BREAK = timedelta(minutes=30)
 RECIPIENT_UNREADABLE = "delivered_email_recipient_unreadable"
 NEAR_LIMIT = timedelta(minutes=10)
+#: In a stored wait: this row was chosen for parking, so it is never sent by itself.
+PARKING_MARK = "parking"
+#: How much longer a staff entry that cannot be written is retried, past the maximum wait.
+NOTE_GRACE = timedelta(minutes=30)
+PARKED_REASON = "delivered_email_still_pending"
 HELD_KEY = "_delivered_email_hold"
 # Faulty or wrong items go to the return page: it is the form that opens a return. The
 # "Report a problem" form is only for an order that never arrived.
@@ -224,18 +233,28 @@ def hold_times(payload: dict[str, Any], now: datetime) -> dict[str, str]:
                 since = datetime.fromisoformat(str(held["since"]))
         except (KeyError, TypeError, ValueError):
             since = now
-    return {"since": since.isoformat(), "seen": now.isoformat()}
+    times = {"since": since.isoformat(), "seen": now.isoformat()}
+    if isinstance(held, dict) and held.get(PARKING_MARK):
+        times[PARKING_MARK] = "1"
+    return times
+
+
+def _waited(held: dict[str, Any]) -> timedelta:
+    return datetime.fromisoformat(str(held["seen"])) - datetime.fromisoformat(str(held["since"]))
 
 
 def waited_too_long(held: dict[str, str]) -> bool:
-    waited = datetime.fromisoformat(held["seen"]) - datetime.fromisoformat(held["since"])
-    return waited >= DELIVERED_EMAIL_MAX_WAIT
+    return _waited(held) >= DELIVERED_EMAIL_MAX_WAIT
+
+
+def note_overdue(held: dict[str, str]) -> bool:
+    """Long past the limit: a row no longer waits for its staff entry to be written."""
+    return _waited(held) >= DELIVERED_EMAIL_MAX_WAIT + NOTE_GRACE
 
 
 def _nearly_ran_out(held: dict[str, Any]) -> bool:
     """A wait last saved this close to the limit may have run out unsaved: never restarted."""
-    waited = datetime.fromisoformat(str(held["seen"])) - datetime.fromisoformat(str(held["since"]))
-    return waited >= DELIVERED_EMAIL_MAX_WAIT - NEAR_LIMIT
+    return _waited(held) >= DELIVERED_EMAIL_MAX_WAIT - NEAR_LIMIT
 
 
 def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> bool:
@@ -248,7 +267,11 @@ def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> bool:
                 "entity_type": "order",
                 "entity_id": order_id,
                 "before": None,
-                "after": {"outbox_row_id": row_id, "needs_review": True, "resend": False},
+                "after": {
+                    "outbox_row_id": row_id,
+                    "needs_review": action != MESSAGE_NOT_NEEDED_ACTION,
+                    "resend": False,
+                },
             }
         ).execute()
     except Exception:
@@ -257,8 +280,79 @@ def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> bool:
     return True
 
 
+def nothing_to_wait_for(client: Any, order_id: str) -> bool:
+    """The email is off, the outbox says this order never had one queued, and no message of
+    the order is parked or being parked.
+
+    Such a message must not wait on an unreadable audit log.
+    """
+    if order_delivered_email_enabled():
+        return False
+    try:
+        if _rows(
+            client.table("notification_outbox")
+            .select("id")
+            .eq("dedupe_key", build_dedupe_key(DELIVERED_REPORT_EVENT, order_id, "email"))
+            .limit(1)
+            .execute()
+        ):
+            return False
+        return _parked_in_outbox(client, order_id) is False
+    except Exception:
+        logger.warning("delivered email lookup failed", exc_info=True)
+        return False
+
+
+def _parked_in_outbox(client: Any, order_id: str) -> bool | None:
+    """Whether the outbox itself holds a parked message of this order; ``None`` if unreadable.
+
+    Does not need the audit log, which a row may have been parked without.
+    """
+    keys = [
+        build_dedupe_key(event, entity, channel)
+        for event, entity in (
+            (ORDER_DELIVERED_EVENT, order_id),
+            (STATUS_CHANGE_EVENT, f"{order_id}:delivered"),
+        )
+        for channel in ("whatsapp", "sms", "email")
+    ]
+    try:
+        rows = _rows(
+            client.table("notification_outbox")
+            .select("status, payload")
+            .in_("dedupe_key", keys)
+            .execute()
+        )
+    except Exception:
+        logger.warning("parked message lookup in the outbox failed", exc_info=True)
+        return None
+    return any(_is_parked_or_parking(row) for row in rows)
+
+
+def _is_parked_or_parking(row: dict[str, Any]) -> bool:
+    """Parked, or marked for parking and still pending because a later write failed."""
+    payload = row.get("payload") or {}
+    if row.get("status") == "failed":
+        return bool(payload.get("failure_reason") == PARKED_REASON)
+    held = payload.get(HELD_KEY)
+    return (
+        row.get("status") == "pending" and isinstance(held, dict) and bool(held.get(PARKING_MARK))
+    )
+
+
+def may_send_without_audit_log(client: Any, order_id: str) -> bool:
+    """The outbox alone shows that the email did not go and nothing of the order is parked."""
+    return (
+        delivered_email_queued(client, order_id) is False
+        and _parked_in_outbox(client, order_id) is False
+    )
+
+
 def message_parked(client: Any, order_id: str) -> bool | None:
-    """Whether an ordinary message of this order was already parked; ``None`` if unreadable."""
+    """Whether an ordinary message of this order was already parked.
+
+    ``None`` (hold) if unreadable, except where ``nothing_to_wait_for``.
+    """
     try:
         rows = _rows(
             client.table("audit_log")
@@ -269,32 +363,71 @@ def message_parked(client: Any, order_id: str) -> bool | None:
             .execute()
         )
     except Exception:
-        logger.warning("parked message lookup failed", exc_info=True)
+        logger.error("parked message lookup failed", exc_info=True)
+        if nothing_to_wait_for(client, order_id):
+            return False
         return None
-    return bool(rows)
+    return True if rows else _parked_in_outbox(client, order_id)
 
 
-def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> None:
-    """An uncertain send of this email."""
-    _staff_note(client, order_id, DELIVERY_UNKNOWN_ACTION, row_id)
-
-
-def record_parked_message(client: Any, order_id: str, row_id: str) -> bool:
-    """An ordinary "delivered" message that waited too long for this email.
-
-    Safe to repeat: parking is retried until it succeeds, with one note per row.
-    """
+def noted(client: Any, order_id: str, action: str, row_id: str) -> bool | None:
+    """Whether this row already has this staff entry; ``None`` if unreadable."""
     try:
         rows = _rows(
             client.table("audit_log")
             .select("after")
             .eq("entity_id", order_id)
-            .eq("action", MESSAGE_PARKED_ACTION)
+            .eq("action", action)
             .execute()
         )
     except Exception:
         logger.exception("delivered email audit_log read failed for outbox row %s", row_id)
+        return None
+    return any((row.get("after") or {}).get("outbox_row_id") == row_id for row in rows)
+
+
+def _staff_note_once(client: Any, order_id: str, action: str, row_id: str) -> bool:
+    """Safe to repeat: callers retry until it succeeds, with one note per row."""
+    found = noted(client, order_id, action, row_id)
+    if found is None:
         return False
-    if any((row.get("after") or {}).get("outbox_row_id") == row_id for row in rows):
+    return found or _staff_note(client, order_id, action, row_id)
+
+
+def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> bool:
+    """An uncertain send of this email."""
+    return _staff_note_once(client, order_id, DELIVERY_UNKNOWN_ACTION, row_id)
+
+
+def record_parked_message(client: Any, order_id: str, row_id: str) -> bool:
+    """An ordinary "delivered" message that waited too long for this email."""
+    return _staff_note_once(client, order_id, MESSAGE_PARKED_ACTION, row_id)
+
+
+def record_parked_message_not_needed(client: Any, order_id: str, row_id: str) -> bool:
+    """Correct an earlier "parked" entry once the email is known to have been sent.
+
+    A send with an unknown outcome corrects nothing: it has its own entry for staff.
+    """
+    parked = noted(client, order_id, MESSAGE_PARKED_ACTION, row_id)
+    if parked is None:
+        return False
+    if not parked:
         return True
-    return _staff_note(client, order_id, MESSAGE_PARKED_ACTION, row_id)
+    try:
+        rows = _rows(
+            client.table("notification_outbox")
+            .select("status, payload")
+            .eq("dedupe_key", build_dedupe_key(DELIVERED_REPORT_EVENT, order_id, "email"))
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        logger.warning("delivered email lookup failed", exc_info=True)
+        return False
+    if not any(
+        row.get("status") == "sent" and not (row.get("payload") or {}).get("_suppressed")
+        for row in rows
+    ):
+        return True
+    return _staff_note_once(client, order_id, MESSAGE_NOT_NEEDED_ACTION, row_id)

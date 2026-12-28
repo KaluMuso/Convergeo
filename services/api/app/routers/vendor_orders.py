@@ -13,6 +13,7 @@ from app.services.listings.variants import snapshot_options
 from app.services.notifications.dedupe import enqueue_outbox_row
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.audit import run_sql_script, sql_literal
+from app.services.orders.delivered_email import STATUS_CHANGE_EVENT
 from app.services.orders.events import emit_order_lifecycle
 from app.services.orders.refund_owed_alert import alert_refund_owed
 from app.services.orders.state import (
@@ -423,7 +424,7 @@ def _enqueue_status_notification(
 ) -> None:
     enqueue_outbox_row(
         service_client.client,
-        event_type="order-status-changed",
+        event_type=STATUS_CHANGE_EVENT,
         # Include the destination status so each transition is its own outbox row.
         # Keyed on order_id alone, only the FIRST status change ever notified the
         # customer — every later transition (confirmed/shipped/delivered) collided

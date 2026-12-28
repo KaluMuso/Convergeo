@@ -645,6 +645,28 @@ def test_two_taps_at_once_do_not_end_in_an_error(_mock_window: MagicMock) -> Non
 
 
 @patch("app.routers.order_confirmation._within_report_window", return_value=True)
+def test_an_item_in_a_dispute_goes_to_support_not_to_an_error(_mock_window: MagicMock) -> None:
+    from app.errors import AppError
+
+    fake = FakeSupabaseClient()
+    _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
+    _seed_items(fake, ITEM_1)
+    client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
+    with (
+        patch(
+            "app.routers.order_confirmation.lane1_service.create_lane1_return",
+            side_effect=AppError(code="return_item_in_dispute", message="d", http_status=409),
+        ),
+        patch("app.routers.order_confirmation.queue_support_request", return_value=1) as support,
+    ):
+        response = client.post(f"/orders/{ORDER_A_ID}/report-problem", json=_faulty_body())
+    assert response.status_code == 200, response.text
+    assert response.json()["route"] == "support"
+    support.assert_called_once()
+    assert "dispute" in support.call_args.kwargs["description"]
+
+
+@patch("app.routers.order_confirmation._within_report_window", return_value=True)
 def test_a_real_conflict_that_is_not_an_open_return_still_errors(_mock_window: MagicMock) -> None:
     from app.errors import AppError
 

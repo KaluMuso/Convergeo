@@ -21,6 +21,7 @@ from app.services.refunds.execute import RefundExecutionResult, RefundPhase
 from app.services.returns import lane1 as lane1_service
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.fake_start_return import fake_start_return
 
 CUSTOMER_A_ID = "11111111-1111-1111-1111-111111111111"
 CUSTOMER_B_ID = "22222222-2222-2222-2222-222222222222"
@@ -52,6 +53,14 @@ def _payouts_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     The payouts-OFF refusal is covered by tests/test_refund_payout_guard.py.
     """
     monkeypatch.setenv("PAYOUTS_ENABLED", "true")
+
+
+@pytest.fixture(autouse=True)
+def _returns_start_in_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "app.services.returns.lane1.start_return",
+        fake_start_return(lambda: FakeSupabaseClient.newest.tables["returns"].rows),
+    )
 
 
 class FakeQuery:
@@ -163,7 +172,10 @@ class FakeTable:
 
 
 class FakeSupabaseClient:
+    newest: FakeSupabaseClient
+
     def __init__(self) -> None:
+        FakeSupabaseClient.newest = self
         self.tables: dict[str, FakeTable] = {
             "orders": FakeTable(),
             "order_items": FakeTable(),

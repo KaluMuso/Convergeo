@@ -77,7 +77,7 @@
       "body": "您在 Convergeo 收到了 {quote_price} 的报价。请打开应用查看。回复 STOP 即可退订。"
     },
     "service_quote_accepted": {
-      "body": "好消息！您的报价已被接受。{deposit} 定金（工作总额 {total}）已存入 Convergeo 托管。请打开应用开始工作。"
+      "body": "好消息！您的报价已被接受。定金 {deposit}（工作总额 {total}）。客户尚未支付定金，请在收到付款后再开始工作。"
     },
     "event_cancelled": {
       "body": "Convergeo 活动“{event_title}”（原定 {event_date}）已取消。{refund_detail} 回复 STOP 即可退订。",

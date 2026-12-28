@@ -24,6 +24,7 @@ from app.services.refunds.constants import ACTIVE_REFUND_STATUSES
 from app.services.refunds.execute import ensure_refund_allowed, execute_refund
 from app.services.refunds.math import compute_lane1_refund
 from app.services.refunds.payout_port import CustomerRail
+from app.services.returns.start import LIVE_RETURN_STATUSES, start_return
 
 logger = logging.getLogger(__name__)
 
@@ -296,11 +297,19 @@ def item_has_open_return(service_client: ServiceRoleClient, order_item_id: str) 
         service_client.client.table("returns")
         .select("id, status")
         .eq("order_item_id", order_item_id)
-        .in_("status", ["requested", "approved", "awaiting_hand_refund", "completed"])
+        .in_("status", list(LIVE_RETURN_STATUSES))
         .limit(1)
         .execute()
     )
     return bool(_rows(existing))
+
+
+def _already_in_progress() -> AppError:
+    return AppError(
+        code="validation_error",
+        message="A return is already in progress for this item",
+        http_status=409,
+    )
 
 
 def create_lane1_return(
@@ -339,35 +348,26 @@ def create_lane1_return(
         )
 
     if item_has_open_return(service_client, order_item_id):
-        raise AppError(
-            code="validation_error",
-            message="A return is already in progress for this item",
-            http_status=409,
-        )
+        raise _already_in_progress()
 
-    fee_breakdown = _lane1_fee_breakdown(item=item, order=order)
-    return_id = str(uuid4())
-    row = {
-        "id": return_id,
-        "order_item_id": order_item_id,
-        "lane": 1,
-        "evidence_paths": evidence_paths,
-        "fee_breakdown": fee_breakdown,
-        "status": "requested",
-    }
-    response = service_client.client.table("returns").insert(row).execute()
-    inserted = _single_row(response)
-    if inserted is None:
-        rows = _rows(response)
-        inserted = rows[0] if rows else row
+    started = start_return(
+        return_id=str(uuid4()),
+        order_item_id=order_item_id,
+        lane=1,
+        evidence_paths=evidence_paths,
+        fee_breakdown=_lane1_fee_breakdown(item=item, order=order),
+    )
+    if started is None:
+        # Another request started one after the check above.
+        raise _already_in_progress()
 
     _notify_vendor(
         service_client,
-        return_id=str(inserted.get("id", return_id)),
+        return_id=str(started["id"]),
         order_id=order_id,
         vendor_id=str(order["vendor_id"]),
     )
-    return inserted
+    return started
 
 
 def _load_return_row(service_client: ServiceRoleClient, return_id: str) -> dict[str, Any]:

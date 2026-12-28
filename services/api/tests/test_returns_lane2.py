@@ -23,6 +23,7 @@ from app.services.returns.lane2 import (
     normalize_return_window_hours,
     preview_breakdown,
 )
+from tests.fake_start_return import fake_start_return
 
 CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
 OTHER_CUSTOMER_ID = "22222222-2222-2222-2222-222222222222"
@@ -39,6 +40,14 @@ def _payouts_enabled(monkeypatch: pytest.MonkeyPatch) -> None:
     The payouts-OFF refusal is covered by tests/test_refund_payout_guard.py.
     """
     monkeypatch.setenv("PAYOUTS_ENABLED", "true")
+
+
+@pytest.fixture(autouse=True)
+def _returns_start_in_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "app.services.returns.lane2.start_return",
+        fake_start_return(lambda: FakeSupabaseClient.newest.tables["returns"].rows),
+    )
 
 
 class FakeQuery:
@@ -115,7 +124,10 @@ class FakeTable:
 
 
 class FakeSupabaseClient:
+    newest: FakeSupabaseClient
+
     def __init__(self) -> None:
+        FakeSupabaseClient.newest = self
         self.tables: dict[str, FakeTable] = {
             "order_items": FakeTable(),
             "orders": FakeTable(),
