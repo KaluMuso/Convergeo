@@ -32,6 +32,7 @@ const labels: ReportProblemLabels = {
   itemLabel: "Which item?",
   itemChoose: "Choose the item",
   itemUnnamed: "Item",
+  itemGift: "free gift",
   itemRequired: "Please choose which item.",
   descriptionLabel: "Describe",
   descriptionPlaceholder: "What happened?",
@@ -54,7 +55,9 @@ const two = [
   { id: "item-b", title: null },
 ];
 
-function renderBlock(items: { id: string; title: string | null; variant?: string | null }[]) {
+function renderBlock(
+  items: { id: string; title: string | null; variant?: string | null; gift?: boolean }[],
+) {
   render(
     <ReportProblemBlock
       orderId="order-1"
@@ -86,6 +89,15 @@ describe("report a problem item picker", () => {
     ]);
     expect(screen.getByRole("option", { name: "T-shirt (Size: M)" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "T-shirt (Size: L)" })).toBeInTheDocument();
+  });
+
+  it("marks a free gift so it is not mistaken for the paid item", () => {
+    renderBlock([
+      { id: "item-a", title: "T-shirt" },
+      { id: "item-b", title: "T-shirt", gift: true },
+    ]);
+    expect(screen.getByRole("option", { name: "T-shirt" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "T-shirt - free gift" })).toBeInTheDocument();
   });
 
   it("asks which item when the order has several, and will not send without a choice", async () => {

@@ -430,6 +430,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                       )
                       .join(t("detail.variantSeparator"))
                   : null,
+              gift: item.is_offer_gift === true,
             }))}
             accessToken={accessToken}
             status={order.status}
@@ -444,6 +445,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
               itemLabel: t("report.itemLabel"),
               itemChoose: t("report.itemChoose"),
               itemUnnamed: t("report.itemUnnamed"),
+              itemGift: t("report.itemGift"),
               itemRequired: t("report.itemRequired"),
               descriptionLabel: t("report.descriptionLabel"),
               descriptionPlaceholder: t("report.descriptionPlaceholder"),

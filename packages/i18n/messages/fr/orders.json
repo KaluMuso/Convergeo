@@ -136,6 +136,7 @@
     "itemLabel": "De quel article s’agit-il ?",
     "itemChoose": "Choisissez l’article",
     "itemUnnamed": "Article",
+    "itemGift": "cadeau offert",
     "itemRequired": "Veuillez choisir l’article concerné.",
     "descriptionLabel": "Décrivez le problème",
     "descriptionPlaceholder": "Que s'est-il passé ? Ajoutez les détails utiles.",

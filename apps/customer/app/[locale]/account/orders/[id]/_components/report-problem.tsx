@@ -19,6 +19,8 @@ export type ReportProblemLabels = {
   itemLabel: string;
   itemChoose: string;
   itemUnnamed: string;
+  /** Shown after the name of a free gift, e.g. "free gift". */
+  itemGift: string;
   itemRequired: string;
   descriptionLabel: string;
   descriptionPlaceholder: string;
@@ -38,7 +40,13 @@ export type ReportProblemLabels = {
 
 type ProblemCategory = "faulty" | "wrong" | "not_delivered" | "other";
 
-export type ReportProblemItem = { id: string; title: string | null; variant?: string | null };
+export type ReportProblemItem = {
+  id: string;
+  title: string | null;
+  variant?: string | null;
+  /** A free gift that came with another item. */
+  gift?: boolean;
+};
 
 type ReportProblemBlockProps = {
   orderId: string;
@@ -293,6 +301,7 @@ export function ReportProblemBlock({
                   <option key={item.id} value={item.id}>
                     {item.title ?? labels.itemUnnamed}
                     {item.variant ? ` (${item.variant})` : ""}
+                    {item.gift ? ` - ${labels.itemGift}` : ""}
                   </option>
                 ))}
               </select>

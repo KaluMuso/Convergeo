@@ -136,6 +136,7 @@
     "itemLabel": "Which item is it about?",
     "itemChoose": "Choose the item",
     "itemUnnamed": "Item",
+    "itemGift": "free gift",
     "itemRequired": "Please choose which item.",
     "descriptionLabel": "Describe the problem",
     "descriptionPlaceholder": "What happened? Add any details that help us look into it.",

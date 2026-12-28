@@ -758,10 +758,69 @@ def test_the_same_report_twice_is_one_support_request() -> None:
             f"/orders/{ORDER_A_ID}/report-problem", json={**body, "description": "Another thing"}
         )
     assert keys[0] == keys[1] != keys[2]
-    assert mod.MAX_DESCRIPTION_CHARS == 2000
+    assert mod.MAX_DESCRIPTION_CHARS == 2500
 
 
 def test_report_problem_uses_the_stricter_write_limit() -> None:
     from app.core.ratelimit_policies import POLICIES, SENSITIVE_WRITE
 
     assert POLICIES["POST /orders/{order_id}/report-problem"] is SENSITIVE_WRITE
+
+
+@patch("app.routers.order_confirmation._within_report_window", return_value=True)
+def test_support_line_tells_a_gift_from_the_paid_item_and_shows_size(
+    _mock_window: MagicMock,
+) -> None:
+    """Same title on two lines: the gift is marked, the paid one carries its size."""
+    fake = FakeSupabaseClient()
+    _seed_order(fake, order_id=ORDER_A_ID, customer_id=CUSTOMER_A_ID, status="delivered")
+    fake.tables["order_items"].rows.extend(
+        [
+            {
+                "id": ITEM_1,
+                "order_id": ORDER_A_ID,
+                "title_snapshot": "T-shirt",
+                "is_offer_gift": False,
+                "order_item_products": [
+                    {"variant_snapshot": {"options": [{"group": "Size", "value": "M"}]}}
+                ],
+            },
+            {
+                "id": ITEM_2,
+                "order_id": ORDER_A_ID,
+                "title_snapshot": "T-shirt",
+                "is_offer_gift": True,
+            },
+        ]
+    )
+    client = _make_client(customer_id=CUSTOMER_A_ID, fake=fake)
+    sent: dict[str, str] = {}
+    for item_id in (ITEM_1, ITEM_2):
+        with patch(
+            "app.routers.order_confirmation.queue_support_request", return_value=1
+        ) as support:
+            body = _faulty_body(order_item_id=item_id, evidence_paths=[])
+            response = client.post(f"/orders/{ORDER_A_ID}/report-problem", json=body)
+        assert response.status_code == 200, response.text
+        sent[item_id] = support.call_args.kwargs["description"]
+    assert "Item: T-shirt (Size: M) (no photo sent)" in sent[ITEM_1]
+    assert "[free gift]" not in sent[ITEM_1]
+    assert "Item: T-shirt [free gift] (no photo sent)" in sent[ITEM_2]
+
+
+def test_a_full_length_report_survives_the_support_email_preview() -> None:
+    from app.services.orders.support_request_alert import support_request_alert_sql
+
+    words = "w" * 2000
+    line = (
+        "Item: " + "T" * 200 + " (Size: M) [free gift] (a return was already started for this item)"
+    )
+    sql = support_request_alert_sql(
+        request_id="11111111-1111-1111-1111-111111111111",
+        order_id=ORDER_A_ID,
+        order_reference="ABC123",
+        category_label="Wrong item",
+        description=f"{line}\n\n{words}",
+        evidence_count=0,
+    )
+    assert words in sql

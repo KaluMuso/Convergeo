@@ -14,7 +14,9 @@ from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
+from app.routers.customer_orders import _variant_snapshot_of
 from app.schemas.base import StrictModel
+from app.services.listings.variants import snapshot_options
 from app.services.offers.returns_guard import assert_not_offer_gift
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.state import (
@@ -238,19 +240,28 @@ def _order_item_ids(service_client: _StorageServiceClient, order_id: str) -> lis
     return [str(row["id"]) for row in _rows(response) if row.get("id")]
 
 
-def _item_title(service_client: _StorageServiceClient, order_id: str, item_id: str) -> str:
-    """The item's name for support: the snapshot, else the listing's own title, else 'Item'."""
+def _item_line(
+    service_client: _StorageServiceClient, order_id: str, item_id: str, note: str
+) -> str:
+    """One line for support: the item's name, size/colour, gift mark and why a person is needed."""
     rows = _rows(
         service_client.client.table("order_items")
-        .select("id, title_snapshot")
+        .select("id, title_snapshot, is_offer_gift, order_item_products(variant_snapshot)")
         .eq("order_id", order_id)
         .eq("id", item_id)
         .execute()
     )
     if not rows:
-        return "Item"
+        return f"Item: Item ({note})"
+    row = rows[0]
     resolved = resolve_missing_titles(service_client.client, rows)
-    return display_title(rows[0], resolved) or "Item"
+    title = (display_title(row, resolved) or "Item")[:200]
+    options = snapshot_options(_variant_snapshot_of(row))
+    if options:
+        title += " (" + ", ".join(f"{o['group']}: {o['value']}" for o in options)[:80] + ")"
+    if row.get("is_offer_gift") is True:
+        title += " [free gift]"
+    return f"Item: {title} ({note})"
 
 
 def _send_to_support(
@@ -458,7 +469,7 @@ async def report_problem(
                 description=body.description,
                 evidence_paths=body.evidence_paths,
                 item_id=chosen,
-                item_line=f"Item: {_item_title(service_client, order_id, chosen)} (no photo sent)",
+                item_line=_item_line(service_client, order_id, chosen, "no photo sent"),
             )
             return ReportProblemResponse(
                 order_id=order_id,
@@ -497,7 +508,7 @@ async def report_problem(
             description=body.description,
             evidence_paths=body.evidence_paths,
             item_id=chosen,
-            item_line=f"Item: {_item_title(service_client, order_id, chosen)} ({why})",
+            item_line=_item_line(service_client, order_id, chosen, why),
         )
         return ReportProblemResponse(
             order_id=order_id,
