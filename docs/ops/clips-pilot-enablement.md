@@ -63,6 +63,10 @@ them once, write the numbers down, and keep the screenshots with the drill evide
    is recorded either; see §5 "known limits").
 6. **Usage alerts.** If the plan offers usage notifications, set one at **70%** of
    the monthly credits. This is the only alarm on delivery bandwidth (see §5).
+7. **Callback recovery job.** The n8n workflow `clip-callbacks-sweep` must be imported,
+   active and showing a successful run in that environment **before** the `clips` switch
+   goes on. It retries Cloudinary callbacks that failed; without it such a clip stays in
+   `screening`.
 
 **Go/no-go:** proceed only if headroom ≥ the pilot envelope in §3 with 2× margin.
 If not, shrink the allowlist or the weekly caps first.
@@ -235,7 +239,8 @@ Only after §2 is complete and the drill passed.
   `clip-callbacks-sweep` (n8n, every 15 minutes) finishes it later and counts the cost
   once. **Switch that workflow on together with Clips.** A callback is
   missed only if it never reached the API, or if the database was down for all of
-  Cloudinary's tries: reconcile monthly against Cloudinary.
+  Cloudinary's tries: `ops-money-checks` reports such a clip (see "Stuck clips" in
+  `ops-alerts.md`). Reconcile monthly against Cloudinary.
 - `clip_pilot_allowlist_enforced`, `clip_weekly_caps`, `clip_monthly_cap_usd` and
   `clip_cost_rates` are not editable in the admin Config screen today (it only
   edits integer keys from a fixed list); use the SQL editor. The `config_audit`

@@ -20,7 +20,9 @@ import pytest
 from app.deps import get_supabase_client
 from app.main import create_app
 from app.services.intake import config as intake_config
+from app.services.intake import sessions
 from fastapi.testclient import TestClient
+from tests.intake_fakes import in_memory_attach
 
 SECRET = "test-waha-secret"
 SESSION = "vergeo-intake"
@@ -181,12 +183,18 @@ def store() -> Wrapper:
     return w
 
 
+@pytest.fixture(autouse=True)
+def _in_memory_attach(monkeypatch: pytest.MonkeyPatch, store: Wrapper) -> None:
+    monkeypatch.setattr(sessions, "_attach_message", in_memory_attach(store))
+
+
 @pytest.fixture()
 def api(env: None, store: Wrapper) -> Generator[TestClient, None, None]:
     app = create_app()
     app.dependency_overrides[get_supabase_client] = lambda: store
-    with patch("app.deps.get_supabase_service_client", return_value=store), patch(
-        "app.supabase_client.get_supabase_service_client", return_value=store
+    with (
+        patch("app.deps.get_supabase_service_client", return_value=store),
+        patch("app.supabase_client.get_supabase_service_client", return_value=store),
     ):
         with TestClient(app) as c:
             yield c
@@ -271,9 +279,7 @@ def test_flag_row_missing_drops_everything(api: TestClient, store: Wrapper) -> N
     assert_not_processed(store)
 
 
-def test_unsigned_request_is_403_even_when_the_flag_is_off(
-    api: TestClient, store: Wrapper
-) -> None:
+def test_unsigned_request_is_403_even_when_the_flag_is_off(api: TestClient, store: Wrapper) -> None:
     """Signature is checked BEFORE the flag, so unsigned is never a 200.
 
     A webhook endpoint must never return success to an unverified caller,
