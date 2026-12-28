@@ -77,7 +77,7 @@
       "body": "Vous avez reçu un devis de {quote_price} sur Convergeo. Ouvrez l'application pour le consulter. Répondez STOP pour vous désabonner."
     },
     "service_quote_accepted": {
-      "body": "Bonne nouvelle ! Votre devis a été accepté. Un acompte de {deposit} (total du travail {total}) est sécurisé dans le séquestre Convergeo. Ouvrez l'application pour démarrer."
+      "body": "Bonne nouvelle ! Votre devis a été accepté. Acompte : {deposit} (total du travail {total}). Le client doit encore le payer. Attendez le paiement avant de commencer."
     },
     "event_cancelled": {
       "body": "L'événement Convergeo « {event_title} » du {event_date} a été annulé. {refund_detail} Répondez STOP pour vous désabonner.",
