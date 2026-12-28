@@ -304,7 +304,7 @@ export function AdminShell({ locale, children }: AdminShellProps) {
         <main
           ref={mainRef}
           data-testid="admin-main"
-          className="admin-main min-h-0 min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain bg-bg px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] py-4 sm:px-4"
+          className="admin-main min-h-0 min-w-0 max-w-full flex-1 overflow-x-clip overflow-y-auto overscroll-contain bg-bg px-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] py-4 sm:px-4"
         >
           {grantError ? (
             <p role="alert" className="animate-page-in text-sm text-danger">

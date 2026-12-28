@@ -32,7 +32,7 @@ export function AdminPage({
   return (
     <div
       className={cx(
-        "animate-page-in mx-auto w-full min-w-0 max-w-7xl space-y-4 overflow-x-hidden",
+        "animate-page-in mx-auto w-full min-w-0 max-w-7xl space-y-4 overflow-x-clip",
         className,
       )}
       data-testid={dataTestId}
