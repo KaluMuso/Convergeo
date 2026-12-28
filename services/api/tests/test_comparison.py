@@ -189,7 +189,7 @@ class FakeQuery:
         self._maybe_single = True
         return self
 
-    def execute(self) -> FakeResponse:
+    def execute(self) -> FakeResponse | None:
         rows = self.store.query(self.table, self._filters)
         for column, desc in self._orders:
             rows = sorted(
