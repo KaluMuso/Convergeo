@@ -49,6 +49,8 @@ export type SearchInputProps = {
   initialQuery?: string;
   compact?: boolean;
   autoFocus?: boolean;
+  /** When true, empty-query focus does not open the recents listbox (a page section already lists them). */
+  preferPageLevelRecents?: boolean;
   /** Extra classes on the underlying input (e.g. desktop header chrome). */
   inputClassName?: string;
   /** When set, renders an "Ask Vergeo" sparkle button inside the field that
@@ -68,6 +70,7 @@ export function SearchInput({
   initialQuery = "",
   compact = false,
   autoFocus = false,
+  preferPageLevelRecents = false,
   inputClassName,
   askLabel,
 }: SearchInputProps) {
@@ -207,7 +210,7 @@ export function SearchInput({
   const handleChange = (nextValue: string) => {
     resetSuggestions();
     setValue(nextValue);
-    if (!nextValue.trim()) {
+    if (!nextValue.trim() && !preferPageLevelRecents) {
       openRecentDropdown();
       return;
     }
@@ -284,7 +287,9 @@ export function SearchInput({
               blurRef.current = null;
             }
             if (!value.trim()) {
-              openRecentDropdown();
+              if (!preferPageLevelRecents) {
+                openRecentDropdown();
+              }
               return;
             }
             if (suggestions.length > 0) {

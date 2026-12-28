@@ -3,6 +3,7 @@
 import { chromeClass } from "@vergeo/ui/src/chrome";
 import { IconAccount, IconCart } from "@vergeo/ui/src/icons";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { SecondaryLink } from "../../../../lib/secondary-link";
@@ -16,6 +17,7 @@ import { openMobileMenu } from "./mega-menu/menu-events";
 import { IconMenu } from "./mega-menu/menu-icons";
 import { MobileMenuButton, MobileMenuHost } from "./mega-menu/mobile-menu-host";
 import { MerchPreviewLink, useMerchPreviewToken, withMerchPreviewParam } from "./merch-preview-nav";
+import { isLocaleSearchPath } from "./mobile-header-search";
 
 import type { MegaMenuLabels } from "./mega-menu/labels";
 import type { SearchInputLabels } from "./search/search-input";
@@ -94,6 +96,8 @@ export function ShopHeader({
   showServices = true,
   showEvents = true,
 }: ShopHeaderProps) {
+  const pathname = usePathname();
+  const onInPageSearchRoute = isLocaleSearchPath(pathname);
   const previewToken = useMerchPreviewToken();
   const { cart } = useCartStore();
 
@@ -256,6 +260,9 @@ export function ShopHeader({
               (bell + account + cart) still fits at 360px. */}
           <div className="flex items-center gap-0.5">
             {notificationSlot}
+            {onInPageSearchRoute && labels.theme ? (
+              <HeaderThemeToggle labels={labels.theme} caption />
+            ) : null}
             <Link href={accountHref} className={stackedActionClassName}>
               <IconAccount aria-hidden />
               <span>{labels.account}</span>
@@ -268,7 +275,7 @@ export function ShopHeader({
             />
           </div>
         </div>
-        {mobileSearchSlot || labels.theme ? (
+        {!onInPageSearchRoute && (mobileSearchSlot || labels.theme) ? (
           <div className="flex w-full min-w-0 items-center gap-1">
             {mobileSearchSlot ? <div className="min-w-0 flex-1">{mobileSearchSlot}</div> : null}
             {labels.theme ? <HeaderThemeToggle labels={labels.theme} caption /> : null}

@@ -134,10 +134,11 @@ describe("SearchInput request lifecycle", () => {
     expect(screen.getByRole("option", { name: /phone/ })).toBeInTheDocument();
   });
 
-  it("preserves recent searches on autofocus", () => {
+  it("does not open the recents listbox when the page section already shows them", () => {
     addRecentSearch("chitenge");
-    render(<SearchInput locale="en" labels={labels} autoFocus />);
-    expect(screen.getByRole("option", { name: "chitenge" })).toBeInTheDocument();
+    render(<SearchInput locale="en" labels={labels} autoFocus preferPageLevelRecents />);
+    fireEvent.focus(screen.getByRole("combobox"));
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
   it("cancels a queued suggestion when cleared before debounce", async () => {
