@@ -23,8 +23,10 @@ router = APIRouter(prefix="/internal/retention", tags=["internal-retention"])
 
 _INTERNAL_TOKEN_ENV = "INTERNAL_RETENTION_TOKEN"
 _DEFAULT_INTERNAL_TOKEN = "dev-internal-retention"
-SEARCH_SCAN = 200  # matches looked at, so hidden offers do not crowd out real ones
+SEARCH_SCAN = 200  # matches read per page
+SEARCH_PAGES = 10  # pages per search per run; the next run carries on after them
 MATCH_CAP = 50
+SEND_SLACK = timedelta(minutes=5)  # a queued row is stamped just after its run starts
 FREQUENCY_INTERVAL = {
     "instant": timedelta(hours=1),
     "daily": timedelta(days=1),
@@ -185,6 +187,74 @@ def _shown_to_shoppers(client: Any, matches: list[dict[str, Any]]) -> list[dict[
     return [match for match in matches if str(match["entity_id"]) not in hidden]
 
 
+def _search_matches(client: Any, search: dict[str, Any], *, after: str) -> Any:
+    """Listings matching a saved search that changed after ``after``, not yet ordered."""
+    query = (
+        client.table("search_documents")
+        .select("id, entity_id, updated_at")
+        .eq("entity_kind", "listing")
+        .eq("is_public", True)
+        .gt("updated_at", after)
+    )
+    text = str(search.get("query") or "").strip()
+    if text:
+        escaped = text.replace("%", r"\%").replace("_", r"\_")
+        query = query.ilike("title", f"%{escaped}%")
+    filters = search.get("filters") or {}
+    if isinstance(filters, dict):
+        if filters.get("category_path"):
+            query = query.like("category_path", f"{filters['category_path']}%")
+        if isinstance(filters.get("max_price"), int):
+            query = query.lte("price_min_ngwee", filters["max_price"])
+        if isinstance(filters.get("min_price"), int):
+            query = query.gte("price_min_ngwee", filters["min_price"])
+    return query
+
+
+def _read_matches(
+    client: Any, search: dict[str, Any], *, after: str
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Visible matches, oldest change first, and where to carry on (``None``: read them all).
+
+    Every row up to the returned time has been looked at: one bulk update gives many
+    rows the same ``updated_at``, so a page is never left part way through such a group.
+    """
+    found: list[dict[str, Any]] = []
+    cursor = after
+    for _ in range(SEARCH_PAGES):
+        page = _rows(
+            _search_matches(client, search, after=cursor)
+            .order("updated_at")
+            .limit(SEARCH_SCAN)
+            .execute()
+        )
+        if len(page) < SEARCH_SCAN:
+            return found + _shown_to_shoppers(client, page), None
+        cursor = str(page[-1]["updated_at"])
+        tied = fetch_all_rows(
+            lambda: _search_matches(client, search, after=after).eq("updated_at", cursor)
+        )
+        batch = [row for row in page if str(row["updated_at"]) != cursor] + tied
+        found += _shown_to_shoppers(client, batch)
+        if len(found) >= MATCH_CAP:
+            break
+    return found, cursor
+
+
+def _alerted_since(client: Any, search_id: str, since: datetime) -> bool:
+    return bool(
+        _rows(
+            client.table("notification_outbox")
+            .select("id")
+            .eq("template", "saved_search_alert")
+            .eq("payload->>saved_search_id", search_id)
+            .gt("created_at", since.isoformat())
+            .limit(1)
+            .execute()
+        )
+    )
+
+
 def run_saved_search_alerts(client: Any, *, now: datetime, result: TickResult) -> None:
     searches = fetch_all_rows(
         lambda: (
@@ -203,26 +273,11 @@ def run_saved_search_alerts(client: Any, *, now: datetime, result: TickResult) -
         )
         if now - last < interval:
             continue
-        query = (
-            client.table("search_documents")
-            .select("entity_id")
-            .eq("entity_kind", "listing")
-            .eq("is_public", True)
-            .gt("updated_at", last.isoformat())
-        )
-        text = str(search.get("query") or "").strip()
-        if text:
-            escaped = text.replace("%", r"\%").replace("_", r"\_")
-            query = query.ilike("title", f"%{escaped}%")
-        filters = search.get("filters") or {}
-        if isinstance(filters, dict):
-            if filters.get("category_path"):
-                query = query.like("category_path", f"{filters['category_path']}%")
-            if isinstance(filters.get("max_price"), int):
-                query = query.lte("price_min_ngwee", filters["max_price"])
-            if isinstance(filters.get("min_price"), int):
-                query = query.gte("price_min_ngwee", filters["min_price"])
-        matches = _shown_to_shoppers(client, _rows(query.limit(SEARCH_SCAN).execute()))
+        # A part-read search keeps an older checkpoint, so it can look due straight
+        # after an alert. Leave it unread until the chosen interval has passed.
+        if _alerted_since(client, str(search["id"]), now - interval + SEND_SLACK):
+            continue
+        matches, stopped_at = _read_matches(client, search, after=last.isoformat())
         if matches:
             enqueue_outbox_row(
                 client,
@@ -237,9 +292,9 @@ def run_saved_search_alerts(client: Any, *, now: datetime, result: TickResult) -
                 },
             )
             result.saved_search_enqueued += 1
-        client.table("saved_searches").update({"last_alerted_at": now.isoformat()}).eq(
-            "id", search["id"]
-        ).execute()
+        client.table("saved_searches").update(
+            {"last_alerted_at": stopped_at or now.isoformat()}
+        ).eq("id", search["id"]).execute()
 
 
 @router.post(
