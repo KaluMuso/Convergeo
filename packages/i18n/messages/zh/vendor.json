@@ -3007,6 +3007,22 @@
       "toggle": "接受合作申请",
       "inbox": "打开申请收件箱",
       "saveFailed": "保存失败，请重试。"
+    },
+    "supplierInvoice": {
+      "heading": "⚠ 供应商凭证",
+      "body": "⚠ 销售正品？请上传进货时供应商给你的单据照片。只有 Convergeo 总管理员可以查看，每次查看都会留下记录。",
+      "noteLabel": "⚠ 是哪个品牌？（选填）",
+      "chooseFile": "⚠ 选择单据照片",
+      "upload": "⚠ 发送照片",
+      "uploading": "⚠ 正在发送…",
+      "receivedTitle": "⚠ 已收到",
+      "receivedOn": "⚠ 已于 {date} 收到",
+      "none": "⚠ 您还没有发送照片。",
+      "sent": "⚠ 谢谢，我们已收到您的照片。",
+      "invalidType": "⚠ 请选择 JPEG、PNG 或 WebP 格式的照片。",
+      "tooLarge": "⚠ 照片太大，请选择小于 10 MB 的照片。",
+      "failed": "⚠ 无法发送照片，请重试。",
+      "loadFailed": "⚠ 无法加载您的照片。"
     }
   },
   "offers": {
