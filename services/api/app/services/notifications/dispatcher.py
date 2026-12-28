@@ -45,6 +45,7 @@ from app.services.notifications.fallback import (
     resolve_primary_channel,
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
+from app.services.notifications.staff_alert import alert_staff
 from app.services.orders.delivered_email import (
     DELIVERED_REPORT_TEMPLATE,
     HELD_KEY,
@@ -103,8 +104,6 @@ def _clean_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 #: Why a row ended ``failed``, kept in its payload so support can read it.
 FAILURE_REASON_KEY = "failure_reason"
-#: ``alert`` field of the error log for a delivered message that staff must look at.
-DELIVERED_MESSAGE_ALERT = "delivered_message_needs_staff"
 _SAFE_REASON = re.compile(r"[A-Za-z0-9_]{1,80}")
 
 
@@ -658,13 +657,12 @@ class NotificationDispatcher:
             self._owned_update(row_id, {"payload": _clean_payload(waiting)})
             return "skipped"
         send = PARKING_MARK not in held and may_send_without_audit_log(self.client, order_id)
-        # Ids in the text too: the JSON log line drops unknown extra fields.
-        logger.error(
-            "audit log unreadable past the limit: %s delivered message, order %s, row %s",
+        alert_staff(
+            logger,
+            "audit log unreadable past the limit: %s delivered message, order %s",
             "sending" if send else "parking",
-            order_id,
-            row_id,
-            extra={"alert": DELIVERED_MESSAGE_ALERT, "row_id": row_id, "order_id": order_id},
+            order_id=order_id,
+            today=datetime.now(UTC).date(),
         )
         if not send:
             held[PARKING_MARK] = "1"
@@ -672,14 +670,6 @@ class NotificationDispatcher:
         payload.pop(HELD_KEY, None)
         payload_dict.pop(HELD_KEY, None)
         return None
-
-    def _alert_parked_without_note(self, row_id: str, order_id: str) -> None:
-        logger.error(
-            "delivered message parked for staff without an audit log entry, order %s, row %s",
-            order_id,
-            row_id,
-            extra={"alert": DELIVERED_MESSAGE_ALERT, "row_id": row_id, "order_id": order_id},
-        )
 
     def _park_delivered_message(
         self, row_id: str, fresh: dict[str, Any], payload: dict[str, Any]
@@ -1149,7 +1139,12 @@ class NotificationDispatcher:
                 if not record_parked_message(self.client, covered, row_id):
                     if not note_overdue(held):
                         return "skipped"
-                    self._alert_parked_without_note(row_id, covered)
+                    alert_staff(
+                        logger,
+                        "delivered message parked for staff without an audit log entry, order %s",
+                        order_id=covered,
+                        today=now.date(),
+                    )
                 return self._park_delivered_message(row_id, fresh, waiting)
             # An entry may already say "parked": say that the email went after all.
             if (
@@ -1163,15 +1158,11 @@ class NotificationDispatcher:
                     self._owned_update(row_id, {"payload": _clean_payload(waiting)})
                     return "skipped"
                 # Close it anyway: the email went, so nothing is owed to the buyer.
-                logger.error(
-                    "delivered message closed with its staff entry uncorrected, order %s, row %s",
-                    covered,
-                    row_id,
-                    extra={
-                        "alert": DELIVERED_MESSAGE_ALERT,
-                        "row_id": row_id,
-                        "order_id": covered,
-                    },
+                alert_staff(
+                    logger,
+                    "delivered message closed with its staff entry uncorrected, order %s",
+                    order_id=covered,
+                    today=now.date(),
                 )
             # It has an answer: an earlier wait must not count towards a later one.
             original_payload.pop(HELD_KEY, None)

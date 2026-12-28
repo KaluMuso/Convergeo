@@ -62,7 +62,10 @@ never sent by itself, and the order gets an `order.delivered_message_parked` aud
 The 2 hours count while the dispatcher keeps looking; after a break of 30 minutes they restart, unless the wait was within 10 minutes of its end.
 Once one message of an order is parked, its other "delivered" messages are parked too.
 A message waiting because the audit log cannot be read or written has the same limit. At the
-limit, an error is logged with `alert=delivered_message_needs_staff`. With the log unreadable,
+limit, an error is logged with `alert=delivered_message_needs_staff`. Sentry gets one issue per
+order, so one email each, for the first 5 orders of a day (UTC) in each server process; later
+orders share one "more-orders" issue for that day, so it emails once. Every order still has its
+own log line. A restart starts the count again. With the log unreadable,
 the message is sent only if the outbox shows that the email did not go and nothing of the order
 is parked; otherwise it is parked. If that send fails and is retried, the retry waits the same
 limit again. With the log refusing writes, a message to be parked is

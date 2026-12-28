@@ -13,6 +13,7 @@ from app.services.escrow import release
 from app.services.notifications import dispatcher as dispatcher_module
 from app.services.notifications import lifecycle
 from app.services.notifications.adapters.email import render_email_html, render_email_plain_text
+from app.services.notifications.staff_alert import DELIVERED_MESSAGE_ALERT
 from app.services.orders import delivered_email
 from app.services.orders.events import emit_order_lifecycle
 from app.services.returns import lane1
@@ -381,7 +382,7 @@ def _alerts(caplog: pytest.LogCaptureFixture) -> list[str]:
     return [
         r.getMessage()
         for r in caplog.records
-        if getattr(r, "alert", None) == dispatcher_module.DELIVERED_MESSAGE_ALERT
+        if getattr(r, "alert", None) == DELIVERED_MESSAGE_ALERT
     ]
 
 
