@@ -1095,6 +1095,13 @@ def process_webhook_event(
                 {"processed_at": datetime.now(UTC).isoformat()}
             ).eq("id", webhook_event_id).execute()
             return None
+    if payment is None and event_name.startswith("transfer."):
+        # A payout's or refund's own message: ``settle_transfer_messages`` takes it, because
+        # it has to ask Lenco first. Left unprocessed on purpose.
+        from app.services.payouts.transfer_messages import is_waiting_payout_message
+
+        if is_waiting_payout_message(service_client, event_name, reference):
+            return None
     if payment is None:
         service_client.client.table("webhook_events").update(
             {

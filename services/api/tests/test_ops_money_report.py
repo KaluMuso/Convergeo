@@ -130,6 +130,24 @@ def test_unprocessed_webhooks_use_is_null_and_a_grace_period(
     assert ("eq", ("provider", "lenco")) in wh
 
 
+def test_waiting_transfer_messages_are_not_a_stuck_customer_payment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _prep(monkeypatch)
+    client = _Client({"webhook_events": [{"id": "w1"}]})
+    monkeypatch.delenv("LENCO_TRANSFER_MESSAGES_ENABLED", raising=False)
+    off = reports.build_ops_money(client, lenco_balance_ngwee=None)
+    assert off["lenco_webhook_unprocessed_10m"] == 1
+    assert not any(op == "in" and a[0] == "raw->>event" for _t, op, a in client.log)
+
+    monkeypatch.setenv("LENCO_TRANSFER_MESSAGES_ENABLED", "true")
+    monkeypatch.setenv("ENV", "development")
+    on = reports.build_ops_money(client, lenco_balance_ngwee=None)
+    assert on["lenco_webhook_unprocessed_10m"] == 0
+    events = ["transfer.successful", "transfer.failed"]
+    assert ("webhook_events", "in", ("raw->>event", events)) in client.log
+
+
 def test_broken_payout_prep_does_not_hide_other_signals(monkeypatch: pytest.MonkeyPatch) -> None:
     def boom(_c: Any) -> dict[str, Any]:
         raise RuntimeError("prep failed")
