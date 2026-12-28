@@ -28,7 +28,7 @@ CONFIRMED_AT = "2026-01-01T10:00:00+00:00"
 
 
 @pytest.fixture
-def fake(monkeypatch: pytest.MonkeyPatch) -> FakeSupabaseClient:
+def fake(monkeypatch: pytest.MonkeyPatch, audit: list[dict[str, Any]]) -> FakeSupabaseClient:
     client = FakeSupabaseClient()
     client.tables["dispatch_requests"] = FakeTable()
     client.tables["orders"].rows.append(
@@ -42,7 +42,7 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeSupabaseClient:
     )
 
     # The real step runs on Postgres: test_cod_phone_undo_pg.py.
-    def clear(order_id: str, *, confirmed_at: str) -> dict[str, Any]:
+    def clear(order_id: str, *, confirmed_at: str, actor_id: str, **_: Any) -> dict[str, Any]:
         order = client.tables["orders"].rows[0]
         assert order_id == order["id"]
         jobs = client.tables["dispatch_requests"].rows
@@ -57,6 +57,10 @@ def fake(monkeypatch: pytest.MonkeyPatch) -> FakeSupabaseClient:
             found["same_confirmation"] and found["still_open"] and not found["courier_booked"]
         )
         if found["cleared"]:
+            before = {
+                key: found[key] for key in ("cod_phone_confirmed_at", "cod_phone_confirmed_by")
+            }
+            audit.append({"action": calls.UNDO_ACTION, "actor": actor_id, "before": before})
             order.update(cod_phone_confirmed_at=None, cod_phone_confirmed_by=None)
         return found
 
@@ -124,8 +128,11 @@ def test_undo_clears_the_confirmation_and_keeps_what_it_was(
         "cod_phone_confirmed_at": CONFIRMED_AT,
         "cod_phone_confirmed_by": ADMIN_ID,
     }
+    assert len(audit) == 1  # the locked step wrote it, so the route adds no second line
     # A second press changes nothing.
     assert http.post(f"{BASE}/undo-confirm-phone", headers=HEADERS).json()["undone"] is False
+    assert audit[1]["before"] is None
+    assert audit[1]["after"] == {"cod_phone_confirmed_at": None, "undone": False}
 
 
 @pytest.mark.parametrize(
@@ -163,9 +170,9 @@ def test_a_late_undo_is_refused_when_the_order_was_confirmed_again(
     clear = calls._clear_confirmation
     newer = "2026-01-01T11:00:00+00:00"
 
-    def confirmed_again_first(order_id: str, *, confirmed_at: str) -> dict[str, Any]:
+    def confirmed_again_first(order_id: str, **step: Any) -> dict[str, Any]:
         _order(fake)["cod_phone_confirmed_at"] = newer
-        return clear(order_id, confirmed_at=confirmed_at)
+        return clear(order_id, **step)
 
     monkeypatch.setattr(calls, "_clear_confirmation", confirmed_again_first)
     response = http.post(f"{BASE}/undo-confirm-phone", headers=HEADERS)

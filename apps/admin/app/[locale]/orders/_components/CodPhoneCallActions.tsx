@@ -65,6 +65,13 @@ export function CodPhoneCallActions({
         setError(t("courierBooked"));
         return;
       }
+      if (err instanceof ApiError && err.code === "cod_phone_confirmed_again") {
+        // Ask again before another undo, and load the new confirmation's time.
+        setAsking(false);
+        setError(t("confirmedAgain"));
+        onChanged();
+        return;
+      }
       if (err instanceof ApiError && err.code === "cod_phone_confirm_own_shop") {
         setError(t("ownShop"));
         return;

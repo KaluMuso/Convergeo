@@ -90,6 +90,19 @@ describe("CodPhoneCallActions", () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toBe("courierBooked");
   });
 
+  it("says the order was confirmed again, reloads it and asks before another undo", async () => {
+    await mount("ready", true);
+    await press("cod-phone-undo");
+    request.mockRejectedValueOnce(
+      new ApiError("cod_phone_confirmed_again", "Confirmed again", { status: 409 }),
+    );
+    await press("cod-phone-undo-yes");
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("confirmedAgain");
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(find("cod-phone-undo-yes")).toBeNull();
+    expect(find("cod-phone-undo")).not.toBeNull();
+  });
+
   it.each([
     ["cod_phone_confirm_own_shop", "ownShop"],
     ["cod_phone_confirm_phone_needed", "phoneNeeded"],

@@ -80,8 +80,18 @@ def _undo(db: PgConn, order_id: str) -> Any:  # noqa: F811
         _Orders(db.dsn),
         order_id=order_id,
         actor_id=ADMIN_ID,
-        actor_roles=frozenset({"superadmin"}),
+        actor_roles=frozenset({"admin", "superadmin"}),
+        request_id="req-o'1",
     )
+
+
+def _undo_lines(db: PgConn, order_id: str) -> list[dict[str, Any]]:  # noqa: F811
+    with psycopg.connect(db.dsn, row_factory=dict_row) as conn:
+        return conn.execute(
+            "SELECT * FROM public.audit_log WHERE entity_type = 'order' AND entity_id = %s "
+            "AND action = 'admin.cod.undo_confirm_phone'",
+            (order_id,),
+        ).fetchall()
 
 
 def _confirmed(db: PgConn, order_id: str) -> bool:  # noqa: F811
@@ -110,6 +120,7 @@ def test_an_undo_waits_for_a_booking_and_is_then_refused(db: PgConn) -> None:  #
     error = box.get("error")
     assert isinstance(error, AppError) and error.code == "cod_phone_undo_courier_booked", box
     assert _confirmed(db, order_id)
+    assert _undo_lines(db, order_id) == []
 
 
 def test_an_undo_waits_for_an_order_being_sent_and_is_then_refused(
@@ -126,6 +137,7 @@ def test_an_undo_waits_for_an_order_being_sent_and_is_then_refused(
     error = box.get("error")
     assert isinstance(error, AppError) and error.code == "cod_phone_call_too_late", box
     assert _confirmed(db, order_id)
+    assert _undo_lines(db, order_id) == []
 
 
 FIRST_CALL = "2026-12-01 10:00:00.123456+00"
@@ -160,6 +172,7 @@ def test_a_late_undo_leaves_a_newer_confirmation_alone(
     assert not thread.is_alive()
     error = box.get("error")
     assert isinstance(error, AppError) and error.code == "cod_phone_confirmed_again", box
+    assert _undo_lines(db, order_id) == []
     still = f"SELECT cod_phone_confirmed_at = '{second_call}' FROM public.orders"
     assert _sql_ok(db, f"{still} WHERE id = '{order_id}'")[0] == "t"
 
@@ -194,6 +207,37 @@ def test_two_undos_at_once_clear_one_confirmation_once(db: PgConn) -> None:  # n
     assert len(cleared) == 1, results
     assert cleared[0]["cod_phone_confirmed_by"] == ADMIN_ID
     assert not _confirmed(db, order_id)
+    assert len(_undo_lines(db, order_id)) == 1
+
+
+def test_the_audit_line_is_saved_with_the_undo(db: PgConn) -> None:  # noqa: F811
+    order_id, _ = _ready_order_and_courier(db)
+    _confirm_at(db, order_id, FIRST_CALL)
+    before = _undo(db, order_id)
+    (line,) = _undo_lines(db, order_id)
+    assert str(line["actor"]) == ADMIN_ID
+    assert line["before"] == before
+    assert line["after"] == {"cod_phone_confirmed_at": None, "undone": True}
+    assert line["actor_roles"] == ["admin", "superadmin"]
+    assert line["request_id"] == "req-o'1"
+    assert line["outcome"] == "success"
+
+
+def test_nothing_is_undone_when_the_audit_line_cannot_be_saved(db: PgConn) -> None:  # noqa: F811
+    order_id, _ = _ready_order_and_courier(db)
+    _confirm_at(db, order_id, FIRST_CALL)
+    with psycopg.connect(db.dsn, autocommit=True) as conn:
+        conn.execute(
+            "ALTER TABLE public.audit_log ADD CONSTRAINT test_no_undo_lines "
+            "CHECK (action <> 'admin.cod.undo_confirm_phone') NOT VALID"
+        )
+        try:
+            with pytest.raises(RuntimeError, match="test_no_undo_lines"):
+                _undo(db, order_id)
+        finally:
+            conn.execute("ALTER TABLE public.audit_log DROP CONSTRAINT test_no_undo_lines")
+    assert _confirmed(db, order_id)
+    assert _undo_lines(db, order_id) == []
 
 
 def test_undo_returns_what_it_cleared_and_a_repeat_changes_nothing(
@@ -224,6 +268,7 @@ def test_an_undo_is_refused_while_a_courier_job_is_open(db: PgConn, job: str) ->
         _undo(db, order_id)
     assert refused.value.code == "cod_phone_undo_courier_booked"
     assert _confirmed(db, order_id)
+    assert _undo_lines(db, order_id) == []
 
 
 @pytest.mark.parametrize("status", ["placed", "confirmed", "processing", "ready"])

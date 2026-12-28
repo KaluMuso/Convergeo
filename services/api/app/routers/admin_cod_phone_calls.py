@@ -83,13 +83,19 @@ def undo_cod_phone_confirmation(
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> CodPhoneUndoOut:
     before = undo_cod_phone_confirm(
-        service, order_id=str(order_id), actor_id=user.id, actor_roles=user.roles
+        service,
+        order_id=str(order_id),
+        actor_id=user.id,
+        actor_roles=user.roles,
+        request_id=recorder.request_id,
     )
-    recorder.record(
-        action=UNDO_ACTION,
-        entity_type="order",
-        entity_id=order_id,
-        before=before,
-        after={"cod_phone_confirmed_at": None, "undone": before is not None},
-    )
+    if before is None:
+        # Nothing was changed. An undo writes its own audit line in the same transaction.
+        recorder.record(
+            action=UNDO_ACTION,
+            entity_type="order",
+            entity_id=order_id,
+            before=None,
+            after={"cod_phone_confirmed_at": None, "undone": False},
+        )
     return CodPhoneUndoOut(order_id=order_id, undone=before is not None)
