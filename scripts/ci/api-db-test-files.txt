@@ -45,6 +45,7 @@ tests/test_offers_service_bundle_db.py
 tests/test_order_cancel_stock_release.py replays-migrations
 tests/test_order_cod_clears_cart.py
 tests/test_order_cod_vendor_notification.py
+tests/test_order_delivered_email_db.py
 tests/test_order_jobs.py
 tests/test_pay01_lifecycle_matrix.py
 tests/test_payment_state.py

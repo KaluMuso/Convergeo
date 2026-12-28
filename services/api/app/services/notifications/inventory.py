@@ -63,6 +63,8 @@ INVENTORY: tuple[Entry, ...] = (
         "order_ready_pickup", "customer", "Order ready for pickup (PIN on order page)", "db_trigger"
     ),
     _e("order_delivered", "customer", "Order delivered", "db_trigger"),
+    # Email only: the bell for this event comes from the ``order_delivered`` row above.
+    _e("order_delivered_report", "customer", "Goods delivered: report deadline", "n/a"),
     _e("order_completed", "customer", "Order completed", "db_trigger"),
     _e("order_cancelled", "customer", "Order cancelled", "db_trigger"),
     _e("order_refund_required", "customer", "Vendor cancels a paid order", "python"),

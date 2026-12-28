@@ -190,6 +190,8 @@ def test_every_person_facing_transactional_has_in_app(entry: Any) -> None:
     assert entry.in_app in {"db_trigger", "table_trigger", "python", "n/a"}
     if entry.template == "import_quote_ready":
         return  # written by the admin quote endpoint itself
+    if entry.template == "order_delivered_report":
+        return  # the bell for a delivery comes from the ``order_delivered`` row
     assert entry.in_app != "n/a", f"{entry.template} would be email-only"
     if entry.in_app == "python":
         spec = in_app_spec(entry.template, {**SAMPLE, "customer_id": "c1"}, "u1")
@@ -303,6 +305,7 @@ class _Client:
             "vendors": [{"id": "ven-1", "owner_user_id": "owner-1"}],
             "in_app_notifications": [],
             "orders": [],
+            "audit_log": [],
         }
         self.auth = SimpleNamespace(
             admin=SimpleNamespace(
