@@ -54,7 +54,7 @@ export function ErrorState({
       <div
         aria-hidden="true"
         style={{
-          color: "var(--danger)",
+          color: "var(--danger-ink)",
           marginBottom: "var(--sp-2)",
           display: "flex",
           alignItems: "center",
@@ -68,7 +68,7 @@ export function ErrorState({
           margin: 0,
           fontFamily: "var(--font-display)",
           fontSize: "var(--fs-h3)",
-          color: "var(--danger)",
+          color: "var(--danger-ink)",
         }}
       >
         {title}

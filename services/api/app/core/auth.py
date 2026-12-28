@@ -174,6 +174,12 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/admin/boards/orders-today"): ("finance.read", "finance.operate"),
     ("GET", "/admin/boards/service-requests"): ("services.read", "services.manage"),
     ("GET", "/admin/boards/returns"): ("finance.read", "finance.operate", "support.manage"),
+    ("GET", "/admin/boards/refunds-owed"): ("finance.read", "finance.operate"),
+    ("GET", "/admin/boards/returns/{return_id}/photos"): (
+        "finance.read",
+        "finance.operate",
+        "support.manage",
+    ),
     ("GET", "/admin/boards/whatsapp-outbox"): "support.manage",
     ("GET", "/admin/boards/cod-handover"): ("finance.read", "finance.operate", "logistics.manage"),
     ("GET", "/admin/boards/cod-confirm-calls"): ("finance.operate", "logistics.manage"),
@@ -326,6 +332,18 @@ _ADMIN_ROUTE_PERMISSION_SPEC: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("POST", "/admin/orders/{order_id}/intervene"): "finance.operate",
     ("POST", "/admin/orders/{order_id}/cod/confirm-collection"): "finance.operate",
     ("POST", "/admin/orders/{order_id}/cod/confirm-phone"): (
+        "logistics.manage",
+        "finance.operate",
+    ),
+    ("GET", "/admin/orders/{order_id}/cod/phone-calls"): (
+        "logistics.manage",
+        "finance.operate",
+    ),
+    ("POST", "/admin/orders/{order_id}/cod/phone-no-answer"): (
+        "logistics.manage",
+        "finance.operate",
+    ),
+    ("POST", "/admin/orders/{order_id}/cod/undo-confirm-phone"): (
         "logistics.manage",
         "finance.operate",
     ),

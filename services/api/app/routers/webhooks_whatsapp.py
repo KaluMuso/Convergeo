@@ -10,8 +10,6 @@ import os
 import re
 from dataclasses import replace
 from datetime import UTC, datetime
-from functools import lru_cache
-from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol
 
 from app.deps import get_supabase_client
@@ -26,6 +24,7 @@ from app.services.notifications.dedupe import (
 from app.services.notifications.dispatcher import (
     EMAIL_WHEN_WHATSAPP_UNAVAILABLE,
     is_marketing_template,
+    needs_email_floor,
 )
 from app.services.notifications.fallback import (
     CHANNEL_WHATSAPP as FALLBACK_CHANNEL_WHATSAPP,
@@ -36,6 +35,8 @@ from app.services.notifications.fallback import (
     enqueue_fallback_row,
     evaluate_lifecycle_fallback,
 )
+from app.services.whatsapp.keywords import read_opt_keyword
+from app.services.whatsapp.messages import load_whatsapp_messages
 from app.services.whatsapp_inbound import handle_inbound_message
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import PlainTextResponse
@@ -54,28 +55,18 @@ CHANNEL_WHATSAPP = "whatsapp"
 EVENT_OPT_STOP = "whatsapp_opt_stop"
 EVENT_OPT_START = "whatsapp_opt_start"
 TEMPLATE_COMPLIANCE_CONFIRMATION = "compliance_confirmation"
-_NOTIFICATIONS_I18N_DIR_ENV = "VERGEO5_NOTIFICATIONS_I18N_DIR"
 
-
-@lru_cache(maxsize=1)
-def _notifications_i18n_dir() -> Path | None:
-    override = os.environ.get(_NOTIFICATIONS_I18N_DIR_ENV, "").strip()
-    if override:
-        path = Path(override)
-        return path if path.is_dir() else None
-    for parent in Path(__file__).resolve().parents:
-        candidate = parent / "packages" / "i18n" / "messages"
-        if candidate.is_dir():
-            return candidate
-    return None
-
-
-_STOP_KEYWORDS = frozenset({"stop", "unsubscribe", "cancel", "end", "quit"})
-_START_KEYWORDS = frozenset({"start", "subscribe", "unstop"})
 
 _DELIVERY_RANK = {"sent": 1, "delivered": 2, "read": 3, "failed": 0}
 
-_ALL_CHANNELS_OFF = {"whatsapp": False, "sms": False, "email": False}
+
+def _saved_prefs(stored: Any) -> dict[str, Any]:
+    return dict(stored) if isinstance(stored, dict) else {}
+
+
+def _stopped_prefs(stored: Any) -> dict[str, Any]:
+    """STOP on WhatsApp stops WhatsApp only. Every other saved choice, email too, stays."""
+    return {**_saved_prefs(stored), "whatsapp": False}
 
 
 class _ServiceRoleClient(Protocol):
@@ -265,12 +256,14 @@ def _maybe_enqueue_lifecycle_fallback(
         delivery_status=delivery_status,
         sent_at=sent_at,
     )
-    decision = evaluate_lifecycle_fallback(context, notif_prefs)
+    template = row.get("template")
+    template_name = template if isinstance(template, str) else None
+    decision = evaluate_lifecycle_fallback(
+        context, notif_prefs, email_floor=needs_email_floor(template_name)
+    )
     if decision.next_channel is None:
         return
 
-    template = row.get("template")
-    template_name = template if isinstance(template, str) else None
     if is_marketing_template(template_name) and not channel_enabled(
         FALLBACK_CHANNEL_WHATSAPP, notif_prefs
     ):
@@ -306,19 +299,20 @@ def _maybe_enqueue_lifecycle_fallback(
         )
 
 
-def _resolve_profile_by_phone(client: Any, phone: str) -> dict[str, Any] | None:
+def _profiles_with_phone(client: Any, phone: str) -> list[dict[str, Any]]:
+    """Every profile that carries this number. ``profiles.phone`` is not unique."""
+    found: dict[str, dict[str, Any]] = {}
     for candidate in _normalize_phone_candidates(phone):
-        response = (
+        rows = _extract_data(
             client.table(PROFILES_TABLE)
             .select("id,phone,locale,notif_prefs")
             .eq("phone", candidate)
-            .maybe_single()
             .execute()
         )
-        row = _extract_data(response)
-        if isinstance(row, dict):
-            return row
-    return None
+        for row in rows if isinstance(rows, list) else []:
+            if isinstance(row, dict) and row.get("id"):
+                found.setdefault(str(row["id"]), row)
+    return list(found.values())
 
 
 def _resolve_unique_profile_by_phone(client: Any, phone: str) -> dict[str, Any] | None:
@@ -349,30 +343,20 @@ def _resolve_unique_profile_by_phone(client: Any, phone: str) -> dict[str, Any] 
     return next(iter(found.values()))
 
 
-def _load_notifications_messages(locale: str) -> dict[str, Any]:
-    base = _notifications_i18n_dir()
-    if base is None:
-        return {}
-    path = base / locale / "notifications.json"
-    if not path.is_file():
-        return {}
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    return raw if isinstance(raw, dict) else {}
-
-
 def _resolve_compliance_message(
     locale: str,
     *,
     kind: Literal["stop", "start"],
-) -> str:
+) -> tuple[str, str]:
+    """The confirmation text and the language it is really in (English when we have no other)."""
     key = "stopConfirmation" if kind == "stop" else "startConfirmation"
     for candidate in (locale.strip().lower(), "en"):
-        messages = _load_notifications_messages(candidate)
+        messages = load_whatsapp_messages(candidate)
         compliance = messages.get("compliance")
         if isinstance(compliance, dict):
             value = compliance.get(key)
             if isinstance(value, str) and value.strip():
-                return value.strip()
+                return value.strip(), candidate
     msg = f"missing compliance message for {kind}"
     raise KeyError(msg)
 
@@ -398,7 +382,7 @@ def _enqueue_opt_confirmation(
     locale = profile.get("locale")
     locale_str = locale.strip().lower() if isinstance(locale, str) and locale.strip() else "en"
     try:
-        confirmation_body = _resolve_compliance_message(locale_str, kind=kind)
+        confirmation_body, text_locale = _resolve_compliance_message(locale_str, kind=kind)
     except KeyError:
         logger.warning(
             "whatsapp opt confirmation skipped: missing i18n copy",
@@ -417,7 +401,8 @@ def _enqueue_opt_confirmation(
             payload={
                 "recipient_id": profile_id,
                 "to": phone.strip(),
-                "locale": locale_str,
+                # The template must be in the language of the text, not of the profile.
+                "locale": text_locale,
                 "confirmation_body": confirmation_body,
             },
         )
@@ -433,61 +418,6 @@ def _enqueue_opt_confirmation(
         )
         return "unavailable"
     return "queued" if inserted is not None else "duplicate"
-
-
-def _write_notif_prefs(
-    client: Any,
-    profile_id: str,
-    prefs: dict[str, bool],
-    *,
-    opted_in: bool,
-    stop_at_iso: str | None = None,
-    phone: str | None = None,
-) -> bool:
-    """Write the prefs; True when a row was updated (False = a newer-or-equal STOP held it).
-
-    When ``phone`` is given the write only lands while that is still the number on the profile:
-    a keyword sent from a number that has since been replaced cannot change the new number's
-    consent (a STOP needs no protection of its own, the replacement already withdrew consent).
-    """
-    # START is an explicit opt-in (timestamped); STOP clears the recorded opt-in.
-    # The keyword came from ``phone``, so the write only lands while that is still the number on
-    # the profile: a START sent from a number that has since been replaced cannot consent the new
-    # one (a STOP needs no protection of its own, the replacement already withdrew consent).
-    opt_in_at = datetime.now(UTC).isoformat() if opted_in else None
-    values: dict[str, Any] = {"notif_prefs": prefs, "whatsapp_opt_in_at": opt_in_at}
-    if stop_at_iso is not None:
-        # The STOP time goes in the same UPDATE as the opt-out so the decision and its
-        # ordering are one atomic write; START refuses anything not newer than this.
-        values[consent.STOP_MARKER_COLUMN] = stop_at_iso
-    if stop_at_iso is None:
-        plain = client.table(PROFILES_TABLE).update(values).eq("id", profile_id)
-        if phone:
-            plain = plain.eq("phone", phone)
-        plain.execute()
-        return True
-    try:
-        # One conditional UPDATE: the opt-out and the watermark advance together, and only when
-        # no newer STOP is already stored. The database decides, so two STOPs racing each other
-        # (or a stale read) can never move the watermark backwards. Zero rows updated means a
-        # newer-or-equal STOP already holds the opt-out, which is the state we want.
-        stop_query = client.table(PROFILES_TABLE).update(values).eq("id", profile_id)
-        if phone:
-            stop_query = stop_query.eq("phone", phone)
-        response = stop_query.or_(consent.stop_marker_older_filter(stop_at_iso)).execute()
-        return bool(getattr(response, "data", None))
-    except Exception:
-        # Column not deployed yet: the opt-out itself must still apply (safe direction).
-        # No exc_info: a Postgres error can quote the profile row (phone included).
-        logger.warning(
-            "whatsapp stop marker write failed; applying opt-out alone", extra=error_fields()
-        )
-        values.pop(consent.STOP_MARKER_COLUMN, None)
-        fallback = client.table(PROFILES_TABLE).update(values).eq("id", profile_id)
-        if phone:
-            fallback = fallback.eq("phone", phone)
-        fallback.execute()
-        return True
 
 
 def _whatsapp_pref_is_on(client: Any, profile_id: str) -> bool:
@@ -512,10 +442,77 @@ def _whatsapp_pref_is_on(client: Any, profile_id: str) -> bool:
 _START_WRITE_ATTEMPTS = 4
 
 
+def _withdraw_opt_in(client: Any, profile_id: str, *, opt_in_at_iso: str | None = None) -> None:
+    """Clear the recorded WhatsApp yes and nothing else, when the settings cannot be saved.
+
+    The settings are one JSON value, so writing them from an older read could switch an email
+    choice back on. This is best effort: a failure here is logged, never raised.
+    """
+    query = client.table(PROFILES_TABLE).update({"whatsapp_opt_in_at": None}).eq("id", profile_id)
+    if opt_in_at_iso is not None:
+        query = query.eq("whatsapp_opt_in_at", opt_in_at_iso)
+    try:
+        query.execute()
+    except Exception:
+        logger.warning("whatsapp opt-in withdrawal failed", extra=error_fields())
+
+
+def _write_stop(client: Any, profile: dict[str, Any], *, stop_at_iso: str) -> bool:
+    """Switch WhatsApp off on the CURRENT row; False when a newer-or-equal STOP already holds it.
+
+    Compare-and-set like START, so an email choice changed a moment ago is never written back
+    from an older read. If the database refuses every attempt, the settings are left as they
+    are, the recorded yes is withdrawn, and this raises so that Meta delivers the STOP again.
+    """
+    profile_id = str(profile["id"])
+    phone = profile.get("phone")
+    current = profile.get("notif_prefs")
+    # The STOP time goes in the same UPDATE as the opt-out, and only while no newer STOP is
+    # stored: two STOPs racing each other can never move the stored time backwards.
+    with_marker = True
+    for _ in range(_START_WRITE_ATTEMPTS):
+        values: dict[str, Any] = {
+            "notif_prefs": _stopped_prefs(current),
+            "whatsapp_opt_in_at": None,
+        }
+        if with_marker:
+            values[consent.STOP_MARKER_COLUMN] = stop_at_iso
+        try:
+            query = client.table(PROFILES_TABLE).update(values).eq("id", profile_id)
+            if isinstance(phone, str) and phone:
+                # A STOP from a replaced number leaves the new number alone.
+                query = query.eq("phone", phone)
+            if isinstance(current, dict):
+                query = query.eq("notif_prefs", json.dumps(current, separators=(",", ":")))
+            if with_marker:
+                query = query.or_(consent.stop_marker_older_filter(stop_at_iso))
+            if getattr(query.execute(), "data", None):
+                return True
+            response = (
+                client.table(PROFILES_TABLE)
+                .select("notif_prefs")
+                .eq("id", profile_id)
+                .maybe_single()
+                .execute()
+            )
+        except Exception:
+            # Maybe the marker column is missing: the opt-out itself must still apply.
+            # No exc_info: a Postgres error can quote the profile row (phone included).
+            logger.warning("whatsapp stop write failed; trying again", extra=error_fields())
+            with_marker = False
+            continue
+        row = getattr(response, "data", None)
+        if not isinstance(row, dict) or row.get("notif_prefs") == current:
+            return False  # the account is gone, or a newer STOP or a new number holds the row
+        current = row.get("notif_prefs")
+    _withdraw_opt_in(client, profile_id)
+    raise RuntimeError("whatsapp STOP could not be saved")
+
+
 def _write_start_prefs(
     client: Any,
     profile_id: str,
-    prefs: dict[str, bool] | None = None,
+    prefs: dict[str, Any] | None = None,
     *,
     start_at_iso: str,
     phone: str | None = None,
@@ -544,12 +541,7 @@ def _write_start_prefs(
         if not isinstance(row, dict):
             raise RuntimeError("profile unreadable while applying START")
         current = row.get("notif_prefs")
-        base = (
-            {k: v for k, v in current.items() if isinstance(v, bool)}
-            if isinstance(current, dict)
-            else {}
-        )
-        merged = {**base, "whatsapp": True}
+        merged = {**_saved_prefs(current), "whatsapp": True}
         query = (
             client.table(PROFILES_TABLE)
             .update({"notif_prefs": merged, "whatsapp_opt_in_at": opt_in_at})
@@ -604,8 +596,8 @@ def _revert_start(client: Any, profile_id: str, *, opt_in_at_iso: str) -> None:
     wiping the other channels then would silently drop unrelated consents. The revert only
     applies while the subscription on the row is the one this START wrote (its opt-in time), so
     a newer START that re-subscribed meanwhile is never undone. Same compare-and-set shape as the
-    START write; if the row keeps changing under us, fall back to switching everything off (the
-    safe direction) unless the subscription is no longer ours.
+    START write. If the row keeps changing under us, only the recorded yes is withdrawn: the
+    other settings are never written from an older read.
     """
     for _ in range(_START_WRITE_ATTEMPTS):
         response = (
@@ -623,8 +615,7 @@ def _revert_start(client: Any, profile_id: str, *, opt_in_at_iso: str) -> None:
         current = row.get("notif_prefs")
         if not isinstance(current, dict):
             break
-        reverted = {k: v for k, v in current.items() if isinstance(v, bool)}
-        reverted["whatsapp"] = False
+        reverted = {**current, "whatsapp": False}
         update = (
             client.table(PROFILES_TABLE)
             .update({"notif_prefs": reverted, "whatsapp_opt_in_at": None})
@@ -635,7 +626,7 @@ def _revert_start(client: Any, profile_id: str, *, opt_in_at_iso: str) -> None:
         )
         if getattr(update, "data", None):
             return
-    _write_notif_prefs(client, profile_id, dict(_ALL_CHANNELS_OFF), opted_in=False)
+    _withdraw_opt_in(client, profile_id, opt_in_at_iso=opt_in_at_iso)
 
 
 def _ignore_start(profile_id: str, *, reason: str) -> bool:
@@ -654,26 +645,23 @@ def _handle_opt_keyword(
     inbound_message_id: str | None = None,
     message_timestamp: str | None = None,
 ) -> bool:
-    normalized = keyword.strip().lower()
-    if normalized in _STOP_KEYWORDS:
-        kind: Literal["stop", "start"] = "stop"
-    elif normalized in _START_KEYWORDS:
-        kind = "start"
-    else:
+    kind = read_opt_keyword(keyword)
+    if kind is None:
         return False
 
-    profile = _resolve_profile_by_phone(client, phone)
-    if profile is None:
+    profiles = _profiles_with_phone(client, phone)
+    if not profiles:
         logger.info(
             "whatsapp support inbound",
             extra={
                 "event": "unknown_sender",
                 "from_phone_masked": _mask_phone(phone),
-                "keyword": normalized,
+                "keyword": kind,
             },
         )
         return True
 
+    profile = profiles[0]
     profile_id = str(profile["id"])
     event_iso = consent.meta_timestamp_iso(message_timestamp)
     profile_phone = profile.get("phone") if isinstance(profile.get("phone"), str) else None
@@ -689,17 +677,28 @@ def _handle_opt_keyword(
                 from_phone=phone,
                 profile_id=profile_id,
                 kind="stop",
-                keyword=normalized,
+                keyword=keyword.strip(),
                 occurred_at_iso=event_iso or datetime.now(UTC).isoformat(),
             )
-        prefs: dict[str, bool] = dict(_ALL_CHANNELS_OFF)
         # Apply the opt-out immediately, whatever happened to the ledger write. The STOP's
         # time is stored on the profile in the same write, so an older START can never
         # re-enable it even while the ledger row is still missing.
         stop_iso = event_iso or datetime.now(UTC).isoformat()
-        stop_applied = _write_notif_prefs(
-            client, profile_id, prefs, opted_in=False, stop_at_iso=stop_iso, phone=profile_phone
-        )
+        stop_applied = False
+        unsaved = False
+        for target in profiles:
+            # The number may be saved on more than one account: the person meant all of them,
+            # and one that fails must not keep the others switched on.
+            try:
+                applied_here = _write_stop(client, target, stop_at_iso=stop_iso)
+            except RuntimeError:
+                unsaved = True
+                continue
+            if target is profile:
+                stop_applied = applied_here
+        if unsaved:
+            # Fail the webhook so Meta delivers this STOP again and it can finish.
+            raise RuntimeError("whatsapp STOP could not be saved on every account")
         if stop_recorded == "unavailable":
             # The STOP is in force but not on the ledger: an older START could still pass the
             # STOP check later. Fail the webhook so Meta redelivers and the ledger row lands.
@@ -711,6 +710,9 @@ def _handle_opt_keyword(
                 client, profile=profile, inbound_message_id=inbound_message_id, kind="stop"
             )
     else:
+        if len(profiles) > 1:
+            # Nobody can tell which account said yes, so none is switched on.
+            return _ignore_start(profile_id, reason="number_on_several_accounts")
         # START re-subscribes WhatsApp only, and only when it is provably new, current and not
         # older than a STOP: unusable timestamp, redelivery, stale message, or a STOP at the
         # same time or later all mean "ignore" (STOP wins).
@@ -726,7 +728,7 @@ def _handle_opt_keyword(
             from_phone=phone,
             profile_id=profile_id,
             kind="start",
-            keyword=normalized,
+            keyword=keyword.strip(),
             occurred_at_iso=event_iso,
         )
         if recorded != "recorded":
@@ -737,14 +739,8 @@ def _handle_opt_keyword(
             client, profile_id=profile_id, occurred_at_iso=event_iso
         ):
             return _ignore_start(profile_id, reason="stop_wins")
-        existing = profile.get("notif_prefs")
-        prefs = (
-            {k: v for k, v in existing.items() if isinstance(v, bool)}
-            if isinstance(existing, dict)
-            else {}
-        )
         # Never switch SMS or email on: those are separate consents the person controls.
-        prefs["whatsapp"] = True
+        prefs = {**_saved_prefs(profile.get("notif_prefs")), "whatsapp": True}
         opt_in_at = datetime.now(UTC).isoformat()
         try:
             applied = _write_start_prefs(
@@ -779,8 +775,7 @@ def _handle_opt_keyword(
         extra={
             "event": "opt_keyword",
             "profile_id": str(profile["id"]),
-            "keyword": normalized,
-            "notif_prefs": prefs,
+            "keyword": kind,
         },
     )
     return True
@@ -955,6 +950,10 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
 
         text = item.get("text")
         body = text.get("body") if isinstance(text, dict) else None
+        button = item.get("button")
+        if body is None and isinstance(button, dict):
+            # A tap on a template's "Stop" button arrives with the button's own text.
+            body = button.get("text")
         inbound_message_id = item.get("id")
         message_id = inbound_message_id if isinstance(inbound_message_id, str) else None
         if isinstance(body, str) and _handle_opt_keyword(
@@ -976,7 +975,7 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
             sender=sender,
             item=item,
             profile=_resolve_unique_profile_by_phone(client, sender),
-            load_messages=_load_notifications_messages,
+            load_messages=load_whatsapp_messages,
         )
         if outcome == "disabled":
             _log_unknown_inbound(phone=sender, message=item)

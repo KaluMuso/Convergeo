@@ -25,6 +25,14 @@ describe("allowedAdminActions", () => {
     ]);
   });
 
+  it("offers a ready delivery order the rider hand-over, never counter pickup", () => {
+    expect(events({ ...base, status: "ready" })).toEqual(["ship", "cancel"]);
+  });
+
+  it("leaves a ready order with an open courier request to the dispatch board", () => {
+    expect(events({ ...base, status: "ready", courierOpen: true })).toEqual(["cancel"]);
+  });
+
   it("offers nothing from terminal states", () => {
     expect(events({ ...base, status: "completed" })).toEqual([]);
     expect(events({ ...base, status: "cancelled" })).toEqual([]);

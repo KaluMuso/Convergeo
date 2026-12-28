@@ -74,7 +74,6 @@ afterEach(() => {
 
 const labels = {
   appName: "Convergeo",
-  skipToContent: "Skip to content",
   navAriaLabel: "Shop navigation",
   desktopAriaLabel: "Primary navigation",
   searchPlaceholder: "Search products, services, events…",

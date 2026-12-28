@@ -68,7 +68,7 @@ export function ResetRequestForm({ locale }: { locale: string }) {
         </p>
         <Link
           href={`/${locale}/login`}
-          className="text-center font-body text-sm text-primary underline-offset-2 hover:underline"
+          className="inline-flex min-h-11 items-center justify-center font-body text-sm text-primary underline-offset-2 hover:underline"
         >
           {t("reset.backToLogin")}
         </Link>
@@ -114,7 +114,7 @@ export function ResetRequestForm({ locale }: { locale: string }) {
 
       <Link
         href={`/${locale}/login`}
-        className="text-center font-body text-sm text-primary underline-offset-2 hover:underline"
+        className="inline-flex min-h-11 items-center justify-center font-body text-sm text-primary underline-offset-2 hover:underline"
       >
         {t("reset.backToLogin")}
       </Link>

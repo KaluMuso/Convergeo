@@ -3,6 +3,7 @@
 import { Button } from "@vergeo/ui/src/button";
 import { chromeClass } from "@vergeo/ui/src/chrome";
 import { Input } from "@vergeo/ui/src/input";
+import { Select } from "@vergeo/ui/src/select";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -168,11 +169,11 @@ export function SourceHub({ showImportTab = true }: SourceHubProps) {
                 <label className="sr-only" htmlFor="source-category">
                   {t("categoryLabel")}
                 </label>
-                <select
+                <Select
                   id="source-category"
                   value={category}
                   onChange={(event) => go({ category: event.target.value })}
-                  className="h-11 min-h-11 rounded-md border border-border bg-surface px-3 text-body text-text"
+                  className="sm:w-auto"
                 >
                   <option value="">{t("categoryAll")}</option>
                   {categories.map((row) => (
@@ -180,7 +181,7 @@ export function SourceHub({ showImportTab = true }: SourceHubProps) {
                       {row.name}
                     </option>
                   ))}
-                </select>
+                </Select>
               </>
             ) : null}
             <Button type="submit" loadingLabel={t("loading")}>

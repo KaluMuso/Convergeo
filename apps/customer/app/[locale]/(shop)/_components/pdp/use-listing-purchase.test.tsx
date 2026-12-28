@@ -94,6 +94,7 @@ describe("useListingPurchase — required pickup branch gate", () => {
       branchTracked: true,
       locations: [
         { id: "branch-1", landmark: "East Park Mall", lat: -15.4, lng: 28.3 },
+        { id: "branch-2", landmark: "Manda Hill", lat: -15.41, lng: 28.31 },
       ],
     });
     const { result } = renderHook(() => useListingPurchase(listing, labels));

@@ -25,6 +25,23 @@ def _mock_auth(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+@pytest.fixture(autouse=True)
+def _fresh_route_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The route keeps a cache and a one-a-second fallback limiter for the whole
+    # process. Start each test with its own, or an earlier one decides the answer.
+    geo_module._cache.clear()
+    monkeypatch.setattr(
+        geo_module,
+        "_rate_limit_fallback",
+        InProcessRateLimiter(
+            global_rate_per_sec=1000.0,
+            global_burst=1000,
+            key_rate_per_sec=1000.0,
+            key_burst=1000,
+        ),
+    )
+
+
 def _client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
     _mock_auth(monkeypatch)
     service_wrapper = MagicMock()
@@ -70,7 +87,6 @@ def test_geo_search_cache_hit_single_upstream_call(
     fetch_mock: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    geo_module._cache.clear()
     fetch_mock.return_value = [
         {"label": "Arcades, Lusaka", "lat": -15.42, "lng": 28.28},
     ]
@@ -115,12 +131,16 @@ def test_geo_search_rate_limit_db_error_uses_inproc_limiter(
     fetch_mock: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    geo_module._rate_limit_fallback = InProcessRateLimiter(
-        global_rate_per_sec=1.0,
-        global_burst=1,
-        key_rate_per_sec=10 / 60.0,
-        key_burst=1,
-        max_keys=10,
+    monkeypatch.setattr(
+        geo_module,
+        "_rate_limit_fallback",
+        InProcessRateLimiter(
+            global_rate_per_sec=1.0,
+            global_burst=1,
+            key_rate_per_sec=10 / 60.0,
+            key_burst=1,
+            max_keys=10,
+        ),
     )
     fetch_mock.return_value = [{"label": "Lusaka", "lat": -15.42, "lng": 28.28}]
     with _client(monkeypatch) as client:
@@ -137,8 +157,7 @@ def test_geo_search_cache_bounded(
     _bump: MagicMock,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    geo_module._cache.clear()
-    geo_module._CACHE_MAX_ENTRIES = 3
+    monkeypatch.setattr(geo_module, "_CACHE_MAX_ENTRIES", 3)
     fetch_mock.return_value = [{"label": "Place", "lat": -15.0, "lng": 28.0}]
     with _client(monkeypatch) as client:
         for index in range(4):

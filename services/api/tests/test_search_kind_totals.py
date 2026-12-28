@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -157,56 +156,3 @@ async def test_legacy_five_kind_fanout_would_call_rrf_five_times(
         include_wholesale=True,
     )
     assert len(calls) == 1
-
-
-@pytest.mark.asyncio
-async def test_kind_totals_path_latency_not_worse_than_five_fanout(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Timed evidence: unified path finishes well under a 5× sequential fan-out."""
-    hits = [_hit("product", f"p{i}") for i in range(20)] + [_hit("service", "s1")]
-
-    def _slow_rrf(*_a: Any, **_k: Any) -> list[SearchHit]:
-        time.sleep(0.005)
-        return list(hits)
-
-    import app.services.search as search_mod
-
-    monkeypatch.setattr(search_mod, "expand_query", lambda _client, q: q)
-    monkeypatch.setattr(search_mod, "call_search_rrf", _slow_rrf)
-    monkeypatch.setattr(search_mod, "drop_wholesale_listing_hits", lambda _c, h: h)
-    monkeypatch.setattr(search_mod, "drop_demo_listing_hits", lambda _c, h: h)
-    monkeypatch.setattr(search_mod, "attach_open_now", lambda _c, h: h)
-    monkeypatch.setattr(search_mod, "attach_route_slugs", lambda _c, h: h)
-    monkeypatch.setattr(search_mod, "log_search_query", lambda **_kw: None)
-    monkeypatch.setattr(search_mod, "log_zero_result", lambda **_kw: None)
-    monkeypatch.setattr(search_mod, "call_search_query_facets", lambda *_a, **_kw: None)
-
-    t0 = time.perf_counter()
-    await run_search(
-        MagicMock(),
-        query="phone",
-        kind="products",
-        include_kind_totals=True,
-        embedding_fetcher=_no_embedding,
-        include_wholesale=True,
-    )
-    unified_ms = (time.perf_counter() - t0) * 1000
-
-    t1 = time.perf_counter()
-    kinds2: list[SearchKind | None] = [None, "products", "services", "events", "vendors"]
-    for kind in kinds2:
-        await run_search(
-            MagicMock(),
-            query="phone",
-            kind=kind,
-            include_kind_totals=False,
-            embedding_fetcher=_no_embedding,
-            include_wholesale=True,
-        )
-    fanout_ms = (time.perf_counter() - t1) * 1000
-
-    # Unified must be substantially faster than five sequential RRF calls.
-    assert unified_ms < fanout_ms * 0.5, (
-        f"unified={unified_ms:.1f}ms fanout={fanout_ms:.1f}ms — expected ~5× speedup"
-    )

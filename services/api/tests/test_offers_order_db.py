@@ -77,6 +77,19 @@ def db_url_env(db: PgConn) -> Generator[None, None, None]:
         os.environ["SUPABASE_DB_URL"] = previous
 
 
+@pytest.fixture(autouse=True)
+def _several_open_cash_orders(monkeypatch: pytest.MonkeyPatch) -> None:
+    """One customer places many cash orders here. The pilot's one-open-cash-order rule would
+    refuse them before the offer rules run; it has its own tests."""
+    monkeypatch.setattr(
+        "app.services.orders.create.cod_open_order_guard_sql",
+        lambda *_args: "DO $$ BEGIN END $$;",
+    )
+    monkeypatch.setattr(
+        "app.services.orders.create.enforce_one_open_cod_order", lambda *_args, **_kwargs: None
+    )
+
+
 @pytest.fixture
 def service(db: PgConn) -> SupabaseServiceClient:
     return SupabaseServiceClient(_PgClient(db))  # type: ignore[arg-type]
@@ -679,9 +692,7 @@ class TestPerCustomerLimitRaceProof:
         # (each its own psql connection) are inside their transactions and
         # blocked on the same row at the same moment, then lets them race.
         with psycopg.connect(db.dsn, autocommit=False) as holder:
-            holder.execute(
-                "SELECT 1 FROM public.offers WHERE id = %s FOR UPDATE", (offer_id,)
-            )
+            holder.execute("SELECT 1 FROM public.offers WHERE id = %s FOR UPDATE", (offer_id,))
             threads = [threading.Thread(target=run, args=(p,)) for p in (place_a, place_b)]
             for thread in threads:
                 thread.start()
@@ -813,7 +824,7 @@ class TestBundleWithServiceOrders:
             ),
         )
         return booked, PendingServiceLine(
-            order_item_id=booked.deposit_order_item_id,  
+            order_item_id=booked.deposit_order_item_id,
             offer_id=offer_id,
             service_id=service_id,
             vendor_id=VENDOR_A,
@@ -869,7 +880,7 @@ class TestBundleWithServiceOrders:
                 f"WHERE order_id='{order_id}' LIMIT 1",
             )
         )
-        assert snapshot["service_order_item_id"] == booked.deposit_order_item_id  
+        assert snapshot["service_order_item_id"] == booked.deposit_order_item_id
         # Commission on the product order reads the discounted unit price.
         commission = json.loads(
             _scalar(
@@ -892,10 +903,7 @@ class TestBundleWithServiceOrders:
         offer_id = _service_bundle_offer(db, product, svc, 80_000)
         booked, pending = self._book(db, offer_id, svc, final=48_000, listed=60_000)
         self._pay(db, booked)
-        db.run(
-            f"UPDATE public.orders SET status = 'cancelled' "
-            f"WHERE id = '{booked.order_id}';"  
-        )
+        db.run(f"UPDATE public.orders SET status = 'cancelled' WHERE id = '{booked.order_id}';")
         monkeypatch.setattr(apply_mod, "_pending_service_lines", lambda *_a, **_k: [pending])
         with pytest.raises(AppError) as exc:
             _place(db, service, [(product, 1, 40_000)])

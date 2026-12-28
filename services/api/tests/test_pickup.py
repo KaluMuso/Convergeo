@@ -10,6 +10,7 @@ import pytest
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.main import create_app
+from app.services.orders.audit import run_sql_script
 from app.services.orders.state import (
     ActorRole,
     OrderEvent,
@@ -107,6 +108,22 @@ def _insert_pickup_order(
     )
 
 
+def _insert_success_payment(conn: PgConn, checkout_group_id: str) -> None:
+    """Goods bought with prepayment are handed over only once the payment has succeeded."""
+    payment_id = str(uuid.uuid4())
+    result = conn.run(
+        f"""
+        INSERT INTO public.payments (
+          id, checkout_group_id, provider, rail, lenco_reference, amount_ngwee, status
+        ) VALUES (
+          '{payment_id}', '{checkout_group_id}', 'lenco', 'mtn', 'pay-{payment_id}',
+          10000, 'success'
+        );
+        """
+    )
+    assert result.ok, result.error
+
+
 def _order_status(conn: PgConn, order_id: str) -> str:
     result = conn.run(f"SELECT status FROM public.orders WHERE id = '{order_id}';")
     assert result.ok and result.rows
@@ -125,6 +142,7 @@ def _prepare_ready_pickup_order(conn: PgConn) -> tuple[str, str]:
     order_id = str(uuid.uuid4())
     group_id = str(uuid.uuid4())
     _insert_pickup_order(conn, order_id=order_id, checkout_group_id=group_id)
+    _insert_success_payment(conn, group_id)
     issued = issue_pickup_tokens(order_id=order_id)
     return order_id, issued.qr_token
 
@@ -146,6 +164,7 @@ class TestPickupIssueAndVerify:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         issued = issue_pickup_tokens(order_id=order_id)
 
         result = verify_pickup_by_pin(
@@ -169,6 +188,7 @@ class TestPickupIssueAndVerify:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         issued = issue_pickup_tokens(order_id=order_id)
         before_audit = count_audit_events(order_id)
 
@@ -189,6 +209,7 @@ class TestPickupSingleUse:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         issued = issue_pickup_tokens(order_id=order_id)
 
         verify_pickup_by_qr(
@@ -210,6 +231,7 @@ class TestPickupSingleUse:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         issued = issue_pickup_tokens(order_id=order_id)
 
         def attempt() -> str:
@@ -234,11 +256,97 @@ class TestPickupSingleUse:
 
 
 @pytest.mark.usefixtures("db", "db_url_env")
+class TestPickupIsOneStep:
+    """Collected and delivered are saved together or not at all."""
+
+    def _cut_connection_before_commit(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        def cut(script: str) -> Any:
+            if "UPDATE public.orders" in script:
+                head, commit, tail = script.rpartition("COMMIT;")
+                assert commit
+                script = f"{head}SELECT pg_terminate_backend(pg_backend_pid());\n{commit}{tail}"
+            return run_sql_script(script)
+
+        monkeypatch.setattr("app.services.orders.state.run_sql_script", cut)
+
+    def test_lost_connection_saves_nothing_and_a_repeat_scan_finishes(
+        self, db: PgConn, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        order_id, qr_token = _prepare_ready_pickup_order(db)
+        with monkeypatch.context() as patch:
+            self._cut_connection_before_commit(patch)
+            with pytest.raises(RuntimeError, match="order transition failed"):
+                verify_pickup_by_qr(qr_token=qr_token, vendor_id=SHOP_A, actor_id=VENDOR_A_OWNER)
+        assert _order_status(db, order_id) == "ready"
+        assert not _pickup_collected(db, order_id)
+        assert count_audit_events(order_id) == 0
+
+        verify_pickup_by_qr(qr_token=qr_token, vendor_id=SHOP_A, actor_id=VENDOR_A_OWNER)
+        assert _order_status(db, order_id) == "delivered"
+        assert _pickup_collected(db, order_id)
+        assert count_audit_events(order_id) == 1
+
+    def test_repeat_scan_finishes_an_order_left_collected_but_ready(self, db: PgConn) -> None:
+        order_id, qr_token = _prepare_ready_pickup_order(db)
+        collected_at = "2026-12-01 10:00:00+00"
+        stuck = db.run(
+            f"UPDATE public.orders SET pickup_collected_at = '{collected_at}' "
+            f"WHERE id = '{order_id}';"
+        )
+        assert stuck.ok, stuck.error
+
+        verify_pickup_by_qr(qr_token=qr_token, vendor_id=SHOP_A, actor_id=VENDOR_A_OWNER)
+        assert _order_status(db, order_id) == "delivered"
+        kept = db.run(
+            f"SELECT pickup_collected_at = '{collected_at}' FROM public.orders "
+            f"WHERE id = '{order_id}';"
+        )
+        assert kept.rows == ["t"]
+        with pytest.raises(AppError) as exc:
+            verify_pickup_by_qr(qr_token=qr_token, vendor_id=SHOP_A, actor_id=VENDOR_A_OWNER)
+        assert exc.value.code == "pickup_already_claimed"
+
+    @pytest.mark.parametrize("refusal", ["unpaid", "not the owner"])
+    def test_a_refused_scan_records_nothing(self, db: PgConn, refusal: str) -> None:
+        order_id, group_id = str(uuid.uuid4()), str(uuid.uuid4())
+        _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        if refusal != "unpaid":
+            _insert_success_payment(db, group_id)
+        issued = issue_pickup_tokens(order_id=order_id)
+        with pytest.raises(AppError) as exc:
+            verify_pickup_by_qr(
+                qr_token=issued.qr_token,
+                vendor_id=SHOP_A,
+                actor_id=VENDOR_A_OWNER if refusal == "unpaid" else VENDOR_B_OWNER,
+            )
+        assert exc.value.code == ("order_payment_required" if refusal == "unpaid" else "forbidden")
+        assert _order_status(db, order_id) == "ready"
+        assert not _pickup_collected(db, order_id)
+
+    def test_a_code_reissued_during_the_scan_is_refused(
+        self, db: PgConn, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        order_id, qr_token = _prepare_ready_pickup_order(db)
+
+        def reissue_first(**kwargs: Any) -> Any:
+            issue_pickup_tokens(order_id=order_id, reissue=True)
+            return transition_order(**kwargs)
+
+        monkeypatch.setattr("app.services.pickup.verify.transition_order", reissue_first)
+        with pytest.raises(AppError) as exc:
+            verify_pickup_by_qr(qr_token=qr_token, vendor_id=SHOP_A, actor_id=VENDOR_A_OWNER)
+        assert exc.value.code == "pickup_token_stale"
+        assert _order_status(db, order_id) == "ready"
+        assert not _pickup_collected(db, order_id)
+
+
+@pytest.mark.usefixtures("db", "db_url_env")
 class TestPickupAuthzAndStaleTokens:
     def test_wrong_vendor_verify_rejected(self, db: PgConn) -> None:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         issued = issue_pickup_tokens(order_id=order_id)
 
         with pytest.raises(AppError) as exc:
@@ -255,6 +363,7 @@ class TestPickupAuthzAndStaleTokens:
         order_id = str(uuid.uuid4())
         group_id = str(uuid.uuid4())
         _insert_pickup_order(db, order_id=order_id, checkout_group_id=group_id)
+        _insert_success_payment(db, group_id)
         first = issue_pickup_tokens(order_id=order_id)
         reissued = issue_pickup_tokens(order_id=order_id, reissue=True)
         assert reissued.token_version == first.token_version + 1
@@ -375,6 +484,7 @@ class TestMigration0017:
             checkout_group_id=group_id,
             status="processing",
         )
+        _insert_success_payment(db, group_id)
         transition_order(
             order_id=order_id,
             event=OrderEvent.READY_FOR_PICKUP,

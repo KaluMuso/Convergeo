@@ -98,7 +98,7 @@ export function Breadcrumbs({
               ) : (
                 <LinkComponent
                   href={entry.href!}
-                  className="truncate rounded-sm text-primary hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
+                  className="inline-block min-w-11 truncate rounded-sm text-primary leading-[2.75rem] hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
                 >
                   {entry.label}
                 </LinkComponent>

@@ -1,0 +1,68 @@
+{
+  "en": {
+    "compliance": {
+      "startConfirmation": "WhatsApp messages from Convergeo are on again. Your email settings have not changed. Reply STOP to stop WhatsApp messages.",
+      "startKeyword": "START",
+      "stopConfirmation": "You will not get any more WhatsApp messages from Convergeo. Your email settings have not changed, and order updates still go to your email if we have it. Reply START to turn WhatsApp back on.",
+      "stopKeyword": "STOP",
+      "stopReply": "Reply STOP to opt out."
+    },
+    "inbound": {
+      "noOrders": "We could not find a recent order for this number. Our team will reply here soon.",
+      "orderStatus": {
+        "cancelled": "Order {ref} was cancelled. If you paid, your refund follows the usual process.",
+        "completed": "Order {ref} is complete. Thank you for shopping on Convergeo.",
+        "confirmed": "Order {ref} was accepted by the shop and is being prepared.",
+        "delivered": "Order {ref} was delivered. Thank you for shopping on Convergeo.",
+        "placed": "Order {ref} is placed and waiting for the shop to accept it.",
+        "processing": "Order {ref} is being prepared.",
+        "ready": "Order {ref} is ready for pickup or for the courier.",
+        "shipped": "Order {ref} is out for delivery."
+      }
+    }
+  },
+  "fr": {
+    "compliance": {
+      "startConfirmation": "Les messages WhatsApp de Convergeo sont réactivés. Vos réglages d'e-mail n'ont pas changé. Répondez STOP pour arrêter les messages WhatsApp.",
+      "startKeyword": "START",
+      "stopConfirmation": "Vous ne recevrez plus de messages WhatsApp de Convergeo. Vos réglages d'e-mail n'ont pas changé, et les nouvelles de vos commandes arrivent toujours par e-mail si nous avons votre adresse. Répondez START pour réactiver WhatsApp.",
+      "stopKeyword": "STOP",
+      "stopReply": "Répondez STOP pour vous désabonner."
+    },
+    "inbound": {
+      "noOrders": "Nous n'avons trouvé aucune commande récente pour ce numéro. Notre équipe vous répondra bientôt ici.",
+      "orderStatus": {
+        "cancelled": "La commande {ref} a été annulée. Si vous avez payé, le remboursement suit la procédure habituelle.",
+        "completed": "La commande {ref} est terminée. Merci d'avoir acheté sur Convergeo.",
+        "confirmed": "La commande {ref} a été acceptée par la boutique et est en préparation.",
+        "delivered": "La commande {ref} a été livrée. Merci d'avoir acheté sur Convergeo.",
+        "placed": "La commande {ref} est passée et attend l'acceptation de la boutique.",
+        "processing": "La commande {ref} est en préparation.",
+        "ready": "La commande {ref} est prête pour le retrait ou le coursier.",
+        "shipped": "La commande {ref} est en cours de livraison."
+      }
+    }
+  },
+  "zh": {
+    "compliance": {
+      "startConfirmation": "Convergeo 的 WhatsApp 消息已重新开启。您的电子邮件设置没有改变。回复 STOP 可停止 WhatsApp 消息。",
+      "startKeyword": "START",
+      "stopConfirmation": "您将不再收到 Convergeo 的 WhatsApp 消息。您的电子邮件设置没有改变；如果我们有您的邮箱，订单更新仍会发送到邮箱。回复 START 可重新开启 WhatsApp。",
+      "stopKeyword": "STOP",
+      "stopReply": "回复 STOP 退订。"
+    },
+    "inbound": {
+      "noOrders": "未找到此号码的近期订单。我们的团队很快会在此回复您。",
+      "orderStatus": {
+        "cancelled": "订单 {ref} 已取消。如已付款,退款将按常规流程处理。",
+        "completed": "订单 {ref} 已完成。感谢您在 Convergeo 购物。",
+        "confirmed": "店铺已接受订单 {ref},正在准备中。",
+        "delivered": "订单 {ref} 已送达。感谢您在 Convergeo 购物。",
+        "placed": "订单 {ref} 已提交,等待店铺接单。",
+        "processing": "订单 {ref} 正在准备中。",
+        "ready": "订单 {ref} 已备好,可自取或由快递员取件。",
+        "shipped": "订单 {ref} 正在配送中。"
+      }
+    }
+  }
+}

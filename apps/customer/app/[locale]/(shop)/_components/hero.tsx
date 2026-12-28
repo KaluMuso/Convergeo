@@ -118,7 +118,7 @@ export function HomeHero({ slot, locale, t }: HomeHeroProps) {
 
   const primaryHref = withLocaleHref(
     locale,
-    readPayloadString(payload, "primary_cta_href") ?? `/${locale}/search`,
+    readPayloadString(payload, "primary_cta_href") ?? `/${locale}/c/all`,
   );
   const secondaryHref = withLocaleHref(
     locale,
@@ -154,19 +154,6 @@ export function HomeHero({ slot, locale, t }: HomeHeroProps) {
           .filter((entry): entry is { label: string; value: string; key: string } => entry !== null)
       : undefined;
 
-  const slides =
-    variantKey === "carousel"
-      ? [
-          {
-            key: "primary",
-            title,
-            subtitle,
-            media,
-            cta: primaryCta,
-          },
-        ]
-      : undefined;
-
   return (
     <HeroVariant
       eyebrow={eyebrow}
@@ -176,7 +163,6 @@ export function HomeHero({ slot, locale, t }: HomeHeroProps) {
       secondaryCta={secondaryCta}
       media={media}
       stats={stats}
-      slides={slides}
     />
   );
 }
