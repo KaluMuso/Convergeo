@@ -64,9 +64,7 @@ def _client(*hidden: bool, same_time: bool = False) -> FakeClient:
                 "updated_at": _changed(0 if same_time else index),
             }
         )
-        client.table("vendor_listings").rows.append(
-            {"id": f"l{index:05d}", "wholesale": wholesale}
-        )
+        client.table("vendor_listings").rows.append({"id": f"l{index:05d}", "wholesale": wholesale})
     return client
 
 

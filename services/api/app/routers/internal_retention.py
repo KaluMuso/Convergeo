@@ -232,7 +232,7 @@ def _read_matches(
             return found + _shown_to_shoppers(client, page), None
         cursor = str(page[-1]["updated_at"])
         tied = fetch_all_rows(
-            lambda: _search_matches(client, search, after=after).eq("updated_at", cursor)
+            lambda at=cursor: _search_matches(client, search, after=after).eq("updated_at", at)
         )
         batch = [row for row in page if str(row["updated_at"]) != cursor] + tied
         found += _shown_to_shoppers(client, batch)
