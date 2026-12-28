@@ -504,6 +504,26 @@ async def test_a_message_still_being_parked_holds_the_others_of_the_order(
     assert client.tables["notification_outbox"][1]["status"] == "failed"
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("marked", [False, True])
+async def test_with_the_email_off_a_parked_order_still_waits_and_parks_the_next(
+    marked: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, "false")
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    message = _held_for(_row("email", "order_delivered"), timedelta(hours=3))
+    others: list[dict[str, Any]] = []
+    if marked:
+        message["payload"][delivered_email.HELD_KEY][delivered_email.PARKING_MARK] = "1"
+    else:
+        parked = {**_row("sms", "order_delivered"), "status": "failed"}
+        parked["payload"]["failure_reason"] = delivered_email.PARKED_REASON
+        others = [parked]
+    client, email, _ = await _dispatch([*others, message], frozenset({"email"}))
+    assert email == []
+    assert client.tables["notification_outbox"][-1]["status"] == "failed"
+
+
 class _ReadOnlyAuditTable(_Table):
     def execute(self) -> SimpleNamespace:
         if self._op == "insert":
