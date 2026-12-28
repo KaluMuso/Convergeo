@@ -35,7 +35,7 @@ vi.mock("./home-feed/ad-tracker", () => ({
 }));
 
 describe("HomeHeroCarousel curated slide media", () => {
-  it("uses plain panel for the office slide when its demo photo is withheld", () => {
+  it("keeps illustrations on alwaysShown slides but plain panel on withheld office art", () => {
     process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME = "demo";
 
     render(
@@ -44,14 +44,24 @@ describe("HomeHeroCarousel curated slide media", () => {
       </NextIntlClientProvider>,
     );
 
-    const slides = document.querySelectorAll("[data-slide]");
-    const officeSlide = [...slides].find((el) => el.getAttribute("data-slide") === "office");
-    expect(officeSlide).toHaveAttribute("data-has-media", "0");
-    expect(officeSlide?.querySelector('[data-testid="cloudinary-slide"]')).toBeNull();
+    const slide = (key: string) =>
+      [...document.querySelectorAll("[data-slide]")].find(
+        (el) => el.getAttribute("data-slide") === key,
+      );
 
-    const marketplace = [...slides].find((el) => el.getAttribute("data-slide") === "marketplace");
-    expect(marketplace).toHaveAttribute("data-has-media", "1");
-    expect(marketplace?.querySelector('[data-testid="brand-illustration"]')).toBeInTheDocument();
+    expect(slide("office")).toHaveAttribute("data-has-media", "0");
+    expect(slide("office")?.querySelector('[data-testid="cloudinary-slide"]')).toBeNull();
+    expect(slide("office")?.querySelector('[data-testid="brand-illustration"]')).toBeNull();
+
+    for (const key of ["protection", "sell"] as const) {
+      expect(slide(key)).toHaveAttribute("data-has-media", "1");
+      expect(slide(key)?.querySelector('[data-testid="brand-illustration"]')).toBeInTheDocument();
+    }
+
+    expect(slide("marketplace")).toHaveAttribute("data-has-media", "1");
+    expect(
+      slide("marketplace")?.querySelector('[data-testid="brand-illustration"]'),
+    ).toBeInTheDocument();
 
     delete process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
   });

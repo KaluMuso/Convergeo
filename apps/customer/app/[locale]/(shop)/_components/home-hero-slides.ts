@@ -1,8 +1,8 @@
 /**
- * Curated fallback hero imagery for the default (no-campaign) home carousel.
- * Slide 1 is the brand illustration; the rest use seeded Cloudinary demo
- * category art on Cloudinary (`categories/2026-12/*`) — see
- * `docs/ops/category-photos-2026-12.md`.
+ * Curated fallback hero slides for the default (no-campaign) home carousel.
+ * Slide 1 is the brand illustration; category slides use `categories/2026-12/*`
+ * on Cloudinary (see `docs/ops/category-photos-2026-12.md`). `alwaysShown`
+ * slides keep the illustration when they carry no category photo.
  */
 export type HomeHeroSlideDef = {
   key: string;

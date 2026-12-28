@@ -146,7 +146,7 @@ export function HomeHeroCarousel({
             sizes="100vw"
             className="h-full w-full [&_img]:h-full [&_img]:w-full [&_img]:object-cover"
           />
-        ) : isPrimary ? (
+        ) : isPrimary || def.alwaysShown ? (
           <HeroIllustration priority={priority} />
         ) : undefined,
         cta:
