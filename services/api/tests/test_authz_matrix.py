@@ -229,6 +229,10 @@ SIGNED_LINK_ROUTES: frozenset[tuple[str, str]] = frozenset(
         # alert, GET only redirects to the page and POST only turns that alert off.
         ("GET", "/alerts/unsubscribe"),
         ("POST", "/alerts/unsubscribe"),
+        # Same for marketing email: the token names one customer and POST only withdraws
+        # that customer's "Send me offers" email consent.
+        ("GET", "/marketing-email/unsubscribe"),
+        ("POST", "/marketing-email/unsubscribe"),
     }
 )
 

@@ -54,6 +54,7 @@ export function PreferencesForm({
   const api = createAccountApiClient(() => accessToken);
 
   const [prefs, setPrefs] = useState(initialPrefs);
+  const [savedPrefs, setSavedPrefs] = useState(initialPrefs);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<string | undefined>();
   const [error, setError] = useState<string | undefined>();
@@ -65,8 +66,22 @@ export function PreferencesForm({
     setStatus(undefined);
 
     try {
-      const updated = await api.patchPreferences(prefs);
-      setPrefs(withResolvedWhatsappPrefs(updated));
+      // Send only what was changed here: an old tab must not switch offers back on
+      // after the customer has unsubscribed from the link in an email.
+      const changed = Object.fromEntries(
+        Object.entries(prefs).filter(
+          ([key, value]) => value !== savedPrefs[key as keyof NotificationPrefs],
+        ),
+      );
+      // The API refuses an empty change, and there is nothing to save anyway.
+      if (Object.keys(changed).length === 0) {
+        setStatus(labels.saved);
+        return;
+      }
+      const updated = await api.patchPreferences(changed);
+      const next = withResolvedWhatsappPrefs(updated);
+      setPrefs(next);
+      setSavedPrefs(next);
       setStatus(labels.saved);
       router.refresh();
     } catch {

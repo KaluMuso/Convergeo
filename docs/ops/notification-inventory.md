@@ -142,6 +142,7 @@ then fails as `delivered_email_recipient_unreadable`, and the ordinary message i
 | `birthday_greeting`       | customer | Birthday offer              | none           | DB trigger on outbox | yes                   |
 | `price_drop_alert`        | customer | Saved item price drop       | orders@ (off)  | -                    | no                    |
 | `back_in_stock_alert`     | customer | Saved item restocked        | orders@ (off)  | -                    | no                    |
+| `weekly_picks`            | customer | Weekly picks (opt-in)       | offers@ (off)  | -                    | no                    |
 | `saved_search_alert`      | customer | Saved search match          | none           | -                    | no                    |
 | `review_request`          | customer | Review nudge                | orders@        | -                    | no                    |
 | `abandoned_cart_recovery` | customer | Cart nudge                  | orders@        | -                    | no                    |
@@ -167,5 +168,20 @@ then fails as `delivered_email_recipient_unreadable`, and the ordinary message i
   Before switching it on or off, let queued alert rows drain: a row queued in one mode is
   not sent correctly in the other. The tick uses up alerts while emails are off, so a
   restock alert that fired then does not email later.
+- Weekly picks (#1388) is off by default (`WEEKLY_PICKS_EMAILS`, plus
+  `ALERT_UNSUBSCRIBE_SECRET`). Rules:
+  - Only customers with email on, "Send me offers" on **and** its recorded time. Checked when
+    queued, when dispatched and again right before sending.
+  - At most one per customer per Lusaka calendar week, at least 6 days apart, and no product
+    repeated within 4 weeks, whichever shop offers it. Quiet hours hold it until 07:00; one held into
+    the next week is dropped.
+  - 3 to 6 items from the customer's recent views, cart and purchases ("For you" ranking).
+    Price, stock, shop and product are read again at send time. No recent activity or fewer
+    than 3 items means no email.
+  - Unsubscribe turns off "Send me offers" only, which also stops price-drop emails; order emails, back-in-stock and saved-search alerts stay on.
+  - **Nothing calls it yet.** To run it, POST `/internal/retention/weekly-picks-tick` with
+    `X-Internal-Token` once a week in daytime, Tuesday to Friday, and repeat with
+    `?after=<next_cursor>` until `next_cursor` is null. Re-running is safe. No n8n workflow
+    has been added.
 - `order_status_changed` and the lifecycle `order_confirmed`/`order_shipped` can both fire
   for one vendor action; customers may see two bell rows (pre-existing).

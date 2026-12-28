@@ -11,6 +11,7 @@ returns ``[]``.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from app.core.site_url import public_site_url
@@ -133,9 +134,33 @@ def _related_picks(client: Any, order_id: str, *, template: str) -> list[dict[st
             continue
         seen.add(lid)
         pool.append(row)
+
+    def rank(row: dict[str, Any], product: dict[str, Any]) -> int:
+        same_vendor = str(row["vendor_id"]) == vendor_id
+        same_cat = bool(category_id) and str(product.get("category_id")) == category_id
+        # 0 = same vendor and category, 1 = same vendor, 2 = same category elsewhere
+        return 0 if same_vendor and same_cat else 1 if same_vendor else 2
+
+    picks = display_picks(client, pool, utm_medium="order", utm_campaign=template, rank=rank)
+    return [pick for _id, pick in picks] if len(picks) >= MIN_PICKS else []
+
+
+def display_picks(
+    client: Any,
+    pool: list[dict[str, Any]],
+    *,
+    utm_medium: str,
+    utm_campaign: str,
+    rank: Callable[[dict[str, Any], dict[str, Any]], int] | None = None,
+) -> list[tuple[str, dict[str, Any]]]:
+    """``(listing id, display dict)`` for up to ``MAX_PICKS`` listings customers may see.
+
+    ``pool`` rows are ``vendor_listings`` rows the caller already filtered for status, stock
+    and wholesale. This drops hidden products, inactive or demo-only vendors, demo listings,
+    items without a genuine photo and repeats of one product. Order is kept unless ``rank``.
+    """
     if not pool:
         return []
-
     product_ids = sorted({str(r["product_id"]) for r in pool})
     products = {
         str(p["id"]): p
@@ -163,17 +188,11 @@ def _related_picks(client: Any, order_id: str, *, template: str) -> list[dict[st
         )
     }
 
-    def rank(row: dict[str, Any]) -> tuple[int, int]:
-        same_vendor = str(row["vendor_id"]) == vendor_id
-        same_cat = bool(category_id) and (
-            str(products.get(str(row["product_id"]), {}).get("category_id")) == category_id
-        )
-        # 0 = same vendor and category, 1 = same vendor, 2 = same category elsewhere
-        return (0 if same_vendor and same_cat else 1 if same_vendor else 2, 0)
-
-    picks: list[dict[str, Any]] = []
+    if rank is not None:
+        pool = sorted(pool, key=lambda row: rank(row, products.get(str(row["product_id"]), {})))
+    picks: list[tuple[str, dict[str, Any]]] = []
     picked_products: set[str] = set()
-    for row in sorted(pool, key=rank):
+    for row in pool:
         product = products.get(str(row["product_id"]))
         public_id = images.get(str(row["id"]), "")
         # AI illustrations are not the "genuine photo" this block promises.
@@ -190,19 +209,19 @@ def _related_picks(client: Any, order_id: str, *, template: str) -> list[dict[st
         compare_at = row.get("compare_at_ngwee")
         compare_at = compare_at if isinstance(compare_at, int) else None
         picked_products.add(str(row["product_id"]))
-        picks.append(
-            {
-                "title": str(row.get("title_override") or product.get("name") or "Item")[:120],
-                "price_ngwee": price,
-                "compare_at_ngwee": compare_at,
-                "discount_percent": discount_percent(price, compare_at),
-                "image_url": image,
-                "item_url": (
-                    f"{public_site_url()}/en/p/{product['slug']}"
-                    f"?utm_source=email&utm_medium=order&utm_campaign={template}"
-                ),
-            }
-        )
+        pick = {
+            "title": str(row.get("title_override") or product.get("name") or "Item")[:120],
+            "price_ngwee": price,
+            "compare_at_ngwee": compare_at,
+            "discount_percent": discount_percent(price, compare_at),
+            "image_url": image,
+            "item_url": (
+                f"{public_site_url()}/en/p/{product['slug']}"
+                f"?listing={row['id']}"  # the shop whose price the email shows
+                f"&utm_source=email&utm_medium={utm_medium}&utm_campaign={utm_campaign}"
+            ),
+        }
+        picks.append((str(row["id"]), pick))
         if len(picks) == MAX_PICKS:
             break
-    return picks if len(picks) >= MIN_PICKS else []
+    return picks

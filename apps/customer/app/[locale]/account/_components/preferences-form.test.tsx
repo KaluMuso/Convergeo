@@ -115,11 +115,7 @@ describe("PreferencesForm", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
-      expect(patchPreferences).toHaveBeenCalledWith({
-        whatsapp: true,
-        sms: true,
-        email: true,
-      }),
+      expect(patchPreferences).toHaveBeenCalledWith({ whatsapp: true }),
     );
     await waitFor(() => expect(screen.getByRole("switch", { name: /WhatsApp/ })).toBeChecked());
   });
@@ -142,12 +138,34 @@ describe("PreferencesForm", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
-      expect(patchPreferences).toHaveBeenCalledWith({
-        whatsapp: true,
-        sms: true,
-        email: true,
-        marketing_email: true,
-      }),
+      expect(patchPreferences).toHaveBeenCalledWith({ marketing_email: true }),
+    );
+  });
+
+  it("says Saved without calling the API when nothing changed", async () => {
+    const user = userEvent.setup();
+    renderForm({ whatsapp: true, sms: true, email: true });
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
+    expect(patchPreferences).not.toHaveBeenCalled();
+  });
+
+  it("never re-sends an untouched offers switch from a tab left open", async () => {
+    patchPreferences.mockResolvedValue({
+      notif_prefs: { whatsapp: false, sms: true, email: true, marketing_email: false },
+      onboarding: { interests: [], completed_at: null },
+    });
+    const user = userEvent.setup();
+    renderForm({ whatsapp: true, sms: true, email: true, marketing_email: true } as never);
+
+    await user.click(screen.getByRole("switch", { name: /WhatsApp/ }));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(patchPreferences).toHaveBeenCalledWith({ whatsapp: false }));
+    await waitFor(() =>
+      expect(screen.getByRole("switch", { name: /Send me offers/ })).not.toBeChecked(),
     );
   });
 });

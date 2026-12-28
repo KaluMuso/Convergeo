@@ -45,6 +45,7 @@ from app.services.notifications.fallback import (
     resolve_primary_channel,
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
+from app.services.notifications.weekly_picks_email import WEEKLY_PICKS_TEMPLATE, with_live_picks
 from app.services.orders.delivered_email import (
     DELIVERED_REPORT_TEMPLATE,
     HELD_KEY,
@@ -179,6 +180,7 @@ TEMPLATE_CLASSIFICATION: dict[str, TemplateClass] = {
     "vendor_weekly_digest": TemplateClass.MARKETING,
     "vendor_onboarding_nudge": TemplateClass.MARKETING,
     "stale_listing_alert": TemplateClass.MARKETING,
+    "weekly_picks": TemplateClass.MARKETING,
 }
 
 
@@ -216,7 +218,13 @@ EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset(
 #: 27 Dec 2026). Back in stock and saved search alerts, which the customer asked for one by
 #: one, review requests (own topic setting) and vendor emails are not.
 OFFERS_EMAIL_TEMPLATES: frozenset[str] = frozenset(
-    {"birthday_greeting", "abandoned_cart_recovery", "points_earned", "price_drop_alert"}
+    {
+        "birthday_greeting",
+        "abandoned_cart_recovery",
+        "points_earned",
+        "price_drop_alert",
+        WEEKLY_PICKS_TEMPLATE,
+    }
 )
 
 
@@ -820,14 +828,15 @@ class NotificationDispatcher:
 
         requested_channel = str(fresh.get("channel", "whatsapp"))
         alert_email = is_alert_email(template_name)
+        weekly_picks = template_name == WEEKLY_PICKS_TEMPLATE
         answers_the_person = template_name in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
         channel = (
             # A sign-in code or the answer to STOP goes where the person is waiting for it, and
             # an order email never turns into the WhatsApp message that has just failed.
             # A message that only exists as email still follows the person's email setting below.
-            # Price-drop / back-in-stock alerts exist only as email.
+            # Price-drop / back-in-stock alerts and weekly picks exist only as email.
             "email"
-            if alert_email
+            if alert_email or weekly_picks
             else requested_channel
             if (requested_channel == "whatsapp" and answers_the_person)
             or (
@@ -1066,6 +1075,11 @@ class NotificationDispatcher:
                 send_payload = with_alert_facts(
                     self.client, template_name, payload_dict, str(recipient_id)
                 )
+            elif weekly_picks:
+                # Live switch, account, price, stock and visibility; None = nothing honest to send.
+                send_payload = with_live_picks(
+                    self.client, payload_dict, str(recipient_id), now=now
+                )
             else:
                 send_payload = resolve_pickup_secrets(self.client, payload_dict)
         except (PinResolveTransientError, AlertFactsUnavailable):
@@ -1075,8 +1089,14 @@ class NotificationDispatcher:
         if send_payload is None:
             # Token re-issued, order no longer ready, or unresolvable: sending a stale
             # or missing PIN would mislead the customer. Close the row without sending.
-            # Same for an alert that was turned off or is no longer true.
-            reason = "alert_no_longer_valid" if alert_email else "pickup_pin_unavailable"
+            # Same for an alert that was turned off or is no longer true, and stale picks.
+            reason = (
+                "alert_no_longer_valid"
+                if alert_email
+                else "picks_no_longer_valid"
+                if weekly_picks
+                else "pickup_pin_unavailable"
+            )
             self.mark_suppressed(row_id, reason=reason, payload=original_payload)
             return "skipped"
 
@@ -1219,7 +1239,11 @@ class NotificationDispatcher:
         template = fresh.get("template") if isinstance(fresh.get("template"), str) else None
         if attempts >= self._max_attempts:
             reason = (
-                "alert_lookup_failed" if is_alert_email(template) else "pickup_pin_lookup_failed"
+                "alert_lookup_failed"
+                if is_alert_email(template)
+                else "picks_lookup_failed"
+                if template == WEEKLY_PICKS_TEMPLATE
+                else "pickup_pin_lookup_failed"
             )
             if self.mark_failed(
                 row_id, attempts=attempts, payload={**payload, FAILURE_REASON_KEY: reason}
@@ -1242,8 +1266,8 @@ class NotificationDispatcher:
             logger.warning("consent re-check failed; not sending", extra=error_fields())
             return False
         if not fresh_recipient:
-            if is_alert_email(template_name):
-                raise AlertFactsUnavailable  # a failed read, not a STOP: retry the alert
+            if is_alert_email(template_name) or template_name == WEEKLY_PICKS_TEMPLATE:
+                raise AlertFactsUnavailable  # a failed read, not a STOP: retry
             return False
         raw = fresh_recipient.get("notif_prefs")
         prefs = raw if isinstance(raw, dict) else {}
