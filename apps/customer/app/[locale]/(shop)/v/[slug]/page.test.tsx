@@ -195,7 +195,30 @@ describe("Business Home SEO metadata", () => {
 
   it("noindexes a missing business", async () => {
     const metadata = await generateMetadata({ params: params("nope") });
+    expect(metadata.title).toBe("Shop not found");
     expect(metadata.robots).toEqual({ index: false, follow: false });
+  });
+});
+
+describe("Business Home missing shop", () => {
+  it("shows shop not found with a link to all shops when the API answers 404", async () => {
+    render(await VendorProfilePage({ params: params("nope") }));
+    expect(screen.getByTestId("vendor-not-found")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Shop not found" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Browse all shops" })).toHaveAttribute(
+      "href",
+      "/en/vendors",
+    );
+  });
+
+  it("still shows connection error copy when the API cannot be reached", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 503 })),
+    );
+    render(await VendorProfilePage({ params: params("mama-chanda") }));
+    expect(screen.getByTestId("vendor-unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Shop unavailable")).toBeInTheDocument();
   });
 });
 
