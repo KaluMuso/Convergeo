@@ -67,6 +67,8 @@ export type FindUsLabels = {
   day: (day: DaySchedule["day"]) => string;
   open: string;
   closed: string;
+  /** Shown on a public holiday; never changes open or closed. */
+  holidayNote?: string;
 };
 
 export function FindUsSection({
@@ -97,7 +99,13 @@ export function FindUsSection({
               <p className="m-0 font-semibold text-text">{branch.landmark}</p>
               <OpenStatus
                 schedule={branch.schedule}
-                labels={{ open: labels.open, closed: labels.closed }}
+                labels={{
+                  open: labels.open,
+                  closed: labels.closed,
+                  ...(labels.holidayNote
+                    ? { holidayNote: labels.holidayNote }
+                    : {}),
+                }}
               />
             </div>
             {branch.schedule.length > 0 ? (

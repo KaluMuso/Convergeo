@@ -165,6 +165,7 @@ function buildCheckoutLabels(locale: string, messages: AbstractIntlMessages): Ch
       continue: t("checkout.fulfilment.continue"),
       subtotal: t("checkout.fulfilment.subtotal"),
       deliveryFees: t("checkout.fulfilment.deliveryFees"),
+      deliveryFeesPending: t("checkout.fulfilment.deliveryFeesPending"),
       total: t("checkout.fulfilment.total"),
       loading: t("checkout.contact.loading"),
       error: t("checkout.error"),

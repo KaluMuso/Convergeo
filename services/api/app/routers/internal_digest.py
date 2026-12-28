@@ -32,7 +32,8 @@ _INTERNAL_TOKEN_ENV = "INTERNAL_DIGEST_TOKEN"
 _DEFAULT_INTERNAL_TOKEN = "dev-internal-digest"
 
 PENDING_PAYOUT_STATUS = "pending"
-PENDING_KYC_STATUS = "pending"
+# kyc_records has no "pending" status (migration 0056); a record waits as submitted or under_review.
+PENDING_KYC_STATUSES = ("submitted", "under_review")
 OPEN_FLAG_STATUS = "open"
 
 
@@ -98,14 +99,16 @@ def _rows(response: Any) -> list[dict[str, Any]]:
     return []
 
 
-def _count_with_status(service_client: ServiceRoleClient, table: str, status: str) -> int:
-    response = (
-        service_client.client.table(table)
-        .select("id", count="exact")
-        .eq("status", status)
-        .limit(0)
-        .execute()
+def _count_with_status(
+    service_client: ServiceRoleClient, table: str, status: str | tuple[str, ...]
+) -> int:
+    query = service_client.client.table(table).select("id", count="exact")
+    query = (
+        query.in_("status", list(status))
+        if isinstance(status, tuple)
+        else query.eq("status", status)
     )
+    response = query.limit(0).execute()
     count = getattr(response, "count", None)
     if isinstance(count, int):
         return count
@@ -149,7 +152,7 @@ def build_digest(service_client: ServiceRoleClient) -> DigestOut:
         orders=_orders_digest(service_client),
         payouts_due=_payouts_due(service_client),
         reconciliation=_latest_reconciliation(service_client),
-        kyc_queue_depth=_count_with_status(service_client, "kyc_records", PENDING_KYC_STATUS),
+        kyc_queue_depth=_count_with_status(service_client, "kyc_records", PENDING_KYC_STATUSES),
         flags_pending=_count_with_status(service_client, "flags", OPEN_FLAG_STATUS),
         points_liability=_points_liability(),
     )

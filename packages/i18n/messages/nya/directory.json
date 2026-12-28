@@ -1,7 +1,7 @@
 {
   "index": {
     "title": "Directory ya mabizinesi",
-    "subtitle": "Pezani ogulitsa ndi mabizinesi mu Zambia yonse",
+    "subtitle": "⚠ Discover sellers and businesses in Lusaka",
     "results": "{count, plural, one {# business} other {# mabizinesi}}",
     "searchPlaceholder": "Sakani mabizinesi",
     "searchLabel": "Sakani mu directory",
@@ -11,12 +11,12 @@
     "pilotBannerNoCap": "⚠ Mobile Money · Lusaka delivery",
     "recruit": {
       "title": "⚠ Gulitsani pa Convergeo",
-      "body": "⚠ No monthly fee. Reach buyers across Zambia with Mobile Money checkout.",
-      "payout": "⚠ Paid within 24 hours once your balance reaches {threshold}.",
-      "payoutNoThreshold": "⚠ Paid within 24 hours once you are eligible for payout."
+      "body": "⚠ No monthly fee. Selling is by invitation during the pilot.",
+      "payout": "⚠ Paid by the next working day, Monday to Saturday, once your balance reaches {threshold}.",
+      "payoutNoThreshold": "⚠ Paid by the next working day, Monday to Saturday, once you are eligible for payout."
     },
-    "becomeVendor": "Khalani vendor",
-    "heroPitch": "Lembani business yanu, fikitsani makasitomala mu Zambia yonse, ndi kulandira ndalama motetezeka."
+    "becomeVendor": "⚠ Book a visit",
+    "heroPitch": "⚠ List your business, reach customers in Lusaka, and get paid securely."
   },
   "filters": {
     "heading": "Filters",
@@ -116,6 +116,7 @@
       "directionsTo": "Directions to {place}",
       "openNow": "Open now",
       "closedNow": "Closed now",
+      "holidayNote": "⚠ Public holiday today. The shop's hours may differ.",
       "hoursNotShared": "Opening hours not shared yet",
       "hoursRange": "{opens}–{closes}",
       "dayMon": "Mon",

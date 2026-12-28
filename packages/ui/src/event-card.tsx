@@ -185,7 +185,7 @@ export function EventCard({
           {isFree && freeLabel ? (
             <span
               data-testid="event-free-label"
-              style={{ fontSize: "var(--fs-price)", fontWeight: 700, color: "var(--success)" }}
+              style={{ fontSize: "var(--fs-price)", fontWeight: 700, color: "var(--success-ink)" }}
             >
               {freeLabel}
             </span>

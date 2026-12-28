@@ -1,0 +1,81 @@
+# API database tests run by services/api/scripts/run_db_tests.py in the "Money DB-trigger integration" job.
+# The API test shards have no Postgres and skip these files. Add a new database test file
+# here unless another ci.yml job already runs it. "replays-migrations" marks a file that
+# applies the migrations itself (these never overlap), "empty-database" one that starts empty.
+tests/test_admin_boards_event_tickets.py
+tests/test_admin_boards_refunds_owed_db.py
+tests/test_analytics_governance.py
+tests/test_analytics_unify.py
+tests/test_area_pricing.py
+tests/test_ask_service_role_auth_role.py
+tests/test_bump_rate_counter_service_role_auth.py
+tests/test_cancel_vs_courier_dispatch_pg.py
+tests/test_catalog.py
+tests/test_catalog_moderation_db.py
+tests/test_cleanup_expired_rate_counters_auth_role.py
+tests/test_clip_transcode_counted_once.py
+tests/test_cod.py
+tests/test_cod_open_order_real_db.py
+tests/test_cod_phone_gate_on_ship.py
+tests/test_cod_phone_undo_pg.py
+tests/test_commissions_invoicing.py
+tests/test_comparison.py
+tests/test_coupons_db.py
+tests/test_courier_dispatch.py
+tests/test_dispute_release_pg.py
+tests/test_disputes.py
+tests/test_escrow_sandbox_webhooks.py
+tests/test_event_advance_policy.py
+tests/test_event_gmv_cap.py
+tests/test_event_promo_redemption_limit.py
+tests/test_events_services_lifecycle_guards.py
+tests/test_finish_paid_refunds.py
+tests/test_free_events_services.py
+tests/test_funnel.py
+tests/test_guard_rate_counters_mutation_auth_role.py
+tests/test_in_app_notifications_db.py replays-migrations
+tests/test_intake_canonical_insert_sql.py
+tests/test_intake_same_message_pg.py
+tests/test_late_collection_refund.py
+tests/test_ledger.py
+tests/test_licence_sweep_dry_run_pg.py
+tests/test_logistics_alerts.py
+tests/test_logistics_delivery_funding_ledger.py
+tests/test_logistics_dispatch.py
+tests/test_offers_order_db.py replays-migrations
+tests/test_offers_service_bundle_db.py
+tests/test_order_cancel_stock_release.py replays-migrations
+tests/test_order_cod_clears_cart.py
+tests/test_order_cod_vendor_notification.py
+tests/test_order_delivered_email_db.py
+tests/test_order_jobs.py
+tests/test_pay01_lifecycle_matrix.py
+tests/test_payment_state.py
+tests/test_payments_ledger_correctness.py
+tests/test_payout_hold_refunded_order_pg.py
+tests/test_pickup.py
+tests/test_pilot_money_dispatch.py replays-migrations
+tests/test_points_db.py replays-migrations
+tests/test_q1_batch_a_ticket_escrow_release_failure_paths.py
+tests/test_q1_batch_b_event_cancel_refund_no_release_failure_paths.py
+tests/test_q1_batch_c_service_auto_confirm_release_failure_paths.py
+tests/test_q1_batch_d_lenco_webhook_double_credit_failure_paths.py
+tests/test_q1_batch_e_refund_release_race_failure_paths.py
+tests/test_refund_execute.py
+tests/test_reservations.py
+tests/test_return_started_once_pg.py
+tests/test_reviews.py
+tests/test_search_product_price_projection.py empty-database replays-migrations
+tests/test_social_contacts_db.py
+tests/test_staging_cod_fixture.py empty-database replays-migrations
+tests/test_sweepers.py
+tests/test_telemetry_views.py
+tests/test_undo_confirm_vs_courier_booking_pg.py
+tests/test_unified_checkout_db.py
+tests/test_unpaid_order_cancel.py
+tests/test_vendor_accept_deadline_pg.py
+tests/test_vendor_analytics_summary.py
+tests/test_vendor_collections.py
+tests/test_vendor_lifecycle_guards.py
+tests/test_vendor_payout_lock_and_client_inserts.py
+tests/test_web_push_db.py

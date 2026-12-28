@@ -156,6 +156,7 @@ export type FulfilmentStepLabels = {
   continue: string;
   subtotal: string;
   deliveryFees: string;
+  deliveryFeesPending: string;
   total: string;
   loading: string;
   error: string;
@@ -183,7 +184,7 @@ export type FulfilmentGuideLabels = {
   /** No delivery day can be promised (shop hours): the shop confirms it. */
   shopConfirmsDay: string;
   cutoffMadeToOrder: string;
-  /** `{start}` `{end}` (and `{date}` for later) — "Order before 2 pm, get it today". */
+  /** `{start}` `{end}` (and `{date}` for later). The live promise is the next working day. */
   promiseTodayTemplate?: string;
   promiseTomorrowTemplate?: string;
   promiseLaterTemplate?: string;
@@ -422,6 +423,7 @@ function resolveLabels(messages: CheckoutShellLabels): ResolvedCheckoutLabels {
       continue: messages.fulfilment.continue,
       subtotal: messages.fulfilment.subtotal,
       deliveryFees: messages.fulfilment.deliveryFees,
+      deliveryFeesPending: messages.fulfilment.deliveryFeesPending,
       total: messages.fulfilment.total,
       loading: messages.fulfilment.loading,
       error: messages.fulfilment.error,

@@ -14,6 +14,7 @@ import { LazyInstallPrompt } from "./_components/lazy-install-prompt";
 import { ServiceInfoBar } from "./_components/service-info-bar";
 import { buildShopBottomNavItems } from "./_components/shop-bottom-nav-items";
 import { ShopHeaderSlot } from "./_components/shop-header-slot";
+import { SkipLink } from "./_components/skip-link";
 
 type ShopLayoutProps = {
   children: React.ReactNode;
@@ -57,6 +58,7 @@ export default async function ShopLayout({ children, params }: ShopLayoutProps) 
   return (
     <NextIntlClientProvider locale={locale} messages={messages}>
       <CustomerAuthBarrier labels={mergeRecoveryLabels} />
+      <SkipLink mainId="shop-main" label={t("skipToContent")} />
       <TopUtilityBarSlot locale={locale} />
       <ShopHeaderSlot locale={locale} />
       <ServiceInfoBar

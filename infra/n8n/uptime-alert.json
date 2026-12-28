@@ -208,6 +208,7 @@
   },
   "active": false,
   "settings": {
+    "timezone": "Africa/Lusaka",
     "executionOrder": "v1"
   },
   "versionId": "vd-p05-uptime-alert-auth",

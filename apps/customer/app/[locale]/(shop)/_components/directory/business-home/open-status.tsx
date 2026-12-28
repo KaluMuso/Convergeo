@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { isPublicHoliday } from "../../../../../../lib/zambia-holidays";
+
 export type DaySchedule = {
   day: "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
   opens: string;
@@ -65,44 +67,63 @@ export function isOpenAt(schedule: DaySchedule[], at: Date): boolean {
   return false;
 }
 
+/** YYYY-MM-DD on the Lusaka calendar (UTC+2, no DST). */
+export function lusakaIsoDate(at: Date): string {
+  return new Date(at.getTime() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 /**
  * "Open now" / "Closed now" for a cached (ISR) page: evaluated after mount so a
  * page cached an hour ago never shows a stale status, and nothing renders on
  * the server (no hydration mismatch, nothing wrong in the crawler's copy).
+ *
+ * The status always follows the shop's own published hours. A public holiday
+ * never turns a shop "Closed": many shops open on holidays. It only adds a
+ * short note that the hours may differ that day.
  */
 export function OpenStatus({
   schedule,
   labels,
 }: {
   schedule: DaySchedule[];
-  labels: { open: string; closed: string };
+  labels: { open: string; closed: string; holidayNote?: string };
 }) {
   const [open, setOpen] = useState<boolean | null>(null);
+  const [holiday, setHoliday] = useState(false);
 
   useEffect(() => {
     if (schedule.length === 0) {
       return;
     }
-    setOpen(isOpenAt(schedule, new Date()));
+    const now = new Date();
+    setOpen(isOpenAt(schedule, now));
+    setHoliday(isPublicHoliday(lusakaIsoDate(now)));
   }, [schedule]);
 
   if (open === null) {
     return null;
   }
   return (
-    <span
-      data-testid="open-status"
-      className={`inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-sm font-semibold ${
-        open
-          ? "border border-success bg-surface text-success"
-          : "border border-border bg-bg-2 text-text-2"
-      }`}
-    >
+    <>
       <span
-        aria-hidden
-        className={`h-2 w-2 rounded-full ${open ? "bg-success" : "bg-text-3"}`}
-      />
-      {open ? labels.open : labels.closed}
-    </span>
+        data-testid="open-status"
+        className={`inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-sm font-semibold ${
+          open
+            ? "border border-success bg-surface text-success"
+            : "border border-border bg-bg-2 text-text-2"
+        }`}
+      >
+        <span
+          aria-hidden
+          className={`h-2 w-2 rounded-full ${open ? "bg-success" : "bg-text-3"}`}
+        />
+        {open ? labels.open : labels.closed}
+      </span>
+      {holiday && labels.holidayNote ? (
+        <span data-testid="open-status-holiday" className="text-sm text-text-2">
+          {labels.holidayNote}
+        </span>
+      ) : null}
+    </>
   );
 }

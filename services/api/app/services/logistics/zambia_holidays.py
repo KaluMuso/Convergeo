@@ -5,7 +5,7 @@ A fixed holiday that falls on a Sunday is observed on the Monday after; if that 
 already a holiday (Easter Monday, say) it moves to the next free working day, the later date,
 so nothing is promised too early. 29 December counts from 2026 and 18 October is an ordinary
 working day from 2026. The web app
-mirrors this list in ``apps/customer/lib/zambia-holidays.ts``; both test files assert
+mirrors this list in ``packages/config/src/zambia-holidays.ts``; both test files assert
 the same 2026 and 2027 dates, so change them together.
 """
 

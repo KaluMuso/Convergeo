@@ -301,6 +301,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /admin/accounts/{user_id}/deactivate": SENSITIVE_WRITE,
     "POST /admin/orders/{order_id}/cod/confirm-collection": PAYMENT_WRITE,
     "POST /admin/orders/{order_id}/cod/confirm-phone": ADMIN_WRITE,
+    "POST /admin/orders/{order_id}/cod/phone-no-answer": ADMIN_WRITE,
+    "POST /admin/orders/{order_id}/cod/undo-confirm-phone": ADMIN_WRITE,
     "POST /admin/orders/{order_id}/cod/refuse-collection": PAYMENT_WRITE,
     "POST /analytics/collect": PUBLIC_BEACON,
     "POST /analytics/identify": ANALYTICS_IDENTIFY,
@@ -412,6 +414,9 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "DELETE /me/saved-searches/{search_id}": STANDARD_WRITE,
     "POST /me/listing-alerts": STANDARD_WRITE,
     "DELETE /me/listing-alerts/{alert_id}": STANDARD_WRITE,
+    # Signed link in alert emails, per IP. Mail providers POST for many people from one
+    # address, so it uses the standard ceiling, not the sensitive one.
+    "POST /alerts/unsubscribe": STANDARD_WRITE,
     # Product Q&A free text — SENSITIVE like comments.
     "POST /products/{slug}/questions": SENSITIVE_WRITE,
     "POST /questions/{question_id}/answers": SENSITIVE_WRITE,
@@ -424,6 +429,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /internal/sentry-test": INTERNAL_CRON,
     "POST /internal/stock-sweeper/tick": INTERNAL_CRON,
     "POST /internal/sweepers/cart-reservations": INTERNAL_CRON,
+    "POST /internal/sweepers/clip-callbacks": INTERNAL_CRON,
     "POST /internal/sweepers/daily-summary": INTERNAL_CRON,
     "POST /internal/sweepers/escrow": INTERNAL_CRON,
     "POST /internal/sweepers/expired-licences": INTERNAL_CRON,
@@ -466,7 +472,7 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /orders/{order_id}/escrow": PAYMENT_WRITE,
     "POST /orders/{order_id}/evidence/sign": SENSITIVE_WRITE,
     "POST /orders/{order_id}/intervene": ADMIN_WRITE,
-    "POST /orders/{order_id}/report-problem": STANDARD_WRITE,
+    "POST /orders/{order_id}/report-problem": SENSITIVE_WRITE,
     "POST /organiser/events": STANDARD_WRITE,
     "POST /organiser/events/{event_id}/cancel": STANDARD_WRITE,
     "POST /organiser/advance/undertaking": STANDARD_WRITE,

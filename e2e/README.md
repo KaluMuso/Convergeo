@@ -85,6 +85,23 @@ npx playwright test --list
 
 Browse and mock-payment flows run against a local dev server with seed data. Authenticated COD placement requires the approved customer OTP recipient and staging customer/API origins. The gated provider legs require staging + the secrets above.
 
+## Journeys that run on every pull request
+
+`journeys/` holds three browser journeys that need no staging, database or
+payment provider: a signed-in buyer searches and orders with cash on delivery, a
+shop accepts and sends an order, and an admin confirms a cash order. They run the
+apps' development servers against `journeys/stub.mjs`, which stands in for
+sign-in and the API with test data. CI runs them in
+`.github/workflows/journeys.yml`; they are not a required check.
+
+```bash
+cd e2e
+npx playwright test --config=playwright.journeys.config.ts
+```
+
+A screen that calls a new API route needs that route in `journeys/data/`; the
+stub answers 404 to anything it does not know.
+
 ## Run on staging (CI)
 
 `.github/workflows/e2e.yml` runs **nightly** (`schedule`) and on demand

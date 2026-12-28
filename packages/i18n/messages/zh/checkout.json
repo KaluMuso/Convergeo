@@ -200,6 +200,7 @@
       "continue": "继续",
       "subtotal": "小计",
       "deliveryFees": "配送费",
+      "deliveryFeesPending": "下一步计算",
       "total": "总计",
       "guide": {
         "deliveryHelp": "骑手会在卢萨卡送货上门。下单前您会看到运费。",

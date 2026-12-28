@@ -490,7 +490,7 @@ def test_shadow_mode_computes_and_logs_without_changing_the_charge(
     )
     assert live is False and quote is not None and quote.priced
     assert quote.vendor_areas == {"v1": "woodlands", "v2": "matero"}
-    assert promise is not None and promise.day == "today"
+    assert promise is not None and promise.day == "tomorrow"
     with caplog.at_level(logging.INFO):
         ap.log_quote(
             store,
@@ -664,11 +664,13 @@ def test_shop_closed_days_move_the_shown_promise_but_never_the_fee() -> None:
     quote, _, promise = area_quote_for_checkout(_Service(store), **kwargs)  # type: ignore[arg-type]
     closed_quote, _, closed_promise = area_quote_for_checkout(
         _Service(store),  # type: ignore[arg-type]
-        open_days=["mon", "tue", "thu", "fri", "sat"],
+        open_days=["mon", "tue", "wed", "fri", "sat"],
         **kwargs,  # type: ignore[arg-type]
     )
     assert promise is not None and closed_promise is not None
-    assert promise.day == "today" and closed_promise.day == "tomorrow"
+    assert promise.day == "tomorrow" and closed_promise.day == "later"
+    assert promise.delivery_date.isoformat() == "2026-11-19"
+    assert closed_promise.delivery_date.isoformat() == "2026-11-20"
     assert quote is not None and closed_quote is not None
     assert closed_quote.total_fee_ngwee == quote.total_fee_ngwee == 7_500
     assert closed_quote.time_band == quote.time_band
