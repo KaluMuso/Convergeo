@@ -16,6 +16,7 @@ import { ImageManager, type ListingImageRecord } from "../../../_components/imag
 import { ListingFormAside } from "../../../_components/listing-form-aside";
 import { ListingVisibilityHint } from "../../../_components/listing-guide";
 import { ListingProductStatusChip } from "../../../_components/listing-product-status";
+import { ListingWeightField } from "../../../_components/listing-weight-field";
 import { VariantsEditor } from "../../../_components/variants-editor";
 import { useCanPickListingProductClass } from "../../../_lib/listing-class-admin";
 import {
@@ -31,6 +32,7 @@ import {
   FIELD_ERRORS_KEY,
   readFieldErrorMessages,
 } from "../../../new/_lib/field-labels";
+import { createListingClient } from "../../../new/_lib/listing-client";
 import { describeListingError } from "../../../new/_lib/listing-errors";
 import { milliToUnitInput } from "../../../new/_lib/measure";
 import { USED_GRADES } from "../../../new/_lib/types";
@@ -76,6 +78,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   const [returnWindowHours, setReturnWindowHours] = useState("");
   const [freeDelivery, setFreeDelivery] = useState(false);
   const [weightGrams, setWeightGrams] = useState("");
+  const [listingCategoryId, setListingCategoryId] = useState<string | null>(null);
   const [compareAtZmw, setCompareAtZmw] = useState("");
   const [tiers, setTiers] = useState<TierDraft[]>([]);
   const [loading, setLoading] = useState(true);
@@ -175,6 +178,22 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
         );
         setFreeDelivery(row.free_delivery === true);
         setWeightGrams(row.weight_grams == null ? "" : String(row.weight_grams));
+        setListingCategoryId(null);
+        if (row.product_id) {
+          const listingClient = createListingClient(getToken);
+          void listingClient
+            .getCanonicalPreview(row.product_id)
+            .then((preview) => {
+              if (!cancelled) {
+                setListingCategoryId(preview.category_id);
+              }
+            })
+            .catch(() => {
+              if (!cancelled) {
+                setListingCategoryId(null);
+              }
+            });
+        }
         setReturnWindowHours(
           row.return_window_hours === null ? "" : String(row.return_window_hours),
         );
@@ -199,7 +218,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
     return () => {
       cancelled = true;
     };
-  }, [listingId, manageClient, reloadKey, session, sessionLoading]);
+  }, [getToken, listingId, manageClient, reloadKey, session, sessionLoading]);
 
   const buildPriceTiers = (): PriceTier[] | null => {
     if (!fieldValues?.wholesale) {
@@ -614,17 +633,15 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
                   onChange={(event) => setFreeDelivery(event.target.checked)}
                 />
               </div>
-              <FormField
+              <ListingWeightField
+                categoryId={listingCategoryId}
+                value={weightGrams}
+                onChange={setWeightGrams}
                 label={t("listings.manage.edit.weightLabel")}
                 helpText={t("listings.manage.edit.weightHelp")}
-              >
-                <Input
-                  inputMode="numeric"
-                  value={weightGrams}
-                  data-testid="listing-weight-grams"
-                  onChange={(event) => setWeightGrams(event.target.value)}
-                />
-              </FormField>
+                warningTooLight={(values) => t("listings.manage.edit.weightLooksLight", values)}
+                warningTooHeavy={(values) => t("listings.manage.edit.weightLooksHeavy", values)}
+              />
             </div>
 
             <ImageManager
