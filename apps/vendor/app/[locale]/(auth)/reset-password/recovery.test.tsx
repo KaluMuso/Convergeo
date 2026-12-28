@@ -45,6 +45,7 @@ const capabilities = {
   offers: false,
   coupons: false,
   extras: false,
+  partner: false,
 };
 
 const mocks = vi.hoisted(() => ({
