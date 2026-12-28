@@ -42,7 +42,7 @@ vi.mock("next-intl", () => ({
 }));
 
 import NotificationsLoading from "./loading";
-import AccountNotificationsPage from "./page";
+import AccountNotificationsPage, { generateMetadata } from "./page";
 
 afterEach(cleanup);
 
@@ -52,6 +52,20 @@ describe("notifications page", () => {
     render(tree);
     expect(screen.getByRole("heading", { name: notifications.center.title })).toBeInTheDocument();
     expect(screen.getByTestId("notifications-client")).toBeInTheDocument();
+  });
+});
+
+describe("notifications page tab title", () => {
+  it("uses the page heading as the tab title and stays out of search", async () => {
+    const meta = await generateMetadata({ params: Promise.resolve({ locale: "en" }) });
+    expect(meta.title).toBe(notifications.center.title);
+    expect(meta.robots).toEqual({ index: false, follow: false });
+  });
+
+  it("keeps an unknown language out of search without a title", async () => {
+    const meta = await generateMetadata({ params: Promise.resolve({ locale: "xx" }) });
+    expect(meta.title).toBeUndefined();
+    expect(meta.robots).toEqual({ index: false, follow: false });
   });
 });
 
