@@ -668,7 +668,8 @@
     "20261222175000_backup_reader_role.sql": "0af775d4676483f79a3f16d8903fa75979c036f74a088caa79c345cb75f0e884",
     "20261222180000_vendor_business_tpin_unique.sql": "fc5c66cb50372058a2ec22850f61826f403f81a75403993ab16256955b084824",
     "20261223220000_lock_marketing_email_evidence.sql": "1191903df50ecd88e90113cfac2a5aa0f90995b5416fb90333a1c0b250d3910d",
-    "20261223221000_qa_flags_one_per_user.sql": "4ba54ca6f9862f8360889b3b711f2640fecaf7a97a83e4f2ae2dae035c28e772"
+    "20261223221000_qa_flags_one_per_user.sql": "4ba54ca6f9862f8360889b3b711f2640fecaf7a97a83e4f2ae2dae035c28e772",
+    "20261224110000_cod_open_cap_and_strikes.sql": "cbbf8e63539974a57baa1cc0adf6ee0ccc547dc937e23231f82ceff398046da1"
   },
   "schema": "convergeo.coordinator.new-proposal.v1",
   "candidate": "f8cba729236c54200757f6f59ddf884df39a03fd",
@@ -684,7 +685,7 @@
     "scripts/ci/critical-real-stack-nodes.txt": "19b1ce00d621f4fe39c521e799f31f23fdbd6d8a736e07525bee5b4444abb496",
     "scripts/ci/migration-replay.sh": "9556f94d0ab002c8eb3e2f7e200d52ccf72e56d7479489ecd7fecf2281dedaed",
     "scripts/ci/run-critical-real-stack.sh": "66c7f5bb889c8fbfcc7da88bdf4be6a14485e99850192fcd490f038eb152335c",
-    "scripts/ci/run_financial_real_stack.py": "82b7e9da494ab403ccf1d6eaab706aae96dcf60588b16aa5f96d617a868acf00",
+    "scripts/ci/run_financial_real_stack.py": "bb81bbd36ffb4eb402fa32507c0a48ded7032469cad6bfff4c81682851a8a506",
     "scripts/drills/f2_collection_manifest.py": "655cdeafbaf6017870dadb9677a3e7315bc7d25f245528440048220ecb8c782e",
     "scripts/drills/f2_real_stack_report.py": "ac274ad1292f6998e17514d268c3c9bc0692730122c2ca2e46c7c76891ca75c8",
     "scripts/drills/f2_upgrade_probe.py": "e475fa8843d5a921755ce8e8f7cdf35a3611a25ad43b45252341948b7ad4cf6c",
@@ -700,7 +701,7 @@
     "services/api/tests/rls/test_force_rls_d32.py": "e048db6d6377bc08baadc7e7315972cf865399644b2b7381c7752ff6ea9be76a",
     "services/api/tests/rls/test_intake_force_rls.py": "5538c60345b6298dd4cd2dfc3822f1bfe0fec3782f7642dfbfd7ea5943d48dc3",
     "services/api/tests/rls/test_launch_table_access.py": "67904985726b87e0605b084f21cae223e448b81a34bab8dffef7bbd3dca1510f",
-    "services/api/tests/rls/test_matrix.py": "a67c31c70ef131f6bb8c9de374e004741decbaa9f091273b1ff42713eaa7bc22",
+    "services/api/tests/rls/test_matrix.py": "64bddcec685556828cd2777ed9a4da552ff684ae8b42d764177ebb9eabc9e5e9",
     "services/api/tests/rls/test_no_untested_tables.py": "0b98732ac77e83dbcb94db6b968d2cd7c30da6c8b91f882134f311d27d3abaa1",
     "services/api/tests/rls/test_privileged_function_grants.py": "e9390fc1e10634959c719800592ae34bf41d7cae63bba42a405cb07328925ab8",
     "services/api/tests/rls/test_review_reply_guard.py": "ce37dc42cb7b037a79cdf39afe6738c36ae3ed8f5b906d0a36104a5bb5503cad",

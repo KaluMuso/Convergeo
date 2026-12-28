@@ -40,6 +40,10 @@ class AdminAuditRecorder:
     def is_recorded(self) -> bool:
         return self._recorded
 
+    def mark_recorded(self) -> None:
+        """Note that a guarded DB function already wrote this request's audit_log row."""
+        self._recorded = True
+
     def record(
         self,
         *,

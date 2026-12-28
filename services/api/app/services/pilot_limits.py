@@ -219,6 +219,10 @@ def enforce_pilot_limits(
 
 _CLOSED_ORDER_STATUSES = ("delivered", "completed", "cancelled")
 COD_OPEN_ORDER_MARKER = "FIXA_COD_OPEN_ORDER_LIMIT"
+COD_OPEN_CAP_MARKER = "FIXA_COD_OPEN_CAP"
+COD_STRIKES_MARKER = "FIXA_COD_STRIKES_BLOCKED"
+COD_PHONE_REQUIRED_MARKER = "FIXA_COD_PHONE_REQUIRED"
+COD_CHECK_UNAVAILABLE_MARKER = "FIXA_COD_CHECK_UNAVAILABLE"
 
 
 def cod_open_order_error() -> AppError:
@@ -231,6 +235,44 @@ def cod_open_order_error() -> AppError:
         http_status=422,
         details={"message_key": "checkout.payment.codOpenOrderLimit", "field": "method"},
     )
+
+
+def cod_cash_error_for_marker(error: str) -> AppError | None:
+    """Map a cash guard marker from the order transaction to a customer error (else None)."""
+    if COD_STRIKES_MARKER in error:
+        return AppError(
+            code="checkout.cod_disabled_strikes",
+            message=(
+                "Cash on delivery is switched off for you because two cash orders were "
+                "refused or missed. Please pay with Mobile Money or card."
+            ),
+            http_status=422,
+            details={"message_key": "checkout.payment.codStrikesBlocked", "field": "method"},
+        )
+    if COD_OPEN_CAP_MARKER in error:
+        return AppError(
+            code="checkout.cod_open_cap",
+            message=(
+                "You have too much open cash on delivery value. Please wait until your open "
+                "cash orders are delivered, or pay with Mobile Money or card."
+            ),
+            http_status=422,
+            details={"message_key": "checkout.payment.codOpenCap", "field": "method"},
+        )
+    if COD_PHONE_REQUIRED_MARKER in error:
+        return AppError(
+            code="checkout.cod_phone_required",
+            message="Add a phone number to your account to pay cash on delivery.",
+            http_status=422,
+            details={"message_key": "checkout.payment.codPhoneRequired", "field": "method"},
+        )
+    if COD_CHECK_UNAVAILABLE_MARKER in error:
+        return AppError(
+            code="checkout.cod_check_unavailable",
+            message="We could not check your cash on delivery orders. Please try again.",
+            http_status=503,
+        )
+    return None
 
 
 def cod_open_order_guard_sql(customer_sql: str, session_sql: str) -> str:
@@ -254,6 +296,9 @@ BEGIN
   ) THEN
     RAISE EXCEPTION '{COD_OPEN_ORDER_MARKER}';
   END IF;
+  -- #1810: cumulative open-cash cap and the two-strike ban, across the account AND the
+  -- phone (locks keyed on both, taken inside the function). Any error aborts the order.
+  PERFORM public.assert_cod_cash_allowed({customer_sql}, {session_sql});
 END
 $codlimit$;
 """

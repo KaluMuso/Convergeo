@@ -304,6 +304,8 @@ POLICIES: dict[str, RateLimitPolicy] = {
     "POST /admin/orders/{order_id}/cod/phone-no-answer": ADMIN_WRITE,
     "POST /admin/orders/{order_id}/cod/undo-confirm-phone": ADMIN_WRITE,
     "POST /admin/orders/{order_id}/cod/refuse-collection": PAYMENT_WRITE,
+    "POST /admin/orders/{order_id}/cod/strike": ADMIN_WRITE,
+    "POST /admin/cod-strikes/{strike_id}/reset": ADMIN_WRITE,
     "POST /analytics/collect": PUBLIC_BEACON,
     "POST /analytics/identify": ANALYTICS_IDENTIFY,
     "POST /ask": STANDARD_WRITE,

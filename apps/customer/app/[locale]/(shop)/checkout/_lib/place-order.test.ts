@@ -122,6 +122,16 @@ describe("classifyPlaceOrderError", () => {
     ).toEqual({ kind: "cod_open_order" });
   });
 
+  it.each([
+    ["checkout.cod_open_cap", "cod_open_cap"],
+    ["checkout.cod_disabled_strikes", "cod_strikes"],
+    ["checkout.cod_phone_required", "cod_phone_required"],
+  ])("gives the cash refusal %s its own copy", (code, kind) => {
+    expect(
+      classifyPlaceOrderError(new ApiError(code, "developer English", { status: 422 })),
+    ).toEqual({ kind });
+  });
+
   it("never passes the API's developer English through", () => {
     expect(
       classifyPlaceOrderError(
