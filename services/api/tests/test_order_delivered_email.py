@@ -489,6 +489,21 @@ async def test_a_message_parked_without_a_note_still_holds_the_others_of_the_ord
     assert client.tables["notification_outbox"][1]["status"] == "failed"
 
 
+@pytest.mark.asyncio
+async def test_a_message_still_being_parked_holds_the_others_of_the_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(globals(), "_Client", _NoAuditLog)
+    # Marked for parking, but a later write failed, so it is still pending and not due yet.
+    parking = _held_for(_row("sms", "order_delivered"), timedelta(hours=3))
+    parking["payload"][delivered_email.HELD_KEY][delivered_email.PARKING_MARK] = "1"
+    parking["next_retry_at"] = "2099-01-01T00:00:00+00:00"
+    message = _held_for(_row("whatsapp", "order_delivered"), timedelta(hours=3))
+    client, _, whatsapps = await _dispatch([parking, message], frozenset({"whatsapp"}))
+    assert whatsapps == []
+    assert client.tables["notification_outbox"][1]["status"] == "failed"
+
+
 class _ReadOnlyAuditTable(_Table):
     def execute(self) -> SimpleNamespace:
         if self._op == "insert":

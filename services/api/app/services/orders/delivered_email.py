@@ -323,10 +323,17 @@ def _parked_in_outbox(client: Any, order_id: str) -> bool | None:
     except Exception:
         logger.warning("parked message lookup in the outbox failed", exc_info=True)
         return None
-    return any(
-        row.get("status") == "failed"
-        and (row.get("payload") or {}).get("failure_reason") == PARKED_REASON
-        for row in rows
+    return any(_is_parked_or_parking(row) for row in rows)
+
+
+def _is_parked_or_parking(row: dict[str, Any]) -> bool:
+    """Parked, or marked for parking and still pending because a later write failed."""
+    payload = row.get("payload") or {}
+    if row.get("status") == "failed":
+        return bool(payload.get("failure_reason") == PARKED_REASON)
+    held = payload.get(HELD_KEY)
+    return (
+        row.get("status") == "pending" and isinstance(held, dict) and bool(held.get(PARKING_MARK))
     )
 
 
