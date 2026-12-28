@@ -28,6 +28,8 @@ DELIVERED_REPORT_EVENT = "order_delivered_report"
 DELIVERED_REPORT_TEMPLATE = "order_delivered_report"
 DELIVERY_UNKNOWN_ACTION = "order.delivered_email_unknown"
 MESSAGE_PARKED_ACTION = "order.delivered_message_parked"
+#: Follows a "parked" entry whose email was then sent, so staff do not act on it.
+MESSAGE_NOT_NEEDED_ACTION = "order.delivered_message_not_needed"
 #: How long the ordinary "delivered" message waits for this email to be sent or refused.
 #: Past it, the message is parked for staff, never sent by itself. Well beyond the retries
 #: (five attempts take about 15 minutes) and well inside the report window.
@@ -248,7 +250,11 @@ def _staff_note(client: Any, order_id: str, action: str, row_id: str) -> bool:
                 "entity_type": "order",
                 "entity_id": order_id,
                 "before": None,
-                "after": {"outbox_row_id": row_id, "needs_review": True, "resend": False},
+                "after": {
+                    "outbox_row_id": row_id,
+                    "needs_review": action != MESSAGE_NOT_NEEDED_ACTION,
+                    "resend": False,
+                },
             }
         ).execute()
     except Exception:
@@ -274,27 +280,64 @@ def message_parked(client: Any, order_id: str) -> bool | None:
     return bool(rows)
 
 
-def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> None:
-    """An uncertain send of this email."""
-    _staff_note(client, order_id, DELIVERY_UNKNOWN_ACTION, row_id)
-
-
-def record_parked_message(client: Any, order_id: str, row_id: str) -> bool:
-    """An ordinary "delivered" message that waited too long for this email.
-
-    Safe to repeat: parking is retried until it succeeds, with one note per row.
-    """
+def noted(client: Any, order_id: str, action: str, row_id: str) -> bool | None:
+    """Whether this row already has this staff entry; ``None`` if unreadable."""
     try:
         rows = _rows(
             client.table("audit_log")
             .select("after")
             .eq("entity_id", order_id)
-            .eq("action", MESSAGE_PARKED_ACTION)
+            .eq("action", action)
             .execute()
         )
     except Exception:
         logger.exception("delivered email audit_log read failed for outbox row %s", row_id)
+        return None
+    return any((row.get("after") or {}).get("outbox_row_id") == row_id for row in rows)
+
+
+def _staff_note_once(client: Any, order_id: str, action: str, row_id: str) -> bool:
+    """Safe to repeat: callers retry until it succeeds, with one note per row."""
+    found = noted(client, order_id, action, row_id)
+    if found is None:
         return False
-    if any((row.get("after") or {}).get("outbox_row_id") == row_id for row in rows):
+    return found or _staff_note(client, order_id, action, row_id)
+
+
+def record_unknown_delivery(client: Any, order_id: str, row_id: str) -> bool:
+    """An uncertain send of this email."""
+    return _staff_note_once(client, order_id, DELIVERY_UNKNOWN_ACTION, row_id)
+
+
+def record_parked_message(client: Any, order_id: str, row_id: str) -> bool:
+    """An ordinary "delivered" message that waited too long for this email."""
+    return _staff_note_once(client, order_id, MESSAGE_PARKED_ACTION, row_id)
+
+
+def record_parked_message_not_needed(client: Any, order_id: str, row_id: str) -> bool:
+    """Correct an earlier "parked" entry once the email is known to have been sent.
+
+    A send with an unknown outcome corrects nothing: it has its own entry for staff.
+    """
+    parked = noted(client, order_id, MESSAGE_PARKED_ACTION, row_id)
+    if parked is None:
+        return False
+    if not parked:
         return True
-    return _staff_note(client, order_id, MESSAGE_PARKED_ACTION, row_id)
+    try:
+        rows = _rows(
+            client.table("notification_outbox")
+            .select("status, payload")
+            .eq("dedupe_key", build_dedupe_key(DELIVERED_REPORT_EVENT, order_id, "email"))
+            .limit(1)
+            .execute()
+        )
+    except Exception:
+        logger.warning("delivered email lookup failed", exc_info=True)
+        return False
+    if not any(
+        row.get("status") == "sent" and not (row.get("payload") or {}).get("_suppressed")
+        for row in rows
+    ):
+        return True
+    return _staff_note_once(client, order_id, MESSAGE_NOT_NEEDED_ACTION, row_id)
