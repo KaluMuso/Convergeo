@@ -6046,6 +6046,67 @@ export type Database = {
           },
         ]
       }
+      lost_parcel_payments: {
+        Row: {
+          cap_ngwee: number
+          dispatch_id: string
+          item_ngwee: number
+          note: string
+          order_id: string
+          paid_ngwee: number
+          reason: string
+          recorded_at: string
+          recorded_by: string
+          vendor_id: string
+        }
+        Insert: {
+          cap_ngwee: number
+          dispatch_id: string
+          item_ngwee: number
+          note: string
+          order_id: string
+          paid_ngwee: number
+          reason: string
+          recorded_at?: string
+          recorded_by: string
+          vendor_id: string
+        }
+        Update: {
+          cap_ngwee?: number
+          dispatch_id?: string
+          item_ngwee?: number
+          note?: string
+          order_id?: string
+          paid_ngwee?: number
+          reason?: string
+          recorded_at?: string
+          recorded_by?: string
+          vendor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lost_parcel_payments_dispatch_id_fkey"
+            columns: ["dispatch_id"]
+            isOneToOne: false
+            referencedRelation: "dispatch_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lost_parcel_payments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lost_parcel_payments_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       merch_slots: {
         Row: {
           active: boolean
@@ -11801,6 +11862,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      lost_parcel_payment_check: { Args: { p_order: string }; Returns: Json }
       manage_admin_role: {
         Args: {
           p_action: string

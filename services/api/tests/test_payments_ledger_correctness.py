@@ -334,6 +334,8 @@ def _seed_migration_sql() -> str:
             "20261115210000_event_ticket_integrity.sql",
             # Platform-funded coupon discounts are a marketing expense.
             "20261116100000_coupons_gifts_birthdays.sql",
+            # What Convergeo pays a shop for a parcel lost or damaged in transit.
+            "20261226190000_lost_parcel_payments.sql",
         )
     )
 

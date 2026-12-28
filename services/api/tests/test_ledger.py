@@ -118,6 +118,8 @@ def _build_template_args(
             return {"amount_ngwee": gross, "vendor_id": VENDOR_A}
         case LedgerTemplate.COUPON_FUNDING:
             return {"discount_ngwee": gross}
+        case LedgerTemplate.LOST_PARCEL_PAYMENT:
+            return {"amount_ngwee": gross, "vendor_id": VENDOR_A}
         case _:
             raise AssertionError(f"unhandled template {template}")
 
