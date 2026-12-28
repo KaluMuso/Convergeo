@@ -73,6 +73,9 @@
     "body": "Futeni filters nangu fwayeni business imbi."
   },
   "profile": {
+    "shopNotFoundTitle": "⚠ Shop not found",
+    "shopNotFoundBody": "⚠ This shop is not on Convergeo, or it is no longer active. Browse other shops to keep shopping.",
+    "shopNotFoundBrowse": "⚠ Browse all shops",
     "metaDescription": "⚠ Shita kufuma ku {name} pa Convergeo",
     "about": "Pali",
     "hours": "Amaola yakufungula",

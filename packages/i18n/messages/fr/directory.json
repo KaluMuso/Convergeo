@@ -73,6 +73,9 @@
     "body": "Essayez d'effacer les filtres ou de rechercher une autre entreprise."
   },
   "profile": {
+    "shopNotFoundTitle": "Boutique introuvable",
+    "shopNotFoundBody": "Cette boutique n'est pas sur Convergeo, ou elle n'est plus active. Parcourez les autres boutiques pour continuer.",
+    "shopNotFoundBrowse": "Voir toutes les boutiques",
     "metaDescription": "Achetez chez {name} sur Convergeo",
     "about": "À propos",
     "hours": "Horaires d'ouverture",

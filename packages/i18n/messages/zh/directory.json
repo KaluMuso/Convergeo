@@ -73,6 +73,9 @@
     "body": "请尝试清除筛选或搜索其他商家。"
   },
   "profile": {
+    "shopNotFoundTitle": "未找到店铺",
+    "shopNotFoundBody": "该店铺不在 Convergeo 上，或已不再营业。浏览其他店铺继续购物。",
+    "shopNotFoundBrowse": "浏览全部店铺",
     "metaDescription": "在 Convergeo 上从 {name} 购物",
     "about": "关于",
     "hours": "营业时间",

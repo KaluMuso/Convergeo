@@ -157,7 +157,9 @@ class FakeQuery:
 
             rows = sorted(rows, key=sort_key, reverse=desc)
         if self._maybe_single:
-            return FakeResponse(rows[0] if rows else None)
+            if not rows:
+                return None
+            return FakeResponse(rows[0])
         if self._limit is not None:
             rows = rows[: self._limit]
         return FakeResponse(rows)
@@ -316,6 +318,29 @@ class TestDirectoryVisibility:
         store.vendors = [_vendor_row(slug="real-shop")]
         response = client.get("/directory/does-not-exist", follow_redirects=False)
         assert response.status_code == 404
+
+    def test_unknown_slug_404_when_maybe_single_returns_no_execute_payload(
+        self, store: FakeSupabaseStore
+    ) -> None:
+        from app.errors import AppError
+
+        store.vendors = [_vendor_row(slug="real-shop")]
+        with pytest.raises(AppError) as raised:
+            directory_module.get_vendor_profile(store, "does-not-exist")
+        assert raised.value.http_status == 404
+        assert raised.value.code == "vendor.not_found"
+
+    def test_old_slug_redirect_survives_null_maybe_single_lookup(
+        self, store: FakeSupabaseStore
+    ) -> None:
+        vendor = _vendor_row(slug="new-shop-name")
+        vendor["caps_snapshot"] = {"slug_locked": True, "previous_slug": "old-shop-name"}
+        store.vendors = [vendor]
+
+        result = directory_module.get_vendor_profile(store, "old-shop-name")
+        assert isinstance(result, RedirectResponse)
+        assert result.status_code == 301
+        assert result.headers["location"] == "/directory/new-shop-name"
 
 
 class TestDirectoryFilters:

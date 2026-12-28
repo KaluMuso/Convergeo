@@ -73,6 +73,9 @@
     "body": "Yesani kuchotsa filters kapena kusaka business ina."
   },
   "profile": {
+    "shopNotFoundTitle": "⚠ Shop not found",
+    "shopNotFoundBody": "⚠ This shop is not on Convergeo, or it is no longer active. Browse other shops to keep shopping.",
+    "shopNotFoundBrowse": "⚠ Browse all shops",
     "metaDescription": "⚠ Gulani kuchokera kwa {name} pa Convergeo",
     "about": "Za",
     "hours": "Maola otsegula",
