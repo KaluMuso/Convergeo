@@ -65,6 +65,7 @@ def _client(*hidden: bool, same_time: bool = False) -> FakeClient:
             }
         )
         client.table("vendor_listings").rows.append({"id": f"l{index:05d}", "wholesale": wholesale})
+    client.table("search_documents").rows.reverse()  # the tick must ask for the order itself
     return client
 
 
@@ -87,8 +88,9 @@ def _counts(client: FakeClient) -> list[int]:
 
 
 @pytest.mark.parametrize("same_time", [False, True])
-def test_a_visible_match_behind_200_hidden_ones_is_found(same_time: bool) -> None:
-    client = _client(*[True] * 450, False, same_time=same_time)
+@pytest.mark.parametrize("hidden", [200, 450])
+def test_a_visible_match_behind_200_hidden_ones_is_found(hidden: int, same_time: bool) -> None:
+    client = _client(*[True] * hidden, False, same_time=same_time)
     assert _run(client) == 1
     assert _counts(client) == [1]
     assert _checkpoint(client) == NOW.isoformat()
@@ -126,3 +128,20 @@ def test_a_bulk_update_bigger_than_the_limit_is_read_whole(
     monkeypatch.setattr(internal_retention, "SEARCH_PAGES", 1)
     client = _client(*[True] * 250, False, same_time=True)
     assert _run(client) == 1
+
+
+def test_one_searchs_recent_alert_does_not_hold_back_another() -> None:
+    client = _client(False)
+    searches = client.table("saved_searches").rows
+    searches.append({**searches[0], "id": "s2", "user_id": "u2"})
+    client.table("notification_outbox").rows.append(
+        {
+            "id": "n1",
+            "template": "saved_search_alert",
+            "payload": {"saved_search_id": "s1"},
+            "created_at": NOW.isoformat(),
+        }
+    )
+    assert _run(client) == 1
+    sent = client.table("notification_outbox").rows[-1]["payload"]
+    assert sent["saved_search_id"] == "s2"
