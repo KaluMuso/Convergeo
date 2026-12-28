@@ -1,7 +1,8 @@
 /**
  * Curated fallback hero imagery for the default (no-campaign) home carousel.
  * Slide 1 is the brand illustration; the rest use seeded Cloudinary demo
- * category assets — honest merch, not stock scenes.
+ * category art on Cloudinary (`categories/2026-12/*`) — see
+ * `docs/ops/category-photos-2026-12.md`.
  */
 export type HomeHeroSlideDef = {
   key: string;
@@ -37,35 +38,35 @@ export const HOME_HERO_FALLBACK_SLIDES: HomeHeroSlideDef[] = [
   {
     key: "fashion",
     categorySlug: "chitenge-fabric",
-    publicId: "demo/categories/chitenge-fabric",
+    publicId: "categories/2026-12/chitenge-fabric",
     titleKey: "home.hero.slides.fashion.title",
     subtitleKey: "home.hero.slides.fashion.subtitle",
   },
   {
     key: "tech",
     categorySlug: "laptops-computers",
-    publicId: "demo/categories/laptops-computers",
+    publicId: "categories/2026-12/laptops-computers",
     titleKey: "home.hero.slides.tech.title",
     subtitleKey: "home.hero.slides.tech.subtitle",
   },
   {
     key: "power",
     categorySlug: "solar-power",
-    publicId: "demo/categories/solar-power",
+    publicId: "categories/2026-12/solar-power",
     titleKey: "home.hero.slides.power.title",
     subtitleKey: "home.hero.slides.power.subtitle",
   },
   {
     key: "essentials",
     categorySlug: "kitchenware",
-    publicId: "demo/categories/kitchenware",
+    publicId: "categories/2026-12/kitchenware",
     titleKey: "home.hero.slides.essentials.title",
     subtitleKey: "home.hero.slides.essentials.subtitle",
   },
   {
     key: "office",
     categorySlug: "office-stationery",
-    publicId: "demo/categories/paper-notebooks",
+    // publicId: "categories/2026-12/paper-notebooks",
     titleKey: "home.hero.slides.office.title",
     subtitleKey: "home.hero.slides.office.subtitle",
     ctaPath: "/c/office-stationery",
