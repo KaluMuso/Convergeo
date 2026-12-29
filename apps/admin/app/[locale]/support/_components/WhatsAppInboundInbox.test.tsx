@@ -90,6 +90,33 @@ describe("WhatsAppInboundInbox", () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain("Only a full admin"));
   });
 
+  it("load more uses the live list length after a message is handled", async () => {
+    const firstId = "11111111-1111-4111-8111-000000000000";
+    const page = Array.from({ length: 50 }, (_, index) => ({
+      ...message,
+      id: `11111111-1111-4111-8111-${String(index).padStart(12, "0")}`,
+    }));
+    request
+      .mockResolvedValueOnce({ inbox_enabled: true, items: page, has_more: true })
+      .mockResolvedValueOnce({ ...page[0], status: "resolved" })
+      .mockResolvedValueOnce({
+        inbox_enabled: true,
+        items: [{ ...message, id: firstId }],
+        has_more: false,
+      });
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('[data-testid="whatsapp-inbound-list"] li').length).toBe(50),
+    );
+    await press("Mark as handled");
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('[data-testid="whatsapp-inbound-list"] li').length).toBe(49),
+    );
+    await press("Load more");
+    await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(3));
+    expect(request.mock.calls[2][0]).toContain("offset=49");
+  });
+
   it("marks the selected open message as handled", async () => {
     request
       .mockResolvedValueOnce({ inbox_enabled: true, items: [message], has_more: false })

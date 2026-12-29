@@ -48,7 +48,6 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
   const [filter, setFilter] = useState<Filter>("open");
   const [items, setItems] = useState<InboundMessage[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [inboxEnabled, setInboxEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -89,7 +88,6 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
         const rows = Array.isArray(payload.items) ? payload.items : [];
         setItems((prev) => (append ? [...prev, ...rows] : rows));
         setHasMore(Boolean(payload.has_more));
-        setOffset(nextOffset);
         if (!append) {
           setSelectedId(rows[0]?.id ?? null);
         }
@@ -266,7 +264,7 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
           type="button"
           className={BUTTON}
           disabled={loadingMore}
-          onClick={() => void loadPage(offset + 50, true)}
+          onClick={() => void loadPage(items.length, true)}
         >
           {loadingMore ? t("loadingMore") : t("loadMore")}
         </button>
