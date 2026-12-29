@@ -1,6 +1,16 @@
+import { unstable_noStore } from "next/cache";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_FETCH_TIMEOUT_MS, FetchHttpError, fetchJson } from "./fetch-json";
+import {
+  DEFAULT_FETCH_TIMEOUT_MS,
+  FetchHttpError,
+  fetchJson,
+  type FetchJsonOptions,
+} from "./fetch-json";
+
+vi.mock("next/cache", () => ({
+  unstable_noStore: vi.fn(),
+}));
 
 const originalAny = AbortSignal.any;
 
@@ -15,6 +25,7 @@ afterEach(() => {
   AbortSignal.any = originalAny;
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  vi.mocked(unstable_noStore).mockClear();
 });
 
 describe("fetchJson", () => {
@@ -86,6 +97,63 @@ describe("fetchJson", () => {
     await expect(promise).rejects.toMatchObject({ status: 503 });
     // default retries=1 -> 2 total attempts (initial + 1 retry), then throw.
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("page-read: first failure then success logs recovered and leaves caching alone", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(connectError("ECONNRESET"))
+      .mockResolvedValueOnce(jsonResponse({ items: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson<{ items: unknown[] }>("https://api.example.test/catalog/listings", {
+        retryDelayMs: 0,
+      }),
+    ).resolves.toEqual({ items: [] });
+    expect(logSpy).toHaveBeenCalledWith(
+      "[customer page-read] route=/catalog/listings firstError=ECONNRESET recovered=true",
+    );
+    expect(unstable_noStore).not.toHaveBeenCalled();
+    logSpy.mockRestore();
+  });
+
+  function connectError(code: string): TypeError {
+    const error = new TypeError("fetch failed");
+    (error as TypeError & { cause: unknown }).cause = Object.assign(new Error(`connect ${code}`), {
+      code,
+    });
+    return error;
+  }
+
+  it("page-read: both attempts fail logs failed, opts out of caching, next caller fetches again", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchMock = vi.fn().mockRejectedValue(connectError("ECONNRESET"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson("https://api.example.test/catalog/listings", { retryDelayMs: 0 }),
+    ).rejects.toThrow("fetch failed");
+    expect(logSpy).toHaveBeenCalledWith(
+      "[customer page-read] route=/catalog/listings firstError=ECONNRESET recovered=false",
+    );
+    expect(unstable_noStore).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    logSpy.mockRestore();
+  });
+
+  it("page-read: a normal successful fetch still allows caching hints", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const options = { next: { revalidate: 60, tags: ["catalog-listings"] } } as FetchJsonOptions;
+    await fetchJson<{ ok: boolean }>("https://api.example.test/catalog/listings", options);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(unstable_noStore).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls[0]?.[1]?.next).toEqual({
+      revalidate: 60,
+      tags: ["catalog-listings"],
+    });
   });
 
   it("8. network error retries and can recover", async () => {

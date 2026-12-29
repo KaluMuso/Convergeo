@@ -1,9 +1,14 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
+import { unstable_noStore } from "next/cache";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fetchRead, hasUsedRetry, isConnectionFailure } from "./fetch-read";
+
+vi.mock("next/cache", () => ({
+  unstable_noStore: vi.fn(),
+}));
 
 function connectError(code: string): TypeError {
   const error = new TypeError("fetch failed");
@@ -17,6 +22,7 @@ const ok = () => new Response("{}", { status: 200 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.mocked(unstable_noStore).mockClear();
 });
 
 describe("fetchRead retries a loading page once", () => {
@@ -118,6 +124,35 @@ describe("fetchRead retries a loading page once", () => {
     vi.stubGlobal("fetch", fetchMock);
     await expect(fetchRead("https://api.example/x", undefined, 0)).rejects.toThrow();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("logs a recovered retry and does not opt out of caching on success", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(connectError("ECONNRESET"))
+      .mockResolvedValueOnce(ok());
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchRead("https://api.example.test/catalog/listings", undefined, 0);
+    expect(logSpy).toHaveBeenCalledWith(
+      "[customer page-read] route=/catalog/listings firstError=ECONNRESET recovered=true",
+    );
+    expect(unstable_noStore).not.toHaveBeenCalled();
+    logSpy.mockRestore();
+  });
+
+  it("logs a failed retry, opts out of caching, and does not cache the route", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchMock = vi.fn().mockRejectedValue(connectError("ECONNRESET"));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      fetchRead("https://api.example.test/discovery/home", undefined, 0),
+    ).rejects.toThrow("fetch failed");
+    expect(logSpy).toHaveBeenCalledWith(
+      "[customer page-read] route=/discovery/home firstError=ECONNRESET recovered=false",
+    );
+    expect(unstable_noStore).toHaveBeenCalledTimes(1);
+    logSpy.mockRestore();
   });
 
   it("works under a Next-style per-render dedupe and keeps cache options", async () => {

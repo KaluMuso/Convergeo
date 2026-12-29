@@ -16,6 +16,13 @@
  *  - At most 2 attempts in total from this helper.
  */
 
+import {
+  logPageReadRetry,
+  pageReadFirstErrorType,
+  preventCachingFailedRead,
+  routeLabelFromRequest,
+} from "./page-read-retry";
+
 export const FETCH_READ_RETRY_DELAY_MS = 250;
 
 const RETRYABLE_CODES = new Set([
@@ -102,17 +109,22 @@ export async function fetchRead(
     ) {
       throw error;
     }
+    const route = routeLabelFromRequest(input);
+    const firstErrorType = pageReadFirstErrorType(error);
     await new Promise<void>((resolve) => setTimeout(resolve, retryDelayMs));
     if (init?.signal?.aborted) {
       throw error;
     }
     try {
       const retried = await fetch(input, retryInit);
+      logPageReadRetry(route, firstErrorType, true);
       // A cut-off body is thrown later by response.json(), not by this call, so the
       // response is marked too: the caller can tell its failure came after the retry.
       if (typeof retried === "object" && retried !== null) afterRetry.add(retried);
       return retried;
     } catch (retryError) {
+      logPageReadRetry(route, firstErrorType, false);
+      preventCachingFailedRead();
       if (typeof retryError === "object" && retryError !== null) afterRetry.add(retryError);
       throw retryError;
     }
