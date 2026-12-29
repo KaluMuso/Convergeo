@@ -545,6 +545,7 @@ export function VendorHomeView({
                   order={order}
                   onError={setError}
                   onUpdated={() => void load()}
+                  onRefresh={() => void load()}
                 />
               ))}
             </ul>

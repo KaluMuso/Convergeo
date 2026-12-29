@@ -36,6 +36,8 @@ type AttachFormProps = {
     fields: Parameters<typeof ListingFields>[0]["labels"];
     commission: Parameters<typeof CommissionBanner>[0]["labels"];
     submitError: string;
+    network?: string;
+    serverFallback?: string;
     standaloneRequired: string;
     draftInvalid?: string;
     publishBlocked?: string;
@@ -86,7 +88,8 @@ export function AttachForm({
             listingCreateErrorMessage(caught, {
               standaloneRequired: labels.standaloneRequired,
               byCode: labels.errorsByCode,
-              fallback: labels.submitError,
+              network: labels.network ?? labels.submitError,
+              serverFallback: labels.serverFallback ?? labels.submitError,
             }),
           );
         }
@@ -149,7 +152,8 @@ export function AttachForm({
           fieldErrors: labels.fieldErrors,
           listingLimit: labels.listingLimit,
           byCode: labels.errorsByCode,
-          fallback: labels.submitError,
+          network: labels.network ?? labels.submitError,
+          serverFallback: labels.serverFallback ?? labels.submitError,
         },
         requiresListingEvidence(fields) ? "draft" : "publish",
       );

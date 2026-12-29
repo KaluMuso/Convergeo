@@ -618,7 +618,7 @@ describe("repeat actions, retry and navigation", () => {
     render(<OnboardingFlow locale="en" />);
     await review();
     submitReview();
-    await screen.findByText("onboarding.errors.submitFailed");
+    await screen.findByText("submitErrors.network");
     submitReview();
     await waitFor(() => expect(mock.router.push).toHaveBeenCalledOnce());
     expect(mock.submit).toHaveBeenCalledTimes(2);

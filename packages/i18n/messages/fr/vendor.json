@@ -1,4 +1,8 @@
 {
+  "submitErrors": {
+    "network": "Nous n'avons pas pu joindre Convergeo. Vérifiez vos données mobiles ou le Wi‑Fi, puis réessayez.",
+    "serverFallback": "Un problème est survenu de notre côté. Veuillez réessayer."
+  },
   "analytics": {
     "meta": {
       "title": "Statistiques — Vendeur Convergeo",
@@ -1323,9 +1327,10 @@
     },
     "errors": {
       "loadFailed": "Impossible d'ouvrir cette commande. Tirez vers le bas pour réessayer.",
-      "actionFailed": "Cela n'a pas marché. Vérifiez votre connexion et réessayez.",
+      "actionFailed": "Un problème est survenu de notre côté. Veuillez réessayer.",
       "forbidden": "Cette commande appartient à une autre boutique.",
-      "invalidTransition": "Impossible pour le moment. Tirez vers le bas pour voir le dernier statut.",
+      "invalidTransition": "Cette commande a changé. Actualisez pour voir son état actuel.",
+      "refresh": "Actualiser",
       "reasonRequired": "Écrivez d'abord une raison.",
       "trackingRequired": "Écrivez d'abord qui livre.",
       "retryHint": "Vérifiez votre connexion, puis réessayez."
@@ -2606,6 +2611,7 @@
       "yourResponse": "Votre réponse",
       "responseLabel": "Expliquez votre version",
       "responsePlaceholder": "Que s'est-il passé de votre point de vue ?",
+      "responseRequired": "Écrivez votre réponse avant d'envoyer.",
       "evidenceLabel": "Ajouter des preuves",
       "evidenceHelp": "Photos ou PDF, 10 Mo maximum chacun.",
       "addEvidence": "Ajouter une photo ou un PDF",

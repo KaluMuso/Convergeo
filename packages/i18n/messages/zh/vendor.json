@@ -1,4 +1,8 @@
 {
+  "submitErrors": {
+    "network": "无法连接 Convergeo。请检查移动数据或 Wi‑Fi 后重试。",
+    "serverFallback": "我们这边出了问题，请重试。"
+  },
   "analytics": {
     "meta": {
       "title": "数据分析 —— Convergeo 商家",
@@ -1234,9 +1238,10 @@
     },
     "errors": {
       "loadFailed": "无法打开此订单。下拉重试。",
-      "actionFailed": "没有成功。请检查网络后重试。",
+      "actionFailed": "我们这边出了问题，请重试。",
       "forbidden": "此订单属于其他店铺。",
-      "invalidTransition": "现在无法这样操作。下拉查看最新状态。",
+      "invalidTransition": "此订单已变更。请刷新查看最新状态。",
+      "refresh": "刷新",
       "reasonRequired": "请先写原因。",
       "trackingRequired": "请先写由谁送货。",
       "retryHint": "请检查网络连接后重试。"
@@ -2450,6 +2455,7 @@
       "yourResponse": "您的回应",
       "responseLabel": "说明您的情况",
       "responsePlaceholder": "从您的角度看发生了什么？",
+      "responseRequired": "提交前请先填写回复。",
       "evidenceLabel": "添加证据",
       "evidenceHelp": "照片或 PDF，每个最大 10 MB。",
       "addEvidence": "添加照片或 PDF",

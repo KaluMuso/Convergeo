@@ -58,6 +58,8 @@ type NewCanonicalFormProps = {
     fields: Parameters<typeof ListingFields>[0]["labels"];
     commission: Parameters<typeof CommissionBanner>[0]["labels"];
     submitError: string;
+    network?: string;
+    serverFallback?: string;
     standaloneRequired: string;
     draftInvalid?: string;
     fieldErrors?: Record<string, string>;
@@ -204,7 +206,8 @@ export function NewCanonicalForm({
           fieldErrors: labels.fieldErrors,
           listingLimit: labels.listingLimit,
           byCode: labels.errorsByCode,
-          fallback: labels.submitError,
+          network: labels.network ?? labels.submitError,
+          serverFallback: labels.serverFallback ?? labels.submitError,
         },
         "draft",
       );

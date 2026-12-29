@@ -310,6 +310,7 @@ export function OrdersQueueView({ locale, initialStatus = "needs_action" }: Orde
                 order={order}
                 onError={setError}
                 onUpdated={handleUpdated}
+                onRefresh={() => void load({ background: true })}
               />
             ))}
           </VendorGrid>

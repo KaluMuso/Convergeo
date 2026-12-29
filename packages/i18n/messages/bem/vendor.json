@@ -1,4 +1,8 @@
 {
+  "submitErrors": {
+    "network": "⚠ We could not reach Convergeo. Check your data or Wi‑Fi and try again.",
+    "serverFallback": "⚠ Something went wrong on our side. Please try again."
+  },
   "analytics": {
     "meta": {
       "title": "⚠ Analytics — Convergeo Vendor",
@@ -1384,7 +1388,8 @@
       "loadFailed": "We couldn't open this order. Pull down to try again.",
       "actionFailed": "That didn't work. Check your internet and try again.",
       "forbidden": "This order belongs to another shop.",
-      "invalidTransition": "You can't do that now. Pull down to see the latest order status.",
+      "invalidTransition": "⚠ This order has changed. Refresh to see its latest state.",
+      "refresh": "⚠ Refresh",
       "reasonRequired": "Write a reason first.",
       "trackingRequired": "Write who is bringing it first.",
       "cashPhoneUnconfirmed": "⚠ Don't send this order yet. It's cash on delivery and Convergeo hasn't confirmed the customer's phone number. We'll call the customer; once that's done, mark it sent here.",
@@ -2665,6 +2670,7 @@
       "yourResponse": "Your response",
       "responseLabel": "Explain your side",
       "responsePlaceholder": "What happened from your perspective?",
+      "responseRequired": "⚠ Write your response before you submit.",
       "evidenceLabel": "Add evidence",
       "evidenceHelp": "Photos or PDFs, max 10 MB each.",
       "addEvidence": "Add photo or PDF",
