@@ -1,58 +1,76 @@
-import { normalizeShopSlug } from "../../app/[locale]/(marketing)/verify/_lib/public-vendor-trust";
-
 export const OG_IMAGE_PAGE_TYPES = ["home", "shop", "service", "event", "product"] as const;
 
 export type OgImagePageType = (typeof OG_IMAGE_PAGE_TYPES)[number];
 
-/** Product/event catalog slugs: 80-char base plus collision suffix (`-99` or `-{hex8}`). */
-export const OG_CATALOG_SLUG_MAX_LENGTH = 89;
+type EntityOgType = Exclude<OgImagePageType, "home">;
 
-const CATALOG_SLUG_PATTERN = /^[\p{L}\p{N}_]+(?:-[\p{L}\p{N}_]+)*$/u;
+/** Vendor directory slug contract (`vendor_profile.SLUG_PATTERN`, max 80). */
+const SHOP_SLUG_MAX_LENGTH = 80;
+const SHOP_SLUG_PATTERN = /^[a-z0-9-]+$/;
 
-const SERVICE_UUID_SLUG_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/**
+ * Product/event public slugs (`vendor_listings._slugify` / `organiser_events._slugify`):
+ * Unicode word chars, digits, underscore, hyphen; base up to 80 plus collision suffixes.
+ */
+export const CATALOG_SLUG_MAX_LENGTH = 120;
+const CATALOG_SLUG_PATTERN = /^[\p{L}\p{N}_-]+$/u;
+
+const SERVICE_SLUG_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function isOgImagePageType(value: string): value is OgImagePageType {
   return (OG_IMAGE_PAGE_TYPES as readonly string[]).includes(value);
 }
 
-function normalizePathSafeSlug(raw: string | null | undefined): string | null {
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  if (!trimmed || trimmed.includes("?") || trimmed.includes("#") || trimmed.includes("/")) {
-    return null;
-  }
-  return trimmed;
+function hasUnsafeSlugChars(value: string): boolean {
+  return value.includes("?") || value.includes("#") || value.includes("/");
 }
 
-/** Mirrors `services/api` product & event `_slugify` (unicode word chars, hyphen-separated). */
-function normalizeCatalogListingSlug(raw: string | null | undefined): string | null {
-  const trimmed = normalizePathSafeSlug(raw);
-  if (!trimmed) return null;
-  const cleaned = trimmed.toLowerCase();
-  if (cleaned.length > OG_CATALOG_SLUG_MAX_LENGTH || !CATALOG_SLUG_PATTERN.test(cleaned)) {
+function normalizeShopSlug(raw: string): string | null {
+  const cleaned = raw.trim().toLowerCase();
+  if (
+    hasUnsafeSlugChars(cleaned) ||
+    cleaned.length < 2 ||
+    cleaned.length > SHOP_SLUG_MAX_LENGTH ||
+    !SHOP_SLUG_PATTERN.test(cleaned)
+  ) {
     return null;
   }
   return cleaned;
 }
 
-/** Public service detail URLs use the service UUID as the slug segment. */
-function normalizeServiceSlug(raw: string | null | undefined): string | null {
-  const trimmed = normalizePathSafeSlug(raw);
-  if (!trimmed) return null;
-  if (!SERVICE_UUID_SLUG_PATTERN.test(trimmed)) return null;
-  return trimmed.toLowerCase();
+function normalizeCatalogSlug(raw: string): string | null {
+  const cleaned = raw.trim();
+  if (
+    hasUnsafeSlugChars(cleaned) ||
+    cleaned.length < 1 ||
+    cleaned.length > CATALOG_SLUG_MAX_LENGTH ||
+    !CATALOG_SLUG_PATTERN.test(cleaned)
+  ) {
+    return null;
+  }
+  return cleaned;
+}
+
+function normalizeServiceSlug(raw: string): string | null {
+  const cleaned = raw.trim();
+  if (hasUnsafeSlugChars(cleaned) || !SERVICE_SLUG_PATTERN.test(cleaned)) {
+    return null;
+  }
+  return cleaned.toLowerCase();
 }
 
 export function normalizeOgImageSlug(
   raw: string | null | undefined,
-  type: Exclude<OgImagePageType, "home">,
+  type: EntityOgType,
 ): string | null {
+  if (typeof raw !== "string") return null;
   switch (type) {
     case "shop":
       return normalizeShopSlug(raw);
     case "product":
     case "event":
-      return normalizeCatalogListingSlug(raw);
+      return normalizeCatalogSlug(raw);
     case "service":
       return normalizeServiceSlug(raw);
     default:
@@ -61,9 +79,7 @@ export function normalizeOgImageSlug(
 }
 
 export type ParsedOgImageQuery =
-  | { kind: "home" }
-  | { kind: "entity"; type: Exclude<OgImagePageType, "home">; slug: string }
-  | { kind: "invalid" };
+  { kind: "home" } | { kind: "entity"; type: EntityOgType; slug: string } | { kind: "invalid" };
 
 /**
  * Reads only `type` and `slug` from the query string. Every other param is ignored.

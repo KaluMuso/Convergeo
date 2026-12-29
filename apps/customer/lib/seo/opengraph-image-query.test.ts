@@ -3,11 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildOgImageRelativeUrl,
   normalizeOgImageSlug,
-  OG_CATALOG_SLUG_MAX_LENGTH,
   parseOgImageQuery,
 } from "./opengraph-image-query";
-
-const SERVICE_UUID = "00000000-0000-4000-8000-000000000001";
 
 describe("parseOgImageQuery", () => {
   it("accepts home without slug", () => {
@@ -24,29 +21,28 @@ describe("parseOgImageQuery", () => {
     expect(parseOgImageQuery(new URLSearchParams("type=product&slug=../admin"))).toEqual({
       kind: "invalid",
     });
-  });
-
-  it("accepts catalog slugs with underscores and unicode letters", () => {
-    expect(parseOgImageQuery(new URLSearchParams("type=product&slug=Bad_Slug"))).toEqual({
+    expect(parseOgImageQuery(new URLSearchParams("type=shop&slug=bad_slug"))).toEqual({
+      kind: "invalid",
+    });
+    expect(parseOgImageQuery(new URLSearchParams("type=product&slug=brand_slug-1"))).toEqual({
       kind: "entity",
       type: "product",
-      slug: "bad_slug",
-    });
-    expect(parseOgImageQuery(new URLSearchParams("type=event&slug=bwatu-wa-ntchito"))).toEqual({
-      kind: "entity",
-      type: "event",
-      slug: "bwatu-wa-ntchito",
+      slug: "brand_slug-1",
     });
   });
 
-  it("accepts service UUID slugs", () => {
-    expect(parseOgImageQuery(new URLSearchParams(`type=service&slug=${SERVICE_UUID}`))).toEqual({
+  it("accepts long catalog slugs and service UUIDs", () => {
+    const longProduct = `${"a".repeat(80)}-12`;
+    expect(parseOgImageQuery(new URLSearchParams(`type=event&slug=${longProduct}`))).toEqual({
+      kind: "entity",
+      type: "event",
+      slug: longProduct,
+    });
+    const serviceId = "550e8400-e29b-41d4-a716-446655440000";
+    expect(parseOgImageQuery(new URLSearchParams(`type=service&slug=${serviceId}`))).toEqual({
       kind: "entity",
       type: "service",
-      slug: SERVICE_UUID,
-    });
-    expect(parseOgImageQuery(new URLSearchParams("type=service&slug=not-a-uuid"))).toEqual({
-      kind: "invalid",
+      slug: serviceId,
     });
   });
 
@@ -64,15 +60,11 @@ describe("parseOgImageQuery", () => {
 });
 
 describe("normalizeOgImageSlug", () => {
-  it("lowercases product slugs and caps catalog length", () => {
-    expect(normalizeOgImageSlug("Itel-A70", "product")).toBe("itel-a70");
-    expect(normalizeOgImageSlug("a".repeat(OG_CATALOG_SLUG_MAX_LENGTH + 1), "product")).toBeNull();
-  });
-
-  it("keeps verify shop slug rules for shops", () => {
-    expect(normalizeOgImageSlug("  Lusaka-Electronics  ", "shop")).toBe("lusaka-electronics");
-    expect(normalizeOgImageSlug("bad slug", "shop")).toBeNull();
-    expect(normalizeOgImageSlug("a".repeat(65), "shop")).toBeNull();
+  it("normalizes per entity contract", () => {
+    expect(normalizeOgImageSlug("Itel-A70", "product")).toBe("Itel-A70");
+    expect(normalizeOgImageSlug("Acme-Shop", "shop")).toBe("acme-shop");
+    expect(normalizeOgImageSlug("a".repeat(81), "shop")).toBeNull();
+    expect(normalizeOgImageSlug("a".repeat(121), "product")).toBeNull();
   });
 });
 
