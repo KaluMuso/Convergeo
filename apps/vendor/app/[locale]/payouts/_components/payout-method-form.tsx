@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { VENDOR_TEXT_LINK_CLASS } from "../../../../lib/vendor-text-link";
 import { Button, FormField, Input, Select, Spinner } from "../../listings/new/_lib/ui";
 import { payoutHoldNoticeBody } from "../_lib/payout-hold-notice";
 import { createPayoutsClient, type PayoutBalances } from "../_lib/payouts-client";
@@ -158,10 +159,7 @@ export function PayoutMethodForm({ locale, payoutZamtelEnabled }: PayoutMethodFo
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <Link
-          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-          href={`/${locale}/payouts`}
-        >
+        <Link className={VENDOR_TEXT_LINK_CLASS} href={`/${locale}/payouts`}>
           {t("payouts.method.back")}
         </Link>
         <h1 className="font-display text-2xl font-semibold">{t("payouts.method.title")}</h1>

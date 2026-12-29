@@ -182,7 +182,16 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
 
   if (!session) {
     router.replace(`/${locale}/login`);
-    return null;
+    return (
+      <div
+        className="flex min-h-[50dvh] flex-col items-center justify-center gap-3 px-4 text-center"
+        role="status"
+        data-testid="listing-create-sign-in-redirect"
+      >
+        <p className="text-sm text-text-2">{t("listings.new.signInRedirect")}</p>
+        <Spinner label={t("listings.new.signInRedirect")} />
+      </div>
+    );
   }
 
   if (kycErrorKey) {

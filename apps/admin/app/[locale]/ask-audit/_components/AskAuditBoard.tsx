@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
@@ -138,11 +138,7 @@ export function AskAuditBoard() {
 
 function AnswerCard({ answer, locale }: { answer: AskAuditAnswer; locale: string }) {
   const t = useTranslations("admin.askAudit");
-  const when = new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Africa/Lusaka",
-  }).format(new Date(answer.created_at));
+  const when = formatLusakaDateTime(new Date(answer.created_at), locale);
   const link = (path: string | null) => storefrontUrl(CUSTOMER_ORIGIN, locale, path);
 
   return (

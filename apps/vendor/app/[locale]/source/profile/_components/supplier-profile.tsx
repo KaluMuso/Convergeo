@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { VENDOR_TEXT_LINK_UNDERLINE_CLASS } from "../../../../../lib/vendor-text-link";
 import { VendorPageSkeleton } from "../../../_components/page-skeleton";
 import { SUPPLIER_TYPES, type MizStatus, type SupplierType } from "../../_lib/source";
 import { sourceErrorKey, useSourceApi } from "../../_lib/use-source-api";
@@ -103,7 +104,7 @@ export function SupplierProfile({ locale }: { locale: string }) {
 
   return (
     <div className="space-y-6">
-      <Link href={`/${locale}/source`} className="text-sm text-primary underline">
+      <Link href={`/${locale}/source`} className={VENDOR_TEXT_LINK_UNDERLINE_CLASS}>
         {t("profile.back")}
       </Link>
       {message ? (

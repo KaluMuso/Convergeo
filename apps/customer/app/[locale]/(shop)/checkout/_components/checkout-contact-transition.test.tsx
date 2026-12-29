@@ -140,6 +140,7 @@ let CheckoutShell: CheckoutShellComponent;
 
 beforeEach(async () => {
   vi.resetModules();
+  window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
   vi.stubGlobal("fetch", mocks.fetch);
   router.push.mockReset();
   router.replace.mockReset();
@@ -165,6 +166,9 @@ beforeEach(async () => {
     }
     return json({});
   });
+  await import("./step-fulfilment-step");
+  await import("./step-payment");
+  await import("./step-review");
   ({ CheckoutShell } = await import("./step-fulfilment"));
 });
 afterEach(() => {
@@ -222,6 +226,13 @@ it("stays put on first load, then returns to the top when the step changes", asy
   await fillContactAndOtp(user);
   await screen.findByText("Fixture vendor");
   await waitFor(() => expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "auto" }));
+  await waitFor(() => {
+    const heading = screen.getByRole("heading", {
+      level: 2,
+      name: m.fulfilment.title,
+    });
+    expect(heading).toHaveFocus();
+  });
 });
 it("shows merge failure and retries reconciliation without asking for a spent OTP", async () => {
   const normal = mocks.fetch.getMockImplementation()!;

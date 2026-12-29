@@ -1,6 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { formatLusakaDate } from "@vergeo/i18n";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
@@ -84,6 +85,7 @@ export function MadeInZambiaQueue() {
 }
 
 function ClaimRow({ item, onDone }: { item: AdminClaim; onDone: () => void }) {
+  const locale = useLocale();
   const t = useTranslations("admin.madeInZambia");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -120,7 +122,9 @@ function ClaimRow({ item, onDone }: { item: AdminClaim; onDone: () => void }) {
       <p className="m-0 text-xs text-muted">
         {t("claim.by", { vendor: item.vendor_name ?? item.vendor_id })}
         {item.claimed_at
-          ? ` · ${t("claim.claimedAt", { date: new Date(item.claimed_at).toLocaleDateString() })}`
+          ? ` · ${t("claim.claimedAt", {
+              date: formatLusakaDate(new Date(item.claimed_at), locale),
+            })}`
           : ""}
       </p>
       <p className="m-0 text-sm text-text-2">
@@ -129,7 +133,7 @@ function ClaimRow({ item, onDone }: { item: AdminClaim; onDone: () => void }) {
       {item.reviewed_at ? (
         <p className="m-0 text-xs text-muted">
           {t("claim.reviewedAt", {
-            date: new Date(item.reviewed_at).toLocaleDateString(),
+            date: formatLusakaDate(new Date(item.reviewed_at), locale),
           })}
           {item.review_note ? ` · ${t("claim.note", { note: item.review_note })}` : ""}
         </p>

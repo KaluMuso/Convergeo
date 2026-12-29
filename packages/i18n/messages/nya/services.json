@@ -293,6 +293,9 @@
     "list": {
       "title": "Ntchito zanu",
       "intro": "Compare quotes kuchokera kwa providers ndi kusankha yabwino.",
+      "loadFailedTitle": "⚠ Could not load your jobs",
+      "loadFailedBody": "⚠ Check your connection and try again.",
+      "retry": "⚠ Try again",
       "emptyTitle": "Palibe ntchito pano",
       "emptyBody": "Postani ntchito kuti mulandire quotes kuchokera kwa providers ogwirizana.",
       "postJobCta": "Postani ntchito",
@@ -329,6 +332,7 @@
     },
     "errors": {
       "loadFailed": "Situnathe kuloda quotes. Yesaninso.",
+      "retry": "⚠ Try again",
       "forbidden": "Mutha kufanizira quotes pa ntchito zanu zokha.",
       "declineFailed": "Situnathe kukana quote. Yesaninso.",
       "rateLimited": "Ma request ambiri. Dikirani pang'ono.",

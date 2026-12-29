@@ -174,11 +174,17 @@ def test_link_targets_exist_in_the_customer_app() -> None:
     orders = Path(__file__).resolve().parents[3] / "apps/customer/app/[locale]/account/orders"
     assert (orders / "[id]/return/page.tsx").is_file()
 
-    page = (
+    components = (
         Path(__file__).resolve().parents[3]
-        / "apps/customer/app/[locale]/account/orders/[id]/_components/report-problem.tsx"
+        / "apps/customer/app/[locale]/account/orders/[id]/_components"
     )
-    assert f'id="{delivered_email.REPORT_FORM_ANCHOR}"' in page.read_text()
+    shared = components / "report-problem-shared.ts"
+    page = components / "report-problem.tsx"
+    anchor = delivered_email.REPORT_FORM_ANCHOR
+    assert (
+        f'REPORT_PROBLEM_HEADING_ID = "{anchor}"' in shared.read_text()
+        and "REPORT_PROBLEM_HEADING_ID" in page.read_text()
+    )
 
 
 # --- dispatcher: together with the WhatsApp "delivered" row of the SLA watch -------------

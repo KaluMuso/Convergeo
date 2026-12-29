@@ -69,6 +69,13 @@ vi.mock("next-intl/server", () => ({
   getRequestConfig: (config: unknown) => config,
   setRequestLocale: () => undefined,
 }));
+vi.mock("next-intl", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next-intl")>();
+  return {
+    ...actual,
+    useTranslations: () => (key: string) => key,
+  };
+});
 
 import JobsPage from "./jobs/page";
 import QuotesPage from "./quotes/page";

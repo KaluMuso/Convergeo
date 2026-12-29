@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { VENDOR_TEXT_LINK_CLASS } from "../../../../lib/vendor-text-link";
 import { sortedTiers, whatsappLink, type SourcingItem } from "../_lib/source";
 import { sourceErrorKey, useSourceApi } from "../_lib/use-source-api";
 
@@ -49,7 +50,7 @@ export function SourceCard({ item }: { item: SourcingItem }) {
       {item.kind === "listing" && item.prices_locked ? (
         <div className="space-y-1 text-sm text-text" data-testid="prices-locked">
           <p className="m-0 text-text-2">{t("card.pricesLocked")}</p>
-          <Link href={`/${locale}/onboarding`} className="font-medium text-primary underline">
+          <Link href={`/${locale}/onboarding`} className={VENDOR_TEXT_LINK_CLASS}>
             {t("card.verifyCta")}
           </Link>
           {item.moq && item.moq > 1 ? (
