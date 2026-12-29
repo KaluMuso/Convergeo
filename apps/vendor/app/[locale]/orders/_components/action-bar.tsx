@@ -314,114 +314,103 @@ export function OrderActionBar({
     );
   };
 
+  const decisionControls =
+    expandedAction === "reject"
+      ? rejectPanel
+      : decisionActions.map((action) => decisionButton(action));
+
   return (
-    <>
+    <section className="flex flex-col gap-3 border-t border-border pt-4">
+      <h2 className="text-sm font-semibold text-text">{t("orders.actions.heading")}</h2>
+
       {stickyDecisionBar ? (
         <div
-          className="fixed inset-x-0 z-30 flex flex-col gap-2 border-t border-border bg-bg/95 px-[max(1rem,env(safe-area-inset-left))] py-3 backdrop-blur-sm lg:hidden"
+          className="fixed inset-x-0 z-30 flex flex-col gap-2 border-t border-border bg-bg/95 px-[max(1rem,env(safe-area-inset-left))] py-3 backdrop-blur-sm lg:static lg:z-auto lg:border-t-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none"
           style={{ bottom: VENDOR_STICKY_ACTIONS_OFFSET }}
           data-testid="vendor-order-decision-sticky"
         >
-          {expandedAction === "reject"
-            ? rejectPanel
-            : decisionActions.map((action) => decisionButton(action))}
+          {decisionControls}
+        </div>
+      ) : expandedAction === "reject" ? (
+        <div className="flex flex-col gap-3">{rejectPanel}</div>
+      ) : null}
+
+      {expandedAction === "ship" ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg-2 p-3">
+          <p className="text-sm text-text-2">{t("orders.actions.shipPrompt")}</p>
+          <FormField
+            label={t("orders.actions.shipLabel")}
+            id="tracking-note"
+            errorMessage={fieldError?.field === "ship" ? fieldError.message : undefined}
+          >
+            <Input
+              value={trackingNote}
+              onChange={(event) => setTrackingNote(event.target.value)}
+              placeholder={t("orders.actions.shipPlaceholder")}
+              data-testid="vendor-order-ship-tracking"
+            />
+          </FormField>
+          <div className="flex flex-col gap-2">
+            <Button
+              type="button"
+              className="min-h-12 w-full text-base"
+              loading={pendingAction === "ship"}
+              loadingLabel={t("orders.actions.shipping")}
+              disabled={pendingAction !== null && pendingAction !== "ship"}
+              onClick={() => void runAction("ship")}
+              data-testid="vendor-order-ship-submit"
+            >
+              {t("orders.actions.submitShip")}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11 w-full"
+              loadingLabel=""
+              onClick={() => setExpandedAction(null)}
+            >
+              {t("orders.actions.cancel")}
+            </Button>
+          </div>
         </div>
       ) : null}
 
-      <section className="flex flex-col gap-3 border-t border-border pt-4">
-        <h2 className="text-sm font-semibold text-text">{t("orders.actions.heading")}</h2>
-
-        {expandedAction === "reject" ? (
-          <div
-            className={
-              stickyDecisionBar ? "hidden lg:flex lg:flex-col lg:gap-3" : "flex flex-col gap-3"
-            }
-          >
-            {rejectPanel}
-          </div>
-        ) : null}
-
-        {expandedAction === "ship" ? (
-          <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg-2 p-3">
-            <p className="text-sm text-text-2">{t("orders.actions.shipPrompt")}</p>
-            <FormField
-              label={t("orders.actions.shipLabel")}
-              id="tracking-note"
-              errorMessage={fieldError?.field === "ship" ? fieldError.message : undefined}
-            >
-              <Input
-                value={trackingNote}
-                onChange={(event) => setTrackingNote(event.target.value)}
-                placeholder={t("orders.actions.shipPlaceholder")}
-                data-testid="vendor-order-ship-tracking"
-              />
-            </FormField>
-            <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2">
+        {availableActions.map((action) => {
+          if (expandedAction === "reject" && action === "reject") {
+            return null;
+          }
+          if (expandedAction === "ship" && action === "ship") {
+            return null;
+          }
+          if (stickyDecisionBar && (action === "confirm" || action === "reject")) {
+            return null;
+          }
+          const isDestructive = action === "reject";
+          return (
+            <div key={action} className="flex flex-col gap-1">
               <Button
                 type="button"
-                className="min-h-12 w-full text-base"
-                loading={pendingAction === "ship"}
-                loadingLabel={t("orders.actions.shipping")}
-                disabled={pendingAction !== null && pendingAction !== "ship"}
-                onClick={() => void runAction("ship")}
-                data-testid="vendor-order-ship-submit"
+                variant={isDestructive ? "secondary" : "primary"}
+                className={
+                  isDestructive
+                    ? "min-h-12 w-full border-danger text-base text-danger"
+                    : "min-h-12 w-full text-base"
+                }
+                loading={pendingAction === action}
+                loadingLabel={t(ACTION_PENDING_KEYS[action])}
+                disabled={pendingAction !== null && pendingAction !== action}
+                onClick={() => handlePrimaryClick(action)}
+                data-testid={`vendor-order-action-${action}`}
               >
-                {t("orders.actions.submitShip")}
+                {t(ACTION_LABEL_KEYS[action])}
               </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                className="min-h-11 w-full"
-                loadingLabel=""
-                onClick={() => setExpandedAction(null)}
-              >
-                {t("orders.actions.cancel")}
-              </Button>
+              <p className="px-1 text-xs text-text-3">{t(`orders.actions.after.${action}`)}</p>
             </div>
-          </div>
-        ) : null}
-
-        <div className="flex flex-col gap-2">
-          {availableActions.map((action) => {
-            if (expandedAction === "reject" && action === "reject") {
-              return null;
-            }
-            if (expandedAction === "ship" && action === "ship") {
-              return null;
-            }
-            if (stickyDecisionBar && (action === "confirm" || action === "reject")) {
-              return (
-                <div key={action} className="hidden flex-col gap-1 lg:flex">
-                  {decisionButton(action)}
-                </div>
-              );
-            }
-            const isDestructive = action === "reject";
-            return (
-              <div key={action} className="flex flex-col gap-1">
-                <Button
-                  type="button"
-                  variant={isDestructive ? "secondary" : "primary"}
-                  className={
-                    isDestructive
-                      ? "min-h-12 w-full border-danger text-base text-danger"
-                      : "min-h-12 w-full text-base"
-                  }
-                  loading={pendingAction === action}
-                  loadingLabel={t(ACTION_PENDING_KEYS[action])}
-                  disabled={pendingAction !== null && pendingAction !== action}
-                  onClick={() => handlePrimaryClick(action)}
-                  data-testid={`vendor-order-action-${action}`}
-                >
-                  {t(ACTION_LABEL_KEYS[action])}
-                </Button>
-                <p className="px-1 text-xs text-text-3">{t(`orders.actions.after.${action}`)}</p>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-    </>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
