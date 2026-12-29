@@ -14,6 +14,7 @@ import {
   buildWhatsappLink,
   getSupportPhoneDisplay,
   getSupportPhoneTelHref,
+  getSupportWhatsappNumber,
 } from "../contact/_components/config";
 import { SupportChannelLinks } from "../contact/_components/support-channel-links";
 
@@ -98,6 +99,7 @@ export default async function HelpPage({ params }: PageProps) {
   const phoneHref = getSupportPhoneTelHref();
   const phoneDisplay = getSupportPhoneDisplay();
   const whatsappHref = buildWhatsappLink();
+  const supportChannels = Boolean(getSupportWhatsappNumber());
 
   return (
     <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
@@ -105,16 +107,21 @@ export default async function HelpPage({ params }: PageProps) {
         <p className="text-sm font-semibold uppercase tracking-wide text-primary">
           {t("hero.eyebrow")}
         </p>
-        <PageHeader title={t("hero.headline")} subtitle={t("hero.subhead")} />
+        <PageHeader
+          title={t("hero.headline")}
+          subtitle={supportChannels ? t("hero.subhead") : t("hero.subheadNoPhone")}
+        />
       </CustomerRouteShell>
 
       <NextIntlClientProvider locale={locale} messages={clientMessages}>
-        <HelpSearch index={index} locale={locale} />
+        <HelpSearch index={index} locale={locale} supportChannels={supportChannels} />
       </NextIntlClientProvider>
 
       <section className="mx-auto mt-6 max-w-3xl space-y-3 rounded-lg border border-border bg-bg-2 p-4 lg:p-5">
         <h2 className="font-display text-h2 text-display-ink">{t("cta.heading")}</h2>
-        <p className="text-body text-text-2">{t("cta.body")}</p>
+        <p className="text-body text-text-2">
+          {supportChannels ? t("cta.body") : t("cta.bodyNoPhone")}
+        </p>
         <div className="flex flex-col gap-3">
           <LinkButton href={`/${locale}/contact`} variant="secondary" LinkComponent={Link}>
             {t("cta.contact")}
