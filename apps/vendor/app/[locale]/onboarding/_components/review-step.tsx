@@ -1,5 +1,6 @@
 "use client";
 
+import { VENDOR_TEXT_LINK_CLASS } from "../../../../lib/vendor-text-link";
 import { Button } from "../_lib/ui";
 
 type ReviewStepProps = {
@@ -60,11 +61,7 @@ export function ReviewStep({
       <section className="rounded border border-border p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-text">{labels.businessSection}</h2>
-          <button
-            type="button"
-            className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-            onClick={onEditBusiness}
-          >
+          <button type="button" className={VENDOR_TEXT_LINK_CLASS} onClick={onEditBusiness}>
             {labels.editBusiness}
           </button>
         </div>
@@ -87,11 +84,7 @@ export function ReviewStep({
       <section className="rounded border border-border p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-text">{labels.docsSection}</h2>
-          <button
-            type="button"
-            className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-            onClick={onEditDocs}
-          >
+          <button type="button" className={VENDOR_TEXT_LINK_CLASS} onClick={onEditDocs}>
             {labels.editDocs}
           </button>
         </div>

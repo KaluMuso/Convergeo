@@ -41,6 +41,8 @@ export function LocationPickerMap({ lat, lng, onPinMove, disabled }: LocationPic
         center: [lat, lng],
         zoom: DEFAULT_ZOOM,
         scrollWheelZoom: !disabled,
+        // Visible attribution lives under the map (44px tap target); avoids covering zoom controls.
+        attributionControl: false,
       });
       leaflet
         .tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {

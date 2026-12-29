@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../lib/api-base-url";
+import { VENDOR_STICKY_ACTIONS_OFFSET } from "../../../../lib/vendor-chrome";
 import { VendorErrorState } from "../../_components/async-state";
 import { OrderDetailSkeleton } from "../../_components/vendor-skeletons";
 import { formatOrderCode } from "../../_lib/order-code";
@@ -243,46 +244,95 @@ export function OrderActionBar({
     void runAction(action);
   };
 
+  const decisionActions = availableActions.filter(
+    (action) => action === "confirm" || action === "reject",
+  );
+  const stickyDecisionBar = decisionActions.length > 0;
+
+  const rejectPanel = (
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg-2 p-3">
+      <p className="text-sm text-text-2">{t("orders.actions.rejectPrompt")}</p>
+      <FormField
+        label={t("orders.actions.rejectLabel")}
+        id="reject-reason"
+        errorMessage={fieldError?.field === "reject" ? fieldError.message : undefined}
+      >
+        <Input
+          value={rejectReason}
+          onChange={(event) => setRejectReason(event.target.value)}
+          placeholder={t("orders.actions.rejectPlaceholder")}
+        />
+      </FormField>
+      <div className="flex flex-col gap-2">
+        <Button
+          type="button"
+          className="min-h-12 w-full text-base"
+          loading={pendingAction === "reject"}
+          loadingLabel={t("orders.actions.rejecting")}
+          disabled={pendingAction !== null && pendingAction !== "reject"}
+          onClick={() => void runAction("reject")}
+        >
+          {t("orders.actions.submitReject")}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          className="min-h-11 w-full"
+          loadingLabel=""
+          onClick={() => setExpandedAction(null)}
+        >
+          {t("orders.actions.cancel")}
+        </Button>
+      </div>
+    </div>
+  );
+
+  const decisionButton = (action: "confirm" | "reject") => {
+    const isDestructive = action === "reject";
+    return (
+      <div key={action} className="flex flex-col gap-1">
+        <Button
+          type="button"
+          variant={isDestructive ? "secondary" : "primary"}
+          className={
+            isDestructive
+              ? "min-h-12 w-full border-danger text-base text-danger"
+              : "min-h-12 w-full text-base"
+          }
+          loading={pendingAction === action}
+          loadingLabel={t(ACTION_PENDING_KEYS[action])}
+          disabled={pendingAction !== null && pendingAction !== action}
+          onClick={() => handlePrimaryClick(action)}
+          data-testid={`vendor-order-action-${action}`}
+        >
+          {t(ACTION_LABEL_KEYS[action])}
+        </Button>
+        <p className="hidden px-1 text-xs text-text-3 lg:block">
+          {t(`orders.actions.after.${action}`)}
+        </p>
+      </div>
+    );
+  };
+
+  const decisionControls =
+    expandedAction === "reject"
+      ? rejectPanel
+      : decisionActions.map((action) => decisionButton(action));
+
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-4">
       <h2 className="text-sm font-semibold text-text">{t("orders.actions.heading")}</h2>
 
-      {expandedAction === "reject" ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-border bg-bg-2 p-3">
-          <p className="text-sm text-text-2">{t("orders.actions.rejectPrompt")}</p>
-          <FormField
-            label={t("orders.actions.rejectLabel")}
-            id="reject-reason"
-            errorMessage={fieldError?.field === "reject" ? fieldError.message : undefined}
-          >
-            <Input
-              value={rejectReason}
-              onChange={(event) => setRejectReason(event.target.value)}
-              placeholder={t("orders.actions.rejectPlaceholder")}
-            />
-          </FormField>
-          <div className="flex flex-col gap-2">
-            <Button
-              type="button"
-              className="min-h-12 w-full text-base"
-              loading={pendingAction === "reject"}
-              loadingLabel={t("orders.actions.rejecting")}
-              disabled={pendingAction !== null && pendingAction !== "reject"}
-              onClick={() => void runAction("reject")}
-            >
-              {t("orders.actions.submitReject")}
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-11 w-full"
-              loadingLabel=""
-              onClick={() => setExpandedAction(null)}
-            >
-              {t("orders.actions.cancel")}
-            </Button>
-          </div>
+      {stickyDecisionBar ? (
+        <div
+          className="fixed inset-x-0 z-30 flex flex-col gap-2 border-t border-border bg-bg/95 px-[max(1rem,env(safe-area-inset-left))] py-3 backdrop-blur-sm lg:static lg:z-auto lg:border-t-0 lg:bg-transparent lg:px-0 lg:py-0 lg:backdrop-blur-none"
+          style={{ bottom: VENDOR_STICKY_ACTIONS_OFFSET }}
+          data-testid="vendor-order-decision-sticky"
+        >
+          {decisionControls}
         </div>
+      ) : expandedAction === "reject" ? (
+        <div className="flex flex-col gap-3">{rejectPanel}</div>
       ) : null}
 
       {expandedAction === "ship" ? (
@@ -331,6 +381,9 @@ export function OrderActionBar({
             return null;
           }
           if (expandedAction === "ship" && action === "ship") {
+            return null;
+          }
+          if (stickyDecisionBar && (action === "confirm" || action === "reject")) {
             return null;
           }
           const isDestructive = action === "reject";
@@ -505,8 +558,12 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
   const fulfilmentLabel =
     order.fulfilment === "pickup" ? t("orders.fulfilment.pickup") : t("orders.fulfilment.delivery");
 
+  const stickyDecisionPad = order.available_actions.some(
+    (action) => action === "confirm" || action === "reject",
+  );
+
   return (
-    <div className="flex flex-col gap-5 pb-8">
+    <div className={`flex flex-col gap-5 pb-8 ${stickyDecisionPad ? "max-lg:pb-36" : ""}`.trim()}>
       <Link
         className="inline-flex min-h-11 items-center text-sm font-medium text-primary"
         href={`/${locale}/orders`}

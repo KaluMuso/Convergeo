@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { VENDOR_TEXT_LINK_CLASS } from "../../../../lib/vendor-text-link";
 import { ngweeToZmwInput } from "../../listings/[id]/edit/_lib/money";
 import { isValidZmwDecimal, zmwDecimalToNgwee } from "../../listings/new/_lib/money";
 import { Button, FormField, Input, Select, Spinner } from "../../services/_lib/ui";
@@ -258,7 +259,7 @@ export function OfferForm({ locale, mode, initialOffer }: OfferFormProps) {
   return (
     <div className="flex flex-col gap-4">
       <header className="space-y-1">
-        <Link href={`/${locale}/offers`} className="text-sm font-medium text-primary">
+        <Link href={`/${locale}/offers`} className={VENDOR_TEXT_LINK_CLASS}>
           {t("backToList")}
         </Link>
         <h1 className="text-xl font-semibold text-text">
