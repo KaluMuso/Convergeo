@@ -189,11 +189,6 @@ export default async function AccountOrdersPage({ params, searchParams }: PagePr
                         {t("list.paymentPendingHint")}
                       </p>
                     ) : null}
-                    {order.status === "cancelled" ? (
-                      <p className="text-xs font-medium text-danger" role="status">
-                        {t("status.cancelled")}
-                      </p>
-                    ) : null}
                   </div>
                   <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
                     <p className="font-mono text-sm text-display-ink">

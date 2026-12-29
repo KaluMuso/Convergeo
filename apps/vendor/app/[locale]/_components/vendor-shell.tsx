@@ -57,7 +57,7 @@ export function VendorShell({
         >
           <Link
             href={`/${locale}`}
-            className="min-w-0 shrink font-display text-sm font-semibold text-display-ink focus-visible:outline-none focus-visible:shadow-focusRing sm:text-base"
+            className="inline-flex min-h-11 min-w-11 shrink items-center font-display text-sm font-semibold text-display-ink focus-visible:outline-none focus-visible:shadow-focusRing sm:text-base"
           >
             <span className="block max-w-[5.5rem] truncate sm:max-w-none">
               {tCommon("app.name")}
@@ -90,7 +90,7 @@ export function VendorShell({
       >
         <Link
           href={`/${locale}`}
-          className="min-w-0 shrink font-display text-sm font-semibold text-display-ink focus-visible:outline-none focus-visible:shadow-focusRing sm:text-base"
+          className="inline-flex min-h-11 min-w-11 shrink items-center font-display text-sm font-semibold text-display-ink focus-visible:outline-none focus-visible:shadow-focusRing sm:text-base"
         >
           <span className="block max-w-[5.5rem] truncate sm:max-w-none">{tCommon("app.name")}</span>
         </Link>
@@ -114,7 +114,7 @@ export function VendorShell({
         <div
           id={VENDOR_MAIN_CONTENT_ID}
           tabIndex={-1}
-          className="min-w-0 flex-1 overflow-x-hidden pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))] outline-none lg:pb-0"
+          className="min-w-0 flex-1 overflow-x-hidden pb-[calc(4rem+env(safe-area-inset-bottom,0px))] outline-none lg:pb-0"
           data-vendor-main
         >
           <VendorNavCapabilitiesProvider capabilities={capabilities}>

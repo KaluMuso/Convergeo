@@ -6,6 +6,7 @@ import {
   buildLocaleCanonical,
   resolveCloudinaryImageUrls,
 } from "@vergeo/ui/src/seo/json-ld";
+import { buildOgImageUrl } from "@vergeo/ui/src/seo/metadata";
 import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import nextDynamic from "next/dynamic";
 import { cookies } from "next/headers";
@@ -240,10 +241,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     venue: event.venue ?? event.organiser.display_name,
   });
   const canonicalPath = buildLocaleCanonical(locale, "e", event.slug);
-  const ogParams = new URLSearchParams({ name: event.title });
-  if (!event.is_free && event.min_price_ngwee) {
-    ogParams.set("price", formatK(event.min_price_ngwee));
-  }
+  const ogCardUrl = buildOgImageUrl(locale, { type: "event", slug: event.slug });
 
   const indexable =
     event.visibility === "public" &&
@@ -264,11 +262,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       type: "website",
       locale,
       url: canonicalPath,
-      images: [
-        {
-          url: `${buildLocaleCanonical(locale)}/opengraph-image?${ogParams.toString()}`,
-        },
-      ],
+      images: [{ url: ogCardUrl }],
     },
     twitter: {
       card: "summary_large_image",

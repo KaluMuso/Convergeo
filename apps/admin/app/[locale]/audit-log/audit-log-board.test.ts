@@ -1,3 +1,4 @@
+import { formatLusakaDateTimeWithYearAndSeconds } from "@vergeo/i18n";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -18,6 +19,14 @@ const EMPTY: AuditFilters = {
   from: "",
   to: "",
 };
+
+describe("audit log timestamp display", () => {
+  it("uses Lusaka time with year and seconds at UTC year boundary", () => {
+    expect(formatLusakaDateTimeWithYearAndSeconds(new Date("2026-12-31T23:30:00.000Z"), "en")).toBe(
+      "Fri, 1 Jan 2027, 01:30:00",
+    );
+  });
+});
 
 describe("audit log query builder", () => {
   it("sends only the filters that were set, with a bounded page", () => {

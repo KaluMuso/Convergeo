@@ -38,6 +38,7 @@ vi.mock("@vergeo/auth/middleware", async (importOriginal) => {
 });
 vi.mock("next/navigation", () => ({ usePathname: () => fixture.pathname }));
 vi.mock("next-intl", () => ({
+  useLocale: () => "en",
   useFormatter: () => ({ dateTime: (value: Date) => value.toISOString() }),
   useTranslations: () => fixture.translate,
 }));

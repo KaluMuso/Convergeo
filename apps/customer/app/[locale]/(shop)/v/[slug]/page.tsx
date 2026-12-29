@@ -11,6 +11,7 @@ import {
   buildLocalBusinessJsonLd,
   JsonLdScript,
 } from "@vergeo/ui/src/seo/json-ld";
+import { buildOgImageUrl } from "@vergeo/ui/src/seo/metadata";
 import { Tabs, type TabItem } from "@vergeo/ui/src/tabs";
 import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
@@ -278,7 +279,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     name: profile.vendor.display_name,
   });
   const canonicalPath = buildLocaleCanonical(locale, "v", profile.vendor.slug);
-  const ogParams = new URLSearchParams({ name: profile.vendor.display_name });
+  const ogCardUrl = buildOgImageUrl(locale, { type: "shop", slug: profile.vendor.slug });
   const signImage =
     (profile.vendor.logo_url ? vendorOgImageUrl(profile.vendor.logo_url) : "") ||
     (profile.vendor.cover_url ? vendorOgImageUrl(profile.vendor.cover_url) : "");
@@ -294,13 +295,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       locale,
       url: canonicalPath,
       // The business's own sign comes first on a shared link (§8.5).
-      images: signImage
-        ? [signImage]
-        : [
-            {
-              url: `${buildLocaleCanonical(locale)}/opengraph-image?${ogParams.toString()}`,
-            },
-          ],
+      images: signImage ? [signImage] : [{ url: ogCardUrl }],
     },
     twitter: {
       card: "summary_large_image",

@@ -13,7 +13,8 @@ describe("vendor layout 360px shell contracts", () => {
     const shell = read("vendor-shell.tsx");
     expect(shell).toContain("VENDOR_MAIN_CONTENT_ID");
     expect(shell).toContain("skipToContent");
-    expect(shell).toContain("pb-[calc(3.5rem+env(safe-area-inset-bottom,0px))]");
+    expect(shell).toContain("pb-[calc(4rem+env(safe-area-inset-bottom,0px))]");
+    expect(shell).toContain("inline-flex min-h-11 min-w-11");
     expect(shell).toContain("overflow-x-hidden");
     // The outer wrapper holds the sticky header and sidebar: it must clip, not become a scroll container.
     expect(shell).toContain('className="flex min-h-dvh flex-col overflow-x-clip"');

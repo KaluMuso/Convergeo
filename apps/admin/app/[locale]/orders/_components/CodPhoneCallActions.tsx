@@ -1,7 +1,8 @@
 "use client";
 
 import { ApiError } from "@vergeo/config";
-import { useFormatter, useTranslations } from "next-intl";
+import { formatLusakaDateTime } from "@vergeo/i18n";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { classifyAdminRequestError } from "../../_components/admin-request";
@@ -28,7 +29,7 @@ export function CodPhoneCallActions({
   onChanged: () => void;
 }) {
   const t = useTranslations("admin.orders.codPhoneCalls");
-  const format = useFormatter();
+  const locale = useLocale();
   const [calls, setCalls] = useState<Calls | null>(null);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -146,10 +147,7 @@ export function CodPhoneCallActions({
             <p className="text-sm text-muted" role="status" data-testid="cod-phone-no-answer-count">
               {t("noAnswerCount", {
                 count: calls.no_answer_count,
-                at: format.dateTime(new Date(calls.last_no_answer_at), {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                }),
+                at: formatLusakaDateTime(new Date(calls.last_no_answer_at), locale),
               })}
             </p>
           ) : null}

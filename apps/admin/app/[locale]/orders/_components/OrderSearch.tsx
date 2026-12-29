@@ -264,7 +264,7 @@ export function OrderSearch({ locale }: OrderSearchProps) {
     !applied.status.trim();
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 max-w-full space-y-4 overflow-x-clip" data-testid="orders-search">
       <form
         className="grid gap-3 sm:grid-cols-2"
         onSubmit={(event) => {

@@ -56,4 +56,18 @@ describe("account jobs page", () => {
 
     globalThis.fetch = originalFetch;
   });
+
+  it("renders a load error when the API fails", async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+    }) as unknown as typeof fetch;
+
+    const tree = await AccountJobsPage({ params: Promise.resolve({ locale: "en" }) });
+    const body = JSON.stringify(tree, (_, value) => (typeof value === "string" ? value : value));
+    expect(body).toContain(services.quotes.list.loadFailedTitle);
+    expect(body).not.toContain(services.quotes.list.emptyTitle);
+
+    globalThis.fetch = originalFetch;
+  });
 });

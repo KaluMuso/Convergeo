@@ -51,7 +51,10 @@ const labels: DisputePageLabels = {
   statusRejected: "Closed",
 };
 
-function renderView(initialDispute: Parameters<typeof DisputePageView>[0]["initialDispute"]) {
+function renderView(
+  initialDispute: Parameters<typeof DisputePageView>[0]["initialDispute"],
+  showHoldTrust = true,
+) {
   return render(
     <NextIntlClientProvider locale="en" messages={{ orders }}>
       <DisputePageView
@@ -60,6 +63,7 @@ function renderView(initialDispute: Parameters<typeof DisputePageView>[0]["initi
         accessToken="token"
         initialDispute={initialDispute}
         labels={labels}
+        showHoldTrust={showHoldTrust}
       />
     </NextIntlClientProvider>,
   );
@@ -69,6 +73,19 @@ afterEach(() => {
   cleanup();
   request.mockReset();
   refresh.mockReset();
+});
+
+describe("dispute hold-trust copy", () => {
+  it("hides escrow hold copy for unpaid cash on delivery", () => {
+    renderView(null, false);
+    expect(screen.queryByTestId("dispute-hold-trust")).not.toBeInTheDocument();
+    expect(screen.queryByText(labels.holdTrust)).not.toBeInTheDocument();
+  });
+
+  it("shows escrow hold copy for paid orders", () => {
+    renderView(null, true);
+    expect(screen.getByTestId("dispute-hold-trust")).toHaveTextContent(labels.holdTrust);
+  });
 });
 
 describe("dispute page after opening a dispute", () => {

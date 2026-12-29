@@ -5,6 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 
 import { useSession } from "../../../../lib/customer-session";
 
+import { AccountListSyncLoading } from "./account-list-sync-loading";
+
 /** Hide an already-mounted server list as soon as its authenticated identity changes. */
 export function AccountListBoundary({
   accountId,
@@ -31,5 +33,8 @@ export function AccountListBoundary({
 
   // Keep the authenticated server HTML for SSR. After hydration, only the
   // matching browser identity may see this server payload or its action links.
-  return !hydrated || matches ? children : null;
+  if (!hydrated || matches) {
+    return children;
+  }
+  return <AccountListSyncLoading />;
 }

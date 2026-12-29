@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { VENDOR_TEXT_LINK_CLASS } from "../../../../lib/vendor-text-link";
 import { EventImagePicker } from "../../events/_components/image-picker";
 import { ngweeToZmwInput } from "../../listings/[id]/edit/_lib/money";
 import { isValidZmwDecimal, zmwDecimalToNgwee } from "../../listings/new/_lib/money";
@@ -170,7 +171,7 @@ function ServiceFormForIdentity({ locale, mode, serviceId, initialService }: Ser
   return (
     <div className="flex flex-col gap-4">
       <header className="space-y-1">
-        <Link href={`/${locale}/services`} className="text-sm font-medium text-primary">
+        <Link href={`/${locale}/services`} className={VENDOR_TEXT_LINK_CLASS}>
           ← {ts("vendor.list.title")}
         </Link>
         <h1 className="text-xl font-semibold text-text">
