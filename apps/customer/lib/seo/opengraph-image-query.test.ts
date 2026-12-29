@@ -18,8 +18,28 @@ describe("parseOgImageQuery", () => {
       slug: "itel-a70",
     });
     expect(parseOgImageQuery(new URLSearchParams("type=product"))).toEqual({ kind: "invalid" });
-    expect(parseOgImageQuery(new URLSearchParams("type=product&slug=Bad_Slug"))).toEqual({
+    expect(parseOgImageQuery(new URLSearchParams("type=shop&slug=bad_slug"))).toEqual({
       kind: "invalid",
+    });
+    expect(parseOgImageQuery(new URLSearchParams("type=product&slug=brand_slug-1"))).toEqual({
+      kind: "entity",
+      type: "product",
+      slug: "brand_slug-1",
+    });
+  });
+
+  it("accepts long catalog slugs and service UUIDs", () => {
+    const longProduct = `${"a".repeat(80)}-12`;
+    expect(parseOgImageQuery(new URLSearchParams(`type=event&slug=${longProduct}`))).toEqual({
+      kind: "entity",
+      type: "event",
+      slug: longProduct,
+    });
+    const serviceId = "550e8400-e29b-41d4-a716-446655440000";
+    expect(parseOgImageQuery(new URLSearchParams(`type=service&slug=${serviceId}`))).toEqual({
+      kind: "entity",
+      type: "service",
+      slug: serviceId,
     });
   });
 
@@ -37,9 +57,11 @@ describe("parseOgImageQuery", () => {
 });
 
 describe("normalizeOgImageSlug", () => {
-  it("lowercases and caps length", () => {
-    expect(normalizeOgImageSlug("Itel-A70")).toBe("itel-a70");
-    expect(normalizeOgImageSlug("a".repeat(65))).toBeNull();
+  it("normalizes per entity contract", () => {
+    expect(normalizeOgImageSlug("Itel-A70", "product")).toBe("Itel-A70");
+    expect(normalizeOgImageSlug("Acme-Shop", "shop")).toBe("acme-shop");
+    expect(normalizeOgImageSlug("a".repeat(81), "shop")).toBeNull();
+    expect(normalizeOgImageSlug("a".repeat(121), "product")).toBeNull();
   });
 });
 
