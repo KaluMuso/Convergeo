@@ -499,6 +499,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
               actionsTitle: t("detail.actionsTitle"),
               requestReturn: t("detail.requestReturn"),
               openDispute: t("detail.openDispute"),
+              disputePage: t("detail.disputePage"),
             }}
           />
         </div>

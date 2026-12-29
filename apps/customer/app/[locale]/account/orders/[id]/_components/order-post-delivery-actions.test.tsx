@@ -21,6 +21,7 @@ const labels = {
   actionsTitle: ordersMessages.detail.actionsTitle,
   requestReturn: ordersMessages.detail.requestReturn,
   openDispute: ordersMessages.detail.openDispute,
+  disputePage: ordersMessages.detail.disputePage,
 };
 
 describe("OrderPostDeliveryActions", () => {
@@ -54,6 +55,27 @@ describe("OrderPostDeliveryActions", () => {
     fireEvent.click(reportLink);
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
     expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+
+    expect(screen.getByTestId("order-view-dispute")).toHaveAttribute(
+      "href",
+      "/en/account/orders/order-123/dispute",
+    );
+  });
+
+  it("keeps a dispute page link for delivered orders when a dispute may already be open", () => {
+    render(
+      <OrderPostDeliveryActions
+        locale="en"
+        orderId="order-disputed"
+        status="delivered"
+        labels={labels}
+      />,
+    );
+
+    expect(screen.getByTestId("order-view-dispute")).toHaveAttribute(
+      "href",
+      "/en/account/orders/order-disputed/dispute",
+    );
   });
 
   it("hides actions before shipment", () => {

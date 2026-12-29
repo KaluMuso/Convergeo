@@ -33,6 +33,7 @@
     "actionsTitle": "After it arrives",
     "requestReturn": "Request a return",
     "openDispute": "Report a problem",
+    "disputePage": "Open or view dispute",
     "variantOption": "{group}: {value}",
     "variantSeparator": " · ",
     "discount": "Coupon discount",
