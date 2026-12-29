@@ -156,16 +156,16 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
 
   return (
     <li className="rounded-xl border border-border bg-surface p-3 shadow-sm">
-      <div className="flex items-start gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
         <Link
-          className="min-w-0 flex-1"
+          className="min-w-0 w-full flex-1"
           href={`/${locale}/orders/${order.id}`}
           data-testid="vendor-order-card-link"
           data-order-id={order.id}
           data-order-status={order.status}
         >
           <div className="flex min-w-0 items-start gap-2">
-            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-text">
+            <p className="min-w-0 flex-1 text-sm font-semibold leading-snug text-text [overflow-wrap:anywhere] line-clamp-2">
               {order.preview_title}
             </p>
             <StatusChip
@@ -186,7 +186,7 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
         {action ? (
           <Button
             type="button"
-            className="min-h-12 min-w-[5.5rem] shrink-0 px-3 text-sm"
+            className="min-h-12 w-full shrink-0 px-3 text-sm sm:w-auto sm:min-w-[5.5rem]"
             loading={pending}
             loadingLabel={t(ACTION_PENDING_KEYS[action])}
             onClick={() => openSheet(action)}

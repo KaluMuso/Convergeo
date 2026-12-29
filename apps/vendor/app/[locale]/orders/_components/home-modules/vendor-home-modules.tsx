@@ -1,8 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 
+import { VENDOR_HOME_ORDER_DOCK_CLEARANCE } from "../../../../../lib/vendor-chrome";
 import {
   visibleVendorHomeModules,
   type VendorHomeModuleKey,
@@ -61,7 +62,12 @@ export function VendorHomeModules({
   return (
     <section
       aria-label={t("home.modules.ariaLabel")}
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-3 max-lg:pb-[var(--vendor-home-order-dock-clearance)]"
+      style={
+        {
+          "--vendor-home-order-dock-clearance": VENDOR_HOME_ORDER_DOCK_CLEARANCE,
+        } as CSSProperties
+      }
       data-testid="vendor-home-modules"
     >
       {visible.includes("products") ? (
