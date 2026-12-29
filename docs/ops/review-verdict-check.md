@@ -27,9 +27,12 @@ It is checked after `changes-requested` and the gate-change rule, and in additio
 check. A push drops `staging-pushed` (like a stale `review-approved`) when the PR touches
 those files, so each new head needs a fresh staging push.
 
-`staging-pushed` and `gate-change-king` only count when the **latest** `labeled` event for
-them has actor id `166307644` (King) and **no GitHub App** (`performed_via_github_app` empty):
-labels added by Claude sessions show actor King but app `claude`, so they are ignored.
+`review-approved`, `staging-pushed` and `gate-change-king` only count when the **latest** `labeled`
+event for them has actor id `166307644` (King) and **no GitHub App** (`performed_via_github_app` empty):
+labels added by Claude or Cursor sessions show actor King but app `claude`/`cursor`, so they are
+ignored (the label stays on the PR but does not count). A label added with the Claude in Edge
+extension after King's own yes shows as King with no app, so it counts. If the label history
+cannot be read, the label is ignored (the check fails).
 Residual risk: a personal token of King's still looks like King; the real cure is a
 dedicated machine account for automation.
 
