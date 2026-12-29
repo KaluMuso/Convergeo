@@ -132,6 +132,8 @@ export function StepFulfilment({
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [landmarkError, setLandmarkError] = useState<string | null>(null);
+  /** Bumps on every empty-landmark Continue so focus runs even when the message is unchanged. */
+  const [landmarkRevealToken, setLandmarkRevealToken] = useState(0);
   const [loading, setLoading] = useState(false);
   const [totals, setTotals] = useState<{
     subtotal_ngwee: number;
@@ -159,7 +161,7 @@ export function StepFulfilment({
       root.scrollIntoView({ block: "center", behavior: "auto" });
     }
     root.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
-  }, [landmarkError]);
+  }, [landmarkError, landmarkRevealToken]);
 
   const setGroupFulfilment = (vendorId: string, fulfilment: "delivery" | "pickup") => {
     setChoices((current) =>
@@ -196,6 +198,7 @@ export function StepFulfilment({
     if (deliveryNeeded && !landmark.trim()) {
       const message = labels.guide?.landmarkRequired ?? labels.landmarkLabel;
       setLandmarkError(message);
+      setLandmarkRevealToken((token) => token + 1);
       setErrorMessage(null);
       return;
     }

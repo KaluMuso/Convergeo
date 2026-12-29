@@ -106,5 +106,15 @@ describe("checkout landmark validation focus", () => {
     await waitFor(() => {
       expect(screen.getByLabelText(new RegExp(catalogue.landmarkLabel.slice(0, 12)))).toHaveFocus();
     });
+
+    scrollIntoView.mockClear();
+    await user.click(screen.getByTestId("checkout-fulfilment-continue"));
+
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "center", behavior: "auto" });
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText(new RegExp(catalogue.landmarkLabel.slice(0, 12)))).toHaveFocus();
+    });
   });
 });

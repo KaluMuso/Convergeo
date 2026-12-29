@@ -83,6 +83,30 @@ describe("contact page support channels", () => {
     expect(subheadNoPhone.toLowerCase()).toContain("message");
     expect(subheadNoPhone).not.toMatch(/whatsapp/i);
   });
+
+  it("uses no-phone meta and hero copy in French and Chinese without draft markers", async () => {
+    const { default: fr } =
+      await import("../../../../../../packages/i18n/messages/fr/marketing.json");
+    const { default: zh } =
+      await import("../../../../../../packages/i18n/messages/zh/marketing.json");
+    const frContact = (
+      fr as { contact: { meta: { descriptionNoPhone: string }; hero: { subheadNoPhone: string } } }
+    ).contact;
+    const zhContact = (
+      zh as { contact: { meta: { descriptionNoPhone: string }; hero: { subheadNoPhone: string } } }
+    ).contact;
+    for (const text of [
+      frContact.meta.descriptionNoPhone,
+      frContact.hero.subheadNoPhone,
+      zhContact.meta.descriptionNoPhone,
+      zhContact.hero.subheadNoPhone,
+    ]) {
+      expect(text).toBeTruthy();
+      expect(text).not.toContain("⚠");
+      expect(text).not.toMatch(/whatsapp/i);
+    }
+    expect(contactPageSource).toContain("meta.descriptionNoPhone");
+  });
 });
 
 describe("contact rate limiting", () => {

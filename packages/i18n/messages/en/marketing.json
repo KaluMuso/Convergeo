@@ -95,7 +95,8 @@
   "contact": {
     "meta": {
       "title": "Contact Convergeo",
-      "description": "Call or WhatsApp the Convergeo team, or send us a message and we'll get back to you."
+      "description": "Call or WhatsApp the Convergeo team, or send us a message and we'll get back to you.",
+      "descriptionNoPhone": "Send the Convergeo team a message and we'll get back to you."
     },
     "hero": {
       "eyebrow": "Contact",
