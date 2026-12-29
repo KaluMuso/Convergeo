@@ -95,12 +95,14 @@
   "contact": {
     "meta": {
       "title": "Contact Convergeo",
-      "description": "Call or WhatsApp the Convergeo team, or send us a message and we'll get back to you."
+      "description": "Call or WhatsApp the Convergeo team, or send us a message and we'll get back to you.",
+      "descriptionNoPhone": "Send the Convergeo team a message and we'll get back to you."
     },
     "hero": {
       "eyebrow": "Contact",
       "headline": "Talk to a human",
-      "subhead": "Call or WhatsApp us, or send a message below and we'll get back to you."
+      "subhead": "Call or WhatsApp us, or send a message below and we'll get back to you.",
+      "subheadNoPhone": "Send a message below or read our support hours — we'll get back to you."
     },
     "call": {
       "heading": "Call or WhatsApp us",

@@ -49,12 +49,14 @@
   "contact": {
     "meta": {
       "title": "联系 Convergeo",
-      "description": "通过电话或电子邮件联系 Convergeo 团队，或给我们留言，我们将通过电子邮件回复您。"
+      "description": "通过电话或电子邮件联系 Convergeo 团队，或给我们留言，我们将通过电子邮件回复您。",
+      "descriptionNoPhone": "给 Convergeo 团队留言，我们会尽快回复您。"
     },
     "hero": {
       "eyebrow": "联系我们",
       "headline": "与真人对话",
-      "subhead": "请致电或发邮件给我们，或在下方留言，我们将通过电子邮件回复。"
+      "subhead": "请致电或发邮件给我们，或在下方留言，我们将通过电子邮件回复。",
+      "subheadNoPhone": "请在下方留言或查看我们的服务时间，我们会尽快回复您。"
     },
     "call": {
       "heading": "致电或发邮件",

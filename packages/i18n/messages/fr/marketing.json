@@ -49,12 +49,14 @@
   "contact": {
     "meta": {
       "title": "Contacter Convergeo",
-      "description": "Appelez l'équipe Convergeo ou écrivez-lui sur WhatsApp, ou envoyez-nous un message et nous vous répondrons."
+      "description": "Appelez l'équipe Convergeo ou écrivez-lui sur WhatsApp, ou envoyez-nous un message et nous vous répondrons.",
+      "descriptionNoPhone": "Envoyez un message à l'équipe Convergeo et nous vous répondrons."
     },
     "hero": {
       "eyebrow": "Contact",
       "headline": "Parlez à une vraie personne",
-      "subhead": "Appelez-nous ou écrivez sur WhatsApp, ou envoyez un message ci-dessous et nous vous répondrons."
+      "subhead": "Appelez-nous ou écrivez sur WhatsApp, ou envoyez un message ci-dessous et nous vous répondrons.",
+      "subheadNoPhone": "Envoyez un message ci-dessous ou consultez nos horaires d'assistance — nous vous répondrons."
     },
     "call": {
       "heading": "Appelez-nous ou écrivez sur WhatsApp",
