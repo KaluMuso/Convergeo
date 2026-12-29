@@ -4,6 +4,7 @@ import { setRequestLocale } from "next-intl/server";
 
 import { buildPageMetadata } from "../../../../lib/page-title";
 import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
+import { AccountListRefreshError } from "../_components/account-list-refresh-error";
 import { getAccountAccessToken, getAccountTranslator } from "../_components/account-server";
 
 import { createBusinessApiClient, type BusinessStatus } from "./_components/business-api";
@@ -54,10 +55,31 @@ export default async function AccountBusinessPage({ params }: PageProps) {
 
   const api = createBusinessApiClient(() => accessToken);
   let status: BusinessStatus;
+  let loadFailed = false;
   try {
     status = await api.getStatus();
   } catch {
     status = EMPTY_STATUS;
+    loadFailed = true;
+  }
+
+  if (loadFailed) {
+    return (
+      <section className="flex flex-col gap-6">
+        <header className="flex flex-col gap-1">
+          <h2 className="font-display text-h2 text-display-ink">{t("business.title")}</h2>
+          <p className="text-sm text-text-2">{t("business.description")}</p>
+        </header>
+        <AccountListRefreshError
+          labels={{
+            title: t("business.loadFailedTitle"),
+            body: t("business.loadFailedBody"),
+            retry: t("business.retry"),
+          }}
+          testId="account-business-load-error"
+        />
+      </section>
+    );
   }
 
   const statusKey = status.status ?? "none";

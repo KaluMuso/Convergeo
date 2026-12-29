@@ -1,5 +1,11 @@
 {
   "title": "My account",
+  "listStates": {
+    "refreshing": "Updating your account…",
+    "loadFailedTitle": "Could not load this page",
+    "loadFailedBody": "Check your connection and try again.",
+    "retry": "Try again"
+  },
   "nav": {
     "overview": "Overview",
     "orders": "Orders",
@@ -44,6 +50,9 @@
     "resubmit": "Update and resubmit",
     "submitted": "Submitted — we'll review your business shortly.",
     "reviewerNotesLabel": "Reviewer notes",
+    "loadFailedTitle": "Could not load business status",
+    "loadFailedBody": "We could not reach the server. Your application details were not saved.",
+    "retry": "Try again",
     "errors": {
       "required": "Please complete the required fields.",
       "failed": "Could not submit your business details. Please try again.",
@@ -232,6 +241,9 @@
     "list": {
       "title": "Quote requests",
       "intro": "Formal quotes from sellers and service providers on requests you sent.",
+      "loadFailedTitle": "Could not load your quotes",
+      "loadFailedBody": "Check your connection and try again.",
+      "retry": "Try again",
       "emptyTitle": "No quotes yet",
       "emptyBody": "Request a quote from a product or service page, or post a job under Services.",
       "browseCta": "Browse shop",
@@ -242,6 +254,10 @@
     },
     "detail": {
       "title": "Quote request",
+      "loading": "Loading quote…",
+      "loadFailedTitle": "Could not load this quote",
+      "loadFailedBody": "Check your connection and try again.",
+      "retry": "Try again",
       "back": "Back to quote requests",
       "statusLabel": "Status",
       "kindProduct": "Product quote",
