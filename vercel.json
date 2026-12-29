@@ -39,7 +39,9 @@
       "refactor/**": false,
       "perf/**": false,
       "release/**": false,
-      "claude/**": false
+      "claude/**": false,
+      "duet/**": false,
+      "codex/**": false
     }
   }
 }
