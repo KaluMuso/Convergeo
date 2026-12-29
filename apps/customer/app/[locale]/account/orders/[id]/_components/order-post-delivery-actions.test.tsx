@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import ordersMessages from "../../../../../../../../packages/i18n/messages/en/orders.json";
 
@@ -10,9 +10,11 @@ import {
   OrderPostDeliveryActions,
   shouldShowPostDeliveryActions,
 } from "./order-post-delivery-actions";
+import { REPORT_PROBLEM_HEADING_ID } from "./report-problem-shared";
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
 });
 
 const labels = {
@@ -22,7 +24,15 @@ const labels = {
 };
 
 describe("OrderPostDeliveryActions", () => {
-  it("exposes return and dispute entry points for delivered orders", () => {
+  it("links to return and to the on-page report form for delivered orders", () => {
+    const heading = document.createElement("h3");
+    heading.id = REPORT_PROBLEM_HEADING_ID;
+    const scrollIntoView = vi.fn();
+    const focus = vi.fn();
+    heading.scrollIntoView = scrollIntoView;
+    heading.focus = focus;
+    document.body.appendChild(heading);
+
     render(
       <OrderPostDeliveryActions
         locale="en"
@@ -37,11 +47,13 @@ describe("OrderPostDeliveryActions", () => {
       "href",
       "/en/account/orders/order-123/return",
     );
-    expect(screen.getByTestId("order-open-dispute")).toHaveAttribute(
-      "href",
-      "/en/account/orders/order-123/dispute",
-    );
-    expect(screen.getByTestId("order-request-return")).toHaveClass("min-h-11");
+    const reportLink = screen.getByTestId("order-open-dispute");
+    expect(reportLink).toHaveAttribute("href", `#${REPORT_PROBLEM_HEADING_ID}`);
+    expect(reportLink).toHaveClass("min-h-11");
+
+    fireEvent.click(reportLink);
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 
   it("hides actions before shipment", () => {

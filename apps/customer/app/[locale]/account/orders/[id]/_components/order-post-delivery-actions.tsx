@@ -1,4 +1,9 @@
+"use client";
+
 import Link from "next/link";
+import { useCallback } from "react";
+
+import { REPORT_PROBLEM_HEADING_ID, shouldShowReportProblem } from "./report-problem-shared";
 
 export type OrderPostDeliveryActionsLabels = {
   actionsTitle: string;
@@ -29,6 +34,18 @@ export function OrderPostDeliveryActions({
     return null;
   }
 
+  const reportOnPage = shouldShowReportProblem(status);
+
+  const scrollToReportForm = useCallback((event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    const heading = document.getElementById(REPORT_PROBLEM_HEADING_ID);
+    if (!heading) {
+      return;
+    }
+    heading.scrollIntoView({ behavior: "smooth", block: "start" });
+    heading.focus({ preventScroll: true });
+  }, []);
+
   return (
     <section
       className="space-y-3 rounded border border-border bg-surface p-4"
@@ -46,13 +63,24 @@ export function OrderPostDeliveryActions({
         >
           {labels.requestReturn}
         </Link>
-        <Link
-          href={`/${locale}/account/orders/${orderId}/dispute`}
-          className="inline-flex min-h-11 flex-1 items-center justify-center rounded border border-border bg-bg px-4 text-sm font-medium text-primary transition-colors hover:bg-bg-2 motion-reduce:transition-none"
-          data-testid="order-open-dispute"
-        >
-          {labels.openDispute}
-        </Link>
+        {reportOnPage ? (
+          <Link
+            href={`#${REPORT_PROBLEM_HEADING_ID}`}
+            onClick={scrollToReportForm}
+            className="inline-flex min-h-11 flex-1 items-center justify-center rounded border border-border bg-bg px-4 text-sm font-medium text-primary transition-colors hover:bg-bg-2 motion-reduce:transition-none"
+            data-testid="order-open-dispute"
+          >
+            {labels.openDispute}
+          </Link>
+        ) : (
+          <Link
+            href={`/${locale}/account/orders/${orderId}/dispute`}
+            className="inline-flex min-h-11 flex-1 items-center justify-center rounded border border-border bg-bg px-4 text-sm font-medium text-primary transition-colors hover:bg-bg-2 motion-reduce:transition-none"
+            data-testid="order-open-dispute"
+          >
+            {labels.openDispute}
+          </Link>
+        )}
       </div>
     </section>
   );
