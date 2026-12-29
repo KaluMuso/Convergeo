@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTimeWithYear } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
@@ -114,7 +114,7 @@ export function DashboardBoard({ locale }: DashboardBoardProps) {
     <div className="space-y-6">
       {today}
       <p className="text-xs text-muted">
-        {t("cachedAt", { at: formatLusakaDateTime(new Date(data.cached_at), locale) })}
+        {t("cachedAt", { at: formatLusakaDateTimeWithYear(new Date(data.cached_at), locale) })}
       </p>
       {trafficEmpty ? (
         <div

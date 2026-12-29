@@ -16,6 +16,7 @@ export const ADMIN_LUSAKA_DISPLAY_SURFACES = [
   "apps/admin/app/[locale]/ask-audit/_components/AskAuditBoard.tsx",
   "apps/admin/app/[locale]/audit-log/audit-log-board.tsx",
   "apps/admin/app/[locale]/business/_components/BusinessQueue.tsx",
+  "apps/admin/app/[locale]/config/_components/VendorPlansEditor.tsx",
   "apps/admin/app/[locale]/disputes/_components/ContextPanel.tsx",
   "apps/admin/app/[locale]/disputes/_components/DisputeQueue.tsx",
   "apps/admin/app/[locale]/disputes/_components/EvidenceViewer.tsx",

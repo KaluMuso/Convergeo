@@ -1,6 +1,6 @@
 "use client";
 
-import { formatLusakaDateTime } from "@vergeo/i18n";
+import { formatLusakaDateTimeWithYear } from "@vergeo/i18n";
 import { notify } from "@vergeo/ui/src/toast";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -331,9 +331,11 @@ export function HomeFeedBoard() {
                   {row.starts_at || row.ends_at
                     ? t("scheduleRange", {
                         from: row.starts_at
-                          ? formatLusakaDateTime(new Date(row.starts_at), locale)
+                          ? formatLusakaDateTimeWithYear(new Date(row.starts_at), locale)
                           : "—",
-                        to: row.ends_at ? formatLusakaDateTime(new Date(row.ends_at), locale) : "—",
+                        to: row.ends_at
+                          ? formatLusakaDateTimeWithYear(new Date(row.ends_at), locale)
+                          : "—",
                       })
                     : t("scheduleOpen")}
                 </td>

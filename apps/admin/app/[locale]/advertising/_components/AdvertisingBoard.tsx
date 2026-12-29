@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTimeWithYear } from "@vergeo/i18n";
 import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -303,7 +303,7 @@ export function AdvertisingBoard({ locale }: { locale: string }) {
     }
   };
 
-  const fmtDate = (iso: string) => formatLusakaDateTime(new Date(iso), locale);
+  const fmtDate = (iso: string) => formatLusakaDateTimeWithYear(new Date(iso), locale);
   const set = <K extends keyof Form>(key: K, value: Form[K]) =>
     setForm((current) => (current ? { ...current, [key]: value } : current));
 

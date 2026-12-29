@@ -1,6 +1,6 @@
 "use client";
 
-import { formatLusakaDateTime } from "@vergeo/i18n";
+import { formatLusakaDateTimeWithYear } from "@vergeo/i18n";
 import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -31,7 +31,8 @@ function formatSchedule(
   if (!from && !to) {
     return openLabel;
   }
-  const fmt = (iso: string | null) => (iso ? formatLusakaDateTime(new Date(iso), locale) : "—");
+  const fmt = (iso: string | null) =>
+    iso ? formatLusakaDateTimeWithYear(new Date(iso), locale) : "—";
   return rangeLabel({ from: fmt(from), to: fmt(to) });
 }
 
