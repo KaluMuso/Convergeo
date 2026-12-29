@@ -1,14 +1,9 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { unstable_noStore } from "next/cache";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fetchRead, hasUsedRetry, isConnectionFailure } from "./fetch-read";
-
-vi.mock("next/cache", () => ({
-  unstable_noStore: vi.fn(),
-}));
 
 function connectError(code: string): TypeError {
   const error = new TypeError("fetch failed");
@@ -22,7 +17,6 @@ const ok = () => new Response("{}", { status: 200 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.mocked(unstable_noStore).mockClear();
 });
 
 describe("fetchRead retries a loading page once", () => {
@@ -126,7 +120,7 @@ describe("fetchRead retries a loading page once", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("logs a recovered retry and does not opt out of caching on success", async () => {
+  it("logs a recovered retry on success", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const fetchMock = vi
       .fn()
@@ -137,11 +131,10 @@ describe("fetchRead retries a loading page once", () => {
     expect(logSpy).toHaveBeenCalledWith(
       "[customer page-read] route=/catalog/listings firstError=ECONNRESET recovered=true",
     );
-    expect(unstable_noStore).not.toHaveBeenCalled();
     logSpy.mockRestore();
   });
 
-  it("logs a failed retry, opts out of caching, and does not cache the route", async () => {
+  it("logs a failed retry when both connection attempts fail", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const fetchMock = vi.fn().mockRejectedValue(connectError("ECONNRESET"));
     vi.stubGlobal("fetch", fetchMock);
@@ -151,7 +144,6 @@ describe("fetchRead retries a loading page once", () => {
     expect(logSpy).toHaveBeenCalledWith(
       "[customer page-read] route=/discovery/home firstError=ECONNRESET recovered=false",
     );
-    expect(unstable_noStore).toHaveBeenCalledTimes(1);
     logSpy.mockRestore();
   });
 

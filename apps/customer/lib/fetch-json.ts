@@ -20,12 +20,7 @@
  * callsite's try/catch to fall back to its empty state instead of hanging.
  */
 import { fetchRead, hasUsedRetry } from "./fetch-read";
-import {
-  logPageReadRetry,
-  pageReadFirstErrorType,
-  preventCachingFailedRead,
-  routeLabelFromUrl,
-} from "./page-read-retry";
+import { logPageReadRetry, pageReadFirstErrorType, routeLabelFromUrl } from "./page-read-retry";
 
 export const DEFAULT_FETCH_TIMEOUT_MS = 2_000;
 
@@ -169,7 +164,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
       });
 
       if (!response.ok) {
-        if (response.status >= 500 && attempt < retries) {
+        if (response.status >= 500 && attempt < retries && !hasUsedRetry(response)) {
           // This attempt already produced a response — its own timeout must
           // not keep running through the backoff delay that follows.
           if (timeoutHandle !== null) {
@@ -184,12 +179,8 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
           await sleepWithSignal(retryDelayMs * attempt, callerSignal);
           continue;
         }
-        // 4xx, or 5xx with no retry budget left — fail closed on cache, then throw.
         if (response.status >= 500 && firstRetryErrorType !== undefined) {
           logPageReadRetry(routeLabelFromUrl(url), firstRetryErrorType, false);
-          preventCachingFailedRead();
-        } else if (response.status >= 500) {
-          preventCachingFailedRead();
         }
         throw new FetchHttpError(response.status, url);
       }
@@ -211,7 +202,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
         throw error;
       }
       lastError = error;
-      // fetchRead already retried, logged, and opted out of static cache.
+      // fetchRead already retried and logged; never a third attempt from fetchJson.
       if (hasUsedRetry(error)) {
         break;
       }
@@ -241,9 +232,6 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
 
   if (firstRetryErrorType !== undefined && !hasUsedRetry(lastError)) {
     logPageReadRetry(routeLabelFromUrl(url), firstRetryErrorType, false);
-  }
-  if (!hasUsedRetry(lastError)) {
-    preventCachingFailedRead();
   }
 
   throw looksLikeError(lastError) ? lastError : new Error(`Failed to fetch ${url}`);

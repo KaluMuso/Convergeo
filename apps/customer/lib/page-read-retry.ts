@@ -1,9 +1,9 @@
 /**
- * Server-side logging and cache opt-out when a page's read retries or finally fails.
- * No query strings, tokens, or personal data in log fields.
+ * Server-side logging when a page's read retries. No query strings, tokens, or personal data.
+ *
+ * Do not call unstable_noStore() from read helpers: on ISR pages (revalidate + generateStaticParams)
+ * that flips the route to dynamic at runtime and returns 500 even when callers catch the error.
  */
-
-import { unstable_noStore as noStore } from "next/cache";
 
 export function routeLabelFromRequest(input: RequestInfo | URL): string {
   const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -58,12 +58,4 @@ export function logPageReadRetry(route: string, firstErrorType: string, recovere
   console.log(
     `[customer page-read] route=${route} firstError=${firstErrorType} recovered=${recovered ? "true" : "false"}`,
   );
-}
-
-/** Opt the current server render out of static/ISR caching after a failed read. */
-export function preventCachingFailedRead(): void {
-  if (!isServerSidePageRead()) {
-    return;
-  }
-  noStore();
 }
