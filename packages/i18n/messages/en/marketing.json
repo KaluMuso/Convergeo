@@ -100,7 +100,8 @@
     "hero": {
       "eyebrow": "Contact",
       "headline": "Talk to a human",
-      "subhead": "Call or WhatsApp us, or send a message below and we'll get back to you."
+      "subhead": "Call or WhatsApp us, or send a message below and we'll get back to you.",
+      "subheadNoPhone": "Send a message below or read our support hours — we'll get back to you."
     },
     "call": {
       "heading": "Call or WhatsApp us",

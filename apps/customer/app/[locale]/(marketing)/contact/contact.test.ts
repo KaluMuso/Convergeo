@@ -1,7 +1,16 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { checkRateLimit, DEFAULT_LIMIT, resetRateLimits } from "./_components/rate-limit";
 import { MESSAGE_MAX, validateContact } from "./_components/validation";
+
+const contactPageSource = readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), "page.tsx"),
+  "utf8",
+);
 
 describe("contact validation", () => {
   it("rejects an empty submission", () => {
@@ -56,6 +65,23 @@ describe("contact validation", () => {
       expect(result.value.name).toBe("Chanda Mwansa");
       expect(result.value.message).toContain("question about my recent order");
     }
+  });
+});
+
+describe("contact page support channels", () => {
+  it("hides the call/WhatsApp card when no support number is configured", () => {
+    expect(contactPageSource).toContain("getSupportWhatsappNumber");
+    expect(contactPageSource).toMatch(/\{supportChannels \? \(/);
+    expect(contactPageSource).toContain('t("hero.subheadNoPhone")');
+  });
+
+  it("points visitors without a phone to the message form and hours", async () => {
+    const { default: marketing } =
+      await import("../../../../../../packages/i18n/messages/en/marketing.json");
+    const subheadNoPhone = (marketing as { contact: { hero: { subheadNoPhone: string } } }).contact
+      .hero.subheadNoPhone;
+    expect(subheadNoPhone.toLowerCase()).toContain("message");
+    expect(subheadNoPhone).not.toMatch(/whatsapp/i);
   });
 });
 
