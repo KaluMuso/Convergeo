@@ -46,6 +46,9 @@ const DOOR_ERROR_KEYS: Record<string, string> = {
   door_payment_required: "required",
 };
 
+/** What the rider collects only matters while the parcel is on its way. */
+const IN_FLIGHT: ReadonlySet<string> = new Set(["requested", "accepted", "picked_up"]);
+
 type MessageState = { text: string; whatsappTo: string | null } | null;
 
 export function DispatchCard({
@@ -116,8 +119,10 @@ export function DispatchCard({
       setOpenAction(null);
       if (success) setNotice(success);
       onChanged();
+      return true;
     } catch (err) {
       fail(err);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -130,6 +135,10 @@ export function DispatchCard({
         setError(t("errors.codeFormat"));
         return;
       }
+      if (!proofIsCode && !podId.trim()) {
+        setError(t("errors.proofRequired"));
+        return;
+      }
       if (!proofIsCode && !isPodPublicIdWellFormed(podId)) {
         setError(t("errors.podFormat"));
         return;
@@ -139,7 +148,7 @@ export function DispatchCard({
         setError(t("errors.codRequired"));
         return;
       }
-      await run(
+      const saved = await run(
         `/admin/dispatch/requests/${dispatch.id}/complete`,
         {
           handover_code: proofIsCode ? code.trim() : null,
@@ -149,7 +158,8 @@ export function DispatchCard({
         },
         t("complete.success"),
       );
-      setCode("");
+      // Keep the code after a refusal, so the admin only corrects the cash and tries again.
+      if (saved) setCode("");
       return;
     }
     if (action === "returned") {
@@ -342,15 +352,17 @@ export function DispatchCard({
             </p>
           </div>
         ) : null}
-        <div>
-          <p className="text-text">
-            {cashDue > 0
-              ? t("active.codDue", { amount: formatK(cashDue) })
-              : paidAtDoor
-                ? t("doorPayment.states.paid")
-                : t("active.prepaid")}
-          </p>
-        </div>
+        {dispatch.direction === "return" || !IN_FLIGHT.has(dispatch.status) ? null : (
+          <div>
+            <p className="text-text">
+              {cashDue > 0
+                ? t("active.codDue", { amount: formatK(cashDue) })
+                : paidAtDoor
+                  ? t("doorPayment.states.paid")
+                  : t("active.prepaid")}
+            </p>
+          </div>
+        )}
         {dispatch.quoted_price_ngwee !== null ? (
           <div>
             <p className="text-muted">
@@ -395,7 +407,9 @@ export function DispatchCard({
             <p className="text-success">
               {dispatch.delivered_via === "handover_code"
                 ? t("active.deliveredViaCode")
-                : t("active.deliveredViaPhoto")}
+                : dispatch.delivered_via === "vendor_ack"
+                  ? t("active.returnedToShop")
+                  : t("active.deliveredViaPhoto")}
             </p>
           </div>
         ) : null}

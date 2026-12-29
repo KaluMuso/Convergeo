@@ -256,6 +256,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
         {courierDelivery ? (
           <div className="min-w-0 order-4">
             <CourierDeliveryBlock
+              orderCancelled={order.status === "cancelled"}
               // Paid by mobile money at the door: no cash is owed, so the cash line must go.
               delivery={
                 doorPayment?.settled_via === "mobile_money"
@@ -282,6 +283,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
                 handoverBody: t("courier.handoverBody"),
                 handoverAria: (code) => t("courier.handoverAria", { code }),
                 failedBody: t("courier.failedBody"),
+                returningBody: t("courier.returningBody"),
               }}
             />
           </div>

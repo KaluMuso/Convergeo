@@ -13,7 +13,12 @@ export type VendorCourierDispatch = {
   courier_reference: string | null;
   cod_amount_ngwee: number;
   timeline: Array<{ status: VendorCourierStatus; at: string }>;
+  /** The rider couldn't deliver and is bringing the parcel back to this shop. */
+  returning_to_shop?: boolean;
 };
+
+/** Cash is only still to be collected while the parcel is on its way to the buyer. */
+const IN_FLIGHT: ReadonlySet<VendorCourierStatus> = new Set(["requested", "accepted", "picked_up"]);
 
 export type VendorDeliveryResponse = {
   enabled: boolean;
@@ -54,7 +59,8 @@ export function CourierStatusCard({ dispatch }: CourierStatusCardProps) {
       {dispatch.courier_reference ? (
         <p className="text-xs text-text-2">{t("reference", { ref: dispatch.courier_reference })}</p>
       ) : null}
-      {dispatch.cod_amount_ngwee > 0 ? (
+      {dispatch.returning_to_shop ? <p className="text-sm text-text">{t("returning")}</p> : null}
+      {dispatch.cod_amount_ngwee > 0 && IN_FLIGHT.has(dispatch.status) ? (
         <p className="text-sm text-text-2">
           {t("codDue", { amount: formatK(dispatch.cod_amount_ngwee) })}
         </p>

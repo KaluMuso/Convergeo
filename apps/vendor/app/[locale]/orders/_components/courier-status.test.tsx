@@ -51,4 +51,10 @@ describe("CourierStatusCard", () => {
     expect(steps).toEqual(["Looking for a rider", "Rider found"]);
     expect(screen.queryByText(/^[0-9]{6}$/)).not.toBeInTheDocument();
   });
+
+  it("says the parcel is coming back and no longer asks for cash", () => {
+    renderCard({ ...base, status: "failed", returning_to_shop: true });
+    expect(screen.getByText(/It is coming back to your shop/)).toBeInTheDocument();
+    expect(screen.queryByText(/The rider collects/)).not.toBeInTheDocument();
+  });
 });

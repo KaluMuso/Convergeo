@@ -12,12 +12,15 @@ export type CourierDeliveryLabels = {
   handoverBody: string;
   handoverAria: (code: string) => string;
   failedBody: string;
+  returningBody: string;
 };
 
 type CourierDeliveryBlockProps = {
   delivery: CourierDelivery;
   labels: CourierDeliveryLabels;
   locale: string;
+  /** A cancelled order is not delivered again, so the page must not promise it. */
+  orderCancelled?: boolean;
 };
 
 const IN_FLIGHT: ReadonlySet<CourierDeliveryStatus> = new Set([
@@ -32,7 +35,12 @@ const IN_FLIGHT: ReadonlySet<CourierDeliveryStatus> = new Set([
  * owner and only while the dispatch is in flight; this component additionally
  * refuses to render a code for a closed dispatch.
  */
-export function CourierDeliveryBlock({ delivery, labels, locale }: CourierDeliveryBlockProps) {
+export function CourierDeliveryBlock({
+  delivery,
+  labels,
+  locale,
+  orderCancelled = false,
+}: CourierDeliveryBlockProps) {
   const showCode = Boolean(delivery.handover_code) && IN_FLIGHT.has(delivery.status);
   const steps = [...delivery.timeline].sort(
     (left, right) => new Date(left.at).getTime() - new Date(right.at).getTime(),
@@ -95,8 +103,10 @@ export function CourierDeliveryBlock({ delivery, labels, locale }: CourierDelive
         ))}
       </ol>
 
-      {delivery.status === "failed" ? (
-        <p className="text-sm text-text-2">{labels.failedBody}</p>
+      {delivery.status === "failed" && !orderCancelled ? (
+        <p className="text-sm text-text-2">
+          {delivery.returning_to_shop ? labels.returningBody : labels.failedBody}
+        </p>
       ) : null}
     </section>
   );

@@ -336,6 +336,19 @@ class TestSecondAttemptAndReturn:
             order_id=order_id, courier_partner_id=courier, actor_id=ADMIN_ID, direction="return"
         ).dispatch
         assert ret.direction == "return" and ret.cod_amount_ngwee == 0
+        # Buyer and shop still see the failed delivery, plus that the parcel is going back.
+        view = dispatch_service.party_dispatch_view(order_id, include_handover_code=True)
+        assert view is not None
+        assert view["status"] == "failed" and view["returning_to_shop"] is True
+        assert view["handover_code"] is None
+        # The admin board must know it is a return, or "Shop got it back" never shows.
+        on_board = {
+            row["dispatch"].id: row["dispatch"]
+            for row in dispatch_service.board_snapshot()["dispatches"]
+        }
+        assert on_board[ret.id].direction == "return"
+        assert on_board[second.id].attempt_no == 2
+        assert on_board[second.id].failure_code == "customer_refused"
         dispatch_service.transition_dispatch_admin(
             dispatch_id=ret.id, to_status=DispatchStatus.ACCEPTED, actor_id=ADMIN_ID
         )
@@ -360,6 +373,10 @@ class TestSecondAttemptAndReturn:
         )
         assert result.order_status == "cancelled"
         assert fetch_dispatch(ret.id).delivered_via == "vendor_ack"
+        # The trip back is "delivered" to the shop; the buyer never got the parcel.
+        view = dispatch_service.party_dispatch_view(order_id, include_handover_code=False)
+        assert view is not None
+        assert view["status"] == "failed" and view["returning_to_shop"] is False
         stock_after = int(
             _sql_ok(db, f"SELECT stock_qty FROM public.vendor_listings WHERE id='{listing_id}';")[0]
         )

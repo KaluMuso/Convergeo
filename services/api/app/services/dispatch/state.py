@@ -26,7 +26,7 @@ import json
 import re
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from app.errors import AppError
 from app.services.orders.audit import run_sql_script, sql_literal
@@ -180,7 +180,7 @@ class DispatchRow:
     remittance_id: str | None = None
 
 
-_DISPATCH_JSON = """json_build_object(
+DISPATCH_JSON = """json_build_object(
   'id', d.id,
   'order_id', d.order_id,
   'courier_partner_id', d.courier_partner_id,
@@ -259,7 +259,7 @@ def dispatch_row_from_json(row: dict[str, Any]) -> DispatchRow:
 def fetch_dispatch(dispatch_id: str) -> DispatchRow:
     dispatch_sql = sql_uuid(dispatch_id, "dispatch_id")
     rows = json_rows(
-        f"SELECT {_DISPATCH_JSON}::text "
+        f"SELECT {DISPATCH_JSON}::text "
         f"FROM public.dispatch_requests d WHERE d.id = {dispatch_sql};",
         context="dispatch lookup",
     )
@@ -268,13 +268,16 @@ def fetch_dispatch(dispatch_id: str) -> DispatchRow:
     return dispatch_row_from_json(rows[0])
 
 
-def fetch_latest_dispatch_for_order(order_id: str) -> DispatchRow | None:
+def fetch_latest_dispatch_for_order(
+    order_id: str, *, direction: Literal["delivery", "return"] | None = None
+) -> DispatchRow | None:
     order_sql = sql_uuid(order_id, "order_id")
+    direction_sql = f"AND d.direction = {sql_literal(direction)}" if direction else ""
     rows = json_rows(
         f"""
-SELECT {_DISPATCH_JSON}::text
+SELECT {DISPATCH_JSON}::text
 FROM public.dispatch_requests d
-WHERE d.order_id = {order_sql}
+WHERE d.order_id = {order_sql} {direction_sql}
 ORDER BY d.created_at DESC, d.id DESC
 LIMIT 1;
 """,

@@ -29,6 +29,7 @@ const labels: CourierDeliveryLabels = {
   handoverBody: "Give this code to the rider only once you have your items.",
   handoverAria: (code) => `Handover code ${code}`,
   failedBody: "We will arrange another delivery.",
+  returningBody: "Your parcel is going back to the shop.",
 };
 
 function delivery(overrides: Partial<CourierDelivery> = {}): CourierDelivery {
@@ -113,5 +114,33 @@ describe("CourierDeliveryBlock", () => {
     );
     expect(screen.getByText("We will arrange another delivery.")).toBeInTheDocument();
     expect(screen.queryByTestId("handover-code")).not.toBeInTheDocument();
+  });
+
+  it("does not promise another delivery when the parcel is going back to the shop", () => {
+    render(
+      <CourierDeliveryBlock
+        delivery={delivery({
+          status: "failed",
+          handover_code: null,
+          returning_to_shop: true,
+        })}
+        labels={labels}
+        locale="en"
+      />,
+    );
+    expect(screen.getByText("Your parcel is going back to the shop.")).toBeInTheDocument();
+    expect(screen.queryByText("We will arrange another delivery.")).not.toBeInTheDocument();
+  });
+
+  it("does not promise another delivery on a cancelled order", () => {
+    render(
+      <CourierDeliveryBlock
+        delivery={delivery({ status: "failed", handover_code: null })}
+        labels={labels}
+        locale="en"
+        orderCancelled
+      />,
+    );
+    expect(screen.queryByText("We will arrange another delivery.")).not.toBeInTheDocument();
   });
 });

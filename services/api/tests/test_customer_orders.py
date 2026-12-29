@@ -773,3 +773,33 @@ def test_timeline_cancelled_before_confirmation_keeps_placed_done() -> None:
         ],
     )
     assert _step_states(timeline)["placed"] == "completed"
+
+
+def test_timeline_cancelled_on_the_way_has_no_step_marked_as_now() -> None:
+    """A refused parcel went back to the shop: the page must not still say "on the way"."""
+    timeline = build_customer_timeline(
+        status="cancelled",
+        fulfilment="delivery",
+        cod=True,
+        paid=False,
+        refunded=False,
+        created_at="2026-07-10T10:00:00Z",
+        events=[
+            {"to_status": "placed", "created_at": "2026-07-10T10:00:00Z"},
+            {
+                "from_status": "processing",
+                "to_status": "shipped",
+                "created_at": "2026-07-10T11:00:00Z",
+            },
+            {
+                "from_status": "shipped",
+                "to_status": "cancelled",
+                "created_at": "2026-07-10T13:00:00Z",
+            },
+        ],
+    )
+    states = _step_states(timeline)
+    assert "current" not in states.values()
+    assert states["shipped"] == "completed"
+    assert states["delivered"] == "skipped"
+    assert states["cancelled"] == "completed"
