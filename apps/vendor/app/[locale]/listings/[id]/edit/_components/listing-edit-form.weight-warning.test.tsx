@@ -7,6 +7,8 @@ import { ListingEditForm } from "./listing-edit-form";
 
 const PAPER = CATEGORY_WEIGHT_GRAMS_RANGES.find((row) => row.slug === "paper-notebooks")!;
 const PHONES = CATEGORY_WEIGHT_GRAMS_RANGES.find((row) => row.slug === "mobile-phones")!;
+const PAPER_CATEGORY_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+const PHONES_CATEGORY_ID = "a3bb189e-8bf9-3888-9912-ace4e6543002";
 
 const mocks = vi.hoisted(() => ({
   translate: Object.assign(
@@ -83,7 +85,8 @@ const baseListing = {
 
 beforeEach(() => {
   mocks.getCanonicalPreview.mockResolvedValue({
-    category_id: PAPER.categoryId,
+    category_id: PAPER_CATEGORY_ID,
+    category_slug: PAPER.slug,
     category_name: "Paper & Notebooks",
   });
   mocks.client.getListing.mockResolvedValue(baseListing);
@@ -117,7 +120,8 @@ it("shows a soft warning when weight is too light for the category", async () =>
 
 it("shows a soft warning when weight is too heavy for the category", async () => {
   mocks.getCanonicalPreview.mockResolvedValue({
-    category_id: PHONES.categoryId,
+    category_id: PHONES_CATEGORY_ID,
+    category_slug: PHONES.slug,
     category_name: "Mobile Phones",
   });
   await renderForm();

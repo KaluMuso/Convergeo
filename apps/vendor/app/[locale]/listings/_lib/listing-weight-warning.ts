@@ -13,12 +13,12 @@ export function parseListingWeightGramsInput(input: string): number | null {
 }
 
 export function listingWeightWarningKind(
-  categoryId: string | null | undefined,
+  categorySlug: string | null | undefined,
   weightGramsInput: string,
 ): ListingWeightWarningKind | null {
   const grams = parseListingWeightGramsInput(weightGramsInput);
   if (grams === null) return null;
-  const range = categoryWeightRange(categoryId);
+  const range = categoryWeightRange(categorySlug);
   if (!range) return null;
   if (grams < range.minGrams) return "too_light";
   if (grams > range.maxGrams) return "too_heavy";

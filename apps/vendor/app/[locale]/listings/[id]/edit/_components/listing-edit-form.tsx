@@ -78,7 +78,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   const [returnWindowHours, setReturnWindowHours] = useState("");
   const [freeDelivery, setFreeDelivery] = useState(false);
   const [weightGrams, setWeightGrams] = useState("");
-  const [listingCategoryId, setListingCategoryId] = useState<string | null>(null);
+  const [listingCategorySlug, setListingCategorySlug] = useState<string | null>(null);
   const [compareAtZmw, setCompareAtZmw] = useState("");
   const [tiers, setTiers] = useState<TierDraft[]>([]);
   const [loading, setLoading] = useState(true);
@@ -178,19 +178,19 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
         );
         setFreeDelivery(row.free_delivery === true);
         setWeightGrams(row.weight_grams == null ? "" : String(row.weight_grams));
-        setListingCategoryId(null);
+        setListingCategorySlug(null);
         if (row.product_id) {
           const listingClient = createListingClient(getToken);
           void listingClient
             .getCanonicalPreview(row.product_id)
             .then((preview) => {
               if (!cancelled) {
-                setListingCategoryId(preview.category_id);
+                setListingCategorySlug(preview.category_slug);
               }
             })
             .catch(() => {
               if (!cancelled) {
-                setListingCategoryId(null);
+                setListingCategorySlug(null);
               }
             });
         }
@@ -634,7 +634,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
                 />
               </div>
               <ListingWeightField
-                categoryId={listingCategoryId}
+                categorySlug={listingCategorySlug}
                 value={weightGrams}
                 onChange={setWeightGrams}
                 label={t("listings.manage.edit.weightLabel")}

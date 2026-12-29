@@ -10,7 +10,7 @@ import {
 import { Input } from "../new/_lib/ui";
 
 type ListingWeightFieldProps = {
-  categoryId: string | null | undefined;
+  categorySlug: string | null | undefined;
   value: string;
   onChange: (value: string) => void;
   label: string;
@@ -20,7 +20,7 @@ type ListingWeightFieldProps = {
 };
 
 export function ListingWeightField({
-  categoryId,
+  categorySlug,
   value,
   onChange,
   label,
@@ -33,7 +33,7 @@ export function ListingWeightField({
   const helpId = `${fieldId}-help`;
   const warnId = `${fieldId}-warn`;
 
-  const warnKind = listingWeightWarningKind(categoryId, value);
+  const warnKind = listingWeightWarningKind(categorySlug, value);
   const grams = parseListingWeightGramsInput(value);
   const weightLabel = grams !== null ? formatWeightGramsLabel(grams) : "";
   const warnMessage =
