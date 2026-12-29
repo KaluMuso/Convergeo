@@ -32,6 +32,30 @@
     "enquiries": "⚠ Messages"
   },
   "title": "Account yanga",
+  "listStates": {
+    "refreshing": "⚠ Updating your account…",
+    "loadFailedTitle": "⚠ Could not load this page",
+    "loadFailedBody": "⚠ Check your connection and try again.",
+    "retry": "⚠ Try again"
+  },
+  "business": {
+    "loadFailedTitle": "⚠ Could not load business status",
+    "loadFailedBody": "⚠ We could not reach the server. Your application details were not saved.",
+    "retry": "⚠ Try again"
+  },
+  "listingQuotes": {
+    "list": {
+      "loadFailedTitle": "⚠ Could not load your quotes",
+      "loadFailedBody": "⚠ Check your connection and try again.",
+      "retry": "⚠ Try again"
+    },
+    "detail": {
+      "loading": "⚠ Loading quote…",
+      "loadFailedTitle": "⚠ Could not load this quote",
+      "loadFailedBody": "⚠ Check your connection and try again.",
+      "retry": "⚠ Try again"
+    }
+  },
   "hub": {
     "title": "Chidziwitso cha account",
     "description": "⚠ Yang'anani ma-order, zosungidwa, delivery, ndi mawonekedwe a Convergeo.",
