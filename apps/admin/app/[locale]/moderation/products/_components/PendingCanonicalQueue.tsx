@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
 import { glassClass } from "@vergeo/ui/src/glass";
 import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
@@ -180,7 +180,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
                       : "—"}
                   </td>
                   <td className="px-2 py-3 text-muted">
-                    {new Date(item.updated_at).toLocaleString(locale)}
+                    {formatLusakaDateTime(new Date(item.updated_at), locale)}
                   </td>
                   <td className="px-2 py-3">
                     <div className="flex flex-col items-end gap-2">

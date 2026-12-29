@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import { DataTableView } from "@vergeo/ui/src/data-table";
 import { IconTile } from "@vergeo/ui/src/icon-tile";
 import { LcStore } from "@vergeo/ui/src/lucide-icons";
@@ -126,7 +127,9 @@ export function KycQueue({ locale }: KycQueueProps) {
         sortable: true,
         getSortValue: (row: VendorQueueItem) => row.updated_at,
         cell: (row: VendorQueueItem) => (
-          <span className="text-muted">{new Date(row.updated_at).toLocaleString(locale)}</span>
+          <span className="text-muted">
+            {formatLusakaDateTime(new Date(row.updated_at), locale)}
+          </span>
         ),
       },
       {
@@ -237,7 +240,7 @@ export function KycQueue({ locale }: KycQueueProps) {
                       {item.sla_badge ? <SlaBadge badge={item.sla_badge} /> : null}
                     </div>
                     <div className="text-xs text-muted">
-                      {t("submitted")}: {new Date(item.updated_at).toLocaleString(locale)}
+                      {t("submitted")}: {formatLusakaDateTime(new Date(item.updated_at), locale)}
                     </div>
                     <button
                       type="button"

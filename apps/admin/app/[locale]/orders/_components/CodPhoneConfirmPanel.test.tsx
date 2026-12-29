@@ -11,10 +11,9 @@ import { CodPhoneConfirmPanel } from "./CodPhoneConfirmPanel";
 import type { OrderDetail } from "./api";
 
 vi.mock("next-intl", () => ({
-  useFormatter: () => ({
-    dateTime: () => "15 Jun 2026, 16:30",
-  }),
-  useTranslations: () => (key: string) => key,
+  useLocale: () => "en",
+  useTranslations: () => (key: string, values?: { at?: string }) =>
+    values?.at ? `${key}:${values.at}` : key,
 }));
 vi.mock("./api", () => ({
   ordersApi: { request: vi.fn().mockResolvedValue({}) },
@@ -70,6 +69,16 @@ describe("CodPhoneConfirmPanel", () => {
     });
     expect(host.querySelector('[data-testid="cod-phone-confirmed-at"]')).not.toBeNull();
     expect(host.querySelector('[data-testid="cod-phone-confirm-button"]')).toBeNull();
+  });
+
+  it("renders the confirmation time on the Lusaka calendar, not the browser zone", async () => {
+    const host = await mount({
+      ...baseOrder,
+      cod_phone_confirmed_at: "2026-12-11T23:30:00.000Z",
+    });
+    expect(host.querySelector('[data-testid="cod-phone-confirmed-at"]')?.textContent).toBe(
+      "confirmed:Sat, 12 Dec, 01:30",
+    );
   });
 
   it("shows the checkout phone, labelled as unverified, to an admin who can confirm", async () => {

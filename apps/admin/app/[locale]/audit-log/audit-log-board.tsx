@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLusakaDateTimeWithYearAndSeconds } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -327,7 +328,7 @@ function AuditRow({ entry, locale }: { entry: AuditEntry; locale: string }) {
     <tbody className="border-b border-border last:border-b-0">
       <tr className="align-top">
         <td className="whitespace-nowrap px-3 py-2 text-muted">
-          {new Date(entry.at).toLocaleString(locale)}
+          {formatLusakaDateTimeWithYearAndSeconds(new Date(entry.at), locale)}
         </td>
         <td className="px-3 py-2">
           <span className="font-medium" data-testid="audit-actor">

@@ -1,3 +1,4 @@
+import { formatLusakaDate } from "@vergeo/i18n";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -35,6 +36,14 @@ const STARTER: VendorPlan = {
   click_and_collect: true,
   multi_branch_stock: false,
 };
+
+describe("vendor plan override expiry display", () => {
+  it("shows Lusaka calendar date instead of a UTC YYYY-MM-DD slice", () => {
+    const expiresAt = "2026-12-31T23:30:00.000Z";
+    expect(formatLusakaDate(new Date(expiresAt), "en")).toBe("1 Jan 2027");
+    expect(expiresAt.slice(0, 10)).toBe("2026-12-31");
+  });
+});
 
 describe("draftToPayload", () => {
   it("converts kwacha to integer ngwee without float drift", () => {
