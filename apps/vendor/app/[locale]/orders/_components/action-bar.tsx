@@ -524,6 +524,24 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
     return <OrderDetailSkeleton label={t("orders.loading")} />;
   }
 
+  if (!session) {
+    return (
+      <VendorErrorState
+        title={t("orders.errors.authRequired")}
+        data-testid="order-detail-auth-required"
+        action={
+          <Link
+            className="press-scale inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-[var(--primary-btn-fg)]"
+            href={`/${locale}/login`}
+            data-testid="order-detail-sign-in"
+          >
+            {t("orders.signIn")}
+          </Link>
+        }
+      />
+    );
+  }
+
   if (error && !order) {
     return (
       <VendorErrorState
