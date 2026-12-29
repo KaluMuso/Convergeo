@@ -223,13 +223,7 @@ export function OrderActionBar({
         serverFallback: t("submitErrors.serverFallback"),
         cashPhoneUnconfirmed: t("orders.errors.cashPhoneUnconfirmed"),
         forbidden: t("orders.errors.forbidden"),
-        translateVendorKey: (key) => {
-          try {
-            return t(key as "orders.errors.invalidTransition");
-          } catch {
-            return undefined;
-          }
-        },
+        translateVendorKey: (key) => (t.has(key) ? t(key) : undefined),
       });
       setActionError(result.message);
       setActionStale(result.stale);

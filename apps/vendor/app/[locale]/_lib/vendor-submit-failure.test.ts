@@ -31,9 +31,9 @@ describe("vendorSubmitFailureMessage", () => {
     expect(vendorSubmitFailureMessage(new TypeError("fetch failed"), labels)).toBe("network");
   });
 
-  it("uses the server message when the API sent one", () => {
+  it("ignores the API sentence and falls back when no message key is shipped", () => {
     const error = new ApiError("listing_cap_exceeded", "Plan limit reached.", { status: 403 });
-    expect(vendorSubmitFailureMessage(error, labels)).toBe("Plan limit reached.");
+    expect(vendorSubmitFailureMessage(error, labels)).toBe("server");
   });
 
   it("falls back when the server sent no usable reason", () => {

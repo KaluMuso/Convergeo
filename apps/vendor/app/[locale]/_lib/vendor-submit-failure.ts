@@ -29,16 +29,16 @@ function isFetchNeverCompleted(error: unknown): boolean {
   return false;
 }
 
-function readServerReason(error: ApiError): string | null {
-  const message = error.message.trim();
-  if (message && message !== "Request failed" && message !== "Network request failed") {
-    return message;
-  }
-  const key = error.details?.message_key;
-  if (typeof key === "string" && key.length > 0) {
-    return null;
-  }
-  return null;
+export type VendorNamespaceTranslator = {
+  has: (key: string) => boolean;
+  (key: string): string;
+};
+
+/** Resolve API `vendor.*` keys only when the active route shipped that message. */
+export function vendorTranslateMessageKey(
+  t: VendorNamespaceTranslator,
+): (keyWithoutPrefix: string) => string | undefined {
+  return (key) => (t.has(key) ? t(key) : undefined);
 }
 
 /**
@@ -65,10 +65,6 @@ export function vendorSubmitFailureMessage(
       if (translated) {
         return translated;
       }
-    }
-    const serverReason = readServerReason(error);
-    if (serverReason) {
-      return serverReason;
     }
   }
 

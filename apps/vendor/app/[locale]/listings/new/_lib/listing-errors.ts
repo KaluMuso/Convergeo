@@ -22,6 +22,7 @@ export type ListingErrorMessages = {
   network?: string;
   serverFallback?: string;
   fallback?: string;
+  translateVendorKey?: (keyWithoutPrefix: string) => string | undefined;
 };
 
 export type ListingErrorIntent = "draft" | "publish";
@@ -141,5 +142,6 @@ export function listingCreateErrorMessage(
   return vendorSubmitFailureMessage(error, {
     network: messages.network ?? messages.fallback ?? serverFallback,
     serverFallback,
+    translateVendorKey: messages.translateVendorKey,
   });
 }

@@ -67,6 +67,7 @@ type NewCanonicalFormProps = {
     listingLimit?: string;
     /** Server reasons with their own wording (banned item, closed category, …). */
     errorsByCode?: Record<string, string>;
+    translateVendorKey?: (keyWithoutPrefix: string) => string | undefined;
     required: string;
     photoDraft?: PhotoDraftLabels;
     electronicsSpec?: ElectronicsSpecLabels;
@@ -208,6 +209,7 @@ export function NewCanonicalForm({
           byCode: labels.errorsByCode,
           network: labels.network ?? labels.submitError,
           serverFallback: labels.serverFallback ?? labels.submitError,
+          translateVendorKey: labels.translateVendorKey,
         },
         "draft",
       );

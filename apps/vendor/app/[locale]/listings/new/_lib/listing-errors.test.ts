@@ -126,9 +126,9 @@ describe("listingCreateErrorMessage known server reasons", () => {
     expect(listingCreateErrorMessage(error, withReasons)).toBe("fallback");
   });
 
-  it("uses the server sentence when one is provided", () => {
+  it("falls back when the server sent a sentence but no mapped reason", () => {
     const error = new ApiError("something_else", "Plan limit reached.", { status: 500 });
-    expect(listingCreateErrorMessage(error, withReasons)).toBe("Plan limit reached.");
+    expect(listingCreateErrorMessage(error, withReasons)).toBe("fallback");
   });
 
   it("blames the connection only when the save never reached the server", () => {

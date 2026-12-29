@@ -77,6 +77,7 @@ type QuickListFormProps = {
     draftInvalid?: string;
     /** Server field-error code -> localized text. */
     fieldErrors?: Record<string, string>;
+    translateVendorKey?: (keyWithoutPrefix: string) => string | undefined;
     required: string;
     moreDetails: string;
   };
@@ -217,6 +218,7 @@ export function QuickListForm({
           fieldErrors: labels.fieldErrors,
           network: labels.network ?? labels.submitError,
           serverFallback: labels.serverFallback ?? labels.submitError,
+          translateVendorKey: labels.translateVendorKey,
         },
         "draft",
       );

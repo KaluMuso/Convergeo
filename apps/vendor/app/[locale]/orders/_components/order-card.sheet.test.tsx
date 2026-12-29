@@ -59,7 +59,9 @@ describe("OrderCard confirm sheet", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Yes, continue" }));
     await waitFor(() =>
-      expect(screen.getByTestId("vendor-order-sheet-error")).toHaveTextContent("boom"),
+      expect(screen.getByTestId("vendor-order-sheet-error")).toHaveTextContent(
+        vendorMessages.submitErrors.serverFallback,
+      ),
     );
     expect(screen.getByRole("dialog")).toContainElement(
       screen.getByTestId("vendor-order-sheet-error"),

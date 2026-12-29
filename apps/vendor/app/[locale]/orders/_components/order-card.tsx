@@ -132,13 +132,7 @@ export function OrderCard({ locale, order, onUpdated, onError, onRefresh }: Orde
         serverFallback: t("submitErrors.serverFallback"),
         cashPhoneUnconfirmed: t("orders.errors.cashPhoneUnconfirmed"),
         forbidden: t("orders.errors.forbidden"),
-        translateVendorKey: (key) => {
-          try {
-            return t(key as "orders.errors.invalidTransition");
-          } catch {
-            return undefined;
-          }
-        },
+        translateVendorKey: (key) => (t.has(key) ? t(key) : undefined),
       });
       setSheetError(result.message);
       setSheetStale(result.stale);

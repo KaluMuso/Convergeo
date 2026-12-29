@@ -27,7 +27,7 @@ describe("vendorOrderActionError", () => {
       new ApiError("internal_error", "Queue busy", { status: 500 }),
       base,
     );
-    expect(result.message).toBe("Queue busy");
+    expect(result.message).toBe("Our side");
     expect(
       orderActionUsedNetworkOnlyBlame(
         new ApiError("internal_error", "Queue busy", { status: 500 }),

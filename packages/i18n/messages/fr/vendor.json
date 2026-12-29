@@ -3,6 +3,10 @@
     "network": "Nous n'avons pas pu joindre Convergeo. Vérifiez vos données mobiles ou le Wi‑Fi, puis réessayez.",
     "serverFallback": "Un problème est survenu de notre côté. Veuillez réessayer."
   },
+  "errors": {
+    "branch_required": "Indiquez pour quelle boutique vous agissez.",
+    "not_found": "Profil vendeur introuvable. Reconnectez-vous ou contactez-nous."
+  },
   "analytics": {
     "meta": {
       "title": "Statistiques — Vendeur Convergeo",
@@ -1333,8 +1337,10 @@
       "refresh": "Actualiser",
       "reasonRequired": "Écrivez d'abord une raison.",
       "trackingRequired": "Écrivez d'abord qui livre.",
+      "paymentRequired": "Le client n'a pas encore payé. N'emballez ni n'expédiez tant que le paiement n'apparaît pas comme reçu.",
       "retryHint": "Vérifiez votre connexion, puis réessayez."
     },
+    "courierDispatchShips": "Le coursier Convergeo expédiera cette commande. Remettez le colis au coursier à son arrivée.",
     "courier": {
       "heading": "Coursier",
       "courier": "Coursier",

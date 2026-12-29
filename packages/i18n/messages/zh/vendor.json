@@ -3,6 +3,10 @@
     "network": "无法连接 Convergeo。请检查移动数据或 Wi‑Fi 后重试。",
     "serverFallback": "我们这边出了问题，请重试。"
   },
+  "errors": {
+    "branch_required": "请选择您要操作的店铺。",
+    "not_found": "未找到您的商家资料，请重新登录或联系支持。"
+  },
   "analytics": {
     "meta": {
       "title": "数据分析 —— Convergeo 商家",
@@ -1244,8 +1248,10 @@
       "refresh": "刷新",
       "reasonRequired": "请先写原因。",
       "trackingRequired": "请先写由谁送货。",
+      "paymentRequired": "买家尚未付款。在显示已收款之前请勿打包或发货。",
       "retryHint": "请检查网络连接后重试。"
     },
+    "courierDispatchShips": "此订单由 Convergeo 骑手配送。骑手到达时请把包裹交给骑手。",
     "courier": {
       "heading": "Rider",
       "courier": "Rider",

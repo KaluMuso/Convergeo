@@ -3,6 +3,10 @@
     "network": "We could not reach Convergeo. Check your data or Wi‑Fi and try again.",
     "serverFallback": "Something went wrong on our side. Please try again."
   },
+  "errors": {
+    "branch_required": "Choose which shop you are acting for.",
+    "not_found": "We couldn't find your seller profile. Sign in again or contact support."
+  },
   "analytics": {
     "meta": {
       "title": "Analytics — Convergeo Vendor",
@@ -1393,8 +1397,10 @@
       "reasonRequired": "Write a reason first.",
       "trackingRequired": "Write who is bringing it first.",
       "cashPhoneUnconfirmed": "Don't send this order yet. It's cash on delivery and Convergeo hasn't confirmed the customer's phone number. We'll call the customer; once that's done, mark it sent here.",
+      "paymentRequired": "The buyer hasn't paid yet. Don't pack or send until payment shows as received.",
       "retryHint": "Check your connection, then try again."
     },
+    "courierDispatchShips": "Convergeo's rider will ship this order. Hand the parcel to the rider when they arrive.",
     "courier": {
       "heading": "Rider",
       "courier": "Rider",

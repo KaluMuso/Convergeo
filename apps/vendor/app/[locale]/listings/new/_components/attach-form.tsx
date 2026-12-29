@@ -46,6 +46,7 @@ type AttachFormProps = {
     listingLimit?: string;
     /** Server reasons with their own wording (banned item, closed category, …). */
     errorsByCode?: Record<string, string>;
+    translateVendorKey?: (keyWithoutPrefix: string) => string | undefined;
   };
 };
 
@@ -90,6 +91,7 @@ export function AttachForm({
               byCode: labels.errorsByCode,
               network: labels.network ?? labels.submitError,
               serverFallback: labels.serverFallback ?? labels.submitError,
+              translateVendorKey: labels.translateVendorKey,
             }),
           );
         }
@@ -154,6 +156,7 @@ export function AttachForm({
           byCode: labels.errorsByCode,
           network: labels.network ?? labels.submitError,
           serverFallback: labels.serverFallback ?? labels.submitError,
+          translateVendorKey: labels.translateVendorKey,
         },
         requiresListingEvidence(fields) ? "draft" : "publish",
       );

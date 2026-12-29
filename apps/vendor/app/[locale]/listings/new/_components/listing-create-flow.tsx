@@ -89,6 +89,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
       network: t("submitErrors.network"),
       serverFallback: t("submitErrors.serverFallback"),
       submitError: t("submitErrors.serverFallback"),
+      translateVendorKey: (key: string) => (t.has(key) ? t(key) : undefined),
     }),
     [t],
   );
