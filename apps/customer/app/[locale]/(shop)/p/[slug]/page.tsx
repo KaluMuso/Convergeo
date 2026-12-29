@@ -558,10 +558,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
           })
         : t("pdp.meta.descriptionFallback", { name: product.name });
   const canonicalPath = buildLocaleCanonical(locale, "p", product.slug);
-  const ogImageUrl = buildOgImageUrl(locale, {
-    name: product.name,
-    ...(minPrice !== null ? { price: formatK(minPrice) } : {}),
-  });
+  const ogImageUrl = buildOgImageUrl(locale, { type: "product", slug: product.slug });
 
   const indexable = product.listings.length > 0;
 

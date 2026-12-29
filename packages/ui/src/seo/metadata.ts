@@ -16,17 +16,17 @@ export type SocialMetadataInput = {
   imageUrls?: string[];
 };
 
-/** Absolute URL for the dynamic OG image route (name + optional price). */
-export function buildOgImageUrl(
-  locale: string,
-  params?: { name?: string; price?: string },
-): string {
+export type OgImageRouteParams =
+  { type: "home" } | { type: "shop" | "service" | "event" | "product"; slug: string };
+
+/** Absolute URL for the dynamic OG image route (`type` + optional `slug` only). */
+export function buildOgImageUrl(locale: string, params?: OgImageRouteParams): string {
   const search = new URLSearchParams();
-  if (params?.name) {
-    search.set("name", params.name);
+  if (params?.type) {
+    search.set("type", params.type);
   }
-  if (params?.price) {
-    search.set("price", params.price);
+  if (params && "slug" in params && params.slug) {
+    search.set("slug", params.slug);
   }
   const query = search.toString();
   const path = `${buildLocaleCanonical(locale)}/opengraph-image${query ? `?${query}` : ""}`;
