@@ -70,6 +70,18 @@ export function PickupLocationPicker({
     );
   }
 
+  if (locations.length === 1) {
+    const only = locations[0]!;
+    return (
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium text-text">{labels.heading}</span>
+        <p className="text-sm text-text-2" data-testid="pdp-pickup-location-single" role="status">
+          {only.landmark || only.id}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <label className="text-sm font-medium text-text" htmlFor="pdp-pickup-location">
