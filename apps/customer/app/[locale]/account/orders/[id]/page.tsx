@@ -499,6 +499,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
               actionsTitle: t("detail.actionsTitle"),
               requestReturn: t("detail.requestReturn"),
               openDispute: t("detail.openDispute"),
+              disputePage: t("detail.disputePage"),
             }}
           />
         </div>
@@ -528,12 +529,17 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <h3 className="font-display text-h3 text-display-ink">{t("detail.title")}</h3>
           <ul className="divide-y divide-border">
             {order.items.map((item: OrderItem) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                <span className="text-display-ink">
-                  {t("detail.lineQty", {
-                    title: item.title ?? t("detail.untitledItem"),
-                    qty: item.qty,
-                  })}
+              <li
+                key={item.id}
+                className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+              >
+                <span className="min-w-0 flex-1 text-display-ink">
+                  <span className="break-words">
+                    {item.title ?? t("detail.untitledItem")}{" "}
+                    <span className="whitespace-nowrap">
+                      {t("detail.qtySuffix", { qty: item.qty })}
+                    </span>
+                  </span>
                   {item.variant_options && item.variant_options.length > 0 ? (
                     <span
                       className="block text-xs text-text-2"

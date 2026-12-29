@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { VENDOR_TEXT_LINK_MUTED_CLASS } from "../../../../lib/vendor-text-link";
 import {
   createEventsClient,
   type EventCategory,
@@ -595,7 +596,7 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
           </Button>
         ) : null}
 
-        <Link href={`/${locale}/events`} className="text-center text-sm text-text-2 underline">
+        <Link href={`/${locale}/events`} className={VENDOR_TEXT_LINK_MUTED_CLASS}>
           {t("events.form.backToList")}
         </Link>
       </div>

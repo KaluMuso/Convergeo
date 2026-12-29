@@ -172,6 +172,9 @@
   },
   "wallet": {
     "title": "My tickets",
+    "loadFailedTitle": "Could not load your tickets",
+    "loadFailedBody": "Check your connection and try again.",
+    "retry": "Try again",
     "emptyTitle": "No tickets yet",
     "emptyBody": "Tickets you buy or RSVP to will appear here with a rotating QR code for entry.",
     "emptyCta": "Browse events",

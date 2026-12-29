@@ -6,7 +6,8 @@ import { setRequestLocale } from "next-intl/server";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import { buildPageMetadata } from "../../../../../lib/page-title";
-import { getAccountAccessToken } from "../../_components/account-server";
+import { AccountListRefreshError } from "../../_components/account-list-refresh-error";
+import { getAccountAccessToken, getAccountTranslator } from "../../_components/account-server";
 import { QuoteDetailClient } from "../_components/quote-detail-client";
 
 import type { RfqThread } from "../../../../../lib/rfq-api";
@@ -16,19 +17,29 @@ type PageProps = {
   params: Promise<{ locale: string; id: string }>;
 };
 
-async function fetchThread(accessToken: string, threadId: string): Promise<RfqThread | null> {
+type ThreadFetchResult =
+  { kind: "ok"; thread: RfqThread } | { kind: "not_found" } | { kind: "error" };
+
+async function fetchThread(accessToken: string, threadId: string): Promise<ThreadFetchResult> {
   const base = getApiBaseUrl();
   if (!base) {
-    return null;
+    return { kind: "error" };
   }
-  const response = await fetch(`${base}/rfq/${encodeURIComponent(threadId)}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    return null;
+  try {
+    const response = await fetch(`${base}/rfq/${encodeURIComponent(threadId)}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      cache: "no-store",
+    });
+    if (response.status === 404) {
+      return { kind: "not_found" };
+    }
+    if (!response.ok) {
+      return { kind: "error" };
+    }
+    return { kind: "ok", thread: (await response.json()) as RfqThread };
+  } catch {
+    return { kind: "error" };
   }
-  return (await response.json()) as RfqThread;
 }
 
 export async function generateMetadata({
@@ -56,9 +67,26 @@ export default async function AccountListingQuoteDetailPage({ params }: PageProp
 
   setRequestLocale(locale);
   const accessToken = await getAccountAccessToken(locale);
-  const thread = await fetchThread(accessToken, id);
+  const t = await getAccountTranslator(locale);
+  const threadResult = await fetchThread(accessToken, id);
 
-  if (thread === null || (thread.listing_id == null && thread.service_id == null)) {
+  if (threadResult.kind === "error") {
+    return (
+      <AccountListRefreshError
+        labels={{
+          title: t("listingQuotes.detail.loadFailedTitle"),
+          body: t("listingQuotes.detail.loadFailedBody"),
+          retry: t("listingQuotes.detail.retry"),
+        }}
+        testId="account-quote-detail-load-error"
+      />
+    );
+  }
+
+  if (
+    threadResult.kind === "not_found" ||
+    (threadResult.thread.listing_id == null && threadResult.thread.service_id == null)
+  ) {
     notFound();
   }
 

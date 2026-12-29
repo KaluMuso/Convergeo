@@ -1,7 +1,8 @@
 "use client";
 
 import { ApiError } from "@vergeo/config";
-import { useFormatter, useTranslations } from "next-intl";
+import { formatLusakaDateTime } from "@vergeo/i18n";
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { useAdminPermissions } from "../../../../lib/roles-api";
@@ -26,7 +27,7 @@ function canRecordCodPhoneConfirm(permissions: ReturnType<typeof useAdminPermiss
 
 export function CodPhoneConfirmPanel({ order, onConfirmed }: Props) {
   const t = useTranslations("admin.orders.codPhoneConfirm");
-  const format = useFormatter();
+  const locale = useLocale();
   const permissions = useAdminPermissions();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,10 +93,7 @@ export function CodPhoneConfirmPanel({ order, onConfirmed }: Props) {
       {confirmedAt ? (
         <p className="text-sm text-success" data-testid="cod-phone-confirmed-at">
           {t("confirmed", {
-            at: format.dateTime(new Date(confirmedAt), {
-              dateStyle: "medium",
-              timeStyle: "short",
-            }),
+            at: formatLusakaDateTime(new Date(confirmedAt), locale),
           })}
         </p>
       ) : (

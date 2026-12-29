@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -157,7 +158,9 @@ export function FlagQueue({ locale }: FlagQueueProps) {
                   ) : null}
                   <p className="text-sm text-muted">{item.reason}</p>
                   <p className="text-xs text-muted">
-                    {t("reported", { at: new Date(item.created_at).toLocaleString(locale) })}
+                    {t("reported", {
+                      at: formatLusakaDateTime(new Date(item.created_at), locale),
+                    })}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">

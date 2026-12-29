@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { VENDOR_TEXT_LINK_UNDERLINE_CLASS } from "../../../../lib/vendor-text-link";
 import { Button, FormField, Input } from "../../listings/new/_lib/ui";
 
 import { createGeoClient } from "./geo-client";
@@ -241,7 +242,15 @@ export function LocationPicker({
         disabled={disabled}
         onPinMove={(lat, lng) => patch({ lat: formatCoord(lat), lng: formatCoord(lng) })}
       />
-      <p className="text-micro text-text-3">{t("profile.location.mapAttribution")}</p>
+      <a
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noopener noreferrer"
+        className={VENDOR_TEXT_LINK_UNDERLINE_CLASS}
+        data-testid="location-picker-map-attribution"
+      >
+        {t("profile.location.mapAttribution")}
+      </a>
 
       <div
         ref={landmarkFieldRef}

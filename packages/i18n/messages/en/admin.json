@@ -154,6 +154,7 @@
         "retry": "Try again",
         "permissionDenied": "You do not have permission to view orders.",
         "error": "Could not load today's orders.",
+        "unavailable": "Today's orders could not be shown.",
         "openOrder": "Open order",
         "statuses": {
           "placed": "Placed",

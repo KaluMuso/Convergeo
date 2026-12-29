@@ -462,6 +462,12 @@ describe("cart sticky bar visibility (360×640 / 360×740)", () => {
     expect(() => renderInIntl(<CartPageView locale="en" labels={labels} />)).not.toThrow();
   });
 
+  it("registers 0.99 on the checkout CTA observer for almost-full visibility (#2232)", () => {
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    const checkout = observers.find((o) => o.options?.rootMargin === "0px 0px -56px 0px");
+    expect(checkout?.options?.threshold).toEqual(expect.arrayContaining([0.99]));
+  });
+
   it("leaves cart-subtotal visible on phones without max-lg:hidden (shop-checkout-momo)", () => {
     renderInIntl(<CartPageView locale="en" labels={labels} />);
     expect(screen.getByTestId("cart-mobile-summary-checkout").className).not.toContain(

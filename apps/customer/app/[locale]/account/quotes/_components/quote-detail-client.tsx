@@ -1,9 +1,11 @@
 "use client";
 
 import { formatK, formatLusakaDate } from "@vergeo/i18n";
+import { ErrorState } from "@vergeo/ui/src/error-state";
+import { Spinner } from "@vergeo/ui/src/spinner";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useSession } from "../../../../../lib/customer-session";
 import { createRfqApiClient, type RfqThread } from "../../../../../lib/rfq-api";
@@ -22,8 +24,15 @@ export function QuoteDetailClient({
   refreshKey: string;
 }) {
   const { session, loading, generation } = useSession();
+  const t = useTranslations("account.listingQuotes");
 
-  if (loading || !session) return null;
+  if (loading || !session) {
+    return (
+      <section className="flex min-h-[30vh] items-center justify-center">
+        <Spinner label={t("detail.loading")} />
+      </section>
+    );
+  }
 
   return (
     <CurrentAccountQuote
@@ -50,13 +59,15 @@ function CurrentAccountQuote({
   const t = useTranslations("account.listingQuotes");
   const [thread, setThread] = useState<RfqThread | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const loadId = useRef(0);
   const client = useMemo(() => createRfqApiClient(() => accessToken), [accessToken]);
 
-  useEffect(() => {
+  const reloadThread = useCallback(() => {
     const currentLoad = ++loadId.current;
     setThread(null);
     setLoading(true);
+    setLoadFailed(false);
     void client.getThread(threadId).then(
       (response) => {
         if (loadId.current !== currentLoad) return;
@@ -68,21 +79,45 @@ function CurrentAccountQuote({
             ? response
             : null,
         );
+        setLoadFailed(false);
         setLoading(false);
       },
       () => {
         if (loadId.current !== currentLoad) return;
         setThread(null);
+        setLoadFailed(true);
         setLoading(false);
       },
     );
+  }, [client, threadId, userId]);
+
+  useEffect(() => {
+    reloadThread();
     return () => {
       loadId.current += 1;
     };
-  }, [client, threadId, userId]);
+  }, [reloadThread]);
 
-  if (loading) return null;
-  if (!thread) return <p className="text-sm text-text-2">{t("status.error")}</p>;
+  if (loading) {
+    return (
+      <section className="flex min-h-[30vh] items-center justify-center">
+        <Spinner label={t("detail.loading")} />
+      </section>
+    );
+  }
+
+  if (loadFailed || !thread) {
+    return (
+      <ErrorState
+        title={t("detail.loadFailedTitle")}
+        body={loadFailed ? t("detail.loadFailedBody") : t("status.error")}
+        retryLabel={t("detail.retry")}
+        onRetry={reloadThread}
+        data-testid="account-quote-detail-client-error"
+        className="w-full rounded-xl border border-border bg-surface py-10"
+      />
+    );
+  }
 
   const displayStatus = listingQuoteDisplayStatus(thread);
   const listingRfq = isListingRfqThread(thread);

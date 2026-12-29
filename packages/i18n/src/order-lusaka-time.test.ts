@@ -21,6 +21,8 @@ export const ORDER_LUSAKA_TIME_SURFACES = [
   "apps/admin/app/[locale]/disputes/_components/DisputeQueue.tsx",
   "apps/admin/app/[locale]/disputes/_components/EvidenceViewer.tsx",
   "apps/admin/app/[locale]/support/_components/InteractionLog.tsx",
+  "apps/admin/app/[locale]/orders/_components/CodPhoneConfirmPanel.tsx",
+  "apps/admin/app/[locale]/orders/_components/CodPhoneCallActions.tsx",
   "apps/vendor/app/[locale]/disputes/_components/disputes-list.tsx",
 ] as const;
 

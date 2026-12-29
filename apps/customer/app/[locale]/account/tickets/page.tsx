@@ -4,8 +4,9 @@ import Link from "next/link";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { getApiBaseUrl } from "../../../../lib/api-base-url";
+import { AccountListRefreshError } from "../_components/account-list-refresh-error";
 import { getAccountAccessToken } from "../_components/account-server";
+import { fetchAccountAuthorizedJson } from "../_components/account-server-fetch";
 
 import { TicketTransferClaimBanner } from "./_components/claim-banner";
 
@@ -45,25 +46,6 @@ type WalletTicketSummary = {
   };
 };
 
-async function fetchWalletTickets(accessToken: string): Promise<WalletTicketSummary[]> {
-  const base = getApiBaseUrl();
-  if (!base) {
-    return [];
-  }
-  const response = await fetch(`${base}/account/tickets`, {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Accept: "application/json",
-    },
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    return [];
-  }
-  const body = (await response.json()) as { tickets?: WalletTicketSummary[] };
-  return body.tickets ?? [];
-}
-
 export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
@@ -89,7 +71,13 @@ export default async function AccountTicketsPage({ params }: PageProps) {
     namespace: "events.wallet",
   }) as (key: string, values?: Record<string, string | number>) => string;
 
-  const tickets = await fetchWalletTickets(accessToken);
+  const ticketsResult = await fetchAccountAuthorizedJson(
+    accessToken,
+    "/account/tickets",
+    (body) => {
+      return (body as { tickets?: WalletTicketSummary[] }).tickets ?? [];
+    },
+  );
 
   // Inbound-transfer claim banner (M10-P07). Wrapped in its own provider so the
   // client component gets the `events` namespace regardless of the default
@@ -100,6 +88,24 @@ export default async function AccountTicketsPage({ params }: PageProps) {
       <TicketTransferClaimBanner />
     </NextIntlClientProvider>
   );
+
+  if (!ticketsResult.ok) {
+    return (
+      <div className="space-y-6">
+        {claimBanner}
+        <AccountListRefreshError
+          labels={{
+            title: t("loadFailedTitle"),
+            body: t("loadFailedBody"),
+            retry: t("retry"),
+          }}
+          testId="account-tickets-load-error"
+        />
+      </div>
+    );
+  }
+
+  const tickets = ticketsResult.data;
 
   if (tickets.length === 0) {
     return (

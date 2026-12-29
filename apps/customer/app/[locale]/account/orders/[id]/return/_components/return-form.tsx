@@ -30,6 +30,8 @@ export type ReturnFormLabels = {
   submitting: string;
   success: string;
   error: string;
+  previewError: string;
+  previewRetry: string;
   evidenceRequired: string;
   /** Shown instead of the form while a return on this item is already open (#1602). */
   openReturn: string;
@@ -92,6 +94,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
   const [formError, setFormError] = useState<string | undefined>();
   const [evidenceError, setEvidenceError] = useState<string | undefined>();
   const [previewLoading, setPreviewLoading] = useState(true);
+  const [previewAttempt, setPreviewAttempt] = useState(0);
 
   // Stable per token: a fresh client on every render re-ran the preview effect forever.
   const apiClient = useMemo(
@@ -102,13 +105,14 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
   useEffect(() => {
     let cancelled = false;
     async function loadPreview() {
+      setPreviewLoading(true);
+      setFormError(undefined);
       try {
         const lane1 = await apiClient.request<ReturnPreview>(
           `/returns/preview?order_item_id=${encodeURIComponent(orderItemId)}&lane=1`,
         );
         if (!cancelled) {
           setPreview(lane1);
-          setPreviewLoading(false);
         }
         try {
           const lane2 = await apiClient.request<ReturnPreview>(
@@ -124,7 +128,9 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
         }
       } catch {
         if (!cancelled) {
-          setFormError(labels.error);
+          setPreview(null);
+          setLane2Preview(null);
+          setFormError(labels.previewError);
         }
       } finally {
         if (!cancelled) {
@@ -136,7 +142,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
     return () => {
       cancelled = true;
     };
-  }, [apiClient, labels.error, orderItemId]);
+  }, [apiClient, labels.previewError, orderItemId, previewAttempt]);
 
   const uploadEvidence = useCallback(
     async (file: File) => {
@@ -254,6 +260,22 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
         </p>
       ) : null}
 
+      {!previewLoading && !preview && formError === labels.previewError ? (
+        <div className="space-y-3 rounded border border-border bg-bg-2 p-4" role="alert">
+          <p className="text-sm text-error">{formError}</p>
+          <Button
+            type="button"
+            variant="secondary"
+            className="min-h-11 w-full"
+            loading={previewLoading}
+            loadingLabel={labels.previewRetry}
+            onClick={() => setPreviewAttempt((current) => current + 1)}
+          >
+            {labels.previewRetry}
+          </Button>
+        </div>
+      ) : null}
+
       <div className="space-y-2 rounded border border-border bg-surface p-4">
         <h3 className="font-display text-h3 text-display-ink">{labels.lane1Title}</h3>
         <p className="text-sm text-text-2">{labels.lane1Body}</p>
@@ -305,7 +327,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
         <p className="text-sm font-medium text-display-ink" role="status">
           {labels.success}
         </p>
-      ) : (
+      ) : !preview ? null : (
         <form
           className="space-y-4"
           onSubmit={(event) => {

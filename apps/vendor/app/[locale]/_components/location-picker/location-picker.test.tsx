@@ -146,6 +146,13 @@ describe("LocationPicker", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Add your location before setting hours.");
   });
 
+  it("shows a tappable OpenStreetMap attribution link under the map", () => {
+    renderPicker();
+    const link = screen.getByTestId("location-picker-map-attribution");
+    expect(link).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
+    expect(link.className).toMatch(/min-h-11/);
+  });
+
   it("moves the pin when a search result is picked", async () => {
     const onChange = renderPicker();
     fireEvent.change(screen.getByPlaceholderText("e.g. Arcades, Lusaka"), {
