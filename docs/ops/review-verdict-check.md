@@ -19,6 +19,9 @@ Files: `.github/workflows/review-verdict.yml`, `scripts/ci/review_verdict.py`,
 
 ## Migration gate: `staging-pushed`
 
+The separate **Staging migrations** check (below) overlaps this rule. Keep both until that check
+is required and seen working, then remove this one.
+
 A PR that changes anything under `supabase/migrations/` (renames included), or
 `supabase/config.toml` / `supabase/seed.sql`, **fails** until it carries the label
 `staging-pushed`, which only King adds after pushing it to staging (`supabase db push`).
@@ -41,6 +44,45 @@ SHA, the latest force-push event, and (on `synchronize`) this run's start. The c
 can be back-dated, so the run record and force-push event back it up. If the commit date or the
 run record is unknown (empty `PR_HEAD_SHA`, failed lookup, no run), labels are treated as
 stale. The workflow no longer cancels in-progress runs.
+
+## Staging migrations check (required, runs from master)
+
+Workflow `.github/workflows/staging-migrations.yml` runs on `workflow_run` of "Review verdict", so GitHub
+uses the **default branch's** copy of the workflow, never the PR's. It checks out only master's
+`scripts/ci`, never PR code, and only reads PR metadata through the API. It is the only place the secret
+`STAGING_MIGRATIONS_RO_DB_URL` exists. It posts a check run named **Staging migrations** on the head SHA.
+
+Passes when: the PR has no database files; or every database file is a newly *added*
+`supabase/migrations/<14 digits>_name.sql` whose version is already in staging's
+`supabase_migrations.schema_migrations` **and** whose statements match what staging applied (the file is the
+stored statements in order, separated by semicolons; only CRLF, whitespace and trailing line comments are
+ignored), so a migration edited after
+its staging push fails; or the PR has `staging-pushed` applied by King himself (no App,
+not stale). Edited/renamed/removed migrations, `config.toml`, `seed.sql`, an unreachable DB, a missing secret
+or a URL that is not staging-only fail closed. Prod is never contacted. Workflow and script edits need
+`gate-change-king` (they are in the gate paths).
+
+**One-time setup (King):**
+1. Staging SQL editor only:
+   ```sql
+   create role gate_ro login password '<long random>'
+     nosuperuser nocreatedb nocreaterole noinherit connection limit 3;
+   alter role gate_ro set default_transaction_read_only = on;
+   alter role gate_ro set statement_timeout = '10s';
+   grant usage on schema supabase_migrations to gate_ro;
+   grant select on supabase_migrations.schema_migrations to gate_ro;
+   -- verify: exactly one row (schema_migrations, SELECT) and 0 memberships
+   select table_schema, table_name, privilege_type
+     from information_schema.role_table_grants where grantee = 'gate_ro';
+   select count(*) from pg_auth_members where member = 'gate_ro'::regrole;
+   ```
+2. Staging > Connect > **Session pooler** URI (runners are IPv4-only), user `gate_ro.iyasmrmbcrvlfxpzescb`; add `?sslmode=require`.
+3. GitHub secret `STAGING_MIGRATIONS_RO_DB_URL` = that URI (repository secret, Actions).
+4. Add `gate-change-king` to the PR, merge it, then in the master ruleset add **Staging migrations**
+   (source: GitHub Actions) as a required check. Until a PR has run the workflow once the check shows
+   "expected"; `workflow_run` only fires from master, so the first real run is the first PR after merge.
+5. Residual risk: a PR workflow could post a check with the same name; pin the required check to the
+   GitHub Actions app. Same trust level as forging `review-approved` today.
 
 ## Staging push script
 

@@ -18,7 +18,9 @@ Rules (see docs/ops/review-verdict-check.md):
     his staging ``supabase db push``). Adding or removing the label re-runs the check (the
     workflow listens to ``labeled``/``unlabeled``). A push drops ``staging-pushed`` the same
     way it drops ``review-approved`` (when the PR touches those files), so each new head
-    needs a fresh staging push.
+    needs a fresh staging push. The separate "Staging migrations" check
+    (``staging_migrations.py``) overlaps this rule; remove this one only after that check is
+    required in the branch ruleset and seen working.
   * ``staging-pushed`` and ``gate-change-king`` only count when the latest ``labeled``
     event for them has actor id King's and no GitHub App (``performed_via_github_app``);
     otherwise they are ignored (fail closed).
@@ -56,8 +58,11 @@ MIGRATION_PATHS = ("supabase/config.toml", "supabase/seed.sql")
 # dedicated machine account for automation.
 KING_ID = "166307644"
 KING_ONLY_LABELS = (STAGING_PUSHED, GATE_CHANGE)
-GATE_PATHS = (".github/workflows/review-verdict.yml",)
-GATE_PREFIXES = ("scripts/ci/review_verdict",)
+GATE_PATHS = (
+    ".github/workflows/review-verdict.yml",
+    ".github/workflows/staging-migrations.yml",
+)
+GATE_PREFIXES = ("scripts/ci/review_verdict", "scripts/ci/staging_migrations")
 
 
 def touches_gate(files: list[str]) -> bool:

@@ -63,6 +63,8 @@ class GateChangeTests(unittest.TestCase):
         self.assertTrue(touches_gate([".github/workflows/review-verdict.yml"]))
         self.assertTrue(touches_gate(["scripts/ci/review_verdict.py"]))
         self.assertTrue(touches_gate(["scripts/ci/review_verdict_helpers.py"]))
+        self.assertTrue(touches_gate([".github/workflows/staging-migrations.yml"]))
+        self.assertTrue(touches_gate(["scripts/ci/staging_migrations.py"]))
         self.assertTrue(touches_gate(["scripts/ci/test_review_verdict.py"]) is False)
         self.assertFalse(touches_gate([".github/workflows/ci.yml", "apps/x.ts"]))
 
