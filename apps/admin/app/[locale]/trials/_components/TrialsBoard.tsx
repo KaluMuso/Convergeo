@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLusakaDate } from "@vergeo/i18n";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
@@ -86,12 +87,7 @@ function TrialRowView({ row, onDone }: { row: TrialRow; onDone: () => void }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const ends = row.trial_ends_at
-    ? new Intl.DateTimeFormat(locale, {
-        dateStyle: "medium",
-        timeZone: "Africa/Lusaka",
-      }).format(new Date(row.trial_ends_at))
-    : "—";
+  const ends = row.trial_ends_at ? formatLusakaDate(new Date(row.trial_ends_at), locale) : "—";
 
   async function change(action: "extend" | "end") {
     const endsAt = action === "extend" ? trialEndFromDate(date) : null;

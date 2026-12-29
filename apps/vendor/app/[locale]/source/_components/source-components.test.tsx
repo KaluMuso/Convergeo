@@ -16,6 +16,8 @@ vi.mock("@vergeo/ui/src/media/cloudinary-image", () => ({
   CloudinaryImage: ({ alt }: { alt: string }) => <span>{alt}</span>,
 }));
 
+import { VENDOR_TEXT_LINK_CLASS } from "../../../../lib/vendor-text-link";
+
 import { ImportPanel } from "./import-panel";
 import { SourceCard } from "./source-card";
 
@@ -83,9 +85,10 @@ describe("SourceCard", () => {
     );
     expect(screen.getByTestId("prices-locked")).toBeTruthy();
     expect(screen.getByText("card.pricesLocked")).toBeTruthy();
-    expect(screen.getByText("card.verifyCta").closest("a")?.getAttribute("href")).toBe(
-      "/en/onboarding",
-    );
+    const verifyLink = screen.getByText("card.verifyCta").closest("a");
+    expect(verifyLink?.getAttribute("href")).toBe("/en/onboarding");
+    expect(verifyLink?.className).toContain("min-h-11");
+    expect(VENDOR_TEXT_LINK_CLASS).toContain("min-h-11");
     expect(screen.getByText("Bulk flour")).toBeTruthy(); // the card itself stays visible
     expect(document.body.textContent).not.toContain("card.tier");
     expect(document.body.textContent).not.toContain("card.retail");

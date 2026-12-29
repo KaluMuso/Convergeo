@@ -126,6 +126,9 @@
   "help.search.label": "⚠ Sakani nkhani zothandizira",
   "help.search.noResults": "⚠ Palibe nkhani zogwirizana ndi kusaka kwanu.",
   "help.search.noResultsHint": "⚠ Yesani liwu lina, kapena tumizani imelo ku support@vergeo5.com.",
-  "help.search.placeholder": "⚠ Sakani — monga kulipira, kutumiza, kubweza ndalama",
+  "help.search.placeholder": "⚠ Sakani mitu",
+  "help.search.noResultsHintNoPhone": "⚠ Yesani liwu lina, kapena titumizireni uthenga.",
+  "help.hero.subheadNoPhone": "⚠ Sakani yankho, kapena yang'anani malinga ndi mutu. Mukudakafuna thandizo? Titumizireni uthenga.",
+  "help.cta.bodyNoPhone": "⚠ Titumizireni uthenga. Timayankha Lolemba mpaka Loweruka, 08:00 mpaka 18:00.",
   "help.search.resultsCount": "⚠ {count, plural, =0 {Palibe nkhani zopezeka} one {Nkhani #} other {Nkhani #}}"
 }

@@ -658,6 +658,9 @@
       "optionPickupNationwide": "Collect from my shop or branch (buyer travels to me)",
       "stockLockedHint": "Made-to-order items are not stock-counted, so they are always available."
     },
+    "new": {
+      "signInRedirect": "Sign in to add a product."
+    },
     "success": {
       "live": "Your product is on sale!",
       "moderation": "Saved. Add a photo, then tap Publish listing to send it for checking.",
@@ -1295,6 +1298,7 @@
     },
     "title": "Order",
     "loading": "Loading order…",
+    "signIn": "Sign in",
     "back": "Back to orders",
     "detail": {
       "orderCode": "Order {code}"
@@ -1382,6 +1386,7 @@
     },
     "errors": {
       "loadFailed": "We couldn't open this order. Pull down to try again.",
+      "authRequired": "Sign in to view this order.",
       "actionFailed": "That didn't work. Check your internet and try again.",
       "forbidden": "This order belongs to another shop.",
       "invalidTransition": "You can't do that now. Pull down to see the latest order status.",

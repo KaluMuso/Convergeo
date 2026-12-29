@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
@@ -133,7 +134,9 @@ export function BusinessQueue({ locale }: BusinessQueueProps) {
                   </td>
                   <td className="px-2 py-3 text-muted">{item.registration_no}</td>
                   <td className="px-2 py-3 text-muted">
-                    {item.created_at ? new Date(item.created_at).toLocaleString(locale) : "—"}
+                    {item.created_at
+                      ? formatLusakaDateTime(new Date(item.created_at), locale)
+                      : "—"}
                   </td>
                   <td className="px-2 py-3">
                     <span className="text-text">{t(`status.${item.status}`)}</span>

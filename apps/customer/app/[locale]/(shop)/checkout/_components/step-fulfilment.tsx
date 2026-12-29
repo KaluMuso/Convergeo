@@ -7,7 +7,7 @@ import { Stepper } from "@vergeo/ui/src/stepper";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import {
@@ -15,7 +15,7 @@ import {
   getReadyCustomerSession,
   useSession,
 } from "../../../../../lib/customer-session";
-import { focusCheckoutStep } from "../../../../../lib/focus-checkout-step";
+import { scheduleFocusCheckoutStep } from "../../../../../lib/focus-checkout-step";
 import { pilotLimitRefusalMessage } from "../../../../../lib/pilot-order-cap";
 import { fetchStorefrontConfigClient } from "../../../../../lib/storefront-config";
 import { useCartStore } from "../../_components/cart/cart-store";
@@ -855,17 +855,27 @@ function IdentityCheckoutShell({
   const showContact = step === 0 && !checkoutSession;
 
   const focusReadyRef = useRef(false);
-  useLayoutEffect(() => {
-    if (busy) {
+  const focusedTransitionKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (busy || authError || errorMessage) {
       return;
     }
-    // Do not pull focus to the heading on first load: only when the step changes after that.
+    // After a contact error the phone field keeps focus (#1950).
+    if (contactCapture && step === 0) {
+      return;
+    }
+    const transitionKey = `${step}:${checkoutSession?.session_id ?? ""}`;
     if (!focusReadyRef.current) {
       focusReadyRef.current = true;
+      focusedTransitionKeyRef.current = transitionKey;
       return;
     }
-    focusCheckoutStep(stepSurfaceRef.current);
-  }, [step, checkoutSession?.session_id, busy]);
+    if (focusedTransitionKeyRef.current === transitionKey) {
+      return;
+    }
+    focusedTransitionKeyRef.current = transitionKey;
+    return scheduleFocusCheckoutStep(stepSurfaceRef.current);
+  }, [step, checkoutSession?.session_id, busy, authError, errorMessage, contactCapture]);
 
   // Keep public contact copy in the same DOM slot across both session-loading
   // boundaries. Only the controls wait for auth; mounting StepContact earlier

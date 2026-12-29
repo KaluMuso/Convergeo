@@ -1,7 +1,7 @@
 "use client";
 
 import { ApiError } from "@vergeo/config";
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDate } from "@vergeo/i18n";
 import { emitToastKey } from "@vergeo/ui/src/toast";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -381,6 +381,7 @@ const EMPTY_OVERRIDE: OverrideForm = {
 
 function VendorPlanAssignment({ plans }: { plans: VendorPlan[] }) {
   const t = useTranslations("admin");
+  const locale = useLocale();
   const [vendorId, setVendorId] = useState("");
   const [detail, setDetail] = useState<VendorPlanDetail | null>(null);
   const [planKey, setPlanKey] = useState("");
@@ -538,7 +539,7 @@ function VendorPlanAssignment({ plans }: { plans: VendorPlan[] }) {
                     listings: detail.override.unlimited_listings
                       ? t("vendorPlans.unlimited")
                       : limitText(detail.override.max_listings),
-                    expires: detail.override.expires_at.slice(0, 10),
+                    expires: formatLusakaDate(new Date(detail.override.expires_at), locale),
                     reason: detail.override.reason,
                   },
                 )}

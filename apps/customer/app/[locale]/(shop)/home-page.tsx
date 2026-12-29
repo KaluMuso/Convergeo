@@ -14,6 +14,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
+import { defaultSocialImages } from "../../../lib/seo/social-image";
 import { getStorefrontAvailability } from "../../../lib/storefront-availability";
 
 import { BannerRow } from "./_components/banner-row";
@@ -126,6 +127,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       type: "website",
       locale,
       url: buildLocaleCanonical(locale),
+      images: defaultSocialImages(locale),
     },
     robots: merchPreview
       ? { index: false, follow: false }

@@ -4,10 +4,11 @@ import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { getApiBaseUrl } from "../../../../lib/api-base-url";
 import { buildPageMetadata } from "../../../../lib/page-title";
 import { AccountListBoundary } from "../_components/account-list-boundary";
+import { AccountListRefreshError } from "../_components/account-list-refresh-error";
 import { getAccountListSession } from "../_components/account-list-server";
+import { fetchAccountAuthorizedJson } from "../_components/account-server-fetch";
 
 import type { Metadata } from "next";
 
@@ -20,22 +21,6 @@ type JobSummary = {
   budget_band_min_ngwee: number | null;
   budget_band_max_ngwee: number | null;
 };
-
-async function fetchCustomerJobs(accessToken: string): Promise<JobSummary[]> {
-  const base = getApiBaseUrl();
-  if (!base) {
-    return [];
-  }
-  const response = await fetch(`${base}/jobs`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    return [];
-  }
-  const body = (await response.json()) as { items: JobSummary[] };
-  return body.items ?? [];
-}
 
 export async function generateMetadata({
   params,
@@ -77,7 +62,26 @@ export default async function AccountJobsPage({ params }: PageProps) {
     values?: Record<string, string | number>,
   ) => string;
 
-  const jobs = await fetchCustomerJobs(accessToken);
+  const jobsResult = await fetchAccountAuthorizedJson(accessToken, "/jobs", (body) => {
+    return (body as { items?: JobSummary[] }).items ?? [];
+  });
+
+  if (!jobsResult.ok) {
+    return (
+      <AccountListBoundary accountId={accountId}>
+        <AccountListRefreshError
+          labels={{
+            title: t("quotes.list.loadFailedTitle"),
+            body: t("quotes.list.loadFailedBody"),
+            retry: t("quotes.list.retry"),
+          }}
+          testId="account-jobs-load-error"
+        />
+      </AccountListBoundary>
+    );
+  }
+
+  const jobs = jobsResult.data;
 
   if (jobs.length === 0) {
     return (

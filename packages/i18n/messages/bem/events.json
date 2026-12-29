@@ -172,6 +172,9 @@
   },
   "wallet": {
     "title": "Tickets shandi",
+    "loadFailedTitle": "⚠ Could not load your tickets",
+    "loadFailedBody": "⚠ Check your connection and try again.",
+    "retry": "⚠ Try again",
     "emptyTitle": "Takuli tickets pano",
     "emptyBody": "Tickets shomushita nangu RSVP shilaoneshwa apa na rotating QR code yakwingila.",
     "emptyCta": "Browse events",

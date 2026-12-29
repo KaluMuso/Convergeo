@@ -1,16 +1,12 @@
 import { ImageResponse } from "next/og";
 
-import { resolveOgTagline } from "../../../lib/seo/og-tagline";
+import { resolveOgTagline } from "./og-tagline";
+import { normalizeOgImageParams } from "./opengraph-image-params";
 
-/**
- * Keep this Edge route tiny: do not import `@vergeo/i18n` or `@vergeo/ui`
- * (message JSON + token graphs push the OG worker over Vercel's 1 MB limit).
- * Title/price come from searchParams set by product/event/vendor pages.
- */
-export const runtime = "edge";
-export const alt = "Convergeo";
-export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
+export const OPENGRAPH_IMAGE_SIZE = { width: 1200, height: 630 } as const;
+export const OPENGRAPH_IMAGE_CONTENT_TYPE = "image/png";
+/** Short CDN/browser cache so price changes and hidden items refresh share cards. */
+export const OPENGRAPH_IMAGE_CACHE_CONTROL = "public, max-age=300, s-maxage=300";
 
 const COLORS = {
   // Mirrors packages/ui tokens (Copperbelt) — inlined to keep the edge worker tiny.
@@ -23,15 +19,11 @@ const COLORS = {
   text2: "#4A5550",
 } as const;
 
-type ImageProps = {
-  params: Promise<{ locale: string }>;
-  searchParams: Promise<{ name?: string; price?: string }>;
-};
-
-export default async function OpenGraphImage({ params, searchParams }: ImageProps) {
-  const [{ locale }, { name, price }] = await Promise.all([params, searchParams]);
-  const displayName = name?.trim() || "Convergeo";
-  const displayPrice = price?.trim() || null;
+export function createOpenGraphImageResponse(
+  locale: string,
+  raw: { name?: string | null; price?: string | null },
+): ImageResponse {
+  const { displayName, displayPrice } = normalizeOgImageParams(raw);
 
   return new ImageResponse(
     <div
@@ -103,7 +95,10 @@ export default async function OpenGraphImage({ params, searchParams }: ImageProp
       <div style={{ fontSize: 24, color: COLORS.text2 }}>{resolveOgTagline(locale)}</div>
     </div>,
     {
-      ...size,
+      ...OPENGRAPH_IMAGE_SIZE,
+      headers: {
+        "Cache-Control": OPENGRAPH_IMAGE_CACHE_CONTROL,
+      },
     },
   );
 }

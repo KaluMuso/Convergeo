@@ -4,6 +4,8 @@ export {
   formatLusakaDate,
   formatLusakaDateTime,
   formatLusakaDateTimeFromIso,
+  formatLusakaDateTimeWithYear,
+  formatLusakaDateTimeWithYearAndSeconds,
 } from "./format/datetime";
 export { formatNumber } from "./format/number";
 export { formatSaleQuantity } from "./format/quantity";

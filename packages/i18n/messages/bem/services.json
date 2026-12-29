@@ -293,6 +293,9 @@
     "list": {
       "title": "Imilimo yenu",
       "intro": "Compare quotes kufuma ku providers no kusala isuma.",
+      "loadFailedTitle": "⚠ Could not load your jobs",
+      "loadFailedBody": "⚠ Check your connection and try again.",
+      "retry": "⚠ Try again",
       "emptyTitle": "Takuli imilimo pano",
       "emptyBody": "Posteni umulimo ukupoka quotes kufuma ku providers abalingana.",
       "postJobCta": "Posta umulimo",
@@ -329,6 +332,7 @@
     },
     "errors": {
       "loadFailed": "Tatwakwanisha ukulodisha quotes. Esheni again.",
+      "retry": "⚠ Try again",
       "forbidden": "Mungacompare quotes pa imilimo yenu fye.",
       "declineFailed": "Tatwakwanisha ukukana quote. Esheni again.",
       "rateLimited": "Requests shingi. Loleni akanya.",

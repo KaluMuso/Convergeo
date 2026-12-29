@@ -4,6 +4,7 @@ import { ApiError, createApiClient } from "@vergeo/config";
 import { formatK, formatLusakaDate } from "@vergeo/i18n";
 import { Badge } from "@vergeo/ui/src/badge";
 import { Button } from "@vergeo/ui/src/button";
+import { ErrorState } from "@vergeo/ui/src/error-state";
 import { FormField } from "@vergeo/ui/src/form-field";
 import { Input } from "@vergeo/ui/src/input";
 import { Spinner } from "@vergeo/ui/src/spinner";
@@ -228,9 +229,17 @@ function JobCompareContent({
         ) : null}
       </header>
 
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {error ? (
+        <ErrorState
+          title={error}
+          retryLabel={t("errors.retry")}
+          onRetry={() => void loadJobAndQuotes()}
+          data-testid="job-compare-load-error"
+          className="w-full rounded-xl border border-border bg-surface py-8"
+        />
+      ) : null}
 
-      {quotes.length === 0 ? (
+      {!error && quotes.length === 0 ? (
         <div className="rounded border border-border bg-surface p-6 text-center">
           <p className="text-sm text-text-2">{t("empty")}</p>
         </div>

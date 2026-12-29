@@ -75,6 +75,7 @@ vi.mock("next-intl", () => ({
         `${key}${values ? ` ${Object.values(values).join(" ")}` : ""}`,
       { raw: (key: string) => key },
     ),
+  useTranslations: () => (key: string) => key,
 }));
 vi.mock("./_components/orders-api", () => ({
   createOrdersApiClient: (getToken: () => string) => ({

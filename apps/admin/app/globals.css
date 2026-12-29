@@ -35,6 +35,7 @@ body {
   --admin-gap: var(--sp-3);
   --admin-cell-y: var(--sp-2);
   --admin-cell-x: var(--sp-2);
+  max-width: 100%;
 }
 
 .admin-main .space-y-8 > :not(:last-child),
