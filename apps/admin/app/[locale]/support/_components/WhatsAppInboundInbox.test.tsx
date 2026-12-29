@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { ApiError } from "@vergeo/config";
+import { NextIntlClientProvider } from "next-intl";
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import adminMessages from "../../../../../../packages/i18n/messages/en/admin.json";
+
+import { WhatsAppInboundInbox } from "./WhatsAppInboundInbox";
+
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+
+const request = vi.hoisted(() => vi.fn());
+vi.mock("../../../../lib/roles-api", () => ({ rolesApi: { request } }));
+
+const message = {
+  id: "11111111-1111-4111-8111-111111111111",
+  from_phone_masked: "****4567",
+  body: "Plain question",
+  status: "open",
+  received_at: "2026-12-19T20:00:00+00:00",
+};
+
+const htmlBody = {
+  ...message,
+  body: '<a href="https://evil.test">click</a> &amp; more',
+};
+
+let root: Root | null = null;
+
+async function show() {
+  document.body.replaceChildren(document.createElement("div"));
+  root = createRoot(document.body.firstElementChild as HTMLElement);
+  await act(async () => {
+    root?.render(
+      <NextIntlClientProvider locale="en" messages={{ admin: adminMessages }}>
+        <WhatsAppInboundInbox locale="en" />
+      </NextIntlClientProvider>,
+    );
+  });
+}
+
+async function press(label: string) {
+  const button = [...document.querySelectorAll("button")].find(
+    (node) => node.textContent === label,
+  );
+  if (!button) throw new Error(`button "${label}" missing`);
+  await act(async () => button.click());
+}
+
+beforeEach(() => request.mockReset());
+afterEach(async () => {
+  await act(async () => root?.unmount());
+});
+
+describe("WhatsAppInboundInbox", () => {
+  it("shows inbox off without calling mark-handled", async () => {
+    request.mockResolvedValueOnce({ inbox_enabled: false, items: [], has_more: false });
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="whatsapp-inbound-off"]')).toBeTruthy(),
+    );
+    expect(document.body.textContent).toContain("The inbox is off");
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders HTML in a message as plain text", async () => {
+    request.mockResolvedValueOnce({ inbox_enabled: true, items: [htmlBody], has_more: false });
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="whatsapp-inbound-body"]')).toBeTruthy(),
+    );
+    const body = document.querySelector('[data-testid="whatsapp-inbound-body"]');
+    expect(body?.textContent).toContain('<a href="https://evil.test">click</a> &amp; more');
+    expect(document.querySelector("a")).toBeNull();
+  });
+
+  it("shows an empty list state", async () => {
+    request.mockResolvedValueOnce({ inbox_enabled: true, items: [], has_more: false });
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="whatsapp-inbound-empty"]')).toBeTruthy(),
+    );
+  });
+
+  it("shows a failed list state", async () => {
+    request.mockRejectedValueOnce(new ApiError("forbidden", "nope", { status: 403 }));
+    await show();
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Only a full admin"));
+  });
+
+  it("marks the selected open message as handled", async () => {
+    request
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [message], has_more: false })
+      .mockResolvedValueOnce({ ...message, status: "resolved" });
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="whatsapp-inbound-detail"]')).toBeTruthy(),
+    );
+    await press("Mark as handled");
+    expect(request.mock.calls[1]).toEqual([
+      "/admin/support/whatsapp-inbox/11111111-1111-4111-8111-111111111111/mark-handled",
+      { method: "POST" },
+    ]);
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="whatsapp-inbound-empty"]')).toBeTruthy(),
+    );
+  });
+});

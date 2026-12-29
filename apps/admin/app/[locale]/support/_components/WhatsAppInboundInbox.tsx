@@ -1,0 +1,276 @@
+"use client";
+
+import { formatLusakaDateTime } from "@vergeo/i18n";
+import { EmptyState } from "@vergeo/ui/src/empty-state";
+import { useTranslations } from "next-intl";
+import { useCallback, useEffect, useState } from "react";
+
+import { rolesApi } from "../../../../lib/roles-api";
+import { classifyAdminRequestError } from "../../_components/admin-request";
+import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
+import { EmptyBlock, LoadingBlock } from "../../_components/StateBlocks";
+
+type Filter = "open" | "resolved";
+
+type InboundMessage = {
+  id: string;
+  from_phone_masked: string;
+  body: string | null;
+  status: string;
+  received_at: string;
+};
+
+type InboxPayload = {
+  inbox_enabled: boolean;
+  items: InboundMessage[];
+  has_more: boolean;
+};
+
+const BUTTON =
+  "inline-flex min-h-11 items-center rounded-md border border-border bg-surface px-3 text-sm font-medium text-text disabled:opacity-60";
+const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
+
+function previewText(body: string | null, max = 140): string {
+  if (!body) return "—";
+  const oneLine = body.replace(/\s+/g, " ").trim();
+  if (oneLine.length <= max) return oneLine;
+  return `${oneLine.slice(0, max - 1)}…`;
+}
+
+function statusLabel(status: string, t: (key: string) => string): string {
+  if (status === "resolved") return t("statusHandled");
+  if (status === "auto_replied") return t("statusAutoReplied");
+  return t("statusOpen");
+}
+
+export function WhatsAppInboundInbox({ locale }: { locale: string }) {
+  const t = useTranslations("admin.support.whatsappInbox");
+  const [filter, setFilter] = useState<Filter>("open");
+  const [items, setItems] = useState<InboundMessage[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [inboxEnabled, setInboxEnabled] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [permissionDenied, setPermissionDenied] = useState(false);
+  const [marking, setMarking] = useState(false);
+  const [markError, setMarkError] = useState<string | null>(null);
+
+  const selected = items.find((row) => row.id === selectedId) ?? null;
+
+  const loadPage = useCallback(
+    async (nextOffset: number, append: boolean) => {
+      if (append) setLoadingMore(true);
+      else {
+        setLoading(true);
+        setError(null);
+        setPermissionDenied(false);
+      }
+      try {
+        const params = new URLSearchParams({
+          status: filter,
+          limit: "50",
+          offset: String(nextOffset),
+        });
+        const payload = await rolesApi.request<InboxPayload>(
+          `/admin/support/whatsapp-inbox?${params}`,
+          { cache: "no-store" },
+        );
+        if (!payload.inbox_enabled) {
+          setInboxEnabled(false);
+          setItems([]);
+          setSelectedId(null);
+          setHasMore(false);
+          return;
+        }
+        setInboxEnabled(true);
+        const rows = Array.isArray(payload.items) ? payload.items : [];
+        setItems((prev) => (append ? [...prev, ...rows] : rows));
+        setHasMore(Boolean(payload.has_more));
+        setOffset(nextOffset);
+        if (!append) {
+          setSelectedId(rows[0]?.id ?? null);
+        }
+      } catch (err) {
+        if (append) return;
+        const classified = classifyAdminRequestError(err);
+        setPermissionDenied(classified.kind === "permission");
+        setError(classified.kind === "permission" ? t("permissionDenied") : t("error"));
+        setItems([]);
+        setSelectedId(null);
+      } finally {
+        setLoading(false);
+        setLoadingMore(false);
+      }
+    },
+    [filter, t],
+  );
+
+  useEffect(() => {
+    void loadPage(0, false);
+  }, [loadPage]);
+
+  const markHandled = async () => {
+    if (!selected || selected.status === "resolved") return;
+    setMarking(true);
+    setMarkError(null);
+    try {
+      const updated = await rolesApi.request<InboundMessage>(
+        `/admin/support/whatsapp-inbox/${selected.id}/mark-handled`,
+        { method: "POST" },
+      );
+      if (filter === "open") {
+        setItems((prev) => {
+          const next = prev.filter((row) => row.id !== updated.id);
+          setSelectedId(next[0]?.id ?? null);
+          return next;
+        });
+      } else {
+        setItems((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
+      }
+    } catch {
+      setMarkError(t("markFailed"));
+    } finally {
+      setMarking(false);
+    }
+  };
+
+  if (loading) {
+    return <LoadingBlock label={t("loading")} rows={3} />;
+  }
+
+  if (error) {
+    return (
+      <AdminLoadFailure
+        permissionDenied={permissionDenied}
+        message={error}
+        retryLabel={t("retry")}
+        onRetry={() => void loadPage(0, false)}
+      />
+    );
+  }
+
+  if (!inboxEnabled) {
+    return (
+      <div data-testid="whatsapp-inbound-off">
+        <EmptyState title={t("inboxOff")} illustration="no-results" />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="min-w-0 max-w-full space-y-4 overflow-x-clip"
+      data-testid="whatsapp-inbound-inbox"
+    >
+      <div role="tablist" aria-label={t("filterLabel")} className="admin-segmented max-w-full">
+        {(
+          [
+            { key: "open", label: t("filterOpen") },
+            { key: "resolved", label: t("filterHandled") },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={filter === tab.key}
+            className={`${filter === tab.key ? "is-active" : "border border-transparent text-text"} ${FOCUS_RING}`}
+            onClick={() => setFilter(tab.key)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {items.length === 0 ? (
+        <div data-testid="whatsapp-inbound-empty">
+          <EmptyBlock title={t("empty")} />
+        </div>
+      ) : (
+        <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <ul
+            className="divide-y divide-border rounded-lg border border-border bg-surface"
+            data-testid="whatsapp-inbound-list"
+          >
+            {items.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  className={`flex min-h-11 w-full flex-col gap-1 p-4 text-left text-sm text-text ${
+                    selectedId === row.id ? "bg-primary-tint" : ""
+                  }`}
+                  onClick={() => setSelectedId(row.id)}
+                >
+                  <span className="text-xs text-muted">
+                    {formatLusakaDateTime(new Date(row.received_at), locale)}
+                  </span>
+                  <span className="font-mono text-xs">{row.from_phone_masked}</span>
+                  <span className="line-clamp-2 break-words [overflow-wrap:anywhere]">
+                    {previewText(row.body)}
+                  </span>
+                  <span className="text-xs capitalize text-muted">
+                    {statusLabel(row.status, t)}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          <section
+            className="min-w-0 space-y-4 rounded-lg border border-border bg-surface p-4"
+            data-testid="whatsapp-inbound-detail"
+            aria-live="polite"
+          >
+            {selected ? (
+              <>
+                <header className="space-y-1">
+                  <h2 className="text-sm font-medium text-text">{t("detailTitle")}</h2>
+                  <p className="text-xs text-muted">
+                    {formatLusakaDateTime(new Date(selected.received_at), locale)}
+                  </p>
+                  <p className="font-mono text-xs text-text">{selected.from_phone_masked}</p>
+                  <p className="text-xs text-muted">{statusLabel(selected.status, t)}</p>
+                </header>
+                <p
+                  className="whitespace-pre-wrap break-words text-sm text-text [overflow-wrap:anywhere]"
+                  data-testid="whatsapp-inbound-body"
+                >
+                  {selected.body ?? "—"}
+                </p>
+                {selected.status !== "resolved" ? (
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      className={`${BUTTON} border-primary bg-primary text-[var(--primary-btn-fg)]`}
+                      disabled={marking}
+                      onClick={() => void markHandled()}
+                    >
+                      {marking ? t("marking") : t("markHandled")}
+                    </button>
+                    {markError ? <p className="text-sm text-danger">{markError}</p> : null}
+                  </div>
+                ) : null}
+              </>
+            ) : (
+              <p className="text-sm text-muted">{t("pickMessage")}</p>
+            )}
+          </section>
+        </div>
+      )}
+
+      {hasMore ? (
+        <button
+          type="button"
+          className={BUTTON}
+          disabled={loadingMore}
+          onClick={() => void loadPage(offset + 50, true)}
+        >
+          {loadingMore ? t("loadingMore") : t("loadMore")}
+        </button>
+      ) : null}
+    </div>
+  );
+}
