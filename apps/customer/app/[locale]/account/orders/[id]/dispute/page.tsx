@@ -48,14 +48,17 @@ export default async function AccountOrderDisputePage({ params }: PageProps) {
   ) => string;
 
   const ordersApi = createOrdersApiClient(() => accessToken);
+  let order;
   try {
-    await ordersApi.getOrder(orderId);
+    order = await ordersApi.getOrder(orderId);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       notFound();
     }
     throw error;
   }
+
+  const showHoldTrust = !(order.payment_mode === "cod" && !order.paid);
 
   let initialDispute = null;
   const apiClient = createApiClient({
@@ -117,6 +120,7 @@ export default async function AccountOrderDisputePage({ params }: PageProps) {
       accessToken={accessToken}
       initialDispute={initialDispute}
       labels={labels}
+      showHoldTrust={showHoldTrust}
     />
   );
 }
