@@ -21,14 +21,14 @@ export function AdminListTableShell({
   mobile,
 }: AdminListTableShellProps) {
   return (
-    <>
+    <div className="min-w-0 max-w-full overflow-x-clip">
       <div className="md:hidden">{mobile}</div>
       <div
-        className={`hidden overflow-x-auto rounded-lg border border-border bg-surface md:block ${className ?? ""}`}
+        className={`hidden max-w-full overflow-x-auto rounded-lg border border-border bg-surface md:block ${className ?? ""}`}
         data-testid={dataTestId}
       >
         {children}
       </div>
-    </>
+    </div>
   );
 }

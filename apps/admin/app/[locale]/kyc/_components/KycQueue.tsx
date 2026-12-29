@@ -175,7 +175,7 @@ export function KycQueue({ locale }: KycQueueProps) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 max-w-full space-y-3 overflow-x-clip" data-testid="kyc-queue-page">
       {message ? (
         <p role="status" className="text-sm text-success">
           {message}
