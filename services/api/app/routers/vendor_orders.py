@@ -588,6 +588,7 @@ def _queue_action_notices(
     *,
     order_id: str,
     customer_id: str,
+    vendor_id: str | None,
     from_status: str,
     to_status: str,
     note: str,
@@ -600,6 +601,21 @@ def _queue_action_notices(
     """
 
     def _status_notice() -> None:
+        if (
+            to_status == "shipped"
+            and fulfilment == "delivery"
+            and not courier_dispatch_owns_shipping(order_id)
+        ):
+            order_row: dict[str, Any] = {"id": order_id, "customer_id": customer_id}
+            if vendor_id:
+                order_row["vendor_id"] = vendor_id
+            emit_order_lifecycle(
+                service_client.client,
+                event="order_shipped",
+                order_row=order_row,
+                extra={"tracking_info": "The shop is bringing your order"},
+            )
+            return
         _enqueue_status_notification(
             service_client,
             order_id=order_id,
@@ -680,6 +696,7 @@ def _execute_vendor_action(
         service_client,
         order_id=order_id,
         customer_id=customer_id,
+        vendor_id=str(order_row["vendor_id"]) if order_row.get("vendor_id") else None,
         from_status=from_status,
         to_status=outcome.to_status.value,
         note=note,
