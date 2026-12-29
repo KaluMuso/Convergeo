@@ -5,6 +5,8 @@ import { normalizeOgImageParams } from "./opengraph-image-params";
 
 export const OPENGRAPH_IMAGE_SIZE = { width: 1200, height: 630 } as const;
 export const OPENGRAPH_IMAGE_CONTENT_TYPE = "image/png";
+/** Short CDN/browser cache so price changes and hidden items refresh share cards. */
+export const OPENGRAPH_IMAGE_CACHE_CONTROL = "public, max-age=300, s-maxage=300";
 
 const COLORS = {
   // Mirrors packages/ui tokens (Copperbelt) — inlined to keep the edge worker tiny.
@@ -94,6 +96,9 @@ export function createOpenGraphImageResponse(
     </div>,
     {
       ...OPENGRAPH_IMAGE_SIZE,
+      headers: {
+        "Cache-Control": OPENGRAPH_IMAGE_CACHE_CONTROL,
+      },
     },
   );
 }

@@ -8,7 +8,8 @@ import type { NextRequest } from "next/server";
  * Dynamic share card. Implemented as a Route Handler so query params work;
  * Next.js does not pass searchParams to `opengraph-image.tsx`.
  * Only `type` + `slug` are read; name/price come from public catalog reads.
- * Keep imports tiny — no `@vergeo/i18n` request wiring or `@vergeo/ui` (edge limit).
+ * Keep this file's imports tiny — no `@vergeo/ui`. Resolver uses `format/money` only
+ * (not the full `@vergeo/i18n` message/request graph; edge bundle limit ~1 MB).
  */
 export const runtime = "edge";
 

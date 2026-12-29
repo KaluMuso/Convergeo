@@ -1,4 +1,4 @@
-import { formatK } from "@vergeo/i18n";
+import { formatK } from "../../../../packages/i18n/src/format/money";
 
 import { fetchEventDetail } from "../../app/[locale]/(shop)/_components/detail-fetch/fetch-event";
 import { fetchServiceDetail } from "../../app/[locale]/(shop)/_components/detail-fetch/fetch-service";

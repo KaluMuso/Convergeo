@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OPENGRAPH_IMAGE_CONTENT_TYPE } from "../../../../lib/seo/opengraph-image-render";
+import {
+  OPENGRAPH_IMAGE_CACHE_CONTROL,
+  OPENGRAPH_IMAGE_CONTENT_TYPE,
+} from "../../../../lib/seo/opengraph-image-render";
 import * as resolveModule from "../../../../lib/seo/resolve-opengraph-image";
 
 import { GET } from "./route";
@@ -36,9 +39,11 @@ describe("opengraph-image GET route", () => {
     );
     expect(forged.status).toBe(200);
     expect(forged.headers.get("content-type")).toContain(OPENGRAPH_IMAGE_CONTENT_TYPE);
+    expect(forged.headers.get("cache-control")).toBe(OPENGRAPH_IMAGE_CACHE_CONTROL);
 
     const home = await pngFrom("/en/opengraph-image?type=home");
     expect(home.status).toBe(200);
+    expect(home.headers.get("cache-control")).toBe(OPENGRAPH_IMAGE_CACHE_CONTROL);
 
     expect(resolveModule.resolveOpenGraphImageFields).toHaveBeenCalled();
   });
@@ -48,6 +53,7 @@ describe("opengraph-image GET route", () => {
     const response = await pngFrom("/en/opengraph-image?type=product&slug=unknown-item");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain(OPENGRAPH_IMAGE_CONTENT_TYPE);
+    expect(response.headers.get("cache-control")).toBe(OPENGRAPH_IMAGE_CACHE_CONTROL);
     const bytes = await response.arrayBuffer();
     expect(bytes.byteLength).toBeGreaterThan(100);
   });

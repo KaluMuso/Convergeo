@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 const base = (process.env.BASE_URL ?? "http://127.0.0.1:3000").replace(/\/$/, "");
 const locale = "en";
 const productSlug = process.env.OG_TEST_PRODUCT_SLUG ?? "itel-a70";
+const expectedCacheControl = "public, max-age=300, s-maxage=300";
 
 async function fetchPng(path) {
   const url = `${base}${path}`;
@@ -17,6 +18,7 @@ async function fetchPng(path) {
     url,
     status: response.status,
     contentType: response.headers.get("content-type") ?? "",
+    cacheControl: response.headers.get("cache-control") ?? "",
     sha256: createHash("sha256").update(body).digest("hex"),
     bytes: body.length,
   };
@@ -45,6 +47,15 @@ for (const [key, path] of Object.entries(paths)) {
   assert(results[key].contentType.includes("image/png"), `${key} is image/png`);
   assert(results[key].bytes > 100, `${key} has PNG bytes`);
 }
+
+assert(
+  results.product.cacheControl === expectedCacheControl,
+  `product Cache-Control is ${expectedCacheControl}`,
+);
+assert(
+  results.home.cacheControl === expectedCacheControl,
+  `plain home card Cache-Control is ${expectedCacheControl}`,
+);
 
 assert(
   results.product.sha256 !== results.home.sha256,
