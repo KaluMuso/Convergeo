@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { formatSpecValue } from "../../../../../lib/spec-value";
 import { describeListingError, listingCreateErrorMessage } from "../_lib/listing-errors";
+import {
+  ATTACH_FIELD_FOCUS_ORDER,
+  scheduleFocusFirstListingFieldError,
+} from "../_lib/listing-form-focus";
 import { Button, Spinner } from "../_lib/ui";
 
 import { CommissionBanner } from "./commission-banner";
@@ -64,6 +68,7 @@ export function AttachForm({
   const [fields, setFields] = useState<ListingFieldValues>(DEFAULT_LISTING_FIELDS);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const submissionInFlight = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,9 +112,13 @@ export function AttachForm({
   }, [client, labels.submitError, onError, productId]);
 
   const handlePublish = async () => {
+    if (submissionInFlight.current) {
+      return;
+    }
     const clientErrors = listingFieldErrors(fields, labels.fields);
     if (Object.keys(clientErrors).length > 0) {
       setFieldErrors(clientErrors);
+      scheduleFocusFirstListingFieldError(clientErrors, ATTACH_FIELD_FOCUS_ORDER);
       onError(
         (requiresListingEvidence(fields) ? labels.draftInvalid : labels.publishBlocked) ??
           labels.submitError,
@@ -118,6 +127,7 @@ export function AttachForm({
     }
     setFieldErrors({});
 
+    submissionInFlight.current = true;
     setSubmitting(true);
     try {
       const parsed = parseListingFieldValues(fields);
@@ -161,8 +171,10 @@ export function AttachForm({
         requiresListingEvidence(fields) ? "draft" : "publish",
       );
       setFieldErrors(result.fields);
+      scheduleFocusFirstListingFieldError(result.fields, ATTACH_FIELD_FOCUS_ORDER);
       onError([result.message, ...result.unplaced].join(" "));
     } finally {
+      submissionInFlight.current = false;
       setSubmitting(false);
     }
   };
