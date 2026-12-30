@@ -7,10 +7,10 @@ import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { getSupportEmail } from "../../contact/_components/config";
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../../lib/marketing-main-shell";
 import { readPublicFeatureFlag } from "../../../../../lib/shops-pilot-display";
 import { getStorefrontAvailability } from "../../../../../lib/storefront-availability";
+import { getSupportEmail } from "../../contact/_components/config";
 import {
   getArticleBySlug,
   getArticleSlugs,
