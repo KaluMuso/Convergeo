@@ -2,6 +2,11 @@
 
 import { useTranslations } from "next-intl";
 
+import {
+  isoToLusakaDatetimeLocal,
+  lusakaDatetimeLocalMs,
+  lusakaDatetimeLocalToIso,
+} from "../_lib/lusaka-datetime-local";
 import { Button, FormField, Input } from "../_lib/ui";
 
 import type { EventInstanceInput } from "../_lib/events-client";
@@ -17,19 +22,14 @@ export type InstanceDraft = {
 
 const DEFAULT_INSTANCE_DURATION_MS = 2 * 60 * 60 * 1000;
 
-function localDateTimeMs(value: string): number {
-  if (!value) {
-    return Number.NaN;
-  }
-  return new Date(`${value}Z`).getTime();
-}
-
 export function defaultEndsAtForStart(startsAt: string): string {
-  const startsAtMs = localDateTimeMs(startsAt);
+  const startsAtMs = lusakaDatetimeLocalMs(startsAt);
   if (!Number.isFinite(startsAtMs)) {
     return "";
   }
-  return new Date(startsAtMs + DEFAULT_INSTANCE_DURATION_MS).toISOString().slice(0, 16);
+  return isoToLusakaDatetimeLocal(
+    new Date(startsAtMs + DEFAULT_INSTANCE_DURATION_MS).toISOString(),
+  );
 }
 
 export function endsAtAfterStartChange(
@@ -42,8 +42,8 @@ export function endsAtAfterStartChange(
   }
 
   const previousDefault = defaultEndsAtForStart(previousStartsAt);
-  const nextStartsAtMs = localDateTimeMs(nextStartsAt);
-  const previousEndsAtMs = localDateTimeMs(previousEndsAt);
+  const nextStartsAtMs = lusakaDatetimeLocalMs(nextStartsAt);
+  const previousEndsAtMs = lusakaDatetimeLocalMs(previousEndsAt);
   const shouldUseDefault =
     !previousEndsAt ||
     previousEndsAt === previousDefault ||
@@ -63,8 +63,8 @@ export function validateInstanceDrafts(
       return "required";
     }
 
-    const startsAtMs = localDateTimeMs(draft.startsAt);
-    const endsAtMs = localDateTimeMs(draft.endsAt);
+    const startsAtMs = lusakaDatetimeLocalMs(draft.startsAt);
+    const endsAtMs = lusakaDatetimeLocalMs(draft.endsAt);
     if (!Number.isFinite(startsAtMs) || !Number.isFinite(endsAtMs)) {
       return "required";
     }
@@ -85,9 +85,9 @@ export function toInstanceDraft(
   },
   key?: string,
 ): InstanceDraft {
-  const startsAt = instance?.starts_at ? instance.starts_at.slice(0, 16) : "";
+  const startsAt = isoToLusakaDatetimeLocal(instance?.starts_at);
   const endsAt = instance?.ends_at
-    ? instance.ends_at.slice(0, 16)
+    ? isoToLusakaDatetimeLocal(instance.ends_at)
     : defaultEndsAtForStart(startsAt);
   return {
     key: key ?? instance?.id ?? `new-${Math.random().toString(36).slice(2)}`,
@@ -102,9 +102,9 @@ export function toInstanceDraft(
 export function draftToPayload(drafts: InstanceDraft[]): EventInstanceInput[] {
   return drafts.map((draft) => ({
     id: draft.id,
-    starts_at: new Date(draft.startsAt).toISOString(),
+    starts_at: lusakaDatetimeLocalToIso(draft.startsAt)!,
     // The editor validates this before serializing, so the API always receives an end.
-    ends_at: new Date(draft.endsAt).toISOString(),
+    ends_at: lusakaDatetimeLocalToIso(draft.endsAt)!,
     capacity: Number.parseInt(draft.capacity, 10) || 0,
   }));
 }
