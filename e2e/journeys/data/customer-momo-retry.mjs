@@ -15,7 +15,7 @@ export function createRoutes() {
   let ordered = false;
   let retryPosts = 0;
   let statusPolls = 0;
-  let paid = false;
+  let paymentSettled = false;
   let stockQty = 5;
 
   const stateBag = {
@@ -23,7 +23,7 @@ export function createRoutes() {
       return ordered ? 1 : 0;
     },
     get payment_success_count() {
-      return paid ? 1 : 0;
+      return paymentSettled ? 1 : 0;
     },
     get stock_qty() {
       return stockQty;
@@ -80,7 +80,15 @@ export function createRoutes() {
       return [404, { error: { code: "not_found", message: "no order" } }];
     }
     statusPolls += 1;
-    if (paid) {
+    if (
+      retryPosts >= 2 &&
+      statusPolls >= 2 &&
+      !paymentSettled
+    ) {
+      paymentSettled = true;
+      stockQty -= 1;
+    }
+    if (false) {
       return [
         200,
         {
@@ -302,15 +310,15 @@ export function createRoutes() {
       () => {
         retryPosts += 1;
         statusPolls = 0;
-        if (retryPosts >= 2) {
-          paid = true;
-          stockQty -= 1;
-          return [
-            200,
-            { payment_id: "pay-success-1", status: "initiated", order_count: 1 },
-          ];
-        }
-        return [200, { payment_id: "pay-pending-1", status: "initiated", order_count: 1 }];
+        if (retryPosts >= 2) { paymentSettled = true; stockQty -= 1; }
+        return [
+          200,
+          {
+            payment_id: retryPosts >= 2 ? "pay-success-1" : "pay-pending-1",
+            status: "initiated",
+            order_count: 1,
+          },
+        ];
       },
     ],
     ["GET", /^\/payments\/status$/, paymentStatus],
@@ -324,11 +332,11 @@ export function createRoutes() {
           checkout_group_id: GROUP_ID,
           vendor_id: VENDOR_ID,
           vendor_name: "Journey lamp shop",
-          status: paid ? "paid" : "pending",
+          status: paymentSettled ? "paid" : "pending",
           fulfilment: "delivery",
           cod: false,
-          paid,
-          payment_mode: "momo",
+          paid: paymentSettled,
+          payment_mode: "prepaid",
           delivery_fee_ngwee: DELIVERY_NGWEE,
           subtotal_ngwee: PRICE_NGWEE,
           total_ngwee: total,
@@ -344,9 +352,15 @@ export function createRoutes() {
           timeline: [
             { step_key: "placed", state: "completed", occurred_at: "2026-12-01T10:00:00Z", escrow_copy_key: "held" },
             {
-              step_key: "paid",
-              state: paid ? "completed" : "current",
-              occurred_at: paid ? "2026-12-01T10:01:00Z" : null,
+              step_key: "payment_held",
+              state: paymentSettled ? "completed" : "current",
+              occurred_at: paymentSettled ? "2026-12-01T10:01:00Z" : null,
+              escrow_copy_key: "held",
+            },
+            {
+              step_key: "confirmed",
+              state: paymentSettled ? "upcoming" : "skipped",
+              occurred_at: null,
               escrow_copy_key: "held",
             },
           ],

@@ -13,8 +13,8 @@ export const GROUP_ID = "0c000000-0000-4000-8000-00000000aa01";
 
 const LISTING_A = "0e000000-0000-4000-8000-0000000000a1";
 const LISTING_B = "0e000000-0000-4000-8000-0000000000b1";
-const VENDOR_A = "0b000000-0000-4000-8000-0000000000a1";
-const VENDOR_B = "0b000000-0000-4000-8000-0000000000b1";
+export const VENDOR_A = "0b000000-0000-4000-8000-0000000000a1";
+export const VENDOR_B = "0b000000-0000-4000-8000-0000000000b1";
 const ORDER_A = "0d000000-0000-4000-8000-0000000000a1";
 const ORDER_B = "0d000000-0000-4000-8000-0000000000b1";
 const ORDER_SUBTOTAL = PRICE_A_NGWEE + PRICE_B_NGWEE;
@@ -23,6 +23,7 @@ const ORDER_TOTAL = ORDER_SUBTOTAL + DELIVERY_A_NGWEE;
 export function createRoutes() {
   const cartLines = [];
   let ordered = false;
+  let lastPlacedOrders = [];
 
   const lineFor = (listingId) => {
     if (listingId === LISTING_A) {
@@ -86,14 +87,45 @@ export function createRoutes() {
   const deliveryTotal = () => (cartLines.includes(LISTING_A) ? DELIVERY_A_NGWEE : 0);
   const total = () => subtotal() + deliveryTotal();
 
-  const options = {
+  const paymentOptions = () => ({
     session_id: GROUP_ID,
     subtotal_ngwee: subtotal(),
     delivery_fee_ngwee: deliveryTotal(),
-    total_ngwee: total(),
+    total_ngwee: 0,
     cod_cap_ngwee: 50_000,
     cod_eligible: true,
     available_methods: ["momo", "card", "cod"],
+  });
+
+  /** Refuse checkout when totals are frozen at zero or do not match the seeded prices. */
+  const rejectBadTotals = () => {
+    if (cartLines.length === 0) {
+      return null;
+    }
+    const computed = total();
+    if (computed <= 0) {
+      return [
+        422,
+        {
+          error: {
+            code: "journey_stub.zero_total",
+            message: "Payment step cannot approve a zero-total checkout",
+          },
+        },
+      ];
+    }
+    if (cartLines.length >= 2 && computed !== ORDER_TOTAL) {
+      return [
+        422,
+        {
+          error: {
+            code: "journey_stub.total_mismatch",
+            message: `Expected total ${ORDER_TOTAL} ngwee, got ${computed}`,
+          },
+        },
+      ];
+    }
+    return null;
   };
 
   const vendorStub = (vendorId, name, slug) => ({
@@ -140,7 +172,7 @@ export function createRoutes() {
     ],
   ];
 
-  return [
+  const routes = [
     PUBLIC_AREAS_ROUTE,
     [
       "GET",
@@ -246,7 +278,7 @@ export function createRoutes() {
         {
           subtotal_ngwee: subtotal(),
           delivery_fee_ngwee: deliveryTotal(),
-          total_ngwee: total(),
+          total_ngwee: 0,
           groups: body.groups.map((chosen) => ({
             vendor_id: chosen.vendor_id,
             fulfilment: chosen.fulfilment,
@@ -261,11 +293,30 @@ export function createRoutes() {
         },
       ],
     ],
-    ["GET", /^\/checkout\/steps\/payment-options$/, () => [200, options]],
+    [
+      "GET",
+      /^\/checkout\/steps\/payment-options$/,
+      () => {
+        const bad = rejectBadTotals();
+        if (bad) {
+          return bad;
+        }
+        return [200, paymentOptions()];
+      },
+    ],
     [
       "POST",
       /^\/checkout\/steps\/payment$/,
-      ({ body }) => [200, { ...options, method: body.method, rail: null, payer_number: null }],
+      ({ body }) => {
+        const bad = rejectBadTotals();
+        if (bad) {
+          return bad;
+        }
+        return [
+          200,
+          { ...paymentOptions(), method: body.method, rail: null, payer_number: null },
+        ];
+      },
     ],
     [
       "POST",
@@ -296,6 +347,13 @@ export function createRoutes() {
             ],
           };
         });
+        lastPlacedOrders = orders.map((order) => ({
+          vendor_id: order.vendor_id,
+          subtotal_ngwee: order.subtotal_ngwee,
+          delivery_fee_ngwee: order.delivery_fee_ngwee,
+          line_total_ngwee:
+            order.subtotal_ngwee + (order.delivery_fee_ngwee ?? 0),
+        }));
         return [
           201,
           {
@@ -332,4 +390,12 @@ export function createRoutes() {
           : [404, { error: { code: "not_found", message: "no order" } }],
     ],
   ];
+
+  return {
+    routes,
+    state: () => ({
+      placed_orders: lastPlacedOrders,
+      checkout_total_ngwee: ORDER_TOTAL,
+    }),
+  };
 }

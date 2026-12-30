@@ -15,10 +15,14 @@ import {
   SLUG_B,
   TITLE_A,
   TITLE_B,
+  VENDOR_A,
+  VENDOR_B,
 } from "./data/customer-two-shop.mjs";
 import { clickWhenInteractive } from "./interactive";
 import { ORIGINS } from "./origins";
-import { signInScenario, stubRequests } from "./scenario-session";
+import { signInScenario, stubRequests, stubState } from "./scenario-session";
+
+const formatNgwee = (ngwee: number) => `K${(ngwee / 100).toFixed(2)}`;
 
 test("one cart from two shops splits into two orders with matching totals", async ({
   page,
@@ -55,6 +59,12 @@ test("one cart from two shops splits into two orders with matching totals", asyn
 
   await completeFulfilmentStep(page, 60_000);
   await completePaymentStep(page, { payment: "cod", stepTimeout: 60_000 });
+
+  const reviewShell = page.locator('ol:has(> li[aria-current="step"])').locator("xpath=../..");
+  await expect(reviewShell).toContainText(formatNgwee(expectedTotal));
+  await expect(reviewShell).toContainText(formatNgwee(PRICE_A_NGWEE));
+  await expect(reviewShell).toContainText(formatNgwee(PRICE_B_NGWEE));
+
   await placeOrderFromReview(page, { payment: "cod", stepTimeout: 60_000 }, null);
 
   await expect(page.getByTestId("payment-cod")).toBeVisible();
@@ -81,7 +91,29 @@ test("one cart from two shops splits into two orders with matching totals", asyn
   expect(paymentStep?.body).toMatchObject({ method: "cod" });
 
   const fulfilmentStep = posts.find((call) => call.path === "/checkout/steps/fulfilment");
-  const fulfilmentTotal =
-    (fulfilmentStep?.body as { groups?: unknown[] } | undefined)?.groups?.length ?? 0;
-  expect(fulfilmentTotal).toBe(2);
+  const fulfilmentGroups =
+    (fulfilmentStep?.body as { groups?: unknown[] } | undefined)?.groups ?? [];
+  expect(fulfilmentGroups).toHaveLength(2);
+
+  const placed = (await stubState(request)).placed_orders as Array<{
+    vendor_id: string;
+    subtotal_ngwee: number;
+    delivery_fee_ngwee: number;
+    line_total_ngwee: number;
+  }>;
+  expect(placed).toHaveLength(2);
+  const shopA = placed.find((row) => row.vendor_id === VENDOR_A);
+  const shopB = placed.find((row) => row.vendor_id === VENDOR_B);
+  expect(shopA).toMatchObject({
+    subtotal_ngwee: PRICE_A_NGWEE,
+    delivery_fee_ngwee: DELIVERY_A_NGWEE,
+    line_total_ngwee: PRICE_A_NGWEE + DELIVERY_A_NGWEE,
+  });
+  expect(shopB).toMatchObject({
+    subtotal_ngwee: PRICE_B_NGWEE,
+    delivery_fee_ngwee: 0,
+    line_total_ngwee: PRICE_B_NGWEE,
+  });
+  expect(shopA!.line_total_ngwee + shopB!.line_total_ngwee).toBe(expectedTotal);
+  expect((await stubState(request)).checkout_total_ngwee).toBe(expectedTotal);
 });
