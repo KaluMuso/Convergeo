@@ -686,7 +686,7 @@ export function ListingFields({
           helpText={labels.fulfilmentOptionsHelp}
           errorMessage={errors.fulfilment_options}
         >
-          <div className="flex flex-col">
+          <div className="flex flex-col" data-listing-field="fulfilment_options">
             {fulfilmentChoices.map((option) => (
               <Checkbox
                 key={option}

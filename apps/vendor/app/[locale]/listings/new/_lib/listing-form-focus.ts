@@ -3,6 +3,9 @@ export function listingFieldDomId(fieldKey: string): string {
   return `listing-field-${fieldKey}`;
 }
 
+/** Locates a shared listing field when the control id is on an input, not on a group wrapper. */
+export const LISTING_FIELD_ANCHOR_ATTR = "data-listing-field";
+
 /** Tab order / scroll order for shared listing field errors. */
 export const LISTING_SHARED_FIELD_FOCUS_ORDER = [
   "price_ngwee",
@@ -36,11 +39,32 @@ export const NEW_CANONICAL_FIELD_FOCUS_ORDER = [
 
 export const ATTACH_FIELD_FOCUS_ORDER = [...LISTING_SHARED_FIELD_FOCUS_ORDER] as const;
 
-function focusableControl(host: HTMLElement): HTMLElement | null {
-  const labeled = host.matches("input, select, textarea, button")
-    ? host
-    : host.querySelector<HTMLElement>("input, select, textarea, button");
-  return labeled;
+const FOCUSABLE_SELECTOR = "input, select, textarea, button";
+
+function isUsableFocusTarget(element: HTMLElement): boolean {
+  if (!element.matches(FOCUSABLE_SELECTOR)) {
+    return false;
+  }
+  return !("disabled" in element && (element as HTMLInputElement).disabled);
+}
+
+function firstUsableControl(host: HTMLElement): HTMLElement | null {
+  if (isUsableFocusTarget(host)) {
+    return host;
+  }
+  for (const candidate of host.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)) {
+    if (isUsableFocusTarget(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function resolveListingFieldHost(fieldKey: string): HTMLElement | null {
+  return (
+    document.getElementById(listingFieldDomId(fieldKey)) ??
+    document.querySelector<HTMLElement>(`[${LISTING_FIELD_ANCHOR_ATTR}="${fieldKey}"]`)
+  );
 }
 
 /**
@@ -55,11 +79,11 @@ export function focusFirstListingFieldError(
   if (!firstKey) {
     return null;
   }
-  const host = document.getElementById(listingFieldDomId(firstKey));
+  const host = resolveListingFieldHost(firstKey);
   if (!host) {
     return firstKey;
   }
-  const control = focusableControl(host);
+  const control = firstUsableControl(host);
   host.scrollIntoView?.({ block: "nearest" });
   control?.focus?.({ preventScroll: true });
   return firstKey;

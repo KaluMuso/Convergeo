@@ -30,4 +30,24 @@ describe("focusFirstListingFieldError", () => {
     expect(key).toBe("price_ngwee");
     expect(document.activeElement).toBe(price);
   });
+
+  it("focuses the first enabled control inside a group anchor", () => {
+    document.body.innerHTML = `
+      <div data-listing-field="fulfilment_options" role="group">
+        <label><input type="checkbox" /> Lusaka</label>
+        <label><input type="checkbox" /> Shop</label>
+      </div>
+    `;
+    const firstCheckbox = document.querySelector<HTMLInputElement>(
+      '[data-listing-field="fulfilment_options"] input',
+    );
+
+    const key = focusFirstListingFieldError(
+      { fulfilment_options: "Pick one" },
+      ATTACH_FIELD_FOCUS_ORDER,
+    );
+
+    expect(key).toBe("fulfilment_options");
+    expect(document.activeElement).toBe(firstCheckbox);
+  });
 });
