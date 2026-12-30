@@ -11,6 +11,7 @@ from app.routers import vendor_orders
 from app.services.dispatch import service as dispatch_service
 from app.services.logistics import alerts
 from app.services.notifications import lifecycle
+from app.services.notifications.dispatcher import NotificationDispatcher
 from app.services.notifications.templates.whatsapp import render_whatsapp_template
 from app.services.notifications.whatsapp_guard import whatsapp_send_enabled
 from app.services.orders.events import emit_order_lifecycle
@@ -22,7 +23,10 @@ from tests.test_event_wiring import (
     _FakeTable,
     _outbox,
 )
-from tests.test_notification_inventory import _Client, _dispatcher, _enqueue
+from tests.test_notification_inventory import _Client, _enqueue, _Recorder
+
+CUSTOMER_OPTED_IN = "22222222-2222-2222-2222-222222222222"
+ORDER_OPTED_IN = "33333333-3333-3333-3333-333333333333"
 
 
 @pytest.fixture(autouse=True)
@@ -174,26 +178,68 @@ def test_repeating_shipped_or_delivered_does_not_double_whatsapp() -> None:
 
 
 @pytest.mark.asyncio
-async def test_stop_customer_gets_no_whatsapp_for_task36_templates() -> None:
+async def test_stop_customer_gets_no_whatsapp_for_task36_templates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_SEND_ENABLED", "true")
+    monkeypatch.setenv("WHATSAPP_TOKEN", "test-token")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "1234567890")
+    monkeypatch.setattr(
+        "app.services.notifications.dispatcher.whatsapp_configured",
+        lambda: True,
+    )
     client = _Client()
-    client.tables["profiles"][0]["id"] = CUSTOMER_ID
-    client.tables["profiles"][0]["whatsapp_stop_at"] = "2026-12-20T10:00:00+00:00"
+    client.tables["profiles"] = [
+        {
+            "id": CUSTOMER_ID,
+            "phone": "+260970000001",
+            "locale": "en",
+            "notif_prefs": {"whatsapp": False},
+            "whatsapp_stop_at": "2026-12-20T10:00:00+00:00",
+        },
+        {
+            "id": CUSTOMER_OPTED_IN,
+            "phone": "+260970000002",
+            "locale": "en",
+            "notif_prefs": {"whatsapp": True},
+            "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
+        },
+    ]
+    payload_base = {
+        "order_id": ORDER_ID,
+        "order_reference": "DDDDDDDD",
+        "tracking_info": "The shop is bringing your order",
+        "track_url": f"https://shop.example/en/account/orders/{ORDER_ID}",
+        "review_url": f"https://shop.example/account/orders/{ORDER_ID}",
+    }
     for template in ("order_shipped", "order_delivered", "order_cancelled"):
         _enqueue(
             client,
             template,
+            {**payload_base, "order_id": ORDER_ID, "recipient_id": CUSTOMER_ID},
+        )
+        _enqueue(
+            client,
+            template,
             {
-                "order_id": ORDER_ID,
-                "recipient_id": CUSTOMER_ID,
-                "order_reference": "DDDDDDDD",
-                "tracking_info": "The shop is bringing your order",
-                "track_url": f"https://shop.example/en/account/orders/{ORDER_ID}",
-                "review_url": f"https://shop.example/account/orders/{ORDER_ID}",
+                **payload_base,
+                "order_id": ORDER_OPTED_IN,
+                "recipient_id": CUSTOMER_OPTED_IN,
+                "track_url": f"https://shop.example/en/account/orders/{ORDER_OPTED_IN}",
+                "review_url": f"https://shop.example/account/orders/{ORDER_OPTED_IN}",
             },
         )
-    dispatcher, adapters = _dispatcher(client, frozenset({"whatsapp"}))
+    adapters = {channel: _Recorder() for channel in ("whatsapp", "sms", "email")}
+    dispatcher = NotificationDispatcher(
+        client,
+        adapters,
+        channel_pace_seconds={},
+        live_channels=None,
+    )
     await dispatcher.run_batch()
-    assert adapters["whatsapp"].sent == []
+    recipients = [m.payload.get("recipient_id") for m in adapters["whatsapp"].sent]
+    assert CUSTOMER_ID not in recipients
+    assert sorted(recipients) == sorted([CUSTOMER_OPTED_IN] * 3)
 
 
 @pytest.mark.asyncio

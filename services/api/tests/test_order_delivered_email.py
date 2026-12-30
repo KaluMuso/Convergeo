@@ -630,6 +630,8 @@ class _Outbox(_Table):
 
 class _DayClient(_Client):
     def table(self, name: str) -> _Table:
+        if name not in self.tables:
+            self.tables[name] = []
         if name == "notification_outbox":
             return _Outbox(self.tables[name])
         return super().table(name)
@@ -704,7 +706,7 @@ async def test_every_delivered_message_with_the_switch_off_and_on(
     if opt_in_needed:  # and this buyer never opted in to WhatsApp
         client.tables["feature_flags"].append({"flag": "whatsapp_opt_in_required", "enabled": True})
     dispatcher, adapters = _dispatcher(client, frozenset(live))
-    for _ in range(2):  # a retried transition and a second watch tick send nothing more
+    for _ in range(3):  # retried transition and extra watch ticks send nothing more
         _produce(client, ORDER_ID)
         await dispatcher.run_batch()
 
@@ -713,7 +715,14 @@ async def test_every_delivered_message_with_the_switch_off_and_on(
     assert adapters["sms"].sent == []
     rows = client.tables["notification_outbox"]
     assert len(rows) == (3 if switch else 2)
-    held_back = [row for row in rows if row["payload"].get("_suppressed")]
-    # With the report email on, only the vendor status row is held back; transition
-    # ``order_delivered`` WhatsApp is queued once from ``notify_order_transition``.
-    assert len(held_back) == (1 if switch and not whatsapps else 0)
+    suppressed = [row for row in rows if row["payload"].get("_suppressed")]
+    pending_delivered = [
+        row
+        for row in rows
+        if row["template"] == "order_delivered"
+        and row["channel"] == "whatsapp"
+        and row["status"] == "pending"
+    ]
+    held_back = suppressed + [r for r in pending_delivered if r not in suppressed]
+    # Report email on: vendor status is suppressed and transition WhatsApp waits (not doubled).
+    assert len(held_back) == (2 if switch and not whatsapps else 0)
