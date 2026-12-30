@@ -107,7 +107,7 @@ it("blocks saving a weight that is not a whole number of grams", async () => {
   for (const bad of ["0", "-3", "1.5", "heavy", "10000001"]) {
     fireEvent.change(weight, { target: { value: bad } });
     await save();
-    expect(await screen.findByText("listings.manage.edit.weightInvalid")).toBeTruthy();
+    expect(screen.getAllByText("listings.manage.edit.weightInvalid").length).toBeGreaterThan(0);
   }
   expect(mocks.client.updateListing).not.toHaveBeenCalled();
 });

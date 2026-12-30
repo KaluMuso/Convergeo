@@ -5,7 +5,9 @@ import { Button } from "@vergeo/ui/src/button";
 import { Input } from "@vergeo/ui/src/input";
 import { Select } from "@vergeo/ui/src/select";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+
+import { focusFirstInvalid } from "../../../_lib/focus-first-invalid";
 
 import type { createManageClient, StockAdjustment, StockContext } from "../_lib/manage-client";
 
@@ -34,7 +36,23 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deltaInvalid, setDeltaInvalid] = useState(false);
+  const [invalidFocusGeneration, setInvalidFocusGeneration] = useState(0);
+  const sectionRef = useRef<HTMLElement>(null);
+  const applyInFlight = useRef(false);
+  const deltaFieldId = useId();
+  const deltaErrorId = `${deltaFieldId}-error`;
   const storageKey = `stock-adjustment:${ownerId}:${listingId}`;
+
+  useEffect(() => {
+    if (invalidFocusGeneration === 0) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      focusFirstInvalid(sectionRef.current ?? document);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [invalidFocusGeneration, deltaInvalid]);
 
   const refresh = useCallback(async () => {
     try {
@@ -64,7 +82,7 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
   }, [refresh, storageKey, t]);
 
   async function submit() {
-    if (!stock || busy) return;
+    if (!stock || busy || applyInFlight.current) return;
     setError(null);
     setMessage(null);
     const quantity = Number(delta);
@@ -77,9 +95,12 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
         (stock.branch_tracked &&
           !stock.branches.some((b) => b.location_id === location && b.active)))
     ) {
+      setDeltaInvalid(true);
       setError(t("invalid"));
+      setInvalidFocusGeneration((value) => value + 1);
       return;
     }
+    setDeltaInvalid(false);
     const operation = pending ?? {
       operation_id: crypto.randomUUID(),
       location_id: stock.branch_tracked ? location : null,
@@ -97,6 +118,7 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
       return;
     }
     setPending(operation);
+    applyInFlight.current = true;
     setBusy(true);
     try {
       const outcome = await client.adjustStock(listingId, operation);
@@ -129,12 +151,14 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
         setError(t("retrySame"));
       }
     } finally {
+      applyInFlight.current = false;
       setBusy(false);
     }
   }
 
   return (
     <section
+      ref={sectionRef}
       id="stock"
       className="min-w-0 max-w-full space-y-3 rounded-lg border border-border bg-surface p-3 text-text"
       aria-label={t("heading")}
@@ -188,15 +212,31 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
                 {stock.has_active_location === false ? <p>{t("noLocation")}</p> : null}
               </>
             )}
-            <label className="flex w-full min-w-0 flex-col gap-1 text-sm text-text">
+            <label
+              className="flex w-full min-w-0 flex-col gap-1 text-sm text-text"
+              htmlFor={deltaFieldId}
+            >
               {t("delta")}
               <Input
+                id={deltaFieldId}
                 className={STOCK_FIELD}
                 value={delta}
                 inputMode="numeric"
-                onChange={(event) => setDelta(event.target.value)}
+                data-testid="stock-delta-input"
+                aria-invalid={deltaInvalid || undefined}
+                aria-describedby={deltaInvalid ? deltaErrorId : undefined}
+                error={deltaInvalid}
+                onChange={(event) => {
+                  setDelta(event.target.value);
+                  setDeltaInvalid(false);
+                }}
               />
             </label>
+            {deltaInvalid ? (
+              <p id={deltaErrorId} role="alert" className="text-sm text-danger">
+                {t("invalid")}
+              </p>
+            ) : null}
             <label className="flex w-full min-w-0 flex-col gap-1 text-sm text-text">
               {t("reason")}
               <Input
@@ -210,8 +250,9 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
           <Button
             type="button"
             className="w-full min-w-0 sm:w-auto"
+            loading={busy}
             loadingLabel={t("apply")}
-            disabled={busy}
+            data-testid="stock-apply"
             onClick={() => void submit()}
           >
             {pending ? t("retry") : t("apply")}

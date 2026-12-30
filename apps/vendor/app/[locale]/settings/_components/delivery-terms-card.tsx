@@ -4,13 +4,14 @@ import { useSession } from "@vergeo/auth/use-session";
 import { formatK } from "@vergeo/i18n";
 import { Radio } from "@vergeo/ui/src/radio";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   isValidZmwDecimal,
   ngweeToZmwInput,
   zmwDecimalToNgwee,
 } from "../../listings/[id]/edit/_lib/money";
+import { focusFirstInvalid } from "../../listings/_lib/focus-first-invalid";
 import { Button, Input, Switch } from "../../listings/new/_lib/ui";
 import {
   createDeliveryTermsClient,
@@ -51,6 +52,19 @@ export function DeliveryTermsCard({ client: injected }: Props) {
     tone: "ok" | "error";
     key: string;
   } | null>(null);
+  const [invalidFocusGeneration, setInvalidFocusGeneration] = useState(0);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const saveInFlight = useRef(false);
+
+  useEffect(() => {
+    if (invalidFocusGeneration === 0) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      focusFirstInvalid(cardRef.current ?? document);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [invalidFocusGeneration, minInvalid]);
 
   const hasToken = token !== null;
   useEffect(() => {
@@ -73,6 +87,10 @@ export function DeliveryTermsCard({ client: injected }: Props) {
 
   const save = useCallback(
     async (changes: DeliveryTermsUpdate) => {
+      if (saveInFlight.current) {
+        return;
+      }
+      saveInFlight.current = true;
       setSaving(true);
       setMessage(null);
       try {
@@ -83,6 +101,7 @@ export function DeliveryTermsCard({ client: injected }: Props) {
       } catch (error) {
         setMessage({ tone: "error", key: deliveryErrorKey(error) });
       } finally {
+        saveInFlight.current = false;
         setSaving(false);
         setPending(null);
       }
@@ -129,6 +148,7 @@ export function DeliveryTermsCard({ client: injected }: Props) {
     if (!isValidZmwDecimal(minInput) || zmwDecimalToNgwee(minInput) < terms.min_floor_ngwee) {
       setMinInvalid(true);
       setMessage(null);
+      setInvalidFocusGeneration((value) => value + 1);
       return;
     }
     setMinInvalid(false);
@@ -144,7 +164,7 @@ export function DeliveryTermsCard({ client: injected }: Props) {
   const confirmMethod = pending?.free_delivery_method ?? terms.free_delivery_method;
 
   return (
-    <div className="flex flex-col gap-3" data-testid="delivery-terms">
+    <div ref={cardRef} className="flex flex-col gap-3" data-testid="delivery-terms">
       <p className="text-sm text-text-2">{t("intro")}</p>
 
       <Switch
@@ -167,8 +187,8 @@ export function DeliveryTermsCard({ client: injected }: Props) {
             id="delivery-min-input"
             inputMode="decimal"
             value={minInput}
-            disabled={saving}
             error={minInvalid}
+            aria-invalid={minInvalid || undefined}
             aria-describedby="delivery-min-help"
             data-testid="delivery-min-input"
             onChange={(event) => {
@@ -179,7 +199,7 @@ export function DeliveryTermsCard({ client: injected }: Props) {
           <Button
             type="button"
             variant="secondary"
-            disabled={saving}
+            loading={saving}
             loadingLabel={t("confirm.working")}
             data-testid="delivery-min-save"
             onClick={onSaveMin}
@@ -255,7 +275,11 @@ export function DeliveryTermsCard({ client: injected }: Props) {
               loading={saving}
               loadingLabel={t("confirm.working")}
               data-testid="delivery-confirm-yes"
-              onClick={() => void save(pending)}
+              onClick={() => {
+                if (pending) {
+                  void save(pending);
+                }
+              }}
             >
               {t("confirm.yes")}
             </Button>

@@ -18,6 +18,7 @@ import { ListingVisibilityHint } from "../../../_components/listing-guide";
 import { ListingProductStatusChip } from "../../../_components/listing-product-status";
 import { ListingWeightField } from "../../../_components/listing-weight-field";
 import { VariantsEditor } from "../../../_components/variants-editor";
+import { focusFirstInvalid } from "../../../_lib/focus-first-invalid";
 import { useCanPickListingProductClass } from "../../../_lib/listing-class-admin";
 import {
   ListingFields,
@@ -90,8 +91,22 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [weightError, setWeightError] = useState<string | null>(null);
+  const [invalidFocusGeneration, setInvalidFocusGeneration] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const formRootRef = useRef<HTMLDivElement>(null);
+  const saveInFlight = useRef(false);
+
+  useEffect(() => {
+    if (invalidFocusGeneration === 0) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      focusFirstInvalid(formRootRef.current ?? document);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [invalidFocusGeneration, fieldErrors, weightError]);
 
   // What the shop last loaded or saved. Publish, Pause and Resume send only the status, so
   // they must not run while the form holds edits that were never saved.
@@ -256,16 +271,19 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   };
 
   const handleSave = async () => {
-    if (!fieldValues) {
+    if (!fieldValues || saving || saveInFlight.current) {
       return;
     }
     const clientErrors = listingFieldErrors(fieldValues, fieldLabels);
     if (Object.keys(clientErrors).length > 0) {
+      setWeightError(null);
       setFieldErrors(clientErrors);
       setError(t("listings.errors.draftInvalid"));
+      setInvalidFocusGeneration((value) => value + 1);
       return;
     }
     setFieldErrors({});
+    setWeightError(null);
     const priceTiers = buildPriceTiers();
     if (fieldValues.wholesale && priceTiers === null) {
       setError(t("listings.errors.invalid_tiers"));
@@ -292,7 +310,10 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
         Number(trimmedWeight) <= 10_000_000
       )
     ) {
-      setError(t("listings.manage.edit.weightInvalid"));
+      const message = t("listings.manage.edit.weightInvalid");
+      setWeightError(message);
+      setError(message);
+      setInvalidFocusGeneration((value) => value + 1);
       return;
     }
     const trimmedCompareAt = compareAtZmw.trim();
@@ -301,6 +322,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
       return;
     }
 
+    saveInFlight.current = true;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -373,7 +395,11 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
       const summary = [result.message, ...result.unplaced].join(" ");
       setError(summary);
       notify.error(summary);
+      if (Object.keys(result.fields).length > 0) {
+        setInvalidFocusGeneration((value) => value + 1);
+      }
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
   };
@@ -548,7 +574,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
           />
         }
         main={
-          <>
+          <div ref={formRootRef} className="flex flex-col gap-4">
             {error ? (
               <p className="text-sm text-danger" role="alert">
                 {error}
@@ -636,11 +662,15 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
               <ListingWeightField
                 categorySlug={listingCategorySlug}
                 value={weightGrams}
-                onChange={setWeightGrams}
+                onChange={(value) => {
+                  setWeightGrams(value);
+                  setWeightError(null);
+                }}
                 label={t("listings.manage.edit.weightLabel")}
                 helpText={t("listings.manage.edit.weightHelp")}
                 warningTooLight={(values) => t("listings.manage.edit.weightLooksLight", values)}
                 warningTooHeavy={(values) => t("listings.manage.edit.weightLooksHeavy", values)}
+                errorMessage={weightError ?? undefined}
               />
             </div>
 
@@ -754,9 +784,9 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
             <Button
               type="button"
               className="min-h-11 w-full"
-              disabled={saving}
               loading={saving}
               loadingLabel={t("listings.manage.edit.saving")}
+              data-testid="listing-edit-save"
               onClick={() => void handleSave()}
             >
               {saving ? t("listings.manage.edit.saving") : t("listings.manage.edit.save")}
@@ -807,7 +837,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
                 ? t("listings.manage.edit.deleting")
                 : t("listings.manage.edit.delete")}
             </Button>
-          </>
+          </div>
         }
       />
       <ConfirmDialog
