@@ -4,7 +4,6 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import commonEn from "../../../../../../../packages/i18n/messages/en/common.json";
-
 import { customerSeoDocumentTitle } from "../../../../../lib/page-title";
 
 vi.mock("next-intl/server", () => ({
