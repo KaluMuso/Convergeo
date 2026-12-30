@@ -19,8 +19,6 @@ const labels: ListingFieldLabels = {
   fulfilmentLabel: vendorMessages.listings.fields.fulfilmentLabel,
   fulfilmentStocked: vendorMessages.listings.fields.fulfilmentStocked,
   fulfilmentMadeToOrder: vendorMessages.listings.fields.fulfilmentMadeToOrder,
-  fulfilmentPerOrder: vendorMessages.listings.fields.fulfilmentPerOrder,
-  fulfilmentModeHelp: vendorMessages.listings.fields.fulfilmentModeHelp,
   leadTimeLabel: vendorMessages.listings.fields.leadTimeLabel,
   capacityLabel: vendorMessages.listings.fields.capacityLabel,
   stockLockedHint: vendorMessages.listings.fields.stockLockedHint,
