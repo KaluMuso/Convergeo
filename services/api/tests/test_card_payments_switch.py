@@ -3,6 +3,7 @@ refuses NEW card sessions; Mobile Money, COD and card payments already started a
 
 from __future__ import annotations
 
+import json
 import uuid
 
 import pytest
@@ -107,10 +108,13 @@ def test_start_up_logs_whether_card_is_on_or_off_and_never_the_raw_value(
     with caplog.at_level("INFO", logger=gate.logger.name):
         log_card_switch_state_once()
         log_card_switch_state_once()  # once only
-    lines = [r for r in caplog.records if r.getMessage() == "card_payments_switch"]
+    from app.logging import JsonFormatter
+
+    lines = [r for r in caplog.records if r.getMessage().startswith("card_payments_switch")]
     assert len(lines) == 1
-    assert lines[0].card_switch == state  # type: ignore[attr-defined]
-    assert value is None or value not in {str(v) for v in lines[0].__dict__.values()}
+    formatted = json.loads(JsonFormatter().format(lines[0]))
+    assert formatted["message"] == f"card_payments_switch {state}"
+    assert value is None or value not in json.dumps(formatted)
 
 
 # --- offered methods -------------------------------------------------------------------

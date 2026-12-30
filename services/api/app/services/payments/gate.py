@@ -96,13 +96,9 @@ def log_card_switch_state_once() -> None:
     if _card_state_logged:
         return
     _card_state_logged = True
-    logger.info(
-        "card_payments_switch",
-        extra={
-            "event": "card_payments_switch",
-            "card_switch": "on" if _card_switch_on() else "off",
-        },
-    )
+    state = "on" if _card_switch_on() else "off"
+    # The state goes in the message text: the JSON log formatter drops ``extra`` fields.
+    logger.info("card_payments_switch %s", state)
 
 
 class PaymentsDisabledError(AppError):
