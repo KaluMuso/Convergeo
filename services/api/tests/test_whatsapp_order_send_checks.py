@@ -350,3 +350,22 @@ async def test_a_database_blip_before_send_keeps_the_row_pending(
     row = client.tables["notification_outbox"][0]
     assert row["status"] == "pending"
     assert not row["payload"].get("_suppressed")
+
+
+@pytest.mark.parametrize(
+    "module", ["app.routers.webhooks_whatsapp", "app.services.whatsapp_consent"]
+)
+def test_modules_import_first_in_a_fresh_interpreter(module: str) -> None:
+    """The container smoke imports the webhook module first; an import loop must not break it."""
+    import subprocess
+    import sys
+
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", f"import {module}"],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=str(__import__("pathlib").Path(__file__).resolve().parents[1]),
+        env={**__import__("os").environ, "PYTHONPATH": "."},
+    )
+    assert done.returncode == 0, done.stderr[-400:]

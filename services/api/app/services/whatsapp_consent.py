@@ -23,7 +23,6 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from app.logging import error_fields
-from app.services.notifications.dedupe import log_hash
 from postgrest.exceptions import APIError
 
 logger = logging.getLogger(__name__)
@@ -201,6 +200,10 @@ def release_consent_event(client: Any, *, wa_message_id: str) -> None:
     try:
         client.table(TABLE).delete().eq("wa_message_id", wa_message_id).execute()
     except Exception:
+        # Imported here: the notifications package imports this module, so a top-level import
+        # would loop when this module is the first one loaded.
+        from app.services.notifications.dedupe import log_hash
+
         # A wamid encodes the sender's phone: log only a hash of it, never the error text.
         logger.warning(
             "failed to release whatsapp consent event",
