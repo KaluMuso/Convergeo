@@ -1,7 +1,7 @@
 "use client";
 
 import { ApiError } from "@vergeo/config";
-import { formatLusakaDateTime } from "@vergeo/i18n";
+import { formatLusakaDateTimeWithYear } from "@vergeo/i18n";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
@@ -209,7 +209,10 @@ export function DecisionPanel({
             {td("reviewedBy")}: {detail.reviewed_by ?? "—"}
           </dd>
           <dd className="text-muted">
-            {td("reviewedAt")}: {formatLusakaDateTime(new Date(detail.reviewed_at), locale)}
+            {td("reviewedAt")}:{" "}
+            <span className="break-words [overflow-wrap:anywhere]">
+              {formatLusakaDateTimeWithYear(new Date(detail.reviewed_at), locale)}
+            </span>
           </dd>
           <dd className="text-muted">
             {td("decisionReason")}: {detail.decision_reason ?? "—"}

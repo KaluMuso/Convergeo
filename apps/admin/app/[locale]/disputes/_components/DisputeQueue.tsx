@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTimeWithYear } from "@vergeo/i18n";
 import { DataTableView } from "@vergeo/ui/src/data-table";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -143,7 +143,11 @@ export function DisputeQueue({ locale }: DisputeQueueProps) {
         sortLabel: t("opened"),
         sortable: true,
         getSortValue: (row: DisputeQueueItem) => row.created_at,
-        cell: (row: DisputeQueueItem) => formatLusakaDateTime(new Date(row.created_at), locale),
+        cell: (row: DisputeQueueItem) => (
+          <span className="block max-w-[11rem] break-words [overflow-wrap:anywhere] sm:max-w-none">
+            {formatLusakaDateTimeWithYear(new Date(row.created_at), locale)}
+          </span>
+        ),
       },
       {
         id: "sla",
@@ -267,7 +271,9 @@ export function DisputeQueue({ locale }: DisputeQueueProps) {
                           {formatK(item.order_total_ngwee)}
                         </p>
                         <p className="text-xs text-text-3">
-                          {formatLusakaDateTime(new Date(item.created_at), locale)}
+                          <span className="break-words [overflow-wrap:anywhere]">
+                            {formatLusakaDateTimeWithYear(new Date(item.created_at), locale)}
+                          </span>
                         </p>
                       </div>
                       <DisputeSlaBadge badge={item.sla_badge} />
