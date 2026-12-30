@@ -77,9 +77,14 @@ def payments_enabled() -> bool:
 
 
 def _card_switch_on() -> bool:
-    """The card switch alone: unset/empty or a clearly true value is on; anything else is off."""
-    raw = os.environ.get(CARD_PAYMENTS_ENABLED_ENV, "").strip().strip("\"'").strip().lower()
-    return raw == "" or raw in _TRUTHY
+    """The card switch alone: unset/empty or a clearly true value is on; anything else is off.
+
+    A value that is only quote marks (``"``, ``""``) is not empty, so it fails closed.
+    """
+    raw = os.environ.get(CARD_PAYMENTS_ENABLED_ENV, "").strip()
+    if raw == "":
+        return True
+    return raw.strip("\"'").strip().lower() in _TRUTHY
 
 
 def card_payments_enabled() -> bool:

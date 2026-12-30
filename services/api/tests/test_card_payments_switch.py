@@ -75,6 +75,9 @@ def test_card_stays_on_when_unset_empty_or_clearly_true(
         "disabled",
         "maybe",
         "fals",
+        '"',
+        '""',
+        "'",
         "nope",
     ],
 )
