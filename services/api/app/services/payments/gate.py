@@ -32,13 +32,14 @@ from app.errors import AppError
 
 PAYMENTS_ENABLED_ENV = "PAYMENTS_ENABLED"
 PAYMENTS_ALLOW_PRODUCTION_ENV = "PAYMENTS_ALLOW_PRODUCTION"
-#: Card-only switch. Unset (or anything not clearly false) leaves card offered exactly as the
-#: main gate allows; a clearly false value hides card and refuses NEW card sessions. It never
-#: opens anything the main gate keeps closed, and never touches Mobile Money or COD.
+#: Card-only switch. Not set or empty leaves card offered exactly as the main gate allows;
+#: true/1/yes/on (spaces and quotes ignored: ``docker run --env-file`` keeps them) is on too;
+#: every other value, including ``false``, ``"false"`` or ``false # note``, hides card and
+#: refuses NEW card sessions. It never opens anything the main gate keeps closed, and never
+#: touches Mobile Money or COD.
 CARD_PAYMENTS_ENABLED_ENV = "CARD_PAYMENTS_ENABLED"
 
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
-_FALSY = frozenset({"0", "false", "no", "off"})
 
 logger = logging.getLogger(__name__)
 
@@ -75,11 +76,33 @@ def payments_enabled() -> bool:
     return enabled
 
 
+def _card_switch_on() -> bool:
+    """The card switch alone: unset/empty or a clearly true value is on; anything else is off."""
+    raw = os.environ.get(CARD_PAYMENTS_ENABLED_ENV, "").strip().strip("\"'").strip().lower()
+    return raw == "" or raw in _TRUTHY
+
+
 def card_payments_enabled() -> bool:
     """True when card may be offered: the main gate is open and card is not switched off."""
-    if os.environ.get(CARD_PAYMENTS_ENABLED_ENV, "").strip().lower() in _FALSY:
-        return False
-    return payments_enabled()
+    return _card_switch_on() and payments_enabled()
+
+
+_card_state_logged = False
+
+
+def log_card_switch_state_once() -> None:
+    """One line at start: is card on or off (never the raw value)."""
+    global _card_state_logged
+    if _card_state_logged:
+        return
+    _card_state_logged = True
+    logger.info(
+        "card_payments_switch",
+        extra={
+            "event": "card_payments_switch",
+            "card_switch": "on" if _card_switch_on() else "off",
+        },
+    )
 
 
 class PaymentsDisabledError(AppError):

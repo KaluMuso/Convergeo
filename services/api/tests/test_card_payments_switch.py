@@ -15,6 +15,7 @@ from app.services.payments.gate import (
     PAYMENTS_ENABLED_ENV,
     CardPaymentsDisabledError,
     card_payments_enabled,
+    log_card_switch_state_once,
     payments_enabled,
 )
 from app.services.payments.lenco.config import LENCO_ENV_ENV
@@ -46,16 +47,37 @@ def _card(monkeypatch: pytest.MonkeyPatch, value: str | None) -> None:
 # --- the switch ------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("value", [None, "", "true", "1", "yes", "on", "TRUE", "maybe", " "])
-def test_card_stays_on_when_unset_or_not_clearly_false(
+@pytest.mark.parametrize(
+    "value",
+    [None, "", " ", "true", "1", "yes", "on", "TRUE", " true ", '"true"', "'on'", '" 1 "'],
+)
+def test_card_stays_on_when_unset_empty_or_clearly_true(
     monkeypatch: pytest.MonkeyPatch, value: str | None
 ) -> None:
     _card(monkeypatch, value)
     assert card_payments_enabled() is True
 
 
-@pytest.mark.parametrize("value", ["false", "0", "no", "off", "FALSE", " False "])
-def test_card_off_only_for_clearly_false_values(
+@pytest.mark.parametrize(
+    "value",
+    [
+        "false",
+        "0",
+        "no",
+        "off",
+        "FALSE",
+        " False ",
+        '"false"',
+        "'false'",
+        '" off "',
+        "false # card hidden",
+        "disabled",
+        "maybe",
+        "fals",
+        "nope",
+    ],
+)
+def test_card_off_for_every_other_value_quoted_spaced_or_odd(
     monkeypatch: pytest.MonkeyPatch, value: str
 ) -> None:
     _card(monkeypatch, value)
@@ -69,6 +91,26 @@ def test_card_switch_never_opens_what_the_main_gate_keeps_closed(
     monkeypatch.delenv(PAYMENTS_ENABLED_ENV)
     _card(monkeypatch, "true")
     assert card_payments_enabled() is False
+
+
+# --- the start-up line ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("value", "state"), [(None, "on"), ('"false"', "off"), ("true", "on")])
+def test_start_up_logs_whether_card_is_on_or_off_and_never_the_raw_value(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, value: str | None, state: str
+) -> None:
+    import app.services.payments.gate as gate
+
+    monkeypatch.setattr(gate, "_card_state_logged", False)
+    _card(monkeypatch, value)
+    with caplog.at_level("INFO", logger=gate.logger.name):
+        log_card_switch_state_once()
+        log_card_switch_state_once()  # once only
+    lines = [r for r in caplog.records if r.getMessage() == "card_payments_switch"]
+    assert len(lines) == 1
+    assert lines[0].card_switch == state  # type: ignore[attr-defined]
+    assert value is None or value not in {str(v) for v in lines[0].__dict__.values()}
 
 
 # --- offered methods -------------------------------------------------------------------
