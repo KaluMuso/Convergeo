@@ -23,15 +23,14 @@ function ordersLeaf(locale: string, dotted: string): string | undefined {
   return typeof node === "string" ? node : undefined;
 }
 
-function runtimeOrdersLeaf(locale: string, dotted: string): Promise<string> {
+async function runtimeOrdersLeaf(locale: string, dotted: string): Promise<string> {
   const parts = dotted.split(".");
-  return loadNamespace(locale as "en", "orders").then((orders) => {
-    let node: unknown = orders;
-    for (const part of parts) {
-      node = (node as Record<string, unknown>)[part];
-    }
-    return node as string;
-  });
+  const orders = await loadNamespace(locale as "en", "orders");
+  let node: unknown = orders;
+  for (const part of parts) {
+    node = (node as Record<string, unknown>)[part];
+  }
+  return node as string;
 }
 
 const EN_PICKUP_HELP = ordersLeaf("en", "help.beforePickupCollect")!;
