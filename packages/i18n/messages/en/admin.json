@@ -194,6 +194,7 @@
         "noName": "no name",
         "noPhone": "no phone",
         "statusRequested": "Waiting for the shop to respond",
+        "statusRequestedChangeOfMind": "Sending the refund to the buyer",
         "statusApproved": "Shop accepted the return",
         "statusAwaitingRefund": "Refund is being sent",
         "statusCompleted": "Return finished",

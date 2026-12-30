@@ -20,7 +20,7 @@ type PendingConfirm =
   | { kind: "prohibited"; node: CategoryNode; next: boolean }
   | { kind: "parent"; node: CategoryNode; newParentId: string | null };
 
-type SaveNotice = { kind: "success" | "error"; message: string };
+type SaveNotice = { kind: "success" | "error"; message: string; retry?: () => void };
 
 export function CategoryTreeEditor() {
   const t = useTranslations("admin.config");
@@ -168,7 +168,15 @@ export function CategoryTreeEditor() {
       await load();
       return true;
     } catch {
-      setConfirmError(t("categories.orphanWarning"));
+      if (includeChildren) {
+        setSaveNotice({
+          kind: "error",
+          message: t("categories.saveFailed"),
+          retry: () => void moveUnderParent(node, newParentId, true),
+        });
+      } else {
+        setConfirmError(t("categories.saveFailed"));
+      }
       return false;
     } finally {
       setActionBusy(false);
@@ -424,13 +432,27 @@ export function CategoryTreeEditor() {
         >
           {saveNotice.message}
           {saveNotice.kind === "error" ? (
-            <button
-              type="button"
-              className="ml-2 inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm"
-              onClick={() => setSaveNotice(null)}
-            >
-              {t("categories.dismissNotice")}
-            </button>
+            saveNotice.retry ? (
+              <button
+                type="button"
+                className="ml-2 inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm"
+                onClick={() => {
+                  const retry = saveNotice.retry;
+                  setSaveNotice(null);
+                  retry?.();
+                }}
+              >
+                {t("common.retry")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="ml-2 inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm"
+                onClick={() => setSaveNotice(null)}
+              >
+                {t("categories.dismissNotice")}
+              </button>
+            )
           ) : null}
         </p>
       ) : null}

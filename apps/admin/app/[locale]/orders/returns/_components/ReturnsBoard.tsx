@@ -89,7 +89,7 @@ export function ReturnsBoard({ locale }: { locale: string }) {
         <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-medium">{returnStatusLabel(row.status, t)}</p>
+              <p className="text-sm font-medium">{returnStatusLabel(row.status, row.lane, t)}</p>
               {/* The 48 hours are for the shop's answer: no badge once nobody is waiting for it. */}
               {row.sla_badge ? <DisputeSlaBadge badge={row.sla_badge} /> : null}
             </div>
