@@ -244,7 +244,8 @@ def test_accept_pack_ready_runs_the_app_route_steps(monkeypatch: pytest.MonkeyPa
         _command(client, f"{verb} 33333333", f"m{index}")
     assert client.world["orders"][0]["status"] == "ready"
     # "confirmed" has its own buyer message, queued with the saved change, so no status row.
-    assert seen["notices"] == ["processing", "ready"]
+    # A pickup "ready" has its own message too (the pickup code), so no status row either.
+    assert seen["notices"] == ["processing"]
     assert seen["pins"] == [ORDER_ID]
 
 
