@@ -20,6 +20,10 @@ type InboundMessage = {
   received_at: string;
 };
 
+type InboundMessageDetail = InboundMessage & {
+  from_phone: string;
+};
+
 type InboxPayload = {
   inbox_enabled: boolean;
   items: InboundMessage[];
@@ -48,7 +52,8 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
   const [filter, setFilter] = useState<Filter>("open");
   const [items, setItems] = useState<InboundMessage[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [offset, setOffset] = useState(0);
+  const [detail, setDetail] = useState<InboundMessageDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [inboxEnabled, setInboxEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -61,7 +66,7 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
   const selected = items.find((row) => row.id === selectedId) ?? null;
 
   const loadPage = useCallback(
-    async (nextOffset: number, append: boolean) => {
+    async (cursor: InboundMessage | null, append: boolean) => {
       if (append) setLoadingMore(true);
       else {
         setLoading(true);
@@ -72,8 +77,11 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
         const params = new URLSearchParams({
           status: filter,
           limit: "50",
-          offset: String(nextOffset),
         });
+        if (cursor) {
+          params.set("before", cursor.received_at);
+          params.set("before_id", cursor.id);
+        }
         const payload = await rolesApi.request<InboxPayload>(
           `/admin/support/whatsapp-inbox?${params}`,
           { cache: "no-store" },
@@ -82,6 +90,7 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
           setInboxEnabled(false);
           setItems([]);
           setSelectedId(null);
+          setDetail(null);
           setHasMore(false);
           return;
         }
@@ -89,7 +98,6 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
         const rows = Array.isArray(payload.items) ? payload.items : [];
         setItems((prev) => (append ? [...prev, ...rows] : rows));
         setHasMore(Boolean(payload.has_more));
-        setOffset(nextOffset);
         if (!append) {
           setSelectedId(rows[0]?.id ?? null);
         }
@@ -100,6 +108,7 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
         setError(classified.kind === "permission" ? t("permissionDenied") : t("error"));
         setItems([]);
         setSelectedId(null);
+        setDetail(null);
       } finally {
         setLoading(false);
         setLoadingMore(false);
@@ -109,8 +118,33 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
   );
 
   useEffect(() => {
-    void loadPage(0, false);
+    void loadPage(null, false);
   }, [loadPage]);
+
+  useEffect(() => {
+    if (!selectedId) {
+      setDetail(null);
+      return;
+    }
+    let cancelled = false;
+    setDetailLoading(true);
+    void rolesApi
+      .request<InboundMessageDetail>(`/admin/support/whatsapp-inbox/${selectedId}`, {
+        cache: "no-store",
+      })
+      .then((row) => {
+        if (!cancelled) setDetail(row);
+      })
+      .catch(() => {
+        if (!cancelled) setDetail(null);
+      })
+      .finally(() => {
+        if (!cancelled) setDetailLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedId]);
 
   const markHandled = async () => {
     if (!selected || selected.status === "resolved") return;
@@ -147,7 +181,7 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
         permissionDenied={permissionDenied}
         message={error}
         retryLabel={t("retry")}
-        onRetry={() => void loadPage(0, false)}
+        onRetry={() => void loadPage(null, false)}
       />
     );
   }
@@ -231,7 +265,14 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
                   <p className="text-xs text-muted">
                     {formatLusakaDateTime(new Date(selected.received_at), locale)}
                   </p>
-                  <p className="font-mono text-xs text-text">{selected.from_phone_masked}</p>
+                  <p
+                    className="font-mono text-xs text-text"
+                    data-testid="whatsapp-inbound-detail-phone"
+                  >
+                    {detailLoading
+                      ? selected.from_phone_masked
+                      : (detail?.from_phone ?? selected.from_phone_masked)}
+                  </p>
                   <p className="text-xs text-muted">{statusLabel(selected.status, t)}</p>
                 </header>
                 <p
@@ -266,7 +307,10 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
           type="button"
           className={BUTTON}
           disabled={loadingMore}
-          onClick={() => void loadPage(offset + 50, true)}
+          onClick={() => {
+            const cursor = items[items.length - 1] ?? null;
+            if (cursor) void loadPage(cursor, true);
+          }}
         >
           {loadingMore ? t("loadingMore") : t("loadMore")}
         </button>

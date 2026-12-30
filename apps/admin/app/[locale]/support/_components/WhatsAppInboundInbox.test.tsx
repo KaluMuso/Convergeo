@@ -66,7 +66,9 @@ describe("WhatsAppInboundInbox", () => {
   });
 
   it("renders HTML in a message as plain text", async () => {
-    request.mockResolvedValueOnce({ inbox_enabled: true, items: [htmlBody], has_more: false });
+    request
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [htmlBody], has_more: false })
+      .mockResolvedValueOnce({ ...htmlBody, from_phone: "****4567" });
     await show();
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="whatsapp-inbound-body"]')).toBeTruthy(),
@@ -90,16 +92,51 @@ describe("WhatsAppInboundInbox", () => {
     await vi.waitFor(() => expect(document.body.textContent).toContain("Only a full admin"));
   });
 
+  it("loads more using the last visible message as cursor", async () => {
+    const older = {
+      ...message,
+      id: "22222222-2222-4222-8222-222222222222",
+      received_at: "2026-12-18T20:00:00+00:00",
+    };
+    request
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [message], has_more: true })
+      .mockResolvedValueOnce({ ...message, from_phone: "****4567" })
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [older], has_more: false });
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="whatsapp-inbound-list"]')).toBeTruthy(),
+    );
+    await press("Load more");
+    const loadMoreUrl = String(request.mock.calls[2]?.[0]);
+    expect(loadMoreUrl).toContain("before_id=11111111-1111-4111-8111-111111111111");
+    expect(loadMoreUrl).toContain(`before=${encodeURIComponent("2026-12-19T20:00:00+00:00")}`);
+  });
+
+  it("shows the detail phone from the server in the opened pane only", async () => {
+    request
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [message], has_more: false })
+      .mockResolvedValueOnce({ ...message, from_phone: "+260971234567" });
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="whatsapp-inbound-detail-phone"]')).toBeTruthy(),
+    );
+    const listPhone = document.querySelector('[data-testid="whatsapp-inbound-list"] .font-mono');
+    const detailPhone = document.querySelector('[data-testid="whatsapp-inbound-detail-phone"]');
+    expect(listPhone?.textContent).toBe("****4567");
+    expect(detailPhone?.textContent).toBe("+260971234567");
+  });
+
   it("marks the selected open message as handled", async () => {
     request
       .mockResolvedValueOnce({ inbox_enabled: true, items: [message], has_more: false })
+      .mockResolvedValueOnce({ ...message, from_phone: "****4567" })
       .mockResolvedValueOnce({ ...message, status: "resolved" });
     await show();
     await vi.waitFor(() =>
       expect(document.querySelector('[data-testid="whatsapp-inbound-detail"]')).toBeTruthy(),
     );
     await press("Mark as handled");
-    expect(request.mock.calls[1]).toEqual([
+    expect(request.mock.calls[2]).toEqual([
       "/admin/support/whatsapp-inbox/11111111-1111-4111-8111-111111111111/mark-handled",
       { method: "POST" },
     ]);
