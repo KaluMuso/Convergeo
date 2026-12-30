@@ -135,6 +135,7 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
 
   useEffect(() => {
     listGenerationRef.current += 1;
+    setLoadingMore(false);
     void loadPage(null, false);
   }, [loadPage]);
 

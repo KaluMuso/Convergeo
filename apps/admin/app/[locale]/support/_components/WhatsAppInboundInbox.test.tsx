@@ -49,6 +49,13 @@ async function press(label: string) {
   await act(async () => button.click());
 }
 
+function loadMoreControl() {
+  return [...document.querySelectorAll("button")].find((node) => {
+    const text = node.textContent ?? "";
+    return text === "Load more" || text === "Loading more…";
+  });
+}
+
 beforeEach(() => request.mockReset());
 afterEach(async () => {
   await act(async () => root?.unmount());
@@ -230,6 +237,111 @@ describe("WhatsAppInboundInbox", () => {
     expect(document.body.textContent).toContain("Handled only");
     expect(document.body.textContent).not.toContain("stale open");
     expect(document.querySelectorAll('[data-testid="whatsapp-inbound-list"] li').length).toBe(1);
+  });
+
+  it("enables load more on the new tab after a stale load-more succeeds", async () => {
+    const handledMsg = {
+      ...message,
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      status: "resolved",
+      body: "Handled only",
+    };
+    const olderHandled = {
+      ...handledMsg,
+      id: "22222222-2222-4222-8222-222222222222",
+      received_at: "2026-12-15T20:00:00+00:00",
+    };
+    let resolveStale: (value: unknown) => void;
+    const stalePromise = new Promise((resolve) => {
+      resolveStale = resolve;
+    });
+
+    request
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [message], has_more: true })
+      .mockResolvedValueOnce({ ...message, from_phone: "****4567" })
+      .mockImplementationOnce(() => stalePromise)
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [handledMsg], has_more: true })
+      .mockResolvedValueOnce({ ...handledMsg, from_phone: "****4567" })
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [olderHandled], has_more: false });
+
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="whatsapp-inbound-list"]')).toBeTruthy(),
+    );
+
+    await press("Load more");
+    await press("Handled");
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Handled only"));
+
+    await act(async () => {
+      resolveStale!({
+        inbox_enabled: true,
+        items: [{ ...message, id: "33333333-3333-4333-8333-333333333333", body: "stale open" }],
+        has_more: false,
+      });
+      await stalePromise;
+    });
+
+    const loadMore = loadMoreControl();
+    expect(loadMore).toBeTruthy();
+    expect(loadMore?.disabled).toBe(false);
+    expect(loadMore?.textContent).toBe("Load more");
+
+    await press("Load more");
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('[data-testid="whatsapp-inbound-list"] li').length).toBe(2),
+    );
+    expect(document.body.textContent).not.toContain("stale open");
+  });
+
+  it("enables load more on the new tab after a stale load-more fails", async () => {
+    const handledMsg = {
+      ...message,
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      status: "resolved",
+      body: "Handled only",
+    };
+    const olderHandled = {
+      ...handledMsg,
+      id: "22222222-2222-4222-8222-222222222222",
+      received_at: "2026-12-15T20:00:00+00:00",
+    };
+    let rejectStale: (reason?: unknown) => void;
+    const stalePromise = new Promise((_, reject) => {
+      rejectStale = reject;
+    });
+
+    request
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [message], has_more: true })
+      .mockResolvedValueOnce({ ...message, from_phone: "****4567" })
+      .mockImplementationOnce(() => stalePromise)
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [handledMsg], has_more: true })
+      .mockResolvedValueOnce({ ...handledMsg, from_phone: "****4567" })
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [olderHandled], has_more: false });
+
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="whatsapp-inbound-list"]')).toBeTruthy(),
+    );
+
+    await press("Load more");
+    await press("Handled");
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Handled only"));
+
+    await act(async () => {
+      rejectStale!(new ApiError("server", "stale failed", { status: 500 }));
+      await stalePromise.catch(() => undefined);
+    });
+
+    const loadMore = loadMoreControl();
+    expect(loadMore).toBeTruthy();
+    expect(loadMore?.disabled).toBe(false);
+    expect(loadMore?.textContent).toBe("Load more");
+
+    await press("Load more");
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('[data-testid="whatsapp-inbound-list"] li').length).toBe(2),
+    );
   });
 
   it("marks the selected open message as handled", async () => {
