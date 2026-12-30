@@ -105,7 +105,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
       return;
     }
     const frame = requestAnimationFrame(() => {
-      focusFirstInvalid(formRootRef.current ?? document);
+      focusFirstInvalid(formRootRef.current ?? document, { excludeWithin: "#stock" });
     });
     return () => cancelAnimationFrame(frame);
   }, [invalidFocusGeneration, fieldErrors, weightError, compareAtError, returnWindowError]);

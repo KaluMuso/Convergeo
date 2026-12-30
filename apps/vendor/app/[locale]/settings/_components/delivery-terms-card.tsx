@@ -188,6 +188,7 @@ export function DeliveryTermsCard({ client: injected }: Props) {
             inputMode="decimal"
             value={minInput}
             error={minInvalid}
+            readOnly={saving}
             aria-invalid={minInvalid || undefined}
             aria-describedby="delivery-min-help"
             data-testid="delivery-min-input"

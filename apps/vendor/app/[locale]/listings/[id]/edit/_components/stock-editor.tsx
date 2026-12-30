@@ -222,6 +222,7 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
                   id={branchFieldId}
                   className={STOCK_FIELD}
                   value={location}
+                  error={invalidField === "branch"}
                   aria-invalid={invalidField === "branch" || undefined}
                   aria-describedby={invalidField === "branch" ? branchErrorId : undefined}
                   onChange={(event) => {
