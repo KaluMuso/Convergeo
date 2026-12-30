@@ -36,6 +36,26 @@ export function customerDocumentTitleRepeatsAppName(
   return (hits?.length ?? 0) > 1;
 }
 
+/** True when an absolute document title repeats the app brand word. */
+export function customerAbsoluteTitleRepeatsAppName(
+  absoluteTitle: string,
+  appName = CUSTOMER_APP_NAME,
+): boolean {
+  const trimmed = absoluteTitle.trim();
+  if (trimmed === "") return false;
+  const pattern = new RegExp(appName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  const hits = trimmed.match(pattern);
+  return (hits?.length ?? 0) > 1;
+}
+
+/**
+ * Localised SEO `<title>` from `meta.title`: keeps the master copy (search engines)
+ * and skips the root layout `| Convergeo` suffix that doubled the brand.
+ */
+export function customerSeoDocumentTitle(metaTitle: string): Metadata["title"] {
+  return { absolute: metaTitle.trim() };
+}
+
 /**
  * Localised `<title>` for a page, from the same message key as its visible heading.
  * The root layout supplies the `%s | Convergeo` template, so this returns just the

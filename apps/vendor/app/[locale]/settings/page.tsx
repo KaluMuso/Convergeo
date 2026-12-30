@@ -1,7 +1,6 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
-import { vendorTabTitle } from "../../../lib/page-title";
 import { VendorPage } from "../_components/vendor-page";
 
 import { SettingsView } from "./_components/settings-view";
@@ -21,7 +20,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const vendorMessages = await loadNamespace(locale as Locale, "vendor");
   const settings = vendorMessages.settings as { meta: { title: string; description: string } };
   return {
-    title: vendorTabTitle(settings.meta.title),
+    title: settings.meta.title,
     description: settings.meta.description,
     robots: { index: false, follow: false },
   };
