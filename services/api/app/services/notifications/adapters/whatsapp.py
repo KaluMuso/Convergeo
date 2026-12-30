@@ -156,6 +156,14 @@ def classify_whatsapp_error(
     return FailureKind.RETRYABLE
 
 
+def _response_json(response: httpx.Response) -> Any:
+    """The reply body as JSON, or None when it is empty or not JSON (an HTML 503, say)."""
+    try:
+        return response.json()
+    except ValueError:
+        return None
+
+
 def _extract_error_fields(body: Any) -> tuple[int | None, int | None, str | None]:
     if not isinstance(body, dict):
         return None, None, None
@@ -251,7 +259,7 @@ class WhatsAppAdapter:
             response = await http.post(url, json=api_body, headers=headers)
             if response.is_success:
                 return SendResult(success=True, provider_message_id=_extract_message_id(response))
-            error_code, error_subcode, error_message = _extract_error_fields(response.json())
+            error_code, error_subcode, error_message = _extract_error_fields(_response_json(response))
             failure_kind = classify_whatsapp_error(
                 http_status=response.status_code,
                 error_code=error_code,
@@ -350,7 +358,7 @@ class WhatsAppAdapter:
                     provider_message_id=_extract_message_id(response),
                 )
 
-            error_code, error_subcode, error_message = _extract_error_fields(response.json())
+            error_code, error_subcode, error_message = _extract_error_fields(_response_json(response))
             failure_kind = classify_whatsapp_error(
                 http_status=response.status_code,
                 error_code=error_code,

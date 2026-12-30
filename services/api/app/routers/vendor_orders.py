@@ -603,6 +603,11 @@ def _queue_action_notices(
     """
 
     def _status_notice() -> None:
+        if to_status in {"confirmed", "cancelled"}:
+            # These two have their own customer message (order_confirmed, order_cancelled),
+            # queued when the change is saved. A second "status changed" row would reach the
+            # buyer by email as a repeat of the same change.
+            return
         shop_delivers = (
             to_status == "shipped"
             and fulfilment == "delivery"

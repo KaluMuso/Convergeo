@@ -387,9 +387,9 @@ async def test_stop_customer_gets_no_whatsapp_for_task36_templates(
         await dispatcher.run_batch()
         return [str(m.template) for m in recorders["whatsapp"].sent]
 
-    assert sorted(await _dispatch_for_prefs(True)) == sorted(
-        ["order_shipped", "order_delivered", "order_cancelled"]
-    )
+    # The profile holds a STOP newer than its opt-in, so nothing goes out on WhatsApp whatever
+    # the channel preference says (the order messages reach the person by email instead).
+    assert await _dispatch_for_prefs(True) == []
     assert await _dispatch_for_prefs(False) == []
 
 

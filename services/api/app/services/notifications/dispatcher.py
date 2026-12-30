@@ -68,6 +68,12 @@ from app.services.orders.delivered_email import (
     waited_too_long,
 )
 from app.services.orders.new_order_details import fill_new_order
+from app.services.dispatch.notify import (
+    HandoverResolveTransientError,
+    resolve_handover_secrets,
+)
+from app.services.notifications.send_time_checks import SendCheckUnavailable, stale_reason
+from app.services.whatsapp_consent import has_active_stop
 from app.services.pickup.notify import (
     PIN_PLACEHOLDER_DETAILS,
     PinResolveTransientError,
@@ -1212,7 +1218,9 @@ class NotificationDispatcher:
                 )
             else:
                 send_payload = resolve_pickup_secrets(self.client, payload_dict)
-        except (PinResolveTransientError, AlertFactsUnavailable):
+                if send_payload is not None:
+                    send_payload = resolve_handover_secrets(send_payload)
+        except (PinResolveTransientError, HandoverResolveTransientError, AlertFactsUnavailable):
             # Temporary DB/network error: keep the row pending and retry with backoff
             # (terminal `failed` once attempts are exhausted), never silently drop it.
             return self._retry_unavailable(row_id, fresh, original_payload, now=now)
@@ -1222,6 +1230,35 @@ class NotificationDispatcher:
             # Same for an alert that was turned off or is no longer true.
             reason = "alert_no_longer_valid" if alert_email else "pickup_pin_unavailable"
             self.mark_suppressed(row_id, reason=reason, payload=original_payload)
+            return "skipped"
+
+        # Last look before the provider call, on every try including retries: the person may
+        # have sent STOP while the row waited, and the order may have moved on.
+        if (
+            channel == "whatsapp"
+            and recipient_id is not None
+            and template_name not in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
+            and has_active_stop(self.client, profile_id=str(recipient_id))
+        ):
+            # WhatsApp is held back. Order updates still reach the person by email, once:
+            # the fallback row has its own dedupe key, so a retry cannot queue a second one.
+            self._enqueue_channel_fallback(
+                dedupe_key=str(fresh.get("dedupe_key", "")),
+                channel=channel,
+                failure_kind=FailureKind.PERMANENT,
+                notif_prefs=notif_prefs,
+                template=template_name,
+                payload=payload_dict,
+                attempts=int(fresh.get("attempts", 0)),
+            )
+            self.mark_suppressed(row_id, reason="whatsapp_stopped", payload=original_payload)
+            return "skipped"
+        try:
+            stale = stale_reason(self.client, template_name, payload_dict)
+        except SendCheckUnavailable:
+            return self._retry_unavailable(row_id, fresh, original_payload, now=now)
+        if stale is not None:
+            self.mark_suppressed(row_id, reason=f"stale_{stale}", payload=original_payload)
             return "skipped"
 
         if channel == "email" and "pickup_pin" in send_payload:
