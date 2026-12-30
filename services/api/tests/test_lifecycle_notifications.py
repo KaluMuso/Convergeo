@@ -340,10 +340,7 @@ def test_other_vendor_statuses_do_not_emit_order_confirmed() -> None:
     assert "order_confirmed" not in _templates(client)
 
     lifecycle.notify_order_transition(ORDER_ID, "delivered", client=client)
-    rows = _outbox(client)
-    assert "order_confirmed" not in _templates(client)
-    whatsapp = [row for row in rows if row["channel"] == "whatsapp"]
-    assert [row["template"] for row in whatsapp] == ["order_delivered"]
+    assert _outbox(client) == []
 
 
 def test_committed_confirm_transition_reaches_the_notifier(

@@ -56,7 +56,10 @@ def _whatsapp_rows(client: _FakeClient) -> list[dict[str, Any]]:
     return [r for r in _outbox(client) if r.get("channel") == "whatsapp"]
 
 
-def test_shop_own_delivery_queues_one_order_shipped_row() -> None:
+def test_shop_own_delivery_queues_one_order_shipped_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_SEND_ENABLED", "true")
     wrapped = _service()
     with patch.object(vendor_orders, "courier_dispatch_owns_shipping", return_value=False):
         vendor_orders._queue_action_notices(
@@ -76,6 +79,10 @@ def test_shop_own_delivery_queues_one_order_shipped_row() -> None:
     assert rows[0]["payload"]["tracking_info"] == "The shop is bringing your order"
     assert "track_url" in rows[0]["payload"]
     assert all(r["template"] != "order_status_changed" for r in rows)
+    email_rows = [r for r in _outbox(wrapped.client) if r.get("channel") == "email"]
+    assert len(email_rows) == 1
+    assert email_rows[0]["template"] == "order_status_changed"
+    assert email_rows[0]["payload"]["to_status"] == "shipped"
 
 
 def test_courier_dispatch_path_still_uses_status_changed_whatsapp() -> None:
@@ -143,18 +150,21 @@ def test_delivered_transition_and_sla_watch_queue_one_whatsapp_row() -> None:
     client.tables["order_events"].rows.append(
         {"order_id": ORDER_ID, "to_status": "delivered", "created_at": "2026-12-25T12:00:00+00:00"}
     )
-    lifecycle.notify_order_transition(ORDER_ID, "delivered", client=client)
     emit_order_lifecycle(
         client,
         event="order_delivered",
         order_row={"id": ORDER_ID, "customer_id": CUSTOMER_ID, "vendor_id": VENDOR_ID},
         extra={"review_url": f"https://shop.example/account/orders/{ORDER_ID}"},
     )
+    lifecycle.notify_order_transition(ORDER_ID, "delivered", client=client)
     delivered = [r for r in _whatsapp_rows(client) if r["template"] == "order_delivered"]
     assert len(delivered) == 1
 
 
-def test_repeating_shipped_or_delivered_does_not_double_whatsapp() -> None:
+def test_repeating_shipped_or_delivered_does_not_double_whatsapp(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_SEND_ENABLED", "true")
     wrapped = _service()
     with patch.object(vendor_orders, "courier_dispatch_owns_shipping", return_value=False):
         for _ in range(2):
@@ -173,7 +183,12 @@ def test_repeating_shipped_or_delivered_does_not_double_whatsapp() -> None:
 
     client = wrapped.client
     for _ in range(2):
-        lifecycle.notify_order_transition(ORDER_ID, "delivered", client=client)
+        emit_order_lifecycle(
+            client,
+            event="order_delivered",
+            order_row={"id": ORDER_ID, "customer_id": CUSTOMER_ID, "vendor_id": VENDOR_ID},
+            extra={"review_url": f"https://shop.example/account/orders/{ORDER_ID}"},
+        )
     assert len([r for r in _whatsapp_rows(client) if r["template"] == "order_delivered"]) == 1
 
 
@@ -195,6 +210,7 @@ async def test_stop_customer_gets_no_whatsapp_for_task36_templates(
             "phone": "+260970000001",
             "locale": "en",
             "notif_prefs": {"whatsapp": False},
+            "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
             "whatsapp_stop_at": "2026-12-20T10:00:00+00:00",
         },
         {
@@ -326,7 +342,12 @@ def test_sla_watch_backstop_dedupes_after_transition_path(monkeypatch: pytest.Mo
     monkeypatch.setattr(alerts, "list_unconfirmed_vendor_orders", lambda: [])
     monkeypatch.setattr(dispatch_service, "is_courier_dispatch_enabled", lambda: False)
     monkeypatch.setattr(alerts, "alert_recipients", lambda: [])
-    lifecycle.notify_order_transition(ORDER_ID, "delivered", client=client)
+    emit_order_lifecycle(
+        client,
+        event="order_delivered",
+        order_row={"id": ORDER_ID, "customer_id": CUSTOMER_ID, "vendor_id": VENDOR_ID},
+        extra={"review_url": f"https://shop.example/account/orders/{ORDER_ID}"},
+    )
     alerts.run_sla_watch(client)
     alerts.run_sla_watch(client)
     assert len([r for r in _whatsapp_rows(client) if r["template"] == "order_delivered"]) == 1

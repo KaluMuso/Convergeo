@@ -11,6 +11,7 @@ from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.listings.variants import snapshot_options
 from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.notifications.whatsapp_guard import whatsapp_send_enabled
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.delivered_email import STATUS_CHANGE_EVENT
@@ -421,6 +422,7 @@ def _enqueue_status_notification(
     to_status: str,
     note: str,
     fulfilment: str,
+    channel: str = "whatsapp",
 ) -> None:
     enqueue_outbox_row(
         service_client.client,
@@ -430,7 +432,7 @@ def _enqueue_status_notification(
         # customer — every later transition (confirmed/shipped/delivered) collided
         # on the same dedupe_key and was dropped.
         entity_id=f"{order_id}:{to_status}",
-        channel="whatsapp",
+        channel=channel,
         template=STATUS_NOTIFICATION_TEMPLATE,
         payload={
             "order_id": order_id,
@@ -601,11 +603,12 @@ def _queue_action_notices(
     """
 
     def _status_notice() -> None:
-        if (
+        shop_delivers = (
             to_status == "shipped"
             and fulfilment == "delivery"
             and not courier_dispatch_owns_shipping(order_id)
-        ):
+        )
+        if shop_delivers and whatsapp_send_enabled():
             order_row: dict[str, Any] = {"id": order_id, "customer_id": customer_id}
             if vendor_id:
                 order_row["vendor_id"] = vendor_id
@@ -614,6 +617,16 @@ def _queue_action_notices(
                 event="order_shipped",
                 order_row=order_row,
                 extra={"tracking_info": "The shop is bringing your order"},
+            )
+            _enqueue_status_notification(
+                service_client,
+                order_id=order_id,
+                customer_id=customer_id,
+                from_status=from_status,
+                to_status=to_status,
+                note=note,
+                fulfilment=fulfilment,
+                channel="email",
             )
             return
         _enqueue_status_notification(
