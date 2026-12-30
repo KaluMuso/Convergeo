@@ -14,6 +14,8 @@ import type {
   StockMode,
   UsedGrade,
 } from "../_lib/types";
+import { listingFieldDomId } from "../_lib/listing-form-focus";
+
 import type { ChangeEvent, ReactNode } from "react";
 
 /**
@@ -373,7 +375,11 @@ export function ListingFields({
 
   const productClassBlock = showProductClassSelect ? (
     <>
-      <FormField label={labels.productClassLabel} errorMessage={errors.product_class}>
+      <FormField
+        id={listingFieldDomId("product_class")}
+        label={labels.productClassLabel}
+        errorMessage={errors.product_class}
+      >
         <Select
           disabled={inventoryReadOnly}
           value={values.productClass}
@@ -423,6 +429,7 @@ export function ListingFields({
       {values.saleUnit !== "each" ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField
+            id={listingFieldDomId("unit_step_milli")}
             label={labels.unitStepLabel}
             helpText={labels.unitStepHelp}
             errorMessage={errors.unit_step_milli}
@@ -436,7 +443,11 @@ export function ListingFields({
               }
             />
           </FormField>
-          <FormField label={labels.minStepsLabel} errorMessage={errors.min_steps}>
+          <FormField
+            id={listingFieldDomId("min_steps")}
+            label={labels.minStepsLabel}
+            errorMessage={errors.min_steps}
+          >
             <Input
               inputMode="numeric"
               disabled={inventoryReadOnly}
@@ -455,6 +466,7 @@ export function ListingFields({
 
   const priceBlock = (
     <FormField
+      id={listingFieldDomId("price_ngwee")}
       label={labels.priceLabel}
       required={optionalBehindDisclosure}
       requiredMarker="*"
@@ -475,7 +487,11 @@ export function ListingFields({
 
   const afterPriceBlock = (
     <>
-      <FormField label={labels.conditionLabel} errorMessage={errors.condition}>
+      <FormField
+        id={listingFieldDomId("condition")}
+        label={labels.conditionLabel}
+        errorMessage={errors.condition}
+      >
         <Select
           value={values.condition}
           onChange={(event: ChangeEvent<HTMLSelectElement>) =>
@@ -493,7 +509,11 @@ export function ListingFields({
           <p className="text-xs text-text-2" role="note">
             {labels.conditionUsedHint}
           </p>
-          <FormField label={labels.conditionGradeLabel} errorMessage={errors.condition_detail}>
+          <FormField
+            id={listingFieldDomId("condition_detail")}
+            label={labels.conditionGradeLabel}
+            errorMessage={errors.condition_detail}
+          >
             <Select
               value={values.conditionDetail}
               onChange={(event: ChangeEvent<HTMLSelectElement>) =>
@@ -516,6 +536,7 @@ export function ListingFields({
             </Select>
           </FormField>
           <FormField
+            id={listingFieldDomId("defect_notes")}
             label={labels.defectNotesLabel}
             helpText={labels.defectNotesHelp}
             errorMessage={errors.defect_notes}
@@ -541,7 +562,11 @@ export function ListingFields({
         </p>
       ) : null}
 
-      <FormField label={labels.fulfilmentLabel} errorMessage={errors.fulfilment_mode}>
+      <FormField
+        id={listingFieldDomId("fulfilment_mode")}
+        label={labels.fulfilmentLabel}
+        errorMessage={errors.fulfilment_mode}
+      >
         <Select
           disabled={inventoryReadOnly}
           value={values.fulfilmentMode}
@@ -566,6 +591,7 @@ export function ListingFields({
 
       {values.fulfilmentMode === "made_to_order" ? (
         <FormField
+          id={listingFieldDomId("lead_time_days")}
           label={labels.leadTimeLabel}
           helpText={labels.leadTimeHelp}
           errorMessage={errors.lead_time_days}
@@ -585,6 +611,7 @@ export function ListingFields({
 
       {values.productClass === "E" ? (
         <FormField
+          id={listingFieldDomId("vendor_capacity_per_week")}
           label={labels.capacityLabel}
           helpText={labels.capacityHelp}
           errorMessage={errors.vendor_capacity_per_week}
@@ -604,7 +631,11 @@ export function ListingFields({
 
       {!inventoryReadOnly ? (
         <>
-          <FormField label={labels.stockModeLabel} errorMessage={errors.stock_mode}>
+          <FormField
+            id={listingFieldDomId("stock_mode")}
+            label={labels.stockModeLabel}
+            errorMessage={errors.stock_mode}
+          >
             <Select
               value={values.stockMode}
               onChange={(event: ChangeEvent<HTMLSelectElement>) =>
@@ -625,7 +656,11 @@ export function ListingFields({
           ) : null}
 
           {values.stockMode === "tracked" ? (
-            <FormField label={labels.stockQtyLabel} errorMessage={errors.stock_qty}>
+            <FormField
+              id={listingFieldDomId("stock_qty")}
+              label={labels.stockQtyLabel}
+              errorMessage={errors.stock_qty}
+            >
               <Input
                 inputMode="numeric"
                 min={0}
@@ -646,6 +681,7 @@ export function ListingFields({
         </p>
       ) : (
         <FormField
+          id={listingFieldDomId("fulfilment_options")}
           asGroup
           label={labels.fulfilmentOptionsLabel}
           helpText={labels.fulfilmentOptionsHelp}
@@ -701,7 +737,11 @@ export function ListingFields({
             />
           </div>
           {values.wholesale ? (
-            <FormField label={labels.moqLabel} errorMessage={errors.moq}>
+            <FormField
+              id={listingFieldDomId("moq")}
+              label={labels.moqLabel}
+              errorMessage={errors.moq}
+            >
               <Input
                 inputMode="numeric"
                 min={1}

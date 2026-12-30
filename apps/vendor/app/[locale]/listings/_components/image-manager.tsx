@@ -2,7 +2,7 @@
 
 import { ApiError, apiErrorMessages, apiErrorSentence, createApiClient } from "@vergeo/config";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CloudinaryImage } from "../../../../../../packages/ui/src/media/cloudinary-image";
 import { UploadDropzone } from "../../../../../../packages/ui/src/media/upload-dropzone";
@@ -276,6 +276,55 @@ function sortByPosition(images: ListingImageRecord[]): ListingImageRecord[] {
   return [...images].sort((left, right) => left.position - right.position);
 }
 
+type PhotoToolbarAction = "move_up" | "move_down" | "set_cover" | "remove";
+
+type PendingPhotoFocus =
+  { kind: "button"; imageId: string; action: PhotoToolbarAction } | { kind: "upload" };
+
+function photoActionSelector(imageId: string, action: PhotoToolbarAction): string {
+  return `[data-photo-action="${imageId}:${action}"]`;
+}
+
+function listingPhotoPositionLabel(t: Translate, position: number): string {
+  return position === 1
+    ? t("listings.images.cover_badge")
+    : t("listings.images.position_label", { position });
+}
+
+function focusListingPhotoUpload(): void {
+  const host = document.querySelector('[data-testid="listing-image-manager"]');
+  const browse = host?.querySelector<HTMLElement>(
+    '[data-testid="upload-dropzone"] button[type="button"]',
+  );
+  browse?.focus();
+}
+
+export function resolvePhotoFocusAfterRemoval(
+  sortedBefore: ListingImageRecord[],
+  removedIndex: number,
+): PendingPhotoFocus {
+  const remaining = sortedBefore.filter((_, index) => index !== removedIndex);
+  if (remaining.length === 0) {
+    return { kind: "upload" };
+  }
+  const focusIndex = Math.min(removedIndex, remaining.length - 1);
+  const target = remaining[focusIndex];
+  return target ? { kind: "button", imageId: target.id, action: "move_up" } : { kind: "upload" };
+}
+
+export function applyPendingPhotoFocus(pending: PendingPhotoFocus | null): void {
+  if (!pending) {
+    return;
+  }
+  if (pending.kind === "upload") {
+    focusListingPhotoUpload();
+    return;
+  }
+  document
+    .querySelector<HTMLElement>(photoActionSelector(pending.imageId, pending.action))
+    ?.focus();
+}
+
 export function ImageManager({
   listingId,
   images,
@@ -293,6 +342,7 @@ export function ImageManager({
   const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
   const [busy, setBusy] = useState(false);
   const [rejectNotice, setRejectNotice] = useState<string | null>(null);
+  const pendingPhotoFocus = useRef<PendingPhotoFocus | null>(null);
 
   const apiClient = useMemo(
     () =>
@@ -308,6 +358,15 @@ export function ImageManager({
   useEffect(() => {
     setLocalImages(sortByPosition(images));
   }, [images]);
+
+  useEffect(() => {
+    const pending = pendingPhotoFocus.current;
+    if (!pending) {
+      return;
+    }
+    pendingPhotoFocus.current = null;
+    queueMicrotask(() => applyPendingPhotoFocus(pending));
+  }, [localImages]);
 
   const totalCount = localImages.length + pendingFiles.length;
   const fileProgress = pendingUploads.map((upload) => upload.progress);
@@ -519,6 +578,12 @@ export function ImageManager({
         setRejectNotice(t("listings.images.illustration.notAPhoto"));
         return;
       }
+      const movedId = current.id;
+      pendingPhotoFocus.current = {
+        kind: "button",
+        imageId: movedId,
+        action: direction === -1 ? "move_up" : "move_down",
+      };
       const reordered = await apiClient.request<ListingImageRecord[]>(
         `/vendor/listings/${listingId}/images/reorder`,
         {
@@ -544,6 +609,11 @@ export function ImageManager({
         setRejectNotice(t("listings.images.illustration.notAPhoto"));
         return;
       }
+      pendingPhotoFocus.current = {
+        kind: "button",
+        imageId,
+        action: "set_cover",
+      };
       const reordered = await apiClient.request<ListingImageRecord[]>(
         `/vendor/listings/${listingId}/images/reorder`,
         {
@@ -569,6 +639,12 @@ export function ImageManager({
         setRejectNotice(t("listings.images.illustration.notAPhoto"));
         return;
       }
+      const sorted = sortByPosition(localImages);
+      const removedIndex = sorted.findIndex((image) => image.id === imageId);
+      pendingPhotoFocus.current =
+        removedIndex >= 0
+          ? resolvePhotoFocusAfterRemoval(sorted, removedIndex)
+          : { kind: "upload" };
       await apiClient.request<void>(`/vendor/listings/${listingId}/images/${imageId}`, {
         method: "DELETE",
       });
@@ -617,84 +693,93 @@ export function ImageManager({
             gap: "var(--sp-3)",
           }}
         >
-          {sortByPosition(localImages).map((image, index) => (
-            <li
-              key={image.id}
-              data-testid={`listing-image-${index}`}
-              style={{
-                display: "grid",
-                gridTemplateColumns: "auto 1fr auto",
-                gap: "var(--sp-3)",
-                alignItems: "center",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--r)",
-                padding: "var(--sp-3)",
-              }}
-            >
-              <CloudinaryImage
-                publicId={image.cloudinary_public_id}
-                alt={t("listings.images.alt", { position: image.position })}
-                width={72}
-                ratio={1}
-              />
-              <div style={{ display: "grid", gap: "var(--sp-2)" }}>
-                <span>
-                  {image.position === 1
-                    ? t("listings.images.cover_badge")
-                    : t("listings.images.position_label", {
-                        position: image.position,
-                      })}
-                </span>
-              </div>
-              <div
+          {sortByPosition(localImages).map((image, index) => {
+            const photoLabel = listingPhotoPositionLabel(t, image.position);
+            const actionLabel = (text: string) => `${text}, ${photoLabel}`;
+            return (
+              <li
+                key={image.id}
+                data-testid={`listing-image-${index}`}
                 style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "var(--sp-1)",
+                  display: "grid",
+                  gridTemplateColumns: "auto 1fr auto",
+                  gap: "var(--sp-3)",
+                  alignItems: "center",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--r)",
+                  padding: "var(--sp-3)",
                 }}
               >
-                <button
-                  type="button"
-                  aria-label={t("listings.images.move_up")}
-                  disabled={index === 0 || busy}
-                  onClick={() => moveImage(index, -1)}
-                  style={{ minHeight: "44px", minWidth: "44px" }}
+                <CloudinaryImage
+                  publicId={image.cloudinary_public_id}
+                  alt={t("listings.images.alt", { position: image.position })}
+                  width={72}
+                  ratio={1}
+                />
+                <div style={{ display: "grid", gap: "var(--sp-2)" }}>
+                  <span>
+                    {image.position === 1
+                      ? t("listings.images.cover_badge")
+                      : t("listings.images.position_label", {
+                          position: image.position,
+                        })}
+                  </span>
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "var(--sp-1)",
+                  }}
                 >
-                  {t("listings.images.move_up")}
-                </button>
-                <button
-                  type="button"
-                  aria-label={t("listings.images.move_down")}
-                  disabled={index === localImages.length - 1 || busy}
-                  onClick={() => moveImage(index, 1)}
-                  style={{ minHeight: "44px", minWidth: "44px" }}
-                >
-                  {t("listings.images.move_down")}
-                </button>
-                {image.position !== 1 ? (
                   <button
                     type="button"
-                    onClick={() => setCover(image.id)}
-                    disabled={busy}
+                    data-photo-action={`${image.id}:move_up`}
+                    aria-label={actionLabel(t("listings.images.move_up"))}
+                    disabled={index === 0 || busy}
+                    onClick={() => moveImage(index, -1)}
                     style={{ minHeight: "44px", minWidth: "44px" }}
                   >
-                    {t("listings.images.set_cover")}
+                    {t("listings.images.move_up")}
                   </button>
-                ) : null}
-                <button
-                  type="button"
-                  aria-label={t("listings.images.remove")}
-                  disabled={
-                    busy || wouldDropBelowImageMinimum(localImages.length, 1, minimumImages)
-                  }
-                  onClick={() => detachImage(image.id)}
-                  style={{ minHeight: "44px", minWidth: "44px" }}
-                >
-                  {t("listings.images.remove")}
-                </button>
-              </div>
-            </li>
-          ))}
+                  <button
+                    type="button"
+                    data-photo-action={`${image.id}:move_down`}
+                    aria-label={actionLabel(t("listings.images.move_down"))}
+                    disabled={index === localImages.length - 1 || busy}
+                    onClick={() => moveImage(index, 1)}
+                    style={{ minHeight: "44px", minWidth: "44px" }}
+                  >
+                    {t("listings.images.move_down")}
+                  </button>
+                  {image.position !== 1 ? (
+                    <button
+                      type="button"
+                      data-photo-action={`${image.id}:set_cover`}
+                      aria-label={actionLabel(t("listings.images.set_cover"))}
+                      onClick={() => setCover(image.id)}
+                      disabled={busy}
+                      style={{ minHeight: "44px", minWidth: "44px" }}
+                    >
+                      {t("listings.images.set_cover")}
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    data-photo-action={`${image.id}:remove`}
+                    aria-label={actionLabel(t("listings.images.remove"))}
+                    disabled={
+                      busy || wouldDropBelowImageMinimum(localImages.length, 1, minimumImages)
+                    }
+                    onClick={() => detachImage(image.id)}
+                    style={{ minHeight: "44px", minWidth: "44px" }}
+                  >
+                    {t("listings.images.remove")}
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
 
