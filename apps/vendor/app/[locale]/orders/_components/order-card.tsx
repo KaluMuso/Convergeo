@@ -1,7 +1,6 @@
 "use client";
 
 import { useSession } from "@vergeo/auth/use-session";
-import { ApiError } from "@vergeo/config";
 import { formatK } from "@vergeo/i18n";
 import { BottomSheet } from "@vergeo/ui/src/bottom-sheet";
 import Link from "next/link";
@@ -16,6 +15,7 @@ import {
   PriceBlock,
   StatusChip,
 } from "../../listings/new/_lib/ui";
+import { vendorOrderActionError } from "../_lib/order-action-error";
 
 import { OrderNextStepHint } from "./order-guidance";
 import { createOrdersQueueClient, type OrderQueueItem } from "./orders-queue-client";
@@ -62,15 +62,17 @@ type OrderCardProps = {
   order: OrderQueueItem;
   onUpdated: (response: OrderActionResponse) => void;
   onError: (message: string) => void;
+  onRefresh?: () => void;
 };
 
-export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps) {
+export function OrderCard({ locale, order, onUpdated, onError, onRefresh }: OrderCardProps) {
   const t = useTranslations("vendor");
   const { session } = useSession();
   const [pending, setPending] = useState(false);
   const [sheetAction, setSheetAction] = useState<VendorActionName | null>(null);
   const [trackingNote, setTrackingNote] = useState("");
   const [sheetError, setSheetError] = useState<string | null>(null);
+  const [sheetStale, setSheetStale] = useState(false);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const queueClient = useMemo(() => createOrdersQueueClient(getToken), [getToken]);
@@ -95,6 +97,7 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
     }
     setPending(true);
     setSheetError(null);
+    setSheetStale(false);
     try {
       let response: OrderActionResponse;
       switch (nextAction) {
@@ -124,19 +127,16 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
       setTrackingNote("");
       onUpdated(response);
     } catch (error) {
-      let message = t("orders.errors.actionFailed");
-      if (error instanceof ApiError) {
-        if (error.code === "order_invalid_transition") {
-          message = t("orders.errors.invalidTransition");
-        } else if (error.code === "cod_phone_confirm_required") {
-          message = t("orders.errors.cashPhoneUnconfirmed");
-        } else if (error.status === 403) {
-          message = t("orders.errors.forbidden");
-        }
-      }
-      // Show it inside the sheet: the page-level message sits behind the scrim.
-      setSheetError(message);
-      onError(message);
+      const result = vendorOrderActionError(error, {
+        network: t("submitErrors.network"),
+        serverFallback: t("submitErrors.serverFallback"),
+        cashPhoneUnconfirmed: t("orders.errors.cashPhoneUnconfirmed"),
+        forbidden: t("orders.errors.forbidden"),
+        translateVendorKey: (key) => (t.has(key) ? t(key) : undefined),
+      });
+      setSheetError(result.message);
+      setSheetStale(result.stale);
+      onError(result.message);
     } finally {
       setPending(false);
     }
@@ -227,13 +227,27 @@ export function OrderCard({ locale, order, onUpdated, onError }: OrderCardProps)
           ) : null}
 
           {sheetError && sheetAction !== "ship" ? (
-            <p
-              className="mt-3 text-sm text-danger"
+            <div
+              className="mt-3 flex flex-col gap-2"
               role="alert"
               data-testid="vendor-order-sheet-error"
             >
-              {sheetError}
-            </p>
+              <p className="text-sm text-danger">{sheetError}</p>
+              {sheetStale && onRefresh ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="min-h-11 w-full"
+                  loadingLabel=""
+                  onClick={() => {
+                    closeSheet();
+                    onRefresh();
+                  }}
+                >
+                  {t("orders.errors.refresh")}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
 
           <div className="mt-4 flex flex-col gap-2">

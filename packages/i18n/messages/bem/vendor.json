@@ -1,4 +1,12 @@
 {
+  "submitErrors": {
+    "network": "⚠ We could not reach Convergeo. Check your data or Wi‑Fi and try again.",
+    "serverFallback": "⚠ Something went wrong on our side. Please try again."
+  },
+  "errors": {
+    "branch_required": "⚠ Choose which shop you are acting for.",
+    "not_found": "⚠ We couldn't find your seller profile. Sign in again or contact support."
+  },
   "analytics": {
     "meta": {
       "title": "⚠ Analytics — Convergeo Vendor",
@@ -1389,12 +1397,15 @@
       "authRequired": "⚠ Sign in to view this order.",
       "actionFailed": "That didn't work. Check your internet and try again.",
       "forbidden": "This order belongs to another shop.",
-      "invalidTransition": "You can't do that now. Pull down to see the latest order status.",
+      "invalidTransition": "⚠ This order has changed. Refresh to see its latest state.",
+      "refresh": "⚠ Refresh",
       "reasonRequired": "Write a reason first.",
       "trackingRequired": "Write who is bringing it first.",
       "cashPhoneUnconfirmed": "⚠ Don't send this order yet. It's cash on delivery and Convergeo hasn't confirmed the customer's phone number. We'll call the customer; once that's done, mark it sent here.",
+      "paymentRequired": "⚠ The buyer hasn't paid yet. Don't pack or send until payment shows as received.",
       "retryHint": "Check your connection, then try again."
     },
+    "courierDispatchShips": "⚠ Convergeo's rider will ship this order. Hand the parcel to the rider when they arrive.",
     "courier": {
       "heading": "Rider",
       "courier": "Rider",
@@ -2670,6 +2681,7 @@
       "yourResponse": "Your response",
       "responseLabel": "Explain your side",
       "responsePlaceholder": "What happened from your perspective?",
+      "responseRequired": "⚠ Write your response before you submit.",
       "evidenceLabel": "Add evidence",
       "evidenceHelp": "Photos or PDFs, max 10 MB each.",
       "addEvidence": "Add photo or PDF",
@@ -3034,7 +3046,117 @@
       "coupons": "Amakuponi",
       "extras": "⚠ Extras",
       "source": "Source",
-      "enquiries": "⚠ Buyer messages"
+      "enquiries": "⚠ Buyer messages",
+      "partner": "⚠ Partner A parcels"
+    }
+  },
+  "partnerA": {
+    "meta": {
+      "title": "⚠ Partner A — Convergeo Vendor",
+      "description": "⚠ Demo workspace for Partner A delivery offices (made-up parcels only)."
+    },
+    "title": "⚠ Partner A",
+    "demoBanner": "⚠ Demo, made-up parcels",
+    "officeLabel": "⚠ Your demo office",
+    "subNavAria": "⚠ Partner A demo",
+    "sizeLabel": "⚠ Size {size}",
+    "townLabel": "⚠ Town {town}",
+    "stepLabel": "⚠ Next step",
+    "lateBadge": "⚠ Late",
+    "inboundHint": "⚠ On the way to your office. You will see full details after you receive it.",
+    "nav": {
+      "parcels": "⚠ Parcels",
+      "receive": "⚠ Receive",
+      "send": "⚠ Send trip",
+      "handover": "⚠ Hand over",
+      "report": "⚠ Report",
+      "manager": "⚠ Manager"
+    },
+    "steps": {
+      "packed": "⚠ Packed",
+      "receiveAtHub": "⚠ Receive at Lusaka hub",
+      "sendTrip": "⚠ Send on a trip",
+      "receiveAtTown": "⚠ Receive at town office",
+      "handover": "⚠ Hand to customer",
+      "done": "⚠ Collected by customer",
+      "collected": "⚠ Collected from shop",
+      "received_lusaka": "⚠ Received in Lusaka",
+      "on_the_way": "⚠ On the way",
+      "ready_for_customer": "⚠ Ready for customer",
+      "collected_by_customer": "⚠ Collected by customer"
+    },
+    "problems": {
+      "damaged": "⚠ Damaged",
+      "missing": "⚠ Missing",
+      "wrong_office": "⚠ Wrong office",
+      "refused": "⚠ Refused"
+    },
+    "parcels": {
+      "title": "⚠ Parcels",
+      "intro": "⚠ Sorted by what to do next. Late parcels are first.",
+      "empty": "⚠ No parcels need action at this demo office."
+    },
+    "receive": {
+      "title": "⚠ Receive",
+      "intro": "⚠ Scan the label or type the parcel number.",
+      "receiveButton": "⚠ Receive",
+      "typeLabel": "⚠ Parcel number",
+      "typePlaceholder": "⚠ PA-DEMO-101",
+      "cameraDenied": "⚠ Camera is off. Type the parcel number instead.",
+      "resultOk": "⚠ Received",
+      "resultFail": "⚠ Not received — check the number and step"
+    },
+    "send": {
+      "title": "⚠ Send a trip",
+      "intro": "⚠ Tick parcels at the Lusaka hub, choose a town, and send. Parcels that cannot go are skipped.",
+      "hubOnly": "⚠ Switch your demo office to Lusaka hub to send trips.",
+      "townLabel": "⚠ Town",
+      "empty": "⚠ No parcels are ready to send.",
+      "sendButton": "⚠ Send trip",
+      "result": "⚠ Sent {sent}. Skipped {skipped}."
+    },
+    "handover": {
+      "title": "⚠ Hand over",
+      "intro": "⚠ Enter the parcel number and the six-digit code from the buyer.",
+      "demoCodeHint": "⚠ Demo code that always works: {code}",
+      "numberLabel": "⚠ Parcel number",
+      "codeLabel": "⚠ Six-digit code",
+      "confirmButton": "⚠ Confirm handover",
+      "status": {
+        "ok": "⚠ Handed over",
+        "wrong": "⚠ Wrong code — try again",
+        "locked": "⚠ Too many tries — ask a manager",
+        "invalid": "⚠ Parcel not ready at this office"
+      }
+    },
+    "report": {
+      "title": "⚠ Report a problem",
+      "intro": "⚠ Tell Partner A what went wrong. Demo only — nothing is sent anywhere.",
+      "numberLabel": "⚠ Parcel number",
+      "kindLegend": "⚠ Problem type",
+      "kinds": {
+        "damaged": "⚠ Damaged",
+        "missing": "⚠ Missing",
+        "wrong_office": "⚠ Wrong office",
+        "refused": "⚠ Refused"
+      },
+      "submitButton": "⚠ Save report",
+      "saved": "⚠ Problem saved on this demo device"
+    },
+    "manager": {
+      "title": "⚠ Manager view",
+      "intro": "⚠ Late parcels first, then totals for the made-up network.",
+      "lateTotal": "⚠ Late now",
+      "parcelTotal": "⚠ All parcels",
+      "allParcels": "⚠ All parcels (late first)",
+      "steps": {
+        "packed": "⚠ Packed",
+        "collected": "⚠ Collected",
+        "received_lusaka": "⚠ Received in Lusaka",
+        "on_the_way": "⚠ On the way",
+        "ready_for_customer": "⚠ Ready for customer",
+        "collected_by_customer": "⚠ Collected by customer"
+      }
     }
   },
   "intake": {

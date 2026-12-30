@@ -13,6 +13,7 @@ import { VendorErrorState } from "../../_components/async-state";
 import { OrderDetailSkeleton } from "../../_components/vendor-skeletons";
 import { formatOrderCode } from "../../_lib/order-code";
 import { Badge, Button, FormField, Input, PriceBlock } from "../../listings/new/_lib/ui";
+import { vendorOrderActionError } from "../_lib/order-action-error";
 import { cashToCollectNgwee } from "../_lib/order-guidance";
 
 import {
@@ -121,6 +122,7 @@ type OrderActionBarProps = {
   availableActions: VendorActionName[];
   onActionComplete: (response: OrderActionResponse) => void;
   onError: (message: string) => void;
+  onRefresh?: () => void;
 };
 
 const ACTION_LABEL_KEYS: Record<VendorActionName, string> = {
@@ -146,10 +148,13 @@ export function OrderActionBar({
   availableActions,
   onActionComplete,
   onError,
+  onRefresh,
 }: OrderActionBarProps) {
   const t = useTranslations("vendor");
   const { session } = useSession();
   const [pendingAction, setPendingAction] = useState<VendorActionName | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionStale, setActionStale] = useState(false);
   const [expandedAction, setExpandedAction] = useState<"reject" | "ship" | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [trackingNote, setTrackingNote] = useState("");
@@ -171,6 +176,8 @@ export function OrderActionBar({
     }
     setPendingAction(action);
     setFieldError(null);
+    setActionError(null);
+    setActionStale(false);
     try {
       let response: OrderActionResponse;
       switch (action) {
@@ -212,20 +219,18 @@ export function OrderActionBar({
       setTrackingNote("");
       onActionComplete(response);
     } catch (error) {
-      let message = t("orders.errors.actionFailed");
-      if (error instanceof ApiError) {
-        if (error.code === "order_invalid_transition") {
-          message = t("orders.errors.invalidTransition");
-        } else if (error.code === "cod_phone_confirm_required") {
-          message = t("orders.errors.cashPhoneUnconfirmed");
-        } else if (error.status === 403) {
-          message = t("orders.errors.forbidden");
-        }
-      }
-      onError(message);
-      // The pop-up only repeats the generic text; skip it when a specific reason is shown.
-      if (message === t("orders.errors.actionFailed")) {
-        notify.error(message);
+      const result = vendorOrderActionError(error, {
+        network: t("submitErrors.network"),
+        serverFallback: t("submitErrors.serverFallback"),
+        cashPhoneUnconfirmed: t("orders.errors.cashPhoneUnconfirmed"),
+        forbidden: t("orders.errors.forbidden"),
+        translateVendorKey: (key) => (t.has(key) ? t(key) : undefined),
+      });
+      setActionError(result.message);
+      setActionStale(result.stale);
+      onError(result.message);
+      if (!result.stale && result.message === t("submitErrors.serverFallback")) {
+        notify.error(result.message);
       }
     } finally {
       setPendingAction(null);
@@ -322,6 +327,27 @@ export function OrderActionBar({
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-4">
       <h2 className="text-sm font-semibold text-text">{t("orders.actions.heading")}</h2>
+
+      {actionError ? (
+        <div
+          className="flex flex-col gap-2 rounded-lg border border-danger/30 bg-danger/5 p-3"
+          role="alert"
+          data-testid="vendor-order-action-error"
+        >
+          <p className="text-sm text-danger">{actionError}</p>
+          {actionStale && onRefresh ? (
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-11 w-full"
+              loadingLabel=""
+              onClick={onRefresh}
+            >
+              {t("orders.errors.refresh")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       {stickyDecisionBar ? (
         <div
@@ -710,6 +736,7 @@ export function OrderDetailView({ orderId, locale = "en" }: OrderDetailViewProps
         availableActions={order.available_actions}
         onActionComplete={handleActionComplete}
         onError={setError}
+        onRefresh={() => void loadOrder()}
       />
     </div>
   );

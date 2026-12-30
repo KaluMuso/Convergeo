@@ -36,6 +36,8 @@ type AttachFormProps = {
     fields: Parameters<typeof ListingFields>[0]["labels"];
     commission: Parameters<typeof CommissionBanner>[0]["labels"];
     submitError: string;
+    network?: string;
+    serverFallback?: string;
     standaloneRequired: string;
     draftInvalid?: string;
     publishBlocked?: string;
@@ -44,6 +46,7 @@ type AttachFormProps = {
     listingLimit?: string;
     /** Server reasons with their own wording (banned item, closed category, …). */
     errorsByCode?: Record<string, string>;
+    translateVendorKey?: (keyWithoutPrefix: string) => string | undefined;
   };
 };
 
@@ -86,7 +89,9 @@ export function AttachForm({
             listingCreateErrorMessage(caught, {
               standaloneRequired: labels.standaloneRequired,
               byCode: labels.errorsByCode,
-              fallback: labels.submitError,
+              network: labels.network ?? labels.submitError,
+              serverFallback: labels.serverFallback ?? labels.submitError,
+              translateVendorKey: labels.translateVendorKey,
             }),
           );
         }
@@ -149,7 +154,9 @@ export function AttachForm({
           fieldErrors: labels.fieldErrors,
           listingLimit: labels.listingLimit,
           byCode: labels.errorsByCode,
-          fallback: labels.submitError,
+          network: labels.network ?? labels.submitError,
+          serverFallback: labels.serverFallback ?? labels.submitError,
+          translateVendorKey: labels.translateVendorKey,
         },
         requiresListingEvidence(fields) ? "draft" : "publish",
       );
