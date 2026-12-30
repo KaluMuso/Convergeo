@@ -435,7 +435,7 @@ export function HomeProductRail({
         </h2>
         <Link
           href={viewAllHref}
-          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+          className="-my-2 inline-flex min-h-11 shrink-0 items-center px-1 py-2 text-sm font-medium text-primary"
         >
           {viewAllLabel}
         </Link>
@@ -519,7 +519,7 @@ export function HomeServicesRail({
         </h2>
         <Link
           href={viewAllHref}
-          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+          className="-my-2 inline-flex min-h-11 shrink-0 items-center px-1 py-2 text-sm font-medium text-primary"
         >
           {viewAllLabel}
         </Link>
@@ -605,7 +605,7 @@ export function HomeVendorsRail({
         </h2>
         <Link
           href={viewAllHref}
-          className="-my-3 inline-flex min-h-6 shrink-0 items-center py-3 text-sm font-medium text-primary"
+          className="-my-2 inline-flex min-h-11 shrink-0 items-center px-1 py-2 text-sm font-medium text-primary"
         >
           {viewAllLabel}
         </Link>

@@ -10,7 +10,7 @@ const SELLER_LINK_CLASS =
  * parent's clamp part-way (`Sold by Demo S...`) instead of the whole name being dropped.
  */
 const SELLER_LINK_FLOW_CLASS =
-  "relative z-[2] pb-2.5 pt-1.5 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing";
+  "relative z-[2] pb-2.5 pt-1.5 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']";
 
 const VENDOR_PLACEHOLDERS = ["{vendor}", "{name}"] as const;
 
