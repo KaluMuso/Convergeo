@@ -1,13 +1,14 @@
 "use client";
 
 import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
-import { glassClass } from "@vergeo/ui/src/glass";
+import { Modal } from "@vergeo/ui/src/modal";
 import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { adminErrorMessage } from "../../../../../lib/admin-error";
 import { decisionFailureReference } from "../../../../../lib/decision-retry";
+import { AdminListTableShell } from "../../../_components/admin-list-kit/AdminListTableShell";
 import { AdminLoadFailure } from "../../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../../_components/queue-load-failure";
 
@@ -38,6 +39,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
   const [rejectingId, setRejectingId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [approveWithoutPhoto, setApproveWithoutPhoto] = useState(false);
+  const [reviewTrigger, setReviewTrigger] = useState<HTMLButtonElement | null>(null);
   // A ref, not state: two fast clicks land before React re-renders with `submitting`.
   const inFlight = useRef(false);
 
@@ -68,6 +70,7 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
     setApproveWithoutPhoto(false);
     setActionError(null);
     setActionHint(null);
+    reviewTrigger?.focus();
   };
 
   const decide = async (
@@ -144,7 +147,94 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
       {items.length === 0 ? (
         <p className="text-sm text-muted">{t("empty")}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <AdminListTableShell
+          data-testid="canonical-queue-table-shell"
+          mobile={
+            <ul
+              className="m-0 flex list-none flex-col gap-3 p-0"
+              data-testid="canonical-queue-cards"
+            >
+              {items.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-3"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    {item.image_urls[0] ? (
+                      <img
+                        src={item.image_urls[0]}
+                        alt=""
+                        className="size-12 shrink-0 rounded-md border border-border object-cover"
+                      />
+                    ) : null}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium text-text">{item.name}</div>
+                      <div className="truncate text-xs text-muted">
+                        {item.vendor_display_name ?? "—"}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-xs text-muted">
+                    {typeof item.price_ngwee === "number"
+                      ? formatK(item.price_ngwee, { locale })
+                      : "—"}{" "}
+                    · {formatLusakaDateTime(new Date(item.updated_at), locale)}
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <button
+                      type="button"
+                      className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-primary px-4 text-sm font-medium text-primary"
+                      onClick={(event) => {
+                        setReviewTrigger(event.currentTarget);
+                        setSelected(item);
+                        setMode("view");
+                        setReason("");
+                        setApproveWithoutPhoto(false);
+                        setActionError(null);
+                      }}
+                    >
+                      {t("review")}
+                    </button>
+                    <button
+                      type="button"
+                      className="inline-flex min-h-11 w-full items-center justify-center rounded-md border border-danger px-4 text-sm font-medium text-danger"
+                      onClick={() => {
+                        setRejectingId(rejectingId === item.id ? null : item.id);
+                        setRejectReason("");
+                      }}
+                    >
+                      {t("reject")}
+                    </button>
+                  </div>
+                  {rejectingId === item.id ? (
+                    <div className="space-y-2">
+                      <label className="block text-xs text-muted">
+                        {t("rejectReasonShort")}
+                        <textarea
+                          className="mt-1 w-full rounded-md border border-border px-2 py-1 text-sm"
+                          rows={2}
+                          value={rejectReason}
+                          onChange={(event) => setRejectReason(event.target.value)}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        disabled={submitting || rejectReason.trim().length < 3}
+                        className="inline-flex min-h-11 w-full items-center justify-center rounded-md bg-danger px-3 text-sm font-medium text-on-danger disabled:opacity-60"
+                        onClick={() => {
+                          void decide(item, "rejected", rejectReason);
+                          setRejectingId(null);
+                        }}
+                      >
+                        {t("dialog.reject")}
+                      </button>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          }
+        >
           <table className="min-w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border text-xs uppercase tracking-wide text-muted">
@@ -198,7 +288,8 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
                         <button
                           type="button"
                           className="inline-flex min-h-11 items-center rounded-md border border-primary px-3 text-sm font-medium text-primary"
-                          onClick={() => {
+                          onClick={(event) => {
+                            setReviewTrigger(event.currentTarget);
                             setSelected(item);
                             setMode("view");
                             setReason("");
@@ -239,28 +330,26 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminListTableShell>
       )}
 
-      {selected ? (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 backdrop-blur-[2px] sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="canonical-review-title"
-        >
-          <div
-            className={`${glassClass("overlay")} max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg p-4`}
-          >
-            <h3 id="canonical-review-title" className="font-serif text-lg text-text">
-              {t("dialog.title")}
-            </h3>
-            <p className="mt-1 text-sm text-muted">
+      <Modal
+        open={selected !== null}
+        onClose={submitting ? () => undefined : closeDialog}
+        title={t("dialog.title")}
+        closeOnEscape={!submitting}
+        closeOnScrimClick={!submitting}
+        panelStyle={{ width: "min(100% - 2rem, 44rem)", maxHeight: "92vh" }}
+        data-testid="canonical-review-dialog"
+      >
+        {selected ? (
+          <div className="space-y-4">
+            <p className="text-sm text-muted">
               {selected.name} · {selected.slug}
             </p>
 
             <dl
-              className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm"
+              className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm"
               data-testid="approval-summary"
             >
               <dt className="text-muted">{t("vendor")}</dt>
@@ -370,8 +459,8 @@ export function PendingCanonicalQueue({ locale }: PendingCanonicalQueueProps) {
               )}
             </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </Modal>
     </section>
   );
 }
