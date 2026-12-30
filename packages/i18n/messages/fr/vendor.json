@@ -1380,6 +1380,10 @@
         "callFirst": "Avant d'envoyer cette commande, la boutique ou le livreur doit appeler le numéro du client pour confirmer qu'il est prêt à payer en espèces à la livraison."
       },
       "steps": {
+        "awaitBuyerPayment": {
+          "title": "En attente du paiement",
+          "body": "Le client n'a pas encore payé. N'emballez ni n'envoyez rien tant que le paiement n'apparaît pas comme reçu."
+        },
         "confirm": {
           "title": "Acceptez ou refusez cette commande",
           "body": "Le client attend. Vérifiez que vous avez tous les articles, puis acceptez. Si c'est impossible, refusez en indiquant la raison."
@@ -1800,6 +1804,7 @@
       "cta": "Afficher les commandes à traiter"
     },
     "nextStep": {
+      "awaitBuyerPayment": "En attente du paiement par l'acheteur",
       "confirm": "Ensuite : accepter ou refuser",
       "pack": "Ensuite : emballer les articles",
       "handToRider": "Ensuite : remettre au coursier",
