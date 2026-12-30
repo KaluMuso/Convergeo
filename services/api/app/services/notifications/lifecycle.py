@@ -170,7 +170,16 @@ def notify_order_transition(order_id: str, to_status: str, *, client: Any | None
             return
         _emit_order_event("order_confirmed", order_id, client=client, extra=extras)
     elif to_status == "delivered":
-        # WhatsApp once per delivery (deduped); the SLA watch in logistics/alerts.py is a backstop.
+        # Email first (behind its flag), then WhatsApp once per delivery (deduped): a dispatch
+        # run between the two must not find the WhatsApp row alone and send the buyer a second
+        # delivered email. The SLA watch in logistics/alerts.py is a backstop.
+        if order_delivered_email_enabled():
+            try:
+                enqueue_delivered_email(_service_client(client), order_id)
+            except Exception:
+                logger.warning(
+                    "delivered email failed for order %s", order_id, extra=error_fields()
+                )
         try:
             site = _site()
             _emit_order_event(
@@ -183,13 +192,6 @@ def notify_order_transition(order_id: str, to_status: str, *, client: Any | None
             logger.warning(
                 "order_delivered notification failed for order %s", order_id, extra=error_fields()
             )
-        if order_delivered_email_enabled():
-            try:
-                enqueue_delivered_email(_service_client(client), order_id)
-            except Exception:
-                logger.warning(
-                    "delivered email failed for order %s", order_id, extra=error_fields()
-                )
     elif to_status == "cancelled":
         _emit_order_event("order_cancelled", order_id, client=client)
     elif to_status == "completed":

@@ -91,6 +91,8 @@ def has_active_stop(client: Any, *, profile_id: str) -> bool:
         logger.warning("whatsapp stop check failed; treating as stopped", extra=error_fields())
         return True
     row = getattr(response, "data", None)
+    if isinstance(row, list) and len(row) == 1:
+        row = row[0]
     if not isinstance(row, dict):
         return True
     raw_stop = row.get(STOP_MARKER_COLUMN)

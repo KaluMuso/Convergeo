@@ -10,6 +10,10 @@ from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
 from app.logging import error_fields
+from app.services.dispatch.notify import (
+    HandoverResolveTransientError,
+    resolve_handover_secrets,
+)
 from app.services.identity import lookup_user_email
 from app.services.notifications.adapters.base import (
     ChannelAdapter,
@@ -45,6 +49,7 @@ from app.services.notifications.fallback import (
     resolve_primary_channel,
 )
 from app.services.notifications.inventory import recipient_user_id, write_in_app
+from app.services.notifications.send_time_checks import SendCheckUnavailable, stale_reason
 from app.services.notifications.staff_alert import alert_staff
 from app.services.orders.delivered_email import (
     DELIVERED_REPORT_TEMPLATE,
@@ -68,17 +73,12 @@ from app.services.orders.delivered_email import (
     waited_too_long,
 )
 from app.services.orders.new_order_details import fill_new_order
-from app.services.dispatch.notify import (
-    HandoverResolveTransientError,
-    resolve_handover_secrets,
-)
-from app.services.notifications.send_time_checks import SendCheckUnavailable, stale_reason
-from app.services.whatsapp_consent import has_active_stop
 from app.services.pickup.notify import (
     PIN_PLACEHOLDER_DETAILS,
     PinResolveTransientError,
     resolve_pickup_secrets,
 )
+from app.services.whatsapp_consent import has_active_stop
 
 logger = logging.getLogger(__name__)
 
@@ -1237,6 +1237,7 @@ class NotificationDispatcher:
         if (
             channel == "whatsapp"
             and recipient_id is not None
+            and recipient
             and template_name not in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
             and has_active_stop(self.client, profile_id=str(recipient_id))
         ):

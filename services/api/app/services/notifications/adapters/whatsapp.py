@@ -259,7 +259,9 @@ class WhatsAppAdapter:
             response = await http.post(url, json=api_body, headers=headers)
             if response.is_success:
                 return SendResult(success=True, provider_message_id=_extract_message_id(response))
-            error_code, error_subcode, error_message = _extract_error_fields(_response_json(response))
+            error_code, error_subcode, error_message = _extract_error_fields(
+                _response_json(response)
+            )
             failure_kind = classify_whatsapp_error(
                 http_status=response.status_code,
                 error_code=error_code,
@@ -358,7 +360,9 @@ class WhatsAppAdapter:
                     provider_message_id=_extract_message_id(response),
                 )
 
-            error_code, error_subcode, error_message = _extract_error_fields(_response_json(response))
+            error_code, error_subcode, error_message = _extract_error_fields(
+                _response_json(response)
+            )
             failure_kind = classify_whatsapp_error(
                 http_status=response.status_code,
                 error_code=error_code,

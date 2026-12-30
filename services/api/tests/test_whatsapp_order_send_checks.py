@@ -57,9 +57,7 @@ def _dispatcher(client: _Client) -> tuple[NotificationDispatcher, dict[str, _Rec
 @pytest.fixture(autouse=True)
 def _env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PUBLIC_SITE_URL", "https://shop.example")
-    monkeypatch.setattr(
-        "app.services.notifications.dispatcher.whatsapp_configured", lambda: True
-    )
+    monkeypatch.setattr("app.services.notifications.dispatcher.whatsapp_configured", lambda: True)
 
 
 def _fresh_client(profile: dict[str, Any] | None = None) -> _Client:
@@ -117,7 +115,9 @@ def _shipped_row_from_courier_pickup() -> dict[str, Any]:
     service = SimpleNamespace(client=client)
     view = {"handover_code": CODE, "courier_name": "Rider One"}
     with (
-        patch.object(admin_dispatch, "fetch_dispatch", return_value=SimpleNamespace(order_id=ORDER_ID)),
+        patch.object(
+            admin_dispatch, "fetch_dispatch", return_value=SimpleNamespace(order_id=ORDER_ID)
+        ),
         patch.object(dispatch_service, "party_dispatch_view", return_value=view),
         patch.object(
             dispatch_service, "order_owner_and_vendor", return_value=(CUSTOMER_ID, VENDOR_ID)
@@ -205,7 +205,9 @@ def test_other_status_changes_still_queue_the_status_row() -> None:
         fulfilment="delivery",
         refund_path=False,
     )
-    assert len([r for r in _fake_outbox(client) if r.get("template") == "order_status_changed"]) == 1
+    assert (
+        len([r for r in _fake_outbox(client) if r.get("template") == "order_status_changed"]) == 1
+    )
 
 
 # 4. A provider error that is not JSON is a normal failure ---------------------------------
@@ -283,3 +285,24 @@ async def test_stale_message_dropped_and_late_true_message_sent(
     if not goes_out:
         assert row["payload"]["suppression_reason"] == f"stale_order_now_{order_status}"
         assert recorders["email"].sent == []
+
+
+# 7. The delivered email is queued before the WhatsApp row ----------------------------------
+
+
+def test_delivered_email_is_queued_before_the_whatsapp_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.services.notifications import lifecycle
+
+    order: list[str] = []
+    monkeypatch.setattr(lifecycle, "order_delivered_email_enabled", lambda: True)
+    monkeypatch.setattr(lifecycle, "_service_client", lambda client: client)
+    monkeypatch.setattr(
+        lifecycle, "enqueue_delivered_email", lambda *_args, **_kw: order.append("email")
+    )
+    monkeypatch.setattr(
+        lifecycle, "_emit_order_event", lambda *_args, **_kw: order.append("whatsapp")
+    )
+    lifecycle.notify_order_transition(ORDER_ID, "delivered", client=object())
+    assert order == ["email", "whatsapp"]
