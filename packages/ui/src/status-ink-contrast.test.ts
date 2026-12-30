@@ -58,7 +58,12 @@ const DARK_GROUNDS = [...new Set(grounds(DARK))];
 const CHROME_GROUNDS = ["#000000", "#18181b", "#09090b"];
 
 const ink = (sel: RegExp, name: string) => find(sel, name).at(-1)!;
-const FILL = { success: "#1e7a4c", danger: "#b3261e", warning: "#b7791f" } as const;
+const FILL = {
+  success: "#1e7a4c",
+  danger: "#b3261e",
+  warning: "#b7791f",
+  info: "#1d5e8c",
+} as const;
 
 describe("status text contrast (WCAG 1.4.3, 4.5:1)", () => {
   it("found the grounds it checks", () => {
@@ -72,11 +77,11 @@ describe("status text contrast (WCAG 1.4.3, 4.5:1)", () => {
     ["chrome", CHROME, CHROME_GROUNDS],
   ];
   for (const [mode, sel, gs] of cases) {
-    for (const kind of ["success", "danger", "warning"] as const) {
+    for (const kind of ["success", "danger", "warning", "info"] as const) {
       it(`${kind} text reaches 4.5:1 on every ${mode} surface and its own tints`, () => {
-        // Light/dark carry their own ink; the page theme's `warning-ink` is shared by all three kinds
-        // of text-warning, so read it the same way as the others.
-        const value = ink(sel, `--${kind === "warning" ? "warning-ink" : `${kind}-ink`}`);
+        const inkName =
+          kind === "warning" ? "warning-ink" : kind === "info" ? "info-ink" : `${kind}-ink`;
+        const value = ink(sel, `--${inkName}`);
         expect(value, `${mode} --${kind}-ink`).toMatch(/^#[0-9a-f]{6}$/);
         for (const g of gs) {
           for (const bg of [g, mix(FILL[kind], g, 0.1), mix(FILL[kind], g, 0.15)]) {
@@ -93,14 +98,17 @@ describe("status text contrast (WCAG 1.4.3, 4.5:1)", () => {
     expect(theme).toMatch(/--text-color-danger:\s*var\(--danger-ink\)/);
     expect(theme).toMatch(/--text-color-success:\s*var\(--success-ink\)/);
     expect(theme).toMatch(/--text-color-warning:\s*var\(--warning-ink\)/);
+    expect(theme).toMatch(/--text-color-info:\s*var\(--info-ink\)/);
     expect(theme).toMatch(/--color-danger:\s*var\(--danger\)/);
     expect(theme).toMatch(/--color-success:\s*var\(--success\)/);
     expect(theme).toMatch(/--color-warning:\s*var\(--warning\)/);
+    expect(theme).toMatch(/--color-info:\s*var\(--info\)/);
   });
 
   it("the lg-off reset hands the ink tokens back to the page theme", () => {
     const reset = css.match(/\.v-chrome--lg-off\s*\{([^}]*)\}/)![1]!;
     expect(reset).toContain("--success-ink: inherit");
     expect(reset).toContain("--danger-ink: inherit");
+    expect(reset).toContain("--info-ink: inherit");
   });
 });

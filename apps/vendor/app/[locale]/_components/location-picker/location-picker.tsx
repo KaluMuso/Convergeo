@@ -236,10 +236,12 @@ export function LocationPicker({
         </ul>
       ) : null}
 
+      <p className="text-sm text-text-2">{t("profile.location.typeHint")}</p>
       <LocationPickerMap
         lat={mapLat}
         lng={mapLng}
         disabled={disabled}
+        mapLabel={t("profile.location.mapLabel")}
         onPinMove={(lat, lng) => patch({ lat: formatCoord(lat), lng: formatCoord(lng) })}
       />
       <a

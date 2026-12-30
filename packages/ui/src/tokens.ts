@@ -77,6 +77,8 @@ export const tokens = {
     /** Text-safe warning (>=4.5:1 on its tint); `warning` is for fills/borders. */
     warningInk: "#7A4F0A",
     info: "#1D5E8C",
+    /** Text-safe info on surfaces and 10% tints; `info` is for fills/borders. */
+    infoInk: "#0F4D73",
     /** On-color for solid danger buttons (AA in light and dark). */
     onDanger: "#FFFFFF",
     price: MONO_LIGHT.text,
@@ -97,6 +99,7 @@ export const tokens = {
     border: MONO_DARK.border,
     borderInput: "#8A8A93",
     warningInk: "#F2C066",
+    infoInk: "#8EC8F0",
     text: MONO_DARK.text,
     text2: MONO_DARK.text2,
     text3: MONO_DARK.text3,

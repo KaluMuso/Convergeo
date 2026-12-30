@@ -20,6 +20,11 @@ describe("StatusChip", () => {
     render(<StatusChip tone="neutral" label="Unknown" />);
     expect(screen.getByText("Unknown")).toHaveClass("text-text-2");
   });
+
+  it("uses info-ink for readable status text on info chips", () => {
+    render(<StatusChip tone="info" label="Confirmed" />);
+    expect(screen.getByText("Confirmed")).toHaveClass("text-info-ink");
+  });
 });
 
 describe("orderStatusTone", () => {
