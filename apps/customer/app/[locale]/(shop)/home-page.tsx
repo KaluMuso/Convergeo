@@ -291,6 +291,9 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
     endOfResults: t("home.feed.end"),
     loadError: t("home.feed.loadError"),
     retry: t("home.feed.retry"),
+    unavailableTitle: t("home.feed.stream.unavailableTitle"),
+    unavailableBody: t("home.feed.stream.unavailableBody"),
+    unavailableRetry: t("home.feed.stream.unavailableRetry"),
     empty: {
       title: t("home.feed.stream.emptyTitle"),
       body: t("home.feed.stream.emptyBody"),

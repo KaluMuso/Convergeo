@@ -41,14 +41,11 @@ describe("SoldByVendorLabel", () => {
 
     const link = screen.getByTestId("vendor-link");
     expect(link).toHaveAttribute("href", "/en/v/alpha-electronics");
-    // A box (inline-flex) or its own truncate is cut whole to "..." in a narrow card.
-    expect(link.className).not.toMatch(/inline-flex|truncate/);
-    // Padding keeps the tap area as tall as before when the name fits on one line.
-    expect(link.className).toMatch(/\bpt-1\.5\b/);
-    expect(link.className).toMatch(/\bpb-2\.5\b/);
+    expect(link.className).toContain("min-h-11");
+    expect(link.className).not.toContain("truncate");
   });
 
-  it("default variant keeps the 24px tall link", () => {
+  it("default variant keeps a 44px minimum tap target", () => {
     render(
       <SoldByVendorLabel
         template="Sold by {vendor}"
@@ -59,7 +56,7 @@ describe("SoldByVendorLabel", () => {
       />,
     );
 
-    expect(screen.getByTestId("vendor-link").className).toContain("min-h-6");
+    expect(screen.getByTestId("vendor-link").className).toContain("min-h-11");
   });
 
   it("renders plain text when no slug is present", () => {

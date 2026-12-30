@@ -283,6 +283,9 @@
         "title": "Popular now",
         "loadMore": "Load more",
         "moreLoaded": "{count} more items loaded.",
+        "unavailableTitle": "Popular picks unavailable",
+        "unavailableBody": "We could not load these products right now. Try again shortly.",
+        "unavailableRetry": "Try again",
         "emptyTitle": "New products are on the way",
         "emptyBody": "Sellers are listing more every week. Meanwhile, browse categories or start selling.",
         "emptyCta": "Sell on Convergeo"

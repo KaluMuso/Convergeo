@@ -20,6 +20,7 @@
   },
   "detail": {
     "title": "Order details",
+    "loading": "Loading your order…",
     "orderId": "Order {id}",
     "vendor": "Seller: {vendor}",
     "fulfilmentPickup": "Pickup",
