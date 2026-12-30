@@ -111,9 +111,9 @@ async function renderForm() {
 
 it("shows a soft warning when weight is too light for the category", async () => {
   await renderForm();
-  fireEvent.change(screen.getByTestId("listing-weight-grams"), { target: { value: "100" } });
+  fireEvent.change(screen.getByTestId("listing-weight-grams"), { target: { value: "40" } });
   const warning = await screen.findByTestId("listing-weight-warning");
-  expect(warning.textContent).toContain("100 g looks light");
+  expect(warning.textContent).toContain("40 g looks light");
   expect(warning.getAttribute("role")).toBe("status");
   expect(warning.getAttribute("aria-live")).toBe("polite");
 });
@@ -133,7 +133,7 @@ it("shows a soft warning when weight is too heavy for the category", async () =>
 
 it("does not warn for a normal weight", async () => {
   await renderForm();
-  fireEvent.change(screen.getByTestId("listing-weight-grams"), { target: { value: "2500" } });
+  fireEvent.change(screen.getByTestId("listing-weight-grams"), { target: { value: "60" } });
   await waitFor(() => expect(screen.queryByTestId("listing-weight-warning")).toBeNull());
 });
 
@@ -146,10 +146,10 @@ it("does not warn when the listing has no resolved category", async () => {
 
 it("still saves when a weight warning is visible", async () => {
   await renderForm();
-  fireEvent.change(screen.getByTestId("listing-weight-grams"), { target: { value: "100" } });
+  fireEvent.change(screen.getByTestId("listing-weight-grams"), { target: { value: "40" } });
   await screen.findByTestId("listing-weight-warning");
   fireEvent.click(screen.getByRole("button", { name: "listings.manage.edit.save" }));
   await waitFor(() => expect(mocks.client.updateListing).toHaveBeenCalled());
   const payload = mocks.client.updateListing.mock.calls[0]?.[1];
-  expect(payload.weight_grams).toBe(100);
+  expect(payload.weight_grams).toBe(40);
 });

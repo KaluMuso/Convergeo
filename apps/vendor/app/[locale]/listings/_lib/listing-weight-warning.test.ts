@@ -11,7 +11,7 @@ const PAPER_CATEGORY_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 
 describe("listingWeightWarningKind", () => {
   it("warns when weight is below the category minimum", () => {
-    expect(listingWeightWarningKind(PAPER.slug, "100")).toBe("too_light");
+    expect(listingWeightWarningKind(PAPER.slug, "40")).toBe("too_light");
   });
 
   it("warns when weight is above the category maximum", () => {
@@ -19,12 +19,12 @@ describe("listingWeightWarningKind", () => {
   });
 
   it("is silent for a plausible weight", () => {
-    expect(listingWeightWarningKind(PAPER.slug, "2500")).toBeNull();
+    expect(listingWeightWarningKind(PAPER.slug, "60")).toBeNull();
   });
 
   it("matches by category slug (not category id)", () => {
-    expect(listingWeightWarningKind(PAPER.slug, "100")).toBe("too_light");
-    expect(listingWeightWarningKind(PAPER_CATEGORY_ID, "100")).toBeNull();
+    expect(listingWeightWarningKind(PAPER.slug, "40")).toBe("too_light");
+    expect(listingWeightWarningKind(PAPER_CATEGORY_ID, "40")).toBeNull();
   });
 
   it("is silent without a mapped category", () => {

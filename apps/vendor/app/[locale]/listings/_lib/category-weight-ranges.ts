@@ -9,7 +9,7 @@ export type CategoryWeightRange = {
 export const CATEGORY_WEIGHT_GRAMS_RANGES: readonly CategoryWeightRange[] = [
   {
     slug: "paper-notebooks",
-    minGrams: 250,
+    minGrams: 50,
     maxGrams: 8_000,
   },
   {
