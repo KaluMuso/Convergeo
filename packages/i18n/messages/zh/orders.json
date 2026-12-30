@@ -31,7 +31,6 @@
     "relatedTitle": "此订单中的其他卖家",
     "back": "返回订单列表",
     "actionsTitle": "收到后",
-    "actionsTitleInTransit": "送达时",
     "requestReturn": "申请退货",
     "openDispute": "报告问题",
     "disputePage": "发起或查看争议",
@@ -254,7 +253,6 @@
   "help": {
     "title": "这个订单需要帮助？",
     "beforeDispatch": "想修改或取消订单？请在发货前带上订单号联系我们。",
-    "beforePickupCollect": "想修改或取消？请在到店取货前带上订单号联系我们。",
     "afterDispatch": "有问题？请带上订单号联系我们。",
     "contactCta": "联系我们"
   },
