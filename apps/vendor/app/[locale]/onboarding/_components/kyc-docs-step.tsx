@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { isValidZmMobile, normalizeZmPhone } from "../_lib/kyc-client";
 import { Button, FormField, Input, Spinner } from "../_lib/ui";
@@ -92,6 +92,13 @@ export function KycDocsStep({
   const continueGateId = useId();
   const legalNameFieldId = useId();
   const selfieCaptureButtonId = useId();
+  const nrcLegendId = useId();
+  const selfieLegendId = useId();
+  const uploadAlertId = useId();
+  const continueButtonId = useId();
+
+  const pendingFocusAfterUploadRef = useRef<KycDocType | null>(null);
+  const pendingFocusAfterUploadErrorRef = useRef<KycDocType | null>(null);
 
   const [uploading, setUploading] = useState<KycDocType | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -144,16 +151,81 @@ export function KycDocsStep({
     (attemptedContinue || touched.legalName || touched.momo) &&
     gateReasons.length > 0;
 
+  const focusCaptureControl = (captureButtonId: string | undefined, legendId: string) => {
+    const button = captureButtonId ? document.getElementById(captureButtonId) : null;
+    if (button instanceof HTMLButtonElement && !button.disabled) {
+      button.focus({ preventScroll: true });
+      return;
+    }
+    document.getElementById(legendId)?.focus({ preventScroll: true });
+  };
+
   const focusAfterUpload = (docType: KycDocType) => {
     if (docType === "nrc" && needsSelfie && !selfiePath) {
-      document.getElementById(selfieCaptureButtonId)?.focus({ preventScroll: true });
+      focusCaptureControl(selfieCaptureButtonId, selfieLegendId);
       return;
+    }
+    if (docType === "selfie" && !selfieMissing && !legalNameMissing && !momoEmpty && !momoInvalid) {
+      const continueBtn = document.getElementById(continueButtonId);
+      if (continueBtn instanceof HTMLButtonElement && !continueBtn.disabled) {
+        continueBtn.focus({ preventScroll: true });
+        return;
+      }
     }
     document.getElementById(legalNameFieldId)?.focus({ preventScroll: true });
   };
 
+  const focusAfterUploadError = (docType: KycDocType) => {
+    const alert = document.getElementById(uploadAlertId);
+    if (alert) {
+      alert.focus({ preventScroll: true });
+      return;
+    }
+    if (docType === "nrc") {
+      focusCaptureControl(undefined, nrcLegendId);
+      return;
+    }
+    focusCaptureControl(selfieCaptureButtonId, selfieLegendId);
+  };
+
+  useEffect(() => {
+    if (uploading !== null) {
+      return;
+    }
+
+    const successDoc = pendingFocusAfterUploadRef.current;
+    if (successDoc) {
+      if (successDoc === "nrc" && nrcMissing) {
+        return;
+      }
+      if (successDoc === "selfie" && selfieMissing) {
+        return;
+      }
+      pendingFocusAfterUploadRef.current = null;
+      focusAfterUpload(successDoc);
+      return;
+    }
+
+    const errorDoc = pendingFocusAfterUploadErrorRef.current;
+    if (errorDoc) {
+      pendingFocusAfterUploadErrorRef.current = null;
+      focusAfterUploadError(errorDoc);
+    }
+  }, [
+    uploading,
+    nrcMissing,
+    selfieMissing,
+    needsSelfie,
+    selfiePath,
+    legalNameMissing,
+    momoEmpty,
+    momoInvalid,
+  ]);
+
   const handleUpload = async (docType: KycDocType, file: File) => {
     setUploadError(null);
+    pendingFocusAfterUploadRef.current = null;
+    pendingFocusAfterUploadErrorRef.current = null;
     setUploading(docType);
     try {
       const path = await onUpload(docType, file);
@@ -162,9 +234,10 @@ export function KycDocsStep({
       } else {
         onSelfieUploaded(path);
       }
-      focusAfterUpload(docType);
+      pendingFocusAfterUploadRef.current = docType;
     } catch {
       setUploadError(labels.uploadFailed);
+      pendingFocusAfterUploadErrorRef.current = docType;
     } finally {
       setUploading(null);
     }
@@ -204,7 +277,13 @@ export function KycDocsStep({
             </div>
           ) : null}
           <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
-            <legend className="font-medium text-text">{labels.nrcLabel}</legend>
+            <legend
+              id={nrcLegendId}
+              tabIndex={-1}
+              className="font-medium text-text outline-none focus-visible:shadow-focusRing"
+            >
+              {labels.nrcLabel}
+            </legend>
             <p className="text-sm text-text-2">{labels.nrcHelp}</p>
             <DocCapture
               captureLabel={labels.capture}
@@ -238,7 +317,13 @@ export function KycDocsStep({
             </div>
           ) : null}
           <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
-            <legend className="font-medium text-text">{labels.selfieLabel}</legend>
+            <legend
+              id={selfieLegendId}
+              tabIndex={-1}
+              className="font-medium text-text outline-none focus-visible:shadow-focusRing"
+            >
+              {labels.selfieLabel}
+            </legend>
             <p className="text-sm text-text-2">{labels.selfieHelp}</p>
             <DocCapture
               captureLabel={labels.capture}
@@ -296,7 +381,12 @@ export function KycDocsStep({
       </FormField>
 
       {uploadError ? (
-        <p role="alert" className="text-sm text-danger">
+        <p
+          id={uploadAlertId}
+          role="alert"
+          tabIndex={-1}
+          className="text-sm text-danger outline-none focus-visible:shadow-focusRing"
+        >
           {uploadError}
         </p>
       ) : null}
@@ -309,6 +399,7 @@ export function KycDocsStep({
       />
 
       <Button
+        id={continueButtonId}
         type="submit"
         className="w-full"
         loading={uploading !== null}
