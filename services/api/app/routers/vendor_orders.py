@@ -612,15 +612,26 @@ def _queue_action_notices(
             order_row: dict[str, Any] = {"id": order_id, "customer_id": customer_id}
             if vendor_id:
                 order_row["vendor_id"] = vendor_id
-            emit_order_lifecycle(
-                service_client.client,
-                event="order_shipped",
-                order_row=order_row,
-                extra={
-                    "tracking_info": "The shop is bringing your order",
-                    "whatsapp_only": True,
-                },
-            )
+            try:
+                emit_order_lifecycle(
+                    service_client.client,
+                    event="order_shipped",
+                    order_row=order_row,
+                    extra={
+                        "tracking_info": "The shop is bringing your order",
+                        "whatsapp_only": True,
+                    },
+                )
+            except Exception as exc:
+                # Type only: lifecycle enqueue can quote the refused row.
+                logger.error(
+                    "shop ship whatsapp lifecycle row not queued",
+                    extra={
+                        "alert": "vendor_order_shop_ship_whatsapp_not_queued",
+                        "order_id": order_id,
+                        "error_type": type(exc).__name__,
+                    },
+                )
             _enqueue_status_notification(
                 service_client,
                 order_id=order_id,

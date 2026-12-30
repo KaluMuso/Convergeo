@@ -130,6 +130,40 @@ def test_shop_own_delivery_queues_one_order_shipped_row(
     assert email_rows[0]["payload"]["to_status"] == "shipped"
 
 
+def test_shop_self_delivery_queues_email_when_whatsapp_lifecycle_raises(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_SEND_ENABLED", "true")
+    wrapped = _service()
+    db_error = RuntimeError("timeout on notification_outbox insert")
+    with (
+        patch.object(vendor_orders, "courier_dispatch_owns_shipping", return_value=False),
+        patch.object(vendor_orders, "emit_order_lifecycle", side_effect=db_error),
+        caplog.at_level("ERROR"),
+    ):
+        vendor_orders._queue_action_notices(
+            wrapped,
+            order_id=ORDER_ID,
+            customer_id=CUSTOMER_ID,
+            vendor_id=VENDOR_ID,
+            from_status="processing",
+            to_status="shipped",
+            note="On the way",
+            fulfilment="delivery",
+            refund_path=False,
+        )
+    assert len(_whatsapp_rows(wrapped.client)) == 0
+    email_rows = [r for r in _outbox(wrapped.client) if r.get("channel") == "email"]
+    assert len(email_rows) == 1
+    assert email_rows[0]["template"] == "order_status_changed"
+    assert email_rows[0]["payload"]["to_status"] == "shipped"
+    alerts = [r for r in caplog.records if getattr(r, "alert", None)]
+    assert [r.alert for r in alerts] == ["vendor_order_shop_ship_whatsapp_not_queued"]  # type: ignore[attr-defined]
+    assert "notification_outbox" not in caplog.text
+    assert "+260" not in caplog.text
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "scenario",
