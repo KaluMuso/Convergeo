@@ -48,6 +48,9 @@ def resolve_handover_secrets(payload: dict[str, Any]) -> dict[str, Any] | None:
     except Exception as exc:
         logger.warning("handover code resolve failed", extra=error_fields())
         raise HandoverResolveTransientError(type(exc).__name__) from exc
+    if isinstance(view, dict) and view.get("handover_code_lookup_failed"):
+        # The code could not be read just now: try again later, do not drop the message.
+        raise HandoverResolveTransientError("handover_code_lookup_failed")
     code = view.get("handover_code") if isinstance(view, dict) else None
     if not isinstance(code, str) or not code:
         return None

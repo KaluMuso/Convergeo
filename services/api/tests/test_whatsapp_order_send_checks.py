@@ -306,3 +306,18 @@ def test_delivered_email_is_queued_before_the_whatsapp_row(
     )
     lifecycle.notify_order_transition(ORDER_ID, "delivered", client=object())
     assert order == ["email", "whatsapp"]
+
+
+@pytest.mark.asyncio
+async def test_failed_code_lookup_keeps_the_message_pending_not_dropped() -> None:
+    stored = _shipped_row_from_courier_pickup()["payload"]
+    client = _fresh_client({**STOPPED, "whatsapp_stop_at": None})
+    _enqueue(client, "order_shipped", {**stored, "recipient_id": "cust-1", "order_id": ORDER_ID})
+    dispatcher, recorders = _dispatcher(client)
+    view = {"handover_code": None, "handover_code_lookup_failed": True}
+    with patch.object(dispatch_service, "party_dispatch_view", return_value=view):
+        await dispatcher.run_batch()
+    row = client.tables["notification_outbox"][0]
+    assert recorders["whatsapp"].sent == []
+    assert not row["payload"].get("_suppressed")
+    assert row["status"] == "pending"
