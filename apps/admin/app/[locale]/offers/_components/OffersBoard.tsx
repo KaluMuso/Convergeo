@@ -1,6 +1,6 @@
 "use client";
 
-import { formatLusakaDateTime } from "@vergeo/i18n";
+import { formatLusakaDateTimeWithYear } from "@vergeo/i18n";
 import { Button } from "@vergeo/ui/src/button";
 import { Modal } from "@vergeo/ui/src/modal";
 import { SearchField } from "@vergeo/ui/src/search-field";
@@ -50,7 +50,7 @@ function formatWhen(value: string | null, locale: string): string | null {
     return null;
   }
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : formatLusakaDateTime(date, locale);
+  return Number.isNaN(date.getTime()) ? null : formatLusakaDateTimeWithYear(date, locale);
 }
 
 export function OffersBoard({ locale }: OffersBoardProps) {
