@@ -299,15 +299,36 @@ function focusListingPhotoUpload(): void {
   browse?.focus();
 }
 
+function photoToolbarActionAvailable(
+  action: PhotoToolbarAction,
+  indexInList: number,
+  totalCount: number,
+  minimumImages: number,
+): boolean {
+  switch (action) {
+    case "move_up":
+      return indexInList > 0;
+    case "move_down":
+      return indexInList < totalCount - 1;
+    case "set_cover":
+      return indexInList > 0;
+    case "remove":
+      return !wouldDropBelowImageMinimum(totalCount, 1, minimumImages);
+    default:
+      return false;
+  }
+}
+
+/** Picks a toolbar button on the same photo that is present and not disabled in the UI. */
 export function resolveUsablePhotoButtonFocus(
   imageId: string,
   indexInList: number,
   totalCount: number,
   preferred: PhotoToolbarAction,
+  minimumImages = 0,
 ): PendingPhotoFocus {
-  const canMoveUp = indexInList > 0;
-  const canMoveDown = indexInList < totalCount - 1;
-  const isCover = indexInList === 0;
+  const available = (action: PhotoToolbarAction) =>
+    photoToolbarActionAvailable(action, indexInList, totalCount, minimumImages);
 
   const pick = (action: PhotoToolbarAction): PendingPhotoFocus => ({
     kind: "button",
@@ -315,27 +336,29 @@ export function resolveUsablePhotoButtonFocus(
     action,
   });
 
-  if (preferred === "move_up" && canMoveUp) {
-    return pick("move_up");
+  if (available(preferred)) {
+    return pick(preferred);
   }
-  if (preferred === "move_down" && canMoveDown) {
+  if (preferred === "move_up" && available("move_down")) {
     return pick("move_down");
   }
-  if (preferred === "move_up" && canMoveDown) {
-    return pick("move_down");
-  }
-  if (preferred === "move_down" && canMoveUp) {
+  if (preferred === "move_down" && available("move_up")) {
     return pick("move_up");
   }
-  if (!isCover) {
-    return pick("set_cover");
+
+  const fallbackOrder: PhotoToolbarAction[] = ["move_down", "move_up", "set_cover", "remove"];
+  for (const action of fallbackOrder) {
+    if (available(action)) {
+      return pick(action);
+    }
   }
-  return pick("remove");
+  return { kind: "upload" };
 }
 
 export function resolvePhotoFocusAfterRemoval(
   sortedBefore: ListingImageRecord[],
   removedIndex: number,
+  minimumImages = 0,
 ): PendingPhotoFocus {
   const remaining = sortedBefore.filter((_, index) => index !== removedIndex);
   if (remaining.length === 0) {
@@ -346,7 +369,13 @@ export function resolvePhotoFocusAfterRemoval(
   if (!target) {
     return { kind: "upload" };
   }
-  return resolveUsablePhotoButtonFocus(target.id, focusIndex, remaining.length, "move_up");
+  return resolveUsablePhotoButtonFocus(
+    target.id,
+    focusIndex,
+    remaining.length,
+    "move_up",
+    minimumImages,
+  );
 }
 
 export function applyPendingPhotoFocus(pending: PendingPhotoFocus | null): void {
@@ -357,9 +386,14 @@ export function applyPendingPhotoFocus(pending: PendingPhotoFocus | null): void 
     focusListingPhotoUpload();
     return;
   }
-  document
-    .querySelector<HTMLElement>(photoActionSelector(pending.imageId, pending.action))
-    ?.focus();
+  const button = document.querySelector<HTMLButtonElement>(
+    photoActionSelector(pending.imageId, pending.action),
+  );
+  if (button && !button.disabled) {
+    button.focus();
+    return;
+  }
+  focusListingPhotoUpload();
 }
 
 export function ImageManager({
@@ -621,6 +655,7 @@ export function ImageManager({
         targetIndex,
         sorted.length,
         direction === -1 ? "move_up" : "move_down",
+        minimumImages,
       );
       const reordered = await apiClient.request<ListingImageRecord[]>(
         `/vendor/listings/${listingId}/images/reorder`,
@@ -631,7 +666,7 @@ export function ImageManager({
       );
       syncImages(reordered);
     },
-    [apiClient, listingId, localImages, syncImages, t],
+    [apiClient, listingId, localImages, minimumImages, syncImages, t],
   );
 
   const setCover = useCallback(
@@ -647,11 +682,13 @@ export function ImageManager({
         setRejectNotice(t("listings.images.illustration.notAPhoto"));
         return;
       }
-      pendingPhotoFocus.current = {
-        kind: "button",
+      pendingPhotoFocus.current = resolveUsablePhotoButtonFocus(
         imageId,
-        action: "set_cover",
-      };
+        0,
+        filtered.length,
+        "set_cover",
+        minimumImages,
+      );
       const reordered = await apiClient.request<ListingImageRecord[]>(
         `/vendor/listings/${listingId}/images/reorder`,
         {
@@ -663,7 +700,7 @@ export function ImageManager({
       );
       syncImages(reordered);
     },
-    [apiClient, listingId, localImages, syncImages, t],
+    [apiClient, listingId, localImages, minimumImages, syncImages, t],
   );
 
   const detachImage = useCallback(
@@ -681,7 +718,7 @@ export function ImageManager({
       const removedIndex = sorted.findIndex((image) => image.id === imageId);
       pendingPhotoFocus.current =
         removedIndex >= 0
-          ? resolvePhotoFocusAfterRemoval(sorted, removedIndex)
+          ? resolvePhotoFocusAfterRemoval(sorted, removedIndex, minimumImages)
           : { kind: "upload" };
       await apiClient.request<void>(`/vendor/listings/${listingId}/images/${imageId}`, {
         method: "DELETE",

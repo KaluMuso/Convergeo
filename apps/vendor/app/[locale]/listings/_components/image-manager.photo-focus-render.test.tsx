@@ -192,4 +192,74 @@ describe("ImageManager photo focus after remove or move", () => {
     });
     expect(photoButton("img-b", "move_up")).toHaveFocus();
   });
+
+  it("focuses a usable control after set as cover", async () => {
+    const user = userEvent.setup();
+    request.mockResolvedValueOnce([
+      { id: "img-b", cloudinary_public_id: "b", position: 1 },
+      { id: "img-a", cloudinary_public_id: "a", position: 2 },
+      { id: "img-c", cloudinary_public_id: "c", position: 3 },
+    ]);
+
+    render(
+      <ImageManager
+        listingId="list-5501"
+        images={threePhotos}
+        getToken={() => "token"}
+        minimumImages={0}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /set_cover, Photo 2/ }));
+
+    await waitFor(() => {
+      expect(focusedIsEnabled()).toBe(true);
+    });
+    expect(photoButton("img-b", "move_down")).toHaveFocus();
+  });
+
+  it("focuses a usable control when removal leaves only the minimum photos", async () => {
+    const user = userEvent.setup();
+    request.mockResolvedValueOnce(undefined);
+
+    render(
+      <ImageManager
+        listingId="list-5501"
+        images={threePhotos}
+        getToken={() => "token"}
+        minimumImages={2}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /remove, Photo 3/ }));
+
+    await waitFor(() => {
+      expect(focusedIsEnabled()).toBe(true);
+    });
+    expect(photoButton("img-b", "move_up")).toHaveFocus();
+    expect(photoButton("img-b", "remove")).toBeDisabled();
+  });
+
+  it("focuses add photo when removal at minimum leaves no usable toolbar action", async () => {
+    const user = userEvent.setup();
+    request.mockResolvedValueOnce(undefined);
+
+    render(
+      <ImageManager
+        listingId="list-5501"
+        images={threePhotos.slice(0, 2)}
+        getToken={() => "token"}
+        minimumImages={1}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /remove, Photo 2/ }));
+
+    await waitFor(() => {
+      expect(focusedIsEnabled()).toBe(true);
+    });
+    expect(
+      document.querySelector('[data-testid="upload-dropzone"] button[type="button"]'),
+    ).toHaveFocus();
+  });
 });
