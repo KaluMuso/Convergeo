@@ -23,7 +23,7 @@ function ordersLeaf(locale: string, dotted: string): string | undefined {
   return typeof node === "string" ? node : undefined;
 }
 
-function runtimeOrdersLeaf(locale: string, dotted: string): string {
+function runtimeOrdersLeaf(locale: string, dotted: string): Promise<string> {
   const parts = dotted.split(".");
   return loadNamespace(locale as "en", "orders").then((orders) => {
     let node: unknown = orders;
