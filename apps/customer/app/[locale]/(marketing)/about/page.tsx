@@ -5,6 +5,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
+import { customerSeoDocumentTitle } from "../../../../lib/page-title";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 
 import type { Metadata } from "next";
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { locale } = await params;
   const t = await getMarketingTranslator(locale);
   return {
-    title: t("meta.title"),
+    title: customerSeoDocumentTitle(t("meta.title")),
     description: t("meta.description"),
     alternates: { canonical: `/${locale}/about` },
     openGraph: {

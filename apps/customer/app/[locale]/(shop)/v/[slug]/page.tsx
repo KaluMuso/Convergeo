@@ -19,6 +19,7 @@ import { redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { customerSeoDocumentTitle } from "../../../../../lib/page-title";
 import { waMeLinkFromRaw } from "../../../../../lib/social/phone";
 import { ShareLinkButton } from "../../../_components/share-link-button";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
@@ -284,8 +285,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     (profile.vendor.logo_url ? vendorOgImageUrl(profile.vendor.logo_url) : "") ||
     (profile.vendor.cover_url ? vendorOgImageUrl(profile.vendor.cover_url) : "");
 
+  const pageTitle = t("profile.shareTitle", { name: profile.vendor.display_name });
   return {
-    title: t("profile.shareTitle", { name: profile.vendor.display_name }),
+    title: customerSeoDocumentTitle(pageTitle),
     description,
     alternates: buildCanonicalAlternates(locale, "v", profile.vendor.slug),
     openGraph: {

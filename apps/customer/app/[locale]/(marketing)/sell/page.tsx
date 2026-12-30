@@ -4,6 +4,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
+import { customerSeoDocumentTitle } from "../../../../lib/page-title";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { readPublicFeatureFlag } from "../../../../lib/shops-pilot-display";
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
@@ -49,7 +50,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const t = await getPitchTranslator(locale);
 
   return {
-    title: t("meta.title"),
+    title: customerSeoDocumentTitle(t("meta.title")),
     description: t("meta.description"),
     alternates: {
       canonical: `/${locale}/sell`,

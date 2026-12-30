@@ -1,6 +1,7 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { vendorTabTitle } from "../../../../lib/page-title";
 import { VendorPage } from "../../_components/vendor-page";
 
 import { ListingCreateFlow } from "./_components/listing-create-flow";
@@ -15,16 +16,15 @@ export function generateStaticParams() {
   return LOCALES.map((locale) => ({ locale }));
 }
 
-export async function generateMetadata({
-  params,
-}: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;
   const vendorMessages = await loadNamespace(locale as Locale, "vendor");
   const listings = vendorMessages.listings as {
-    meta: { title: string; description: string };
+    title: string;
+    meta: { description: string };
   };
   return {
-    title: listings.meta.title,
+    title: vendorTabTitle(listings.title),
     description: listings.meta.description,
     robots: { index: false, follow: false },
   };
