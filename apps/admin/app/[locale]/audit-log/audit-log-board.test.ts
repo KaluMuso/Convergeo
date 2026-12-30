@@ -47,7 +47,7 @@ describe("audit log query builder", () => {
     );
     expect("query" in built && new URLSearchParams(built.query).get("outcome")).toBe("denied");
     expect("query" in built && new URLSearchParams(built.query).get("from")).toBe(
-      "2026-11-01T00:00:00.000Z",
+      "2026-11-01T00:00:00+02:00",
     );
     expect("query" in built && new URLSearchParams(built.query).get("before")).toBe(
       "2026-11-12T10:00:00.000Z",

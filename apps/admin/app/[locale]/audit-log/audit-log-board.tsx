@@ -1,6 +1,10 @@
 "use client";
 
-import { formatLusakaDateTimeWithYearAndSeconds } from "@vergeo/i18n";
+import {
+  formatLusakaDateTimeWithYearAndSeconds,
+  lusakaDayEndIso,
+  lusakaDayStartIso,
+} from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -122,8 +126,16 @@ export function buildAuditQuery(
     params.set("entity_type", filters.entityType);
   }
   if (filters.outcome) params.set("outcome", filters.outcome);
-  if (filters.from) params.set("from", new Date(`${filters.from}T00:00:00Z`).toISOString());
-  if (filters.to) params.set("to", new Date(`${filters.to}T23:59:59Z`).toISOString());
+  if (filters.from) {
+    const start = lusakaDayStartIso(filters.from);
+    if (!start) return { invalid: true };
+    params.set("from", start);
+  }
+  if (filters.to) {
+    const end = lusakaDayEndIso(filters.to);
+    if (!end) return { invalid: true };
+    params.set("to", end);
+  }
   if (cursor) {
     params.set("before", cursor.before);
     params.set("before_id", cursor.beforeId);

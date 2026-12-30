@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTimeWithYear } from "@vergeo/i18n";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { orderStatusTone, StatusChip } from "@vergeo/ui/src/status-chip";
 import { useRouter } from "next/navigation";
@@ -430,7 +430,9 @@ export function OrderSearch({ locale }: OrderSearchProps) {
                       </p>
                       <p className="text-xs text-muted">
                         {formatK(item.total_ngwee ?? 0)} ·{" "}
-                        {formatLusakaDateTime(new Date(item.created_at), locale)}
+                        <span className="break-words [overflow-wrap:anywhere]">
+                          {formatLusakaDateTimeWithYear(new Date(item.created_at), locale)}
+                        </span>
                       </p>
                     </div>
                     <StatusChip
@@ -529,8 +531,8 @@ export function OrderSearch({ locale }: OrderSearchProps) {
                   <td className="px-3 py-3 text-right tabular-nums">
                     {formatK(item.total_ngwee ?? 0)}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-muted">
-                    {formatLusakaDateTime(new Date(item.created_at), locale)}
+                  <td className="max-w-[11rem] px-3 py-3 text-muted break-words [overflow-wrap:anywhere] sm:max-w-none">
+                    {formatLusakaDateTimeWithYear(new Date(item.created_at), locale)}
                   </td>
                   <td className="px-3 py-3 text-right">
                     <button

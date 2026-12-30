@@ -533,6 +533,7 @@ function AccountOnboardingFlow({
   }
 
   const stepKey = stepKeyFromIndex(currentStep);
+  const stepEnterKey = `${sessionGeneration}:${currentStep}`;
   const categoryLabel =
     categoryLabels[draft.businessCategory as BusinessCategory] ?? draft.businessCategory;
   const archetypeLabel =
@@ -576,6 +577,7 @@ function AccountOnboardingFlow({
 
       {stepKey === "business" && !resubmitMode ? (
         <BusinessBasicsStep
+          stepEnterKey={stepEnterKey}
           showExtendedArchetypes={showExtendedArchetypes}
           businessName={draft.businessName}
           businessCategory={draft.businessCategory}
@@ -601,13 +603,18 @@ function AccountOnboardingFlow({
             continue: t("onboarding.business.continue"),
             saving: t("onboarding.business.saving"),
             required: t("onboarding.errors.required"),
+            continueGateLead: t("onboarding.continueGate.lead"),
+            continueGateBusinessName: t("onboarding.continueGate.businessName"),
+            continueGateArchetype: t("onboarding.continueGate.archetype"),
+            continueGateCategory: t("onboarding.continueGate.category"),
           }}
         />
       ) : null}
 
       {stepKey === "kyc" || resubmitMode ? (
         <KycDocsStep
-          key={`${userId}:${sessionGeneration}`}
+          key={`${userId}:${sessionGeneration}:${currentStep}`}
+          stepEnterKey={stepEnterKey}
           momoPhone={draft.momoPhone}
           legalName={draft.legalName}
           nrcPath={draft.nrcPath}
@@ -660,6 +667,11 @@ function AccountOnboardingFlow({
             selfieDone: t("onboarding.kyc.selfieDone"),
             required: t("onboarding.errors.required"),
             invalidPhone: t("onboarding.errors.invalidPhone"),
+            continueGateLead: t("onboarding.continueGate.lead"),
+            continueGateNrc: t("onboarding.continueGate.nrcPhoto"),
+            continueGateSelfie: t("onboarding.continueGate.selfiePhoto"),
+            continueGateLegalName: t("onboarding.continueGate.legalName"),
+            continueGateMomo: t("onboarding.continueGate.momoPhone"),
             quality: {
               heading: t("onboarding.quality.heading"),
               light: t("onboarding.quality.light"),
@@ -673,6 +685,7 @@ function AccountOnboardingFlow({
 
       {stepKey === "review" && !resubmitMode ? (
         <ReviewStep
+          stepEnterKey={stepEnterKey}
           businessName={draft.businessName}
           businessCategory={draft.businessCategory}
           businessCategoryLabel={categoryLabel}

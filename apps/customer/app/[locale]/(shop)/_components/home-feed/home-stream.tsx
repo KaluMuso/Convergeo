@@ -1,3 +1,7 @@
+import { EmptyState } from "@vergeo/ui/src/empty-state";
+import { LinkButton } from "@vergeo/ui/src/link-button";
+import Link from "next/link";
+
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
 import { fetchJson } from "../../../../../lib/fetch-json";
 import { ListingGrid } from "../plp/listing-grid";
@@ -9,6 +13,7 @@ import {
   type FeedListingWire,
   type FeedSection,
   type HomeStreamPage,
+  type HomeStreamUnavailableLabels,
   type StreamLabels,
 } from "./feed-types";
 import { HomeStreamClient } from "./home-stream-client-lazy";
@@ -50,9 +55,10 @@ export function listingIdsOf(sections: FeedSection[]): string[] {
  * "Popular now" stream that follows the admin-configured sections. The first
  * batch is rendered on the server; the client island loads the rest.
  */
-export type HomeStreamSectionLabels = StreamLabels & {
-  empty: HomeStreamEmptyLabels;
-};
+export type HomeStreamSectionLabels = StreamLabels &
+  HomeStreamUnavailableLabels & {
+    empty: HomeStreamEmptyLabels;
+  };
 
 export function HomeListingStream({
   stream,
@@ -68,7 +74,32 @@ export function HomeListingStream({
   labels: HomeStreamSectionLabels;
 }) {
   if (stream.status === "error") {
-    return null;
+    return (
+      <section
+        aria-labelledby="home-stream-title"
+        className="home-rail flex flex-col gap-3 lg:gap-4"
+        data-testid="home-stream-unavailable"
+      >
+        <h2 id="home-stream-title" className="font-display text-h2 text-display-ink">
+          {labels.title}
+        </h2>
+        <EmptyState
+          title={labels.unavailableTitle}
+          body={labels.unavailableBody}
+          action={
+            <LinkButton
+              href={`/${locale}`}
+              variant="primary"
+              className="rounded-lg text-sm"
+              LinkComponent={Link}
+              data-testid="home-stream-unavailable-retry"
+            >
+              {labels.unavailableRetry}
+            </LinkButton>
+          }
+        />
+      </section>
+    );
   }
 
   const page = stream.page;
