@@ -1,73 +1,41 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { stripEnglishPlaceholderPrefix } from "./english-placeholder";
-import checkoutBem from "../messages/bem/checkout.json";
 import checkoutEn from "../messages/en/checkout.json";
-import checkoutFr from "../messages/fr/checkout.json";
-import checkoutNya from "../messages/nya/checkout.json";
-import checkoutZh from "../messages/zh/checkout.json";
+import type { Locale } from "./locales";
+import { clearMessageCache, loadNamespace } from "./request";
 
-type CheckoutMessages = {
+const EN_CART_PILOT_LIMIT = checkoutEn.cart.pilotOrderLimit;
+const EN_PAYMENT_PILOT_LIMIT = checkoutEn.checkout.payment.pilotOrderLimit;
+
+const locales: Locale[] = ["en", "bem", "nya", "fr", "zh"];
+
+type CheckoutRuntime = {
   cart: { pilotOrderLimit: string };
   checkout: { payment: { pilotOrderLimit: string } };
 };
 
-const locales: {
-  id: string;
-  messages: CheckoutMessages;
-  stripPrefix?: boolean;
-  forbid: RegExp;
-  require: RegExp[];
-}[] = [
-  {
-    id: "en",
-    messages: checkoutEn,
-    forbid: /\ba single order\b/i,
-    require: [/checkout/i, /all shops/i],
-  },
-  {
-    id: "bem",
-    messages: checkoutBem,
-    stripPrefix: true,
-    forbid: /\ba single order\b/i,
-    require: [/checkout/i, /all shops/i],
-  },
-  {
-    id: "nya",
-    messages: checkoutNya,
-    stripPrefix: true,
-    forbid: /\ba single order\b/i,
-    require: [/checkout/i, /all shops/i],
-  },
-  {
-    id: "fr",
-    messages: checkoutFr,
-    forbid: /une seule commande/i,
-    require: [/passage en caisse/i, /boutiques/i],
-  },
-  {
-    id: "zh",
-    messages: checkoutZh,
-    forbid: /单笔订单/,
-    require: [/结账/, /店铺/],
-  },
-];
-
-function pilotTemplates(messages: CheckoutMessages, stripPrefix: boolean): string[] {
-  const raw = [messages.cart.pilotOrderLimit, messages.checkout.payment.pilotOrderLimit];
-  return stripPrefix ? raw.map(stripEnglishPlaceholderPrefix) : raw;
+function runtimePilotTemplates(checkout: CheckoutRuntime): [string, string] {
+  return [checkout.cart.pilotOrderLimit, checkout.checkout.payment.pilotOrderLimit];
 }
 
-describe("TASK 57 — pilot checkout cap copy (all locales)", () => {
+describe("TASK 57 — pilot checkout cap copy (runtime, all locales)", () => {
+  beforeEach(() => {
+    clearMessageCache();
+  });
+
   it.each(locales)(
-    "$id describes the whole checkout across all shops, not a single order",
-    ({ messages, stripPrefix, forbid, require }) => {
-      for (const template of pilotTemplates(messages, stripPrefix ?? false)) {
+    "%s shows the new English pilot cap copy without ⚠ on the page",
+    async (locale) => {
+      const checkout = (await loadNamespace(locale, "checkout")) as CheckoutRuntime;
+      for (const template of runtimePilotTemplates(checkout)) {
+        expect(template).toBe(
+          template === checkout.cart.pilotOrderLimit ? EN_CART_PILOT_LIMIT : EN_PAYMENT_PILOT_LIMIT,
+        );
         expect(template).toContain("{limit}");
-        expect(template).not.toMatch(forbid);
-        for (const pattern of require) {
-          expect(template).toMatch(pattern);
-        }
+        expect(template).not.toContain("⚠");
+        expect(template).not.toMatch(/\ba single order\b/i);
+        expect(template).toMatch(/checkout/i);
+        expect(template).toMatch(/all shops/i);
       }
     },
   );
