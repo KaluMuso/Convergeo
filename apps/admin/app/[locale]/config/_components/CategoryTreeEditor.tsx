@@ -191,7 +191,7 @@ export function CategoryTreeEditor() {
       return applyProhibited(pendingConfirm.node, pendingConfirm.next);
     }
     const childCount = childrenByParent.get(pendingConfirm.node.id)?.length ?? 0;
-    if (childCount > 0 && !moveChildrenPrompt) {
+    if (childCount > 0) {
       setMoveChildrenPrompt({
         node: pendingConfirm.node,
         newParentId: pendingConfirm.newParentId,
@@ -199,6 +199,7 @@ export function CategoryTreeEditor() {
       setPendingConfirm(null);
       return true;
     }
+    setMoveChildrenPrompt(null);
     return moveUnderParent(pendingConfirm.node, pendingConfirm.newParentId, false);
   };
 
