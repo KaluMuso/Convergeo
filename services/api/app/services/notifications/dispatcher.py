@@ -1228,7 +1228,21 @@ class NotificationDispatcher:
         except (PinResolveTransientError, HandoverResolveTransientError, AlertFactsUnavailable):
             # Temporary DB/network error: keep the row pending and retry with backoff
             # (terminal `failed` once attempts are exhausted), never silently drop it.
-            return self._retry_unavailable(row_id, fresh, original_payload, now=now)
+            if alert_email:
+                return self._retry_unavailable(row_id, fresh, original_payload, now=now)
+            # An order message whose pickup code or handover code could not be read: after the
+            # last try the buyer still gets the plain email (no code) if the message is true.
+            return self._retry_order_lookup(
+                row_id,
+                fresh,
+                original_payload,
+                lookup="secret",
+                now=now,
+                channel=channel,
+                notif_prefs=notif_prefs,
+                template_name=template_name,
+                payload_dict=payload_dict,
+            )
         if send_payload is None:
             # Token re-issued, order no longer ready, or unresolvable: sending a stale
             # or missing PIN would mislead the customer. Close the row without sending.
@@ -1375,7 +1389,7 @@ class NotificationDispatcher:
             # failed so a crash between the two cannot drop the fallback (the fallback row has
             # its own dedupe key, so a re-run never duplicates it). A worker that no longer
             # owns the row must not report it failed.
-            self._enqueue_channel_fallback(
+            copy_queued = self._enqueue_channel_fallback(
                 dedupe_key=str(fresh.get("dedupe_key", "")),
                 channel=channel,
                 failure_kind=failure_kind,
@@ -1390,6 +1404,14 @@ class NotificationDispatcher:
                 **original_payload,
                 FAILURE_REASON_KEY: failure_reason(result),
             }
+            if not copy_queued:
+                # The next channel could not be queued: say so on the failed row and alert,
+                # so staff see an update that reached nobody.
+                failed_payload[FAILURE_REASON_KEY] = "email_copy_not_queued"
+                logger.error(
+                    "Order message failed and its fallback copy could not be queued",
+                    extra={"alert": "order_message_not_sent", "row_id": row_id},
+                )
             if not self.mark_failed(row_id, attempts=attempts, payload=failed_payload):
                 return "skipped"
             if failure_kind is not FailureKind.PERMANENT:
@@ -1448,8 +1470,11 @@ class NotificationDispatcher:
             )
             return "retried"
         reason = "order_status_unreadable" if lookup == "order" else "email_copy_not_queued"
-        if lookup == "stop":
-            reason = "stop_unreadable_order_unreadable"
+        if lookup == "secret":
+            reason = "pickup_pin_lookup_failed"
+        if lookup in ("stop", "secret") and (lookup == "stop" or channel == "whatsapp"):
+            if lookup == "stop":
+                reason = "stop_unreadable_order_unreadable"
             try:
                 stale = stale_reason(self.client, template_name, payload_dict)
             except SendCheckUnavailable:
@@ -1466,7 +1491,13 @@ class NotificationDispatcher:
                 )
                 if queued:
                     self.mark_suppressed(
-                        row_id, reason="whatsapp_stop_unreadable", payload=original_payload
+                        row_id,
+                        reason=(
+                            "whatsapp_stop_unreadable"
+                            if lookup == "stop"
+                            else "whatsapp_code_unreadable"
+                        ),
+                        payload=original_payload,
                     )
                     return "skipped"
                 reason = "email_copy_not_queued"

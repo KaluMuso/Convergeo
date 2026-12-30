@@ -618,29 +618,43 @@ def _queue_action_notices(
             and not courier_dispatch_owns_shipping(order_id)
         )
         if shop_delivers and whatsapp_send_enabled():
-            # Email first: if the WhatsApp row cannot be queued the buyer still hears by email.
-            _enqueue_status_notification(
-                service_client,
-                order_id=order_id,
-                customer_id=customer_id,
-                from_status=from_status,
-                to_status=to_status,
-                note=note,
-                fulfilment=fulfilment,
-                channel="email",
-            )
+            # Email first. If that insert fails, the WhatsApp row is still queued WITHOUT
+            # "whatsapp_only", so its own email fallback can carry the message: both are
+            # never lost together.
+            email_queued = True
+            try:
+                _enqueue_status_notification(
+                    service_client,
+                    order_id=order_id,
+                    customer_id=customer_id,
+                    from_status=from_status,
+                    to_status=to_status,
+                    note=note,
+                    fulfilment=fulfilment,
+                    channel="email",
+                )
+            except Exception as exc:
+                email_queued = False
+                logger.error(
+                    "shop ship email not queued",
+                    extra={
+                        "alert": "vendor_order_shop_ship_email_not_queued",
+                        "order_id": order_id,
+                        "error_type": type(exc).__name__,
+                    },
+                )
             order_row: dict[str, Any] = {"id": order_id, "customer_id": customer_id}
             if vendor_id:
                 order_row["vendor_id"] = vendor_id
+            extra: dict[str, Any] = {"tracking_info": "The shop is bringing your order"}
+            if email_queued:
+                extra["whatsapp_only"] = True
             try:
                 emit_order_lifecycle(
                     service_client.client,
                     event="order_shipped",
                     order_row=order_row,
-                    extra={
-                        "tracking_info": "The shop is bringing your order",
-                        "whatsapp_only": True,
-                    },
+                    extra=extra,
                 )
             except Exception as exc:
                 # Type only: lifecycle enqueue can quote the refused row.
