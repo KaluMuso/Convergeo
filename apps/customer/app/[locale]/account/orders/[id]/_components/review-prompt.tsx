@@ -4,7 +4,7 @@ import { ApiError, createApiClient } from "@vergeo/config";
 import { Button } from "@vergeo/ui/src/button";
 import { FormField } from "@vergeo/ui/src/form-field";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
 
@@ -59,38 +59,28 @@ type ReviewResponse = {
   rating: number;
 };
 
+function starsAriaLabel(template: string, rating: number): string {
+  return template.replace("{rating}", String(rating));
+}
+
 function StarPicker({
   value,
   onChange,
-  ariaLabel,
+  starsAriaTemplate,
   starFilled,
   starEmpty,
 }: {
   value: number;
   onChange: (rating: number) => void;
-  ariaLabel: string;
+  starsAriaTemplate: string;
   starFilled: string;
   starEmpty: string;
 }) {
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowRight" || event.key === "ArrowUp") {
-      event.preventDefault();
-      onChange(Math.min(5, value + 1));
-    }
-    if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
-      event.preventDefault();
-      onChange(Math.max(1, value - 1));
-    }
-  };
-
   return (
     <div
-      className="inline-flex gap-1 rounded focus-visible:shadow-focusRing focus-visible:outline-none"
+      className="inline-flex gap-1 rounded focus-within:shadow-focusRing focus-within:outline-none"
       role="radiogroup"
-      aria-label={ariaLabel}
-      tabIndex={0}
       data-testid="review-star-picker"
-      onKeyDown={handleKeyDown}
     >
       {Array.from({ length: 5 }, (_, index) => {
         const rating = index + 1;
@@ -106,8 +96,8 @@ function StarPicker({
               name="review-star-rating"
               value={rating}
               checked={checked}
-              tabIndex={-1}
               onChange={() => onChange(rating)}
+              aria-label={starsAriaLabel(starsAriaTemplate, rating)}
               className="sr-only"
             />
             <span aria-hidden className={filled ? "text-warning" : "text-text-3"}>
@@ -263,7 +253,7 @@ export function ReviewPromptBlock({
               <StarPicker
                 value={rating}
                 onChange={setRating}
-                ariaLabel={labels.starsAria.replace("{rating}", String(rating))}
+                starsAriaTemplate={labels.starsAria}
                 starFilled={labels.starFilled}
                 starEmpty={labels.starEmpty}
               />

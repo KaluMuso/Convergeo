@@ -25,6 +25,7 @@ export function AccountListBoundary({
   const t = useTranslations("account.listStates");
   const [hydrated, setHydrated] = useState(false);
   const [syncTimedOut, setSyncTimedOut] = useState(false);
+  const [syncRetryEpoch, setSyncRetryEpoch] = useState(0);
   const refreshedGeneration = useRef<number | null>(null);
 
   // A stale RSC payload can mount after an account change. Recheck before its
@@ -41,7 +42,7 @@ export function AccountListBoundary({
     }
     const timeoutId = window.setTimeout(() => setSyncTimedOut(true), ACCOUNT_LIST_SYNC_TIMEOUT_MS);
     return () => window.clearTimeout(timeoutId);
-  }, [awaitingSync, generation]);
+  }, [awaitingSync, generation, syncRetryEpoch]);
 
   useEffect(() => {
     if (!hydrated || loading || matches || refreshedGeneration.current === generation) return;
@@ -62,6 +63,7 @@ export function AccountListBoundary({
         retryLabel={t("retry")}
         onRetry={() => {
           setSyncTimedOut(false);
+          setSyncRetryEpoch((epoch) => epoch + 1);
           router.refresh();
         }}
         data-testid="account-list-sync-error"

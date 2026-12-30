@@ -45,7 +45,48 @@ afterEach(() => {
 });
 
 describe("ReviewPromptBlock star picker accessibility", () => {
-  it("exposes one tab stop and moves selection with arrow keys", async () => {
+  it("names each star radio and shows a focus-within ring on native tab stops", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        jsonResponse([
+          {
+            order_item_id: "f0000000-0000-0000-0000-000000000001",
+            title: "Power bank",
+            review_id: null,
+            rating: null,
+            body: null,
+            can_review: true,
+            can_edit: false,
+          },
+        ]),
+      ),
+    );
+
+    render(
+      <ReviewPromptBlock orderId="o1" accessToken="token" status="delivered" labels={labels} />,
+    );
+
+    await waitFor(() => expect(screen.getByRole("radiogroup")).toBeInTheDocument());
+
+    const group = screen.getByRole("radiogroup");
+    expect(group).not.toHaveAttribute("tabindex");
+    expect(group).toHaveClass("focus-within:shadow-focusRing");
+
+    for (let rating = 1; rating <= 5; rating += 1) {
+      expect(screen.getByRole("radio", { name: `${rating} stars` })).toBeInTheDocument();
+    }
+
+    const inputs = group.querySelectorAll("input[type='radio']");
+    expect(inputs).toHaveLength(5);
+    for (const input of inputs) {
+      expect(input).not.toHaveAttribute("tabindex", "-1");
+    }
+
+    expect(screen.getByRole("radio", { name: "5 stars", checked: true })).toBeInTheDocument();
+  });
+
+  it("moves selection with arrow keys when a star radio is focused", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
@@ -70,17 +111,8 @@ describe("ReviewPromptBlock star picker accessibility", () => {
 
     await waitFor(() => expect(screen.getByRole("radiogroup")).toBeInTheDocument());
 
-    const group = screen.getByRole("radiogroup");
-    expect(group).toHaveAttribute("tabindex", "0");
-    expect(group).toHaveClass("focus-visible:shadow-focusRing");
-    const inputs = group.querySelectorAll("input[type='radio']");
-    expect(inputs).toHaveLength(5);
-    for (const input of inputs) {
-      expect(input).toHaveAttribute("tabindex", "-1");
-    }
-
-    group.focus();
+    screen.getByRole("radio", { name: "5 stars" }).focus();
     await user.keyboard("{ArrowLeft}");
-    expect(screen.getByRole("radio", { checked: true })).toHaveAttribute("value", "4");
+    expect(screen.getByRole("radio", { name: "4 stars", checked: true })).toBeInTheDocument();
   });
 });

@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import accountMessages from "../../../../../../packages/i18n/messages/en/account.json";
 
+const refresh = vi.fn();
+
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh }),
 }));
 
 const sessionState = {
@@ -34,6 +36,7 @@ import { ACCOUNT_LIST_SYNC_TIMEOUT_MS, AccountListBoundary } from "./account-lis
 describe("AccountListBoundary sync timeout", () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    refresh.mockReset();
     sessionState.session = { user: { id: "other-user" } };
     sessionState.loading = false;
   });
@@ -63,5 +66,38 @@ describe("AccountListBoundary sync timeout", () => {
       screen.getByRole("button", { name: accountMessages.listStates.retry }),
     ).toBeInTheDocument();
     expect(screen.queryByTestId("account-list-sync-loading")).not.toBeInTheDocument();
+  });
+
+  it("restarts the sync timeout on each Try again", () => {
+    render(
+      <AccountListBoundary accountId="acct-1">
+        <p>Server orders list</p>
+      </AccountListBoundary>,
+    );
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      act(() => {
+        vi.advanceTimersByTime(ACCOUNT_LIST_SYNC_TIMEOUT_MS);
+      });
+
+      expect(screen.getByTestId("account-list-sync-error")).toBeInTheDocument();
+
+      const refreshCallsBeforeRetry = refresh.mock.calls.length;
+      fireEvent.click(screen.getByRole("button", { name: accountMessages.listStates.retry }));
+      expect(refresh.mock.calls.length).toBe(refreshCallsBeforeRetry + 1);
+      expect(screen.getByTestId("account-list-sync-loading")).toBeInTheDocument();
+      expect(screen.queryByTestId("account-list-sync-error")).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(ACCOUNT_LIST_SYNC_TIMEOUT_MS - 1);
+      });
+      expect(screen.getByTestId("account-list-sync-loading")).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+    }
+
+    expect(screen.getByTestId("account-list-sync-error")).toBeInTheDocument();
   });
 });
