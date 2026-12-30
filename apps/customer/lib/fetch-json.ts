@@ -130,6 +130,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
 
   let attempt = 0;
   let lastError: unknown;
+  let lastResponse: Response | undefined;
   /** Set when this request retries; fetchRead logs its own connection retries. */
   let firstRetryErrorType: string | undefined;
 
@@ -153,11 +154,12 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
     const composed = signals.length > 0 ? composeSignals(signals) : null;
     const attemptSignal = composed?.signal;
 
+    let response: Response | undefined;
     try {
       // Connection retry lives in fetchRead on the first attempt only so a 5xx
       // or timeout retry cannot stack a second fetchRead pass (max two fetches).
       const request = attempt === 0 ? fetchRead : fetch;
-      const response = await request(url, {
+      response = await request(url, {
         ...init,
         signal: attemptSignal,
         headers: {
@@ -188,11 +190,11 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
         throw new FetchHttpError(response.status, url);
       }
 
+      const data = (await response.json()) as T;
       if (firstRetryErrorType !== undefined) {
         logPageReadRetry(routeLabelFromUrl(url), firstRetryErrorType, true);
       }
-
-      return (await response.json()) as T;
+      return data;
     } catch (error) {
       if (error instanceof FetchHttpError) {
         // Deterministic HTTP error — never retry, regardless of budget.
@@ -205,8 +207,12 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
         throw error;
       }
       lastError = error;
-      // fetchRead already retried and logged; never a third attempt from fetchJson.
-      if (hasUsedRetry(error)) {
+      if (response !== undefined) {
+        lastResponse = response;
+      }
+      // fetchRead already retried (including a body read on the retried response);
+      // never a third attempt from fetchJson.
+      if (hasUsedRetry(error) || hasUsedRetry(response)) {
         break;
       }
       if (firstRetryErrorType === undefined) {
@@ -233,7 +239,11 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
     }
   }
 
-  if (firstRetryErrorType !== undefined && !hasUsedRetry(lastError)) {
+  if (
+    firstRetryErrorType !== undefined &&
+    !hasUsedRetry(lastError) &&
+    !hasUsedRetry(lastResponse)
+  ) {
     logPageReadRetry(routeLabelFromUrl(url), firstRetryErrorType, false);
   }
 
