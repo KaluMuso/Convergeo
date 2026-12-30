@@ -69,8 +69,8 @@ tests/test_search_product_price_projection.py empty-database replays-migrations
 tests/test_social_contacts_db.py
 tests/test_staging_cod_fixture.py empty-database replays-migrations
 tests/test_sweepers.py
-tests/test_telemetry_views.py
 tests/test_t35_momo_retry_paid_once_stock_once_db.py
+tests/test_telemetry_views.py
 tests/test_undo_confirm_vs_courier_booking_pg.py
 tests/test_unified_checkout_db.py
 tests/test_unpaid_order_cancel.py
