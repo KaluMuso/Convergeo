@@ -2332,6 +2332,9 @@
       "cancel": "Cancel event",
       "cancelling": "Cancelling…",
       "cancelSuccess": "Event cancelled.",
+      "cancelConfirmTitle": "Are you sure?",
+      "cancelConfirmKeep": "Keep event",
+      "cancelConfirmAction": "Cancel event",
       "end": "Mark as ended",
       "ending": "Ending…",
       "endSuccess": "Event marked as ended."

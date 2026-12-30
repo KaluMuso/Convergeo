@@ -23,9 +23,11 @@ import {
   type EventVisibility,
   type PlatformFeePayer,
 } from "../_lib/events-client";
+import { isoToLusakaDatetimeLocal, lusakaDatetimeLocalToIso } from "../_lib/lusaka-datetime-local";
 import { isNotOrganiserError } from "../_lib/organiser-gate";
 import { Button, FormField, Input, Select, Spinner } from "../_lib/ui";
 
+import { EventCancelDialog } from "./event-cancel-dialog";
 import { EventToolLinks } from "./event-tool-links";
 import { EventImagePicker } from "./image-picker";
 import {
@@ -76,7 +78,7 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
     initialEvent?.recurrence_timezone ?? "Africa/Lusaka",
   );
   const [recurrenceUntil, setRecurrenceUntil] = useState(
-    initialEvent?.recurrence_until ? initialEvent.recurrence_until.slice(0, 16) : "",
+    isoToLusakaDatetimeLocal(initialEvent?.recurrence_until),
   );
   const [recurrenceHorizonDays, setRecurrenceHorizonDays] = useState(
     String(initialEvent?.recurrence_horizon_days ?? 90),
@@ -98,6 +100,8 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
   const [error, setError] = useState<string | null>(null);
   const [notOrganiser, setNotOrganiser] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
+  const [cancelDialogError, setCancelDialogError] = useState<string | null>(null);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const eventsClient = useMemo(() => createEventsClient(getToken), [getToken]);
@@ -144,9 +148,7 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
     setAccessCode("");
     setRecurrenceRule(initialEvent.recurrence_rule ?? "");
     setRecurrenceTimezone(initialEvent.recurrence_timezone ?? "Africa/Lusaka");
-    setRecurrenceUntil(
-      initialEvent.recurrence_until ? initialEvent.recurrence_until.slice(0, 16) : "",
-    );
+    setRecurrenceUntil(isoToLusakaDatetimeLocal(initialEvent.recurrence_until));
     setRecurrenceHorizonDays(String(initialEvent.recurrence_horizon_days ?? 90));
     setPlatformFeePayer(initialEvent.platform_fee_payer ?? "organiser");
     setCity(initialEvent.city ?? "");
@@ -172,7 +174,7 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
       ? {
           recurrence_rule: recurrenceRule.trim() || null,
           recurrence_timezone: recurrenceTimezone.trim() || null,
-          recurrence_until: recurrenceUntil ? new Date(recurrenceUntil).toISOString() : null,
+          recurrence_until: recurrenceUntil ? lusakaDatetimeLocalToIso(recurrenceUntil) : null,
           recurrence_horizon_days: Number.parseInt(recurrenceHorizonDays, 10) || 90,
         }
       : {}),
@@ -250,7 +252,17 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
     }
   };
 
-  const runAction = async (action: "publish" | "cancel" | "end") => {
+  const openCancelDialog = () => {
+    setCancelDialogError(null);
+    setCancelDialogOpen(true);
+  };
+
+  const closeCancelDialog = useCallback(() => {
+    setCancelDialogOpen(false);
+    setCancelDialogError(null);
+  }, []);
+
+  const runAction = async (action: "publish" | "end") => {
     if (!eventId) {
       return;
     }
@@ -261,9 +273,7 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
       const response =
         action === "publish"
           ? await eventsClient.publishEvent(eventId)
-          : action === "cancel"
-            ? await eventsClient.cancelEvent(eventId)
-            : await eventsClient.endEvent(eventId);
+          : await eventsClient.endEvent(eventId);
       setStatus(response.event.status);
       setNotice(t(`events.actions.${action}Success`));
     } catch {
@@ -272,6 +282,26 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
       setActionLoading(null);
     }
   };
+
+  const confirmCancelEvent = useCallback(async () => {
+    if (!eventId) {
+      return;
+    }
+    setActionLoading("cancel");
+    setCancelDialogError(null);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await eventsClient.cancelEvent(eventId);
+      setStatus(response.event.status);
+      setCancelDialogOpen(false);
+      setNotice(t("events.actions.cancelSuccess"));
+    } catch {
+      setCancelDialogError(t("events.errors.actionFailed"));
+    } finally {
+      setActionLoading(null);
+    }
+  }, [eventId, eventsClient, t]);
 
   if (sessionLoading) {
     return (
@@ -573,10 +603,11 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
             <Button
               type="button"
               variant="ghost"
-              onClick={() => void runAction("cancel")}
+              onClick={() => openCancelDialog()}
               disabled={saving || actionLoading !== null}
               loading={actionLoading === "cancel"}
               loadingLabel={t("events.actions.cancelling")}
+              data-testid="event-cancel-published"
             >
               {t("events.actions.cancel")}
             </Button>
@@ -587,10 +618,11 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
           <Button
             type="button"
             variant="ghost"
-            onClick={() => void runAction("cancel")}
+            onClick={() => openCancelDialog()}
             disabled={saving || actionLoading !== null}
             loading={actionLoading === "cancel"}
             loadingLabel={t("events.actions.cancelling")}
+            data-testid="event-cancel-draft"
           >
             {t("events.actions.cancel")}
           </Button>
@@ -600,6 +632,22 @@ export function EventForm({ locale, mode, eventId, initialEvent }: EventFormProp
           {t("events.form.backToList")}
         </Link>
       </div>
+
+      {mode === "edit" ? (
+        <EventCancelDialog
+          open={cancelDialogOpen}
+          onClose={closeCancelDialog}
+          eventTitle={title.trim() || t("events.collab.untitled")}
+          title={t("events.actions.cancelConfirmTitle")}
+          keepLabel={t("events.actions.cancelConfirmKeep")}
+          confirmLabel={t("events.actions.cancelConfirmAction")}
+          cancellingLabel={t("events.actions.cancelling")}
+          error={cancelDialogError}
+          pending={actionLoading === "cancel"}
+          onConfirm={confirmCancelEvent}
+          data-testid="event-cancel-dialog"
+        />
+      ) : null}
     </div>
   );
 }
