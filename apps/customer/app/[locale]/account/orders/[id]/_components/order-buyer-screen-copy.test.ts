@@ -24,6 +24,15 @@ describe("orderHelpBodyKey", () => {
   it("keeps before-dispatch copy for delivery orders still at the seller", () => {
     expect(orderHelpBodyKey("ready", "delivery")).toBe("help.beforeDispatch");
   });
+
+  it.each(["placed", "confirmed", "processing"] as const)(
+    "uses shop-collection help for pickup while status is %s (never sent-out wording)",
+    (status) => {
+      expect(orderHelpBodyKey(status, "pickup")).toBe("help.beforePickupCollect");
+      const body = nestedMessage(orderHelpBodyKey(status, "pickup"));
+      expect(body.toLowerCase()).not.toContain("sent out");
+    },
+  );
 });
 
 describe("postDeliveryActionsTitleKey", () => {

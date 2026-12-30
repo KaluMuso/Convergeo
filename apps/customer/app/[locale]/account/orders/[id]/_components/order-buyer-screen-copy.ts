@@ -8,7 +8,7 @@ export function orderHelpBodyKey(status: string, fulfilment: string): OrderHelpB
   if (!BEFORE_DISPATCH_STATUSES.includes(status as (typeof BEFORE_DISPATCH_STATUSES)[number])) {
     return "help.afterDispatch";
   }
-  if (fulfilment === "pickup" && status === "ready") {
+  if (fulfilment === "pickup") {
     return "help.beforePickupCollect";
   }
   return "help.beforeDispatch";

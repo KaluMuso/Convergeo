@@ -31,6 +31,7 @@
     "relatedTitle": "Autres vendeurs de cette commande",
     "back": "Retour aux commandes",
     "actionsTitle": "Après la réception",
+    "actionsTitleInTransit": "À l'arrivée",
     "requestReturn": "Demander un retour",
     "openDispute": "Signaler un problème",
     "disputePage": "Ouvrir ou voir le litige",
@@ -253,6 +254,7 @@
   "help": {
     "title": "Besoin d'aide pour cette commande ?",
     "beforeDispatch": "Vous voulez modifier ou annuler ? Contactez-nous avec votre numéro de commande avant l'envoi.",
+    "beforePickupCollect": "Vous voulez modifier ou annuler ? Contactez-nous avec votre numéro de commande avant de retirer votre commande en magasin.",
     "afterDispatch": "Un problème ? Contactez-nous avec votre numéro de commande.",
     "contactCta": "Nous contacter"
   },
