@@ -10,7 +10,10 @@ import type { Root } from "react-dom/client";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
+vi.mock("next-intl", () => ({
+  useLocale: () => "en",
+  useTranslations: () => (key: string) => key,
+}));
 vi.mock("../../_components/ConfirmModal", () => ({ ConfirmModal: () => null }));
 vi.mock("./api", () => ({ kycApi: { request: vi.fn() } }));
 
