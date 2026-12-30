@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import vendorMessages from "../../../../../../../packages/i18n/messages/en/vendor.json";
+import { isValidZmwDecimal, zmwDecimalToNgwee } from "../_lib/money";
 
 import {
   DEFAULT_LISTING_FIELDS,
@@ -8,7 +9,6 @@ import {
   parseListingFieldValues,
   type ListingFieldLabels,
 } from "./listing-fields";
-import { isValidZmwDecimal, zmwDecimalToNgwee } from "../_lib/money";
 
 const labels: ListingFieldLabels = {
   ...vendorMessages.listings.fields,
