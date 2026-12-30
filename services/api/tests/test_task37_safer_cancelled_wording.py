@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from app.services.notifications import web_push as wp
 from app.services.notifications.adapters.email import render_email_html
@@ -11,6 +14,7 @@ from app.services.notifications.order_cancelled_copy import ORDER_CANCELLED_PAYM
 from app.services.notifications.templates.sms import render_sms_body
 
 _REFUND_PROMISE_MARKERS = ("refund", "refunded", "rembours", "退还")
+_LOCALES = ("en", "fr", "zh", "bem", "nya")
 
 PAYLOAD: dict[str, Any] = {
     "order_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -62,16 +66,43 @@ def test_cancelled_sms_keeps_explicit_refund_detail() -> None:
     assert custom in body
 
 
-def test_cancelled_push_default_has_no_refund_promise() -> None:
-    notification = {
+def _notifications_path(locale: str) -> Path:
+    return _repo_root() / "packages/i18n/messages" / locale / "notifications.json"
+
+
+def _customer_cancelled_notification() -> dict[str, Any]:
+    return {
         "id": "n-1",
         "audience": "customer",
         "i18n_key": "notifications.inApp.customer.order_cancelled",
         "params": {"ref": PAYLOAD["order_reference"]},
         "link_path": "/account/orders/x",
     }
-    payload = wp.build_payload(notification, locale="en", badge=None)
+
+
+@pytest.mark.parametrize("locale", _LOCALES)
+def test_cancelled_sms_catalog_default_has_no_refund_promise(locale: str) -> None:
+    data = json.loads(_notifications_path(locale).read_text("utf-8"))
+    template = data["sms"]["order_cancelled"]["body"]
+    body = template.format(order_reference=PAYLOAD["order_reference"])
+    _assert_no_refund_promise(body)
+
+
+@pytest.mark.parametrize("locale", _LOCALES)
+def test_cancelled_in_app_catalog_default_has_no_refund_promise(locale: str) -> None:
+    data = json.loads(_notifications_path(locale).read_text("utf-8"))
+    body = data["inApp"]["customer"]["order_cancelled"].format(ref=PAYLOAD["order_reference"])
+    _assert_no_refund_promise(body)
+
+
+@pytest.mark.parametrize("locale", _LOCALES)
+def test_cancelled_push_default_has_no_refund_promise(locale: str) -> None:
+    payload = wp.build_payload(_customer_cancelled_notification(), locale=locale, badge=None)
     _assert_no_refund_promise(payload["body"])
+
+
+def test_cancelled_push_english_uses_safer_line() -> None:
+    payload = wp.build_payload(_customer_cancelled_notification(), locale="en", badge=None)
     assert ORDER_CANCELLED_PAYMENT_NEXT_STEP in payload["body"]
 
 
