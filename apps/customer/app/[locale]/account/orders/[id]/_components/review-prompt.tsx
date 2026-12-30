@@ -66,12 +66,14 @@ function starsAriaLabel(template: string, rating: number): string {
 function StarPicker({
   value,
   onChange,
+  ratingLabel,
   starsAriaTemplate,
   starFilled,
   starEmpty,
 }: {
   value: number;
   onChange: (rating: number) => void;
+  ratingLabel: string;
   starsAriaTemplate: string;
   starFilled: string;
   starEmpty: string;
@@ -80,6 +82,7 @@ function StarPicker({
     <div
       className="inline-flex gap-1 rounded focus-within:shadow-focusRing focus-within:outline-none"
       role="radiogroup"
+      aria-label={ratingLabel}
       data-testid="review-star-picker"
     >
       {Array.from({ length: 5 }, (_, index) => {
@@ -253,6 +256,7 @@ export function ReviewPromptBlock({
               <StarPicker
                 value={rating}
                 onChange={setRating}
+                ratingLabel={labels.ratingLabel}
                 starsAriaTemplate={labels.starsAria}
                 starFilled={labels.starFilled}
                 starEmpty={labels.starEmpty}

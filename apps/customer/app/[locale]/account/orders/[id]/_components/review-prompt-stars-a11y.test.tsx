@@ -69,7 +69,7 @@ describe("ReviewPromptBlock star picker accessibility", () => {
 
     await waitFor(() => expect(screen.getByRole("radiogroup")).toBeInTheDocument());
 
-    const group = screen.getByRole("radiogroup");
+    const group = screen.getByRole("radiogroup", { name: labels.ratingLabel });
     expect(group).not.toHaveAttribute("tabindex");
     expect(group).toHaveClass("focus-within:shadow-focusRing");
 
