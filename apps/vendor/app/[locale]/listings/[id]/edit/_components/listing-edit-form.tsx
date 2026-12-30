@@ -92,6 +92,8 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [weightError, setWeightError] = useState<string | null>(null);
+  const [compareAtError, setCompareAtError] = useState<string | null>(null);
+  const [returnWindowError, setReturnWindowError] = useState<string | null>(null);
   const [invalidFocusGeneration, setInvalidFocusGeneration] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -106,7 +108,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
       focusFirstInvalid(formRootRef.current ?? document);
     });
     return () => cancelAnimationFrame(frame);
-  }, [invalidFocusGeneration, fieldErrors, weightError]);
+  }, [invalidFocusGeneration, fieldErrors, weightError, compareAtError, returnWindowError]);
 
   // What the shop last loaded or saved. Publish, Pause and Resume send only the status, so
   // they must not run while the form holds edits that were never saved.
@@ -277,6 +279,8 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
     const clientErrors = listingFieldErrors(fieldValues, fieldLabels);
     if (Object.keys(clientErrors).length > 0) {
       setWeightError(null);
+      setCompareAtError(null);
+      setReturnWindowError(null);
       setFieldErrors(clientErrors);
       setError(t("listings.errors.draftInvalid"));
       setInvalidFocusGeneration((value) => value + 1);
@@ -284,6 +288,8 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
     }
     setFieldErrors({});
     setWeightError(null);
+    setCompareAtError(null);
+    setReturnWindowError(null);
     const priceTiers = buildPriceTiers();
     if (fieldValues.wholesale && priceTiers === null) {
       setError(t("listings.errors.invalid_tiers"));
@@ -298,7 +304,10 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
       return;
     }
     if (returnable && !returnWindowHours) {
-      setError(t("listings.manage.errors.returnWindowRequired"));
+      const message = t("listings.manage.errors.returnWindowRequired");
+      setReturnWindowError(message);
+      setError(message);
+      setInvalidFocusGeneration((value) => value + 1);
       return;
     }
     const trimmedWeight = weightGrams.trim();
@@ -318,7 +327,19 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
     }
     const trimmedCompareAt = compareAtZmw.trim();
     if (trimmedCompareAt !== "" && !isValidZmwDecimal(trimmedCompareAt)) {
-      setError(t("listings.manage.edit.compareAtInvalid"));
+      const message = t("listings.manage.edit.compareAtInvalid");
+      setCompareAtError(message);
+      setError(message);
+      setInvalidFocusGeneration((value) => value + 1);
+      return;
+    }
+    const parsed = parseListingFieldValues(fieldValues);
+    const compareAtNgwee = trimmedCompareAt === "" ? null : zmwDecimalToNgwee(trimmedCompareAt);
+    if (compareAtNgwee !== null && compareAtNgwee <= parsed.priceNgwee) {
+      const message = t("listings.manage.edit.compareAtTooLow");
+      setCompareAtError(message);
+      setError(message);
+      setInvalidFocusGeneration((value) => value + 1);
       return;
     }
 
@@ -327,12 +348,6 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
     setError(null);
     setNotice(null);
     try {
-      const parsed = parseListingFieldValues(fieldValues);
-      const compareAtNgwee = trimmedCompareAt === "" ? null : zmwDecimalToNgwee(trimmedCompareAt);
-      if (compareAtNgwee !== null && compareAtNgwee <= parsed.priceNgwee) {
-        setError(t("listings.manage.edit.compareAtTooLow"));
-        return;
-      }
       const response = await manageClient.updateListing(listingId, {
         price_ngwee: parsed.priceNgwee,
         compare_at_ngwee: compareAtNgwee,
@@ -608,12 +623,16 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
             <FormField
               label={t("listings.manage.edit.compareAtLabel")}
               helpText={t("listings.manage.edit.compareAtHelp")}
+              errorMessage={compareAtError ?? undefined}
             >
               <Input
                 inputMode="decimal"
                 placeholder={fieldLabels.pricePlaceholder}
                 value={compareAtZmw}
-                onChange={(event) => setCompareAtZmw(event.target.value)}
+                onChange={(event) => {
+                  setCompareAtZmw(event.target.value);
+                  setCompareAtError(null);
+                }}
               />
             </FormField>
 
@@ -628,15 +647,24 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
                 <Switch
                   label={t("listings.manage.edit.returnableLabel")}
                   checked={returnable}
-                  onChange={(event) => setReturnable(event.target.checked)}
+                  onChange={(event) => {
+                    setReturnable(event.target.checked);
+                    setReturnWindowError(null);
+                  }}
                 />
               </div>
               {returnable ? (
-                <FormField label={t("listings.manage.edit.returnWindowLabel")}>
+                <FormField
+                  label={t("listings.manage.edit.returnWindowLabel")}
+                  errorMessage={returnWindowError ?? undefined}
+                >
                   <Input
                     inputMode="numeric"
                     value={returnWindowHours}
-                    onChange={(event) => setReturnWindowHours(event.target.value)}
+                    onChange={(event) => {
+                      setReturnWindowHours(event.target.value);
+                      setReturnWindowError(null);
+                    }}
                   />
                 </FormField>
               ) : null}

@@ -44,4 +44,48 @@ describe("StockEditor validation focus", () => {
     expect(delta).toHaveAttribute("aria-invalid", "true");
     expect(adjustStock).not.toHaveBeenCalled();
   });
+
+  it("focuses the reason field when the reason is missing and shows one message", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const adjustStock = vi.fn();
+    const client = {
+      getStock: vi.fn().mockResolvedValue(snapshot),
+      adjustStock,
+    } as unknown as ReturnType<typeof createManageClient>;
+    render(<StockEditor listingId="listing" ownerId="owner" client={client} />);
+    const delta = await screen.findByTestId("stock-delta-input");
+    const reason = screen.getByLabelText("reason");
+    fireEvent.change(delta, { target: { value: "2" } });
+    fireEvent.click(screen.getByTestId("stock-apply"));
+    await waitFor(() => expect(reason).toHaveFocus());
+    expect(reason).toHaveAttribute("aria-invalid", "true");
+    expect(delta).not.toHaveAttribute("aria-invalid", "true");
+    expect(screen.getAllByText("invalid")).toHaveLength(1);
+    expect(adjustStock).not.toHaveBeenCalled();
+  });
+
+  it("focuses the branch field when no branch is selected and shows one message", async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const branchSnapshot: StockContext = {
+      ...snapshot,
+      branch_tracked: true,
+      branches: [{ location_id: "branch-a", label: "Branch A", stock_qty: 10, active: true }],
+    };
+    const adjustStock = vi.fn();
+    const client = {
+      getStock: vi.fn().mockResolvedValue(branchSnapshot),
+      adjustStock,
+    } as unknown as ReturnType<typeof createManageClient>;
+    render(<StockEditor listingId="listing" ownerId="owner" client={client} />);
+    const delta = await screen.findByTestId("stock-delta-input");
+    const branch = await screen.findByLabelText("branch");
+    fireEvent.change(delta, { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("reason"), { target: { value: "count" } });
+    fireEvent.click(screen.getByTestId("stock-apply"));
+    await waitFor(() => expect(branch).toHaveFocus());
+    expect(branch).toHaveAttribute("aria-invalid", "true");
+    expect(delta).not.toHaveAttribute("aria-invalid", "true");
+    expect(screen.getAllByText("invalid")).toHaveLength(1);
+    expect(adjustStock).not.toHaveBeenCalled();
+  });
 });

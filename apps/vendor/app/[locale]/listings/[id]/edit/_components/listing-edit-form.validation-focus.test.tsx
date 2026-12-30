@@ -108,4 +108,37 @@ describe("ListingEditForm validation focus", () => {
     expect(weight.getAttribute("aria-describedby") ?? "").toContain("-error");
     expect(mocks.client.updateListing).not.toHaveBeenCalled();
   });
+
+  it("focuses compare-at with aria-invalid when compare-at format is invalid", async () => {
+    render(<ListingEditForm locale="en" listingId="listing" />);
+    const compareAt = await screen.findByLabelText("listings.manage.edit.compareAtLabel");
+    fireEvent.change(compareAt, { target: { value: "bad-compare" } });
+    fireEvent.click(screen.getByTestId("listing-edit-save"));
+    await waitFor(() => expect(compareAt).toHaveFocus());
+    expect(compareAt).toHaveAttribute("aria-invalid", "true");
+    expect(compareAt.getAttribute("aria-describedby") ?? "").toContain("-error");
+    expect(mocks.client.updateListing).not.toHaveBeenCalled();
+  });
+
+  it("focuses compare-at when compare-at is not higher than price", async () => {
+    render(<ListingEditForm locale="en" listingId="listing" />);
+    const compareAt = await screen.findByLabelText("listings.manage.edit.compareAtLabel");
+    fireEvent.change(compareAt, { target: { value: "50.00" } });
+    fireEvent.click(screen.getByTestId("listing-edit-save"));
+    await waitFor(() => expect(compareAt).toHaveFocus());
+    expect(compareAt).toHaveAttribute("aria-invalid", "true");
+    expect(mocks.client.updateListing).not.toHaveBeenCalled();
+  });
+
+  it("focuses return window with aria-invalid when returns are on but window is empty", async () => {
+    render(<ListingEditForm locale="en" listingId="listing" />);
+    const toggle = await screen.findByLabelText("listings.manage.edit.returnableLabel");
+    fireEvent.click(toggle);
+    const returnWindow = await screen.findByLabelText("listings.manage.edit.returnWindowLabel");
+    fireEvent.click(screen.getByTestId("listing-edit-save"));
+    await waitFor(() => expect(returnWindow).toHaveFocus());
+    expect(returnWindow).toHaveAttribute("aria-invalid", "true");
+    expect(returnWindow.getAttribute("aria-describedby") ?? "").toContain("-error");
+    expect(mocks.client.updateListing).not.toHaveBeenCalled();
+  });
 });
