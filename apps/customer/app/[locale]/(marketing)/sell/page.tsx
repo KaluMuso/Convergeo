@@ -48,8 +48,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { locale } = await params;
   const t = await getPitchTranslator(locale);
 
+  const pageTitle = `${t("hero.headline")} ${t("hero.headlineEmphasis")}`.trim();
   return {
-    title: t("meta.title"),
+    title: pageTitle,
     description: t("meta.description"),
     alternates: {
       canonical: `/${locale}/sell`,

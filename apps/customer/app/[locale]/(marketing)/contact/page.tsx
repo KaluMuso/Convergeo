@@ -44,7 +44,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const t = await getMarketingTranslator(locale);
   const supportChannels = Boolean(getSupportWhatsappNumber());
   return {
-    title: t("meta.title"),
+    title: t("hero.headline"),
     description: supportChannels ? t("meta.description") : t("meta.descriptionNoPhone"),
     alternates: { canonical: `/${locale}/contact` },
   };

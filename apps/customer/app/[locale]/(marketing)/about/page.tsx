@@ -34,7 +34,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { locale } = await params;
   const t = await getMarketingTranslator(locale);
   return {
-    title: t("meta.title"),
+    title: t("hero.headline"),
     description: t("meta.description"),
     alternates: { canonical: `/${locale}/about` },
     openGraph: {
