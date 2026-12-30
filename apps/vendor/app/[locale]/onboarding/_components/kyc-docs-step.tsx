@@ -351,12 +351,12 @@ export function KycDocsStep({
       ) : null}
 
       <FormField
+        id={legalNameFieldId}
         label={labels.legalNameLabel}
         helpText={labels.legalNameHelp}
         errorMessage={legalNameError}
       >
         <Input
-          id={legalNameFieldId}
           type="text"
           autoComplete="name"
           value={legalName}

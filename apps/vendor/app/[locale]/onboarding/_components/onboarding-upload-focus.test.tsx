@@ -166,6 +166,22 @@ describe("KYC upload focus", () => {
     expect(document.activeElement).toBe(selfieTakePhotoButton());
   });
 
+  it("focuses the legal name field after selfie upload when the name is still missing", async () => {
+    const onUpload = vi.fn().mockResolvedValue("kyc/demo/selfie.jpg");
+
+    render(
+      <KycDocsHarness onUpload={onUpload} initialNrcPath="kyc/demo/nrc.jpg" initialLegalName="" />,
+    );
+
+    const legalNameInput = screen.getByLabelText("Legal name");
+    expect(legalNameInput).not.toBe(document.activeElement);
+
+    fireEvent.click(selfieTakePhotoButton());
+    await waitFor(() => expect(onUpload).toHaveBeenCalledWith("selfie", expect.any(File)));
+    await waitFor(() => expect(document.activeElement).toBe(legalNameInput));
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
   it("focuses Continue only after the last photo upload completes when the form is already valid", async () => {
     const onUpload = vi.fn().mockResolvedValue("kyc/demo/selfie.jpg");
 
