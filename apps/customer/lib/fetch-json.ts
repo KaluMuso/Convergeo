@@ -167,7 +167,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
       });
 
       if (!response.ok) {
-        if (response.status >= 500 && attempt < retries) {
+        if (response.status >= 500 && attempt < retries && !hasUsedRetry(response)) {
           // This attempt already produced a response — its own timeout must
           // not keep running through the backoff delay that follows.
           if (timeoutHandle !== null) {
@@ -182,7 +182,6 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
           await sleepWithSignal(retryDelayMs * attempt, callerSignal);
           continue;
         }
-        // 4xx, or 5xx with no retry budget left — throw.
         if (response.status >= 500 && firstRetryErrorType !== undefined) {
           logPageReadRetry(routeLabelFromUrl(url), firstRetryErrorType, false);
         }
@@ -206,7 +205,7 @@ export async function fetchJson<T>(url: string, options: FetchJsonOptions = {}):
         throw error;
       }
       lastError = error;
-      // fetchRead already retried and logged on the first attempt — never a third fetch.
+      // fetchRead already retried and logged; never a third attempt from fetchJson.
       if (hasUsedRetry(error)) {
         break;
       }

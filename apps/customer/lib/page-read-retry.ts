@@ -1,6 +1,8 @@
 /**
- * Server-side logging when a page read retries at the connection layer.
- * No query strings, tokens, or personal data in log fields.
+ * Server-side logging when a page read retries. No query strings, tokens, or personal data.
+ *
+ * Do not call unstable_noStore() from read helpers: on ISR pages (revalidate + generateStaticParams)
+ * that flips the route to dynamic at runtime and returns 500 even when callers catch the error.
  */
 
 export function routeLabelFromRequest(input: RequestInfo | URL): string {

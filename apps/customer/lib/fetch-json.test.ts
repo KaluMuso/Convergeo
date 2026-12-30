@@ -121,7 +121,7 @@ describe("fetchJson", () => {
     return error;
   }
 
-  it("page-read: both connection attempts fail logs failed and never adds a third fetch", async () => {
+  it("page-read: both connection attempts fail logs failed and stops at two fetches", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const fetchMock = vi.fn().mockRejectedValue(connectError("ECONNRESET"));
     vi.stubGlobal("fetch", fetchMock);
@@ -149,6 +149,19 @@ describe("fetchJson", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("page-read: connection retry then 5xx does not third-fetch from fetchJson", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(connectError("ECONNRESET"))
+      .mockResolvedValueOnce(new Response("down", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson("https://api.example.test/catalog/listings", { retryDelayMs: 0 }),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it("5xx retry uses plain fetch on the second attempt (two fetches total)", async () => {
     const fetchMock = vi
       .fn()
@@ -162,7 +175,6 @@ describe("fetchJson", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1]?.[1]?.keepalive).not.toBe(true);
   });
-
   it("page-read: a normal successful fetch still allows caching hints", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
     vi.stubGlobal("fetch", fetchMock);

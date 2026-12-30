@@ -134,7 +134,7 @@ describe("fetchRead retries a loading page once", () => {
     logSpy.mockRestore();
   });
 
-  it("logs a failed retry when both attempts fail", async () => {
+  it("logs a failed retry when both connection attempts fail", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const fetchMock = vi.fn().mockRejectedValue(connectError("ECONNRESET"));
     vi.stubGlobal("fetch", fetchMock);

@@ -40,8 +40,9 @@ const RETRY_ONLY_CODES = new Set(["UND_ERR_SOCKET"]);
 // this to stop, so one page read never makes more than two attempts in total.
 const afterRetry = new WeakSet<object>();
 
-export function hasUsedRetry(error: unknown): boolean {
-  return typeof error === "object" && error !== null && afterRetry.has(error);
+/** True when fetchRead already used its one connection retry (on the error or Response). */
+export function hasUsedRetry(value: unknown): boolean {
+  return typeof value === "object" && value !== null && afterRetry.has(value);
 }
 
 function methodOf(input: RequestInfo | URL, init?: RequestInit): string {
