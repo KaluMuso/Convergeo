@@ -4,7 +4,7 @@ import { ApiError, createApiClient } from "@vergeo/config";
 import { Button } from "@vergeo/ui/src/button";
 import { FormField } from "@vergeo/ui/src/form-field";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 
 import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
 
@@ -72,22 +72,48 @@ function StarPicker({
   starFilled: string;
   starEmpty: string;
 }) {
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") {
+      event.preventDefault();
+      onChange(Math.min(5, value + 1));
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
+      event.preventDefault();
+      onChange(Math.max(1, value - 1));
+    }
+  };
+
   return (
-    <div className="flex gap-1" role="radiogroup" aria-label={ariaLabel}>
+    <div
+      className="inline-flex gap-1 rounded focus-visible:shadow-focusRing focus-visible:outline-none"
+      role="radiogroup"
+      aria-label={ariaLabel}
+      tabIndex={0}
+      data-testid="review-star-picker"
+      onKeyDown={handleKeyDown}
+    >
       {Array.from({ length: 5 }, (_, index) => {
         const rating = index + 1;
-        const selected = rating <= value;
+        const filled = rating <= value;
+        const checked = value === rating;
         return (
-          <button
+          <label
             key={rating}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            className={`min-h-11 min-w-11 text-xl ${selected ? "text-warning" : "text-text-3"}`}
-            onClick={() => onChange(rating)}
+            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-xl"
           >
-            {selected ? starFilled : starEmpty}
-          </button>
+            <input
+              type="radio"
+              name="review-star-rating"
+              value={rating}
+              checked={checked}
+              tabIndex={-1}
+              onChange={() => onChange(rating)}
+              className="sr-only"
+            />
+            <span aria-hidden className={filled ? "text-warning" : "text-text-3"}>
+              {filled ? starFilled : starEmpty}
+            </span>
+          </label>
         );
       })}
     </div>
