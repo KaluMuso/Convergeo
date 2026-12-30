@@ -78,10 +78,26 @@ describe("Partner A demo model", () => {
     expect(ok.parcel.step).toBe("collected_by_customer");
   });
 
+  it("send trip skips parcels whose destination does not match the trip town", () => {
+    const mangroveParcel = createInitialPartnerParcels().find((p) => p.number === "PA-DEMO-202")!;
+    expect(sendParcelOnTrip(mangroveParcel, "coppervale")).toBeNull();
+    expect(sendParcelOnTrip(mangroveParcel, "mangrove_bay")?.step).toBe("on_the_way");
+
+    const coppervaleParcel = createInitialPartnerParcels().find((p) => p.number === "PA-DEMO-201")!;
+    expect(sendParcelOnTrip(coppervaleParcel, "mangrove_bay")).toBeNull();
+    expect(sendParcelOnTrip(coppervaleParcel, "coppervale")?.step).toBe("on_the_way");
+  });
+
   it("send trip skips bad parcels without blocking others", () => {
     const seed = createInitialPartnerParcels();
-    const sendable = seed.filter((p) => p.step === "received_lusaka");
-    const mixed = [...sendable, seed.find((p) => p.step === "packed")!];
+    const sendable = seed.filter(
+      (p) => p.step === "received_lusaka" && p.destinationOffice === "coppervale",
+    );
+    const mixed = [
+      ...sendable,
+      seed.find((p) => p.step === "packed")!,
+      seed.find((p) => p.number === "PA-DEMO-202")!,
+    ];
     const results = mixed.map((p) => sendParcelOnTrip(p, "coppervale"));
     expect(results.filter(Boolean)).toHaveLength(sendable.length);
   });

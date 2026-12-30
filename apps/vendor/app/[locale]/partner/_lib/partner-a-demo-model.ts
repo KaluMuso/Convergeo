@@ -170,7 +170,11 @@ export function sendParcelOnTrip(
   parcel: PartnerDemoParcel,
   tripOffice: PartnerOfficeId,
 ): PartnerDemoParcel | null {
-  if (tripOffice === "lusaka_hub" || !canSendOnTrip(parcel)) {
+  if (
+    tripOffice === "lusaka_hub" ||
+    !canSendOnTrip(parcel) ||
+    parcel.destinationOffice !== tripOffice
+  ) {
     return null;
   }
   return {
