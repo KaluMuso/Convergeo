@@ -16,6 +16,7 @@ export function createRoutes() {
   let retryPosts = 0;
   let statusPolls = 0;
   let paid = false;
+  let successArm = false;
   let stockQty = 5;
 
   const stateBag = {
@@ -87,6 +88,39 @@ export function createRoutes() {
           checkout_group_id: GROUP_ID,
           payment_id: "pay-success-1",
           status: "success",
+          amount_ngwee: total,
+          rail: "mtn",
+          cod: false,
+          order_id: ORDER_ID,
+          payer_phone: "+260970000001",
+        },
+      ];
+    }
+    if (successArm) {
+      if (statusPolls >= 2) {
+        paid = true;
+        stockQty -= 1;
+        successArm = false;
+        return [
+          200,
+          {
+            checkout_group_id: GROUP_ID,
+            payment_id: "pay-success-1",
+            status: "success",
+            amount_ngwee: total,
+            rail: "mtn",
+            cod: false,
+            order_id: ORDER_ID,
+            payer_phone: "+260970000001",
+          },
+        ];
+      }
+      return [
+        200,
+        {
+          checkout_group_id: GROUP_ID,
+          payment_id: "pay-pending-2",
+          status: "initiated",
           amount_ngwee: total,
           rail: "mtn",
           cod: false,
@@ -303,11 +337,10 @@ export function createRoutes() {
         retryPosts += 1;
         statusPolls = 0;
         if (retryPosts >= 2) {
-          paid = true;
-          stockQty -= 1;
+          successArm = true;
           return [
             200,
-            { payment_id: "pay-success-1", status: "initiated", order_count: 1 },
+            { payment_id: "pay-pending-2", status: "initiated", order_count: 1 },
           ];
         }
         return [200, { payment_id: "pay-pending-1", status: "initiated", order_count: 1 }];

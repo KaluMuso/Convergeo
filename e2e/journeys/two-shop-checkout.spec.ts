@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import {
+  checkoutShell,
   completeFulfilmentStep,
   completePaymentStep,
   placeOrderFromReview,
@@ -55,6 +56,7 @@ test("one cart from two shops splits into two orders with matching totals", asyn
 
   await completeFulfilmentStep(page, 60_000);
   await completePaymentStep(page, { payment: "cod", stepTimeout: 60_000 });
+  await expect(checkoutShell(page)).toContainText("K280.00");
   await placeOrderFromReview(page, { payment: "cod", stepTimeout: 60_000 }, null);
 
   await expect(page.getByTestId("payment-cod")).toBeVisible();

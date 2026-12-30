@@ -86,15 +86,16 @@ export function createRoutes() {
   const deliveryTotal = () => (cartLines.includes(LISTING_A) ? DELIVERY_A_NGWEE : 0);
   const total = () => subtotal() + deliveryTotal();
 
-  const options = {
+  const paymentOptions = (extra = {}) => ({
     session_id: GROUP_ID,
     subtotal_ngwee: subtotal(),
     delivery_fee_ngwee: deliveryTotal(),
     total_ngwee: total(),
     cod_cap_ngwee: 50_000,
-    cod_eligible: true,
+    cod_eligible: total() > 0 && total() <= 50_000,
     available_methods: ["momo", "card", "cod"],
-  };
+    ...extra,
+  });
 
   const vendorStub = (vendorId, name, slug) => ({
     id: vendorId,
@@ -261,11 +262,14 @@ export function createRoutes() {
         },
       ],
     ],
-    ["GET", /^\/checkout\/steps\/payment-options$/, () => [200, options]],
+    ["GET", /^\/checkout\/steps\/payment-options$/, () => [200, paymentOptions()]],
     [
       "POST",
       /^\/checkout\/steps\/payment$/,
-      ({ body }) => [200, { ...options, method: body.method, rail: null, payer_number: null }],
+      ({ body }) => [
+        200,
+        paymentOptions({ method: body.method, rail: null, payer_number: null }),
+      ],
     ],
     [
       "POST",

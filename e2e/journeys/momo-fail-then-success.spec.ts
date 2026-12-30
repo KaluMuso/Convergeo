@@ -43,12 +43,10 @@ test("a failed MoMo attempt leaves one order, then retry pays once", async ({
 
   await page.getByTestId("payment-retry-button").click();
   await expect(
-    page
-      .getByTestId("ussd-wait")
-      .or(page.getByTestId("payment-confirming"))
-      .or(page.locator(`[href*="/account/orders/${ORDER_ID.slice(0, 8)}"]`))
-      .first(),
-  ).toBeVisible({ timeout: 90_000 });
+    page.getByTestId("ussd-wait").or(page.getByTestId("payment-confirming")).first(),
+  ).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("payment-confirming")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByTestId("payment-cod")).toHaveCount(0);
 
   await expect(page).toHaveURL(new RegExp(`/en/account/orders/${ORDER_ID}|/en/checkout/pending/${GROUP_ID}`), {
     timeout: 120_000,
