@@ -33,6 +33,7 @@
     "relatedTitle": "Other sellers in this order",
     "back": "Back to orders",
     "actionsTitle": "After it arrives",
+    "actionsTitleInTransit": "When it arrives",
     "requestReturn": "Request a return",
     "openDispute": "Report a problem",
     "disputePage": "Open or view dispute",
@@ -276,6 +277,7 @@
   "help": {
     "title": "Need help with this order?",
     "beforeDispatch": "Want to change or stop your order? Contact us with your order number before it is sent out.",
+    "beforePickupCollect": "Want to change or cancel? Contact us with your order number before you collect it from the shop.",
     "afterDispatch": "Something wrong? Contact us with your order number.",
     "contactCta": "Contact us"
   },
