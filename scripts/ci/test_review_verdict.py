@@ -184,6 +184,71 @@ class MainFlowTests(unittest.TestCase):
                                 files="docs/x.md")
         self.assertEqual((rc, deleted), (0, False))
 
+    def test_review_approved_added_by_king_passes(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T10:00:03Z", action="labeled")
+        self.assertEqual((rc, deleted), (0, False))
+
+    def test_review_approved_via_app_fails(self) -> None:
+        for app in ("claude", "cursor"):
+            rc, deleted = self._run("review-approved", f"2026-12-10T10:00:03Z\t166307644\t{app}",
+                                    action="labeled")
+            self.assertEqual((rc, deleted), (1, False), app)  # ignored, not removed
+
+    def test_review_approved_from_other_account_fails(self) -> None:
+        rc, _ = self._run("review-approved", "2026-12-10T10:00:03Z\t999", action="labeled")
+        self.assertEqual(rc, 1)
+
+    def test_app_label_then_king_adds_it_again_passes(self) -> None:
+        # app adds, King removes and adds it again: the latest add is King's own
+        events = ("2026-12-10T09:50:00Z\t166307644\tclaude\n"
+                  "2026-12-10T10:00:03Z\t166307644\t")
+        rc, deleted = self._run("review-approved", events, action="labeled")
+        self.assertEqual((rc, deleted), (0, False))
+
+    def test_king_label_then_app_adds_again_fails(self) -> None:
+        events = ("2026-12-10T10:00:03Z\t166307644\t\n"
+                  "2026-12-10T10:05:00Z\t166307644\tclaude")
+        rc, _ = self._run("review-approved", events, action="labeled")
+        self.assertEqual(rc, 1)
+
+    def test_label_removed_again_fails(self) -> None:
+        # the label is no longer on the PR, whatever its history says
+        rc, _ = self._run("", "2026-12-10T10:00:03Z", action="unlabeled")
+        self.assertEqual(rc, 1)
+
+    def test_new_commit_after_king_label_still_drops_it(self) -> None:
+        rc, deleted = self._run("review-approved", "2026-12-10T09:30:00Z")
+        self.assertEqual((rc, deleted), (1, True))
+
+    def test_unreadable_label_history_fails_closed(self) -> None:
+        import io
+        import os
+        import subprocess
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        import review_verdict as rv
+
+        def fake_gh(*args: str) -> str:
+            joined = " ".join(args)
+            if "/events" in joined:
+                raise subprocess.CalledProcessError(1, "gh", stderr="boom")
+            if "/labels" in joined:
+                return "review-approved"
+            if "/files" in joined:
+                return ""
+            return ""
+
+        env = {"REPO": "o/r", "PR_NUMBER": "7", "EVENT_ACTION": "labeled",
+               "PR_DRAFT": "false", "RUN_ID": "99", "PR_HEAD_SHA": "abc"}
+        with mock.patch.object(rv, "_gh", fake_gh), mock.patch.dict(os.environ, env), \
+                redirect_stdout(io.StringIO()):
+            self.assertEqual(rv.main(), 1)
+
+    def test_all_king_only_labels_are_listed(self) -> None:
+        from review_verdict import KING_ONLY_LABELS
+        self.assertEqual(set(KING_ONLY_LABELS), {APPROVED, STAGING_PUSHED, GATE_CHANGE})
+
     def test_staging_pushed_via_app_is_ignored(self) -> None:
         rc, _ = self._run("review-approved\nstaging-pushed",
                           "2026-12-10T10:00:03Z\t166307644\tclaude",
