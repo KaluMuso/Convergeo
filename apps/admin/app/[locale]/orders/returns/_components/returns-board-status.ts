@@ -8,7 +8,7 @@ export function returnStatusLabel(
     if (lane === 1) {
       return t("statusRequested");
     }
-    // Lane 2 is refunded at once (no shop answer); "requested" means the payout is in flight.
+    // Lane 2 can stay "requested" after refund or on failure; staff verify on the order.
     if (lane === 2) {
       return t("statusRequestedChangeOfMind");
     }

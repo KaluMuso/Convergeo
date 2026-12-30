@@ -9,7 +9,7 @@ describe("returnStatusLabel requested by lane", () => {
     expect(returnStatusLabel("requested", 1, t)).toBe("statusRequested");
   });
 
-  it("lane 2 requested means the automatic refund is in flight", () => {
+  it("lane 2 requested tells staff to check the order for the refund", () => {
     expect(returnStatusLabel("requested", 2, t)).toBe("statusRequestedChangeOfMind");
   });
 
