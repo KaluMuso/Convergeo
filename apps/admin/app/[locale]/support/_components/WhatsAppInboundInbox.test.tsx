@@ -126,6 +126,40 @@ describe("WhatsAppInboundInbox", () => {
     expect(detailPhone?.textContent).toBe("+260971234567");
   });
 
+  it("load more after mark handled uses the last row cursor, not offset", async () => {
+    const page = Array.from({ length: 50 }, (_, index) => ({
+      ...message,
+      id: `11111111-1111-4111-8111-${String(index).padStart(12, "0")}`,
+    }));
+    const lastVisible = page[49];
+    request
+      .mockResolvedValueOnce({ inbox_enabled: true, items: page, has_more: true })
+      .mockResolvedValueOnce({ ...page[0], from_phone: "****4567" })
+      .mockResolvedValueOnce({ ...page[0], status: "resolved" })
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [], has_more: false });
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('[data-testid="whatsapp-inbound-list"] li').length).toBe(50),
+    );
+    await press("Mark as handled");
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('[data-testid="whatsapp-inbound-list"] li').length).toBe(49),
+    );
+    await press("Load more");
+    await vi.waitFor(() =>
+      expect(
+        request.mock.calls.some(
+          (call) =>
+            String(call[0]).includes("before_id=") && String(call[0]).includes(lastVisible.id),
+        ),
+      ).toBe(true),
+    );
+    const loadMoreUrl = String(
+      request.mock.calls.find((call) => String(call[0]).includes("before_id="))?.[0],
+    );
+    expect(loadMoreUrl).not.toContain("offset=");
+  });
+
   it("marks the selected open message as handled", async () => {
     request
       .mockResolvedValueOnce({ inbox_enabled: true, items: [message], has_more: false })
