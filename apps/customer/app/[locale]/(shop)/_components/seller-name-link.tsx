@@ -3,14 +3,14 @@ import Link from "next/link";
 import { vendorShopHref } from "./search/search-result-href";
 
 const SELLER_LINK_CLASS =
-  "relative z-[2] inline-flex min-h-11 max-w-full items-center truncate px-0.5 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing";
+  "relative z-[2] inline-flex min-h-6 max-w-full items-center truncate underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing";
 
 /**
  * Inline variant for tight cards: the name flows as plain text, so a long name is cut by the
  * parent's clamp part-way (`Sold by Demo S...`) instead of the whole name being dropped.
  */
 const SELLER_LINK_FLOW_CLASS =
-  "relative z-[2] -my-1.5 inline-flex min-h-11 max-w-full items-center py-1.5 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing";
+  "relative z-[2] pb-2.5 pt-1.5 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 before:content-['']";
 
 const VENDOR_PLACEHOLDERS = ["{vendor}", "{name}"] as const;
 
