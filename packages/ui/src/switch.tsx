@@ -58,7 +58,7 @@ export function Switch({
         <span
           aria-hidden="true"
           className={cx(
-            "pointer-events-none absolute left-0.5 top-0.5 size-6 rounded-pill bg-surface shadow-1",
+            "pointer-events-none absolute left-0.5 top-1/2 size-6 -translate-y-1/2 rounded-pill bg-surface shadow-1",
             "transition-transform duration-fast ease-std",
             "motion-reduce:transition-none",
             "peer-checked:translate-x-5",
