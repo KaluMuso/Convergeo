@@ -299,6 +299,40 @@ function focusListingPhotoUpload(): void {
   browse?.focus();
 }
 
+export function resolveUsablePhotoButtonFocus(
+  imageId: string,
+  indexInList: number,
+  totalCount: number,
+  preferred: PhotoToolbarAction,
+): PendingPhotoFocus {
+  const canMoveUp = indexInList > 0;
+  const canMoveDown = indexInList < totalCount - 1;
+  const isCover = indexInList === 0;
+
+  const pick = (action: PhotoToolbarAction): PendingPhotoFocus => ({
+    kind: "button",
+    imageId,
+    action,
+  });
+
+  if (preferred === "move_up" && canMoveUp) {
+    return pick("move_up");
+  }
+  if (preferred === "move_down" && canMoveDown) {
+    return pick("move_down");
+  }
+  if (preferred === "move_up" && canMoveDown) {
+    return pick("move_down");
+  }
+  if (preferred === "move_down" && canMoveUp) {
+    return pick("move_up");
+  }
+  if (!isCover) {
+    return pick("set_cover");
+  }
+  return pick("remove");
+}
+
 export function resolvePhotoFocusAfterRemoval(
   sortedBefore: ListingImageRecord[],
   removedIndex: number,
@@ -309,7 +343,10 @@ export function resolvePhotoFocusAfterRemoval(
   }
   const focusIndex = Math.min(removedIndex, remaining.length - 1);
   const target = remaining[focusIndex];
-  return target ? { kind: "button", imageId: target.id, action: "move_up" } : { kind: "upload" };
+  if (!target) {
+    return { kind: "upload" };
+  }
+  return resolveUsablePhotoButtonFocus(target.id, focusIndex, remaining.length, "move_up");
 }
 
 export function applyPendingPhotoFocus(pending: PendingPhotoFocus | null): void {
@@ -579,11 +616,12 @@ export function ImageManager({
         return;
       }
       const movedId = current.id;
-      pendingPhotoFocus.current = {
-        kind: "button",
-        imageId: movedId,
-        action: direction === -1 ? "move_up" : "move_down",
-      };
+      pendingPhotoFocus.current = resolveUsablePhotoButtonFocus(
+        movedId,
+        targetIndex,
+        sorted.length,
+        direction === -1 ? "move_up" : "move_down",
+      );
       const reordered = await apiClient.request<ListingImageRecord[]>(
         `/vendor/listings/${listingId}/images/reorder`,
         {
