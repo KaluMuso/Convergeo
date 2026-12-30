@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from app.services.notifications import web_push as wp
 from app.services.notifications.adapters.email import render_email_html
 from app.services.notifications.order_cancelled_copy import ORDER_CANCELLED_PAYMENT_NEXT_STEP
