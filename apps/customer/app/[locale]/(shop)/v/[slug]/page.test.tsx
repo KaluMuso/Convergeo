@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import commonEn from "../../../../../../../packages/i18n/messages/en/common.json";
 
+import { customerSeoDocumentTitle } from "../../../../../lib/page-title";
+
 vi.mock("next-intl/server", () => ({
   getMessages: vi.fn(async () => ({ common: commonEn })),
   getRequestConfig: (config: unknown) => config,
@@ -164,7 +166,7 @@ describe("Business Home SEO metadata", () => {
   it("is ISR-cached and indexable with the shop's own name, canonical and sign", async () => {
     expect(revalidate).toBe(3600);
     const metadata = await generateMetadata({ params: params() });
-    expect(metadata.title).toBe("Mama Chanda's Kitchen on Convergeo");
+    expect(metadata.title).toEqual(customerSeoDocumentTitle("Mama Chanda's Kitchen on Convergeo"));
     expect(metadata.robots).toEqual({ index: true, follow: true });
     expect(String(metadata.alternates?.canonical)).toContain("/en/v/mama-chanda");
     expect(metadata.openGraph?.images).toEqual(["https://res.cloudinary.com/demo/logo.png"]);
