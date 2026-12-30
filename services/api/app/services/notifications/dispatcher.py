@@ -751,8 +751,11 @@ class NotificationDispatcher:
         template: str | None,
         payload: dict[str, Any],
         attempts: int,
-    ) -> None:
+    ) -> bool:
         """After a terminal channel failure, queue the next fallback channel (if any).
+
+        Returns False only when the fallback row could not be queued (a database error), so a
+        caller that must not lose the message can retry instead of closing the row.
 
         whatsapp -> sms -> email per resolve_fallback_channel + recipient prefs. The
         fallback row reuses the same template + payload (recipient contact already
@@ -761,16 +764,16 @@ class NotificationDispatcher:
         """
         event_type, entity_id = split_dedupe_key(dedupe_key)
         if not event_type or not entity_id:
-            return
+            return True
         if payload.get("whatsapp_only"):
-            return
+            return True
         decision = resolve_fallback_channel(
             DeliveryContext(channel=channel, send_failed=True, failure_kind=failure_kind),
             notif_prefs,
             email_floor=needs_email_floor(template),
         )
         if decision.next_channel is None or decision.next_channel == channel:
-            return
+            return True
         try:
             enqueue_fallback_row(
                 self.client,
@@ -783,6 +786,8 @@ class NotificationDispatcher:
             )
         except Exception:
             logger.warning("Failed to enqueue notification fallback row", extra=error_fields())
+            return False
+        return True
 
     async def run_batch(self, *, now: datetime | None = None) -> DispatchStats:
         current = now or datetime.now(UTC)
@@ -1244,27 +1249,42 @@ class NotificationDispatcher:
             )
             else "clear"
         )
+        lookup_args: dict[str, Any] = {
+            "channel": channel,
+            "notif_prefs": notif_prefs,
+            "template_name": template_name,
+            "payload_dict": payload_dict,
+        }
         if stop == "unreadable":
             # Cannot tell whether the person sent STOP: never send, never drop. Try again.
-            return self._retry_unavailable(row_id, fresh, original_payload, now=now)
+            return self._retry_order_lookup(
+                row_id, fresh, original_payload, lookup="stop", now=now, **lookup_args
+            )
         if stop == "stopped":
             # WhatsApp is held back. Order updates still reach the person by email, once:
             # the fallback row has its own dedupe key, so a retry cannot queue a second one.
-            self._enqueue_channel_fallback(
+            # It is queued from the stored payload, which never carries the phone number.
+            queued = self._enqueue_channel_fallback(
                 dedupe_key=str(fresh.get("dedupe_key", "")),
                 channel=channel,
                 failure_kind=FailureKind.PERMANENT,
                 notif_prefs=notif_prefs,
                 template=template_name,
-                payload=payload_dict,
+                payload=original_payload,
                 attempts=int(fresh.get("attempts", 0)),
             )
+            if not queued:
+                return self._retry_order_lookup(
+                    row_id, fresh, original_payload, lookup="copy", now=now, **lookup_args
+                )
             self.mark_suppressed(row_id, reason="whatsapp_stopped", payload=original_payload)
             return "skipped"
         try:
             stale = stale_reason(self.client, template_name, payload_dict)
         except SendCheckUnavailable:
-            return self._retry_unavailable(row_id, fresh, original_payload, now=now)
+            return self._retry_order_lookup(
+                row_id, fresh, original_payload, lookup="order", now=now, **lookup_args
+            )
         if stale is not None:
             self.mark_suppressed(row_id, reason=f"stale_{stale}", payload=original_payload)
             return "skipped"
@@ -1399,6 +1419,70 @@ class NotificationDispatcher:
                 "Could not reopen the alert",
                 extra={"event": "alert_reopen_failed", "row_id": row_id},
             )
+
+    def _retry_order_lookup(
+        self,
+        row_id: str,
+        fresh: dict[str, Any],
+        original_payload: dict[str, Any],
+        *,
+        lookup: str,
+        now: datetime,
+        channel: str,
+        notif_prefs: dict[str, Any],
+        template_name: str | None,
+        payload_dict: dict[str, Any],
+    ) -> str:
+        """A read or queue step before sending failed: back off; after the last try, never vanish.
+
+        ``lookup`` is "stop" (could not read the person's STOP), "order" (could not read the
+        order) or "copy" (could not queue the email copy after a STOP). On the last try an
+        email is queued only when the message is certainly still true and allowed (a STOP
+        limits WhatsApp only); otherwise the row is marked failed with a reason and an alert.
+        """
+        attempts = int(fresh.get("attempts", 0)) + 1
+        if attempts < self._max_attempts:
+            delay = compute_backoff_seconds(attempts, base_seconds=self._backoff_base_seconds)
+            self.schedule_retry(
+                row_id, attempts=attempts, next_retry_at=now + timedelta(seconds=delay)
+            )
+            return "retried"
+        reason = "order_status_unreadable" if lookup == "order" else "email_copy_not_queued"
+        if lookup == "stop":
+            reason = "stop_unreadable_order_unreadable"
+            try:
+                stale = stale_reason(self.client, template_name, payload_dict)
+            except SendCheckUnavailable:
+                stale = "unreadable"
+            if stale is None:
+                queued = self._enqueue_channel_fallback(
+                    dedupe_key=str(fresh.get("dedupe_key", "")),
+                    channel=channel,
+                    failure_kind=FailureKind.PERMANENT,
+                    notif_prefs=notif_prefs,
+                    template=template_name,
+                    payload=original_payload,
+                    attempts=attempts,
+                )
+                if queued:
+                    self.mark_suppressed(
+                        row_id, reason="whatsapp_stop_unreadable", payload=original_payload
+                    )
+                    return "skipped"
+                reason = "email_copy_not_queued"
+            elif stale != "unreadable":
+                self.mark_suppressed(row_id, reason=f"stale_{stale}", payload=original_payload)
+                return "skipped"
+        logger.error(
+            "Order message not sent: a check before sending kept failing",
+            extra={"alert": "order_message_not_sent", "row_id": row_id, "reason": reason},
+        )
+        self.mark_failed(
+            row_id,
+            attempts=attempts,
+            payload={**original_payload, FAILURE_REASON_KEY: reason},
+        )
+        return "failed"
 
     def _retry_unavailable(
         self, row_id: str, fresh: dict[str, Any], payload: dict[str, Any], *, now: datetime

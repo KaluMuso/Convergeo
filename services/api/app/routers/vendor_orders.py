@@ -608,12 +608,27 @@ def _queue_action_notices(
             # queued when the change is saved. A second "status changed" row would reach the
             # buyer by email as a repeat of the same change.
             return
+        if to_status == "ready" and fulfilment == "pickup":
+            # Pickup "ready" has its own message (order_ready_pickup, with the pickup code),
+            # queued when the change is saved: a second row would tell the buyer twice.
+            return
         shop_delivers = (
             to_status == "shipped"
             and fulfilment == "delivery"
             and not courier_dispatch_owns_shipping(order_id)
         )
         if shop_delivers and whatsapp_send_enabled():
+            # Email first: if the WhatsApp row cannot be queued the buyer still hears by email.
+            _enqueue_status_notification(
+                service_client,
+                order_id=order_id,
+                customer_id=customer_id,
+                from_status=from_status,
+                to_status=to_status,
+                note=note,
+                fulfilment=fulfilment,
+                channel="email",
+            )
             order_row: dict[str, Any] = {"id": order_id, "customer_id": customer_id}
             if vendor_id:
                 order_row["vendor_id"] = vendor_id
@@ -637,16 +652,6 @@ def _queue_action_notices(
                         "error_type": type(exc).__name__,
                     },
                 )
-            _enqueue_status_notification(
-                service_client,
-                order_id=order_id,
-                customer_id=customer_id,
-                from_status=from_status,
-                to_status=to_status,
-                note=note,
-                fulfilment=fulfilment,
-                channel="email",
-            )
             return
         _enqueue_status_notification(
             service_client,
@@ -800,6 +805,28 @@ def _announce_ready_for_pickup(
                 "Pickup token issuance / notification failed after ready transition",
                 extra={"order_id": order_id, "error_type": type(exc).__name__},
             )
+            # The pickup message could not be queued, and the generic "ready" row is skipped
+            # for pickup orders: send the plain ready email so the buyer still hears (no code).
+            try:
+                _enqueue_status_notification(
+                    service_client,
+                    order_id=order_id,
+                    customer_id=str(order_row["customer_id"]),
+                    from_status="processing",
+                    to_status="ready",
+                    note="",
+                    fulfilment="pickup",
+                    channel="email",
+                )
+            except Exception as inner:
+                logger.error(
+                    "pickup ready email not queued",
+                    extra={
+                        "alert": "vendor_order_pickup_ready_not_queued",
+                        "order_id": order_id,
+                        "error_type": type(inner).__name__,
+                    },
+                )
 
 
 @router.get("/{order_id}", response_model=OrderDetailResponse)

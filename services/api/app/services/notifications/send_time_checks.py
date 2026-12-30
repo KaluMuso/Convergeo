@@ -36,13 +36,30 @@ STALE_AT_STATUS: dict[str, frozenset[str]] = {
 }
 
 
+#: The order's forward path. A status update that names a step the order has already passed
+#: (a "being prepared" email for an order that has shipped) describes an old status.
+_FORWARD = ("placed", "confirmed", "processing", "ready", "shipped", "delivered", "completed")
+_LIVE_STEPS = frozenset({"confirmed", "processing", "ready", "shipped"})
+
+
+def _stale_statuses(template: str | None, payload: dict[str, Any]) -> frozenset[str]:
+    if template == "order_status_changed":
+        # The same rule as the WhatsApp messages above, for the status email.
+        to_status = payload.get("to_status")
+        if to_status not in _LIVE_STEPS:
+            return frozenset()
+        later = frozenset(_FORWARD[_FORWARD.index(str(to_status)) + 1 :])
+        return later | {"cancelled"}
+    return STALE_AT_STATUS.get(template or "", frozenset())
+
+
 class SendCheckUnavailable(Exception):
     """The order could not be read; keep the row pending and try again."""
 
 
 def stale_reason(client: Any, template: str | None, payload: dict[str, Any]) -> str | None:
     """A short reason when the message no longer describes its order, else None."""
-    stale_statuses = STALE_AT_STATUS.get(template or "")
+    stale_statuses = _stale_statuses(template, payload)
     order_id = payload.get("order_id")
     if not stale_statuses or not isinstance(order_id, str) or not order_id:
         return None

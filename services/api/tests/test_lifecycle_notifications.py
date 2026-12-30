@@ -305,13 +305,17 @@ def test_accept_payload_renders_the_whatsapp_message(monkeypatch: pytest.MonkeyP
     assert v2.body_parameters[1] == "Vergeo Gadgets"
 
 
-def test_accept_without_readable_lines_sends_nothing_and_never_raises() -> None:
+def test_accept_without_readable_lines_sends_the_plain_email_and_never_raises() -> None:
     client = _client()
     client.tables["order_items"].rows.clear()
 
     lifecycle.notify_order_transition(ORDER_ID, "confirmed", client=client)
 
-    assert _outbox(client) == []
+    # No guessed total: only the plain "confirmed" status email, which carries no amount.
+    (row,) = _outbox(client)
+    assert row["channel"] == "email"
+    assert row["template"] == "order_status_changed"
+    assert "total_ngwee" not in row["payload"]
 
 
 def test_accept_with_a_broken_order_lookup_sends_nothing_and_never_raises() -> None:

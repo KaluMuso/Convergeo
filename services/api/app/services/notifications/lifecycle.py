@@ -149,6 +149,39 @@ def _rows_of(response: Any) -> list[dict[str, Any]]:
     return []
 
 
+def _queue_confirmed_without_total(order_id: str, *, client: Any | None = None) -> None:
+    """Email "confirmed by the seller" with no amount; a row that cannot be queued is logged."""
+    try:
+        from app.services.notifications.dedupe import enqueue_outbox_row
+
+        service = _service_client(client)
+        order = _order_row(service, order_id)
+        if order is None or not order.get("customer_id"):
+            return
+        enqueue_outbox_row(
+            service,
+            event_type="order_status_changed",
+            entity_id=f"{order_id}:confirmed",
+            channel="email",
+            template="order_status_changed",
+            payload={
+                "order_id": order_id,
+                "customer_id": str(order["customer_id"]),
+                "to_status": "confirmed",
+                **order_links(order_id),
+            },
+        )
+    except Exception as exc:
+        logger.error(
+            "confirmed email without total not queued",
+            extra={
+                "alert": "order_confirmed_not_queued",
+                "order_id": order_id,
+                "error_type": type(exc).__name__,
+            },
+        )
+
+
 def notify_order_transition(order_id: str, to_status: str, *, client: Any | None = None) -> None:
     """Customer order_confirmed / delivered / cancelled / completed, after the commit."""
     if to_status == "confirmed":
@@ -164,9 +197,12 @@ def notify_order_transition(order_id: str, to_status: str, *, client: Any | None
                 str(order["vendor_id"]) if order and order.get("vendor_id") else None,
             )
         except Exception:
+            # The total could not be read. Never guess one: send the true, simpler "confirmed"
+            # status email (no amount) so the buyer still hears the order was accepted.
             logger.warning(
                 "order_confirmed context failed for order %s", order_id, extra=error_fields()
             )
+            _queue_confirmed_without_total(order_id, client=client)
             return
         _emit_order_event("order_confirmed", order_id, client=client, extra=extras)
     elif to_status == "delivered":
