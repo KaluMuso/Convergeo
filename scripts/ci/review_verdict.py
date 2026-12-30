@@ -49,13 +49,16 @@ STAGING_PUSHED = "staging-pushed"
 MIGRATION_PREFIX = "supabase/migrations/"
 # Other files that change the database and so also need a staging push first.
 MIGRATION_PATHS = ("supabase/config.toml", "supabase/seed.sql")
-# Only King may apply the King-only labels. Checked on the latest ``labeled`` event: the
-# actor's numeric id must be King's AND the event must not be performed via a GitHub App
-# (labels added by Claude sessions show actor KaluMuso with performed_via_github_app "claude").
+# Only King may apply the King-only labels, and that now includes ``review-approved``. Checked
+# on the latest ``labeled`` event: the actor's numeric id must be King's AND the event must not
+# be performed via a GitHub App (labels added by Claude/Cursor sessions show actor KaluMuso with
+# performed_via_github_app "claude"/"cursor"). A label added through the Claude in Edge browser
+# extension is King's own click: it shows as King with no app, so it counts.
+# If the label history cannot be read, the label is ignored (fail closed).
 # Residual risk: a personal token of King's still looks like King; the real cure is a
 # dedicated machine account for automation.
 KING_ID = "166307644"
-KING_ONLY_LABELS = (STAGING_PUSHED, GATE_CHANGE)
+KING_ONLY_LABELS = (APPROVED, STAGING_PUSHED, GATE_CHANGE)
 GATE_PATHS = (".github/workflows/review-verdict.yml",)
 GATE_PREFIXES = ("scripts/ci/review_verdict",)
 
@@ -171,6 +174,18 @@ def last_actor_is_king(events: list[tuple[str, str, str]]) -> bool:
     return actor_id == KING_ID and not app_slug
 
 
+def label_is_kings(repo: str, number: str, label: str) -> bool:
+    """True only when the label history was read and its latest add is King's own.
+
+    Any failure to read the history (API error, bad output) counts as NOT King's.
+    """
+    try:
+        return last_actor_is_king(_label_events(repo, number, label))
+    except (subprocess.CalledProcessError, OSError, ValueError) as exc:
+        print(f"::warning::could not read the '{label}' label history ({exc}); ignoring it.")
+        return False
+
+
 def head_threshold(
     commit_date: str | None,
     first_run_at: str | None,
@@ -241,7 +256,7 @@ def main() -> int:
 
     # King-only labels count only when King himself (not an App, not another account) applied them.
     for label in KING_ONLY_LABELS:
-        if label in labels and not last_actor_is_king(_label_events(repo, number, label)):
+        if label in labels and not label_is_kings(repo, number, label):
             labels.discard(label)
             print(f"::warning::'{label}' ignored: not applied by King directly.")
 

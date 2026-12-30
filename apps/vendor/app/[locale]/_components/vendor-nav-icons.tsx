@@ -17,6 +17,7 @@ import {
   LcStar,
   LcStore,
   LcTag,
+  LcTruck,
   LcTrendingUp,
   LcWallet,
   LcWrench,
@@ -56,6 +57,7 @@ const NAV_ICON_SPECS: Record<VendorNavItemKey, NavIconSpec> = {
   intake: { hue: "cyan", Icon: LcMessageCircle },
   settings: { hue: "slate", Icon: LcSettings },
   extras: { hue: "slate", Icon: LcLayoutGrid },
+  partner: { hue: "blue", Icon: LcTruck },
 };
 
 type VendorNavIconProps = {

@@ -16,6 +16,8 @@
  *  - At most 2 attempts in total from this helper.
  */
 
+import { logPageReadRetry, pageReadFirstErrorType, routeLabelFromRequest } from "./page-read-retry";
+
 export const FETCH_READ_RETRY_DELAY_MS = 250;
 
 const RETRYABLE_CODES = new Set([
@@ -38,8 +40,9 @@ const RETRY_ONLY_CODES = new Set(["UND_ERR_SOCKET"]);
 // this to stop, so one page read never makes more than two attempts in total.
 const afterRetry = new WeakSet<object>();
 
-export function hasUsedRetry(error: unknown): boolean {
-  return typeof error === "object" && error !== null && afterRetry.has(error);
+/** True when fetchRead already used its one connection retry (on the error or Response). */
+export function hasUsedRetry(value: unknown): boolean {
+  return typeof value === "object" && value !== null && afterRetry.has(value);
 }
 
 function methodOf(input: RequestInfo | URL, init?: RequestInit): string {
@@ -102,17 +105,21 @@ export async function fetchRead(
     ) {
       throw error;
     }
+    const route = routeLabelFromRequest(input);
+    const firstErrorType = pageReadFirstErrorType(error);
     await new Promise<void>((resolve) => setTimeout(resolve, retryDelayMs));
     if (init?.signal?.aborted) {
       throw error;
     }
     try {
       const retried = await fetch(input, retryInit);
+      logPageReadRetry(route, firstErrorType, true);
       // A cut-off body is thrown later by response.json(), not by this call, so the
       // response is marked too: the caller can tell its failure came after the retry.
       if (typeof retried === "object" && retried !== null) afterRetry.add(retried);
       return retried;
     } catch (retryError) {
+      logPageReadRetry(route, firstErrorType, false);
       if (typeof retryError === "object" && retryError !== null) afterRetry.add(retryError);
       throw retryError;
     }

@@ -8,7 +8,7 @@ name: Review verdict
 #
 # `pull_request` (not pull_request_target): GitHub restricts pull_request_target on public
 # repositories by default (run annotation, startup_failure on every run). The gate script is
-# still taken from the BASE branch (see checkout below), and the script fails any PR that
+# still taken from the DEFAULT branch (see checkout below), never from the PR's own code, and the script fails any PR that
 # edits this workflow or scripts/ci/review_verdict* unless it carries `gate-change-king`.
 on:
   pull_request:
@@ -29,10 +29,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Checkout base branch (gate script only)
+      - name: Checkout default branch (gate script only)
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: scripts/ci
           persist-credentials: false
 

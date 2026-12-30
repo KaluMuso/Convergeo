@@ -39,7 +39,10 @@
       "chore/**": false,
       "refactor/**": false,
       "perf/**": false,
-      "release/**": false
+      "release/**": false,
+      "claude/**": false,
+      "duet/**": false,
+      "codex/**": false
     }
   }
 }

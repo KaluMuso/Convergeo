@@ -272,9 +272,7 @@ export function DocCapture({
         }
         const code = err instanceof Error ? err.message : "";
         const message = inlineErrorMessage(code);
-        if (message) {
-          setError(message);
-        }
+        setError(message ?? imageEncodeFailedLabel);
       } finally {
         if (lifecycle.current.mounted) {
           setPreparingUpload(false);

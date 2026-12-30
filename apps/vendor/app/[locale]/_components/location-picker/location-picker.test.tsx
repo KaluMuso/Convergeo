@@ -20,10 +20,19 @@ vi.mock("../../listings/new/_lib/ui", () => ({
       {children}
     </button>
   ),
-  FormField: ({ label, children }: { label: string; children: React.ReactNode }) => (
+  FormField: ({
+    label,
+    children,
+    errorMessage,
+  }: {
+    label: string;
+    children: React.ReactNode;
+    errorMessage?: string;
+  }) => (
     <label>
       {label}
       {children}
+      {errorMessage ? <p role="alert">{errorMessage}</p> : null}
     </label>
   ),
   Input: (props: React.InputHTMLAttributes<HTMLInputElement>) => <input {...props} />,
@@ -118,6 +127,23 @@ describe("LocationPicker", () => {
         "Location access was denied. Search for a place or drag the pin on the map instead.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("surfaces landmark errors on the field and keeps it below the sticky header", () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    render(
+      <NextIntlClientProvider locale="en" messages={{ vendor: en }}>
+        <LocationPicker
+          value={{ lat: "-15.4167", lng: "28.2833", landmark: "" }}
+          onChange={vi.fn()}
+          getToken={() => "token"}
+          landmarkError="Add your location before setting hours."
+        />
+      </NextIntlClientProvider>,
+    );
+    const field = screen.getByTestId("vendor-profile-landmark-field");
+    expect(field).toHaveClass("scroll-mt-24");
+    expect(screen.getByRole("alert")).toHaveTextContent("Add your location before setting hours.");
   });
 
   it("shows a tappable OpenStreetMap attribution link under the map", () => {

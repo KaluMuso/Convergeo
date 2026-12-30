@@ -2,6 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { ApiError } from "@vergeo/config";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -37,7 +38,7 @@ const order = {
 
 describe("OrderCard confirm sheet", () => {
   it("uses a per-action title and shows a failure inside the sheet", async () => {
-    confirm.mockRejectedValue(new Error("boom"));
+    confirm.mockRejectedValue(new ApiError("internal_error", "boom", { status: 500 }));
     const onError = vi.fn();
     render(
       <NextIntlClientProvider locale="en" messages={{ vendor: vendorMessages }}>
@@ -59,11 +60,36 @@ describe("OrderCard confirm sheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, continue" }));
     await waitFor(() =>
       expect(screen.getByTestId("vendor-order-sheet-error")).toHaveTextContent(
-        vendorMessages.orders.errors.actionFailed,
+        vendorMessages.submitErrors.serverFallback,
       ),
     );
     expect(screen.getByRole("dialog")).toContainElement(
       screen.getByTestId("vendor-order-sheet-error"),
     );
+  });
+
+  it("offers refresh when the order changed on the server", async () => {
+    confirm.mockRejectedValue(new ApiError("order_invalid_transition", "stale", { status: 409 }));
+    const onRefresh = vi.fn();
+    render(
+      <NextIntlClientProvider locale="en" messages={{ vendor: vendorMessages }}>
+        <ul>
+          <OrderCard
+            locale="en"
+            order={order}
+            onUpdated={vi.fn()}
+            onError={vi.fn()}
+            onRefresh={onRefresh}
+          />
+        </ul>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: vendorMessages.orders.actions.confirm }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, continue" }));
+    expect(await screen.findByTestId("vendor-order-sheet-error")).toHaveTextContent(
+      vendorMessages.orders.errors.invalidTransition,
+    );
+    fireEvent.click(screen.getByRole("button", { name: vendorMessages.orders.errors.refresh }));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 });

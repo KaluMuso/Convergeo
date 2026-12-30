@@ -1,4 +1,5 @@
 import { probeApiRoute, readStorefrontFlag } from "./api-route-probe";
+import { isPartnerADemoEnabled } from "./partner-a-demo";
 import {
   isBundlesRouteAccessible,
   isClipsRouteAccessible,
@@ -54,6 +55,7 @@ function coreCapabilities(): VendorNavCapabilities {
     settings: true,
     offers: false,
     extras: true,
+    partner: false,
   };
 }
 
@@ -130,6 +132,7 @@ async function resolveCapabilitiesUnbounded(): Promise<VendorNavCapabilities> {
     caps.coupons = coupons;
     caps.services = services;
     caps.events = events;
+    caps.partner = isPartnerADemoEnabled();
 
     for (const key of CORE_VISIBLE) {
       caps[key] = true;

@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_FETCH_TIMEOUT_MS, FetchHttpError, fetchJson } from "./fetch-json";
+import {
+  DEFAULT_FETCH_TIMEOUT_MS,
+  FetchHttpError,
+  fetchJson,
+  type FetchJsonOptions,
+} from "./fetch-json";
 
 const originalAny = AbortSignal.any;
 
@@ -86,6 +91,142 @@ describe("fetchJson", () => {
     await expect(promise).rejects.toMatchObject({ status: 503 });
     // default retries=1 -> 2 total attempts (initial + 1 retry), then throw.
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("page-read: first failure then success logs recovered via fetchRead", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(connectError("ECONNRESET"))
+      .mockResolvedValueOnce(jsonResponse({ items: [] }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson<{ items: unknown[] }>("https://api.example.test/catalog/listings", {
+        retryDelayMs: 0,
+      }),
+    ).resolves.toEqual({ items: [] });
+    expect(logSpy).toHaveBeenCalledWith(
+      "[customer page-read] route=/catalog/listings firstError=ECONNRESET recovered=true",
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    logSpy.mockRestore();
+  });
+
+  function connectError(code: string): TypeError {
+    const error = new TypeError("fetch failed");
+    (error as TypeError & { cause: unknown }).cause = Object.assign(new Error(`connect ${code}`), {
+      code,
+    });
+    return error;
+  }
+
+  it("page-read: both connection attempts fail logs failed and stops at two fetches", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchMock = vi.fn().mockRejectedValue(connectError("ECONNRESET"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson("https://api.example.test/catalog/listings", { retryDelayMs: 0 }),
+    ).rejects.toThrow("fetch failed");
+    expect(logSpy).toHaveBeenCalledWith(
+      "[customer page-read] route=/catalog/listings firstError=ECONNRESET recovered=false",
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    logSpy.mockRestore();
+  });
+
+  it("never performs a third fetch after fetchRead already used two on the first attempt", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(connectError("ECONNRESET"))
+      .mockRejectedValueOnce(connectError("ECONNRESET"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson("https://api.example.test/catalog/listings", { retryDelayMs: 0 }),
+    ).rejects.toThrow("fetch failed");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("page-read: connection retry then 5xx does not third-fetch from fetchJson", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(connectError("ECONNRESET"))
+      .mockResolvedValueOnce(new Response("down", { status: 503 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson("https://api.example.test/catalog/listings", { retryDelayMs: 0 }),
+    ).rejects.toMatchObject({ status: 503 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("5xx retry uses plain fetch on the second attempt (two fetches total)", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("nope", { status: 503 }))
+      .mockResolvedValueOnce(jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson<{ ok: boolean }>("https://api.example.test/catalog/listings", { retryDelayMs: 0 }),
+    ).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]?.[1]?.keepalive).not.toBe(true);
+  });
+
+  it("does not third-fetch when fetchRead retried then JSON decoding fails", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(connectError("ECONNRESET"))
+      .mockResolvedValueOnce(
+        new Response("not-json", {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson("https://api.example.test/catalog/listings", { retryDelayMs: 0 }),
+    ).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("logs a single failed outcome when 5xx retry headers succeed but JSON is invalid", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("nope", { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response("not-json", {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson("https://api.example.test/catalog/listings", { retryDelayMs: 0 }),
+    ).rejects.toThrow();
+    expect(logSpy).toHaveBeenCalledTimes(1);
+    expect(logSpy).toHaveBeenCalledWith(
+      "[customer page-read] route=/catalog/listings firstError=http_503 recovered=false",
+    );
+    logSpy.mockRestore();
+  });
+
+  it("page-read: a normal successful fetch still allows caching hints", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    const options = { next: { revalidate: 60, tags: ["catalog-listings"] } } as FetchJsonOptions;
+    await fetchJson<{ ok: boolean }>("https://api.example.test/catalog/listings", options);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[1]?.next).toEqual({
+      revalidate: 60,
+      tags: ["catalog-listings"],
+    });
   });
 
   it("8. network error retries and can recover", async () => {
