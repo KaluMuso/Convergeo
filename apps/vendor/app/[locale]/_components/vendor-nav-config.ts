@@ -25,7 +25,8 @@ export type VendorNavItemKey =
   | "settings"
   | "offers"
   | "coupons"
-  | "extras";
+  | "extras"
+  | "partner";
 
 export type VendorNavGroupKey = "operate" | "sell" | "business";
 
@@ -60,6 +61,7 @@ export const VENDOR_NAV_GROUPS: VendorNavGroup[] = [
       { key: "source", href: "/source" },
       { key: "scan", href: "/scan" },
       { key: "returns", href: "/returns" },
+      { key: "partner", href: "/partner" },
     ],
   },
   {

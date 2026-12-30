@@ -49,6 +49,7 @@ export const ROUTE_SPEC = {
     vendor: ["home", "orders", "queue", "requests", "taxIds", "submitErrors", "errors"],
   },
   payouts: { vendor: ["payouts"] },
+  partner: { vendor: ["partnerA", "scan"] },
   plan: { vendor: ["plans"] },
   profile: { vendor: ["profile", "taxIds", ...IMAGES] },
   returns: { vendor: ["returns", "boards"] },
