@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { getSupportEmail } from "../contact/_components/config";
+
 import { getArticleBySlug } from "./_lib/content";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../../../../");
