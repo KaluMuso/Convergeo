@@ -22,8 +22,15 @@ function lineNumberFor(text: string, needle: string): number {
   return text.slice(0, idx).split("\n").length;
 }
 
+type ShopGuideEvidenceRow = {
+  sentence: string;
+  file: string;
+  needle: string;
+  guideSnippet?: string;
+};
+
 /** PR evidence table: each guide sentence and its source proof on master. */
-export const SHOP_GUIDE_EVIDENCE = [
+export const SHOP_GUIDE_EVIDENCE: readonly ShopGuideEvidenceRow[] = [
   {
     sentence:
       "During the pilot, selling is by invitation. Book a visit and our team will come to your shop in Lusaka.",
@@ -229,12 +236,7 @@ export const SHOP_GUIDE_EVIDENCE = [
     needle: "Monday to Saturday, 08:00–18:00 (CAT)",
     guideSnippet: "Monday to Saturday, 08:00 to 18:00 (CAT)",
   },
-] as const satisfies ReadonlyArray<{
-  sentence: string;
-  file: string;
-  needle: string;
-  guideSnippet?: string;
-}>;
+];
 
 const COD_CLAIM = /cash on delivery|cash when your order arrives|\bcod\b/i;
 
