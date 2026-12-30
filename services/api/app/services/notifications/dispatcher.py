@@ -756,6 +756,8 @@ class NotificationDispatcher:
         event_type, entity_id = split_dedupe_key(dedupe_key)
         if not event_type or not entity_id:
             return
+        if payload.get("whatsapp_only"):
+            return
         decision = resolve_fallback_channel(
             DeliveryContext(channel=channel, send_failed=True, failure_kind=failure_kind),
             notif_prefs,
@@ -1172,6 +1174,10 @@ class NotificationDispatcher:
                     row_id, reason="delivered_email_already_queued", payload=original_payload
                 )
                 return "skipped"
+
+        if channel != "whatsapp" and original_payload.get("whatsapp_only"):
+            self.mark_suppressed(row_id, reason="email_already_queued", payload=original_payload)
+            return "skipped"
 
         adapter = self._adapters.get(channel)
         if adapter is None:

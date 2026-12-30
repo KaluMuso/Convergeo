@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import copy
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
@@ -11,6 +12,12 @@ from app.routers import vendor_orders
 from app.services.dispatch import service as dispatch_service
 from app.services.logistics import alerts
 from app.services.notifications import lifecycle
+from app.services.notifications.adapters.base import (
+    ChannelAdapter,
+    FailureKind,
+    OutboxMessage,
+    SendResult,
+)
 from app.services.notifications.dispatcher import NotificationDispatcher
 from app.services.notifications.templates.whatsapp import render_whatsapp_template
 from app.services.notifications.whatsapp_guard import whatsapp_send_enabled
@@ -24,6 +31,46 @@ from tests.test_event_wiring import (
     _outbox,
 )
 from tests.test_notification_inventory import _Client, _enqueue, _Recorder
+
+
+class _PermanentWhatsappFailure(_Recorder):
+    async def send(self, message: OutboxMessage) -> SendResult:
+        if message.channel == "whatsapp":
+            return SendResult(
+                success=False,
+                failure_kind=FailureKind.PERMANENT,
+                message="provider refused",
+                reason="meta_refused",
+            )
+        return await super().send(message)
+
+
+def _rows_for_dispatch(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    prepared = copy.deepcopy(rows)
+    for index, row in enumerate(prepared):
+        row.setdefault("status", "pending")
+        row.setdefault("attempts", 0)
+        row.setdefault("next_retry_at", None)
+        row.setdefault("updated_at", f"v{index}")
+    return prepared
+
+
+def _shop_ship_outbox(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    monkeypatch.setenv("WHATSAPP_SEND_ENABLED", "true")
+    wrapped = _service()
+    with patch.object(vendor_orders, "courier_dispatch_owns_shipping", return_value=False):
+        vendor_orders._queue_action_notices(
+            wrapped,
+            order_id=ORDER_ID,
+            customer_id=CUSTOMER_ID,
+            vendor_id=VENDOR_ID,
+            from_status="processing",
+            to_status="shipped",
+            note="On the way",
+            fulfilment="delivery",
+            refund_path=False,
+        )
+    return copy.deepcopy(_outbox(wrapped.client))
 
 
 @pytest.fixture(autouse=True)
@@ -74,12 +121,85 @@ def test_shop_own_delivery_queues_one_order_shipped_row(
     assert len(rows) == 1
     assert rows[0]["template"] == "order_shipped"
     assert rows[0]["payload"]["tracking_info"] == "The shop is bringing your order"
+    assert rows[0]["payload"]["whatsapp_only"] is True
     assert "track_url" in rows[0]["payload"]
     assert all(r["template"] != "order_status_changed" for r in rows)
     email_rows = [r for r in _outbox(wrapped.client) if r.get("channel") == "email"]
     assert len(email_rows) == 1
     assert email_rows[0]["template"] == "order_status_changed"
     assert email_rows[0]["payload"]["to_status"] == "shipped"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "whatsapp_works",
+        "whatsapp_pref_false",
+        "no_whatsapp_opt_in",
+        "not_on_allowlist",
+        "meta_refused",
+    ],
+)
+async def test_shop_self_delivery_dispatches_exactly_one_email(
+    monkeypatch: pytest.MonkeyPatch,
+    scenario: str,
+) -> None:
+    monkeypatch.setattr(
+        "app.services.notifications.dispatcher.whatsapp_configured",
+        lambda: True,
+    )
+    rows = _shop_ship_outbox(monkeypatch)
+    whatsapp_rows = [r for r in rows if r.get("channel") == "whatsapp"]
+    assert any(r.get("payload", {}).get("whatsapp_only") for r in whatsapp_rows)
+
+    client = _Client()
+    profile: dict[str, Any] = {
+        "id": CUSTOMER_ID,
+        "phone": "+260970000001",
+        "locale": "en",
+        "notif_prefs": {"whatsapp": True, "sms": True, "email": True},
+        "whatsapp_opt_in_at": "2026-12-01T08:00:00+00:00",
+    }
+    recorders: dict[str, _Recorder] = {
+        "whatsapp": _Recorder(),
+        "sms": _Recorder(),
+        "email": _Recorder(),
+    }
+    if scenario == "whatsapp_pref_false":
+        profile["notif_prefs"] = {"whatsapp": False, "sms": False, "email": True}
+    elif scenario == "no_whatsapp_opt_in":
+        profile.pop("whatsapp_opt_in_at", None)
+        client.tables.setdefault("feature_flags", [])
+        client.tables["feature_flags"] = [{"flag": "whatsapp_opt_in_required", "enabled": True}]
+    elif scenario in ("not_on_allowlist", "meta_refused"):
+        recorders["whatsapp"] = _PermanentWhatsappFailure()
+        if scenario == "not_on_allowlist":
+            monkeypatch.setattr(
+                "app.services.notifications.adapters.whatsapp.whatsapp_recipient_allowed",
+                lambda _phone: False,
+            )
+
+    client.tables["profiles"] = [profile]
+    client.tables["notification_outbox"] = _rows_for_dispatch(rows)
+    client.auth.admin.get_user_by_id = lambda uid: SimpleNamespace(
+        user=SimpleNamespace(email=f"{uid}@example.com")
+    )
+    dispatcher = NotificationDispatcher(
+        client,
+        cast(dict[str, ChannelAdapter], recorders),
+        channel_pace_seconds={},
+        live_channels=frozenset({"whatsapp", "email"}),
+    )
+    await dispatcher.run_batch()
+
+    assert len(recorders["email"].sent) == 1
+    assert recorders["email"].sent[0].template == "order_status_changed"
+    if scenario == "whatsapp_works":
+        assert len(recorders["whatsapp"].sent) == 1
+        assert recorders["whatsapp"].sent[0].template == "order_shipped"
+    else:
+        assert len(recorders["whatsapp"].sent) == 0
 
 
 def test_courier_dispatch_path_still_uses_status_changed_whatsapp() -> None:
@@ -223,15 +343,15 @@ async def test_stop_customer_gets_no_whatsapp_for_task36_templates(
         }
         for template in ("order_shipped", "order_delivered", "order_cancelled"):
             _enqueue(client, template, dict(payload_base))
-        adapters = {channel: _Recorder() for channel in ("whatsapp", "sms", "email")}
+        recorders = {channel: _Recorder() for channel in ("whatsapp", "sms", "email")}
         dispatcher = NotificationDispatcher(
             client,
-            adapters,
+            cast(dict[str, ChannelAdapter], recorders),
             channel_pace_seconds={},
             live_channels=None,
         )
         await dispatcher.run_batch()
-        return [str(m.template) for m in adapters["whatsapp"].sent]
+        return [str(m.template) for m in recorders["whatsapp"].sent]
 
     assert sorted(await _dispatch_for_prefs(True)) == sorted(
         ["order_shipped", "order_delivered", "order_cancelled"]

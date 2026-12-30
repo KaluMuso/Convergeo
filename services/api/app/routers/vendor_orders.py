@@ -616,7 +616,10 @@ def _queue_action_notices(
                 service_client.client,
                 event="order_shipped",
                 order_row=order_row,
-                extra={"tracking_info": "The shop is bringing your order"},
+                extra={
+                    "tracking_info": "The shop is bringing your order",
+                    "whatsapp_only": True,
+                },
             )
             _enqueue_status_notification(
                 service_client,
