@@ -334,9 +334,16 @@ def test_accept_without_a_shop_name_still_notifies_without_inventing_one() -> No
 
 def test_other_vendor_statuses_do_not_emit_order_confirmed() -> None:
     client = _client()
-    for status in ("processing", "shipped", "ready", "delivered"):
+    for status in ("processing", "shipped", "ready"):
         lifecycle.notify_order_transition(ORDER_ID, status, client=client)
-    assert _outbox(client) == []
+        assert _outbox(client) == []
+    assert "order_confirmed" not in _templates(client)
+
+    lifecycle.notify_order_transition(ORDER_ID, "delivered", client=client)
+    rows = _outbox(client)
+    assert "order_confirmed" not in _templates(client)
+    whatsapp = [row for row in rows if row["channel"] == "whatsapp"]
+    assert [row["template"] for row in whatsapp] == ["order_delivered"]
 
 
 def test_committed_confirm_transition_reaches_the_notifier(
