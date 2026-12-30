@@ -223,6 +223,16 @@
     },
     "stepAnnouncement": "⚠ Step {current} of {total}",
     "doneIndicator": "✓",
+    "continueGate": {
+      "lead": "⚠ Complete these to continue:",
+      "businessName": "⚠ Add your business or shop name",
+      "archetype": "⚠ Choose what kind of business you are",
+      "category": "⚠ Choose what you mostly sell",
+      "nrcPhoto": "⚠ Add your NRC photo",
+      "selfiePhoto": "⚠ Add a photo of your face",
+      "legalName": "⚠ Enter your full name as on your NRC",
+      "momoPhone": "⚠ Enter your Mobile Money number"
+    },
     "business": {
       "heading": "Your shop",
       "intro": "Mutwebele ifyo mushitisha na umo ubushitishi bwenu bubombela ukuti tumipangile bwino ukutendeka.",
