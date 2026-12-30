@@ -32,7 +32,7 @@ export function Switch({
         className,
       )}
     >
-      <span className="relative inline-flex shrink-0 items-center self-center">
+      <span className="relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center self-center">
         <input
           {...rest}
           id={id}

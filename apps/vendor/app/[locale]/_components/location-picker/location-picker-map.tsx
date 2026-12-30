@@ -2,7 +2,7 @@
 
 import "leaflet/dist/leaflet.css";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 
 import type { Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
 
@@ -14,9 +14,18 @@ type LocationPickerMapProps = {
   lng: number;
   onPinMove: (lat: number, lng: number) => void;
   disabled?: boolean;
+  /** Accessible name for the map region (localised). */
+  mapLabel: string;
 };
 
-export function LocationPickerMap({ lat, lng, onPinMove, disabled }: LocationPickerMapProps) {
+export function LocationPickerMap({
+  lat,
+  lng,
+  onPinMove,
+  disabled,
+  mapLabel,
+}: LocationPickerMapProps) {
+  const mapLabelId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const markerRef = useRef<LeafletMarker | null>(null);
@@ -80,8 +89,14 @@ export function LocationPickerMap({ lat, lng, onPinMove, disabled }: LocationPic
   return (
     <div
       ref={containerRef}
-      className="h-52 w-full rounded-lg border border-border"
+      role="region"
+      aria-labelledby={mapLabelId}
+      className="v-location-picker-map h-52 w-full rounded-lg border border-border"
       data-testid="location-picker-map"
-    />
+    >
+      <span id={mapLabelId} className="sr-only">
+        {mapLabel}
+      </span>
+    </div>
   );
 }

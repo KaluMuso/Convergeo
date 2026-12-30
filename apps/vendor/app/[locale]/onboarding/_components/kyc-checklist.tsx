@@ -9,8 +9,8 @@ import type { KycApplication } from "../_lib/types";
 const STATE_CLASSES: Record<KycChecklistItemState, string> = {
   not_started: "border-border bg-bg-2 text-text-2",
   saved: "border-border bg-bg-2 text-text-2",
-  submitted: "border-info bg-info/10 text-info",
-  under_review: "border-info bg-info/10 text-info",
+  submitted: "border-info bg-info/10 text-info-ink",
+  under_review: "border-info bg-info/10 text-info-ink",
   approved: "border-success bg-success/10 text-success",
   rejected: "border-danger bg-danger/10 text-danger",
 };

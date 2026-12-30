@@ -153,6 +153,15 @@ describe("LocationPicker", () => {
     expect(link.className).toMatch(/min-h-11/);
   });
 
+  it("explains that location can be typed in", () => {
+    renderPicker();
+    expect(
+      screen.getByText(
+        "You can search for a place or type your landmark below, or enter coordinates under Advanced.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("moves the pin when a search result is picked", async () => {
     const onChange = renderPicker();
     fireEvent.change(screen.getByPlaceholderText("e.g. Arcades, Lusaka"), {
