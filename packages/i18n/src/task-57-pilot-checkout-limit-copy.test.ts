@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { stripEnglishPlaceholderPrefix } from "../../src/english-placeholder";
-import checkoutBem from "../bem/checkout.json";
-import checkoutEn from "./checkout.json";
-import checkoutFr from "../fr/checkout.json";
-import checkoutNya from "../nya/checkout.json";
-import checkoutZh from "../zh/checkout.json";
+import { stripEnglishPlaceholderPrefix } from "./english-placeholder";
+import checkoutBem from "../messages/bem/checkout.json";
+import checkoutEn from "../messages/en/checkout.json";
+import checkoutFr from "../messages/fr/checkout.json";
+import checkoutNya from "../messages/nya/checkout.json";
+import checkoutZh from "../messages/zh/checkout.json";
 
 type CheckoutMessages = {
   cart: { pilotOrderLimit: string };
