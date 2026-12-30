@@ -87,6 +87,8 @@ logger = logging.getLogger(__name__)
 #: What the buyer reads when the pickup message goes out without its PIN. No code, and no
 #: promise of one.
 PLAIN_PICKUP_DETAILS = "Your order is ready to collect from the shop."
+#: Added to the courier email when its handover code could not be read.
+HANDOVER_CODE_HINT = "Your handover code is in your Convergeo order page."
 
 
 def _code_free_copy(payload: dict[str, Any]) -> dict[str, Any]:
@@ -98,6 +100,10 @@ def _code_free_copy(payload: dict[str, Any]) -> dict[str, Any]:
     copy = {k: v for k, v in payload.items() if k not in (PIN_REF_KEY, HANDOVER_REF_KEY)}
     if "pickup_details" in copy:
         copy["pickup_details"] = PLAIN_PICKUP_DETAILS
+    if HANDOVER_REF_KEY in payload:
+        # The courier message normally carries the handover code. Without it, say where it is.
+        tracking = str(copy.get("tracking_info") or "").strip()
+        copy["tracking_info"] = f"{tracking} {HANDOVER_CODE_HINT}".strip()
     return copy
 
 
@@ -1251,17 +1257,22 @@ class NotificationDispatcher:
                 return self._retry_unavailable(row_id, fresh, original_payload, now=now)
             # An order message whose pickup code or handover code could not be read: after the
             # last try the buyer still gets the plain email (no code) if the message is true.
-            return self._retry_order_lookup(
-                row_id,
-                fresh,
-                original_payload,
-                lookup="secret",
-                now=now,
-                channel=channel,
-                notif_prefs=notif_prefs,
-                template_name=template_name,
-                payload_dict=payload_dict,
-            )
+            last_try = int(fresh.get("attempts", 0)) + 1 >= self._max_attempts
+            if channel == "email" and last_try and template_name != "gift_ready_pickup":
+                # The email itself: send it without the code, after the same checks below.
+                send_payload = _code_free_copy(payload_dict)
+            else:
+                return self._retry_order_lookup(
+                    row_id,
+                    fresh,
+                    original_payload,
+                    lookup="secret",
+                    now=now,
+                    channel=channel,
+                    notif_prefs=notif_prefs,
+                    template_name=template_name,
+                    payload_dict=payload_dict,
+                )
         if send_payload is None:
             # Token re-issued, order no longer ready, or unresolvable: sending a stale
             # or missing PIN would mislead the customer. Close the row without sending.
@@ -1491,7 +1502,11 @@ class NotificationDispatcher:
         reason = "order_status_unreadable" if lookup == "order" else "email_copy_not_queued"
         if lookup == "secret":
             reason = "pickup_pin_lookup_failed"
-        if lookup in ("stop", "secret") and (lookup == "stop" or channel == "whatsapp"):
+        gift_without_email = lookup == "secret" and template_name == "gift_ready_pickup"
+        if gift_without_email:
+            # A gift PIN goes to the recipient's phone only: there is no email for it.
+            reason = "gift_pickup_code_unreadable"
+        elif lookup in ("stop", "secret") and (lookup == "stop" or channel == "whatsapp"):
             if lookup == "stop":
                 reason = "stop_unreadable_order_unreadable"
             try:
