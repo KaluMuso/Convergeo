@@ -108,6 +108,9 @@ class _FakeQuery:
             enabled = self._store.flags.get(str(flag))
             return MagicMock(data=[] if enabled is None else [{"enabled": enabled}])
 
+        if self._table == "orders":
+            # The last-moment order check: this store holds no orders, so none is out of date.
+            return MagicMock(data=None)
         raise AssertionError(f"Unexpected table: {self._table}")
 
 
