@@ -1121,6 +1121,8 @@
       "searchFailed": "Search failed. Try again or drag the pin on the map.",
       "searchRateLimited": "Too many searches. Wait a minute and try again.",
       "mapAttribution": "© OpenStreetMap contributors",
+      "mapLabel": "⚠ Map to set your shop location. Drag the pin or use search above.",
+      "typeHint": "⚠ You can search for a place or type your landmark below, or enter coordinates under Advanced.",
       "advanced": "Advanced (coordinates)"
     },
     "fields": {
@@ -1160,6 +1162,8 @@
       },
       "open": "Fungulenis",
       "close": "Funenis",
+      "openForDay": "⚠ {day} opens",
+      "closeForDay": "⚠ {day} closes",
       "closed": "Funenid"
     },
     "logo": {
@@ -1232,6 +1236,7 @@
     },
     "errors": {
       "loadFailed": "Could not load your profile. Try again.",
+      "displayNameRequired": "⚠ Enter your shop display name.",
       "saveFailed": "Could not save your profile. Try again.",
       "authRequired": "Sign in to edit your storefront profile.",
       "slug_locked": "Your shop URL is already locked.",
@@ -3375,6 +3380,7 @@
       "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts.",
       "email": "⚠ Email",
       "emailHelp": "⚠ Receipts and account alerts, and a backup when WhatsApp cannot reach you.",
+      "emailLoadFailed": "⚠ Could not load your email alert setting. Try again.",
       "channelSaveFailed": "⚠ Could not update that preference. Try again."
     },
     "payout": {
