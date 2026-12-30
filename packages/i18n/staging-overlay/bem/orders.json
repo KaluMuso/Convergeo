@@ -40,6 +40,7 @@
   "detail.fulfilmentDelivery": "⚠ Ukutwala",
   "detail.fulfilmentPickup": "⚠ Ukuyasenda",
   "detail.openDispute": "⚠ Shimikeni ubwafya",
+  "detail.disputePage": "⚠ Open or view dispute",
   "detail.requestReturn": "⚠ Lombeni ukubwesha",
   "detail.youSaved": "⚠ Mwasunga {amount}",
   "dispute.addEvidence": "⚠ Lundeni icikope nangu PDF",

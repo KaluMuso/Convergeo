@@ -7,7 +7,7 @@ import { FormField } from "@vergeo/ui/src/form-field";
 import { Input } from "@vergeo/ui/src/input";
 import { Radio } from "@vergeo/ui/src/radio";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
 import {
@@ -115,6 +115,7 @@ export function StepFulfilment({
 }: StepFulfilmentProps) {
   const router = useRouter();
   const pilotCapNoticeId = useId();
+  const landmarkFieldRef = useRef<HTMLDivElement>(null);
   const [landmark, setLandmark] = useState("");
   const [areaSlug, setAreaSlug] = useState<string | null>(null);
   const [addressType, setAddressType] = useState<AddressType>("home");
@@ -131,6 +132,8 @@ export function StepFulfilment({
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [landmarkError, setLandmarkError] = useState<string | null>(null);
+  /** Bumps on every empty-landmark Continue so focus runs even when the message is unchanged. */
+  const [landmarkRevealToken, setLandmarkRevealToken] = useState(0);
   const [loading, setLoading] = useState(false);
   const [totals, setTotals] = useState<{
     subtotal_ngwee: number;
@@ -145,6 +148,20 @@ export function StepFulfilment({
     setTimedOut(true);
     router.push(`${cartPath}?notice=reservation_expired`);
   }, [cartPath, router]);
+
+  useLayoutEffect(() => {
+    if (!landmarkError) {
+      return;
+    }
+    const root = landmarkFieldRef.current;
+    if (!root) {
+      return;
+    }
+    if (typeof root.scrollIntoView === "function") {
+      root.scrollIntoView({ block: "center", behavior: "auto" });
+    }
+    root.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+  }, [landmarkError, landmarkRevealToken]);
 
   const setGroupFulfilment = (vendorId: string, fulfilment: "delivery" | "pickup") => {
     setChoices((current) =>
@@ -181,6 +198,7 @@ export function StepFulfilment({
     if (deliveryNeeded && !landmark.trim()) {
       const message = labels.guide?.landmarkRequired ?? labels.landmarkLabel;
       setLandmarkError(message);
+      setLandmarkRevealToken((token) => token + 1);
       setErrorMessage(null);
       return;
     }
@@ -399,26 +417,32 @@ export function StepFulfilment({
               labels={areaLabels}
             />
           ) : null}
-          <FormField
-            label={labels.landmarkLabel}
-            helpText={labels.landmarkHelp}
-            errorMessage={landmarkError ?? undefined}
-            required
-            requiredMarker="*"
+          <div
+            ref={landmarkFieldRef}
+            className="scroll-mb-28"
+            data-testid="checkout-landmark-field"
           >
-            <Input
-              size="lg"
-              value={landmark}
-              placeholder={labels.landmarkPlaceholder}
-              autoComplete="street-address"
-              error={Boolean(landmarkError)}
-              onChange={(event) => {
-                setLandmark(event.target.value);
-                setLandmarkError(null);
-                setTotals(null);
-              }}
-            />
-          </FormField>
+            <FormField
+              label={labels.landmarkLabel}
+              helpText={labels.landmarkHelp}
+              errorMessage={landmarkError ?? undefined}
+              required
+              requiredMarker="*"
+            >
+              <Input
+                size="lg"
+                value={landmark}
+                placeholder={labels.landmarkPlaceholder}
+                autoComplete="street-address"
+                error={Boolean(landmarkError)}
+                onChange={(event) => {
+                  setLandmark(event.target.value);
+                  setLandmarkError(null);
+                  setTotals(null);
+                }}
+              />
+            </FormField>
+          </div>
           {guide ? (
             <div
               className="space-y-2 rounded-card border border-border bg-surface px-4 py-3"

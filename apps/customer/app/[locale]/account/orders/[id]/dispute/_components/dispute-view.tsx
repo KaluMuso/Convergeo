@@ -60,6 +60,8 @@ type DisputePageProps = {
   accessToken: string;
   initialDispute: DisputeResponse | null;
   labels: DisputePageLabels;
+  /** Prepaid / paid orders: escrow hold copy applies; unpaid cash-on-delivery does not. */
+  showHoldTrust: boolean;
 };
 
 const MAX_EVIDENCE_FILES = 8;
@@ -91,6 +93,7 @@ export function DisputePageView({
   accessToken,
   initialDispute,
   labels,
+  showHoldTrust,
 }: DisputePageProps) {
   const t = useTranslations("orders.dispute");
   const router = useRouter();
@@ -226,9 +229,14 @@ export function DisputePageView({
           {labels.title}
         </h2>
         <p className="text-sm text-text-2">{labels.body}</p>
-        <p className="rounded border border-border bg-surface px-3 py-2 text-sm text-text-2">
-          {labels.holdTrust}
-        </p>
+        {showHoldTrust ? (
+          <p
+            className="rounded border border-border bg-surface px-3 py-2 text-sm text-text-2"
+            data-testid="dispute-hold-trust"
+          >
+            {labels.holdTrust}
+          </p>
+        ) : null}
       </header>
 
       {dispute ? (

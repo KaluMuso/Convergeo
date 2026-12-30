@@ -43,6 +43,7 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [actionError, setActionError] = useState<string | undefined>();
+  const [actionErrorReturnId, setActionErrorReturnId] = useState<string | null>(null);
   const [actingId, setActingId] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingAction | null>(null);
 
@@ -85,6 +86,7 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
       }
       setActingId(returnId);
       setActionError(undefined);
+      setActionErrorReturnId(null);
       try {
         const client = createApiClient({
           baseUrl: getApiBaseUrl(),
@@ -100,11 +102,14 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
             ? t("toast.accepted", { amount: formatK(item.fee_breakdown.total_ngwee ?? 0) })
             : t("toast.contested"),
         );
+        setPending(null);
+        setActionError(undefined);
+        setActionErrorReturnId(null);
       } catch {
         setActionError(t("errors.actionFailed"));
+        setActionErrorReturnId(returnId);
       } finally {
         setActingId(null);
-        setPending(null);
       }
     },
     [actingId, session?.access_token, t],
@@ -158,12 +163,6 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
         <p className="text-sm text-text-2">{t("intro")}</p>
       </header>
 
-      {actionError ? (
-        <p className="text-sm text-danger" role="alert">
-          {actionError}
-        </p>
-      ) : null}
-
       {items.length === 0 ? (
         <VendorEmptyState
           illustration="no-results"
@@ -214,13 +213,27 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
                   <p className="text-sm text-text-3">{t("card.noEvidence")}</p>
                 )}
               </div>
+              {actionError && actionErrorReturnId === item.id ? (
+                <p
+                  className="text-sm text-danger"
+                  role="alert"
+                  aria-live="assertive"
+                  data-testid="returns-action-error"
+                >
+                  {actionError}
+                </p>
+              ) : null}
               <div className="grid grid-cols-1 gap-2">
                 <Button
                   className="min-h-11 w-full"
                   disabled={actingId === item.id}
                   loading={actingId === item.id && pending?.action === "accept"}
                   loadingLabel={t("actions.accepting")}
-                  onClick={() => setPending({ returnId: item.id, action: "accept", item })}
+                  onClick={() => {
+                    setActionError(undefined);
+                    setActionErrorReturnId(null);
+                    setPending({ returnId: item.id, action: "accept", item });
+                  }}
                 >
                   {t("actions.accept")}
                 </Button>
@@ -274,6 +287,16 @@ export function VendorReturnsQueue({ locale }: { locale: string }) {
                   })
                 : t("confirm.contestBody", { title: pending.item.item_title })}
             </p>
+            {actionError && actionErrorReturnId === pending.returnId ? (
+              <p
+                className="mt-3 text-sm text-danger"
+                role="alert"
+                aria-live="assertive"
+                data-testid="returns-confirm-error"
+              >
+                {actionError}
+              </p>
+            ) : null}
             <div className="mt-4 flex flex-col gap-2">
               <Button
                 type="button"

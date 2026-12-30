@@ -9,7 +9,8 @@ const messages = {
   draftInvalid: "Draft not saved: fix the highlighted fields.",
   publishBlocked: "Cannot publish yet: category or release rules.",
   fieldErrors: { required: "This field is required" },
-  fallback: "fallback",
+  network: "no connection",
+  serverFallback: "fallback",
 };
 
 function fieldError(code: string, fields: unknown) {
@@ -76,7 +77,8 @@ describe("describeListingError", () => {
 const limitMessages = {
   standaloneRequired: "standalone",
   listingLimit: "limit reached, listings stay live",
-  fallback: "failed",
+  network: "no connection",
+  serverFallback: "failed",
 };
 
 describe("listingCreateErrorMessage", () => {
@@ -96,7 +98,8 @@ describe("listingCreateErrorMessage", () => {
     expect(
       listingCreateErrorMessage(error, {
         standaloneRequired: "s",
-        fallback: "f",
+        network: "n",
+        serverFallback: "f",
       }),
     ).toBe("f");
   });
@@ -119,8 +122,18 @@ describe("listingCreateErrorMessage known server reasons", () => {
   });
 
   it("still falls back for an unknown code", () => {
-    const error = new ApiError("something_else", "x", { status: 500 });
+    const error = new ApiError("something_else", "", { status: 500 });
     expect(listingCreateErrorMessage(error, withReasons)).toBe("fallback");
+  });
+
+  it("falls back when the server sent a sentence but no mapped reason", () => {
+    const error = new ApiError("something_else", "Plan limit reached.", { status: 500 });
+    expect(listingCreateErrorMessage(error, withReasons)).toBe("fallback");
+  });
+
+  it("blames the connection only when the save never reached the server", () => {
+    const error = new ApiError("network_error", "x", { status: 0 });
+    expect(listingCreateErrorMessage(error, withReasons)).toBe("no connection");
   });
 
   it("tells a missing product from a missing category by the message key", () => {

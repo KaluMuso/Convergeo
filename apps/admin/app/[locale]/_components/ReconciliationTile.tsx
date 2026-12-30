@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDate } from "@vergeo/i18n";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
@@ -44,7 +44,7 @@ export function ReconciliationTile({ reconciliation, locale }: ReconciliationTil
         {reconciliation.report_date ? (
           <p className="text-sm text-muted">
             {t("reportDate", {
-              date: new Date(reconciliation.report_date).toLocaleDateString(locale),
+              date: formatLusakaDate(new Date(reconciliation.report_date), locale),
             })}
           </p>
         ) : (
@@ -117,7 +117,7 @@ export function ReconciliationTile({ reconciliation, locale }: ReconciliationTil
                       {t("unmatchedRow", {
                         side: row.side === "lenco" ? t("sideLenco") : t("sideLedger"),
                         amount: row.amount_ngwee == null ? "?" : formatK(row.amount_ngwee),
-                        date: row.date ? new Date(row.date).toLocaleDateString(locale) : "?",
+                        date: row.date ? formatLusakaDate(new Date(row.date), locale) : "?",
                       })}
                     </li>
                   ))}

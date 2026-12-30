@@ -84,6 +84,16 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
 
   const fieldErrorMessages = useMemo(() => readFieldErrorMessages(t.raw(FIELD_ERRORS_KEY)), [t]);
 
+  const submitFailureLabels = useMemo(
+    () => ({
+      network: t("submitErrors.network"),
+      serverFallback: t("submitErrors.serverFallback"),
+      submitError: t("submitErrors.serverFallback"),
+      translateVendorKey: (key: string) => (t.has(key) ? t(key) : undefined),
+    }),
+    [t],
+  );
+
   const showProductClassSelect = useCanPickListingProductClass(session);
 
   // Real reasons for refusals that used to read "check your internet".
@@ -172,7 +182,16 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
 
   if (!session) {
     router.replace(`/${locale}/login`);
-    return null;
+    return (
+      <div
+        className="flex min-h-[50dvh] flex-col items-center justify-center gap-3 px-4 text-center"
+        role="status"
+        data-testid="listing-create-sign-in-redirect"
+      >
+        <p className="text-sm text-text-2">{t("listings.new.signInRedirect")}</p>
+        <Spinner label={t("listings.new.signInRedirect")} />
+      </div>
+    );
   }
 
   if (kycErrorKey) {
@@ -229,7 +248,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
                   publishing: t("listings.attach.publishing"),
                   fields: fieldLabels,
                   commission: commissionLabels,
-                  submitError: t("listings.errors.submitFailed"),
+                  ...submitFailureLabels,
                   standaloneRequired: t("listings.errors.standalone_required"),
                   draftInvalid: t("listings.errors.draftInvalid"),
                   publishBlocked: t("listings.errors.publishBlocked"),
@@ -297,7 +316,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
             },
             fields: fieldLabels,
             commission: commissionLabels,
-            submitError: t("listings.errors.submitFailed"),
+            ...submitFailureLabels,
             standaloneRequired: t("listings.errors.standalone_required"),
             draftInvalid: t("listings.errors.draftInvalid"),
             fieldErrors: fieldErrorMessages,
@@ -355,7 +374,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
             catalogLabel: t("listings.tabs.attach"),
             categoriesUnavailable: t("listings.quickList.categoriesUnavailable"),
             fields: fieldLabels,
-            submitError: t("listings.errors.submitFailed"),
+            ...submitFailureLabels,
             standaloneRequired: t("listings.errors.standalone_required"),
             policyBlocked: t("listings.errors.policyBlocked"),
             draftInvalid: t("listings.errors.draftInvalid"),

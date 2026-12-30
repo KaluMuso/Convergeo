@@ -4,10 +4,11 @@ import Link from "next/link";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
-import { getApiBaseUrl } from "../../../../lib/api-base-url";
 import { buildPageMetadata } from "../../../../lib/page-title";
 import { AccountListBoundary } from "../_components/account-list-boundary";
+import { AccountListRefreshError } from "../_components/account-list-refresh-error";
 import { getAccountListSession } from "../_components/account-list-server";
+import { fetchAccountAuthorizedJson } from "../_components/account-server-fetch";
 
 import type { RfqThread } from "../../../../lib/rfq-api";
 import type { Metadata } from "next";
@@ -15,24 +16,6 @@ import type { Metadata } from "next";
 type PageProps = {
   params: Promise<{ locale: string }>;
 };
-
-async function fetchListingQuotes(accessToken: string): Promise<RfqThread[]> {
-  const base = getApiBaseUrl();
-  if (!base) {
-    return [];
-  }
-  const response = await fetch(`${base}/rfq?party=customer&limit=50`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    return [];
-  }
-  const body = (await response.json()) as { items: RfqThread[] };
-  return (body.items ?? []).filter(
-    (thread) => thread.listing_id != null || thread.service_id != null,
-  );
-}
 
 export async function generateMetadata({
   params,
@@ -71,7 +54,31 @@ export default async function AccountListingQuotesPage({ params }: PageProps) {
     namespace: "account.listingQuotes",
   }) as (key: string, values?: Record<string, string | number>) => string;
 
-  const threads = await fetchListingQuotes(accessToken);
+  const quoteResult = await fetchAccountAuthorizedJson(
+    accessToken,
+    "/rfq?party=customer&limit=50",
+    (body) => {
+      const items = (body as { items?: RfqThread[] }).items ?? [];
+      return items.filter((thread) => thread.listing_id != null || thread.service_id != null);
+    },
+  );
+
+  if (!quoteResult.ok) {
+    return (
+      <AccountListBoundary accountId={accountId}>
+        <AccountListRefreshError
+          labels={{
+            title: t("list.loadFailedTitle"),
+            body: t("list.loadFailedBody"),
+            retry: t("list.retry"),
+          }}
+          testId="account-quotes-load-error"
+        />
+      </AccountListBoundary>
+    );
+  }
+
+  const threads = quoteResult.data;
 
   if (threads.length === 0) {
     return (

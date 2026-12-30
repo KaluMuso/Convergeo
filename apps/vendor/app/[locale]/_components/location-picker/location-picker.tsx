@@ -3,8 +3,9 @@
 import { ApiError } from "@vergeo/config";
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { VENDOR_TEXT_LINK_UNDERLINE_CLASS } from "../../../../lib/vendor-text-link";
 import { Button, FormField, Input } from "../../listings/new/_lib/ui";
 
 import { createGeoClient } from "./geo-client";
@@ -30,6 +31,8 @@ type LocationPickerProps = {
   getToken: () => string | null | Promise<string | null>;
   disabled?: boolean;
   landmarkRequired?: boolean;
+  /** Server or parent validation — scrolls the landmark field into view below the sticky header. */
+  landmarkError?: string | null;
 };
 
 function formatCoord(value: number): string {
@@ -42,8 +45,10 @@ export function LocationPicker({
   getToken,
   disabled = false,
   landmarkRequired = true,
+  landmarkError = null,
 }: LocationPickerProps) {
   const t = useTranslations("vendor");
+  const landmarkFieldRef = useRef<HTMLDivElement>(null);
   const geoClient = useMemo(() => createGeoClient(getToken), [getToken]);
   const [geoBusy, setGeoBusy] = useState(false);
   const [accuracyM, setAccuracyM] = useState<number | null>(null);
@@ -67,6 +72,34 @@ export function LocationPicker({
     },
     [onChange, value],
   );
+
+  const focusLandmarkField = useCallback(() => {
+    const field = landmarkFieldRef.current;
+    if (!field) {
+      return;
+    }
+    field.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    const input = field.querySelector<HTMLInputElement>("#vendor-profile-landmark");
+    input?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (landmarkError) {
+      focusLandmarkField();
+    }
+  }, [focusLandmarkField, landmarkError]);
+
+  const landmarkRequiredMessage = t("profile.errors.location_required");
+
+  const handleLandmarkInvalid = (event: React.FormEvent<HTMLInputElement>) => {
+    event.currentTarget.setCustomValidity(landmarkRequiredMessage);
+    focusLandmarkField();
+  };
+
+  const handleLandmarkInput = (event: React.ChangeEvent<HTMLInputElement>) => {
+    event.currentTarget.setCustomValidity("");
+    patch({ landmark: event.target.value });
+  };
 
   const useCurrentLocation = () => {
     setGeoError(null);
@@ -209,17 +242,38 @@ export function LocationPicker({
         disabled={disabled}
         onPinMove={(lat, lng) => patch({ lat: formatCoord(lat), lng: formatCoord(lng) })}
       />
-      <p className="text-micro text-text-3">{t("profile.location.mapAttribution")}</p>
+      <a
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noopener noreferrer"
+        className={VENDOR_TEXT_LINK_UNDERLINE_CLASS}
+        data-testid="location-picker-map-attribution"
+      >
+        {t("profile.location.mapAttribution")}
+      </a>
 
-      <FormField label={t("profile.fields.landmarkLabel")}>
-        <Input
-          value={value.landmark}
-          onChange={(event) => patch({ landmark: event.target.value })}
-          disabled={disabled}
-          required={landmarkRequired}
-          placeholder={t("profile.fields.landmarkPlaceholder")}
-        />
-      </FormField>
+      <div
+        ref={landmarkFieldRef}
+        className="scroll-mt-24"
+        data-testid="vendor-profile-landmark-field"
+      >
+        <FormField
+          id="vendor-profile-landmark"
+          label={t("profile.fields.landmarkLabel")}
+          errorMessage={landmarkError ?? undefined}
+        >
+          <Input
+            id="vendor-profile-landmark"
+            data-testid="vendor-profile-landmark"
+            value={value.landmark}
+            onChange={handleLandmarkInput}
+            onInvalid={handleLandmarkInvalid}
+            disabled={disabled}
+            required={landmarkRequired}
+            placeholder={t("profile.fields.landmarkPlaceholder")}
+          />
+        </FormField>
+      </div>
 
       <details
         className="rounded-lg border border-border bg-bg-2 p-3"

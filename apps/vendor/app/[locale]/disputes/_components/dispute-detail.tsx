@@ -57,6 +57,7 @@ export function VendorDisputeDetailView({ disputeId }: VendorDisputeDetailViewPr
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  const [responseError, setResponseError] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
   const client = useMemo(
@@ -139,11 +140,16 @@ export function VendorDisputeDetailView({ disputeId }: VendorDisputeDetailViewPr
   );
 
   const handleSubmit = useCallback(async () => {
-    if (!canRespond || submitting || !responseText.trim()) {
+    if (!canRespond || submitting) {
+      return;
+    }
+    if (!responseText.trim()) {
+      setResponseError(t("disputes.detail.responseRequired"));
       return;
     }
     setSubmitting(true);
     setError(undefined);
+    setResponseError(null);
     try {
       const row = await client.request<DisputeDetail>(`/disputes/${disputeId}/respond`, {
         method: "POST",
@@ -245,13 +251,22 @@ export function VendorDisputeDetailView({ disputeId }: VendorDisputeDetailViewPr
             void handleSubmit();
           }}
         >
-          <FormField id="vendor-response" label={t("disputes.detail.responseLabel")}>
+          <FormField
+            id="vendor-response"
+            label={t("disputes.detail.responseLabel")}
+            errorMessage={responseError ?? undefined}
+          >
             <textarea
               id="vendor-response"
               className="min-h-24 w-full rounded border border-border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               placeholder={t("disputes.detail.responsePlaceholder")}
               value={responseText}
-              onChange={(event) => setResponseText(event.target.value)}
+              onChange={(event) => {
+                setResponseText(event.target.value);
+                if (responseError) {
+                  setResponseError(null);
+                }
+              }}
             />
           </FormField>
 

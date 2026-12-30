@@ -558,10 +558,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
           })
         : t("pdp.meta.descriptionFallback", { name: product.name });
   const canonicalPath = buildLocaleCanonical(locale, "p", product.slug);
-  const ogImageUrl = buildOgImageUrl(locale, {
-    name: product.name,
-    ...(minPrice !== null ? { price: formatK(minPrice) } : {}),
-  });
+  const ogImageUrl = buildOgImageUrl(locale, { type: "product", slug: product.slug });
 
   const indexable = product.listings.length > 0;
 
@@ -799,21 +796,25 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
           <li className="flex min-w-0 items-center gap-1">
             <Link
               href={`/${locale}`}
-              className="truncate text-primary hover:underline focus-visible:outline-none"
+              className="inline-block min-w-11 truncate rounded-sm text-primary leading-[2.75rem] hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
             >
               {tNav("shop.home")}
             </Link>
-            <span className="shrink-0 text-text-3 before:content-['/']" aria-hidden />
+            <span className="shrink-0 text-text-3" aria-hidden>
+              /
+            </span>
           </li>
           {categoryCrumbs.map((crumb) => (
             <li key={crumb.slug} className="flex min-w-0 items-center gap-1">
               <Link
                 href={`/${locale}/c/${crumb.slugParts.join("/")}`}
-                className="truncate text-primary hover:underline focus-visible:outline-none"
+                className="inline-block min-w-11 truncate rounded-sm text-primary leading-[2.75rem] hover:underline focus-visible:outline-none focus-visible:shadow-focusRing"
               >
                 {crumb.name}
               </Link>
-              <span className="shrink-0 text-text-3 before:content-['/']" aria-hidden />
+              <span className="shrink-0 text-text-3" aria-hidden>
+                /
+              </span>
             </li>
           ))}
           <li className="flex min-w-0 items-center gap-1">

@@ -66,6 +66,7 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   const [landmark, setLandmark] = useState("");
+  const [landmarkError, setLandmarkError] = useState<string | null>(null);
   const [fetching, setFetching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -146,6 +147,7 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
   const handleSave = async () => {
     setSaving(true);
     setError(null);
+    setLandmarkError(null);
     setSuccess(null);
 
     const payload: ProfilePatchPayload = {
@@ -181,7 +183,12 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
         const messageKey = caught.details.message_key;
         if (typeof messageKey === "string" && messageKey.startsWith("vendor.profile.errors.")) {
           const key = messageKey.replace("vendor.profile.errors.", "");
-          setError(t(`profile.errors.${key}` as "profile.errors.saveFailed"));
+          const message = t(`profile.errors.${key}` as "profile.errors.saveFailed");
+          if (key === "location_required") {
+            setLandmarkError(message);
+          } else {
+            setError(message);
+          }
         } else if (caught.code === "conflict") {
           setError(t("profile.errors.slug_locked"));
         } else {
@@ -398,9 +405,13 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
                   setLat(next.lat);
                   setLng(next.lng);
                   setLandmark(next.landmark);
+                  if (next.landmark.trim()) {
+                    setLandmarkError(null);
+                  }
                 }}
                 getToken={getToken}
                 disabled={saving}
+                landmarkError={landmarkError}
               />
             </section>
 

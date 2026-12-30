@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { VendorErrorState } from "../../_components/async-state";
 import { classifyVendorError, vendorErrorMessageKey } from "../../_lib/vendor-errors";
+import { vendorSubmitFailureMessage } from "../../_lib/vendor-submit-failure";
 import {
   createKycClient,
   isResubmitStatus,
@@ -469,15 +470,18 @@ function AccountOnboardingFlow({
         pending.current.submit = false;
         setSubmitting(false);
         const code = (err as { code?: unknown } | null)?.code;
-        setError(
-          t(
-            code === "momo_account_not_found"
-              ? "onboarding.errors.momoNotFound"
-              : code === "lenco_resolve_failed"
-                ? "onboarding.errors.momoCheckUnavailable"
-                : "onboarding.errors.submitFailed",
-          ),
-        );
+        if (code === "momo_account_not_found") {
+          setError(t("onboarding.errors.momoNotFound"));
+        } else if (code === "lenco_resolve_failed") {
+          setError(t("onboarding.errors.momoCheckUnavailable"));
+        } else {
+          setError(
+            vendorSubmitFailureMessage(err, {
+              network: t("submitErrors.network"),
+              serverFallback: t("submitErrors.serverFallback"),
+            }),
+          );
+        }
       }
     } finally {
       if (activeSession.current.active && !isCurrentOperation(sessionGeneration, navigation)) {

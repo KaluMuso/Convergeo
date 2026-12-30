@@ -25,6 +25,14 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../_components/account-server", () => ({
   getAccountAccessToken: async () => "token-a",
+  getAccountTranslator: vi.fn().mockImplementation(async () => {
+    const { createTranslator } = await import("next-intl");
+    return createTranslator({
+      locale: "en",
+      messages: { account: accountMessages },
+      namespace: "account",
+    });
+  }),
 }));
 vi.mock("../../../../../lib/api-base-url", () => ({
   getApiBaseUrl: () => "http://api.test",
@@ -99,10 +107,7 @@ async function mount(id = "thread-A") {
   });
   vi.stubGlobal("fetch", mocks.serverFetch);
   const wrap = (page: Awaited<ReturnType<typeof Page>>) => (
-    <NextIntlClientProvider
-      locale="en"
-      messages={{ account: { listingQuotes: accountMessages.listingQuotes } }}
-    >
+    <NextIntlClientProvider locale="en" messages={{ account: accountMessages }}>
       {page ? cloneElement(page) : null}
     </NextIntlClientProvider>
   );
@@ -148,7 +153,9 @@ it("clears A's quote and accept action immediately on B switch and B 403", async
   view.rerender();
   expect(screen.queryByText("Private request from A")).not.toBeInTheDocument();
   expect(screen.queryByTestId("listing-quote-accept-cta")).not.toBeInTheDocument();
-  expect(await screen.findByText(accountMessages.listingQuotes.status.error)).toBeInTheDocument();
+  expect(
+    await screen.findByText(accountMessages.listingQuotes.detail.loadFailedTitle),
+  ).toBeInTheDocument();
   expect(mocks.apiRequest).toHaveBeenCalledWith("token-b", "/rfq/thread-A", undefined);
 });
 
@@ -178,7 +185,9 @@ it("ignores an old account response after B takes over", async () => {
   auth.session = { access_token: "token-b", user: { id: "account-b" } };
   auth.generation++;
   view.rerender();
-  expect(await screen.findByText(accountMessages.listingQuotes.status.error)).toBeInTheDocument();
+  expect(
+    await screen.findByText(accountMessages.listingQuotes.detail.loadFailedTitle),
+  ).toBeInTheDocument();
   await act(async () => old.resolve(thread("A")));
   expect(screen.queryByText("Private request from A")).not.toBeInTheDocument();
   expect(screen.queryByTestId("listing-quote-accept-cta")).not.toBeInTheDocument();

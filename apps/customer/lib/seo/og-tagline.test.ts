@@ -26,11 +26,8 @@ describe("resolveOgTagline", () => {
     expect(resolveOgTagline(undefined)).toBe(resolveOgTagline("en"));
   });
 
-  it("the OG route no longer hard-codes the English tagline", () => {
-    const source = readFileSync(
-      join(__dirname, "../../app/[locale]/(shop)/opengraph-image.tsx"),
-      "utf8",
-    );
+  it("the OG image renderer no longer hard-codes the English tagline", () => {
+    const source = readFileSync(join(__dirname, "./opengraph-image-render.tsx"), "utf8");
     expect(source).not.toContain("escrow-backed");
     expect(source).toContain("resolveOgTagline");
   });

@@ -27,9 +27,12 @@ It is checked after `changes-requested` and the gate-change rule, and in additio
 check. A push drops `staging-pushed` (like a stale `review-approved`) when the PR touches
 those files, so each new head needs a fresh staging push.
 
-`staging-pushed` and `gate-change-king` only count when the **latest** `labeled` event for
-them has actor id `166307644` (King) and **no GitHub App** (`performed_via_github_app` empty):
-labels added by Claude sessions show actor King but app `claude`, so they are ignored.
+`review-approved`, `staging-pushed` and `gate-change-king` only count when the **latest** `labeled`
+event for them has actor id `166307644` (King) and **no GitHub App** (`performed_via_github_app` empty):
+labels added by Claude or Cursor sessions show actor King but app `claude`/`cursor`, so they are
+ignored (the label stays on the PR but does not count). A label added with the Claude in Edge
+extension after King's own yes shows as King with no app, so it counts. If the label history
+cannot be read, the label is ignored (the check fails).
 Residual risk: a personal token of King's still looks like King; the real cure is a
 dedicated machine account for automation.
 
@@ -57,40 +60,27 @@ version numbers were compared (not file content), and asks first. It stops if it
 `supabase migration list` table, and before labelling it checks that every migration file the PR adds
 or changes is listed on staging. It needs PowerShell 7 (`pwsh`); Windows' built-in PowerShell 5.1 stops at once with the install command (`winget install --id Microsoft.PowerShell`) and does nothing else. The staging DB password comes from `$env:SUPABASE_DB_PASSWORD` or a hidden prompt (never stored).
 
-## How reviewer threads set the verdict
+## How the verdict is set
 
-Run these as the reviewer (a Claude GitHub App or King's token; labels added by the
-workflow's own `GITHUB_TOKEN` do not trigger runs, labels added by an App or a person do).
-Apply the label **after** the last push you reviewed: an approval applied before a push is
-dropped by that push, one applied after it is kept.
+**Only King adds `review-approved`**, from his own GitHub account (or with the Claude in Edge
+extension after his yes: that shows as King with no app). A label added through any GitHub App
+(Claude, Cursor, Codex, a token held by an agent) is ignored by the gate. Reviewer threads post
+their written review as a PR comment, naming the head SHA they reviewed, and then say
+"READY FOR LABEL"; King adds the label after the last push he wants approved. An approval applied
+before a push is dropped by that push, one applied after it is kept.
 
-```bash
-R=KaluMuso/Convergeo; N=<pr number>
-# approve this head
-gh api -X POST repos/$R/issues/$N/labels -f 'labels[]=review-approved'
-gh api -X DELETE repos/$R/issues/$N/labels/changes-requested 2>/dev/null || true
-
-# request changes
-gh api -X POST repos/$R/issues/$N/labels -f 'labels[]=changes-requested'
-gh api -X DELETE repos/$R/issues/$N/labels/review-approved 2>/dev/null || true
-```
-
-Reviewer rule of thumb: post the written review as a PR comment first, then set the
-label, and always say which head SHA was reviewed.
+`changes-requested` can still be added by anyone with triage access; it always wins.
 
 ## Security notes
 
-- **Label-based, not identity-based (known limit).** Anyone with triage or write access can
-  add `review-approved` and pass the check; the rule is only as strong as who can label.
-  GitHub has no per-label permission, so keep write/triage access to the people and Apps
-  that are allowed to review. If that is not enough later, the next step is to make the
-  script check the actor of the latest `labeled` event against an allow-list (a repo
-  variable) or to also require a non-author Review. Not done in this PR.
+- **Identity-checked (known limit).** `review-approved` counts only when its latest `labeled`
+  event is King's user id with no GitHub App. Residual: a personal token of King's still looks
+  like King; keep it out of agents. `changes-requested` is still open to anyone with triage.
 - `actions/checkout@v7` (tag, as in ci.yml) is used; the job holds `issues: write` and
   `pull-requests: write`. Residual: a PR workflow could post its own check named
   "Review verdict"; pin the required check to the GitHub Actions app in the ruleset.
 - Trigger is `pull_request` (GitHub restricts `pull_request_target` on public repos; every
-  run was a `startup_failure`). The gate SCRIPT is checked out from the PR's base commit,
+  run was a `startup_failure`). The gate SCRIPT is checked out from the repository's default branch (never from the PR, and not from the PR's recorded base commit, which can be old),
   and the script fails any PR that changes `.github/workflows/review-verdict.yml` or
   `scripts/ci/review_verdict*` (renames included) unless it carries `gate-change-king`
   (King only). The workflow YAML itself is read from the PR merge commit, so this rule is

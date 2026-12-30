@@ -189,6 +189,14 @@ describe("per-route vendor message payloads", () => {
     expect(missing).toEqual([]);
   });
 
+  it("includes scan messages on the partner route for the receive camera", () => {
+    const entries = ROUTE_SPEC.partner.vendor;
+    expect(entries).toContain("scan");
+    expect(specCovers(entries, "scan.camera.loading")).toBe(true);
+    expect(specCovers(entries, "scan.camera.denied")).toBe(true);
+    expect(specCovers(entries, "scan.camera.hint")).toBe(true);
+  });
+
   it("keeps the base payload small", async () => {
     const vendor = (await loadNamespace("en" as Locale, "vendor")) as Tree;
     const notifications = (await loadNamespace("en" as Locale, "notifications")) as Tree;

@@ -8,6 +8,7 @@ import {
   buildWhatsappLink,
   getSupportPhoneDisplay,
   getSupportPhoneTelHref,
+  getSupportWhatsappNumber,
 } from "./_components/config";
 import { ContactForm, type ContactFormLabels } from "./_components/contact-form";
 import { SupportChannelLinks } from "./_components/support-channel-links";
@@ -41,9 +42,10 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale } = await params;
   const t = await getMarketingTranslator(locale);
+  const supportChannels = Boolean(getSupportWhatsappNumber());
   return {
     title: t("meta.title"),
-    description: t("meta.description"),
+    description: supportChannels ? t("meta.description") : t("meta.descriptionNoPhone"),
     alternates: { canonical: `/${locale}/contact` },
   };
 }
@@ -83,6 +85,7 @@ export default async function ContactPage({ params }: PageProps) {
   const phoneHref = getSupportPhoneTelHref();
   const phoneDisplay = getSupportPhoneDisplay();
   const whatsappHref = buildWhatsappLink();
+  const supportChannels = Boolean(getSupportWhatsappNumber());
 
   return (
     <main id="marketing-main" className={`${MARKETING_MAIN_SHELL_CLASS} max-w-6xl`}>
@@ -91,22 +94,26 @@ export default async function ContactPage({ params }: PageProps) {
           {t("hero.eyebrow")}
         </p>
         <h1 className="font-display text-h1 text-display-ink">{t("hero.headline")}</h1>
-        <p className="text-body text-text-2">{t("hero.subhead")}</p>
+        <p className="text-body text-text-2">
+          {supportChannels ? t("hero.subhead") : t("hero.subheadNoPhone")}
+        </p>
       </header>
 
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <section className="space-y-3 rounded-lg border border-border bg-bg-2 p-4 lg:p-5">
-          <h2 className="font-display text-h2 text-display-ink">{t("call.heading")}</h2>
-          <p className="text-body text-text">{t("call.body")}</p>
-          <SupportChannelLinks
-            phoneHref={phoneHref}
-            phoneLabel={phoneDisplay ? t("call.cta", { phone: phoneDisplay }) : null}
-            whatsappHref={whatsappHref}
-            whatsappLabel={t("call.whatsappCta")}
-            testIdPrefix="contact"
-          />
-          <p className="text-sm text-text-2">{t("call.hint")}</p>
-        </section>
+        {supportChannels ? (
+          <section className="space-y-3 rounded-lg border border-border bg-bg-2 p-4 lg:p-5">
+            <h2 className="font-display text-h2 text-display-ink">{t("call.heading")}</h2>
+            <p className="text-body text-text">{t("call.body")}</p>
+            <SupportChannelLinks
+              phoneHref={phoneHref}
+              phoneLabel={phoneDisplay ? t("call.cta", { phone: phoneDisplay }) : null}
+              whatsappHref={whatsappHref}
+              whatsappLabel={t("call.whatsappCta")}
+              testIdPrefix="contact"
+            />
+            <p className="text-sm text-text-2">{t("call.hint")}</p>
+          </section>
+        ) : null}
 
         <section className="space-y-2 rounded-lg border border-border bg-surface p-4 lg:p-5">
           <h2 className="font-display text-h3 text-display-ink">{t("hours.heading")}</h2>

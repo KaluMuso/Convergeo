@@ -1,5 +1,7 @@
 import { ApiError } from "@vergeo/config";
 
+import { vendorSubmitFailureMessage } from "../../../_lib/vendor-submit-failure";
+
 export type ListingFieldErrors = Record<string, string>;
 
 export type ListingErrorMessages = {
@@ -17,7 +19,10 @@ export type ListingErrorMessages = {
   listingLimit?: string;
   /** Other known server reasons (code -> text): banned item, closed category, and so on. */
   byCode?: Record<string, string>;
-  fallback: string;
+  network?: string;
+  serverFallback?: string;
+  fallback?: string;
+  translateVendorKey?: (keyWithoutPrefix: string) => string | undefined;
 };
 
 export type ListingErrorIntent = "draft" | "publish";
@@ -92,14 +97,25 @@ export function listingCreateErrorMessage(
   }
   if (error instanceof ApiError) {
     if (error.code === "canonical_product_required")
-      return messages.canonicalRequired ?? messages.fallback;
+      return messages.canonicalRequired ?? messages.serverFallback ?? messages.fallback ?? "";
     if (error.code === "standalone_details_required")
-      return messages.standaloneDetailsRequired ?? messages.fallback;
+      return (
+        messages.standaloneDetailsRequired ?? messages.serverFallback ?? messages.fallback ?? ""
+      );
     if (error.code === "listing_publish_blocked")
-      return messages.publishBlocked ?? messages.policyBlocked ?? messages.fallback;
-    if (error.code === "listing_draft_invalid") return messages.draftInvalid ?? messages.fallback;
-    if (error.code === "listing_policy_blocked") return messages.policyBlocked ?? messages.fallback;
-    if (error.code === "listing_cap_exceeded") return messages.listingLimit ?? messages.fallback;
+      return (
+        messages.publishBlocked ??
+        messages.policyBlocked ??
+        messages.serverFallback ??
+        messages.fallback ??
+        ""
+      );
+    if (error.code === "listing_draft_invalid")
+      return messages.draftInvalid ?? messages.serverFallback ?? messages.fallback ?? "";
+    if (error.code === "listing_policy_blocked")
+      return messages.policyBlocked ?? messages.serverFallback ?? messages.fallback ?? "";
+    if (error.code === "listing_cap_exceeded")
+      return messages.listingLimit ?? messages.serverFallback ?? messages.fallback ?? "";
     const known = messages.byCode?.[error.code];
     if (known) return known;
     // The API sends one `not_found` code for a missing product and a missing category and
@@ -116,9 +132,16 @@ export function listingCreateErrorMessage(
     ) {
       return (
         (intent === "publish" ? messages.publishBlocked : messages.draftInvalid) ??
-        messages.fallback
+        messages.serverFallback ??
+        messages.fallback ??
+        ""
       );
     }
   }
-  return messages.fallback;
+  const serverFallback = messages.serverFallback ?? messages.fallback ?? "Something went wrong.";
+  return vendorSubmitFailureMessage(error, {
+    network: messages.network ?? messages.fallback ?? serverFallback,
+    serverFallback,
+    translateVendorKey: messages.translateVendorKey,
+  });
 }

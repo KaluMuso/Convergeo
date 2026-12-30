@@ -58,6 +58,8 @@ type NewCanonicalFormProps = {
     fields: Parameters<typeof ListingFields>[0]["labels"];
     commission: Parameters<typeof CommissionBanner>[0]["labels"];
     submitError: string;
+    network?: string;
+    serverFallback?: string;
     standaloneRequired: string;
     draftInvalid?: string;
     fieldErrors?: Record<string, string>;
@@ -65,6 +67,7 @@ type NewCanonicalFormProps = {
     listingLimit?: string;
     /** Server reasons with their own wording (banned item, closed category, …). */
     errorsByCode?: Record<string, string>;
+    translateVendorKey?: (keyWithoutPrefix: string) => string | undefined;
     required: string;
     photoDraft?: PhotoDraftLabels;
     electronicsSpec?: ElectronicsSpecLabels;
@@ -204,7 +207,9 @@ export function NewCanonicalForm({
           fieldErrors: labels.fieldErrors,
           listingLimit: labels.listingLimit,
           byCode: labels.errorsByCode,
-          fallback: labels.submitError,
+          network: labels.network ?? labels.submitError,
+          serverFallback: labels.serverFallback ?? labels.submitError,
+          translateVendorKey: labels.translateVendorKey,
         },
         "draft",
       );

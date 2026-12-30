@@ -16,6 +16,7 @@ vi.mock("next-intl", () => {
     values ? `admin.orders.detail.${key}:${JSON.stringify(values)}` : `admin.orders.detail.${key}`;
   const funding = (key: string) => `services.funding.${key}`;
   return {
+    useLocale: () => "en",
     useFormatter: () => ({ dateTime: (value: Date) => value.toISOString() }),
     useTranslations: (ns?: string) => {
       if (ns === "services.funding") return funding;

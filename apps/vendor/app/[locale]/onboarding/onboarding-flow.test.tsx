@@ -614,11 +614,11 @@ describe("repeat actions, retry and navigation", () => {
 
   it("allows retry after a submit failure", async () => {
     writeLocalDraft("A", completedDraft());
-    mock.submit.mockRejectedValueOnce(new Error("offline"));
+    mock.submit.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     render(<OnboardingFlow locale="en" />);
     await review();
     submitReview();
-    await screen.findByText("onboarding.errors.submitFailed");
+    await screen.findByText("submitErrors.network");
     submitReview();
     await waitFor(() => expect(mock.router.push).toHaveBeenCalledOnce());
     expect(mock.submit).toHaveBeenCalledTimes(2);
