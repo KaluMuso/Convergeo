@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal, Protocol
 from uuid import uuid4
@@ -210,9 +211,52 @@ def _split_name(display_name: str | None) -> tuple[str, str]:
     return parts[0], " ".join(parts[1:])
 
 
-def _widget_customer(profile: dict[str, Any], *, email: str | None) -> WidgetCustomerOut:
+_CONTACT_PHONE_PATTERN = re.compile(r"^\+260(7|9)\d{8}$")
+
+
+def _group_contact_phone(
+    service_client: ServiceRoleClient,
+    *,
+    checkout_group_id: str,
+) -> str | None:
+    """The number typed at checkout (unverified, kept on the checkout group only).
+
+    Used only to fill the card widget's phone when the profile has none. It is never written
+    to ``profiles.phone`` and nothing that moves money (refunds) reads it. A failed lookup
+    counts as "no number": the caller then answers exactly as before.
+    """
+    try:
+        response = (
+            service_client.client.table("checkout_groups")
+            .select("contact_phone")
+            .eq("id", checkout_group_id)
+            .maybe_single()
+            .execute()
+        )
+    except Exception as exc:
+        logger.warning(
+            "card widget contact phone lookup failed",
+            extra={"error_type": type(exc).__name__, "checkout_group_id": checkout_group_id},
+        )
+        return None
+    row = _single_row(response)
+    phone = row.get("contact_phone") if row else None
+    if isinstance(phone, str) and _CONTACT_PHONE_PATTERN.match(phone.strip()):
+        return phone.strip()
+    return None
+
+
+def _widget_customer(
+    profile: dict[str, Any],
+    *,
+    email: str | None,
+    fallback_phone: str | None = None,
+) -> WidgetCustomerOut:
     # email is resolved from auth.users (not profiles) by the caller.
     phone = profile.get("phone")
+    if not isinstance(phone, str) or not phone.strip():
+        # No profile phone (pilot: typed, unverified contact number): use the checkout's.
+        phone = fallback_phone
     if not isinstance(email, str) or not email.strip():
         raise AppError(
             code="checkout.profile_incomplete",
@@ -606,7 +650,11 @@ async def create_card_widget_session(
 
     profile = _load_customer_profile(service_client, customer_id=customer_id)
     email = lookup_user_email(service_client, user_id=customer_id)
-    customer = _widget_customer(profile, email=email)
+    customer = _widget_customer(
+        profile,
+        email=email,
+        fallback_phone=_group_contact_phone(service_client, checkout_group_id=checkout_group_id),
+    )
     # Resolve before claiming: an invalid bearer config must not leave a claimed row.
     bearer = get_collection_fee_bearer()
 
@@ -697,7 +745,13 @@ async def get_card_session(
     )
     profile = _load_customer_profile(service_client, customer_id=current_user.id)
     email = lookup_user_email(service_client, user_id=current_user.id)
-    customer = _widget_customer(profile, email=email)
+    customer = _widget_customer(
+        profile,
+        email=email,
+        fallback_phone=_group_contact_phone(
+            service_client, checkout_group_id=str(payment["checkout_group_id"])
+        ),
+    )
     amount_ngwee = int(payment["amount_ngwee"])
     obligation = _single_row(
         service_client.client.table("service_payment_obligations")
