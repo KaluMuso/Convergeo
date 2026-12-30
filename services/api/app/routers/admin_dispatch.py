@@ -31,6 +31,7 @@ from app.schemas.base import StrictModel
 from app.services.dispatch import couriers as courier_service
 from app.services.dispatch import service as dispatch_service
 from app.services.dispatch.message import order_reference
+from app.services.dispatch.notify import HANDOVER_REF_KEY, build_handover_ref
 from app.services.dispatch.state import (
     DispatchRow,
     DispatchStatus,
@@ -630,10 +631,11 @@ def _emit_shipped_best_effort(service_client: Any, dispatch_id: str) -> None:
         owners = dispatch_service.order_owner_and_vendor(dispatch.order_id)
         if view is None or owners is None:
             return
-        code = view.get("handover_code")
         tracking = f"Courier: {view.get('courier_name') or 'our rider'}."
-        if code:
-            tracking += f" Give the rider your handover code {code} on delivery."
+        extra: dict[str, Any] = {"tracking_info": tracking}
+        if view.get("handover_code"):
+            # Only a reference is stored; the dispatcher fills the code in at send time.
+            extra[HANDOVER_REF_KEY] = build_handover_ref(order_id=str(dispatch.order_id))
         emit_order_lifecycle(
             service_client.client,
             event="order_shipped",
@@ -642,7 +644,7 @@ def _emit_shipped_best_effort(service_client: Any, dispatch_id: str) -> None:
                 "customer_id": owners[0],
                 "vendor_id": owners[1],
             },
-            extra={"tracking_info": tracking},
+            extra=extra,
         )
     except Exception:
         logger.warning(

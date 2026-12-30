@@ -113,9 +113,7 @@ def _world(*, menu: bool) -> dict[str, list[dict[str, Any]]]:
     return {
         "feature_flags": [{"flag": "wa_vendor_menu", "enabled": menu}],
         "profiles": [{"id": OWNER_ID, "phone": PHONE}],
-        "whatsapp_vendor_numbers": [
-            {"vendor_id": VENDOR_ID, "phone": PHONE, "revoked_at": None}
-        ],
+        "whatsapp_vendor_numbers": [{"vendor_id": VENDOR_ID, "phone": PHONE, "revoked_at": None}],
         "vendors": [
             {
                 "id": VENDOR_ID,
@@ -165,17 +163,13 @@ def test_stranger_gets_nothing_even_when_the_flag_is_on(monkeypatch: pytest.Monk
     _allow(monkeypatch)
     client = _Client(_world(menu=True))
     assert (
-        handle_vendor_menu(
-            client, phone="+260971000098", text="orders", inbound_message_id="m3"
-        )
+        handle_vendor_menu(client, phone="+260971000098", text="orders", inbound_message_id="m3")
         is False
     )
     assert client.inserts == []
 
 
-def _wire(
-    monkeypatch: pytest.MonkeyPatch, client: _Client
-) -> dict[str, list[Any]]:
+def _wire(monkeypatch: pytest.MonkeyPatch, client: _Client) -> dict[str, list[Any]]:
     """Run the real route helper; stub only the database-script and notify edges."""
     seen: dict[str, list[Any]] = {"notices": [], "pins": []}
     module = "app.routers.vendor_orders"
@@ -249,7 +243,9 @@ def test_accept_pack_ready_runs_the_app_route_steps(monkeypatch: pytest.MonkeyPa
     for index, verb in enumerate(("accept", "pack", "ready")):
         _command(client, f"{verb} 33333333", f"m{index}")
     assert client.world["orders"][0]["status"] == "ready"
-    assert seen["notices"] == ["confirmed", "processing", "ready"]
+    # "confirmed" has its own buyer message, queued with the saved change, so no status row.
+    # A pickup "ready" has its own message too (the pickup code), so no status row either.
+    assert seen["notices"] == ["processing"]
     assert seen["pins"] == [ORDER_ID]
 
 
@@ -285,7 +281,7 @@ def test_every_open_order_can_be_matched_past_the_shown_ten(
     client.world["orders"] = [newest, *older]
     seen = _wire(monkeypatch, client)
     _command(client, "accept 33333333", "m6")
-    assert seen["notices"] == ["confirmed"]
+    assert seen["notices"] == []  # the accept message comes with the saved change itself
 
 
 def test_orders_total_is_items_plus_delivery_from_real_columns(
@@ -311,9 +307,7 @@ def test_a_command_alone_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> Non
     _allow(monkeypatch)
     client = _Client(_world(menu=True))
     seen = _wire(monkeypatch, client)
-    assert handle_vendor_menu(
-        client, phone=PHONE, text="accept 33333333", inbound_message_id="a1"
-    )
+    assert handle_vendor_menu(client, phone=PHONE, text="accept 33333333", inbound_message_id="a1")
     assert client.world["orders"][0]["status"] == "placed"
     assert seen["notices"] == []
     code = _code(client)
@@ -338,7 +332,7 @@ def test_a_second_yes_repeats_the_answer_and_runs_nothing(
         handle_confirmation(
             client, vendor=_VENDOR, phone=PHONE, text=f"YES {code}", inbound_message_id=inbound
         )
-    assert seen["notices"] == ["confirmed"]
+    assert seen["notices"] == []  # the accept message comes with the saved change itself
     result, repeat = (row["payload"]["body"] for row in client.inserts[-2:])
     assert result in repeat and "Do not send the command again" in repeat
     assert "wrong or has expired" not in repeat
@@ -389,7 +383,7 @@ def test_dispatch_confirms_end_to_end(monkeypatch: pytest.MonkeyPatch) -> None:
     seen = _wire(monkeypatch, client)
     assert _inbound(client, "accept 33333333", "c1")
     assert _inbound(client, f"yes {_code(client)}", "c2")
-    assert seen["notices"] == ["confirmed"]
+    assert seen["notices"] == []  # the accept message comes with the saved change itself
 
 
 def test_dispatch_ignores_stale_unbound_and_flags_off(monkeypatch: pytest.MonkeyPatch) -> None:

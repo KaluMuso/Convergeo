@@ -305,13 +305,17 @@ def test_accept_payload_renders_the_whatsapp_message(monkeypatch: pytest.MonkeyP
     assert v2.body_parameters[1] == "Vergeo Gadgets"
 
 
-def test_accept_without_readable_lines_sends_nothing_and_never_raises() -> None:
+def test_accept_without_readable_lines_sends_the_plain_email_and_never_raises() -> None:
     client = _client()
     client.tables["order_items"].rows.clear()
 
     lifecycle.notify_order_transition(ORDER_ID, "confirmed", client=client)
 
-    assert _outbox(client) == []
+    # No guessed total: only the plain "confirmed" status email, which carries no amount.
+    (row,) = _outbox(client)
+    assert row["channel"] == "email"
+    assert row["template"] == "order_status_changed"
+    assert "total_ngwee" not in row["payload"]
 
 
 def test_accept_with_a_broken_order_lookup_sends_nothing_and_never_raises() -> None:
@@ -334,9 +338,17 @@ def test_accept_without_a_shop_name_still_notifies_without_inventing_one() -> No
 
 def test_other_vendor_statuses_do_not_emit_order_confirmed() -> None:
     client = _client()
-    for status in ("processing", "shipped", "ready", "delivered"):
+    for status in ("processing", "shipped", "ready"):
         lifecycle.notify_order_transition(ORDER_ID, status, client=client)
-    assert _outbox(client) == []
+        assert _outbox(client) == []
+    assert "order_confirmed" not in _templates(client)
+
+    lifecycle.notify_order_transition(ORDER_ID, "delivered", client=client)
+    rows = _outbox(client)
+    assert "order_confirmed" not in _templates(client)
+    whatsapp = [row for row in rows if row.get("channel") == "whatsapp"]
+    assert len(whatsapp) == 1
+    assert whatsapp[0]["template"] == "order_delivered"
 
 
 def test_committed_confirm_transition_reaches_the_notifier(
