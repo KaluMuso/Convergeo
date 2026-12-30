@@ -826,7 +826,9 @@
         "freeDeliveryHelp": "Lorsque tous les articles d'une commande bénéficient de la livraison gratuite, le client ne paie rien pour la livraison et vous prenez les frais en charge. Consultez les Paramètres pour le mode de livraison.",
         "weightLabel": "Poids d'un article (grammes)",
         "weightHelp": "Facultatif. Laissez vide en cas de doute.",
-        "weightInvalid": "Saisissez un nombre entier de grammes entre 1 et 10 000 000."
+        "weightInvalid": "Saisissez un nombre entier de grammes entre 1 et 10 000 000.",
+        "weightLooksLight": "{weight} semble léger pour ce type de produit. Vérifiez la valeur.",
+        "weightLooksHeavy": "{weight} semble lourd pour ce type de produit. Vérifiez la valeur."
       },
       "delete": {
         "paused_instead": "Cette annonce a des commandes en cours et a été mise en pause au lieu d'être supprimée.",

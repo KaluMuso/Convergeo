@@ -852,7 +852,9 @@
         "freeDeliveryHelp": "⚠ When every item in an order is free delivery, the customer pays no delivery and you cover the cost. See Settings for how it is delivered.",
         "weightLabel": "⚠ Weight of one item (grams)",
         "weightHelp": "⚠ Optional. Leave blank if you're not sure.",
-        "weightInvalid": "⚠ Enter a whole number of grams, from 1 to 10,000,000."
+        "weightInvalid": "⚠ Enter a whole number of grams, from 1 to 10,000,000.",
+        "weightLooksLight": "⚠ {weight} looks light for this kind of product. Please check it.",
+        "weightLooksHeavy": "⚠ {weight} looks heavy for this kind of product. Please check it."
       },
       "delete": {
         "paused_instead": "This listing has open orders and was paused instead of deleted.",
