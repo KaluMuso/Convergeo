@@ -1,7 +1,7 @@
-"""T35 review fix: prepaid retry settles once on Postgres; stock claim does not double.
+"""T35: prepaid settlement is idempotent on Postgres; stock claim does not double on replay.
 
-Complements browser journey stubs (which cannot prove ledger or inventory). Run on the
-same disposable migrated database as test_q1_batch_d_lenco_webhook_double_credit_failure_paths.
+Assertions exercise ``apply_prepaid_collection_success`` and ``claim_reservation`` only —
+not the HTTP retry route. Complements the MoMo fail-then-success browser journey stub.
 """
 
 from __future__ import annotations
@@ -104,6 +104,7 @@ def prepaid_retry_checkout(db: PgConn) -> tuple[str, str, str, str, str]:
     listing_id = str(uuid.uuid4())
     failed_payment_id = str(uuid.uuid4())
     success_payment_id = str(uuid.uuid4())
+    order_item_id = str(uuid.uuid4())
     failed_reference = f"pay-{failed_payment_id[:8]}"
     success_reference = f"pay-{success_payment_id[:8]}"
 
@@ -135,12 +136,13 @@ def prepaid_retry_checkout(db: PgConn) -> tuple[str, str, str, str, str]:
           'placed', 'delivery', false, 0
         );
         INSERT INTO public.order_items (
-          id, order_id, item_kind, listing_id, qty, unit_price_ngwee, line_total_ngwee,
-          title_snapshot
+          id, order_id, item_kind, qty, unit_price_ngwee, title_snapshot
         ) VALUES (
-          '{uuid.uuid4()}', '{order_id}', 'product', '{listing_id}', 1,
-          {AMOUNT_NGWEE}, {AMOUNT_NGWEE}, 'T35 retry lamp'
+          '{order_item_id}', '{order_id}', 'product', 1,
+          {AMOUNT_NGWEE}, 'T35 retry lamp'
         );
+        INSERT INTO public.order_item_products (order_item_id, listing_id, product_id)
+        VALUES ('{order_item_id}', '{listing_id}', NULL);
         INSERT INTO public.payments (
           id, checkout_group_id, provider, rail, lenco_reference, amount_ngwee, status
         ) VALUES

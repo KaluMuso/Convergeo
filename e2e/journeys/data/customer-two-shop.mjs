@@ -91,7 +91,7 @@ export function createRoutes() {
     session_id: GROUP_ID,
     subtotal_ngwee: subtotal(),
     delivery_fee_ngwee: deliveryTotal(),
-    total_ngwee: 0,
+    total_ngwee: total(),
     cod_cap_ngwee: 50_000,
     cod_eligible: true,
     available_methods: ["momo", "card", "cod"],
@@ -278,7 +278,7 @@ export function createRoutes() {
         {
           subtotal_ngwee: subtotal(),
           delivery_fee_ngwee: deliveryTotal(),
-          total_ngwee: 0,
+          total_ngwee: total(),
           groups: body.groups.map((chosen) => ({
             vendor_id: chosen.vendor_id,
             fulfilment: chosen.fulfilment,

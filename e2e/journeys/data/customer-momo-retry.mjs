@@ -15,7 +15,8 @@ export function createRoutes() {
   let ordered = false;
   let retryPosts = 0;
   let statusPolls = 0;
-  let paymentSettled = false;
+  let paid = false;
+  let successArm = false;
   let stockQty = 5;
 
   const stateBag = {
@@ -23,7 +24,7 @@ export function createRoutes() {
       return ordered ? 1 : 0;
     },
     get payment_success_count() {
-      return paymentSettled ? 1 : 0;
+      return paid ? 1 : 0;
     },
     get stock_qty() {
       return stockQty;
@@ -80,21 +81,46 @@ export function createRoutes() {
       return [404, { error: { code: "not_found", message: "no order" } }];
     }
     statusPolls += 1;
-    if (
-      retryPosts >= 2 &&
-      statusPolls >= 2 &&
-      !paymentSettled
-    ) {
-      paymentSettled = true;
-      stockQty -= 1;
-    }
-    if (false) {
+    if (paid) {
       return [
         200,
         {
           checkout_group_id: GROUP_ID,
           payment_id: "pay-success-1",
           status: "success",
+          amount_ngwee: total,
+          rail: "mtn",
+          cod: false,
+          order_id: ORDER_ID,
+          payer_phone: "+260970000001",
+        },
+      ];
+    }
+    if (successArm) {
+      if (statusPolls >= 2) {
+        paid = true;
+        stockQty -= 1;
+        successArm = false;
+        return [
+          200,
+          {
+            checkout_group_id: GROUP_ID,
+            payment_id: "pay-success-1",
+            status: "success",
+            amount_ngwee: total,
+            rail: "mtn",
+            cod: false,
+            order_id: ORDER_ID,
+            payer_phone: "+260970000001",
+          },
+        ];
+      }
+      return [
+        200,
+        {
+          checkout_group_id: GROUP_ID,
+          payment_id: "pay-pending-2",
+          status: "initiated",
           amount_ngwee: total,
           rail: "mtn",
           cod: false,
@@ -310,15 +336,14 @@ export function createRoutes() {
       () => {
         retryPosts += 1;
         statusPolls = 0;
-        if (retryPosts >= 2) { paymentSettled = true; stockQty -= 1; }
-        return [
-          200,
-          {
-            payment_id: retryPosts >= 2 ? "pay-success-1" : "pay-pending-1",
-            status: "initiated",
-            order_count: 1,
-          },
-        ];
+        if (retryPosts >= 2) {
+          successArm = true;
+          return [
+            200,
+            { payment_id: "pay-pending-2", status: "initiated", order_count: 1 },
+          ];
+        }
+        return [200, { payment_id: "pay-pending-1", status: "initiated", order_count: 1 }];
       },
     ],
     ["GET", /^\/payments\/status$/, paymentStatus],
@@ -332,10 +357,10 @@ export function createRoutes() {
           checkout_group_id: GROUP_ID,
           vendor_id: VENDOR_ID,
           vendor_name: "Journey lamp shop",
-          status: paymentSettled ? "paid" : "pending",
+          status: paid ? "paid" : "pending",
           fulfilment: "delivery",
           cod: false,
-          paid: paymentSettled,
+          paid,
           payment_mode: "prepaid",
           delivery_fee_ngwee: DELIVERY_NGWEE,
           subtotal_ngwee: PRICE_NGWEE,
@@ -353,13 +378,13 @@ export function createRoutes() {
             { step_key: "placed", state: "completed", occurred_at: "2026-12-01T10:00:00Z", escrow_copy_key: "held" },
             {
               step_key: "payment_held",
-              state: paymentSettled ? "completed" : "current",
-              occurred_at: paymentSettled ? "2026-12-01T10:01:00Z" : null,
+              state: paid ? "completed" : "current",
+              occurred_at: paid ? "2026-12-01T10:01:00Z" : null,
               escrow_copy_key: "held",
             },
             {
               step_key: "confirmed",
-              state: paymentSettled ? "upcoming" : "skipped",
+              state: paid ? "upcoming" : "skipped",
               occurred_at: null,
               escrow_copy_key: "held",
             },
