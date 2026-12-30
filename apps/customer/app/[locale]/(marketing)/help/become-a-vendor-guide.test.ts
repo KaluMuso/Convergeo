@@ -50,6 +50,28 @@ export const SHOP_GUIDE_EVIDENCE = [
     guideSnippet: "you can sell **products** only",
   },
   {
+    sentence: "Prohibited: used phones or second-hand clothes (salaula)",
+    file: "apps/customer/content/help/become-a-vendor.mdx",
+    needle: "used phones or second-hand clothes (salaula)",
+    guideSnippet: "used phones or second-hand clothes (salaula)",
+  },
+  {
+    sentence: "Prohibited: fresh produce or live animals",
+    file: "apps/customer/content/help/become-a-vendor.mdx",
+    needle: "fresh produce or live animals",
+  },
+  {
+    sentence: "Prohibited: alcohol or medicines",
+    file: "apps/customer/content/help/become-a-vendor.mdx",
+    needle: "alcohol or medicines",
+  },
+  {
+    sentence: "Prohibited: heavy building materials",
+    file: "apps/customer/content/help/become-a-vendor.mdx",
+    needle: "heavy building materials, such as cement and sand",
+    guideSnippet: "heavy building materials, such as cement and sand",
+  },
+  {
     sentence: "Create your seller account",
     file: "packages/i18n/messages/en/auth.json",
     needle: "Create your seller account",
@@ -95,10 +117,10 @@ export const SHOP_GUIDE_EVIDENCE = [
     guideSnippet: "up to 8",
   },
   {
-    sentence: "Weight of one item (grams) optional",
+    sentence: "Weight entered on the listing edit screen (optional)",
     file: "packages/i18n/messages/en/vendor.json",
     needle: "Weight of one item (grams)",
-    guideSnippet: "weight in grams",
+    guideSnippet: "edit screen to add weight in grams",
   },
   {
     sentence: "commission before you publish",
@@ -107,9 +129,42 @@ export const SHOP_GUIDE_EVIDENCE = [
     guideSnippet: "commission before you publish",
   },
   {
-    sentence: "team checks new products before buyers see them",
+    sentence: "Catalogue listing goes on sale when you publish",
+    file: "packages/i18n/messages/en/vendor.json",
+    needle: "Your product is on sale!",
+    guideSnippet: "goes on sale as soon as you publish",
+  },
+  {
+    sentence: "Find it (catalog) tab label",
+    file: "packages/i18n/messages/en/vendor.json",
+    needle: "Find it (catalog)",
+  },
+  {
+    sentence: "New product path checked before buyers see it",
     file: "packages/i18n/messages/en/vendor.json",
     needle: "Our team checks new products before buyers see them.",
+    guideSnippet: "our team checks new products before buyers see them",
+  },
+  {
+    sentence: "Commission rate Electronics 5%",
+    file: "apps/customer/content/help/become-a-vendor.mdx",
+    needle: "**Electronics:** 5%",
+  },
+  {
+    sentence: "Commission rate Office and stationery 3%",
+    file: "apps/customer/content/help/become-a-vendor.mdx",
+    needle: "**Office and stationery:** 3%",
+  },
+  {
+    sentence: "You see the rate before you put a product on sale",
+    file: "apps/customer/content/help/become-a-vendor.mdx",
+    needle: "You see the rate before you put a product on sale.",
+    guideSnippet: "rate before you put a product on sale",
+  },
+  {
+    sentence: "You pay nothing to join and nothing to list",
+    file: "apps/customer/content/help/become-a-vendor.mdx",
+    needle: "You pay nothing to join and nothing to list.",
   },
   {
     sentence: "Yes, I have it / I can't do this order",
