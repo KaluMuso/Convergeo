@@ -10,6 +10,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../../lib/marketing-main-shell";
 import { readPublicFeatureFlag } from "../../../../../lib/shops-pilot-display";
 import { getStorefrontAvailability } from "../../../../../lib/storefront-availability";
+import { getSupportEmail } from "../../contact/_components/config";
 import {
   getArticleBySlug,
   getArticleSlugs,
@@ -130,8 +131,13 @@ export default async function HelpArticlePage({ params }: PageProps) {
           </p>
         ) : null}
 
-        <article className="mb-6">
+        <article className="mb-6 space-y-4">
           <Markdown content={article.body} />
+          {article.orderMessages ? (
+            <p className="text-sm text-muted" data-testid="help-order-message-support">
+              {t("article.orderMessageSupport", { email: getSupportEmail() })}
+            </p>
+          ) : null}
         </article>
 
         {related.length > 0 ? (

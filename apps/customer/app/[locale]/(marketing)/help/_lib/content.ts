@@ -17,6 +17,8 @@ export type HelpArticle = {
   comingSoon: boolean;
   /** Feature flag that must be ON for the whole article to be listed (e.g. `pay_at_door`). */
   flag: string | null;
+  /** Show the order-message support email line (config-driven support address). */
+  orderMessages: boolean;
   /** Alternate summary/keywords used only when `pay_at_door` is ON (see `resolveArticle`). */
   summaryWithCod: string | null;
   keywordsWithCod: string[] | null;
@@ -100,6 +102,7 @@ export function toArticle(slug: string, raw: string): HelpArticle {
     order: Number.parseInt(data.order ?? "100", 10) || 100,
     comingSoon: data.status === "coming-soon",
     flag: data.flag ? data.flag : null,
+    orderMessages: data.orderMessages === "true",
     summaryWithCod: data.summary_pay_at_door ? data.summary_pay_at_door : null,
     keywordsWithCod: data.keywords_pay_at_door ? splitKeywords(data.keywords_pay_at_door) : null,
     body,

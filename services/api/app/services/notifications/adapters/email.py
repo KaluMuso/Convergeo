@@ -26,6 +26,9 @@ from app.services.notifications.alert_email import render_alert_email
 from app.services.notifications.dedupe import dedupe_log_fields
 from app.services.notifications.email_blocks import build_recommendations_html
 from app.services.notifications.email_markup import build_order_jsonld
+from app.services.notifications.order_cancelled_copy import (
+    ORDER_CANCELLED_PAYMENT_NEXT_STEP as _ORDER_CANCELLED_PAYMENT_NEXT_STEP,
+)
 from app.services.notifications.templates.email_catalog import (
     CATALOG,
     RICH_ORDER_COPY,
@@ -958,7 +961,10 @@ def render_email_html(
         "import_title": html.escape(str(payload.get("title") or "your import request")),
         "import_total": html.escape(_ngwee_field(payload, "total_ngwee")),
         "refund_detail": html.escape(
-            str(payload.get("refund_detail") or "If you already paid, we will handle your refund.")
+            str(
+                payload.get("refund_detail")
+                or _ORDER_CANCELLED_PAYMENT_NEXT_STEP,
+            )
         ),
         "retry_line": _retry_line(payload),
         "rfq_reply_body": _rfq_reply_body(payload),
