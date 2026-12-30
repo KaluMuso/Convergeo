@@ -1,9 +1,7 @@
 /**
- * Server-side logging and cache opt-out when a page's read retries or finally fails.
+ * Server-side logging when a page read retries at the connection layer.
  * No query strings, tokens, or personal data in log fields.
  */
-
-import { unstable_noStore as noStore } from "next/cache";
 
 export function routeLabelFromRequest(input: RequestInfo | URL): string {
   const href = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
@@ -58,12 +56,4 @@ export function logPageReadRetry(route: string, firstErrorType: string, recovere
   console.log(
     `[customer page-read] route=${route} firstError=${firstErrorType} recovered=${recovered ? "true" : "false"}`,
   );
-}
-
-/** Opt the current server render out of static/ISR caching after a failed read. */
-export function preventCachingFailedRead(): void {
-  if (!isServerSidePageRead()) {
-    return;
-  }
-  noStore();
 }

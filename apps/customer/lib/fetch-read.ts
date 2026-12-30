@@ -16,12 +16,7 @@
  *  - At most 2 attempts in total from this helper.
  */
 
-import {
-  logPageReadRetry,
-  pageReadFirstErrorType,
-  preventCachingFailedRead,
-  routeLabelFromRequest,
-} from "./page-read-retry";
+import { logPageReadRetry, pageReadFirstErrorType, routeLabelFromRequest } from "./page-read-retry";
 
 export const FETCH_READ_RETRY_DELAY_MS = 250;
 
@@ -124,7 +119,6 @@ export async function fetchRead(
       return retried;
     } catch (retryError) {
       logPageReadRetry(route, firstErrorType, false);
-      preventCachingFailedRead();
       if (typeof retryError === "object" && retryError !== null) afterRetry.add(retryError);
       throw retryError;
     }

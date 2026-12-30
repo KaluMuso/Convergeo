@@ -1,4 +1,3 @@
-import { unstable_noStore } from "next/cache";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -7,10 +6,6 @@ import {
   fetchJson,
   type FetchJsonOptions,
 } from "./fetch-json";
-
-vi.mock("next/cache", () => ({
-  unstable_noStore: vi.fn(),
-}));
 
 const originalAny = AbortSignal.any;
 
@@ -25,7 +20,6 @@ afterEach(() => {
   AbortSignal.any = originalAny;
   vi.unstubAllGlobals();
   vi.useRealTimers();
-  vi.mocked(unstable_noStore).mockClear();
 });
 
 describe("fetchJson", () => {
@@ -99,7 +93,7 @@ describe("fetchJson", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("page-read: first failure then success logs recovered and leaves caching alone", async () => {
+  it("page-read: first failure then success logs recovered via fetchRead", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const fetchMock = vi
       .fn()
@@ -115,7 +109,7 @@ describe("fetchJson", () => {
     expect(logSpy).toHaveBeenCalledWith(
       "[customer page-read] route=/catalog/listings firstError=ECONNRESET recovered=true",
     );
-    expect(unstable_noStore).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     logSpy.mockRestore();
   });
 
@@ -127,7 +121,7 @@ describe("fetchJson", () => {
     return error;
   }
 
-  it("page-read: both attempts fail logs failed, opts out of caching, next caller fetches again", async () => {
+  it("page-read: both connection attempts fail logs failed and never adds a third fetch", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     const fetchMock = vi.fn().mockRejectedValue(connectError("ECONNRESET"));
     vi.stubGlobal("fetch", fetchMock);
@@ -138,9 +132,35 @@ describe("fetchJson", () => {
     expect(logSpy).toHaveBeenCalledWith(
       "[customer page-read] route=/catalog/listings firstError=ECONNRESET recovered=false",
     );
-    expect(unstable_noStore).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     logSpy.mockRestore();
+  });
+
+  it("never performs a third fetch after fetchRead already used two on the first attempt", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(connectError("ECONNRESET"))
+      .mockRejectedValueOnce(connectError("ECONNRESET"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson("https://api.example.test/catalog/listings", { retryDelayMs: 0 }),
+    ).rejects.toThrow("fetch failed");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("5xx retry uses plain fetch on the second attempt (two fetches total)", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("nope", { status: 503 }))
+      .mockResolvedValueOnce(jsonResponse({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      fetchJson<{ ok: boolean }>("https://api.example.test/catalog/listings", { retryDelayMs: 0 }),
+    ).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]?.[1]?.keepalive).not.toBe(true);
   });
 
   it("page-read: a normal successful fetch still allows caching hints", async () => {
@@ -149,7 +169,6 @@ describe("fetchJson", () => {
     const options = { next: { revalidate: 60, tags: ["catalog-listings"] } } as FetchJsonOptions;
     await fetchJson<{ ok: boolean }>("https://api.example.test/catalog/listings", options);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(unstable_noStore).not.toHaveBeenCalled();
     expect(fetchMock.mock.calls[0]?.[1]?.next).toEqual({
       revalidate: 60,
       tags: ["catalog-listings"],
