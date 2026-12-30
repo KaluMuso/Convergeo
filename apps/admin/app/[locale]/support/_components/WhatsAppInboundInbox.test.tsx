@@ -132,6 +132,7 @@ describe("WhatsAppInboundInbox", () => {
       id: `11111111-1111-4111-8111-${String(index).padStart(12, "0")}`,
     }));
     const lastVisible = page[49];
+    if (!lastVisible) throw new Error("expected 50th page item");
     request
       .mockResolvedValueOnce({ inbox_enabled: true, items: page, has_more: true })
       .mockResolvedValueOnce({ ...page[0], from_phone: "****4567" })
@@ -158,6 +159,40 @@ describe("WhatsAppInboundInbox", () => {
       request.mock.calls.find((call) => String(call[0]).includes("before_id="))?.[0],
     );
     expect(loadMoreUrl).not.toContain("offset=");
+  });
+
+  it("load more still works when every visible message was marked handled", async () => {
+    request
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [message], has_more: true })
+      .mockResolvedValueOnce({ ...message, from_phone: "****4567" })
+      .mockResolvedValueOnce({ ...message, status: "resolved" })
+      .mockResolvedValueOnce({
+        inbox_enabled: true,
+        items: [
+          {
+            ...message,
+            id: "22222222-2222-4222-8222-222222222222",
+            received_at: "2026-12-15T20:00:00+00:00",
+          },
+        ],
+        has_more: false,
+      });
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('[data-testid="whatsapp-inbound-list"] li').length).toBe(1),
+    );
+    await press("Mark as handled");
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="whatsapp-inbound-empty"]')).toBeTruthy(),
+    );
+    expect(document.body.textContent).toContain("Load more");
+    await press("Load more");
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('[data-testid="whatsapp-inbound-list"] li').length).toBe(1),
+    );
+    const loadMoreUrl = String(request.mock.calls[3]?.[0]);
+    expect(loadMoreUrl).toContain("before_id=11111111-1111-4111-8111-111111111111");
+    expect(loadMoreUrl).toContain(`before=${encodeURIComponent("2026-12-19T20:00:00+00:00")}`);
   });
 
   it("marks the selected open message as handled", async () => {

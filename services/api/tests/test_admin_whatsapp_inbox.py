@@ -210,13 +210,38 @@ def test_detail_phone_follows_contact_permissions(
         lambda user, _svc: bool(permissions & {"logistics.manage", "finance.operate"}),
     )
 
-    out = get_whatsapp_inbox_message(UUID(_MESSAGE_ID), service, _ADMIN)
+    recorder = MagicMock()
+    out = get_whatsapp_inbox_message(UUID(_MESSAGE_ID), service, _ADMIN, recorder)
     if expect_full:
         assert out.from_phone == "260971234567"
     else:
         assert out.from_phone == "••••4567"
         assert "260" not in out.from_phone
     assert out.from_phone_masked == "****4567"
+
+
+def test_open_message_writes_audit_without_body_or_full_phone() -> None:
+    service = MagicMock()
+    table = MagicMock()
+    select_q = MagicMock()
+    for name in ("select", "eq", "maybe_single"):
+        getattr(select_q, name).return_value = select_q
+    select_q.execute.return_value = MagicMock(
+        data=_row(from_phone="260971234567", body='<script>alert("x")</script>')
+    )
+    table.select.return_value = select_q
+    service.client.table.return_value = table
+
+    recorder = MagicMock()
+    get_whatsapp_inbox_message(UUID(_MESSAGE_ID), service, _ADMIN, recorder)
+
+    recorder.record.assert_called_once()
+    audit = recorder.record.call_args.kwargs
+    assert audit["action"] == "admin.whatsapp_inbox.open"
+    assert audit["entity_id"] == _MESSAGE_ID
+    assert audit["after"] == {"message_id": _MESSAGE_ID}
+    assert "260971234567" not in str(audit)
+    assert "script" not in str(audit).lower()
 
 
 def test_mark_handled_updates_open_message() -> None:

@@ -188,6 +188,7 @@ def get_whatsapp_inbox_message(
     message_id: UUID,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     admin: Annotated[CurrentUser, Depends(require_role("admin"))],
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> InboundMessageDetailOut:
     """One inbound message for the detail pane; contact-capable admins see the full number."""
     if not inbound_enabled(service_client.client):
@@ -210,7 +211,15 @@ def get_whatsapp_inbox_message(
         raise AppError(code="not_found", message="message not found", http_status=404)
 
     full_phone = can_view_full_phone(admin, service_client)
-    return _to_detail(row, full_phone=full_phone)
+    out = _to_detail(row, full_phone=full_phone)
+    recorder.record(
+        action="admin.whatsapp_inbox.open",
+        entity_type="whatsapp_inbound_messages",
+        entity_id=out.id,
+        before=None,
+        after={"message_id": out.id},
+    )
+    return out
 
 
 @inbox_router.post("/whatsapp-inbox/{message_id}/mark-handled", response_model=InboundMessageOut)

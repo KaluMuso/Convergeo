@@ -62,6 +62,8 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [marking, setMarking] = useState(false);
   const [markError, setMarkError] = useState<string | null>(null);
+  /** Oldest loaded row — kept when handled messages leave the open list so load-more still works. */
+  const [paginationCursor, setPaginationCursor] = useState<InboundMessage | null>(null);
 
   const selected = items.find((row) => row.id === selectedId) ?? null;
 
@@ -96,7 +98,15 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
         }
         setInboxEnabled(true);
         const rows = Array.isArray(payload.items) ? payload.items : [];
-        setItems((prev) => (append ? [...prev, ...rows] : rows));
+        setItems((prev) => {
+          const next = append ? [...prev, ...rows] : rows;
+          if (rows.length > 0) {
+            setPaginationCursor(rows[rows.length - 1] ?? null);
+          } else if (!append) {
+            setPaginationCursor(null);
+          }
+          return next;
+        });
         setHasMore(Boolean(payload.has_more));
         if (!append) {
           setSelectedId(rows[0]?.id ?? null);
@@ -302,14 +312,13 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
         </div>
       )}
 
-      {hasMore ? (
+      {hasMore && paginationCursor ? (
         <button
           type="button"
           className={BUTTON}
           disabled={loadingMore}
           onClick={() => {
-            const cursor = items[items.length - 1] ?? null;
-            if (cursor) void loadPage(cursor, true);
+            void loadPage(paginationCursor, true);
           }}
         >
           {loadingMore ? t("loadingMore") : t("loadMore")}
