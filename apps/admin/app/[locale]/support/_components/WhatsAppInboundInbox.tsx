@@ -3,7 +3,7 @@
 import { formatLusakaDateTime } from "@vergeo/i18n";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { rolesApi } from "../../../../lib/roles-api";
 import { classifyAdminRequestError } from "../../_components/admin-request";
@@ -64,11 +64,14 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
   const [markError, setMarkError] = useState<string | null>(null);
   /** Oldest loaded row — kept when handled messages leave the open list so load-more still works. */
   const [paginationCursor, setPaginationCursor] = useState<InboundMessage | null>(null);
+  /** Bumped when the filter changes so in-flight list fetches cannot apply to the wrong tab. */
+  const listGenerationRef = useRef(0);
 
   const selected = items.find((row) => row.id === selectedId) ?? null;
 
   const loadPage = useCallback(
     async (cursor: InboundMessage | null, append: boolean) => {
+      const generationAtStart = listGenerationRef.current;
       if (append) setLoadingMore(true);
       else {
         setLoading(true);
@@ -88,6 +91,7 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
           `/admin/support/whatsapp-inbox?${params}`,
           { cache: "no-store" },
         );
+        if (generationAtStart !== listGenerationRef.current) return;
         if (!payload.inbox_enabled) {
           setInboxEnabled(false);
           setItems([]);
@@ -112,7 +116,7 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
           setSelectedId(rows[0]?.id ?? null);
         }
       } catch (err) {
-        if (append) return;
+        if (append || generationAtStart !== listGenerationRef.current) return;
         const classified = classifyAdminRequestError(err);
         setPermissionDenied(classified.kind === "permission");
         setError(classified.kind === "permission" ? t("permissionDenied") : t("error"));
@@ -120,14 +124,17 @@ export function WhatsAppInboundInbox({ locale }: { locale: string }) {
         setSelectedId(null);
         setDetail(null);
       } finally {
-        setLoading(false);
-        setLoadingMore(false);
+        if (generationAtStart === listGenerationRef.current) {
+          setLoading(false);
+          setLoadingMore(false);
+        }
       }
     },
     [filter, t],
   );
 
   useEffect(() => {
+    listGenerationRef.current += 1;
     void loadPage(null, false);
   }, [loadPage]);
 

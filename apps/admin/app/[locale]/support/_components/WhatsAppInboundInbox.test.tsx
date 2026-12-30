@@ -195,6 +195,43 @@ describe("WhatsAppInboundInbox", () => {
     expect(loadMoreUrl).toContain(`before=${encodeURIComponent("2026-12-19T20:00:00+00:00")}`);
   });
 
+  it("ignores a stale load-more response after the filter changes", async () => {
+    const handledMsg = { ...message, status: "resolved", body: "Handled only" };
+    let resolveStale: (value: unknown) => void;
+    const stalePromise = new Promise((resolve) => {
+      resolveStale = resolve;
+    });
+
+    request
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [message], has_more: true })
+      .mockResolvedValueOnce({ ...message, from_phone: "****4567" })
+      .mockImplementationOnce(() => stalePromise)
+      .mockResolvedValueOnce({ inbox_enabled: true, items: [handledMsg], has_more: false })
+      .mockResolvedValueOnce({ ...handledMsg, from_phone: "****4567" });
+
+    await show();
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="whatsapp-inbound-list"]')).toBeTruthy(),
+    );
+
+    await press("Load more");
+    await press("Handled");
+    await vi.waitFor(() => expect(document.body.textContent).toContain("Handled only"));
+
+    await act(async () => {
+      resolveStale!({
+        inbox_enabled: true,
+        items: [{ ...message, id: "33333333-3333-4333-8333-333333333333", body: "stale open" }],
+        has_more: false,
+      });
+      await stalePromise;
+    });
+
+    expect(document.body.textContent).toContain("Handled only");
+    expect(document.body.textContent).not.toContain("stale open");
+    expect(document.querySelectorAll('[data-testid="whatsapp-inbound-list"] li').length).toBe(1);
+  });
+
   it("marks the selected open message as handled", async () => {
     request
       .mockResolvedValueOnce({ inbox_enabled: true, items: [message], has_more: false })
