@@ -72,12 +72,15 @@ def read_stop_marker(client: Any, *, profile_id: str) -> tuple[bool, datetime | 
     return (parsed is not None), parsed
 
 
-def has_active_stop(client: Any, *, profile_id: str) -> bool:
-    """True when the person's latest STOP is still in force (or we cannot tell).
+StopState = Literal["clear", "stopped", "unreadable"]
+
+
+def stop_state(client: Any, *, profile_id: str) -> StopState:
+    """ "stopped" while the person's latest STOP is in force, "clear" when it is not, and
+    "unreadable" when the profile could not be read (a sender should retry, never send).
 
     A STOP is in force while the profile holds a STOP time and no later START has set a newer
-    opt-in. Anything unreadable counts as stopped: no automatic reply is better than one
-    after a STOP.
+    opt-in. A STOP time that cannot be parsed counts as stopped.
     """
     try:
         response = (
@@ -88,21 +91,29 @@ def has_active_stop(client: Any, *, profile_id: str) -> bool:
             .execute()
         )
     except Exception:
-        logger.warning("whatsapp stop check failed; treating as stopped", extra=error_fields())
-        return True
+        logger.warning("whatsapp stop check failed", extra=error_fields())
+        return "unreadable"
     row = getattr(response, "data", None)
     if isinstance(row, list) and len(row) == 1:
         row = row[0]
     if not isinstance(row, dict):
-        return True
+        return "unreadable"
     raw_stop = row.get(STOP_MARKER_COLUMN)
     if raw_stop is None:
-        return False
+        return "clear"
     stop_at = _parse_iso(raw_stop)
     if stop_at is None:
-        return True
+        return "stopped"
     opt_in_at = _parse_iso(row.get("whatsapp_opt_in_at"))
-    return opt_in_at is None or opt_in_at < stop_at
+    return "stopped" if (opt_in_at is None or opt_in_at < stop_at) else "clear"
+
+
+def has_active_stop(client: Any, *, profile_id: str) -> bool:
+    """True when the person's latest STOP is still in force (or we cannot tell).
+
+    Anything unreadable counts as stopped: no automatic reply is better than one after a STOP.
+    """
+    return stop_state(client, profile_id=profile_id) != "clear"
 
 
 def stop_marker_older_filter(stop_at_iso: str) -> str:

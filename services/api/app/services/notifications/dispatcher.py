@@ -78,7 +78,7 @@ from app.services.pickup.notify import (
     PinResolveTransientError,
     resolve_pickup_secrets,
 )
-from app.services.whatsapp_consent import has_active_stop
+from app.services.whatsapp_consent import stop_state
 
 logger = logging.getLogger(__name__)
 
@@ -1234,13 +1234,20 @@ class NotificationDispatcher:
 
         # Last look before the provider call, on every try including retries: the person may
         # have sent STOP while the row waited, and the order may have moved on.
-        if (
-            channel == "whatsapp"
-            and recipient_id is not None
-            and recipient
-            and template_name not in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
-            and has_active_stop(self.client, profile_id=str(recipient_id))
-        ):
+        stop = (
+            stop_state(self.client, profile_id=str(recipient_id))
+            if (
+                channel == "whatsapp"
+                and recipient_id is not None
+                and recipient
+                and template_name not in WHATSAPP_OPT_IN_EXEMPT_TEMPLATES
+            )
+            else "clear"
+        )
+        if stop == "unreadable":
+            # Cannot tell whether the person sent STOP: never send, never drop. Try again.
+            return self._retry_unavailable(row_id, fresh, original_payload, now=now)
+        if stop == "stopped":
             # WhatsApp is held back. Order updates still reach the person by email, once:
             # the fallback row has its own dedupe key, so a retry cannot queue a second one.
             self._enqueue_channel_fallback(

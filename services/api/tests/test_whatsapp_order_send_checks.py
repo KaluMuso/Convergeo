@@ -321,3 +321,32 @@ async def test_failed_code_lookup_keeps_the_message_pending_not_dropped() -> Non
     assert recorders["whatsapp"].sent == []
     assert not row["payload"].get("_suppressed")
     assert row["status"] == "pending"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("lookup", ["stop_state", "stale_reason"])
+async def test_a_database_blip_before_send_keeps_the_row_pending(
+    monkeypatch: pytest.MonkeyPatch, lookup: str
+) -> None:
+    from app.services.notifications.send_time_checks import SendCheckUnavailable
+
+    client = _fresh_client({**STOPPED, "whatsapp_stop_at": None})
+    _enqueue(client, "order_shipped", _payload())
+    if lookup == "stop_state":
+        monkeypatch.setattr(
+            "app.services.notifications.dispatcher.stop_state", lambda *_a, **_k: "unreadable"
+        )
+    else:
+
+        def _boom(*_args: Any, **_kwargs: Any) -> str:
+            raise SendCheckUnavailable("blip")
+
+        monkeypatch.setattr("app.services.notifications.dispatcher.stale_reason", _boom)
+    dispatcher, recorders = _dispatcher(client)
+    await dispatcher.run_batch()
+
+    assert recorders["whatsapp"].sent == []
+    assert recorders["email"].sent == []
+    row = client.tables["notification_outbox"][0]
+    assert row["status"] == "pending"
+    assert not row["payload"].get("_suppressed")
