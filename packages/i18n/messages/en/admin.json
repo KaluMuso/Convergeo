@@ -1686,6 +1686,9 @@
   "support": {
     "title": "Support inbox",
     "subtitle": "Look up customers by phone, order number or ID, send canned replies via outbox, and review interaction history.",
+    "workspaceTabsLabel": "Support views",
+    "workspaceTabLookup": "Customer lookup",
+    "workspaceTabWhatsapp": "WhatsApp inbox",
     "lookup": {
       "label": "Phone, order number or ID",
       "placeholder": "097…, 1A2B3C4D or a full ID",
@@ -1811,6 +1814,27 @@
         "not_found": "This changed in the meantime. The list is up to date again.",
         "generic": "That did not work. Please try again."
       }
+    },
+    "whatsappInbox": {
+      "filterLabel": "Message status",
+      "filterOpen": "Open",
+      "filterHandled": "Handled",
+      "inboxOff": "The inbox is off",
+      "loading": "Loading WhatsApp messages…",
+      "loadingMore": "Loading more…",
+      "loadMore": "Load more",
+      "empty": "No messages in this view.",
+      "error": "Could not load the WhatsApp inbox.",
+      "retry": "Try again",
+      "permissionDenied": "Only a full admin can read the WhatsApp inbox.",
+      "detailTitle": "Message",
+      "pickMessage": "Select a message to read it.",
+      "statusOpen": "Open",
+      "statusHandled": "Handled",
+      "statusAutoReplied": "Auto-replied",
+      "markHandled": "Mark as handled",
+      "marking": "Saving…",
+      "markFailed": "Could not mark this message as handled."
     }
   },
   "intake": {

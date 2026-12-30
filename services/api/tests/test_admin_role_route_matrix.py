@@ -461,6 +461,8 @@ UNRESTRICTED_ONLY_ROUTES: frozenset[str] = frozenset(
         "GET /admin/ask-audit",
         # Customers' WhatsApp message text: full admins only, never moderators or support.
         "GET /admin/support/whatsapp-inbox",
+        "GET /admin/support/whatsapp-inbox/{message_id}",
+        "POST /admin/support/whatsapp-inbox/{message_id}/mark-handled",
         "PATCH /admin/extras/{extra_key}",
         "POST /admin/extras",
         "POST /admin/trials/{business_id}",
