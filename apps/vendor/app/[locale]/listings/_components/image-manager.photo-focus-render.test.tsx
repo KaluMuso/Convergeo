@@ -123,7 +123,7 @@ describe("ImageManager photo focus after remove or move", () => {
     render(
       <ImageManager
         listingId="list-5501"
-        images={[threePhotos[0]]}
+        images={threePhotos.slice(0, 1)}
         getToken={() => "token"}
         minimumImages={0}
       />,

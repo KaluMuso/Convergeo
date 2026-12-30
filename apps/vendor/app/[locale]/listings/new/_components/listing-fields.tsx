@@ -1,5 +1,6 @@
 "use client";
 
+import { listingFieldDomId } from "../_lib/listing-form-focus";
 import { isValidUnitDecimal, unitDecimalToMilli } from "../_lib/measure";
 import { isValidZmwDecimal, zmwDecimalToNgwee } from "../_lib/money";
 import { USED_GRADES } from "../_lib/types";
@@ -14,8 +15,6 @@ import type {
   StockMode,
   UsedGrade,
 } from "../_lib/types";
-import { listingFieldDomId } from "../_lib/listing-form-focus";
-
 import type { ChangeEvent, ReactNode } from "react";
 
 /**

@@ -35,7 +35,7 @@ describe("resolvePhotoFocusAfterRemoval", () => {
   });
 
   it("targets upload when the last photo is removed", () => {
-    expect(resolvePhotoFocusAfterRemoval([photos[0]], 0)).toEqual({ kind: "upload" });
+    expect(resolvePhotoFocusAfterRemoval(photos.slice(0, 1), 0)).toEqual({ kind: "upload" });
   });
 });
 

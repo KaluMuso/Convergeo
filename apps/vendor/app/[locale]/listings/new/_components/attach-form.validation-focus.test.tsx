@@ -6,10 +6,11 @@ import { createElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import en from "../../../../../../../packages/i18n/messages/en/vendor.json";
-
 import { listingFieldDomId } from "../_lib/listing-form-focus";
 
 const makeClient = () => ({
+  suggestProducts: vi.fn(),
+  listCategories: vi.fn(),
   getCanonicalPreview: vi.fn(),
   createListing: vi.fn(),
 });
@@ -48,6 +49,7 @@ describe("AttachForm validation focus", () => {
           publishing: "Publishing",
           fields: {
             ...en.listings.fields,
+            required: en.listings.errors.required,
             saveDraft: en.listings.quickList.saveDraft,
             savingDraft: en.listings.quickList.savingDraft,
             evidenceDraftNotice: en.listings.quickList.draftNotice,

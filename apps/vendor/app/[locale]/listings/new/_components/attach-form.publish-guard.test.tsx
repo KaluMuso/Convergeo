@@ -8,9 +8,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../../../../../../../packages/i18n/messages/en/vendor.json";
 
 const makeClient = () => ({
+  suggestProducts: vi.fn(),
+  listCategories: vi.fn(),
   getCanonicalPreview: vi.fn(),
   createListing: vi.fn(),
-  listCategories: vi.fn(),
 });
 
 describe("AttachForm publish guard", () => {
@@ -62,6 +63,7 @@ describe("AttachForm publish guard", () => {
           publishing: "Publishing",
           fields: {
             ...en.listings.fields,
+            required: en.listings.errors.required,
             saveDraft: en.listings.quickList.saveDraft,
             savingDraft: en.listings.quickList.savingDraft,
             evidenceDraftNotice: en.listings.quickList.draftNotice,
