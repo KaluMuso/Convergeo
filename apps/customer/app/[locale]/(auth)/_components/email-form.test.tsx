@@ -45,13 +45,14 @@ const labels = {
   invalidEmail: "Invalid email",
   invalidPassword: "Invalid password",
   generic: "Generic error",
+  genericSignup: "Server problem on signup",
+  network: "No connection",
+  unavailable: "Sign-in down",
   throttled: "Try again in {seconds} seconds",
   invalidCredentials: "Incorrect email or password.",
   emailNotConfirmed: "Confirm email",
   alreadyRegistered: "Already registered",
   signupConfirmation: "If an account can be created, check your email before signing in.",
-  network: "Check your connection and try again.",
-  unavailable: "Sign-in is temporarily unavailable.",
 };
 
 describe("EmailForm portal post-auth", () => {
@@ -477,5 +478,32 @@ describe("EmailForm portal post-auth", () => {
     expect(screen.queryByLabelText(/password/i)).not.toBeInTheDocument();
     expect(getReadyCustomerSession).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("shows signup server copy instead of internet blame for an unknown signup failure", async () => {
+    signUp.mockResolvedValue({ error: { message: "Unexpected provider fault" } });
+    const user = userEvent.setup();
+    render(
+      <EmailForm
+        locale="en"
+        labels={{
+          ...labels,
+          submit: "Create account",
+          generic: labels.genericSignup,
+          network: labels.network,
+          unavailable: labels.unavailable,
+        }}
+        mode="signup"
+        portal="vendor"
+        defaultNextPath="/en"
+      />,
+    );
+
+    await user.type(screen.getByLabelText(/email address/i), "owner@example.com");
+    await user.type(screen.getByLabelText(/password/i), "password1");
+    await user.click(screen.getByRole("button", { name: "Create account" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(labels.genericSignup);
+    expect(screen.getByRole("alert")).not.toHaveTextContent(/internet/i);
   });
 });

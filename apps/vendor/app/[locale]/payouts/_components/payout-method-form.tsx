@@ -33,6 +33,7 @@ export function PayoutMethodForm({ locale, payoutZamtelEnabled }: PayoutMethodFo
   const [submitting, setSubmitting] = useState(false);
   const [sendingCode, setSendingCode] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [codeEmailed, setCodeEmailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [current, setCurrent] = useState<PayoutBalances | null>(null);
@@ -88,11 +89,14 @@ export function PayoutMethodForm({ locale, payoutZamtelEnabled }: PayoutMethodFo
         options: { shouldCreateUser: false },
       });
       if (otpError) {
+        setCodeEmailed(false);
         setError(t("payouts.errors.otpSendFailed"));
         return;
       }
+      setCodeEmailed(true);
       setResendCooldown(RESEND_COOLDOWN_SECONDS);
     } catch {
+      setCodeEmailed(false);
       setError(t("payouts.errors.otpSendFailed"));
     } finally {
       setSendingCode(false);
@@ -257,7 +261,11 @@ export function PayoutMethodForm({ locale, payoutZamtelEnabled }: PayoutMethodFo
             required
           />
         </FormField>
-        <p className="text-xs text-text-3">{t("payouts.method.otpHelp")}</p>
+        {codeEmailed ? (
+          <p className="text-xs text-text-3" data-testid="payout-otp-emailed-help">
+            {t("payouts.method.otpHelp")}
+          </p>
+        ) : null}
         <Button
           type="button"
           variant="secondary"

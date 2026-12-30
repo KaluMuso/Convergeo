@@ -64,6 +64,8 @@ type QuickListFormProps = {
     categoriesUnavailable: string;
     fields: Parameters<typeof ListingFields>[0]["labels"];
     submitError: string;
+    network?: string;
+    serverFallback?: string;
     standaloneRequired: string;
     /** Listing cap reached (plan or KYC) — friendly upgrade copy. */
     listingLimit?: string;
@@ -75,6 +77,7 @@ type QuickListFormProps = {
     draftInvalid?: string;
     /** Server field-error code -> localized text. */
     fieldErrors?: Record<string, string>;
+    translateVendorKey?: (keyWithoutPrefix: string) => string | undefined;
     required: string;
     moreDetails: string;
   };
@@ -213,7 +216,9 @@ export function QuickListForm({
           policyBlocked: labels.policyBlocked,
           draftInvalid: labels.draftInvalid,
           fieldErrors: labels.fieldErrors,
-          fallback: labels.submitError,
+          network: labels.network ?? labels.submitError,
+          serverFallback: labels.serverFallback ?? labels.submitError,
+          translateVendorKey: labels.translateVendorKey,
         },
         "draft",
       );

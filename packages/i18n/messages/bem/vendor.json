@@ -1,4 +1,12 @@
 {
+  "submitErrors": {
+    "network": "⚠ We could not reach Convergeo. Check your data or Wi‑Fi and try again.",
+    "serverFallback": "⚠ Something went wrong on our side. Please try again."
+  },
+  "errors": {
+    "branch_required": "⚠ Choose which shop you are acting for.",
+    "not_found": "⚠ We couldn't find your seller profile. Sign in again or contact support."
+  },
   "analytics": {
     "meta": {
       "title": "⚠ Analytics — Convergeo Vendor",
@@ -1389,12 +1397,15 @@
       "authRequired": "⚠ Sign in to view this order.",
       "actionFailed": "That didn't work. Check your internet and try again.",
       "forbidden": "This order belongs to another shop.",
-      "invalidTransition": "You can't do that now. Pull down to see the latest order status.",
+      "invalidTransition": "⚠ This order has changed. Refresh to see its latest state.",
+      "refresh": "⚠ Refresh",
       "reasonRequired": "Write a reason first.",
       "trackingRequired": "Write who is bringing it first.",
       "cashPhoneUnconfirmed": "⚠ Don't send this order yet. It's cash on delivery and Convergeo hasn't confirmed the customer's phone number. We'll call the customer; once that's done, mark it sent here.",
+      "paymentRequired": "⚠ The buyer hasn't paid yet. Don't pack or send until payment shows as received.",
       "retryHint": "Check your connection, then try again."
     },
+    "courierDispatchShips": "⚠ Convergeo's rider will ship this order. Hand the parcel to the rider when they arrive.",
     "courier": {
       "heading": "Rider",
       "courier": "Rider",
@@ -2670,6 +2681,7 @@
       "yourResponse": "Your response",
       "responseLabel": "Explain your side",
       "responsePlaceholder": "What happened from your perspective?",
+      "responseRequired": "⚠ Write your response before you submit.",
       "evidenceLabel": "Add evidence",
       "evidenceHelp": "Photos or PDFs, max 10 MB each.",
       "addEvidence": "Add photo or PDF",
