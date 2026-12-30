@@ -1435,6 +1435,10 @@
         "phoneConfirmed": "⚠ The customer's phone is confirmed, so this order can be sent."
       },
       "steps": {
+        "awaitBuyerPayment": {
+          "title": "⚠ Waiting for payment",
+          "body": "⚠ The customer hasn't paid yet. Don't pack or send anything until payment shows as received."
+        },
         "confirm": {
           "title": "Accept or reject this order",
           "body": "The customer is waiting. Check you have every item, then accept. If you can't fulfil it, reject it with a reason."
@@ -1852,6 +1856,7 @@
       "cta": "Show orders that need action"
     },
     "nextStep": {
+      "awaitBuyerPayment": "⚠ Waiting for the buyer to pay",
       "confirm": "Kenako: vomerezani kapena kanani",
       "pack": "Kenako: pakani katundu",
       "handToRider": "Kenako: perekani kwa woyendetsa",
