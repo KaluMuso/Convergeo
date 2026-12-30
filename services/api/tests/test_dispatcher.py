@@ -1304,9 +1304,9 @@ async def test_fallback_is_enqueued_before_the_row_is_marked_failed(
     orig_fallback = dispatcher._enqueue_channel_fallback
     orig_failed = dispatcher.mark_failed
 
-    def fallback(**kwargs: Any) -> None:
+    def fallback(**kwargs: Any) -> bool:
         order.append("fallback")
-        orig_fallback(**kwargs)
+        return orig_fallback(**kwargs)
 
     def failed(*args: Any, **kwargs: Any) -> bool:
         order.append("failed")
