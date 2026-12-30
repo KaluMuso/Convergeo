@@ -28,7 +28,11 @@ from app.services.payments.bearer import (
     resolve_collection_bearer,
 )
 from app.services.payments.fees import fee_fields_from_provider_raw
-from app.services.payments.initiate import claim_payment_attempt, require_payments_enabled
+from app.services.payments.initiate import (
+    claim_payment_attempt,
+    require_card_payments_enabled,
+    require_payments_enabled,
+)
 from app.services.payments.lenco.config import LencoEnvironment, get_lenco_environment
 from app.services.payments.money import ngwee_to_major_str
 from app.services.payments.references import make_order_reference
@@ -576,6 +580,9 @@ async def create_card_widget_session(
 ) -> CreateCardSessionResponse:
     """Create a card payment row and return Lenco widget session parameters."""
     require_payments_enabled(rail="card", reference=checkout_group_id)
+    # New sessions only (orders, service deposits and tickets all start here). A card payment
+    # already started keeps resuming, verifying and settling through the other routes.
+    require_card_payments_enabled(reference=checkout_group_id)
     group = _load_checkout_group(
         service_client,
         checkout_group_id=checkout_group_id,

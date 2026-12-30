@@ -12,7 +12,12 @@ from app.routers.checkout import _ensure_session_active, _extract_data, _fetch_c
 from app.services.coupons.store import flag_enabled
 from app.services.identity import lookup_confirmed_phone
 from app.services.orders.events import emit_payment_start_funnel
-from app.services.payments.gate import PaymentsDisabledError, payments_enabled
+from app.services.payments.gate import (
+    CardPaymentsDisabledError,
+    PaymentsDisabledError,
+    card_payments_enabled,
+    payments_enabled,
+)
 from app.services.payments.network import network_for_msisdn, rail_matches_number
 from app.services.pilot_gate import require_events_live_for_group
 from app.services.pilot_limits import enforce_one_open_cod_order
@@ -69,7 +74,8 @@ def available_payment_methods(*, cod_eligible: bool) -> list[PaymentMethod]:
     methods: list[PaymentMethod] = []
     if payments_enabled():
         methods.append("momo")
-        methods.append("card")
+        if card_payments_enabled():
+            methods.append("card")
     if cod_eligible:
         methods.append("cod")
     return methods
@@ -213,6 +219,8 @@ def _validate_payment_method(
         raise PaymentsDisabledError()
 
     if method == "card":
+        if not card_payments_enabled():
+            raise CardPaymentsDisabledError()
         return None, None
 
     if method == "momo":

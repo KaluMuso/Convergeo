@@ -32,8 +32,13 @@ from app.errors import AppError
 
 PAYMENTS_ENABLED_ENV = "PAYMENTS_ENABLED"
 PAYMENTS_ALLOW_PRODUCTION_ENV = "PAYMENTS_ALLOW_PRODUCTION"
+#: Card-only switch. Unset (or anything not clearly false) leaves card offered exactly as the
+#: main gate allows; a clearly false value hides card and refuses NEW card sessions. It never
+#: opens anything the main gate keeps closed, and never touches Mobile Money or COD.
+CARD_PAYMENTS_ENABLED_ENV = "CARD_PAYMENTS_ENABLED"
 
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
+_FALSY = frozenset({"0", "false", "no", "off"})
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +75,13 @@ def payments_enabled() -> bool:
     return enabled
 
 
+def card_payments_enabled() -> bool:
+    """True when card may be offered: the main gate is open and card is not switched off."""
+    if os.environ.get(CARD_PAYMENTS_ENABLED_ENV, "").strip().lower() in _FALSY:
+        return False
+    return payments_enabled()
+
+
 class PaymentsDisabledError(AppError):
     """Raised when a Lenco payment initiation is attempted while payments are off.
 
@@ -84,6 +96,20 @@ class PaymentsDisabledError(AppError):
             message=(
                 "Online payment is temporarily unavailable. Please use Cash on "
                 "Delivery where available, or try again shortly."
+            ),
+            http_status=503,
+        )
+
+
+class CardPaymentsDisabledError(AppError):
+    """A NEW card payment was attempted while card is switched off (Mobile Money still works)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="card_payments_disabled",
+            message=(
+                "Card payment is temporarily unavailable. Please use Mobile Money or "
+                "Cash on Delivery where available, or try again shortly."
             ),
             http_status=503,
         )

@@ -229,6 +229,13 @@ def require_payments_enabled(*, rail: str, reference: str) -> None:
         raise gate.PaymentsDisabledError()
 
 
+def require_card_payments_enabled(*, reference: str) -> None:
+    """Refuse a NEW card session while card is switched off. Started payments are untouched."""
+    if not gate.card_payments_enabled():
+        gate.log_payment_blocked("card_switched_off", method="card", reference=reference)
+        raise gate.CardPaymentsDisabledError()
+
+
 def _enforce_pilot_limits_for_group(
     service_client: ServiceRoleClient, checkout_group_id: str
 ) -> None:
