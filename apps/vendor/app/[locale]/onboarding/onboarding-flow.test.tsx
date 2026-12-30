@@ -534,8 +534,7 @@ describe("resume validation and existing permission policy", () => {
     const button = screen.getByRole("button", {
       name: "onboarding.status.resubmit.submit",
     });
-    expect(button).toBeDisabled();
-    fireEvent.submit(button.closest("form")!);
+    fireEvent.click(button);
     expect(mock.resubmit).not.toHaveBeenCalled();
   });
 

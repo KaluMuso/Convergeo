@@ -223,6 +223,16 @@
     },
     "stepAnnouncement": "Étape {current} sur {total}",
     "doneIndicator": "✓",
+    "continueGate": {
+      "lead": "Pour continuer, complétez :",
+      "businessName": "Ajoutez le nom de votre entreprise ou boutique",
+      "archetype": "Choisissez le type d'entreprise",
+      "category": "Choisissez ce que vous vendez surtout",
+      "nrcPhoto": "Ajoutez une photo de votre carte d'identité (NRC)",
+      "selfiePhoto": "Ajoutez une photo de votre visage",
+      "legalName": "Saisissez votre nom complet comme sur la NRC",
+      "momoPhone": "Saisissez votre numéro Mobile Money"
+    },
     "business": {
       "heading": "Votre boutique",
       "intro": "Dites-nous ce que vous vendez et comment vous travaillez, pour préparer votre boutique.",

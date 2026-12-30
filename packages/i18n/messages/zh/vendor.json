@@ -205,6 +205,16 @@
     },
     "stepAnnouncement": "第 {current} 步，共 {total} 步",
     "doneIndicator": "✓",
+    "continueGate": {
+      "lead": "请先完成以下内容再继续：",
+      "businessName": "填写商户或店铺名称",
+      "archetype": "选择您的业态类型",
+      "category": "选择主营品类",
+      "nrcPhoto": "上传 NRC 证件照片",
+      "selfiePhoto": "上传面部照片",
+      "legalName": "填写与 NRC 一致的完整姓名",
+      "momoPhone": "填写 Mobile Money 号码"
+    },
     "business": {
       "heading": "您的店铺",
       "intro": "告诉我们您卖什么、怎么经营，方便为您设置店铺。",
