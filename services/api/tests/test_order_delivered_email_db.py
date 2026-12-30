@@ -156,6 +156,14 @@ def _emails(db: PgConn, order_id: str) -> list[dict[str, Any]]:
     return [json.loads(row) for row in rows]
 
 
+def _bells(db: PgConn, order_id: str) -> list[str]:
+    return _sql_ok(
+        db,
+        "SELECT audience FROM public.in_app_notifications "
+        f"WHERE dedupe_key = 'order_delivered:{order_id}' ORDER BY audience",
+    )
+
+
 def _whatsapp_delivered_rows(db: PgConn, order_id: str) -> list[dict[str, Any]]:
     rows = _sql_ok(
         db,
@@ -165,11 +173,12 @@ def _whatsapp_delivered_rows(db: PgConn, order_id: str) -> list[dict[str, Any]]:
     return [json.loads(row) for row in rows]
 
 
-def _bells(db: PgConn, order_id: str) -> list[str]:
-    return _sql_ok(
+def _drop_transition_whatsapp(db: PgConn, order_id: str) -> None:
+    """Dispatcher isolation: transition WhatsApp is tested on delivery paths, not parking."""
+    _sql_ok(
         db,
-        "SELECT audience FROM public.in_app_notifications "
-        f"WHERE dedupe_key = 'order_delivered:{order_id}' ORDER BY audience",
+        "DELETE FROM public.notification_outbox "
+        f"WHERE dedupe_key = 'order_delivered:{order_id}:whatsapp'",
     )
 
 
@@ -289,7 +298,8 @@ def test_every_delivery_path_queues_one_email_and_no_bell(db: PgConn, path: str)
     )
     deadline = datetime.fromisoformat(row["payload"]["report_deadline"])
     assert deadline - datetime.fromisoformat(event_at) == timedelta(hours=48)
-    assert _bells(db, order_id) == []
+    assert _bells(db, order_id) == ["customer", "vendor"]
+    assert len(_whatsapp_delivered_rows(db, order_id)) == 1
 
 
 @pytest.mark.usefixtures("switch_on")
@@ -308,6 +318,11 @@ def test_deadline_follows_the_release_setting(db: PgConn) -> None:
 @pytest.mark.usefixtures("switch_on")
 def test_whatsapp_row_still_writes_its_bells_once(db: PgConn) -> None:
     order_id = _by_admin_manual_dispatch(db)
+    _drop_transition_whatsapp(db, order_id)
+    _sql_ok(
+        db,
+        f"DELETE FROM public.in_app_notifications WHERE dedupe_key = 'order_delivered:{order_id}'",
+    )
     _sql_ok(
         db,
         "INSERT INTO public.notification_outbox (dedupe_key, channel, template, payload) VALUES "
@@ -383,6 +398,7 @@ def _delivered(db: PgConn, prefs: dict[str, Any] | None = None) -> str:
         f"UPDATE public.profiles SET notif_prefs = {_lit(prefs or {})} WHERE id = '{CUSTOMER_ID}'",
     )
     order_id = _by_admin_manual_dispatch(db)
+    _drop_transition_whatsapp(db, order_id)
     _sql_ok(db, "UPDATE public.notification_outbox SET status = 'sent' WHERE status = 'pending'")
     _sql_ok(
         db,

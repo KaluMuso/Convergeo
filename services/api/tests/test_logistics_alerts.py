@@ -115,13 +115,16 @@ def test_customer_gets_cancelled_and_delivered_messages_once(db: PgConn) -> None
         f"VALUES ('{delivered}', 'shipped', 'delivered', now())",
     )
     pg_outbox = _client(db)
-    alerts.run_sla_watch(pg_outbox)
+    first_delivered = alerts.run_sla_watch(pg_outbox)
     delivered_rows = _whatsapp_delivered_rows(db, delivered)
     assert len(delivered_rows) == 1
+    assert delivered_rows[0]["channel"] == "whatsapp"
     render_whatsapp_template(
         "order_delivered", {**delivered_rows[0]["payload"], "to": "+260977000333"}
     )
     assert _bells(db, delivered) == ["customer", "vendor"]
+    assert first_delivered["customer_enqueued"] >= 1
+
     before_delivered = len(_whatsapp_delivered_rows(db, delivered))
     alerts.run_sla_watch(pg_outbox)
     assert len(_whatsapp_delivered_rows(db, delivered)) == before_delivered

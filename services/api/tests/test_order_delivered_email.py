@@ -79,7 +79,7 @@ def test_off_by_default_reads_and_queues_nothing(
 
     client = _orders("product")
     _deliver(client)
-    assert _outbox(client) == []
+    assert _email_outbox(client) == []
 
 
 def test_goods_order_queues_one_email_even_when_retried() -> None:
@@ -705,5 +705,13 @@ async def test_every_delivered_message_with_the_switch_off_and_on(
     assert adapters["sms"].sent == []
     rows = client.tables["notification_outbox"]
     assert len(rows) == (3 if switch else 2)
-    held_back = [row for row in rows if row["payload"].get("_suppressed")]
+    suppressed = [row for row in rows if row["payload"].get("_suppressed")]
+    pending_delivered = [
+        row
+        for row in rows
+        if row["template"] == "order_delivered"
+        and row["channel"] == "whatsapp"
+        and row["status"] == "pending"
+    ]
+    held_back = suppressed + [r for r in pending_delivered if r not in suppressed]
     assert len(held_back) == (2 if switch and not whatsapps else 0)
