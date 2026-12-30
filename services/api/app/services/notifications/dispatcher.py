@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from app.logging import error_fields
 from app.services.dispatch.notify import (
+    HANDOVER_REF_KEY,
     HandoverResolveTransientError,
     resolve_handover_secrets,
 )
@@ -75,12 +76,30 @@ from app.services.orders.delivered_email import (
 from app.services.orders.new_order_details import fill_new_order
 from app.services.pickup.notify import (
     PIN_PLACEHOLDER_DETAILS,
+    PIN_REF_KEY,
     PinResolveTransientError,
     resolve_pickup_secrets,
 )
 from app.services.whatsapp_consent import stop_state
 
 logger = logging.getLogger(__name__)
+
+#: What the buyer reads when the pickup message goes out without its PIN. No code, and no
+#: promise of one.
+PLAIN_PICKUP_DETAILS = "Your order is ready to collect from the shop."
+
+
+def _code_free_copy(payload: dict[str, Any]) -> dict[str, Any]:
+    """The email copy of a message whose pickup or handover code could not be read.
+
+    The reference keys are dropped (the dispatcher would resolve them again for email and hit
+    the same failing lookup) and the pickup sentence no longer points at a PIN.
+    """
+    copy = {k: v for k, v in payload.items() if k not in (PIN_REF_KEY, HANDOVER_REF_KEY)}
+    if "pickup_details" in copy:
+        copy["pickup_details"] = PLAIN_PICKUP_DETAILS
+    return copy
+
 
 OUTBOX_TABLE = "notification_outbox"
 PROFILES_TABLE = "profiles"
@@ -1486,7 +1505,11 @@ class NotificationDispatcher:
                     failure_kind=FailureKind.PERMANENT,
                     notif_prefs=notif_prefs,
                     template=template_name,
-                    payload=original_payload,
+                    payload=(
+                        _code_free_copy(original_payload)
+                        if lookup == "secret"
+                        else original_payload
+                    ),
                     attempts=attempts,
                 )
                 if queued:

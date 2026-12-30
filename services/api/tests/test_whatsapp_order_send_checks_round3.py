@@ -156,3 +156,33 @@ async def test_permanent_failure_with_no_email_copy_is_failed_and_says_so(
     row = client.tables["notification_outbox"][0]
     assert row["status"] == "failed"
     assert row["payload"]["failure_reason"] == "email_copy_not_queued"
+
+
+# --- The plain email carries no code reference and promises no PIN ------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("template", ["order_ready_pickup", "order_shipped"])
+async def test_plain_email_copy_has_no_code_reference_and_no_pin_promise(
+    monkeypatch: pytest.MonkeyPatch, template: str
+) -> None:
+    from app.services.dispatch.notify import HANDOVER_REF_KEY
+    from app.services.pickup.notify import PIN_REF_KEY
+
+    client = _fresh_client(CLEAR)
+    client.tables["orders"] = [
+        {"id": ORDER_ID, "status": "ready" if "pickup" in template else "shipped"}
+    ]
+    payload = _pickup_payload() if template == "order_ready_pickup" else _payload()
+    payload[PIN_REF_KEY] = "ref-1"
+    payload[HANDOVER_REF_KEY] = "ref-2"
+    _enqueue(client, template, payload)
+    client.tables["notification_outbox"][0]["attempts"] = 4
+    monkeypatch.setattr("app.services.notifications.dispatcher.resolve_pickup_secrets", _boom)
+    dispatcher, _ = _dispatcher(client)
+    await dispatcher.run_batch()
+    email = client.tables["notification_outbox"][1]
+    assert email["channel"] == "email"
+    assert PIN_REF_KEY not in email["payload"] and HANDOVER_REF_KEY not in email["payload"]
+    assert "PIN" not in str(email["payload"].get("pickup_details", ""))
+    assert "code" not in str(email["payload"].get("pickup_details", "")).lower()
