@@ -430,9 +430,6 @@
         "due_soon": "即将到期",
         "overdue": "已逾期",
         "unknown": "未知"
-      },
-      "dialog": {
-        "branchReviewRequired": "这是新增分店，请在分店页面批准。"
       }
     },
     "detail": {
@@ -493,8 +490,7 @@
       "success": "决定已记录——商家将收到通知。",
       "failure": "无法保存决定。",
       "notFound": "未找到",
-      "notFoundBody": "此 KYC 申请不存在或已被删除。",
-      "notAllowed": "您的角色无法做出此决定，请联系管理员。"
+      "notFoundBody": "此 KYC 申请不存在或已被删除。"
     },
     "reasons": {
       "blurry_document": "文件模糊或无法辨认",
@@ -1875,7 +1871,6 @@
       "primary": "主店",
       "note": "给商家的备注（要求补充信息或拒绝时必填）",
       "flagsBlock": "批准前请先处理未处理的重复标记。",
-      "adminOnly": "只有管理员才能批准分店。",
       "history": "历史记录"
     },
     "actions": {
@@ -1922,7 +1917,6 @@
       "primary": "主店通过 KYC 审核。",
       "flagResolved": "该标记已处理。",
       "payoutOtherOwner": "收款号码绝不能在不同店主之间共用。",
-      "confirmedDuplicate": "该店铺已确认为重复店铺，无法批准，请拒绝。",
       "noPacra": "该企业没有 PACRA 号码。",
       "invalidTransition": "该分店尚不能做出此决定。",
       "permission": "您没有执行此操作的权限。",
