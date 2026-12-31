@@ -123,6 +123,9 @@ class _FakeQuery:
                 return MagicMock(data=rows[0] if rows else None)
             return MagicMock(data=rows)
 
+        if self._table == "orders":
+            # The last-moment order check: this store holds no orders, so none is out of date.
+            return MagicMock(data=None)
         raise AssertionError(f"Unexpected table: {self._table}")
 
 

@@ -61,7 +61,10 @@ describe("ReturnsBoard", () => {
     expect(waiting).toContain("Kettle · itemTotal(K300.00)");
     expect(waiting).toContain("buyer(Mwila · hidden 567)");
     expect(waiting).toContain("shop(Chitenge House)");
+    expect(waiting).toContain("statusRequested");
+    expect(waiting).not.toContain("requested");
     expect(waiting).toContain("overdue");
+    expect(approved).toContain("statusApproved");
     expect(approved).not.toContain("overdue");
     // Support staff can't open order details, so there is no link to them.
     expect(container.querySelector("a")).toBeNull();

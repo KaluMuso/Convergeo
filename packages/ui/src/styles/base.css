@@ -44,6 +44,8 @@
   --success-ink: #176a41;
   --danger-ink: #a8231b;
   --info: #1d5e8c;
+  /* Text-safe info (>=4.5:1 on every ground and on its own 10% tint). --info is for fills/borders. */
+  --info-ink: #0f4d73;
   --on-danger: #ffffff;
   --price: #18181b;
   --discount: #b3261e;
@@ -154,6 +156,7 @@
   --warning-ink: #f2c066;
   --success-ink: #4cc38a;
   --danger-ink: #f28b82;
+  --info-ink: #8ec8f0;
   --text: #fafafa;
   --text-2: #a1a1aa;
   --text-3: #a1a1aa;
@@ -1688,6 +1691,7 @@
   --warning-ink: #f2c066;
   --success-ink: #4cc38a;
   --danger-ink: #f28b82;
+  --info-ink: #8ec8f0;
   --text: var(--chrome-ink);
   --text-2: #d4d4d8;
   --text-3: #a1a1aa;
@@ -1747,6 +1751,7 @@
     --warning-ink: inherit;
     --success-ink: inherit;
     --danger-ink: inherit;
+    --info-ink: inherit;
     --text: inherit;
     --text-2: inherit;
     --text-3: inherit;
@@ -1909,4 +1914,14 @@ button[aria-busy="true"] {
   opacity: 0.7;
   cursor: progress;
   transform: none;
+}
+
+/* Vendor shop profile location map — Leaflet zoom controls meet 44px tap target (TASK 46). */
+.v-location-picker-map .leaflet-control-zoom a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--sp-11);
+  min-height: var(--sp-11);
+  line-height: var(--sp-11);
 }

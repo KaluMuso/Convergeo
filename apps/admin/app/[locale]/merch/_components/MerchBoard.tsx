@@ -172,7 +172,7 @@ export function MerchBoard({ locale }: MerchBoardProps) {
                 </td>
                 <td className="px-2 py-3 text-muted">{slot.variant_key}</td>
                 <td className="px-2 py-3 text-muted">{slot.position}</td>
-                <td className="px-2 py-3 text-muted">
+                <td className="max-w-[14rem] px-2 py-3 text-muted break-words [overflow-wrap:anywhere] sm:max-w-none">
                   {formatSchedule(
                     slot.schedule_from,
                     slot.schedule_to,

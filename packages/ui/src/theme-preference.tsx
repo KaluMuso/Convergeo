@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 import {
   ACCENT_CHOICES,
   MONO_LIGHT,
@@ -58,6 +60,8 @@ export function ThemePreference({
   accentGoldLabel = "Gold",
   className,
 }: ThemePreferenceProps) {
+  const legendId = useId();
+  const accentLegendId = useId();
   const { theme, setTheme, accent, setAccent } = useTheme();
   const labels: Record<ThemeChoice, string> = {
     light: lightLabel,
@@ -76,9 +80,11 @@ export function ThemePreference({
       className={cx("space-y-4 rounded border border-border bg-surface p-4", className)}
       data-testid="theme-preference"
     >
-      <legend className="px-1 font-medium text-text">{label}</legend>
+      <legend id={legendId} className="px-1 font-medium text-text">
+        {label}
+      </legend>
       {description ? <p className="text-sm text-text-2">{description}</p> : null}
-      <div role="radiogroup" aria-label={label} className="flex flex-col gap-2">
+      <div role="radiogroup" aria-labelledby={legendId} className="flex flex-col gap-2">
         {THEME_OPTIONS.map((choice) => {
           const id = `theme-pref-${choice}`;
           const checked = theme === choice;
@@ -110,10 +116,12 @@ export function ThemePreference({
       </div>
 
       <div className="border-t border-border pt-4">
-        <p className="mb-2 text-sm font-medium text-text">{accentLabel}</p>
+        <p id={accentLegendId} className="mb-2 text-sm font-medium text-text">
+          {accentLabel}
+        </p>
         <div
           role="radiogroup"
-          aria-label={accentLabel}
+          aria-labelledby={accentLegendId}
           className="flex flex-wrap gap-2"
           data-testid="accent-preference"
         >

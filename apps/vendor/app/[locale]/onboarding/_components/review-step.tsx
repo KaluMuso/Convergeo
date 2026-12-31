@@ -2,6 +2,7 @@
 
 import { VENDOR_TEXT_LINK_CLASS } from "../../../../lib/vendor-text-link";
 import { Button } from "../_lib/ui";
+import { useStepHeadingFocus } from "../_lib/use-step-heading-focus";
 
 type ReviewStepProps = {
   businessName: string;
@@ -34,6 +35,7 @@ type ReviewStepProps = {
     gateNotice: string;
   };
   submitting?: boolean;
+  stepEnterKey: string | number;
 };
 
 export function ReviewStep({
@@ -50,11 +52,20 @@ export function ReviewStep({
   onSubmit,
   labels,
   submitting = false,
+  stepEnterKey,
 }: ReviewStepProps) {
+  const headingRef = useStepHeadingFocus(stepEnterKey);
+
   return (
     <div className="flex flex-col gap-4">
       <header className="space-y-1">
-        <h1 className="font-display text-h3 text-display-ink">{labels.heading}</h1>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="font-display text-h3 text-display-ink outline-none focus-visible:shadow-focusRing"
+        >
+          {labels.heading}
+        </h1>
         <p className="text-sm text-text-2">{labels.intro}</p>
       </header>
 

@@ -32,6 +32,7 @@ export type CanonicalPreview = {
   brand: string | null;
   spec: Record<string, unknown>;
   category_id: string;
+  category_slug: string;
   category_name: string;
   /** The canonical product's class; attach listings inherit it. */
   product_class?: ProductClass;

@@ -1,6 +1,7 @@
 import { loadNamespace, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { vendorTabTitle } from "../../../../../lib/page-title";
 import { VendorPage } from "../../../_components/vendor-page";
 
 import { ScannerView } from "./_components/scanner-view";
@@ -37,7 +38,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     eventCheckIn: { meta: { title: string; description: string } };
   };
   return {
-    title: scan.eventCheckIn.meta.title,
+    title: vendorTabTitle(scan.eventCheckIn.meta.title),
     description: scan.eventCheckIn.meta.description,
     robots: { index: false, follow: false },
   };

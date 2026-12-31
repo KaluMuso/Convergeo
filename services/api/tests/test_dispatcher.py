@@ -108,6 +108,9 @@ class _FakeQuery:
             enabled = self._store.flags.get(str(flag))
             return MagicMock(data=[] if enabled is None else [{"enabled": enabled}])
 
+        if self._table == "orders":
+            # The last-moment order check: this store holds no orders, so none is out of date.
+            return MagicMock(data=None)
         raise AssertionError(f"Unexpected table: {self._table}")
 
 
@@ -1301,9 +1304,9 @@ async def test_fallback_is_enqueued_before_the_row_is_marked_failed(
     orig_fallback = dispatcher._enqueue_channel_fallback
     orig_failed = dispatcher.mark_failed
 
-    def fallback(**kwargs: Any) -> None:
+    def fallback(**kwargs: Any) -> bool:
         order.append("fallback")
-        orig_fallback(**kwargs)
+        return orig_fallback(**kwargs)
 
     def failed(*args: Any, **kwargs: Any) -> bool:
         order.append("failed")

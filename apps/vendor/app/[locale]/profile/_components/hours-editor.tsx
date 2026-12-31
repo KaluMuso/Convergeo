@@ -45,12 +45,11 @@ export function HoursEditor({ hours, disabled, onChange }: HoursEditorProps) {
         {DAY_KEYS.map((day) => {
           const dayHours = hours[day] ?? defaultDay();
           const isClosed = dayHours.closed === true;
+          const dayLabel = t(`profile.hours.days.${day}`);
           return (
             <div key={day} className="rounded-lg border border-border p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-sm font-medium text-text">
-                  {t(`profile.hours.days.${day}`)}
-                </span>
+                <span className="text-sm font-medium text-text">{dayLabel}</span>
                 <label className="flex min-h-11 items-center gap-2 text-sm text-text-2">
                   <input
                     type="checkbox"
@@ -62,17 +61,19 @@ export function HoursEditor({ hours, disabled, onChange }: HoursEditorProps) {
               </div>
               {!isClosed ? (
                 <div className="grid grid-cols-2 gap-3">
-                  <FormField label={t("profile.hours.open")}>
+                  <FormField label={t("profile.hours.openForDay", { day: dayLabel })}>
                     <Input
                       type="time"
                       value={dayHours.open ?? "08:00"}
+                      aria-label={t("profile.hours.openForDay", { day: dayLabel })}
                       onChange={(event) => updateDay(day, { open: event.target.value })}
                     />
                   </FormField>
-                  <FormField label={t("profile.hours.close")}>
+                  <FormField label={t("profile.hours.closeForDay", { day: dayLabel })}>
                     <Input
                       type="time"
                       value={dayHours.close ?? "17:00"}
+                      aria-label={t("profile.hours.closeForDay", { day: dayLabel })}
                       onChange={(event) => updateDay(day, { close: event.target.value })}
                     />
                   </FormField>

@@ -3,6 +3,7 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
+import { customerSeoDocumentTitle } from "../../../../lib/page-title";
 
 import {
   buildWhatsappLink,
@@ -44,7 +45,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const t = await getMarketingTranslator(locale);
   const supportChannels = Boolean(getSupportWhatsappNumber());
   return {
-    title: t("meta.title"),
+    title: customerSeoDocumentTitle(t("meta.title")),
     description: supportChannels ? t("meta.description") : t("meta.descriptionNoPhone"),
     alternates: { canonical: `/${locale}/contact` },
   };

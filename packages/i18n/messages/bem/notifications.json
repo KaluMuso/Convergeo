@@ -132,7 +132,7 @@
       "body": "⚠ Convergeo: \"{event_title}\" details yasinthidwa. Usiku: {event_date}. Venue: {venue}. Loleni mu app."
     },
     "order_cancelled": {
-      "body": "⚠ Convergeo: order {order_reference} was cancelled. If you paid, we will handle your refund."
+      "body": "⚠ Convergeo: order {order_reference} was cancelled. Open My orders to see what happens next with your payment."
     },
     "payment_failed": {
       "body": "⚠ Convergeo: your payment of K{amount} did not go through. Open the app to try again."
@@ -240,7 +240,7 @@
       "ticket_issued": "Tiketi yenu naipwa. Langisheni QR code pa mwinshi.",
       "birthday_greeting": "Ubushiku busuma ubwa kufyalwa! Bomfyeni kuponi {code} mu nshiku {valid_days}.",
       "points_earned": "⚠ You earned {points} points. You now have {balance}.",
-      "order_cancelled": "⚠ Order {ref} was cancelled. Any payment will be refunded.",
+      "order_cancelled": "⚠ Order {ref} was cancelled. Open My orders to see what happens next with your payment.",
       "order_completed": "⚠ Order {ref} is complete. Thank you for shopping with Convergeo!",
       "payment_failed": "⚠ Your payment did not go through. Open your orders to try again.",
       "dispute_resolved": "⚠ The dispute on order {ref} is resolved. Open it to see the outcome.",

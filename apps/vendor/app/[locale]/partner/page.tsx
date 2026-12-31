@@ -1,6 +1,7 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { vendorTabTitle } from "../../../lib/page-title";
 import { VendorPage } from "../_components/vendor-page";
 
 import { PartnerParcelsView } from "./_components/partner-parcels-view";
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const vendor = await loadNamespace(locale as Locale, "vendor");
   const meta = vendor.partnerA as { meta: { title: string; description: string } };
   return {
-    title: meta.meta.title,
+    title: vendorTabTitle(meta.meta.title),
     description: meta.meta.description,
     robots: { index: false, follow: false },
   };

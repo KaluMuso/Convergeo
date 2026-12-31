@@ -686,12 +686,9 @@ def test_confirm_emits_outbox(
     assert call_kwargs["actor_role"] == ActorRole.VENDOR
     assert call_kwargs["actor_id"] == USER_A_ID
 
-    outbox = fake_client.tables["notification_outbox"].rows
-    assert len(outbox) == 1
-    # Dedupe key is qualified by the destination status so every transition of an
-    # order enqueues its own notification (not just the first).
-    assert outbox[0]["dedupe_key"] == f"order-status-changed:{ORDER_A_ID}:confirmed:whatsapp"
-    assert outbox[0]["template"] == "order_status_changed"
+    # The buyer's "accepted" message is queued with the saved change itself (order_confirmed),
+    # so no second status row is queued here: it would repeat the same change by email.
+    assert fake_client.tables["notification_outbox"].rows == []
 
 
 @patch("app.routers.vendor_orders.transition_order")
@@ -774,9 +771,9 @@ def test_reject_on_paid_order_enqueues_refund_event(
     assert mock_transition.call_args.kwargs["refund_path"] is True
 
     outbox = fake_client.tables["notification_outbox"].rows
-    assert len(outbox) == 2
+    # No status row for "cancelled": order_cancelled comes with the saved change itself.
+    assert len(outbox) == 1
     dedupe_keys = {row["dedupe_key"] for row in outbox}
-    assert f"order-status-changed:{ORDER_A_ID}:cancelled:whatsapp" in dedupe_keys
     assert f"order-refund-required:{ORDER_A_ID}:whatsapp" in dedupe_keys
     refund_rows = [row for row in outbox if row["template"] == "order_refund_required"]
     assert refund_rows[0]["payload"]["reason"] == "Out of stock"
@@ -819,7 +816,7 @@ def test_reject_paid_order_creates_refund_to_paying_number_only(
     assert kwargs["idempotency_key"] == f"vendor-reject-{ORDER_A_ID}"
 
 
-@pytest.mark.parametrize("broken", ["_enqueue_status_notification", "_enqueue_refund_notification"])
+@pytest.mark.parametrize("broken", ["_enqueue_refund_notification"])
 @patch("app.routers.vendor_orders.resolve_operator_refund_destination")
 @patch("app.routers.vendor_orders.execute_refund")
 @patch("app.routers.vendor_orders.transition_order")
@@ -852,9 +849,8 @@ def test_reject_paid_order_starts_the_refund_when_a_notice_cannot_be_queued(
     alerts = [r for r in caplog.records if getattr(r, "alert", None)]
     assert [r.alert for r in alerts] == ["vendor_order_notice_not_queued"]  # type: ignore[attr-defined]
     assert "buyer row" not in caplog.text
-    # The other message still goes out.
-    templates = [row["template"] for row in fake_client.tables["notification_outbox"].rows]
-    assert len(templates) == 1
+    # No "cancelled" status row is queued here any more (order_cancelled covers it).
+    assert fake_client.tables["notification_outbox"].rows == []
 
 
 @patch("app.routers.vendor_orders.alert_refund_owed")

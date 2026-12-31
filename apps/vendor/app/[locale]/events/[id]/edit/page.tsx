@@ -1,6 +1,7 @@
 import { loadNamespace, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { vendorTabTitle } from "../../../../../lib/page-title";
 import { VendorPage } from "../../../_components/vendor-page";
 
 import { EventEditView } from "./_components/event-edit-view";
@@ -35,10 +36,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { locale } = await params;
   const vendorMessages = await loadNamespace(locale as Locale, "vendor");
   const events = vendorMessages.events as {
-    form: { editMeta: { title: string; description: string } };
+    form: { editTitle: string; editMeta: { description: string } };
   };
   return {
-    title: events.form.editMeta.title,
+    title: vendorTabTitle(events.form.editTitle),
     description: events.form.editMeta.description,
     robots: { index: false, follow: false },
   };

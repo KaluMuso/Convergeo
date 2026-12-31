@@ -42,6 +42,7 @@ import { PlpBrowseClient } from "../../_components/plp/load-more";
 import { decodePlpFilters, plpEmptyBodyMessageKey } from "../../_components/plp/plp-filters";
 import { type CatalogSort, SortBar } from "../../_components/plp/sort-bar";
 
+import { CategoryCatalogUnavailable } from "./_components/category-catalog-unavailable";
 import { childCategoryRedirectPath, isUnknownCategoryPath } from "./category-redirect";
 
 import type { Metadata } from "next";
@@ -117,6 +118,21 @@ async function getNavTranslator(locale: string): Promise<CatalogTranslator> {
     locale,
     messages,
     namespace: "nav",
+  }) as unknown as CatalogTranslator;
+}
+
+async function getSearchTranslator(locale: string): Promise<CatalogTranslator> {
+  const baseMessages = await getMessages();
+  const searchMessages = await loadNamespace(locale as Locale, "search");
+  const messages = {
+    ...baseMessages,
+    search: searchMessages,
+  } as AbstractIntlMessages;
+
+  return createTranslator({
+    locale,
+    messages,
+    namespace: "search",
   }) as unknown as CatalogTranslator;
 }
 
@@ -218,6 +234,7 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
 
   const t = await getCatalogTranslator(locale);
   const tNav = await getNavTranslator(locale);
+  const tSearch = await getSearchTranslator(locale);
   const categoryPath = slugToCategoryPath(slug);
   const [categoriesResult, presentations] = await Promise.all([
     fetchCategoriesResult(),
@@ -359,6 +376,8 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
 
   const plpPathname = `/${locale}/c/${slug.join("/")}`;
   const activeSearchParams = displaySearchParams;
+  const plpRetryQuery = displaySearchParams.toString();
+  const plpRetryHref = plpRetryQuery.length > 0 ? `${plpPathname}?${plpRetryQuery}` : plpPathname;
 
   return (
     // Shop layout already provides the page <main> landmark — avoid nesting.
@@ -472,10 +491,13 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
           />
 
           {catalogUnavailable ? (
-            <EmptyState
-              title={t("plp.unavailableTitle")}
-              body={t("plp.unavailableBody")}
-              data-testid="plp-unavailable"
+            <CategoryCatalogUnavailable
+              retryHref={plpRetryHref}
+              labels={{
+                title: tSearch("unavailable.title"),
+                body: tSearch("unavailable.body"),
+                retry: tSearch("unavailable.retry"),
+              }}
             />
           ) : listings.length === 0 ? (
             <EmptyState

@@ -223,6 +223,16 @@
     },
     "stepAnnouncement": "Étape {current} sur {total}",
     "doneIndicator": "✓",
+    "continueGate": {
+      "lead": "Pour continuer, complétez :",
+      "businessName": "Ajoutez le nom de votre entreprise ou boutique",
+      "archetype": "Choisissez le type d'entreprise",
+      "category": "Choisissez ce que vous vendez surtout",
+      "nrcPhoto": "Ajoutez une photo de votre carte d'identité (NRC)",
+      "selfiePhoto": "Ajoutez une photo de votre visage",
+      "legalName": "Saisissez votre nom complet comme sur la NRC",
+      "momoPhone": "Saisissez votre numéro Mobile Money"
+    },
     "business": {
       "heading": "Votre boutique",
       "intro": "Dites-nous ce que vous vendez et comment vous travaillez, pour préparer votre boutique.",
@@ -826,7 +836,9 @@
         "freeDeliveryHelp": "Lorsque tous les articles d'une commande bénéficient de la livraison gratuite, le client ne paie rien pour la livraison et vous prenez les frais en charge. Consultez les Paramètres pour le mode de livraison.",
         "weightLabel": "Poids d'un article (grammes)",
         "weightHelp": "Facultatif. Laissez vide en cas de doute.",
-        "weightInvalid": "Saisissez un nombre entier de grammes entre 1 et 10 000 000."
+        "weightInvalid": "Saisissez un nombre entier de grammes entre 1 et 10 000 000.",
+        "weightLooksLight": "{weight} semble léger pour ce type de produit. Vérifiez la valeur.",
+        "weightLooksHeavy": "{weight} semble lourd pour ce type de produit. Vérifiez la valeur."
       },
       "delete": {
         "paused_instead": "Cette annonce a des commandes en cours et a été mise en pause au lieu d'être supprimée.",
@@ -1368,6 +1380,10 @@
         "callFirst": "Avant d'envoyer cette commande, la boutique ou le livreur doit appeler le numéro du client pour confirmer qu'il est prêt à payer en espèces à la livraison."
       },
       "steps": {
+        "awaitBuyerPayment": {
+          "title": "En attente du paiement",
+          "body": "Le client n'a pas encore payé. N'emballez ni n'envoyez rien tant que le paiement n'apparaît pas comme reçu."
+        },
         "confirm": {
           "title": "Acceptez ou refusez cette commande",
           "body": "Le client attend. Vérifiez que vous avez tous les articles, puis acceptez. Si c'est impossible, refusez en indiquant la raison."
@@ -1788,6 +1804,7 @@
       "cta": "Afficher les commandes à traiter"
     },
     "nextStep": {
+      "awaitBuyerPayment": "En attente du paiement par l'acheteur",
       "confirm": "Ensuite : accepter ou refuser",
       "pack": "Ensuite : emballer les articles",
       "handToRider": "Ensuite : remettre au coursier",

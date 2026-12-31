@@ -288,7 +288,7 @@ async def test_transient_resolve_error_keeps_row_pending_then_sends() -> None:
 
 
 @pytest.mark.asyncio
-async def test_transient_resolve_error_fails_row_after_max_attempts() -> None:
+async def test_transient_resolve_error_after_max_attempts_hands_over_to_the_email() -> None:
     store = _FlakyOrdersStore()
     row = _seed_row(
         store,
@@ -298,8 +298,12 @@ async def test_transient_resolve_error_fails_row_after_max_attempts() -> None:
         attempts=2,
     )
     stats = await _dispatcher(store, NoopAdapter()).run_batch()
-    assert stats.failed == 1
-    assert store.outbox[row["id"]]["status"] == "failed"
+    # The PIN could not be read, but the order is still ready: the WhatsApp row is closed with
+    # a reason and the buyer gets the plain email (no PIN) instead of nothing.
+    assert stats.skipped == 1
+    held = store.outbox[row["id"]]
+    assert held["payload"]["suppression_reason"] == "whatsapp_code_unreadable"
+    assert [r["channel"] for r in store.outbox.values() if r["id"] != row["id"]] == ["email"]
 
 
 # --- per-order wrong-PIN lockout ---------------------------------------------

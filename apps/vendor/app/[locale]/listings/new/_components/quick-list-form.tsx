@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import { describeListingError } from "../_lib/listing-errors";
+import {
+  QUICK_LIST_FIELD_FOCUS_ORDER,
+  listingFieldDomId,
+  scheduleFocusFirstListingFieldError,
+} from "../_lib/listing-form-focus";
 import { Button, FormField, Input, Select, Textarea } from "../_lib/ui";
 
 import {
@@ -172,6 +177,7 @@ export function QuickListForm({
       if (hasMoreDetailsFieldError(nextErrors)) {
         setMoreDetailsOpen(true);
       }
+      scheduleFocusFirstListingFieldError(nextErrors, QUICK_LIST_FIELD_FOCUS_ORDER);
       onError(labels.draftInvalid ?? labels.submitError);
       return;
     }
@@ -223,6 +229,7 @@ export function QuickListForm({
         "draft",
       );
       setFieldErrors(result.fields);
+      scheduleFocusFirstListingFieldError(result.fields, QUICK_LIST_FIELD_FOCUS_ORDER);
       onError([result.message, ...result.unplaced].join(" "));
     } finally {
       submissionInFlight.current = false;
@@ -249,6 +256,7 @@ export function QuickListForm({
       ) : null}
 
       <FormField
+        id={listingFieldDomId("title_override")}
         label={labels.titleLabel}
         required
         requiredMarker="*"
@@ -264,6 +272,7 @@ export function QuickListForm({
       {standalone ? (
         <>
           <FormField
+            id={listingFieldDomId("category_id")}
             label={labels.categoryLabel}
             required
             requiredMarker="*"
@@ -288,6 +297,7 @@ export function QuickListForm({
             </p>
           ) : null}
           <FormField
+            id={listingFieldDomId("description")}
             label={labels.descriptionLabel}
             helpText={labels.descriptionHelp}
             required

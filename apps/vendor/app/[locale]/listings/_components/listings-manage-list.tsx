@@ -255,6 +255,7 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
                       <Link
                         className="inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded-md border border-border px-3 text-center text-sm sm:w-auto"
                         href={`/${locale}/listings/${listing.id}/edit#stock`}
+                        aria-label={`${t("listings.manage.stock.heading")}: ${listing.title}`}
                       >
                         {t("listings.manage.stock.heading")}
                       </Link>
@@ -264,6 +265,7 @@ export function ListingsManageList({ locale }: ListingsManageListProps) {
                   <Link
                     className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-md border border-border px-4 text-sm font-medium"
                     href={`/${locale}/listings/${listing.id}/edit`}
+                    aria-label={`${t("listings.manage.editCta")}: ${listing.title}`}
                   >
                     {t("listings.manage.editCta")}
                   </Link>

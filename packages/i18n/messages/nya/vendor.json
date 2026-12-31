@@ -223,6 +223,16 @@
     },
     "stepAnnouncement": "⚠ Step {current} of {total}",
     "doneIndicator": "✓",
+    "continueGate": {
+      "lead": "⚠ Complete these to continue:",
+      "businessName": "⚠ Add your business or shop name",
+      "archetype": "⚠ Choose what kind of business you are",
+      "category": "⚠ Choose what you mostly sell",
+      "nrcPhoto": "⚠ Add your NRC photo",
+      "selfiePhoto": "⚠ Add a photo of your face",
+      "legalName": "⚠ Enter your full name as on your NRC",
+      "momoPhone": "⚠ Enter your Mobile Money number"
+    },
     "business": {
       "heading": "Your shop",
       "intro": "Tiuzeni zomwe mumagulitsa ndi momwe bizinesi yanu imagwirira ntchito kuti tikukonzereni poyambira.",
@@ -852,7 +862,9 @@
         "freeDeliveryHelp": "⚠ When every item in an order is free delivery, the customer pays no delivery and you cover the cost. See Settings for how it is delivered.",
         "weightLabel": "⚠ Weight of one item (grams)",
         "weightHelp": "⚠ Optional. Leave blank if you're not sure.",
-        "weightInvalid": "⚠ Enter a whole number of grams, from 1 to 10,000,000."
+        "weightInvalid": "⚠ Enter a whole number of grams, from 1 to 10,000,000.",
+        "weightLooksLight": "⚠ {weight} looks light for this kind of product. Please check it.",
+        "weightLooksHeavy": "⚠ {weight} looks heavy for this kind of product. Please check it."
       },
       "delete": {
         "paused_instead": "This listing has open orders and was paused instead of deleted.",
@@ -1121,6 +1133,8 @@
       "searchFailed": "Search failed. Try again or drag the pin on the map.",
       "searchRateLimited": "Too many searches. Wait a minute and try again.",
       "mapAttribution": "© OpenStreetMap contributors",
+      "mapLabel": "⚠ Map to set your shop location. Drag the pin or use search above.",
+      "typeHint": "⚠ You can search for a place or type your landmark below, or enter coordinates under Advanced.",
       "advanced": "Advanced (coordinates)"
     },
     "fields": {
@@ -1160,6 +1174,8 @@
       },
       "open": "Tsegulanis",
       "close": "Tsekanis",
+      "openForDay": "⚠ {day} opens",
+      "closeForDay": "⚠ {day} closes",
       "closed": "Tsekanid"
     },
     "logo": {
@@ -1232,6 +1248,7 @@
     },
     "errors": {
       "loadFailed": "Could not load your profile. Try again.",
+      "displayNameRequired": "⚠ Enter your shop display name.",
       "saveFailed": "Could not save your profile. Try again.",
       "authRequired": "Sign in to edit your storefront profile.",
       "slug_locked": "Your shop URL is already locked.",
@@ -1435,6 +1452,10 @@
         "phoneConfirmed": "⚠ The customer's phone is confirmed, so this order can be sent."
       },
       "steps": {
+        "awaitBuyerPayment": {
+          "title": "⚠ Waiting for payment",
+          "body": "⚠ The customer hasn't paid yet. Don't pack or send anything until payment shows as received."
+        },
         "confirm": {
           "title": "Accept or reject this order",
           "body": "The customer is waiting. Check you have every item, then accept. If you can't fulfil it, reject it with a reason."
@@ -1852,6 +1873,7 @@
       "cta": "Show orders that need action"
     },
     "nextStep": {
+      "awaitBuyerPayment": "⚠ Waiting for the buyer to pay",
       "confirm": "Kenako: vomerezani kapena kanani",
       "pack": "Kenako: pakani katundu",
       "handToRider": "Kenako: perekani kwa woyendetsa",
@@ -2320,6 +2342,9 @@
       "cancel": "Cancel event",
       "cancelling": "Cancelling…",
       "cancelSuccess": "Event cancelled.",
+      "cancelConfirmTitle": "⚠ Are you sure?",
+      "cancelConfirmKeep": "⚠ Keep event",
+      "cancelConfirmAction": "⚠ Cancel event",
       "end": "Mark as ended",
       "ending": "Ending…",
       "endSuccess": "Event marked as ended."
@@ -3375,6 +3400,7 @@
       "whatsappSaveFailed": "⚠ Could not update WhatsApp alerts.",
       "email": "⚠ Email",
       "emailHelp": "⚠ Receipts and account alerts, and a backup when WhatsApp cannot reach you.",
+      "emailLoadFailed": "⚠ Could not load your email alert setting. Try again.",
       "channelSaveFailed": "⚠ Could not update that preference. Try again."
     },
     "payout": {
