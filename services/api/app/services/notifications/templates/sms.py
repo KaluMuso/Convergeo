@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from app.services.notifications.order_cancelled_copy import ORDER_CANCELLED_PAYMENT_NEXT_STEP
 from app.services.payments.money import ngwee_to_major_str
 
 
@@ -128,7 +129,8 @@ def _dispatch_stale_alert(p: Mapping[str, Any]) -> str:
 
 def _order_cancelled(p: Mapping[str, Any]) -> str:
     ref = _text(p, "order_reference", "your order")
-    return f"Convergeo: order {ref} was cancelled. If you paid, we will handle your refund."
+    detail = _text(p, "refund_detail", ORDER_CANCELLED_PAYMENT_NEXT_STEP)
+    return f"Convergeo: order {ref} was cancelled. {detail}"
 
 
 def _payment_failed(p: Mapping[str, Any]) -> str:

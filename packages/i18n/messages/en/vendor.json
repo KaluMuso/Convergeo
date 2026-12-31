@@ -1,4 +1,12 @@
 {
+  "submitErrors": {
+    "network": "We could not reach Convergeo. Check your data or Wi‑Fi and try again.",
+    "serverFallback": "Something went wrong on our side. Please try again."
+  },
+  "errors": {
+    "branch_required": "Choose which shop you are acting for.",
+    "not_found": "We couldn't find your seller profile. Sign in again or contact support."
+  },
   "analytics": {
     "meta": {
       "title": "Analytics — Convergeo Vendor",
@@ -215,6 +223,16 @@
     },
     "stepAnnouncement": "Step {current} of {total}",
     "doneIndicator": "✓",
+    "continueGate": {
+      "lead": "Complete these to continue:",
+      "businessName": "Add your business or shop name",
+      "archetype": "Choose what kind of business you are",
+      "category": "Choose what you mostly sell",
+      "nrcPhoto": "Add your NRC photo",
+      "selfiePhoto": "Add a photo of your face",
+      "legalName": "Enter your full name as on your NRC",
+      "momoPhone": "Enter your Mobile Money number"
+    },
     "business": {
       "heading": "Your shop",
       "intro": "Tell us what you sell and how you work, so we can set up your shop.",
@@ -658,6 +676,9 @@
       "optionPickupNationwide": "Collect from my shop or branch (buyer travels to me)",
       "stockLockedHint": "Made-to-order items are not stock-counted, so they are always available."
     },
+    "new": {
+      "signInRedirect": "Sign in to add a product."
+    },
     "success": {
       "live": "Your product is on sale!",
       "moderation": "Saved. Add a photo, then tap Publish listing to send it for checking.",
@@ -841,7 +862,9 @@
         "freeDeliveryHelp": "When every item in an order is free delivery, the customer pays no delivery and you cover the cost. See Settings for how it is delivered.",
         "weightLabel": "Weight of one item (grams)",
         "weightHelp": "Optional. Leave blank if you're not sure.",
-        "weightInvalid": "Enter a whole number of grams, from 1 to 10,000,000."
+        "weightInvalid": "Enter a whole number of grams, from 1 to 10,000,000.",
+        "weightLooksLight": "{weight} looks light for this kind of product. Please check it.",
+        "weightLooksHeavy": "{weight} looks heavy for this kind of product. Please check it."
       },
       "delete": {
         "paused_instead": "This listing has open orders and was paused instead of deleted.",
@@ -1110,6 +1133,8 @@
       "searchFailed": "Search failed. Try again or drag the pin on the map.",
       "searchRateLimited": "Too many searches. Wait a minute and try again.",
       "mapAttribution": "© OpenStreetMap contributors",
+      "mapLabel": "Map to set your shop location. Drag the pin or use search above.",
+      "typeHint": "You can search for a place or type your landmark below, or enter coordinates under Advanced.",
       "advanced": "Advanced (coordinates)"
     },
     "fields": {
@@ -1128,7 +1153,7 @@
       "latPlaceholder": "-15.3875",
       "lngLabel": "Longitude",
       "lngPlaceholder": "28.3228",
-      "locationHelp": "Pin your shop on the map with GPS plus a nearby landmark buyers know.",
+      "locationHelp": "Pin your shop on the map with GPS, search, or a landmark buyers can type in.",
       "hoursLabel": "Opening hours",
       "hoursHelp": "Overnight hours are supported (e.g. close after midnight)."
     },
@@ -1149,6 +1174,8 @@
       },
       "open": "Opens",
       "close": "Closes",
+      "openForDay": "{day} opens",
+      "closeForDay": "{day} closes",
       "closed": "Closed"
     },
     "logo": {
@@ -1221,6 +1248,7 @@
     },
     "errors": {
       "loadFailed": "Could not load your profile. Try again.",
+      "displayNameRequired": "Enter your shop display name.",
       "saveFailed": "Could not save your profile. Try again.",
       "authRequired": "Sign in to edit your storefront profile.",
       "slug_locked": "Your shop URL is already locked.",
@@ -1295,6 +1323,7 @@
     },
     "title": "Order",
     "loading": "Loading order…",
+    "signIn": "Sign in",
     "back": "Back to orders",
     "detail": {
       "orderCode": "Order {code}"
@@ -1382,14 +1411,18 @@
     },
     "errors": {
       "loadFailed": "We couldn't open this order. Pull down to try again.",
-      "actionFailed": "That didn't work. Check your internet and try again.",
+      "authRequired": "Sign in to view this order.",
+      "actionFailed": "Something went wrong on our side. Please try again.",
       "forbidden": "This order belongs to another shop.",
-      "invalidTransition": "You can't do that now. Pull down to see the latest order status.",
+      "invalidTransition": "This order has changed. Refresh to see its latest state.",
+      "refresh": "Refresh",
       "reasonRequired": "Write a reason first.",
       "trackingRequired": "Write who is bringing it first.",
       "cashPhoneUnconfirmed": "Don't send this order yet. It's cash on delivery and Convergeo hasn't confirmed the customer's phone number. We'll call the customer; once that's done, mark it sent here.",
+      "paymentRequired": "The buyer hasn't paid yet. Don't pack or send until payment shows as received.",
       "retryHint": "Check your connection, then try again."
     },
+    "courierDispatchShips": "Convergeo's rider will ship this order. Hand the parcel to the rider when they arrive.",
     "courier": {
       "heading": "Rider",
       "courier": "Rider",
@@ -1419,6 +1452,10 @@
         "phoneConfirmed": "The customer's phone is confirmed, so this order can be sent."
       },
       "steps": {
+        "awaitBuyerPayment": {
+          "title": "Waiting for payment",
+          "body": "The customer hasn't paid yet. Don't pack or send anything until payment shows as received."
+        },
         "confirm": {
           "title": "Accept or reject this order",
           "body": "The customer is waiting. Check you have every item, then accept. If you can't fulfil it, reject it with a reason."
@@ -1836,6 +1873,7 @@
       "cta": "Show orders that need action"
     },
     "nextStep": {
+      "awaitBuyerPayment": "Waiting for the buyer to pay",
       "confirm": "Next: accept or reject",
       "pack": "Next: pack the items",
       "handToRider": "Next: hand to the rider",
@@ -2304,6 +2342,9 @@
       "cancel": "Cancel event",
       "cancelling": "Cancelling…",
       "cancelSuccess": "Event cancelled.",
+      "cancelConfirmTitle": "Are you sure?",
+      "cancelConfirmKeep": "Keep event",
+      "cancelConfirmAction": "Cancel event",
       "end": "Mark as ended",
       "ending": "Ending…",
       "endSuccess": "Event marked as ended."
@@ -2665,6 +2706,7 @@
       "yourResponse": "Your response",
       "responseLabel": "Explain your side",
       "responsePlaceholder": "What happened from your perspective?",
+      "responseRequired": "Write your response before you submit.",
       "evidenceLabel": "Add evidence",
       "evidenceHelp": "Photos or PDFs, max 10 MB each.",
       "addEvidence": "Add photo or PDF",
@@ -3029,7 +3071,117 @@
       "coupons": "Coupons",
       "extras": "Extras",
       "source": "Source",
-      "enquiries": "Buyer messages"
+      "enquiries": "Buyer messages",
+      "partner": "Partner A parcels"
+    }
+  },
+  "partnerA": {
+    "meta": {
+      "title": "Partner A — Convergeo Vendor",
+      "description": "Demo workspace for Partner A delivery offices (made-up parcels only)."
+    },
+    "title": "Partner A",
+    "demoBanner": "Demo, made-up parcels",
+    "officeLabel": "Your demo office",
+    "subNavAria": "Partner A demo",
+    "sizeLabel": "Size {size}",
+    "townLabel": "Town {town}",
+    "stepLabel": "Next step",
+    "lateBadge": "Late",
+    "inboundHint": "On the way to your office. You will see full details after you receive it.",
+    "nav": {
+      "parcels": "Parcels",
+      "receive": "Receive",
+      "send": "Send trip",
+      "handover": "Hand over",
+      "report": "Report",
+      "manager": "Manager"
+    },
+    "steps": {
+      "packed": "Packed",
+      "receiveAtHub": "Receive at Lusaka hub",
+      "sendTrip": "Send on a trip",
+      "receiveAtTown": "Receive at town office",
+      "handover": "Hand to customer",
+      "done": "Collected by customer",
+      "collected": "Collected from shop",
+      "received_lusaka": "Received in Lusaka",
+      "on_the_way": "On the way",
+      "ready_for_customer": "Ready for customer",
+      "collected_by_customer": "Collected by customer"
+    },
+    "problems": {
+      "damaged": "Damaged",
+      "missing": "Missing",
+      "wrong_office": "Wrong office",
+      "refused": "Refused"
+    },
+    "parcels": {
+      "title": "Parcels",
+      "intro": "Sorted by what to do next. Late parcels are first.",
+      "empty": "No parcels need action at this demo office."
+    },
+    "receive": {
+      "title": "Receive",
+      "intro": "Scan the label or type the parcel number.",
+      "receiveButton": "Receive",
+      "typeLabel": "Parcel number",
+      "typePlaceholder": "PA-DEMO-101",
+      "cameraDenied": "Camera is off. Type the parcel number instead.",
+      "resultOk": "Received",
+      "resultFail": "Not received — check the number and step"
+    },
+    "send": {
+      "title": "Send a trip",
+      "intro": "Tick parcels at the Lusaka hub, choose a town, and send. Parcels that cannot go are skipped.",
+      "hubOnly": "Switch your demo office to Lusaka hub to send trips.",
+      "townLabel": "Town",
+      "empty": "No parcels are ready to send.",
+      "sendButton": "Send trip",
+      "result": "Sent {sent}. Skipped {skipped}."
+    },
+    "handover": {
+      "title": "Hand over",
+      "intro": "Enter the parcel number and the six-digit code from the buyer.",
+      "demoCodeHint": "Demo code that always works: {code}",
+      "numberLabel": "Parcel number",
+      "codeLabel": "Six-digit code",
+      "confirmButton": "Confirm handover",
+      "status": {
+        "ok": "Handed over",
+        "wrong": "Wrong code — try again",
+        "locked": "Too many tries — ask a manager",
+        "invalid": "Parcel not ready at this office"
+      }
+    },
+    "report": {
+      "title": "Report a problem",
+      "intro": "Tell Partner A what went wrong. Demo only — nothing is sent anywhere.",
+      "numberLabel": "Parcel number",
+      "kindLegend": "Problem type",
+      "kinds": {
+        "damaged": "Damaged",
+        "missing": "Missing",
+        "wrong_office": "Wrong office",
+        "refused": "Refused"
+      },
+      "submitButton": "Save report",
+      "saved": "Problem saved on this demo device"
+    },
+    "manager": {
+      "title": "Manager view",
+      "intro": "Late parcels first, then totals for the made-up network.",
+      "lateTotal": "Late now",
+      "parcelTotal": "All parcels",
+      "allParcels": "All parcels (late first)",
+      "steps": {
+        "packed": "Packed",
+        "collected": "Collected",
+        "received_lusaka": "Received in Lusaka",
+        "on_the_way": "On the way",
+        "ready_for_customer": "Ready for customer",
+        "collected_by_customer": "Collected by customer"
+      }
     }
   },
   "intake": {
@@ -3248,6 +3400,7 @@
       "whatsappSaveFailed": "Could not update WhatsApp alerts.",
       "email": "Email",
       "emailHelp": "Receipts and account alerts, and a backup when WhatsApp cannot reach you.",
+      "emailLoadFailed": "Could not load your email alert setting. Try again.",
       "channelSaveFailed": "Could not update that preference. Try again."
     },
     "payout": {

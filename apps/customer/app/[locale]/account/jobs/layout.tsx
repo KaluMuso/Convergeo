@@ -20,9 +20,12 @@ export default async function AccountJobsLayout({ children, params }: LayoutProp
     return null;
   }
   setRequestLocale(locale);
-  const services = await loadNamespace(locale as Locale, "services");
+  const [services, account] = await Promise.all([
+    loadNamespace(locale as Locale, "services"),
+    loadNamespace(locale as Locale, "account"),
+  ]);
   return (
-    <NextIntlClientProvider locale={locale} messages={{ services }}>
+    <NextIntlClientProvider locale={locale} messages={{ services, account }}>
       {children}
     </NextIntlClientProvider>
   );

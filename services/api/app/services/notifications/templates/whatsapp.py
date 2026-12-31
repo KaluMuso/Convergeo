@@ -336,7 +336,7 @@ def _map_order_cancelled(payload: Mapping[str, Any]) -> tuple[str, ...]:
         _optional_str(
             payload,
             "refund_detail",
-            fallback="If you already paid, Convergeo will handle your refund and keep you updated.",
+            fallback="Open My orders to see what happens next with your payment.",
         ),
     )
 

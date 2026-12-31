@@ -37,6 +37,17 @@ from pydantic import BaseModel, Field
 router = APIRouter(prefix="/directory", tags=["directory"])
 logger = logging.getLogger(__name__)
 
+
+def _single_row(response: Any) -> dict[str, Any] | None:
+    """PostgREST ``maybe_single()`` with no row: ``data`` is null; ``execute()`` may be null too."""
+    data = getattr(response, "data", None)
+    if isinstance(data, dict):
+        return data
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        return data[0]
+    return None
+
+
 DEFAULT_PAGE_SIZE = 24
 MAX_PAGE_SIZE = 48
 EARTH_RADIUS_M = 6_371_000
@@ -1022,7 +1033,7 @@ def get_vendor_profile(
     client: Any,
     slug: str,
 ) -> VendorProfileResponse | RedirectResponse:
-    vendor_response = (
+    row = _single_row(
         client.table("vendors")
         .select(
             "id, slug, display_name, description, logo_url, cover_url, whatsapp_msisdn, status, "
@@ -1033,8 +1044,7 @@ def get_vendor_profile(
         .maybe_single()
         .execute()
     )
-    row = vendor_response.data
-    if not isinstance(row, dict):
+    if row is None:
         redirect_slug = _resolve_previous_slug(client, slug)
         if redirect_slug:
             return RedirectResponse(url=f"/directory/{redirect_slug}", status_code=301)
@@ -1305,14 +1315,14 @@ def _other_vendor(row: dict[str, Any], key: str = "vendors") -> dict[str, Any] |
 def _focus_product(client: Any, slug: str | None) -> dict[str, Any] | None:
     if not slug:
         return None
-    row = (
+    row = _single_row(
         client.table("products")
         .select("id, category_id, status")
         .eq("slug", slug)
         .maybe_single()
         .execute()
-    ).data
-    return row if isinstance(row, dict) and row.get("category_id") else None
+    )
+    return row if row is not None and row.get("category_id") else None
 
 
 def _elsewhere_products(
@@ -1557,10 +1567,10 @@ def build_elsewhere(
 ) -> ElsewhereResponse:
     """Items from other shops. `product_slug` / `service_id` narrow the rail to
     the thing a detail page is showing (same category, other shops)."""
-    vendor = (
+    vendor = _single_row(
         client.table("vendors").select("id, status").eq("slug", slug).maybe_single().execute()
-    ).data
-    if not isinstance(vendor, dict) or vendor.get("status") != "active":
+    )
+    if vendor is None or vendor.get("status") != "active":
         raise AppError("vendor.not_found", "Vendor not found", 404)
     vendor_id = str(vendor["id"])
     return ElsewhereResponse(

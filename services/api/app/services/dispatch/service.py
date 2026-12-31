@@ -1193,6 +1193,9 @@ def party_dispatch_view(order_id: str, *, include_handover_code: bool) -> dict[s
         )
         if result.ok and result.rows:
             view["handover_code"] = result.rows[0]
+        elif not result.ok:
+            # Tells a sender "could not look" apart from "there is no code (any more)".
+            view["handover_code_lookup_failed"] = True
     return view
 
 

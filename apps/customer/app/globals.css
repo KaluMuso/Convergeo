@@ -313,6 +313,11 @@ body:has([data-testid="fab-footer-toggle"]) .v-back-to-top {
   :root[data-cart-summary-view="on"] .v-fab-stack.v-fab-stack--cart {
     visibility: hidden;
   }
+
+  /* Mini-cart drawer (70vh sheet): lift cart toasts so they do not cover Go to checkout. */
+  :root[data-mini-cart-open="on"] .v-toaster {
+    bottom: calc(70vh + var(--sp-4) + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 @media (max-width: 47.99rem) {

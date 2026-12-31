@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import {
   BASE_BUSINESS_ARCHETYPES,
@@ -10,6 +10,9 @@ import {
   type BusinessCategory,
 } from "../_lib/types";
 import { Button, FormField, Input, Select } from "../_lib/ui";
+import { useStepHeadingFocus } from "../_lib/use-step-heading-focus";
+
+import { ContinueGate } from "./continue-gate";
 
 import type { ChangeEvent, FormEvent } from "react";
 
@@ -35,8 +38,14 @@ type BusinessBasicsStepProps = {
     continue: string;
     saving: string;
     required: string;
+    continueGateLead: string;
+    continueGateBusinessName: string;
+    continueGateArchetype: string;
+    continueGateCategory: string;
   };
   saving?: boolean;
+  /** Bumps when the user navigates onto this step (Continue, Back). */
+  stepEnterKey: string | number;
   /** Offer transporter / institution (flag `vendor_business_types`). */
   showExtendedArchetypes?: boolean;
 };
@@ -52,7 +61,10 @@ export function BusinessBasicsStep({
   labels,
   saving = false,
   showExtendedArchetypes = false,
+  stepEnterKey,
 }: BusinessBasicsStepProps) {
+  const headingRef = useStepHeadingFocus(stepEnterKey);
+  const continueGateId = useId();
   const archetypeOptions: readonly BusinessArchetype[] =
     showExtendedArchetypes ||
     (EXTENDED_BUSINESS_ARCHETYPES as readonly string[]).includes(businessArchetype)
@@ -64,15 +76,35 @@ export function BusinessBasicsStep({
     category: false,
     archetype: false,
   });
+  const [attemptedContinue, setAttemptedContinue] = useState(false);
   const nameMissing = !businessName.trim();
   const categoryMissing = !businessCategory.trim();
   const archetypeMissing = !businessArchetype.trim();
-  const nameError = touched.name && nameMissing ? labels.required : undefined;
-  const categoryError = touched.category && categoryMissing ? labels.required : undefined;
-  const archetypeError = touched.archetype && archetypeMissing ? labels.required : undefined;
+  const canContinue = !nameMissing && !categoryMissing && !archetypeMissing && !saving;
+  const showGate =
+    !canContinue && (attemptedContinue || touched.name || touched.category || touched.archetype);
+  const nameError =
+    (attemptedContinue || touched.name) && nameMissing ? labels.required : undefined;
+  const categoryError =
+    (attemptedContinue || touched.category) && categoryMissing ? labels.required : undefined;
+  const archetypeError =
+    (attemptedContinue || touched.archetype) && archetypeMissing ? labels.required : undefined;
+
+  const gateReasons: string[] = [];
+  if (nameMissing) {
+    gateReasons.push(labels.continueGateBusinessName);
+  }
+  if (archetypeMissing) {
+    gateReasons.push(labels.continueGateArchetype);
+  }
+  if (categoryMissing) {
+    gateReasons.push(labels.continueGateCategory);
+  }
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    setAttemptedContinue(true);
+    setTouched({ name: true, category: true, archetype: true });
     if (nameMissing || categoryMissing || archetypeMissing) {
       return;
     }
@@ -82,7 +114,13 @@ export function BusinessBasicsStep({
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
       <header className="space-y-1">
-        <h1 className="font-display text-h3 text-display-ink">{labels.heading}</h1>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="font-display text-h3 text-display-ink outline-none focus-visible:shadow-focusRing"
+        >
+          {labels.heading}
+        </h1>
         <p className="text-sm text-text-2">{labels.intro}</p>
       </header>
 
@@ -145,12 +183,20 @@ export function BusinessBasicsStep({
         </Select>
       </FormField>
 
+      <ContinueGate
+        id={continueGateId}
+        lead={labels.continueGateLead}
+        reasons={gateReasons}
+        visible={showGate}
+      />
+
       <Button
         type="submit"
         className="w-full"
         loading={saving}
         loadingLabel={labels.saving}
-        disabled={nameMissing || categoryMissing || archetypeMissing}
+        disabled={saving}
+        aria-describedby={showGate ? continueGateId : undefined}
       >
         {labels.continue}
       </Button>

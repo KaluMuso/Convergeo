@@ -52,6 +52,9 @@ const labels = {
   endOfResults: "You're all caught up",
   loadError: "Couldn't load more right now.",
   retry: "Try again",
+  unavailableTitle: "Popular picks unavailable",
+  unavailableBody: "We could not load these products right now.",
+  unavailableRetry: "Try again",
   empty: {
     title: "New products are on the way",
     body: "Sellers are listing more every week.",
@@ -77,8 +80,8 @@ describe("loadHomeStreamFirstPage", () => {
 });
 
 describe("HomeListingStream", () => {
-  it("renders nothing when the stream failed to load", () => {
-    const { container } = render(
+  it("shows retry when the stream failed to load instead of leaving a gap", () => {
+    render(
       <HomeListingStream
         stream={{ status: "error" }}
         sectionListingIds={[]}
@@ -87,7 +90,10 @@ describe("HomeListingStream", () => {
         labels={labels}
       />,
     );
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.getByTestId("home-stream-unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Popular now")).toBeInTheDocument();
+    expect(screen.getByText("Popular picks unavailable")).toBeInTheDocument();
+    expect(screen.getByTestId("home-stream-unavailable-retry")).toHaveAttribute("href", "/en");
   });
 
   it("hides the whole section when the catalogue is truly empty", () => {

@@ -332,6 +332,8 @@ const REQUIRED_ONBOARDING_KEYS = [
   "quality.heading",
   "review.submit",
   "review.gateNotice",
+  "continueGate.lead",
+  "continueGate.businessName",
   "status.pending.title",
   "status.approved.title",
   "status.rejected.resubmitCta",

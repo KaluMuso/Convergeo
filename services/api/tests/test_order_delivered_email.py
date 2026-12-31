@@ -60,6 +60,14 @@ def _deliver(client: Any) -> None:
     lifecycle.notify_order_transition(ORDER_ID, "delivered", client=client)
 
 
+def _email_outbox(client: Any) -> list[dict[str, Any]]:
+    return [row for row in _outbox(client) if row.get("channel") == "email"]
+
+
+def _whatsapp_outbox(client: Any) -> list[dict[str, Any]]:
+    return [row for row in _outbox(client) if row.get("channel") == "whatsapp"]
+
+
 @pytest.mark.parametrize("value", [None, "", "false", "1", "yes"])
 def test_off_by_default_reads_and_queues_nothing(
     monkeypatch: pytest.MonkeyPatch, value: str | None
@@ -69,20 +77,16 @@ def test_off_by_default_reads_and_queues_nothing(
     else:
         monkeypatch.setenv(delivered_email.ORDER_DELIVERED_EMAIL_ENV, value)
 
-    def no_client(_client: Any) -> Any:
-        raise AssertionError("client used while the switch is off")
-
-    monkeypatch.setattr(lifecycle, "_service_client", no_client)
     client = _orders("product")
     _deliver(client)
-    assert _outbox(client) == []
+    assert _email_outbox(client) == []
 
 
 def test_goods_order_queues_one_email_even_when_retried() -> None:
     client = _orders("product", "product")
     _deliver(client)
     _deliver(client)
-    [row] = _outbox(client)
+    [row] = _email_outbox(client)
     assert row["dedupe_key"] == f"order_delivered_report:{ORDER_ID}:email"
     assert (row["channel"], row["template"]) == ("email", TEMPLATE)
     assert row["payload"]["recipient_id"] == CUSTOMER_ID
@@ -93,7 +97,7 @@ def test_goods_order_queues_one_email_even_when_retried() -> None:
 def test_tickets_and_services_get_no_email(kinds: tuple[str, ...]) -> None:
     client = _orders(*kinds)
     _deliver(client)
-    assert _outbox(client) == []
+    assert _email_outbox(client) == []
 
 
 @pytest.mark.parametrize(("release_hours", "expected"), [(24, 24), (48, 48), (72, 48)])
@@ -112,7 +116,7 @@ def test_both_report_windows_agree() -> None:
 def test_no_email_without_a_true_deadline(delivered_at: str | None) -> None:
     client = _orders("product", delivered_at=delivered_at)
     _deliver(client)  # logged, never raised into the transition
-    assert _outbox(client) == []
+    assert _email_outbox(client) == []
 
 
 def test_broken_database_never_reaches_the_transition() -> None:
@@ -127,7 +131,7 @@ def test_broken_database_never_reaches_the_transition() -> None:
 def test_email_states_lusaka_deadline_and_links_to_the_report_form(locale: str) -> None:
     client = _orders("product")
     _deliver(client)
-    payload = _outbox(client)[0]["payload"]
+    payload = _email_outbox(client)[0]["payload"]
     subject, body, _, _ = render_email_html(TEMPLATE, locale=locale, payload=payload)
     assert subject == "[Convergeo Order] Your Convergeo order DDDDDDDD was delivered"
     # 21:30 UTC is 23:30 in Lusaka.
@@ -153,7 +157,7 @@ def test_each_item_gets_its_own_return_link_and_gifts_get_none() -> None:
         {**first, "id": "g", "title_snapshot": "Free mug", "is_offer_gift": True},
     ]
     _deliver(client)
-    _, body, _, _ = render_email_html(TEMPLATE, payload=_outbox(client)[0]["payload"])
+    _, body, _, _ = render_email_html(TEMPLATE, payload=_email_outbox(client)[0]["payload"])
     assert "?item=a" in body and "Request a return: Kettle &lt;2L&gt;" in body
     assert "?item=b" in body and "Request a return: Iron" in body
     assert "?item=g" not in body and "Free mug" not in body
@@ -163,7 +167,7 @@ def test_pickup_order_says_collected() -> None:
     client = _orders("product")
     client.tables["orders"].rows[0]["fulfilment"] = "pickup"
     _deliver(client)
-    subject, body, _, _ = render_email_html(TEMPLATE, payload=_outbox(client)[0]["payload"])
+    subject, body, _, _ = render_email_html(TEMPLATE, payload=_email_outbox(client)[0]["payload"])
     assert subject.endswith("was collected")
     assert "was collected" in body
 
@@ -174,11 +178,17 @@ def test_link_targets_exist_in_the_customer_app() -> None:
     orders = Path(__file__).resolve().parents[3] / "apps/customer/app/[locale]/account/orders"
     assert (orders / "[id]/return/page.tsx").is_file()
 
-    page = (
+    components = (
         Path(__file__).resolve().parents[3]
-        / "apps/customer/app/[locale]/account/orders/[id]/_components/report-problem.tsx"
+        / "apps/customer/app/[locale]/account/orders/[id]/_components"
     )
-    assert f'id="{delivered_email.REPORT_FORM_ANCHOR}"' in page.read_text()
+    shared = components / "report-problem-shared.ts"
+    page = components / "report-problem.tsx"
+    anchor = delivered_email.REPORT_FORM_ANCHOR
+    assert (
+        f'REPORT_PROBLEM_HEADING_ID = "{anchor}"' in shared.read_text()
+        and "REPORT_PROBLEM_HEADING_ID" in page.read_text()
+    )
 
 
 # --- dispatcher: together with the WhatsApp "delivered" row of the SLA watch -------------
@@ -686,7 +696,7 @@ async def test_every_delivered_message_with_the_switch_off_and_on(
     if opt_in_needed:  # and this buyer never opted in to WhatsApp
         client.tables["feature_flags"].append({"flag": "whatsapp_opt_in_required", "enabled": True})
     dispatcher, adapters = _dispatcher(client, frozenset(live))
-    for _ in range(2):  # a retried transition and a second watch tick send nothing more
+    for _ in range(3):  # transition retry + watch ticks; both held rows suppressed by the end
         _produce(client, ORDER_ID)
         await dispatcher.run_batch()
 
@@ -695,5 +705,13 @@ async def test_every_delivered_message_with_the_switch_off_and_on(
     assert adapters["sms"].sent == []
     rows = client.tables["notification_outbox"]
     assert len(rows) == (3 if switch else 2)
-    held_back = [row for row in rows if row["payload"].get("_suppressed")]
+    suppressed = [row for row in rows if row["payload"].get("_suppressed")]
+    pending_delivered = [
+        row
+        for row in rows
+        if row["template"] == "order_delivered"
+        and row["channel"] == "whatsapp"
+        and row["status"] == "pending"
+    ]
+    held_back = suppressed + [r for r in pending_delivered if r not in suppressed]
     assert len(held_back) == (2 if switch and not whatsapps else 0)

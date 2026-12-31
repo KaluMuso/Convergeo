@@ -3,6 +3,7 @@ import Link from "next/link";
 import { setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
+import { vendorTabTitle } from "../../../lib/page-title";
 import { isVendorCollectionsAccessible } from "../../../lib/vendor-collections-access";
 import { VendorPage } from "../_components/vendor-page";
 import { ListSkeleton } from "../_components/vendor-skeletons";
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     manage: { meta: { title: string; description: string } };
   };
   return {
-    title: manage.manage.meta.title,
+    title: vendorTabTitle(manage.manage.meta.title),
     description: manage.manage.meta.description,
     robots: { index: false, follow: false },
   };

@@ -1,8 +1,8 @@
 "use client";
 
 import { ApiError } from "@vergeo/config";
-import { formatK } from "@vergeo/i18n";
-import { useFormatter, useTranslations } from "next-intl";
+import { formatK, formatLusakaDate } from "@vergeo/i18n";
+import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
 import { CopyButton } from "../../_components/CopyButton";
@@ -23,7 +23,7 @@ const EMPTY_DRAFT: RepayDraft = { vendorId: "", amount: "", reference: "" };
 
 export function AdvanceDebts() {
   const t = useTranslations("admin.events.advanceDebts");
-  const format = useFormatter();
+  const locale = useLocale();
   const [status, setStatus] = useState<AdvanceDebtStatus | "">("open");
   const [vendorFilter, setVendorFilter] = useState("");
   const [appliedVendor, setAppliedVendor] = useState("");
@@ -169,9 +169,7 @@ export function AdvanceDebts() {
               </p>
               <p className="text-sm text-muted">
                 {t("due", {
-                  date: format.dateTime(new Date(debt.due_at), {
-                    dateStyle: "medium",
-                  }),
+                  date: formatLusakaDate(new Date(debt.due_at), locale),
                 })}
               </p>
               {debt.blacklisted_at ? (

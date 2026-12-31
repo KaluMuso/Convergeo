@@ -9,6 +9,7 @@
  */
 
 export type OrderNextStepKey =
+  | "awaitBuyerPayment"
   | "confirm"
   | "pack"
   | "handToRider"
@@ -46,6 +47,9 @@ export function orderNextStep({
   const pickup = fulfilment === "pickup";
   switch (status) {
     case "placed":
+      if (available_actions !== undefined && !available_actions.includes("confirm")) {
+        return "awaitBuyerPayment";
+      }
       return "confirm";
     case "confirmed":
       return "pack";

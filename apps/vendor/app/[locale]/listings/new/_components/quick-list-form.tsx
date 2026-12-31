@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 
 import { describeListingError } from "../_lib/listing-errors";
+import {
+  QUICK_LIST_FIELD_FOCUS_ORDER,
+  listingFieldDomId,
+  scheduleFocusFirstListingFieldError,
+} from "../_lib/listing-form-focus";
 import { Button, FormField, Input, Select, Textarea } from "../_lib/ui";
 
 import {
@@ -64,6 +69,8 @@ type QuickListFormProps = {
     categoriesUnavailable: string;
     fields: Parameters<typeof ListingFields>[0]["labels"];
     submitError: string;
+    network?: string;
+    serverFallback?: string;
     standaloneRequired: string;
     /** Listing cap reached (plan or KYC) — friendly upgrade copy. */
     listingLimit?: string;
@@ -75,6 +82,7 @@ type QuickListFormProps = {
     draftInvalid?: string;
     /** Server field-error code -> localized text. */
     fieldErrors?: Record<string, string>;
+    translateVendorKey?: (keyWithoutPrefix: string) => string | undefined;
     required: string;
     moreDetails: string;
   };
@@ -169,6 +177,7 @@ export function QuickListForm({
       if (hasMoreDetailsFieldError(nextErrors)) {
         setMoreDetailsOpen(true);
       }
+      scheduleFocusFirstListingFieldError(nextErrors, QUICK_LIST_FIELD_FOCUS_ORDER);
       onError(labels.draftInvalid ?? labels.submitError);
       return;
     }
@@ -213,11 +222,14 @@ export function QuickListForm({
           policyBlocked: labels.policyBlocked,
           draftInvalid: labels.draftInvalid,
           fieldErrors: labels.fieldErrors,
-          fallback: labels.submitError,
+          network: labels.network ?? labels.submitError,
+          serverFallback: labels.serverFallback ?? labels.submitError,
+          translateVendorKey: labels.translateVendorKey,
         },
         "draft",
       );
       setFieldErrors(result.fields);
+      scheduleFocusFirstListingFieldError(result.fields, QUICK_LIST_FIELD_FOCUS_ORDER);
       onError([result.message, ...result.unplaced].join(" "));
     } finally {
       submissionInFlight.current = false;
@@ -244,6 +256,7 @@ export function QuickListForm({
       ) : null}
 
       <FormField
+        id={listingFieldDomId("title_override")}
         label={labels.titleLabel}
         required
         requiredMarker="*"
@@ -259,6 +272,7 @@ export function QuickListForm({
       {standalone ? (
         <>
           <FormField
+            id={listingFieldDomId("category_id")}
             label={labels.categoryLabel}
             required
             requiredMarker="*"
@@ -283,6 +297,7 @@ export function QuickListForm({
             </p>
           ) : null}
           <FormField
+            id={listingFieldDomId("description")}
             label={labels.descriptionLabel}
             helpText={labels.descriptionHelp}
             required

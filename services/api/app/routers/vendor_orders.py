@@ -11,6 +11,7 @@ from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.listings.variants import snapshot_options
 from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.notifications.whatsapp_guard import whatsapp_send_enabled
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.delivered_email import STATUS_CHANGE_EVENT
@@ -421,6 +422,7 @@ def _enqueue_status_notification(
     to_status: str,
     note: str,
     fulfilment: str,
+    channel: str = "whatsapp",
 ) -> None:
     enqueue_outbox_row(
         service_client.client,
@@ -430,7 +432,7 @@ def _enqueue_status_notification(
         # customer — every later transition (confirmed/shipped/delivered) collided
         # on the same dedupe_key and was dropped.
         entity_id=f"{order_id}:{to_status}",
-        channel="whatsapp",
+        channel=channel,
         template=STATUS_NOTIFICATION_TEMPLATE,
         payload={
             "order_id": order_id,
@@ -588,6 +590,7 @@ def _queue_action_notices(
     *,
     order_id: str,
     customer_id: str,
+    vendor_id: str | None,
     from_status: str,
     to_status: str,
     note: str,
@@ -600,6 +603,70 @@ def _queue_action_notices(
     """
 
     def _status_notice() -> None:
+        if to_status in {"confirmed", "cancelled"}:
+            # These two have their own customer message (order_confirmed, order_cancelled),
+            # queued when the change is saved. A second "status changed" row would reach the
+            # buyer by email as a repeat of the same change.
+            return
+        if to_status == "ready" and fulfilment == "pickup":
+            # Pickup "ready" has its own message (order_ready_pickup, with the pickup code),
+            # queued when the change is saved: a second row would tell the buyer twice.
+            return
+        shop_delivers = (
+            to_status == "shipped"
+            and fulfilment == "delivery"
+            and not courier_dispatch_owns_shipping(order_id)
+        )
+        if shop_delivers and whatsapp_send_enabled():
+            # Email first. If that insert fails, the WhatsApp row is still queued WITHOUT
+            # "whatsapp_only", so its own email fallback can carry the message: both are
+            # never lost together.
+            email_queued = True
+            try:
+                _enqueue_status_notification(
+                    service_client,
+                    order_id=order_id,
+                    customer_id=customer_id,
+                    from_status=from_status,
+                    to_status=to_status,
+                    note=note,
+                    fulfilment=fulfilment,
+                    channel="email",
+                )
+            except Exception as exc:
+                email_queued = False
+                logger.error(
+                    "shop ship email not queued",
+                    extra={
+                        "alert": "vendor_order_shop_ship_email_not_queued",
+                        "order_id": order_id,
+                        "error_type": type(exc).__name__,
+                    },
+                )
+            order_row: dict[str, Any] = {"id": order_id, "customer_id": customer_id}
+            if vendor_id:
+                order_row["vendor_id"] = vendor_id
+            extra: dict[str, Any] = {"tracking_info": "The shop is bringing your order"}
+            if email_queued:
+                extra["whatsapp_only"] = True
+            try:
+                emit_order_lifecycle(
+                    service_client.client,
+                    event="order_shipped",
+                    order_row=order_row,
+                    extra=extra,
+                )
+            except Exception as exc:
+                # Type only: lifecycle enqueue can quote the refused row.
+                logger.error(
+                    "shop ship whatsapp lifecycle row not queued",
+                    extra={
+                        "alert": "vendor_order_shop_ship_whatsapp_not_queued",
+                        "order_id": order_id,
+                        "error_type": type(exc).__name__,
+                    },
+                )
+            return
         _enqueue_status_notification(
             service_client,
             order_id=order_id,
@@ -680,6 +747,7 @@ def _execute_vendor_action(
         service_client,
         order_id=order_id,
         customer_id=customer_id,
+        vendor_id=str(order_row["vendor_id"]) if order_row.get("vendor_id") else None,
         from_status=from_status,
         to_status=outcome.to_status.value,
         note=note,
@@ -751,6 +819,28 @@ def _announce_ready_for_pickup(
                 "Pickup token issuance / notification failed after ready transition",
                 extra={"order_id": order_id, "error_type": type(exc).__name__},
             )
+            # The pickup message could not be queued, and the generic "ready" row is skipped
+            # for pickup orders: send the plain ready email so the buyer still hears (no code).
+            try:
+                _enqueue_status_notification(
+                    service_client,
+                    order_id=order_id,
+                    customer_id=str(order_row["customer_id"]),
+                    from_status="processing",
+                    to_status="ready",
+                    note="",
+                    fulfilment="pickup",
+                    channel="email",
+                )
+            except Exception as inner:
+                logger.error(
+                    "pickup ready email not queued",
+                    extra={
+                        "alert": "vendor_order_pickup_ready_not_queued",
+                        "order_id": order_id,
+                        "error_type": type(inner).__name__,
+                    },
+                )
 
 
 @router.get("/{order_id}", response_model=OrderDetailResponse)

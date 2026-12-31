@@ -66,6 +66,8 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
   const [lat, setLat] = useState("");
   const [lng, setLng] = useState("");
   const [landmark, setLandmark] = useState("");
+  const [landmarkError, setLandmarkError] = useState<string | null>(null);
+  const [displayNameError, setDisplayNameError] = useState<string | null>(null);
   const [fetching, setFetching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -146,10 +148,19 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
   const handleSave = async () => {
     setSaving(true);
     setError(null);
+    setLandmarkError(null);
+    setDisplayNameError(null);
     setSuccess(null);
 
+    const trimmedName = displayName.trim();
+    if (!trimmedName) {
+      setDisplayNameError(t("profile.errors.displayNameRequired"));
+      setSaving(false);
+      return;
+    }
+
     const payload: ProfilePatchPayload = {
-      display_name: displayName.trim(),
+      display_name: trimmedName,
       description: description.trim(),
       whatsapp_msisdn: whatsapp.trim(),
       logo_url: logoUrl ?? undefined,
@@ -181,7 +192,12 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
         const messageKey = caught.details.message_key;
         if (typeof messageKey === "string" && messageKey.startsWith("vendor.profile.errors.")) {
           const key = messageKey.replace("vendor.profile.errors.", "");
-          setError(t(`profile.errors.${key}` as "profile.errors.saveFailed"));
+          const message = t(`profile.errors.${key}` as "profile.errors.saveFailed");
+          if (key === "location_required") {
+            setLandmarkError(message);
+          } else {
+            setError(message);
+          }
         } else if (caught.code === "conflict") {
           setError(t("profile.errors.slug_locked"));
         } else {
@@ -313,12 +329,20 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
           >
             <section className="space-y-2">
               <h2 className="text-sm font-semibold text-text">{t("profile.sections.basics")}</h2>
-              <FormField label={t("profile.fields.displayNameLabel")}>
+              <FormField
+                label={t("profile.fields.displayNameLabel")}
+                errorMessage={displayNameError ?? undefined}
+              >
                 <Input
                   value={displayName}
-                  onChange={(event) => setDisplayName(event.target.value)}
+                  onChange={(event) => {
+                    setDisplayName(event.target.value);
+                    if (event.target.value.trim()) {
+                      setDisplayNameError(null);
+                    }
+                  }}
                   disabled={saving}
-                  required
+                  aria-invalid={displayNameError ? true : undefined}
                 />
               </FormField>
               <SlugField
@@ -398,9 +422,13 @@ export function ProfileEditor({ showSticker = false }: ProfileEditorProps = {}) 
                   setLat(next.lat);
                   setLng(next.lng);
                   setLandmark(next.landmark);
+                  if (next.landmark.trim()) {
+                    setLandmarkError(null);
+                  }
                 }}
                 getToken={getToken}
                 disabled={saving}
+                landmarkError={landmarkError}
               />
             </section>
 

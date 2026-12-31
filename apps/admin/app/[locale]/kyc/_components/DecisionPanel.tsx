@@ -1,7 +1,8 @@
 "use client";
 
 import { ApiError } from "@vergeo/config";
-import { useTranslations } from "next-intl";
+import { formatLusakaDateTimeWithYear } from "@vergeo/i18n";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { adminErrorMessage } from "../../../../lib/admin-error";
@@ -56,6 +57,7 @@ export function DecisionPanel({
   onRequestedModeHandled,
   onDecided,
 }: DecisionPanelProps) {
+  const locale = useLocale();
   const td = useTranslations("admin.kyc.detail");
   const tr = useTranslations("admin.kyc.reasons");
   const te = useTranslations("admin.requestErrors");
@@ -207,7 +209,10 @@ export function DecisionPanel({
             {td("reviewedBy")}: {detail.reviewed_by ?? "—"}
           </dd>
           <dd className="text-muted">
-            {td("reviewedAt")}: {detail.reviewed_at}
+            {td("reviewedAt")}:{" "}
+            <span className="break-words [overflow-wrap:anywhere]">
+              {formatLusakaDateTimeWithYear(new Date(detail.reviewed_at), locale)}
+            </span>
           </dd>
           <dd className="text-muted">
             {td("decisionReason")}: {detail.decision_reason ?? "—"}

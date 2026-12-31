@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { customerSeoDocumentTitle } from "../../../../lib/page-title";
+
 import { VendorVerifyLookupForm } from "./_components/vendor-verify-lookup-form";
 import { VendorVerifyResultCard } from "./_components/vendor-verify-result-card";
 import { lookupVendorTrust } from "./_lib/lookup-vendor-trust";
@@ -41,7 +43,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { locale } = await params;
   const t = await getVerifyTranslator(locale);
   return {
-    title: t("meta.title"),
+    title: customerSeoDocumentTitle(t("meta.title")),
     description: t("meta.description"),
     alternates: {
       canonical: `/${locale}/verify`,

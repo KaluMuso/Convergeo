@@ -41,6 +41,7 @@ const ALL_NAV: VendorNavCapabilities = {
   settings: true,
   offers: false,
   extras: true,
+  partner: false,
 };
 
 function renderModules(

@@ -6,8 +6,9 @@ import { prepareKycImageFile, validateKycImageFile } from "../_lib/kyc-image";
 import { Button } from "../_lib/ui";
 
 type DocCaptureProps = {
-  label: string;
-  helpText: string;
+  /** Omitted when an outer fieldset legend names this document. */
+  label?: string;
+  helpText?: string;
   captureLabel: string;
   retakeLabel: string;
   usePhotoLabel: string;
@@ -22,6 +23,8 @@ type DocCaptureProps = {
   disabled?: boolean;
   facingMode?: "user" | "environment";
   existingPreviewUrl?: string | null;
+  /** First “take photo” control — used to move focus after another document uploads. */
+  primaryCaptureButtonId?: string;
 };
 
 function useFinePointer(): boolean {
@@ -59,6 +62,7 @@ export function DocCapture({
   disabled = false,
   facingMode = "environment",
   existingPreviewUrl = null,
+  primaryCaptureButtonId,
 }: DocCaptureProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -272,9 +276,7 @@ export function DocCapture({
         }
         const code = err instanceof Error ? err.message : "";
         const message = inlineErrorMessage(code);
-        if (message) {
-          setError(message);
-        }
+        setError(message ?? imageEncodeFailedLabel);
       } finally {
         if (lifecycle.current.mounted) {
           setPreparingUpload(false);
@@ -312,10 +314,12 @@ export function DocCapture({
 
   return (
     <div className="flex flex-col gap-3">
-      <div>
-        <p className="font-medium text-text">{label}</p>
-        <p className="text-sm text-text-2">{helpText}</p>
-      </div>
+      {label || helpText ? (
+        <div>
+          {label ? <p className="font-medium text-text">{label}</p> : null}
+          {helpText ? <p className="text-sm text-text-2">{helpText}</p> : null}
+        </div>
+      ) : null}
 
       <div className="relative aspect-[4/3] w-full overflow-hidden rounded border border-border bg-bg-2">
         {previewUrl ? (
@@ -350,6 +354,7 @@ export function DocCapture({
         {!cameraActive && !previewUrl ? (
           <div className={showUploadOption ? "flex gap-2" : undefined}>
             <Button
+              id={primaryCaptureButtonId}
               type="button"
               className={showUploadOption ? "min-w-0 flex-1" : "w-full"}
               disabled={disabled}

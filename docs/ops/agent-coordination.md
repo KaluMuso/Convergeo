@@ -35,7 +35,7 @@ One owner label per issue. Existing labels (`pilot-blocker`, `post-pilot`, `mone
 
 1. **Claude alone merges** (the merger thread), into `release/*` and, after King's Approve, `master`. This supersedes rule 3 of `agent-board.md`. No other agent or thread merges, enables auto-merge, or reruns CI to force a pass.
 2. **Twice-daily summary at 07:00 and 19:00 Lusaka**: counts (open PRs, open issues, per column), what merged, and what needs King.
-3. **Cap: at most 4 agent tasks in flight per tool** (Codex, Duet, Grok Bot each). Grok Build is capped lower, at 2 (see below).
+3. **Cap: at most 4 agent tasks in flight per tool** (Codex, Duet, Grok Bot each). Grok Build has its own cap (see below).
 4. **Codex is only for** money, payouts, refunds, ledger, auth, RLS, security, migrations, WhatsApp and n8n. UI, copy, translations, docs, tests-only and read-only admin boards need green CI, an independent reviewer verdict and no open threads, not Codex.
 5. Money/auth/migration PRs go through the daily 13:00 slot with King's word. No `needs-king` item is merged on assumption.
 6. Money-moving n8n workflows need King's explicit acknowledgement before activation.
@@ -46,7 +46,7 @@ One owner label per issue. Existing labels (`pilot-blocker`, `post-pilot`, `mone
 
 1. Every task starts with a real `@Build` mention and this line: `model=composer-2.5 [repo=KaluMuso/Convergeo]`. Never the fast variant or any other model.
 2. A new task is a new message, not a reply in an old thread.
-3. Max 2 Grok tasks at a time, one PR each, small and well described. No "read all issues" sweeps.
+3. Max 4 Grok tasks at a time, with up to 8 more waiting in the queue; when one ends, the next is sent. One PR each, small and well described. No "read all issues" sweeps. If finished work has waited more than one 2-hour review round, drop back to 2 tasks at a time until the finished work is reviewed (from 28 Dec, King).
 4. Grok must run the related tests, mypy and lint before posting a PR.
 5. After the first task, check that the Grok usage page says `composer-2.5` before sending more.
 

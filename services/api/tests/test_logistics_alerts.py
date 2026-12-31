@@ -17,6 +17,7 @@ from tests.test_courier_dispatch import (
     _make_order,
     _sql_ok,
 )
+from tests.test_order_delivered_email_db import _bells, _client, _whatsapp_delivered_rows
 
 db = _dispatch_tests.db
 db_url_env = _dispatch_tests.db_url_env
@@ -106,3 +107,24 @@ def test_customer_gets_cancelled_and_delivered_messages_once(db: PgConn) -> None
     before = len(outbox.rows)
     alerts.run_sla_watch(outbox)
     assert not any(r["payload"].get("order_id") == cancelled for r in outbox.rows[before:])
+
+    delivered = _make_order(db, status="delivered")
+    _sql_ok(
+        db,
+        "INSERT INTO public.order_events (order_id, from_status, to_status, created_at) "
+        f"VALUES ('{delivered}', 'shipped', 'delivered', now())",
+    )
+    pg_outbox = _client(db)
+    first_delivered = alerts.run_sla_watch(pg_outbox)
+    delivered_rows = _whatsapp_delivered_rows(db, delivered)
+    assert len(delivered_rows) == 1
+    assert delivered_rows[0]["channel"] == "whatsapp"
+    render_whatsapp_template(
+        "order_delivered", {**delivered_rows[0]["payload"], "to": "+260977000333"}
+    )
+    assert _bells(db, delivered) == ["customer", "vendor"]
+    assert first_delivered["customer_enqueued"] >= 1
+
+    before_delivered = len(_whatsapp_delivered_rows(db, delivered))
+    alerts.run_sla_watch(pg_outbox)
+    assert len(_whatsapp_delivered_rows(db, delivered)) == before_delivered

@@ -336,6 +336,9 @@
     "list": {
       "title": "Your jobs",
       "intro": "Compare quotes from providers and choose the best fit.",
+      "loadFailedTitle": "Could not load your jobs",
+      "loadFailedBody": "Check your connection and try again.",
+      "retry": "Try again",
       "emptyTitle": "No jobs yet",
       "emptyBody": "Post a job to receive quotes from matching providers.",
       "postJobCta": "Post a job",
@@ -372,6 +375,7 @@
     },
     "errors": {
       "loadFailed": "Could not load quotes. Try again.",
+      "retry": "Try again",
       "forbidden": "You can only compare quotes on your own jobs.",
       "declineFailed": "Could not decline quote. Try again.",
       "rateLimited": "Too many requests. Please wait a moment.",

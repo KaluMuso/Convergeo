@@ -45,6 +45,7 @@ describe("vendor-nav-config", () => {
       offers: false,
       coupons: false,
       extras: false,
+      partner: false,
     };
     const keys = filterVendorNavGroups(caps).flatMap((g) => g.items.map((i) => i.key));
     expect(keys).not.toContain("clips");
@@ -76,6 +77,7 @@ describe("vendor-nav-config", () => {
       offers: false,
       coupons: false,
       extras: false,
+      partner: false,
     };
     expect(buildVendorMobilePrimary(filterVendorNavGroups(caps))).toEqual([
       "home",

@@ -3,6 +3,7 @@ import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } f
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../lib/marketing-main-shell";
+import { customerSeoDocumentTitle } from "../../../../lib/page-title";
 
 import { BetaGate } from "./_components/beta-gate";
 
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { locale } = await params;
   const t = await getMarketingTranslator(locale);
   return {
-    title: t("meta.title"),
+    title: customerSeoDocumentTitle(t("meta.title")),
     description: t("meta.description"),
     alternates: { canonical: `/${locale}/beta` },
     // Pre-launch invite gate: keep it out of the index.

@@ -1,3 +1,4 @@
+import { formatLusakaDateTimeWithYearAndSeconds } from "@vergeo/i18n";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -19,6 +20,14 @@ const EMPTY: AuditFilters = {
   to: "",
 };
 
+describe("audit log timestamp display", () => {
+  it("uses Lusaka time with year and seconds at UTC year boundary", () => {
+    expect(formatLusakaDateTimeWithYearAndSeconds(new Date("2026-12-31T23:30:00.000Z"), "en")).toBe(
+      "Fri, 1 Jan 2027, 01:30:00",
+    );
+  });
+});
+
 describe("audit log query builder", () => {
   it("sends only the filters that were set, with a bounded page", () => {
     expect(buildAuditQuery(EMPTY, null)).toEqual({ query: "limit=50" });
@@ -38,7 +47,7 @@ describe("audit log query builder", () => {
     );
     expect("query" in built && new URLSearchParams(built.query).get("outcome")).toBe("denied");
     expect("query" in built && new URLSearchParams(built.query).get("from")).toBe(
-      "2026-11-01T00:00:00.000Z",
+      "2026-11-01T00:00:00+02:00",
     );
     expect("query" in built && new URLSearchParams(built.query).get("before")).toBe(
       "2026-11-12T10:00:00.000Z",

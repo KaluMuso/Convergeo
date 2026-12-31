@@ -92,7 +92,14 @@ export function OrdersTodayBoard({ locale }: OrdersTodayBoardProps) {
   }
 
   if (!data) {
-    return null;
+    return (
+      <AdminLoadFailure
+        permissionDenied={permissionDenied}
+        message={error ?? t("unavailable")}
+        retryLabel={t("retry")}
+        onRetry={() => void load()}
+      />
+    );
   }
 
   const totalToday = STATUS_KEYS.reduce((sum, key) => sum + (data.by_status[key] ?? 0), 0);

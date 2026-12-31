@@ -49,6 +49,7 @@ const capabilities = {
   offers: false,
   coupons: false,
   extras: false,
+  partner: false,
 } as const;
 
 let root: Root | undefined;

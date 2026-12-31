@@ -135,7 +135,7 @@
       "body": "Échec du versement Convergeo : {vendor_name} {amount} réf {lenco_reference}. Vérifiez dans l'admin."
     },
     "order_cancelled": {
-      "body": "Convergeo : la commande {order_reference} a été annulée. Si vous avez payé, nous gérons le remboursement."
+      "body": "Convergeo : la commande {order_reference} a été annulée. Ouvrez Mes commandes pour voir la suite concernant votre paiement."
     },
     "payment_failed": {
       "body": "Convergeo : votre paiement de K{amount} n'a pas abouti. Ouvrez l'application pour réessayer."
@@ -260,7 +260,7 @@
       "ticket_issued": "Votre billet est prêt. Ouvrez-le pour présenter le QR code à l'entrée.",
       "birthday_greeting": "Joyeux anniversaire ! Utilisez le code {code} pour une surprise dans les {valid_days} prochains jours.",
       "points_earned": "Vous avez gagné {points} points. Vous en avez maintenant {balance}.",
-      "order_cancelled": "La commande {ref} a été annulée. Tout paiement sera remboursé.",
+      "order_cancelled": "La commande {ref} a été annulée. Ouvrez Mes commandes pour voir la suite concernant votre paiement.",
       "order_completed": "La commande {ref} est terminée. Merci d'avoir acheté sur Convergeo !",
       "payment_failed": "Votre paiement n'a pas abouti. Ouvrez vos commandes pour réessayer.",
       "dispute_resolved": "Le litige sur la commande {ref} est résolu. Ouvrez-le pour voir le résultat.",

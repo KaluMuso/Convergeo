@@ -140,6 +140,33 @@ describe("StickyMobileAtc", () => {
     expect(screen.queryByTestId("pdp-sticky-mobile-atc")).not.toBeInTheDocument();
   });
 
+  it("shows the adding label while the sticky add-to-cart request is in flight", async () => {
+    const observeRef = createRef<HTMLElement | null>();
+    observeRef.current = document.createElement("section");
+
+    render(
+      <StickyMobileAtc
+        listing={listing}
+        labels={labels}
+        purchase={makePurchase({ adding: true })}
+        observeRef={observeRef}
+        ariaLabel="Quick add to cart"
+      />,
+    );
+
+    observerCallback?.(
+      [
+        {
+          isIntersecting: false,
+          target: observeRef.current!,
+        } as unknown as IntersectionObserverEntry,
+      ],
+      {} as IntersectionObserver,
+    );
+
+    expect(await screen.findByTestId("pdp-sticky-add-to-cart")).toHaveTextContent("Adding…");
+  });
+
   it("shows qty + ATC when buy box leaves the viewport and syncs controls", async () => {
     const user = userEvent.setup();
     const observeRef = createRef<HTMLElement | null>();
