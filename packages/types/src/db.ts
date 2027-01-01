@@ -334,6 +334,41 @@ export type Database = {
         }
         Relationships: []
       }
+      admin_whatsapp_allowlist: {
+        Row: {
+          added_at: string
+          added_by: string
+          id: string
+          phone: string
+          profile_id: string
+          revoked_at: string | null
+        }
+        Insert: {
+          added_at?: string
+          added_by: string
+          id?: string
+          phone: string
+          profile_id: string
+          revoked_at?: string | null
+        }
+        Update: {
+          added_at?: string
+          added_by?: string
+          id?: string
+          phone?: string
+          profile_id?: string
+          revoked_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_whatsapp_allowlist_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_assist_spend_monthly: {
         Row: {
           admin_reset_at: string | null
@@ -10992,6 +11027,307 @@ export type Database = {
           },
         ]
       }
+      wa_billing_imports: {
+        Row: {
+          billed_usd_micro: number
+          estimated_usd_micro: number
+          id: string
+          imported_at: string
+          imported_by: string
+          month_start: string
+        }
+        Insert: {
+          billed_usd_micro: number
+          estimated_usd_micro: number
+          id?: string
+          imported_at?: string
+          imported_by: string
+          month_start: string
+        }
+        Update: {
+          billed_usd_micro?: number
+          estimated_usd_micro?: number
+          id?: string
+          imported_at?: string
+          imported_by?: string
+          month_start?: string
+        }
+        Relationships: []
+      }
+      wa_confirmations: {
+        Row: {
+          action: string
+          action_hash: string
+          button_hash: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          params: Json
+          persona: string
+          phone: string
+        }
+        Insert: {
+          action: string
+          action_hash: string
+          button_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          params?: Json
+          persona: string
+          phone: string
+        }
+        Update: {
+          action?: string
+          action_hash?: string
+          button_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          params?: Json
+          persona?: string
+          phone?: string
+        }
+        Relationships: []
+      }
+      wa_events: {
+        Row: {
+          action: string | null
+          entity_id: string | null
+          finished_at: string | null
+          id: string
+          message_hash: string
+          message_type: string
+          outcome: string
+          persona: string | null
+          received_at: string
+          session_id: string | null
+        }
+        Insert: {
+          action?: string | null
+          entity_id?: string | null
+          finished_at?: string | null
+          id?: string
+          message_hash: string
+          message_type?: string
+          outcome?: string
+          persona?: string | null
+          received_at?: string
+          session_id?: string | null
+        }
+        Update: {
+          action?: string | null
+          entity_id?: string | null
+          finished_at?: string | null
+          id?: string
+          message_hash?: string
+          message_type?: string
+          outcome?: string
+          persona?: string | null
+          received_at?: string
+          session_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wa_events_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "wa_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wa_handoff_replies: {
+        Row: {
+          author_id: string
+          body: string
+          created_at: string
+          handoff_id: string
+          id: string
+        }
+        Insert: {
+          author_id: string
+          body: string
+          created_at?: string
+          handoff_id: string
+          id?: string
+        }
+        Update: {
+          author_id?: string
+          body?: string
+          created_at?: string
+          handoff_id?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wa_handoff_replies_handoff_id_fkey"
+            columns: ["handoff_id"]
+            isOneToOne: false
+            referencedRelation: "wa_handoffs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wa_handoffs: {
+        Row: {
+          closed_at: string | null
+          closed_by: string | null
+          due_at: string
+          first_reply_at: string | null
+          id: string
+          opened_at: string
+          persona: string
+          phone: string
+          profile_id: string | null
+          status: string
+        }
+        Insert: {
+          closed_at?: string | null
+          closed_by?: string | null
+          due_at: string
+          first_reply_at?: string | null
+          id?: string
+          opened_at?: string
+          persona?: string
+          phone: string
+          profile_id?: string | null
+          status?: string
+        }
+        Update: {
+          closed_at?: string | null
+          closed_by?: string | null
+          due_at?: string
+          first_reply_at?: string | null
+          id?: string
+          opened_at?: string
+          persona?: string
+          phone?: string
+          profile_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wa_handoffs_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wa_sessions: {
+        Row: {
+          id: string
+          last_inbound_at: string
+          node: string
+          persona: string | null
+          phone: string
+          profile_id: string | null
+          started_at: string
+          state: Json
+          vendor_id: string | null
+        }
+        Insert: {
+          id?: string
+          last_inbound_at?: string
+          node?: string
+          persona?: string | null
+          phone: string
+          profile_id?: string | null
+          started_at?: string
+          state?: Json
+          vendor_id?: string | null
+        }
+        Update: {
+          id?: string
+          last_inbound_at?: string
+          node?: string
+          persona?: string | null
+          phone?: string
+          profile_id?: string | null
+          started_at?: string
+          state?: Json
+          vendor_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "wa_sessions_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "wa_sessions_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "kyc_orphaned_tier_report"
+            referencedColumns: ["vendor_id"]
+          },
+          {
+            foreignKeyName: "wa_sessions_vendor_id_fkey"
+            columns: ["vendor_id"]
+            isOneToOne: false
+            referencedRelation: "vendors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      wa_spend_alerts: {
+        Row: {
+          created_at: string
+          kind: string
+          month_start: string
+        }
+        Insert: {
+          created_at?: string
+          kind: string
+          month_start: string
+        }
+        Update: {
+          created_at?: string
+          kind?: string
+          month_start?: string
+        }
+        Relationships: []
+      }
+      wa_spend_ledger: {
+        Row: {
+          category: string
+          created_at: string
+          estimated_usd_micro: number
+          id: string
+          month_start: string
+          outbox_id: string
+          settled_at: string | null
+          status: string
+        }
+        Insert: {
+          category: string
+          created_at?: string
+          estimated_usd_micro: number
+          id?: string
+          month_start: string
+          outbox_id: string
+          settled_at?: string | null
+          status?: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          estimated_usd_micro?: number
+          id?: string
+          month_start?: string
+          outbox_id?: string
+          settled_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
       web_push_deliveries: {
         Row: {
           attempts: number
@@ -11135,6 +11471,7 @@ export type Database = {
           auto_replied_at: string | null
           body: string | null
           from_phone: string
+          handoff_id: string | null
           id: string
           intent: string
           message_type: string
@@ -11149,6 +11486,7 @@ export type Database = {
           auto_replied_at?: string | null
           body?: string | null
           from_phone: string
+          handoff_id?: string | null
           id?: string
           intent?: string
           message_type?: string
@@ -11163,6 +11501,7 @@ export type Database = {
           auto_replied_at?: string | null
           body?: string | null
           from_phone?: string
+          handoff_id?: string | null
           id?: string
           intent?: string
           message_type?: string
@@ -11174,6 +11513,13 @@ export type Database = {
           wa_message_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "whatsapp_inbound_messages_handoff_id_fkey"
+            columns: ["handoff_id"]
+            isOneToOne: false
+            referencedRelation: "wa_handoffs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "whatsapp_inbound_messages_profile_id_fkey"
             columns: ["profile_id"]
@@ -12242,6 +12588,42 @@ export type Database = {
       vendor_replace_listing_variants: {
         Args: { p_groups: Json; p_listing_id: string; p_variants: Json }
         Returns: Json
+      }
+      wa_config_bigint: {
+        Args: { p_default: number; p_name: string }
+        Returns: number
+      }
+      wa_engine_purge: { Args: { p_now?: string }; Returns: Json }
+      wa_open_event: {
+        Args: {
+          p_message_hash: string
+          p_message_type: string
+          p_phone: string
+          p_sent_at: string
+        }
+        Returns: Json
+      }
+      wa_open_handoff: {
+        Args: {
+          p_due_at: string
+          p_persona: string
+          p_phone: string
+          p_profile_id: string
+        }
+        Returns: Json
+      }
+      wa_reserve_spend: {
+        Args: {
+          p_category: string
+          p_essential: boolean
+          p_now?: string
+          p_outbox_id: string
+        }
+        Returns: Json
+      }
+      wa_settle_spend: {
+        Args: { p_delivered: boolean; p_outbox_id: string }
+        Returns: boolean
       }
       whatsapp_otp_try_acquire: {
         Args: {

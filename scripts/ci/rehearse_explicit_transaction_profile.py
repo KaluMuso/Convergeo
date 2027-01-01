@@ -221,6 +221,7 @@ REVIEWED_SUFFIX = (
     "20261222180000_vendor_business_tpin_unique.sql",
     "20261223220000_lock_marketing_email_evidence.sql",
     "20261223221000_qa_flags_one_per_user.sql",
+    "20261225160000_whatsapp_engine_foundation.sql",
 )
 CONTAINER = "supabase_db_vergeo5-typegen"
 NETWORK = "supabase_network_vergeo5-typegen"
@@ -815,9 +816,9 @@ def source_inventory(workdir: Path) -> tuple[list[Path], int]:
         )
     files = sorted((workdir / "supabase/migrations").glob("*.sql"))
     committed = sorted((ROOT / "supabase/migrations").glob("*.sql"))
-    if len(files) != 246 or [p.name for p in files] != [p.name for p in committed]:
+    if len(files) != 247 or [p.name for p in files] != [p.name for p in committed]:
         raise RehearsalError(
-            "disposable copy does not match 246 source migrations",
+            "disposable copy does not match 247 source migrations",
             code="SOURCE_MISMATCH",
         )
     for source, copy in zip(committed, files, strict=True):
@@ -903,7 +904,7 @@ def owned_window(workdir: Path, files: list[Path]) -> Iterator[WindowState]:
                     print("failure_cleanup|restored_207|PASS")
                 except Exception:
                     print(
-                        "error: disposable failure cleanup could not restore 246 migrations",
+                        "error: disposable failure cleanup could not restore 247 migrations",
                         file=sys.stderr,
                     )
             elif state.owned_network is not None:
@@ -1273,7 +1274,7 @@ def run(workdir: Path, tracker: StageTracker | None = None) -> None:
             assert_native_ledger_schema(container)
             if len(ledger(container)) != len(files):
                 raise RehearsalError(
-                    "normal full replay did not restore 246 migrations"
+                    "normal full replay did not restore 247 migrations"
                 )
             print(f"qualified_source|{source}|{tree}")
             print("qualified_original_body_replay|PASS|5")

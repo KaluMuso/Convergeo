@@ -2,7 +2,21 @@
 
 Goal: official Meta Cloud API for transactional messages (order confirmed / payment received / shipped / delivered / OTP), SMS as fallback. **No WAHA anywhere** — Meta provides a free test number the same day you start, so even development never needs an unofficial gateway.
 
-Costs (July 2026, "Rest of Africa" band): utility templates ≈ **$0.006/msg** and **FREE inside an open 24h customer-service window**; authentication similar; marketing ≈ $0.0225/msg. At launch volumes this is trivially cheap. Pricing is per delivered template message (model changed July 2025); check the current rate card before big sends.
+## What messages cost
+
+Zambia (+260) is in Meta's **Rest of Africa** band. Meta bills per **delivered** message, by the recipient's country. These are Meta's official US dollar list rates from 1 October 2026 ([pricing page](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)); the published 1 January 2027 file has the same Rest of Africa row.
+
+| Message                                  | Price   |
+| ---------------------------------------- | ------- |
+| Marketing                                | $0.0225 |
+| Utility (order updates)                  | $0.0040 |
+| Authentication (sign-in codes)           | $0.0040 |
+| Service (chat replies in the 24h window) | $0.0040 |
+
+- The first **1,000 service replies a month** are free for our number.
+- Since 1 October 2026, utility templates are charged **even inside an open 24h window**.
+- Meta can change the rates on 1 January, 1 April, 1 July and 1 October. When it does, change the `wa_rate_*` values in Admin > Config > Platform (whole millionths of a dollar, so $0.0040 is 4000) and this table. Every change is audited.
+- The monthly budget ($60, of which at most $15 marketing) is in the same place. The cost model per order is in `docs/plan/whatsapp-ecosystem.md`, sections 5 and 16.
 
 ## Prerequisites (do first)
 

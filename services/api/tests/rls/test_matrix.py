@@ -2378,6 +2378,16 @@ EXPECTATIONS: TableExpectations = {
     "rate_counters": client_invisible(),
     "whatsapp_pending_actions": client_invisible(),
     "whatsapp_vendor_numbers": client_invisible(),
+    # WhatsApp engine: the API (service role) only.
+    "admin_whatsapp_allowlist": client_invisible(),
+    "wa_billing_imports": client_invisible(),
+    "wa_confirmations": client_invisible(),
+    "wa_events": client_invisible(),
+    "wa_handoff_replies": client_invisible(),
+    "wa_handoffs": client_invisible(),
+    "wa_sessions": client_invisible(),
+    "wa_spend_alerts": client_invisible(),
+    "wa_spend_ledger": client_invisible(),
     # Append-only F3 reports: authenticated SELECT is filtered to admins;
     # every client write is revoked, including admin writes.
     "reconciliation_report_versions": {

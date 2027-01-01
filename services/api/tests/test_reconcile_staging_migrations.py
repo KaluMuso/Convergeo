@@ -239,6 +239,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261223220000",
     # One flag per person per Q&A item (additive, documented down).
     "20261223221000",
+    # WhatsApp engine tables, rates and caps, all flags off (additive, documented down).
+    "20261225160000",
 }
 
 

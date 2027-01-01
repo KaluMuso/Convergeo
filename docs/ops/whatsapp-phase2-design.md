@@ -9,17 +9,9 @@ Scope: one Convergeo number, Cloud API only (D35). WAHA stays limited to vendor 
 
 ## 1. Cost per message type
 
-Phone number ID for the Convergeo number is 1431282673411399 (not a secret). Meta bills per delivered template message (since July 2025). Rates are the figures in `whatsapp-cloud-api-setup.md` for the "Rest of Africa" band. **Re-check the live rate card before launch; these are planning numbers.**
+Phone number ID for the Convergeo number is 1431282673411399 (not a secret). Meta bills per delivered template message (since July 2025). The current rates are in `whatsapp-cloud-api-setup.md` ("What messages cost"), and the cost model per order, the budget and the caps are in `docs/plan/whatsapp-ecosystem.md`, sections 5 and 16. The table that used to be here is gone because it was out of date: since 1 October 2026 utility templates are charged even inside an open 24h window, and chat replies are charged after the first 1,000 a month.
 
-| Type                          | Use here                                            | Price                          | Notes                                    |
-| ----------------------------- | --------------------------------------------------- | ------------------------------ | ---------------------------------------- |
-| Service (user messaged first) | Inbound replies, order-status answers, Flow replies | Free inside the 24h window     | Window reopens on every customer message |
-| Utility template              | Order/refund/payout updates, return updates         | about $0.006                   | Free if sent inside an open 24h window   |
-| Authentication                | OTP                                                 | about $0.006                   | Separate category, one-tap copy code     |
-| Marketing template            | Back-in-stock, price drop, review request promos    | about $0.0225                  | About 4x utility; needs explicit opt-in  |
-| Flow messages                 | Flows launched from a template or an open window    | Priced as the carrying message | No extra Flow fee                        |
-
-Budget guide: 1,000 alerts/month costs about $22 as marketing or $6 as utility. A review request sent right after a delivery message can ride the open window for free only if the customer replied; otherwise it is marketing and needs explicit consent. Keep a monthly marketing cap in `platform_config` (suggest $15) with a kill switch, same pattern as the AI cap.
+Marketing alerts need explicit opt-in. A Flow has no fee of its own; the message that carries it is charged.
 
 ## 2. Opt-in and opt-out
 
