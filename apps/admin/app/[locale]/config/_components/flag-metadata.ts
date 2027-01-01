@@ -6,6 +6,7 @@ export const MONEY_AFFECTING_FLAGS = new Set([
   "coupons",
   "checkout_unverified_contact_phone",
   "refunds",
+  "cash_on_delivery",
   "pay_at_door",
   "event_organiser_advance",
 ]);
@@ -21,7 +22,7 @@ const GROUP_SPECS: { key: string; flags: readonly string[] }[] = [
   },
   {
     key: "payments",
-    flags: ["payouts_enabled", "refunds", "zamtel_collections", "wallet", "pay_at_door"],
+    flags: ["payouts_enabled", "refunds", "zamtel_collections", "wallet", "cash_on_delivery", "pay_at_door"],
   },
   {
     key: "checkout",

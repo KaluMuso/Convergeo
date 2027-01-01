@@ -52,6 +52,11 @@ export type PaymentStepLabels = {
   codUnavailableTitle: string;
   /** Shown instead of the over-cap text when COD needs a verified phone (pilot). */
   codNeedsVerifiedPhone?: string;
+  /** The cash on delivery switch is off. */
+  codSwitchedOff?: string;
+  codNotForTickets?: string;
+  /** Coupon and gift checkouts are paid online only. */
+  codNotForThisOrder?: string;
   selected: string;
   unavailable: string;
   continue: string;
@@ -99,6 +104,31 @@ function fill(template: string, values: Record<string, string>): string {
   );
 }
 
+export type CodUnavailableReason =
+  | "switched_off"
+  | "tickets"
+  | "not_for_this_order"
+  | "over_limit"
+  | "phone_not_confirmed"
+  | "open_cash_order";
+
+/** Why cash isn't offered, in words. `null` means the order is over the cash limit. */
+function codUnavailableText(options: PaymentOptions, labels: PaymentStepLabels): string | null {
+  const texts: Record<CodUnavailableReason, string | null | undefined> = {
+    switched_off: labels.codSwitchedOff,
+    tickets: labels.codNotForTickets,
+    not_for_this_order: labels.codNotForThisOrder,
+    over_limit: null,
+    phone_not_confirmed: labels.codNeedsVerifiedPhone,
+    open_cash_order: labels.codOpenOrderLimit,
+  };
+  // An older API sends no reason, only the phone flag.
+  const reason =
+    options.cod_unavailable_reason ??
+    (options.cod_requires_verified_phone ? "phone_not_confirmed" : "over_limit");
+  return texts[reason] ?? null;
+}
+
 export type PaymentOptions = {
   session_id: string;
   subtotal_ngwee: number;
@@ -108,6 +138,8 @@ export type PaymentOptions = {
   cod_eligible: boolean;
   /** COD would be offered but the account has no verified phone (pilot unverified contact). */
   cod_requires_verified_phone?: boolean;
+  /** Set when `cod_eligible` is false. Absent on an older API. */
+  cod_unavailable_reason?: CodUnavailableReason | null;
   /** Coupon discount already taken off total_ngwee (items only). */
   discount_ngwee?: number;
   coupon_code?: string | null;
@@ -426,6 +458,7 @@ export function StepPayment({
     locale: `${locale}-ZM`,
   });
   const codGuide = labels.codGuide;
+  const codBlockedText = codUnavailableText(options, labels);
 
   return (
     <div className="space-y-5">
@@ -533,19 +566,23 @@ export function StepPayment({
                 <p className="mt-1 font-body text-sm font-medium text-text">
                   {labels.codUnavailableTitle}
                 </p>
-                {options.cod_requires_verified_phone && labels.codNeedsVerifiedPhone ? (
+                {codBlockedText ? (
                   <p
                     className="mt-1 font-body text-sm text-text-2"
-                    data-testid="checkout-cod-needs-verified-phone"
+                    data-testid={
+                      options.cod_requires_verified_phone
+                        ? "checkout-cod-needs-verified-phone"
+                        : "checkout-cod-unavailable-reason"
+                    }
                   >
-                    {labels.codNeedsVerifiedPhone}
+                    {codBlockedText}
                   </p>
                 ) : (
                   <p className="mt-1 font-body text-sm text-text-2">
                     {labels.codIneligible(codCapFormatted)}
                   </p>
                 )}
-                {codGuide && !options.cod_requires_verified_phone ? (
+                {codGuide && !codBlockedText ? (
                   <>
                     <p className="mt-2 font-body text-sm text-text-2">
                       {fill(codGuide.overCap, {

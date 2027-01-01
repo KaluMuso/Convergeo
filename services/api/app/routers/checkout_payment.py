@@ -14,7 +14,11 @@ from app.services.identity import lookup_confirmed_phone
 from app.services.orders.events import emit_payment_start_funnel
 from app.services.payments.gate import PaymentsDisabledError, payments_enabled
 from app.services.payments.network import network_for_msisdn, rail_matches_number
-from app.services.pilot_gate import require_events_live_for_group
+from app.services.pilot_gate import (
+    cash_on_delivery_on,
+    require_cash_on_delivery,
+    require_events_live_for_group,
+)
 from app.services.pilot_limits import enforce_one_open_cod_order
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -47,6 +51,18 @@ class ServiceRoleClient(Protocol):
     def client(self) -> Client: ...
 
 
+#: Why cash isn't offered. ``not_for_this_order`` is on purpose vague: it covers every rule
+#: the buyer isn't told the details of.
+CodUnavailableReason = Literal[
+    "switched_off",
+    "tickets",
+    "not_for_this_order",
+    "over_limit",
+    "phone_not_confirmed",
+    "open_cash_order",
+]
+
+
 class PaymentOptionsResponse(BaseModel):
     session_id: str
     subtotal_ngwee: int
@@ -54,6 +70,8 @@ class PaymentOptionsResponse(BaseModel):
     total_ngwee: int
     cod_cap_ngwee: int
     cod_eligible: bool
+    #: Set exactly when ``cod_eligible`` is false.
+    cod_unavailable_reason: CodUnavailableReason | None = None
     # COD would be offered but the account has no verified phone (pilot unverified contact).
     cod_requires_verified_phone: bool = False
     #: Coupon discount already taken off ``total_ngwee`` (items only, never delivery).
@@ -349,6 +367,44 @@ def _reject_cod_for_tickets(method: str) -> None:
         )
 
 
+def _cod_unavailable_reason(
+    service: ServiceRoleClient,
+    *,
+    session_id: str,
+    user_id: str,
+    total_ngwee: int,
+    cod_cap_ngwee: int,
+    discount_ngwee: int,
+) -> CodUnavailableReason | None:
+    """Why this checkout can't be paid in cash, or ``None`` when it can.
+
+    Cash only while its switch is on, within the cap (D9), never for event tickets, and
+    never for a discounted (coupon) or gift checkout: those are prepaid only.
+    """
+    if not cash_on_delivery_on(service):
+        return "switched_off"
+    if _session_has_tickets(service, session_id):
+        return "tickets"
+    if discount_ngwee != 0 or _is_gift_checkout(service, session_id):
+        return "not_for_this_order"
+    if total_ngwee > cod_cap_ngwee:
+        return "over_limit"
+    # Pilot: an unverified contact phone is fine for prepaid; COD needs a verified phone, or
+    # a typed one while the cod_unverified_contact_phone flag is on (decision A, 11 Dec).
+    if not cod_phone_ok(service, session_id=session_id, user_id=user_id):
+        return "phone_not_confirmed"
+    try:
+        enforce_one_open_cod_order(
+            service.client, customer_id=user_id, checkout_group_id=session_id
+        )
+    except Exception as exc:  # noqa: BLE001 - never blocks paying online; cash is hidden
+        if isinstance(exc, AppError) and exc.code == "checkout.cod_open_order_limit":
+            return "open_cash_order"
+        logger.warning("checkout.cod_open_order_check_failed", exc_info=True)
+        return "not_for_this_order"
+    return None
+
+
 @router.get("/steps/payment-options", response_model=PaymentOptionsResponse)
 async def get_payment_options(
     session_id: str,
@@ -362,22 +418,15 @@ async def get_payment_options(
     discount_raw = group.get("discount_ngwee", 0)
     discount = discount_raw if isinstance(discount_raw, int) else 0
     coupon_code = group.get("coupon_code") if discount > 0 else None
-    # COD only within the cap (D9), never for event tickets, and never for a
-    # discounted (coupon) or gift checkout: those are prepaid only.
-    cod_otherwise_eligible = (
-        total <= cod_cap
-        and discount == 0
-        and not _is_gift_checkout(service, session_id)
-        and not _session_has_tickets(service, session_id)
+    reason = _cod_unavailable_reason(
+        service,
+        session_id=session_id,
+        user_id=current_user.id,
+        total_ngwee=total,
+        cod_cap_ngwee=cod_cap,
+        discount_ngwee=discount,
     )
-    # Pilot: an unverified contact phone is fine for prepaid; COD needs a verified phone, or
-    # a typed one while the cod_unverified_contact_phone flag is on (decision A, 11 Dec).
-    phone_ok = (
-        cod_phone_ok(service, session_id=session_id, user_id=current_user.id)
-        if cod_otherwise_eligible
-        else True
-    )
-    cod_eligible = cod_otherwise_eligible and phone_ok
+    cod_eligible = reason is None
 
     return PaymentOptionsResponse(
         session_id=session_id,
@@ -386,7 +435,8 @@ async def get_payment_options(
         total_ngwee=total,
         cod_cap_ngwee=cod_cap,
         cod_eligible=cod_eligible,
-        cod_requires_verified_phone=cod_otherwise_eligible and not phone_ok,
+        cod_unavailable_reason=reason,
+        cod_requires_verified_phone=reason == "phone_not_confirmed",
         discount_ngwee=discount,
         coupon_code=coupon_code if isinstance(coupon_code, str) else None,
         available_methods=available_payment_methods(cod_eligible=cod_eligible),
@@ -404,6 +454,8 @@ async def validate_payment_method(
     subtotal, delivery_fee, total = _session_totals(group)
     cod_cap = _load_cod_cap_ngwee(service)
     if body.method == "cod":
+        # First, so a buyer who opened checkout before the switch went off is told why.
+        require_cash_on_delivery(service)
         _reject_cod_for_coupon_or_gift(service, body.session_id, group)
         require_verified_phone_for_cod(
             service, method=body.method, user_id=current_user.id, session_id=body.session_id
@@ -444,5 +496,5 @@ async def validate_payment_method(
         delivery_fee_ngwee=delivery_fee,
         total_ngwee=total,
         cod_cap_ngwee=cod_cap,
-        cod_eligible=total <= cod_cap and not has_tickets,
+        cod_eligible=cash_on_delivery_on(service) and total <= cod_cap and not has_tickets,
     )

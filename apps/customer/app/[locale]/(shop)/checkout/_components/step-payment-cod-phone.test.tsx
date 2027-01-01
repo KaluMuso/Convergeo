@@ -31,6 +31,11 @@ const labels = {
   codIneligible: (cap: string) => p.codIneligible.replace("{cap}", cap),
   codUnavailableTitle: p.codUnavailableTitle,
   codNeedsVerifiedPhone: p.codNeedsVerifiedPhone,
+  codSwitchedOff: p.codSwitchedOff,
+  codNotForTickets: p.codNotForTickets,
+  codNotForThisOrder: p.codNotForThisOrder,
+  codOpenOrderLimit: p.codOpenOrderLimit,
+  codGuide: p.codGuide,
   selected: p.selected,
   unavailable: p.unavailable,
   continue: p.continue,
@@ -44,16 +49,16 @@ const labels = {
   paymentsDisabled: p.paymentsDisabled,
 };
 
-const withinCapNoVerifiedPhone: PaymentOptions = {
+const base: PaymentOptions = {
   session_id: "session-1",
   subtotal_ngwee: 20_000,
   delivery_fee_ngwee: 0,
   total_ngwee: 20_000,
   cod_cap_ngwee: 50_000,
   cod_eligible: false,
-  cod_requires_verified_phone: true,
 };
 
+const request = vi.fn();
 vi.mock("@vergeo/config", () => ({
   ApiError: class ApiError extends Error {
     code: string;
@@ -63,30 +68,55 @@ vi.mock("@vergeo/config", () => ({
     }
   },
   createApiClient: () => ({
-    request: vi.fn().mockResolvedValue(withinCapNoVerifiedPhone),
+    request: (...args: unknown[]) => request(...args),
   }),
 }));
 
 afterEach(() => {
   cleanup();
+  request.mockReset();
 });
 
-describe("StepPayment without a verified phone (pilot)", () => {
-  it("explains that cash on delivery needs a verified phone, not that the order is over the cap", async () => {
-    render(
-      <StepPayment
-        locale="en"
-        sessionId="session-1"
-        accessToken="token"
-        labels={labels}
-        onComplete={vi.fn()}
-      />,
-    );
+async function reasonShown(options: Partial<PaymentOptions>) {
+  request.mockResolvedValue({ ...base, ...options });
+  render(
+    <StepPayment
+      locale="en"
+      sessionId="session-1"
+      accessToken="token"
+      labels={labels}
+      onComplete={vi.fn()}
+    />,
+  );
+  return screen.findByTestId("checkout-cod-unavailable");
+}
 
-    expect(await screen.findByTestId("checkout-cod-needs-verified-phone")).toHaveTextContent(
+describe("StepPayment when cash on delivery is not offered", () => {
+  it.each([
+    [{ cod_unavailable_reason: "switched_off" }, p.codSwitchedOff],
+    [{ cod_unavailable_reason: "tickets" }, p.codNotForTickets],
+    [{ cod_unavailable_reason: "not_for_this_order" }, p.codNotForThisOrder],
+    [{ cod_unavailable_reason: "open_cash_order" }, p.codOpenOrderLimit],
+    [
+      { cod_unavailable_reason: "phone_not_confirmed", cod_requires_verified_phone: true },
       p.codNeedsVerifiedPhone,
-    );
+    ],
+    // An API from before the reason existed.
+    [{ cod_requires_verified_phone: true }, p.codNeedsVerifiedPhone],
+  ] as const)("gives the real reason for %o, not the limit", async (options, text) => {
+    const box = await reasonShown(options);
+    expect(box).toHaveTextContent(text);
+    expect(box).not.toHaveTextContent(/K500/);
+    expect(screen.queryByText(p.codGuide.editCart)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(p.cod)).not.toBeInTheDocument();
-    expect(screen.queryByText(/500/)).not.toBeInTheDocument();
   });
+
+  it.each([{ cod_unavailable_reason: "over_limit" }, {}] as const)(
+    "asks to remove items only when the order is over the limit (%o)",
+    async (options) => {
+      const box = await reasonShown({ ...options, total_ngwee: 60_000 });
+      expect(box).toHaveTextContent(/K500/);
+      expect(screen.getByText(p.codGuide.editCart)).toBeInTheDocument();
+    },
+  );
 });

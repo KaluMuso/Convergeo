@@ -29,6 +29,8 @@ from app.services.coupons.store import ServiceRoleClient, flag_enabled
 
 SERVICES_LIVE_FLAG: Final = "services_live"
 EVENTS_LIVE_FLAG: Final = "events_live"
+#: New cash on delivery orders. Orders already placed are never affected.
+CASH_ON_DELIVERY_FLAG: Final = "cash_on_delivery"
 
 
 def services_live(service_client: ServiceRoleClient) -> bool:
@@ -37,6 +39,25 @@ def services_live(service_client: ServiceRoleClient) -> bool:
 
 def events_live(service_client: ServiceRoleClient) -> bool:
     return flag_enabled(service_client, EVENTS_LIVE_FLAG)
+
+
+def cash_on_delivery_on(service_client: ServiceRoleClient) -> bool:
+    return flag_enabled(service_client, CASH_ON_DELIVERY_FLAG)
+
+
+def require_cash_on_delivery(service_client: ServiceRoleClient) -> None:
+    """Refuse a NEW cash on delivery order while the switch is off, missing or unreadable."""
+    if not cash_on_delivery_on(service_client):
+        raise AppError(
+            code="checkout.cod_unavailable",
+            message="Cash on delivery isn't available right now. Pay with Mobile Money or card.",
+            http_status=409,
+            details={
+                "flag": CASH_ON_DELIVERY_FLAG,
+                "message_key": "checkout.payment.codUnavailable",
+                "field": "method",
+            },
+        )
 
 
 def _coming_soon(flag: str, message_key: str, message: str) -> AppError:

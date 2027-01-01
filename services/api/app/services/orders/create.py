@@ -20,6 +20,7 @@ from app.services.orders.audit import sql_literal
 from app.services.orders.cod_call_alert import cod_confirm_call_alert_sql
 from app.services.orders.state import OrderStatus
 from app.services.payments.state import expire_checkout_group_if_unpaid
+from app.services.pilot_gate import require_cash_on_delivery
 from app.services.pilot_limits import (
     COD_OPEN_ORDER_MARKER,
     cod_open_order_error,
@@ -43,6 +44,13 @@ OUTBOX_CHANNEL = "whatsapp"
 # the WhatsApp adapter can render. Prepaid vendor notify is deferred until payment
 # SUCCESS (fulfilment-valid); COD notifies at create (collection-at-delivery).
 OUTBOX_TEMPLATE = "vendor_new_order"
+
+
+@dataclass(frozen=True, slots=True)
+class _FlagReader:
+    """Lets the shared feature-flag reader use the raw client this module works with."""
+
+    client: Any
 
 
 @dataclass(frozen=True, slots=True)
@@ -1424,6 +1432,9 @@ def create_orders_atomic(
             details={"message_key": "checkout.payment.codNotForTickets", "field": "method"},
         )
     if payment_method == "cod":
+        # The one place every new cash order passes. Replays of an order already placed
+        # returned above, so switching cash off never touches them.
+        require_cash_on_delivery(_FlagReader(client))
         enforce_one_open_cod_order(client, customer_id=customer_id, checkout_group_id=session_id)
     if ticket_order is not None and not ticket_order.lines:
         ticket_order = None
