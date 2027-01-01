@@ -7,12 +7,15 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from app.routers.webhooks_whatsapp import _process_messages
 from app.services.orders.state import OrderStatus, OrderTransitionError, resolve_transition
 from app.services.whatsapp import confirm
 from app.services.whatsapp.confirm import parse_confirmation
 from app.services.whatsapp.confirmations import handle_confirmation
 from app.services.whatsapp.inbound import handle_vendor_whatsapp
+from app.services.whatsapp.reply import session_allowed
 from app.services.whatsapp.vendor_menu import handle_vendor_menu
+from postgrest.exceptions import APIError
 from tests.test_wa_safeguards import FakeDb
 
 VENDOR_ID = "11111111-1111-4111-8111-111111111111"
@@ -32,8 +35,10 @@ class _Query:
         self._world = world
         self._filters: list[tuple[str, Any]] = []
         self._limit: int | None = None
+        self._offset = 0
         self._order: str | None = None
         self._single = False
+        self._lte: tuple[str, int] | None = None
 
     def select(self, *_a: Any, **_k: Any) -> _Query:
         return self
@@ -42,12 +47,21 @@ class _Query:
         self._filters.append((column, value))
         return self
 
+    def lte(self, column: str, value: int) -> _Query:
+        self._lte = column, value
+        return self
+
     def in_(self, column: str, values: list[str]) -> _Query:
         self._filters.append((column, set(values)))
         return self
 
     def is_(self, column: str, _null: str) -> _Query:
         self._filters.append((column, None))
+        return self
+
+    def range(self, start: int, end: int) -> _Query:
+        self._offset = start
+        self._limit = end + 1
         return self
 
     def limit(self, count: int) -> _Query:
@@ -65,14 +79,19 @@ class _Query:
     def execute(self) -> _Resp:
         rows = list(self._world.get(self._table, []))
         for column, expected in self._filters:
-            if isinstance(expected, set):
+            if column == "products.status":
+                rows = [r for r in rows if (r.get("products") or {}).get("status") == expected]
+            elif isinstance(expected, set):
                 rows = [row for row in rows if row.get(column) in expected]
             else:
                 rows = [row for row in rows if row.get(column) == expected]
+        if self._lte:
+            key, maximum = self._lte
+            rows = [r for r in rows if r.get(key) is not None and r[key] <= maximum]
         if self._order:
             column_name = self._order
             rows.sort(key=lambda row: str(row.get(column_name) or ""))
-        rows = rows[: self._limit]
+        rows = rows[self._offset : self._limit]
         if self._single:
             return _Resp(rows[0] if rows else None)  # type: ignore[arg-type]
         return _Resp(rows)
@@ -105,6 +124,8 @@ class _Insert:
         return self
 
     def execute(self) -> _Resp:
+        if any(r["dedupe_key"] == self._row["dedupe_key"] for r in self._client.inserts):
+            raise APIError({"code": "23505", "message": "duplicate", "details": "", "hint": ""})
         self._client.inserts.append(self._row)
         return _Resp([self._row])
 
@@ -396,3 +417,228 @@ def test_dispatch_ignores_stale_unbound_and_flags_off(monkeypatch: pytest.Monkey
     assert _inbound(off, "orders", "d3") is False
     assert off.pending.hits == {}
     assert client.inserts == [] and off.inserts == []
+
+
+@pytest.mark.parametrize("word", ["hi", "hello", "menu", "start", "help", "vendor", "shop"])
+def test_menu_words(monkeypatch: pytest.MonkeyPatch, word: str) -> None:
+    _allow(monkeypatch)
+    client = _Client(_world(menu=True))
+    message = {
+        "from": PHONE,
+        "id": "greeting",
+        "timestamp": str(int(time.time())),
+        "text": {"body": f"  {word.upper()} !?  "},
+    }
+    _process_messages(client, [message, message])
+    assert len(client.inserts) == 1
+    body = client.inserts[0]["payload"]["body"]
+    assert "1. TODAY" in body and "9. SHOP" not in body
+
+
+@pytest.mark.parametrize(
+    ("word", "number", "expected"),
+    [
+        ("today", "1", "Accept (1) 33333333"),
+        ("orders", "2", "33333333"),
+        ("order   33333333", "3 33333333", "2 × Flour"),
+        ("low", "4", "Rice: 3 left"),
+        ("drafts", "5", "Beans: unfinished"),
+        ("accept 33333333", "6 33333333", "YES"),
+        ("pack 33333333", "7 33333333", "YES"),
+        ("ready 33333333", "8 33333333", "YES"),
+    ],
+)
+def test_menu_switch_and_numbers(
+    monkeypatch: pytest.MonkeyPatch, word: str, number: str, expected: str
+) -> None:
+    _allow(monkeypatch)
+    for text in (word.upper() + "...", number):
+        for enabled in (True, False):
+            world = _world(menu=enabled)
+            order = world["orders"][0]
+            order["order_items"][0]["title_snapshot"] = "Flour"
+            order.update(
+                customer_name="Secret",
+                phone="Secret",
+                address="Secret",
+                bank="Secret",
+                payout="Secret",
+            )
+            world["vendor_listings"] = [
+                {
+                    "vendor_id": VENDOR_ID,
+                    "status": "active",
+                    "stock_mode": "tracked",
+                    "stock_qty": 3,
+                    "title_override": "Rice",
+                },
+                {
+                    "vendor_id": VENDOR_ID,
+                    "status": "active",
+                    "stock_mode": "tracked",
+                    "stock_qty": 0,
+                    "title_override": "Salt",
+                },
+                {
+                    "vendor_id": VENDOR_ID,
+                    "status": "active",
+                    "stock_mode": "tracked",
+                    "stock_qty": 4,
+                    "title_override": "Secret",
+                },
+                {"vendor_id": VENDOR_ID, "status": "draft", "title_override": "Beans"},
+                {
+                    "vendor_id": VENDOR_ID,
+                    "status": "active",
+                    "products": {"name": "Sugar", "status": "pending_moderation"},
+                },
+                {
+                    "vendor_id": "other",
+                    "status": "active",
+                    "stock_mode": "tracked",
+                    "stock_qty": 1,
+                    "title_override": "Secret",
+                },
+                {"vendor_id": "other", "status": "draft", "title_override": "Secret"},
+            ]
+            client = _Client(world)
+            assert _inbound(client, text, "m") is enabled
+            if not enabled:
+                assert not client.inserts
+                continue
+            body = client.inserts[0]["payload"]["body"]
+            assert expected in body and "Secret" not in body
+            if number == "4":
+                assert "Salt: 0 left" in body
+            if number == "5":
+                assert "Sugar: waiting for approval" in body
+            if number.startswith("3 "):
+                assert "Pickup" in body and "ACCEPT 33333333" in body
+
+
+@pytest.mark.parametrize(
+    ("flag", "word", "number", "expected"),
+    [
+        ("shop", "shop", "9", "Landmark:"),
+        ("shop", "hours", "10", "HOURS"),
+        ("shop", "landmark", "11", "LANDMARK"),
+        ("shop", "logo", "12", "logo"),
+        ("stock", "stock", "13", "STOCK"),
+        ("add_product", "add", "14", "ADD"),
+    ],
+)
+def test_optional_switches(
+    monkeypatch: pytest.MonkeyPatch, flag: str, word: str, number: str, expected: str
+) -> None:
+    _allow(monkeypatch)
+    for enabled in (False, True):
+        world = _world(menu=True)
+        world["feature_flags"].append({"flag": "wa_vendor_" + flag, "enabled": enabled})
+        world["vendor_locations"] = [{"vendor_id": VENDOR_ID, "id": "a", "landmark": "Market"}]
+        client = _Client(world)
+        assert _inbound(client, "menu", "show")
+        assert (f"{number}. {word.upper()}" in client.inserts[-1]["payload"]["body"]) is enabled
+        for text in (word.upper() + "!", number):
+            handled = _inbound(client, text, text)
+            if enabled:
+                assert handled and expected in client.inserts[-1]["payload"]["body"]
+            elif word == "shop" and text == "SHOP!":
+                assert handled and "1. TODAY" in client.inserts[-1]["payload"]["body"]
+            else:
+                assert not handled
+
+
+def test_own_orders_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    world = _world(menu=True)
+    for code, status in (
+        ("aaaa1111", "confirmed"),
+        ("bbbb2222", "processing"),
+        ("cccc3333", "ready"),
+    ):
+        world["orders"].append(
+            {"vendor_id": VENDOR_ID, "id": code, "status": status, "fulfilment": "delivery"}
+        )
+    world["orders"].append({"vendor_id": "other", "id": "dddd4444", "status": "ready"})
+    client = _Client(world)
+    assert _inbound(client, "today", "a")
+    body = client.inserts[-1]["payload"]["body"]
+    assert "Pack (1) aaaa1111" in body and "Mark ready (1) bbbb2222" in body
+    assert "Hand over (1) cccc3333" in body and "dddd" not in body
+    assert _inbound(client, "ORDER AAAA1111", "b")
+    body = client.inserts[-1]["payload"]["body"]
+    assert "Delivery" in body and "PACK aaaa1111" in body
+    assert _inbound(client, "order dddd4444", "c")
+    assert "does not match" in client.inserts[-1]["payload"]["body"]
+    for verb in ("reject", "cancel", "refund", "price"):
+        assert not _inbound(client, f"{verb} 33333333", verb)
+
+
+def test_stop_blocks_shop_menu_confirmation_and_queued_replies(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _allow(monkeypatch)
+    world = _world(menu=True)
+    world["feature_flags"].append({"flag": "wa_vendor_shop", "enabled": True})
+    client = _Client(world)
+    assert _inbound(client, "6 33333333", "m")
+    code = _code(client)
+    payload = client.inserts[0]["payload"]
+    assert session_allowed(client, payload)
+    assert not session_allowed(client, {**payload, "vendor_id": "other"})
+    assert not _inbound(client, "STOP!", "stop")
+    world["profiles"][0]["whatsapp_stop_at"] = "2026-01-01T00:00:00Z"
+    assert not session_allowed(client, payload)
+    for text in ("menu", "shop", "9", "today", f"YES {code}"):
+        assert not _inbound(client, text, text)
+    _process_messages(
+        client,
+        [
+            {
+                "from": PHONE,
+                "id": "start",
+                "timestamp": str(int(time.time())),
+                "text": {"body": "START"},
+            }
+        ],
+    )
+    assert len(client.inserts) == 1
+    assert world["orders"][0]["status"] == "placed"
+
+
+def test_shop_independent_of_menu_and_sender_guards(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    world = _world(menu=False)
+    world["feature_flags"].append({"flag": "wa_vendor_shop", "enabled": True})
+    client = _Client(world)
+    assert _inbound(client, "  ShOp... ", "one")
+    assert "shop pin" in client.inserts[0]["payload"]["body"]
+    assert not _inbound(client, "9", "two")
+    assert not _inbound(client, "today", "three")
+    world["feature_flags"][0]["enabled"] = True
+    for word in ("menu", "shop", "today", "low", "drafts", "order 33333333", "6 33333333"):
+        monkeypatch.setenv("WHATSAPP_PROD_ALLOWLIST", "+260971000098")
+        assert not _inbound(client, word, "blocked")
+        _allow(monkeypatch)
+        assert not _inbound(client, word, "")
+        world["profiles"][0]["notif_prefs"] = {"whatsapp": False}
+        assert not _inbound(client, word, "stopped")
+        world["profiles"][0]["notif_prefs"] = {"whatsapp": True}
+        binding = world["whatsapp_vendor_numbers"].pop()
+        assert not _inbound(client, word, "unlinked")
+        world["whatsapp_vendor_numbers"].append(binding)
+    assert len(client.inserts) == 1
+
+
+def test_today_and_lookup_include_later_orders(monkeypatch: pytest.MonkeyPatch) -> None:
+    _allow(monkeypatch)
+    world = _world(menu=True)
+    world["orders"].extend(
+        {"vendor_id": VENDOR_ID, "id": f"{n:08x}", "status": "placed", "fulfilment": "pickup"}
+        for n in range(200)
+    )
+    client = _Client(world)
+    assert _inbound(client, "today", "list")
+    assert "Accept (201)" in client.inserts[-1]["payload"]["body"]
+    assert _inbound(client, "3 33333333", "detail")
+    assert "Pickup" in client.inserts[-1]["payload"]["body"]

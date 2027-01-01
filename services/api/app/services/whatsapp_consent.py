@@ -97,6 +97,11 @@ def stop_state(client: Any, *, profile_id: str) -> StopState:
         row = row[0]
     if not isinstance(row, dict):
         return "unreadable"
+    return profile_stop_state(row)
+
+
+def profile_stop_state(row: dict[str, Any]) -> StopState:
+    """Evaluate a profile selected with both STOP and opt-in timestamps."""
     raw_stop = row.get(STOP_MARKER_COLUMN)
     if raw_stop is None:
         return "clear"

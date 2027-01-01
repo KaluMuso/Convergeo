@@ -57,6 +57,7 @@ def ask(
         return
     queue_session_reply(
         client,
+        vendor_id=vendor["vendor_id"],
         to_phone=phone,
         body=f"{question}\nReply YES {code} within 5 minutes to do it.",
         inbound_message_id=inbound_message_id,
@@ -96,7 +97,13 @@ def handle_confirmation(
             pending_id=str(pending.get("id") or ""),
         )
         record_result(client, pending=pending, result=body)
-    queue_session_reply(client, to_phone=phone, body=body, inbound_message_id=reply_to)
+    queue_session_reply(
+        client,
+        vendor_id=vendor["vendor_id"],
+        to_phone=phone,
+        body=body,
+        inbound_message_id=reply_to,
+    )
     return True
 
 

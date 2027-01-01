@@ -49,9 +49,7 @@ def _title(row: dict[str, Any]) -> str:
 def _editable_listings(client: Any, vendor_id: str) -> list[dict[str, Any]]:
     rows = _rows(
         client.table("vendor_listings")
-        .select(
-            "id, title_override, vendor_id, status, sale_unit, unit_step_milli, products(name)"
-        )
+        .select("id, title_override, vendor_id, status, sale_unit, unit_step_milli, products(name)")
         .eq("vendor_id", vendor_id)
         .order("created_at")
         .limit(1000)
@@ -95,6 +93,7 @@ def handle_vendor_stock(
     if match is None:
         queue_session_reply(
             client,
+            vendor_id=vendor["vendor_id"],
             to_phone=phone,
             body="Send: stock Product name +1",
             inbound_message_id=inbound_message_id,
@@ -105,6 +104,7 @@ def handle_vendor_stock(
     if delta == 0 or abs(delta) > _MAX_DELTA or len(name) < 2:
         queue_session_reply(
             client,
+            vendor_id=vendor["vendor_id"],
             to_phone=phone,
             body="Send: stock Product name +1",
             inbound_message_id=inbound_message_id,
@@ -115,6 +115,7 @@ def handle_vendor_stock(
     if len(matches) != 1 or not matches[0].get("id"):
         queue_session_reply(
             client,
+            vendor_id=vendor["vendor_id"],
             to_phone=phone,
             body="Name one of your products, for example: stock Copy paper +1",
             inbound_message_id=inbound_message_id,

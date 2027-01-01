@@ -5,15 +5,41 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.services.notifications.whatsapp_guard import whatsapp_recipient_allowed
 from app.services.whatsapp.confirmations import handle_confirmation
-from app.services.whatsapp.flags import VENDOR_FLAGS, flag_enabled
+from app.services.whatsapp.flags import VENDOR_FLAGS, WA_VENDOR_MENU, flag_enabled
 from app.services.whatsapp.guard import admit_vendor_message
-from app.services.whatsapp.vendor_menu import handle_vendor_menu
+from app.services.whatsapp.keywords import read_opt_keyword
+from app.services.whatsapp.phones import e164, rows
+from app.services.whatsapp.vendor_menu import clean_command, handle_vendor_menu, normalize_command
 from app.services.whatsapp.vendor_product import handle_add_product
 from app.services.whatsapp.vendor_shop import handle_vendor_shop
 from app.services.whatsapp.vendor_stock import handle_vendor_stock
 
 logger = logging.getLogger(__name__)
+
+
+def vendor_start(client: Any, phone: str, text: str) -> bool:
+    """For a linked shop START opens the menu without changing consent."""
+    if clean_command(text).lower() != "start":
+        return False
+    number = e164(phone)
+    if (
+        not number
+        or not whatsapp_recipient_allowed(number)
+        or not flag_enabled(client, WA_VENDOR_MENU)
+    ):
+        return False
+    return bool(
+        rows(
+            client.table("whatsapp_vendor_numbers")
+            .select("vendor_id")
+            .eq("phone", number)
+            .is_("revoked_at", "null")
+            .limit(1)
+            .execute()
+        )
+    )
 
 
 def handle_vendor_whatsapp(client: Any, *, phone: str, message: dict[str, Any]) -> bool:
@@ -24,6 +50,18 @@ def handle_vendor_whatsapp(client: Any, *, phone: str, message: dict[str, Any]) 
         text = body if isinstance(body, str) else ""
         message_id = message.get("id")
         inbound_id = message_id if isinstance(message_id, str) else None
+        if not inbound_id or not inbound_id.strip() or read_opt_keyword(text) == "stop":
+            return False
+        image = message.get("image")
+        photo_id = None
+        caption = ""
+        if isinstance(image, dict):
+            raw_id = image.get("id")
+            photo_id = raw_id if isinstance(raw_id, str) else None
+            raw_caption = image.get("caption")
+            caption = raw_caption if isinstance(raw_caption, str) else ""
+        if read_opt_keyword(caption) == "stop":
+            return False
         # With every lane off, nothing is read or counted.
         if not any(flag_enabled(client, flag) for flag in VENDOR_FLAGS):
             return False
@@ -38,6 +76,7 @@ def handle_vendor_whatsapp(client: Any, *, phone: str, message: dict[str, Any]) 
             inbound_message_id=inbound_id,
         ):
             return True
+        text = normalize_command(client, text)
         if handle_vendor_menu(
             client,
             phone=phone,
@@ -45,15 +84,7 @@ def handle_vendor_whatsapp(client: Any, *, phone: str, message: dict[str, Any]) 
             inbound_message_id=inbound_id,
         ):
             return True
-        image = message.get("image")
-        photo_id = None
-        caption = ""
-        if isinstance(image, dict):
-            raw_id = image.get("id")
-            photo_id = raw_id if isinstance(raw_id, str) else None
-            raw_caption = image.get("caption")
-            caption = raw_caption if isinstance(raw_caption, str) else ""
-        add_text = caption.strip() or text
+        add_text = normalize_command(client, caption, photo=True) if caption.strip() else text
         if handle_add_product(
             client,
             phone=phone,

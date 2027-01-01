@@ -1848,3 +1848,32 @@ async def test_failed_row_records_a_code_never_provider_text(
 def test_failure_reason_refuses_anything_but_a_code(reason: str | None) -> None:
     result = SendResult(success=False, message="secret text", reason=reason)
     assert failure_reason(result) == "unspecified"
+
+
+@pytest.mark.asyncio
+async def test_blocked_vendor_session_never_reaches_provider(
+    store: InMemoryOutboxStore,
+    noop: NoopAdapter,
+    dispatcher: NotificationDispatcher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("WHATSAPP_TOKEN", "t")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+    row = _seed_row(
+        store,
+        event_type="wa_vendor_session",
+        entity_id="wamid.test",
+        template="wa_session_text",
+        payload={
+            "to": "+260970000000",
+            "kind": "session",
+            "vendor_id": "shop",
+            "whatsapp_only": True,
+            "body": "Shop menu",
+        },
+    )
+    monkeypatch.setattr(dispatcher_module, "session_allowed", lambda *_: False)
+    stats = await dispatcher.run_batch(now=_OFF_QUIET_HOURS)
+    assert stats.skipped == 1
+    assert noop.sent == [] and len(store.outbox) == 1
+    assert store.outbox[row["id"]]["payload"]["suppression_reason"] == "vendor_session_blocked"

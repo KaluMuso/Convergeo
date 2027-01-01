@@ -954,8 +954,17 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
         if body is None and isinstance(button, dict):
             # A tap on a template's "Stop" button arrives with the button's own text.
             body = button.get("text")
+        image = item.get("image")
+        caption = image.get("caption") if isinstance(image, dict) else None
+        if isinstance(caption, str) and read_opt_keyword(caption) == "stop":
+            body = caption
         inbound_message_id = item.get("id")
         message_id = inbound_message_id if isinstance(inbound_message_id, str) else None
+        from app.services.whatsapp.inbound import handle_vendor_whatsapp, vendor_start
+
+        if isinstance(body, str) and vendor_start(client, sender, body):
+            handle_vendor_whatsapp(client, phone=sender, message=item)
+            continue
         if isinstance(body, str) and _handle_opt_keyword(
             client,
             phone=sender,
@@ -964,8 +973,6 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
             message_timestamp=str(item.get("timestamp")) if item.get("timestamp") else None,
         ):
             continue
-
-        from app.services.whatsapp.inbound import handle_vendor_whatsapp
 
         if handle_vendor_whatsapp(client, phone=sender, message=item):
             continue

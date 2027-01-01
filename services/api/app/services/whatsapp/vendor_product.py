@@ -89,9 +89,7 @@ def _shop_category(client: Any, vendor_id: str) -> str | None:
 
 def _draft_exists(client: Any, listing_id: str) -> bool:
     return bool(
-        _rows(
-            client.table("vendor_listings").select("id").eq("id", listing_id).limit(1).execute()
-        )
+        _rows(client.table("vendor_listings").select("id").eq("id", listing_id).limit(1).execute())
     )
 
 
@@ -124,6 +122,7 @@ def handle_add_product(
     if match is None:
         queue_session_reply(
             client,
+            vendor_id=vendor["vendor_id"],
             to_phone=phone,
             body="Send: add Product name 85.00",
             inbound_message_id=inbound_message_id,
@@ -134,6 +133,7 @@ def handle_add_product(
     if len(name) < 2 or ngwee is None:
         queue_session_reply(
             client,
+            vendor_id=vendor["vendor_id"],
             to_phone=phone,
             body="Send: add Product name 85.00",
             inbound_message_id=inbound_message_id,
@@ -142,7 +142,11 @@ def handle_add_product(
 
     def reply(body: str) -> bool:
         queue_session_reply(
-            client, to_phone=phone, body=body, inbound_message_id=inbound_message_id
+            client,
+            vendor_id=vendor["vendor_id"],
+            to_phone=phone,
+            body=body,
+            inbound_message_id=inbound_message_id,
         )
         return True
 
