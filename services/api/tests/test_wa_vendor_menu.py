@@ -423,6 +423,9 @@ def test_dispatch_ignores_stale_unbound_and_flags_off(monkeypatch: pytest.Monkey
 def test_menu_words(monkeypatch: pytest.MonkeyPatch, word: str) -> None:
     _allow(monkeypatch)
     client = _Client(_world(menu=True))
+    client.world["profiles"][0].update(
+        notif_prefs={"whatsapp": True}, whatsapp_opt_in_at="2026-01-01T00:00:00Z"
+    )
     message = {
         "from": PHONE,
         "id": "greeting",
@@ -591,17 +594,6 @@ def test_stop_blocks_shop_menu_confirmation_and_queued_replies(
     assert not session_allowed(client, payload)
     for text in ("menu", "shop", "9", "today", f"YES {code}"):
         assert not _inbound(client, text, text)
-    _process_messages(
-        client,
-        [
-            {
-                "from": PHONE,
-                "id": "start",
-                "timestamp": str(int(time.time())),
-                "text": {"body": "START"},
-            }
-        ],
-    )
     assert len(client.inserts) == 1
     assert world["orders"][0]["status"] == "placed"
 

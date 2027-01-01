@@ -5,7 +5,9 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from app.services import whatsapp_consent as consent
 from app.services.notifications.whatsapp_guard import whatsapp_recipient_allowed
+from app.services.whatsapp.bindings import resolve_bound_vendor
 from app.services.whatsapp.confirmations import handle_confirmation
 from app.services.whatsapp.flags import VENDOR_FLAGS, WA_VENDOR_MENU, flag_enabled
 from app.services.whatsapp.guard import admit_vendor_message
@@ -19,8 +21,8 @@ from app.services.whatsapp.vendor_stock import handle_vendor_stock
 logger = logging.getLogger(__name__)
 
 
-def vendor_start(client: Any, phone: str, text: str) -> bool:
-    """For a linked shop START opens the menu without changing consent."""
+def vendor_start(client: Any, phone: str, text: str, message_id: str | None) -> bool:
+    """Only a fresh START from an already opted-in shop can skip normal consent."""
     if clean_command(text).lower() != "start":
         return False
     number = e164(phone)
@@ -30,15 +32,16 @@ def vendor_start(client: Any, phone: str, text: str) -> bool:
         or not flag_enabled(client, WA_VENDOR_MENU)
     ):
         return False
-    return bool(
-        rows(
-            client.table("whatsapp_vendor_numbers")
-            .select("vendor_id")
-            .eq("phone", number)
-            .is_("revoked_at", "null")
-            .limit(1)
-            .execute()
-        )
+    vendor = resolve_bound_vendor(client, number, require_opt_in=True)
+    if not vendor or not message_id:
+        return False
+    # Redelivery of the START that opted them in still belongs to the consent ledger.
+    return not rows(
+        client.table(consent.TABLE)
+        .select("wa_message_id")
+        .eq("wa_message_id", message_id)
+        .limit(1)
+        .execute()
     )
 
 

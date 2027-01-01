@@ -13,6 +13,7 @@ from typing import Any
 from app.errors import AppError
 from app.services.notifications.templates.whatsapp import format_k
 from app.services.notifications.whatsapp_guard import whatsapp_recipient_allowed
+from app.services.whatsapp.bindings import resolve_bound_vendor
 from app.services.whatsapp.confirmations import SWITCHED_OFF, ask
 from app.services.whatsapp.flags import (
     WA_VENDOR_ADD_PRODUCT,
@@ -21,7 +22,6 @@ from app.services.whatsapp.flags import (
     WA_VENDOR_STOCK,
     flag_enabled,
 )
-from app.services.whatsapp.identity import resolve_vendor_owner
 from app.services.whatsapp.reply import queue_session_reply
 
 logger = logging.getLogger(__name__)
@@ -265,11 +265,11 @@ def handle_vendor_menu(
         return False
     if not whatsapp_recipient_allowed(phone):
         return False
-    vendor = resolve_vendor_owner(client, phone)
+    command = normalize_command(client, text)
+    vendor = resolve_bound_vendor(client, phone, require_opt_in=command == "start")
     if vendor is None:
         return False
 
-    command = normalize_command(client, text)
     verb, _, token = command.partition(" ")
     vendor_id = vendor["vendor_id"]
 

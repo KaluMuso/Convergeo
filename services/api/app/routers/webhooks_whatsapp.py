@@ -651,6 +651,10 @@ def _handle_opt_keyword(
 
     profiles = _profiles_with_phone(client, phone)
     if not profiles:
+        if kind == "stop":
+            from app.services.whatsapp.join import remember_unknown_stop
+
+            remember_unknown_stop(client, phone, _app_secret())
         logger.info(
             "whatsapp support inbound",
             extra={
@@ -962,7 +966,7 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
         message_id = inbound_message_id if isinstance(inbound_message_id, str) else None
         from app.services.whatsapp.inbound import handle_vendor_whatsapp, vendor_start
 
-        if isinstance(body, str) and vendor_start(client, sender, body):
+        if isinstance(body, str) and vendor_start(client, sender, body, message_id):
             handle_vendor_whatsapp(client, phone=sender, message=item)
             continue
         if isinstance(body, str) and _handle_opt_keyword(
@@ -974,6 +978,10 @@ def _process_messages(client: Any, messages: list[Any]) -> None:
         ):
             continue
 
+        from app.services.whatsapp.join import handle_join
+
+        if handle_join(client, phone=sender, message=item, secret=_app_secret()):
+            continue
         if handle_vendor_whatsapp(client, phone=sender, message=item):
             continue
 

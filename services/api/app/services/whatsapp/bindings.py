@@ -34,7 +34,9 @@ def live_binding(client: Any, vendor_id: str) -> dict[str, Any] | None:
     return found[0] if found else None
 
 
-def resolve_bound_vendor(client: Any, phone: str) -> dict[str, str] | None:
+def resolve_bound_vendor(
+    client: Any, phone: str, *, require_opt_in: bool = False
+) -> dict[str, str] | None:
     """Return ``{vendor_id, owner_user_id}`` for a bound sender, else None.
 
     All of these must hold: one live binding for the number, the shop is active
@@ -72,6 +74,12 @@ def resolve_bound_vendor(client: Any, phone: str) -> dict[str, str] | None:
     # The webhook can still save an opt-out when the marker write fails.
     prefs = profile.get("notif_prefs")
     if isinstance(prefs, dict) and prefs.get("whatsapp") is False:
+        return None
+    if require_opt_in and (
+        not profile.get("whatsapp_opt_in_at")
+        or not isinstance(prefs, dict)
+        or prefs.get("whatsapp") is not True
+    ):
         return None
     if profile_stop_state(profile) != "clear":
         return None
