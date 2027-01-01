@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_PILOT_HIDE_CONFIG } from "./pilot-hide-config";
 import { PilotHideProvider, usePilotHideConfig } from "./pilot-hide-context";
@@ -33,3 +33,22 @@ describe("PilotHideProvider", () => {
     expect(probes[1]).toHaveTextContent("off");
   });
 });
+
+it("refreshes enabled wishlists on same-page session changes and unsubscribes", async () => {
+  const view = render(
+    <PilotHideProvider value={{ ...DEFAULT_PILOT_HIDE_CONFIG, wishlist: true }}>
+      <Probe field="wishlist" />
+    </PilotHideProvider>,
+  );
+  await waitFor(() => expect(watch).toHaveBeenCalledOnce());
+  view.unmount();
+  expect(stop).toHaveBeenCalledOnce();
+});
+const { watch, stop } = vi.hoisted(() => {
+  const stop = vi.fn();
+  return { watch: vi.fn(() => stop), stop };
+});
+vi.mock("./engagement-api", () => ({
+  watchWishlistSession: watch,
+  syncWishlistWithServer: vi.fn(),
+}));

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DEFAULT_PILOT_HIDE_CONFIG } from "../../../../../lib/pilot-hide-config";
+import { PilotHideProvider } from "../../../../../lib/pilot-hide-context";
+import { listWishlistEntries } from "../../../../../lib/wishlist-local";
 import { resetLocalWishlistStoreForTests } from "../plp/use-local-wishlist";
 
 import {
@@ -210,4 +213,23 @@ describe("ResultsTabs listing hits", () => {
     ]);
     expect(screen.getByText("Closed")).toBeInTheDocument();
   });
+});
+
+it("hides the search heart until enabled and saves the product ID, not the search ID", () => {
+  const card = (wishlist: boolean) => (
+    <PilotHideProvider value={{ ...DEFAULT_PILOT_HIDE_CONFIG, wishlist }}>
+      <SearchProductCard hit={baseHit} locale="en" labels={LABELS} />
+    </PilotHideProvider>
+  );
+  const view = render(card(false));
+  expect(screen.queryByTestId("product-card-wishlist")).toBeNull();
+  view.rerender(card(true));
+  fireEvent.click(screen.getByTestId("product-card-wishlist"));
+  expect(listWishlistEntries()[0]).toMatchObject({
+    slug: baseHit.slug,
+    productId: baseHit.entity_id,
+  });
+  view.unmount();
+  localStorage.clear();
+  resetLocalWishlistStoreForTests();
 });

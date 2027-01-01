@@ -4,7 +4,12 @@
  */
 
 import { getApiBaseUrl } from "./api-base-url";
-import { listWishlistEntries, replaceWishlistLocal, type WishlistEntry } from "./wishlist-local";
+import {
+  selectWishlistOwner,
+  listWishlistEntries,
+  replaceWishlistLocal,
+  type WishlistEntry,
+} from "./wishlist-local";
 
 export async function getAccessToken(): Promise<string | null> {
   try {
@@ -52,59 +57,121 @@ type ServerWishlistResponse = {
   items: ServerWishlistItem[];
 };
 
-/**
- * Merge local wishlist into server on login, then hydrate local from server.
- */
-export async function syncWishlistWithServer(): Promise<void> {
-  const token = await getAccessToken();
-  if (!token) {
-    return;
-  }
+/** Observe existing session transitions without changing sign-in or cart reconciliation. */
+export async function watchWishlistSession() {
+  const { customerAuth } = await import("./customer-session");
+  const refresh = () => {
+    void syncWishlistWithServer();
+  };
+  const unsubscribe = customerAuth.subscribe(() => {
+    const { session, loading, error } = customerAuth.snapshot();
+    if (loading || error) return;
+    selectWishlistOwner(session?.user.id ?? null);
+    refresh();
+  });
+  refresh();
+  window.addEventListener("focus", refresh);
+  return () => {
+    unsubscribe();
+    window.removeEventListener("focus", refresh);
+  };
+}
 
-  const local = listWishlistEntries();
-  const server = await apiRequest<ServerWishlistResponse>("/account/wishlist", {
+// Serialize read/modify/write within this tab. Each run reads the latest local intent.
+let pending = Promise.resolve();
+export function syncWishlistWithServer(): Promise<void> {
+  pending = pending.then(syncOnce).catch(() => undefined);
+  return pending;
+}
+
+async function resolveProduct(entry: WishlistEntry): Promise<WishlistEntry> {
+  if (entry.productId || entry.kind !== "product") return entry;
+  try {
+    const response = await fetch(getApiBaseUrl() + "/products/" + encodeURIComponent(entry.slug), {
+      credentials: "omit",
+    });
+    if (response.ok) {
+      const product = await response.json();
+      if (typeof product.id === "string" && product.id) return { ...entry, productId: product.id };
+    }
+  } catch {
+    // Keep missing/offline slugs visible and removable.
+  }
+  return entry;
+}
+
+async function syncOnce() {
+  const { createBrowserClient } = await import("@vergeo/auth/browser-client");
+  const client = createBrowserClient();
+  const {
+    data: { session },
+    error,
+  } = await client.auth.getSession();
+  if (error) return;
+  selectWishlistOwner(session?.user.id ?? null);
+  if (!session) return;
+  const token = session.access_token;
+  const path = "/account/wishlist";
+  const key = "vergeo5:wishlist:baseline:" + session.user.id;
+  const baseline = new Set<string>(JSON.parse(localStorage.getItem(key) ?? "[]"));
+  const server = await apiRequest<ServerWishlistResponse>(path, {
     method: "GET",
     token,
+    cache: "no-store",
   });
-  if (!server) {
-    return;
-  }
-
-  const byProduct = new Map<string, WishlistEntry>();
-  for (const item of server.items) {
-    if (!item.product_id || !item.slug) {
-      continue;
-    }
-    byProduct.set(item.product_id, {
+  if (!server || !Array.isArray(server.items)) return;
+  const original = listWishlistEntries();
+  const local = await Promise.all(original.map(resolveProduct));
+  const ids = new Set(
+    local.flatMap((entry) =>
+      entry.kind === "product" && entry.productId ? [entry.productId] : [],
+    ),
+  );
+  // Apply only local changes since the last successful sync to the fresh remote set.
+  const remote = new Set(server.items.map((item) => item.product_id));
+  const next = new Set([...ids].filter((id) => !baseline.has(id)));
+  for (const id of remote) if (!baseline.has(id) || ids.has(id)) next.add(id);
+  const changed = next.size !== remote.size || [...next].some((id) => !remote.has(id));
+  if ((await client.auth.getSession()).data.session?.access_token !== token) return;
+  const result = changed
+    ? await apiRequest<ServerWishlistResponse>(path, {
+        method: "PUT",
+        token,
+        body: JSON.stringify({ product_ids: [...next] }),
+      })
+    : server;
+  if (!result || !Array.isArray(result.items)) return;
+  localStorage.setItem(key, JSON.stringify(result.items.map((item) => item.product_id)));
+  if ((await client.auth.getSession()).data.session?.access_token !== token) return;
+  const current = listWishlistEntries();
+  // Replay intervening edits over the response, including additions from other phones.
+  const removed = new Set(
+    local.filter((_, i) => !current.includes(original[i]!)).map((entry) => entry.productId),
+  );
+  const added = current.filter((entry) => !original.includes(entry));
+  const products = result.items
+    .filter(
+      (item) =>
+        item.slug &&
+        !removed.has(item.product_id) &&
+        !added.some((entry) => entry.productId === item.product_id || entry.slug === item.slug),
+    )
+    .map((item) => ({
       productId: item.product_id,
       slug: item.slug,
-      savedAt: item.created_at || new Date().toISOString(),
-    });
-  }
-  for (const entry of local) {
-    if (entry.productId) {
-      if (!byProduct.has(entry.productId)) {
-        byProduct.set(entry.productId, entry);
-      }
-    }
-  }
-
-  const productIds = [...byProduct.keys()];
-  const put = await apiRequest<ServerWishlistResponse>("/account/wishlist", {
-    method: "PUT",
-    token,
-    body: JSON.stringify({ product_ids: productIds }),
-  });
-  const source = put?.items ?? server.items;
-  replaceWishlistLocal(
-    source
-      .filter((item) => item.slug)
-      .map((item) => ({
-        productId: item.product_id,
-        slug: item.slug,
-        savedAt: item.created_at || new Date().toISOString(),
-      })),
-  );
+      savedAt: item.created_at,
+      kind: "product" as const,
+    }));
+  replaceWishlistLocal([
+    ...added,
+    ...local.filter(
+      (entry, i) =>
+        current.includes(original[i]!) &&
+        (!entry.productId || entry.kind !== "product") &&
+        !products.some((product) => product.slug === entry.slug),
+    ),
+    ...products,
+  ]);
 }
 
 export async function pushWishlistProductIds(productIds: string[]): Promise<void> {

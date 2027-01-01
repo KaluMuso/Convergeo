@@ -23,7 +23,6 @@ import { shouldShowComparison } from "./comparison-visibility";
 import { PdpGallery } from "./gallery";
 import { buildOfferPriceContext } from "./offer-price-context";
 import { PdpPlatformSupport, type PdpPlatformSupportProps } from "./pdp-platform-support";
-import { PdpWishlistButton } from "./pdp-wishlist-button";
 import { useListingPurchase } from "./use-listing-purchase";
 import {
   initialSelection,
@@ -47,6 +46,11 @@ import type { RequestQuoteLabels } from "./request-quote-button";
 
 // Server rendering retains the offer table; a single-seller PDP never loads its module.
 const Comparison = dynamic(() => import("./comparison").then((module) => module.Comparison));
+
+const PdpWishlistButton = dynamic(
+  () => import("./pdp-wishlist-button").then((mod) => mod.PdpWishlistButton),
+  { ssr: false },
+);
 
 const PriceDropAlert = dynamic(
   () => import("./price-drop-alert").then((mod) => mod.PriceDropAlert),
@@ -235,7 +239,7 @@ export function PdpInteractiveBody({
   relatedLabels,
 }: PdpInteractiveBodyProps) {
   const t = useTranslations("catalog");
-  const { askVergeo } = usePilotHideConfig();
+  const { askVergeo, wishlist } = usePilotHideConfig();
   const logisticsPillLabels = useMemo(() => catalogLogisticsLabels(t), [t]);
   const buyBoxRef = useRef<HTMLElement | null>(null);
   const [selectedListingId, setSelectedListingId] = useState<string | null>(
@@ -457,13 +461,15 @@ export function PdpInteractiveBody({
                 ) : null
               }
               wishlistSlot={
-                <PdpWishlistButton
-                  productId={productId}
-                  productSlug={productSlug}
-                  addLabel={wishlistLabels.add}
-                  removeLabel={wishlistLabels.remove}
-                  savedAnnounceLabel={wishlistLabels.saved}
-                />
+                wishlist ? (
+                  <PdpWishlistButton
+                    productId={productId}
+                    productSlug={productSlug}
+                    addLabel={wishlistLabels.add}
+                    removeLabel={wishlistLabels.remove}
+                    savedAnnounceLabel={wishlistLabels.saved}
+                  />
+                ) : null
               }
             />
             {askVergeo ? (

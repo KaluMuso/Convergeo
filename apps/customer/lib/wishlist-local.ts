@@ -89,18 +89,38 @@ function migrateV1(raw: string): WishlistEntry[] {
   return [];
 }
 
+let owner: string | null = null;
+
+function storageKey() {
+  return owner ? WISHLIST_STORAGE_KEY + ":" + owner : WISHLIST_STORAGE_KEY;
+}
+
+/** Only guest entries migrate. Never merge two signed-in accounts. */
+export function selectWishlistOwner(userId: string | null) {
+  if (owner === userId) return;
+  const guest = userId && !owner ? readEntries() : [];
+  owner = userId;
+  const account = readEntries();
+  replaceWishlistLocal([
+    ...guest,
+    ...account.filter((item) => !guest.some((entry) => entryMatches(entry, item))),
+  ]);
+  if (guest.length) window.localStorage.removeItem(WISHLIST_STORAGE_KEY);
+}
+
 function readEntries(): WishlistEntry[] {
   if (!canUseStorage()) {
     return [];
   }
   try {
-    const v2 = window.localStorage.getItem(WISHLIST_STORAGE_KEY);
+    const v2 = window.localStorage.getItem(storageKey());
     if (v2) {
       const parsed = JSON.parse(v2) as unknown;
       if (Array.isArray(parsed)) {
         return parsed.filter(isEntry).map(withDefaultKind);
       }
     }
+    if (owner) return [];
     const v1 = window.localStorage.getItem(WISHLIST_STORAGE_KEY_V1);
     if (v1) {
       const migrated = migrateV1(v1);
@@ -118,7 +138,7 @@ function writeEntries(entries: WishlistEntry[]): void {
   if (!canUseStorage()) {
     return;
   }
-  window.localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(entries));
+  window.localStorage.setItem(storageKey(), JSON.stringify(entries));
 }
 
 function emit(): void {
@@ -164,6 +184,7 @@ export function parseWishlistSnapshot(snapshot: string): WishlistEntry[] {
 /** Test helper — clears in-memory store between vitest cases. */
 export function resetWishlistStoreForTests(): void {
   store.entries = [];
+  owner = null;
   store.hydrated = false;
   emit();
 }

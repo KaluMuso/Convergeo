@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ToastProvider } from "@vergeo/ui/src/toast";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   resetWishlistStoreForTests,
@@ -40,6 +40,13 @@ describe("SaveButton", () => {
       slug: string;
       kind: string;
     }>;
-    expect(stored[0]).toMatchObject({ slug: "plumber-lusaka", kind: "service" });
+    expect(stored[0]).toMatchObject({
+      slug: "plumber-lusaka",
+      kind: "service",
+    });
   });
 });
+
+vi.mock("../../../../../lib/pilot-hide-context", () => ({
+  usePilotHideConfig: () => ({ wishlist: true }),
+}));

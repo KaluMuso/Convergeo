@@ -2,10 +2,14 @@
 
 import { IconHeart } from "@vergeo/ui/src/icons";
 import { emitToastKey } from "@vergeo/ui/src/toast";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore, useState } from "react";
 
 import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
-import { isWishlistedLocal, toggleWishlistLocal } from "../../../../../lib/wishlist-local";
+import {
+  subscribeWishlist,
+  isWishlistedLocal,
+  toggleWishlistLocal,
+} from "../../../../../lib/wishlist-local";
 
 /** Fire-and-forget server sync: load the engagement client on demand, outside first-load JS. */
 function syncWishlistWithServer(): Promise<void> {
@@ -33,12 +37,12 @@ export function PdpWishlistButton({
   savedAnnounceLabel,
 }: PdpWishlistButtonProps) {
   const { wishlist: wishlistEnabled } = usePilotHideConfig();
-  const [saved, setSaved] = useState(false);
+  const saved = useSyncExternalStore(
+    subscribeWishlist,
+    () => isWishlistedLocal({ productId, slug: productSlug }),
+    () => false,
+  );
   const [announce, setAnnounce] = useState<string | null>(null);
-
-  useEffect(() => {
-    setSaved(isWishlistedLocal({ productId, slug: productSlug }));
-  }, [productId, productSlug]);
 
   if (!wishlistEnabled) {
     return null;
@@ -54,7 +58,6 @@ export function PdpWishlistButton({
         aria-label={saved ? removeLabel : addLabel}
         onClick={() => {
           const next = toggleWishlistLocal({ productId, slug: productSlug });
-          setSaved(next);
           setAnnounce(next ? savedAnnounceLabel : removeLabel);
           emitToastKey(next ? "wishlistAdded" : "wishlistRemoved", {
             type: next ? "success" : "info",
