@@ -143,9 +143,9 @@ export const SHOP_GUIDE_EVIDENCE: readonly ShopGuideEvidenceRow[] = [
     guideSnippet: "goes on sale as soon as you publish",
   },
   {
-    sentence: "Find it (catalog) tab label",
+    sentence: "Search products already here tab label",
     file: "packages/i18n/messages/en/vendor.json",
-    needle: "Find it (catalog)",
+    needle: "Search products already here",
   },
   {
     sentence: "New product path checked before buyers see it",
