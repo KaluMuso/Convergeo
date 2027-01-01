@@ -1,6 +1,7 @@
 import { LOCALES } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { readStorefrontFlag } from "../../lib/api-route-probe";
 import { resolveVendorBusinessType } from "../../lib/route-capabilities";
 
 import { RouteMessages } from "./_components/route-messages";
@@ -18,12 +19,19 @@ export function generateStaticParams() {
 export default async function HomePage({ params }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const businessType = await resolveVendorBusinessType();
+  const [businessType, questionsEnabled] = await Promise.all([
+    resolveVendorBusinessType(),
+    readStorefrontFlag("product_questions_enabled"),
+  ]);
 
   return (
     <RouteMessages locale={locale} route="home">
       <VendorPage width="full" className="min-w-0 overflow-x-clip">
-        <VendorHomeView locale={locale} businessType={businessType} />
+        <VendorHomeView
+          questionsEnabled={questionsEnabled}
+          locale={locale}
+          businessType={businessType}
+        />
       </VendorPage>
     </RouteMessages>
   );

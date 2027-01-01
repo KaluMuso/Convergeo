@@ -16,6 +16,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { VendorEmptyState, VendorErrorState } from "../../_components/async-state";
 import { HomeTaskList } from "../../_components/home-tasks";
+import { useVendorNavCapabilities } from "../../_components/vendor-nav-capabilities-context";
 import { VendorGrid } from "../../_components/vendor-page";
 import { VendorQuickActionGrid } from "../../_components/vendor-quick-action-grid";
 import { VendorRouteHeader } from "../../_components/vendor-route-header";
@@ -23,6 +24,7 @@ import { VendorShopStatusCard } from "../../_components/vendor-shop-status";
 import { DashboardSkeleton } from "../../_components/vendor-skeletons";
 import { BUSINESS_TYPE_EMPTY_VARIANT } from "../../_lib/business-type";
 import { buildHomeTasks } from "../../_lib/home-tasks";
+import { listingWork, loadHomeWork } from "../../_lib/home-work";
 import { isAuditableApproved } from "../../_lib/kyc-integrity";
 import { vendorErrorMessageKey } from "../../_lib/vendor-errors";
 import {
@@ -59,10 +61,12 @@ type VendorHomeViewProps = {
   locale: string;
   /** Resolved on the server; null when the business-types flag is OFF (standard home). */
   businessType?: BusinessType | null;
+  questionsEnabled?: boolean;
 };
 
 export function VendorHomeView({
   locale,
+  questionsEnabled = false,
   businessType: businessTypeVariant = null,
 }: VendorHomeViewProps) {
   const t = useTranslations("vendor");
@@ -79,7 +83,7 @@ export function VendorHomeView({
   const [kycApp, setKycApp] = useState<KycApplication | null>(null);
   const [payoutMissing, setPayoutMissing] = useState<boolean | null>(null);
   const [payoutBalances, setPayoutBalances] = useState<PayoutBalances | null>(null);
-  const [productsInReviewCount, setProductsInReviewCount] = useState(0);
+  const [productsInReviewCount, setProductsInReviewCount] = useState<number | null>(null);
   const [productCount, setProductCount] = useState<number | null>(null);
   const [serviceCount, setServiceCount] = useState<number | null>(null);
   const [eventCount, setEventCount] = useState<number | null>(null);
@@ -94,6 +98,28 @@ export function VendorHomeView({
   const manageClient = useMemo(() => createManageClient(getToken), [getToken]);
   const servicesClient = useMemo(() => createServicesClient(getToken), [getToken]);
   const eventsClient = useMemo(() => createEventsClient(getToken), [getToken]);
+
+  const gates = useVendorNavCapabilities();
+  const [work, setWork] = useState<Awaited<ReturnType<typeof loadHomeWork>>>();
+  const [products, setProducts] = useState<ReturnType<typeof listingWork>>();
+  const [serviceDrafts, setServiceDrafts] = useState(0);
+  const [eventDrafts, setEventDrafts] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    setWork(undefined);
+    if (getToken()) {
+      void loadHomeWork(getToken, {
+        questions: questionsEnabled && gates.questions,
+        returns: gates.returns,
+        profile: gates.profile,
+      }).then((result) => {
+        if (!cancelled) setWork(result);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [getToken, questionsEnabled, gates.questions, gates.returns, gates.profile]);
 
   const load = useCallback(async () => {
     if (!session) {
@@ -203,8 +229,8 @@ export function VendorHomeView({
   }, [payoutsClient, session]);
 
   useEffect(() => {
-    if (!session) {
-      setProductsInReviewCount(0);
+    if (!session?.access_token) {
+      setProductsInReviewCount(null);
       return;
     }
     let cancelled = false;
@@ -218,16 +244,17 @@ export function VendorHomeView({
       })
       .catch(() => {
         if (!cancelled) {
-          setProductsInReviewCount(0);
+          setProductsInReviewCount(null);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [manageClient, session]);
+  }, [manageClient, session?.access_token]);
 
   useEffect(() => {
-    if (!session) {
+    if (!session?.access_token) {
+      setProducts(undefined);
       setProductCount(null);
       setWholesaleCount(null);
       return;
@@ -240,11 +267,13 @@ export function VendorHomeView({
           return;
         }
         const live = listings.filter((row) => row.status === "active" || row.status === "paused");
+        setProducts(listingWork(listings));
         setProductCount(live.length);
         setWholesaleCount(listings.filter((row) => row.wholesale && row.status !== "draft").length);
       })
       .catch(() => {
         if (!cancelled) {
+          setProducts(undefined);
           setProductCount(null);
           setWholesaleCount(null);
         }
@@ -252,10 +281,11 @@ export function VendorHomeView({
     return () => {
       cancelled = true;
     };
-  }, [manageClient, session]);
+  }, [manageClient, session?.access_token]);
 
   useEffect(() => {
-    if (!session) {
+    if (!session?.access_token) {
+      setServiceDrafts(0);
       setServiceCount(null);
       return;
     }
@@ -267,20 +297,23 @@ export function VendorHomeView({
           return;
         }
         const items = result.items.filter((row) => row.status !== "draft");
+        setServiceDrafts(result.items.length - items.length);
         setServiceCount(items.length);
       })
       .catch(() => {
         if (!cancelled) {
+          setServiceDrafts(0);
           setServiceCount(null);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [servicesClient, session]);
+  }, [servicesClient, session?.access_token]);
 
   useEffect(() => {
-    if (!session) {
+    if (!session?.access_token) {
+      setEventDrafts(0);
       setEventCount(null);
       return;
     }
@@ -291,17 +324,19 @@ export function VendorHomeView({
         if (cancelled) {
           return;
         }
+        setEventDrafts(result.items.filter((row) => row.status === "draft").length);
         setEventCount(result.items.length);
       })
       .catch(() => {
         if (!cancelled) {
+          setEventDrafts(0);
           setEventCount(null);
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [eventsClient, session]);
+  }, [eventsClient, session?.access_token]);
 
   if (sessionLoading || (loading && !dashboard)) {
     return <DashboardSkeleton label={t("home.loading")} />;
@@ -312,17 +347,6 @@ export function VendorHomeView({
       <VendorErrorState
         title={t("home.errors.authRequired")}
         retryLabel={tCommon("common.retry")}
-      />
-    );
-  }
-
-  if (errorKey && !dashboard) {
-    return (
-      <VendorErrorState
-        title={t(errorKey as "home.errors.loadFailed")}
-        body={t("home.errors.retryHint")}
-        retryLabel={tCommon("common.retry")}
-        onRetry={() => void load()}
       />
     );
   }
@@ -355,11 +379,6 @@ export function VendorHomeView({
   // category for vendors onboarded before that dimension was collected.
   const businessArchetype = dashboard?.business_archetype ?? null;
   const category = dashboard?.archetype ?? null;
-  const isServicesVendor =
-    businessArchetype === "service_professional" ||
-    (businessArchetype === null && category === "services");
-  const isEventOrganiser = businessArchetype === "event_organiser";
-
   const homeKycCapabilities = homeKycCapabilitiesFromApplication(kycApp);
   let businessType: string | null = null;
   switch (businessArchetype) {
@@ -415,13 +434,49 @@ export function VendorHomeView({
 
   const tasks = buildHomeTasks({
     kycOverall,
-    needsActionCount: needsCount ?? 0,
+    needsActionCount: gates.orders ? (needsCount ?? 0) : 0,
     hasDeliveryWaiting,
     cutoff,
-    sellerKind: isServicesVendor ? "services" : isEventOrganiser ? "events" : "products",
-    payoutMissing,
-    productsInReviewCount,
+    work: {
+      ...work,
+      ...(gates.listings ? products : {}),
+      serviceDrafts: gates.services ? serviceDrafts : 0,
+      eventDrafts: gates.events ? eventDrafts : 0,
+    },
+    profile: work?.profile,
+    payoutMissing: gates.payouts && payoutMissing,
+    productsInReviewCount: gates.listings ? (productsInReviewCount ?? 0) : 0,
   });
+
+  const taskList = (
+    <HomeTaskList
+      locale={locale}
+      tasks={tasks}
+      incomplete={
+        !work ||
+        work.incomplete ||
+        !dashboard ||
+        (gates.listings && (!products || productsInReviewCount === null)) ||
+        (gates.payouts && payoutMissing === null) ||
+        !kycApp ||
+        (gates.services && serviceCount === null) ||
+        (gates.events && eventCount === null)
+      }
+    />
+  );
+  if (errorKey && !dashboard) {
+    return (
+      <>
+        {taskList}
+        <VendorErrorState
+          title={t(errorKey as "home.errors.loadFailed")}
+          body={t("home.errors.retryHint")}
+          retryLabel={tCommon("common.retry")}
+          onRetry={() => void load()}
+        />
+      </>
+    );
+  }
 
   const shopLive = kycApproved;
 
@@ -501,7 +556,7 @@ export function VendorHomeView({
       ) : null}
 
       <VendorGrid cols="two">
-        <HomeTaskList locale={locale} tasks={tasks} />
+        {taskList}
 
         <section className="flex flex-col gap-3">
           <div className="flex min-w-0 items-center justify-between gap-2">

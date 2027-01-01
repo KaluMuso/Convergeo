@@ -2,24 +2,26 @@ import { shouldPromptVendorPayoutMethodOnHome } from "../../../lib/payouts-avail
 
 import type { DispatchCutoffState } from "./dispatch-cutoff";
 
-/**
- * "Top 3 things to do" on the vendor home. Pure ranking so the order is
- * predictable and testable: verification blockers first, then orders waiting
- * on the vendor, then a pending-review notice, then catalogue / profile upkeep.
- */
+type CountedTask =
+  | "returns"
+  | "questions"
+  | "licences"
+  | "lowStock"
+  | "photos"
+  | "drafts"
+  | "serviceDrafts"
+  | "eventDrafts";
+
 export type HomeTaskKey =
   | "kycFix"
   | "kycFinish"
   | "kycPending"
   | "payoutMethod"
-  | "payoutsPilot"
   | "ordersWaiting"
   | "ordersWaitingUrgent"
   | "ordersWaitingAfterCutoff"
   | "ordersWaitingClosed"
-  | "catalogueProducts"
-  | "catalogueServices"
-  | "catalogueEvents"
+  | CountedTask
   | "productsInReview"
   | "profile";
 
@@ -40,14 +42,15 @@ export type HomeTaskInput = {
   /** Any waiting order is a delivery order (bound by the 14:00 cut-off). */
   hasDeliveryWaiting: boolean;
   cutoff: DispatchCutoffState;
-  sellerKind: "products" | "services" | "events";
+  work?: Partial<Record<CountedTask, number>>;
+  profile?: boolean;
   /** true = no payout number on file; false = set; null/omitted = unknown (hide task). */
   payoutMissing?: boolean | null;
   /** Live listings whose canonical product is still pending_moderation. */
   productsInReviewCount?: number;
 };
 
-export const MAX_HOME_TASKS = 3;
+export const MAX_HOME_TASKS = 5;
 
 export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
   const tasks: HomeTask[] = [];
@@ -56,15 +59,6 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
     tasks.push({ key: "kycFix", href: "/onboarding/status", tone: "danger" });
   } else if (input.kycOverall === "draft") {
     tasks.push({ key: "kycFinish", href: "/onboarding", tone: "warning" });
-  }
-
-  const payoutMissing = input.payoutMissing ?? null;
-  if (payoutMissing === true && input.kycOverall !== "needs_fix") {
-    if (shouldPromptVendorPayoutMethodOnHome(payoutMissing)) {
-      tasks.push({ key: "payoutMethod", href: "/payouts/method", tone: "warning" });
-    } else {
-      tasks.push({ key: "payoutsPilot", href: "/payouts", tone: "info" });
-    }
   }
 
   if (input.needsActionCount > 0) {
@@ -81,6 +75,31 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
     tasks.push({ key, href: "/orders", tone, count: input.needsActionCount });
   }
 
+  function add(key: CountedTask, href: string, tone: HomeTaskTone = "neutral") {
+    const count = input.work?.[key];
+    if (count && count > 0) tasks.push({ key, href, tone, count });
+  }
+  add("returns", "/returns", "warning");
+  add("licences", "/onboarding/licences", "warning");
+  add("questions", "/questions", "info");
+  add("lowStock", "/listings", "warning");
+  if (
+    input.payoutMissing &&
+    input.kycOverall !== "needs_fix" &&
+    shouldPromptVendorPayoutMethodOnHome(true)
+  ) {
+    tasks.push({
+      key: "payoutMethod",
+      href: "/payouts/method",
+      tone: "warning",
+    });
+  }
+  add("photos", "/listings");
+  add("drafts", "/listings");
+  add("serviceDrafts", "/services");
+  add("eventDrafts", "/events");
+  if (input.profile) tasks.push({ key: "profile", href: "/profile", tone: "neutral" });
+
   if ((input.productsInReviewCount ?? 0) > 0) {
     tasks.push({
       key: "productsInReview",
@@ -95,15 +114,6 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
   if (input.kycOverall === "pending") {
     tasks.push({ key: "kycPending", href: "/onboarding/status", tone: "info" });
   }
-
-  const catalogue: HomeTask =
-    input.sellerKind === "services"
-      ? { key: "catalogueServices", href: "/services", tone: "neutral" }
-      : input.sellerKind === "events"
-        ? { key: "catalogueEvents", href: "/events", tone: "neutral" }
-        : { key: "catalogueProducts", href: "/listings", tone: "neutral" };
-  tasks.push(catalogue);
-  tasks.push({ key: "profile", href: "/profile", tone: "neutral" });
 
   return tasks.slice(0, MAX_HOME_TASKS);
 }
