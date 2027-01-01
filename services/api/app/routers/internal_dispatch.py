@@ -7,6 +7,7 @@ from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.notifications.adapter_registry import build_adapters
 from app.services.notifications.dispatcher import run_dispatch_batch
+from app.services.notifications.vendor_push import run_vendor_push_batch
 from app.services.notifications.web_push import run_web_push_batch
 from fastapi import APIRouter, Depends, Request
 
@@ -72,4 +73,16 @@ async def web_push_tick(
 ) -> dict[str, Any]:
     """Send queued Web Push alerts (flag ``web_push``; fails closed without VAPID env)."""
     stats = await run_web_push_batch(supabase)
+    return stats.as_dict()
+
+
+@router.post(
+    "/vendor-push-tick",
+    dependencies=[Depends(require_internal_dispatch_token)],
+)
+async def vendor_push_tick(
+    supabase: Annotated[Any, Depends(get_supabase_client)],
+) -> dict[str, Any]:
+    """Alert vendor phones about waiting orders (flag ``vendor_order_push``, off)."""
+    stats = await run_vendor_push_batch(supabase)
     return stats.as_dict()

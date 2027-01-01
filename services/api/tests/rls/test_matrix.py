@@ -3411,6 +3411,7 @@ EXPECTATIONS: TableExpectations = {
     "checkout_ticket_holds": client_invisible(),
     # Web Push delivery queue (20261123090000): service-role only (FORCE RLS, no client grants).
     "web_push_deliveries": client_invisible(),
+    "vendor_push_deliveries": client_invisible(),
     # T8 social contacts (20261124120000): SELECT-only grants behind party / owner
     # policies (non-parties read zero rows); no client INSERT/UPDATE/DELETE grant —
     # every write goes through the social SECURITY DEFINER functions. Anon has no grant.
