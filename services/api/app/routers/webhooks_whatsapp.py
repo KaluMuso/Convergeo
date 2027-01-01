@@ -651,10 +651,9 @@ def _handle_opt_keyword(
 
     profiles = _profiles_with_phone(client, phone)
     if not profiles:
-        if kind == "stop":
-            from app.services.whatsapp.join import remember_unknown_stop
+        from app.services.whatsapp.join import unknown_consent
 
-            remember_unknown_stop(client, phone, _app_secret())
+        unknown_consent(client, phone, _app_secret(), kind, message_timestamp)
         logger.info(
             "whatsapp support inbound",
             extra={

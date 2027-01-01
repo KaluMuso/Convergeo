@@ -6,6 +6,7 @@ import time
 from types import SimpleNamespace
 from typing import Any
 
+import httpx
 import pytest
 from app.routers.webhooks_whatsapp import _process_messages
 from app.services.whatsapp import join
@@ -14,10 +15,25 @@ from tests.test_wa_webhook import InMemoryStore
 
 
 class _Counters(_Query):
+    def delete(self) -> _Counters:
+        return self
+
+    def lt(self, column: str, value: str) -> Any:
+        matches = super().execute().data
+        records = self._world["rate_counters"]
+        records[:] = [r for r in records if r not in matches or r[column] >= value]
+        return SimpleNamespace(execute=lambda: None)
+
     def upsert(self, row: dict[str, Any], **kwargs: Any) -> Any:
         records = self._world["rate_counters"]
         assert kwargs == {"on_conflict": "scope,key,window_start", "ignore_duplicates": True}
-        new = [] if any(r["key"] == row["key"] for r in records) else [row]
+        new = (
+            []
+            if any(
+                r["key"] == row["key"] and r["window_start"] == row["window_start"] for r in records
+            )
+            else [row]
+        )
         records.extend(new)
         return SimpleNamespace(execute=lambda: SimpleNamespace(data=new))
 
@@ -29,7 +45,8 @@ class Store(_Client):
         self.world["rate_counters"] = []
         self.world["whatsapp_vendor_numbers"] = []
         self.world["feature_flags"].append({"flag": "wa_join_info", "enabled": True})
-        self.sent: list[str] = []
+        self.sent: list[dict[str, Any]] = []
+        self.status = 200
 
     def table(self, name: str) -> Any:
         if name == "rate_counters":
@@ -57,7 +74,14 @@ def store(monkeypatch: pytest.MonkeyPatch) -> Store:
     db = Store()
     monkeypatch.setenv("WHATSAPP_APP_SECRET", "test-only")
     monkeypatch.setenv("WHATSAPP_PROD_ALLOWLIST", PHONE)
-    monkeypatch.setattr(join, "send_text_reply", lambda number, body: db.sent.append(body))
+    monkeypatch.setenv("WHATSAPP_TOKEN", "test")
+    monkeypatch.setenv("WHATSAPP_PHONE_NUMBER_ID", "123")
+
+    def post(url: str, **kwargs: Any) -> httpx.Response:
+        db.sent.append(kwargs["json"])
+        return httpx.Response(db.status)
+
+    monkeypatch.setattr(httpx, "post", post)
     return db
 
 
@@ -65,10 +89,18 @@ def store(monkeypatch: pytest.MonkeyPatch) -> Store:
 def test_join_words_and_redelivery(store: Store, word: str) -> None:
     store.receive(word, "same")
     store.receive(word, "same")
-    assert store.sent == [
-        "Welcome to Convergeo. What do you do? 1 Shop or market 2 Services 3 Events "
-        "4 Wholesale or maker 5 Delivery"
+    assert len(store.sent) == 1
+    payload = store.sent[0]
+    assert payload["type"] == "interactive" and payload["interactive"]["type"] == "list"
+    options = payload["interactive"]["action"]["sections"][0]["rows"]
+    assert [r["title"] for r in options] == [
+        "Shop or market",
+        "Services",
+        "Events",
+        "Wholesale or maker",
+        "Delivery",
     ]
+    assert len({r["id"] for r in options}) == 5
     assert not store.consent.inbound and not store.consent.outbox
     assert PHONE[1:] not in str(store.pending.hits) + str(store.world["rate_counters"])
 
@@ -83,14 +115,28 @@ def test_choices(store: Store, option: int, live: bool) -> None:
         ]
     )
     store.receive(f" JOIN   {option}!", "choice")
-    line, warning, url = store.sent[0].splitlines()
-    assert warning == "Send ID photos only in the app, never on WhatsApp."
-    assert url == "https://vendor.vergeo5.com/en/signup"
+    kind = ("shop", "services", "events", "wholesale", "delivery")[option - 1]
+    store.receive(f"JOIN {kind.upper()}", "typed")
+    assert len(store.sent) == 2 and store.sent[0] == store.sent[1]
+    reply = store.sent[0]["interactive"]
+    assert reply["type"] == "cta_url"
+    line, warning = reply["body"]["text"].splitlines()
+    assert warning == "Send ID photos only on the website, never on WhatsApp."
+    assert reply["action"] == {
+        "name": "cta_url",
+        "parameters": {
+            "display_text": "Register",
+            "url": f"https://vendor.vergeo5.com/en/signup?type={kind}&src=whatsapp",
+        },
+    }
     if option in {2, 3}:
         if live:
             assert "Bookings are open." in line
         else:
-            assert line == "You can register now. We will tell you when bookings open."
+            assert line == (
+                "You can register and do your ID check now. Bookings are not open yet. "
+                "We will tell you when they are."
+            )
 
 
 def test_limit_per_number(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -169,3 +215,145 @@ def test_missing_opt_in_evidence_uses_normal_start(store: Store) -> None:
     assert store.consent.profiles[OWNER_ID]["whatsapp_opt_in_at"]
     assert "new" in store.consent.inbound
     assert all(row["template"] != "wa_session_text" for row in store.consent.outbox.values())
+
+
+def test_tap_uses_issued_id_once(store: Store) -> None:
+    store.receive("join", "list")
+    options = store.sent[0]["interactive"]["action"]["sections"][0]["rows"]
+    tap = {
+        "id": "tap",
+        "from": PHONE,
+        "timestamp": str(int(time.time())),
+        "type": "interactive",
+        "interactive": {
+            "type": "list_reply",
+            "list_reply": {"id": options[1]["id"], "title": "ignore"},
+        },
+    }
+    _process_messages(store, [tap, tap])
+    assert len(store.sent) == 2
+    assert store.sent[1]["interactive"]["action"]["parameters"] == {
+        "display_text": "Register",
+        "url": "https://vendor.vergeo5.com/en/signup?type=services&src=whatsapp",
+    }
+    store.receive("join services", "typed")
+    assert store.sent[1] == store.sent[2]
+
+
+def test_unknown_start_clears_only_older_stop(store: Store) -> None:
+    store.receive("stop", "stop", 30)
+    store.receive("start", "older", 40)
+    store.receive("join", "blocked")
+    assert not store.sent
+    store.receive("start", "newer", 20)
+    store.receive("join services", "allowed")
+    assert len(store.sent) == 1
+    store.receive("stop", "new-stop", 10)
+    store.receive("start", "newer", 20)
+    store.receive("join", "blocked-again")
+    assert len(store.sent) == 1
+
+
+def test_rejected_list_falls_back_once(store: Store) -> None:
+    store.status = 400
+    store.receive("sell", "same")
+    store.receive("sell", "same")
+    assert [msg["type"] for msg in store.sent] == ["interactive", "text"]
+    assert store.sent[1]["text"]["body"] == (
+        "Welcome to Convergeo. What do you do? 1 Shop or market 2 Services 3 Events "
+        "4 Wholesale or maker 5 Delivery"
+    )
+    store.receive("JOIN 2", "final")
+    assert len(store.sent) == 3
+
+
+@pytest.mark.parametrize("status", [408, 500, 503])
+def test_uncertain_send_does_not_double_bill(store: Store, status: int) -> None:
+    store.status = status
+    store.receive("join", "request")
+    store.receive("join", "request")
+    assert len(store.sent) == 1
+
+
+@pytest.mark.parametrize("failure", [httpx.ReadTimeout, RuntimeError])
+def test_meta_error_is_isolated(
+    store: Store, monkeypatch: pytest.MonkeyPatch, failure: type[Exception]
+) -> None:
+    calls = []
+
+    def fail(*args: Any, **kwargs: Any) -> None:
+        calls.append(1)
+        raise failure("provider error")
+
+    monkeypatch.setattr(httpx, "post", fail)
+    store.receive("join", "same")
+    store.receive("join", "same")
+    assert len(calls) == 1
+
+
+def test_database_error_does_not_abort_batch(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
+    original = store.table
+
+    def table(name: str) -> Any:
+        if name == "rate_counters":
+            raise RuntimeError("unavailable")
+        return original(name)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "table", table)
+        store.receive("stop", "stop")
+        store.receive("start", "start")
+        store.receive("join services", "join")
+    assert not store.sent
+    store.receive("sell", "next")
+    assert len(store.sent) == 1
+
+
+def test_connection_failure_uses_one_text(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
+    def post(url: str, **kwargs: Any) -> httpx.Response:
+        store.sent.append(kwargs["json"])
+        if len(store.sent) == 1:
+            raise httpx.ConnectError("no connection")
+        return httpx.Response(200)
+
+    monkeypatch.setattr(httpx, "post", post)
+    store.receive("vendor", "v")
+    store.receive("vendor", "v")
+    assert [msg["type"] for msg in store.sent] == ["interactive", "text"]
+
+
+def test_tap_cannot_supply_url_parameters(store: Store) -> None:
+    message = {
+        "from": PHONE,
+        "id": "unexpected",
+        "timestamp": str(int(time.time())),
+        "interactive": {
+            "type": "list_reply",
+            "list_reply": {"id": "join:shop&name=person", "title": "Shop or market"},
+        },
+    }
+    _process_messages(store, [message])
+    assert not store.sent
+
+
+def test_next_message_in_batch_survives_database_failure(
+    store: Store, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = store.table
+
+    def fail_once(name: str) -> Any:
+        if name == "rate_counters":
+            monkeypatch.setattr(store, "table", original)
+            raise RuntimeError("unavailable")
+        return original(name)
+
+    monkeypatch.setattr(store, "table", fail_once)
+    message = {"from": PHONE, "timestamp": str(int(time.time()))}
+    _process_messages(
+        store,
+        [
+            {**message, "id": "a", "text": {"body": "join"}},
+            {**message, "id": "b", "text": {"body": "join 1"}},
+        ],
+    )
+    assert [msg["interactive"]["type"] for msg in store.sent] == ["cta_url"]

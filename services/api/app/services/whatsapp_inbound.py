@@ -15,7 +15,7 @@ import os
 import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 from app.logging import error_fields
@@ -81,6 +81,14 @@ def inbound_enabled(client: Any) -> bool:
 
 def send_text_reply(to_phone: str, body: str) -> bool:
     """Free-form text inside the 24h customer-service window, via the official API only."""
+    text = {"preview_url": False, "body": body}
+    return send_session_message(to_phone, "text", text) is True
+
+
+def send_session_message(
+    to_phone: str, kind: Literal["text", "interactive"], content: dict[str, Any]
+) -> bool | None:
+    """True on acceptance, False on rejection, None if delivery is uncertain."""
     digits = re.sub(r"\D", "", to_phone)
     if not digits or not whatsapp_recipient_allowed(digits):
         return False
@@ -99,18 +107,25 @@ def send_text_reply(to_phone: str, body: str) -> bool:
                 "messaging_product": "whatsapp",
                 "recipient_type": "individual",
                 "to": digits,
-                "type": "text",
-                "text": {"preview_url": False, "body": body},
+                "type": kind,
+                kind: content,
             },
             headers={"Authorization": f"Bearer {token}"},
             timeout=5.0,
         )
+    except (httpx.ConnectError, httpx.ConnectTimeout):
+        return False
     except httpx.HTTPError:
         logger.warning(
             "whatsapp inbound reply transport error", extra={"to": mask_recipient(digits)}
         )
+        return None
+    if response.is_success:
+        return True
+    # A gateway timeout or server error may follow an accepted send.
+    if response.is_client_error and response.status_code != 408:
         return False
-    return response.is_success
+    return None
 
 
 def _message(messages: dict[str, Any], key: str, **fmt: str) -> str | None:
