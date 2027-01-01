@@ -27,11 +27,11 @@ export function PartnerADemoChrome({
 }) {
   const t = useTranslations("vendor.partnerA");
   const pathname = usePathname();
-  const { office, setOffice } = usePartnerADemo();
+  const { office, setOffice, transferDemo } = usePartnerADemo();
   const base = `/${locale}/partner`;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="ds-container flex min-w-0 flex-col gap-4 py-4">
       <PartnerADemoBanner />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="m-0 font-display text-lg font-semibold text-display-ink">{t("title")}</p>
@@ -51,20 +51,37 @@ export function PartnerADemoChrome({
           </select>
         </label>
       </div>
-      <nav aria-label={t("subNavAria")} className="-mx-1 flex gap-1 overflow-x-auto pb-1">
+      <nav aria-label={t("subNavAria")} className="flex gap-1 overflow-x-auto pb-1">
         {SUB_ROUTES.map((route) => {
           const href = `${base}${route.suffix}`;
-          const active = pathname === href || (route.suffix === "" && pathname === base);
+          const active = pathname === href;
+          const crossesCameraPolicy =
+            (pathname === `${base}/receive`) !== (route.key === "receive");
+          const Tab = crossesCameraPolicy ? "a" : Link;
           return (
-            <Link
+            <Tab
               key={route.key}
+              aria-current={active ? "page" : undefined}
+              onClick={(event) => {
+                if (
+                  crossesCameraPolicy &&
+                  !event.metaKey &&
+                  !event.ctrlKey &&
+                  !event.shiftKey &&
+                  !event.altKey
+                ) {
+                  transferDemo(href);
+                }
+              }}
               href={href}
               className={`inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm font-medium ${
-                active ? "bg-accent text-accent-fg" : "bg-surface-2 text-text hover:bg-surface-3"
+                active
+                  ? "bg-primary text-[color:var(--primary-btn-fg)]"
+                  : "bg-surface-2 text-text hover:bg-surface-3"
               }`}
             >
               {t(`nav.${route.key}`)}
-            </Link>
+            </Tab>
           );
         })}
       </nav>

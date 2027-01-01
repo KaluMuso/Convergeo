@@ -3166,6 +3166,7 @@
         "refused": "Refused"
       },
       "submitButton": "Save report",
+      "notFound": "Parcel not found. Check the number and try again.",
       "saved": "Problem saved on this demo device"
     },
     "manager": {

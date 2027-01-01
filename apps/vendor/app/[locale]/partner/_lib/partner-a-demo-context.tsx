@@ -1,11 +1,20 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useReducer, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useReducer,
+  type ReactNode,
+} from "react";
 
 import {
   applyHandoverCode,
   applyProblem,
   createInitialPartnerParcels,
+  PARTNER_OFFICE_LABEL,
   receiveParcel,
   sendParcelOnTrip,
   type PartnerDemoParcel,
@@ -18,7 +27,12 @@ type State = {
   parcels: PartnerDemoParcel[];
 };
 
+// Permissions-Policy belongs to the document. Carry only demo state across
+// the full navigation to/from Receive, consuming it once in the same tab.
+const TRANSFER_KEY = "partner-a-demo:transfer";
+
 type Action =
+  | { type: "restore"; state: State }
   | { type: "set_office"; office: PartnerOfficeId }
   | { type: "receive"; number: string }
   | { type: "send_trip"; ids: string[]; town: PartnerOfficeId }
@@ -32,6 +46,18 @@ function normalizeNumber(raw: string): string {
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
+    case "restore":
+      // Discard stale transfers if the sample set has changed.
+      if (
+        !Object.hasOwn(PARTNER_OFFICE_LABEL, action.state.office) ||
+        action.state.parcels.length !== state.parcels.length ||
+        !state.parcels.every(
+          (parcel, index) => parcel.number === action.state.parcels[index]?.number,
+        )
+      ) {
+        return state;
+      }
+      return action.state;
     case "set_office":
       return { ...state, office: action.office };
     case "receive": {
@@ -92,7 +118,8 @@ type PartnerADemoContextValue = State & {
   receiveByNumber: (number: string) => void;
   sendTrip: (ids: string[], town: PartnerOfficeId) => { sent: number; skipped: number };
   handOver: (number: string, code: string) => "ok" | "wrong" | "locked" | "invalid";
-  reportProblem: (number: string, kind: PartnerProblemKind) => void;
+  reportProblem: (number: string, kind: PartnerProblemKind) => boolean;
+  transferDemo: (href: string) => void;
   resetDemo: () => void;
 };
 
@@ -103,6 +130,20 @@ export function PartnerADemoProvider({ children }: { children: ReactNode }) {
     office: "lusaka_hub" as PartnerOfficeId,
     parcels: createInitialPartnerParcels(),
   }));
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(TRANSFER_KEY);
+      if (!raw) return;
+      sessionStorage.removeItem(TRANSFER_KEY);
+      const { href, state } = JSON.parse(raw);
+      if (href === window.location.pathname && Array.isArray(state?.parcels)) {
+        dispatch({ type: "restore", state });
+      }
+    } catch {
+      // Storage may be unavailable. Keep the initial sample data.
+    }
+  }, []);
 
   const receiveByNumber = useCallback((number: string) => {
     dispatch({ type: "receive", number });
@@ -140,9 +181,17 @@ export function PartnerADemoProvider({ children }: { children: ReactNode }) {
     [state.office, state.parcels],
   );
 
-  const reportProblem = useCallback((number: string, kind: PartnerProblemKind) => {
-    dispatch({ type: "report", number, kind });
-  }, []);
+  const reportProblem = useCallback(
+    (raw: string, kind: PartnerProblemKind) => {
+      const number = normalizeNumber(raw);
+      if (!state.parcels.some((parcel) => parcel.number === number)) {
+        return false;
+      }
+      dispatch({ type: "report", number, kind });
+      return true;
+    },
+    [state.parcels],
+  );
 
   const value = useMemo<PartnerADemoContextValue>(
     () => ({
@@ -152,6 +201,13 @@ export function PartnerADemoProvider({ children }: { children: ReactNode }) {
       sendTrip,
       handOver,
       reportProblem,
+      transferDemo: (href) => {
+        try {
+          sessionStorage.setItem(TRANSFER_KEY, JSON.stringify({ href, state }));
+        } catch {
+          // Navigation and manual entry still work without browser storage.
+        }
+      },
       resetDemo: () => dispatch({ type: "reset_demo" }),
     }),
     [state, receiveByNumber, sendTrip, handOver, reportProblem],
