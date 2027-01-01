@@ -25,6 +25,11 @@ const t = createTranslator({
   namespace: "catalog",
 }) as unknown as (key: string, values?: Record<string, string | number>) => string;
 
+vi.mock("next/link", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/link")>()),
+  useLinkStatus: () => ({ pending: true }),
+}));
+
 describe("readCategoryImageMap", () => {
   it("reads slug→publicId maps from merch payload", () => {
     const map = readCategoryImageMap({
@@ -111,6 +116,9 @@ describe("CategoryGrid (CUST-HOME-01)", () => {
       />,
     );
 
+    const link = screen.getByRole("link", { name: "Browse Electronics" });
+    expect(link.querySelector("[data-link-pending]")).not.toBeNull();
+    expect(screen.getByTestId("card-link-pending")).toBeVisible();
     expect(screen.getByTestId("home-category-electronics-unmapped")).toHaveAttribute(
       "href",
       "/en/c/electronics-unmapped",

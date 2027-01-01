@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { defaultCategoryImage } from "./category-imagery";
 import { filterHomeCategoryTiles } from "./home-category-stock";
+import { CardLinkPending } from "./plp/card-link-pending";
 
 import type { CategoryRow, MerchSlotRow } from "./merch-data";
 
@@ -122,6 +123,7 @@ export function CategoryGrid({ slot, categories, locale, t }: CategoryGridProps)
                 className="group flex min-h-11 flex-col items-center gap-1.5 rounded-lg text-center text-text focus-visible:outline-none focus-visible:shadow-focusRing"
                 data-testid={`home-category-${category.slug}`}
               >
+                <CardLinkPending />
                 <span
                   className="relative block aspect-square w-full overflow-hidden rounded-full border border-border"
                   style={{ backgroundColor: fill }}

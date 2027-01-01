@@ -8,6 +8,7 @@ import Link from "next/link";
 import { SecondaryLink } from "../../../../../lib/secondary-link";
 import { formatProductCount } from "../directory/product-count";
 import { VendorCoverImage } from "../directory/vendor-media";
+import { CardLinkPending } from "../plp/card-link-pending";
 import { ListingGrid } from "../plp/listing-grid";
 
 import { AdTracker } from "./ad-tracker";
@@ -284,6 +285,7 @@ export function FeedSectionView({
               href={`/${locale}/v/${vendor.slug}`}
               className="min-w-0 no-underline"
             >
+              <CardLinkPending />
               <VendorCard
                 compact
                 name={vendor.display_name}

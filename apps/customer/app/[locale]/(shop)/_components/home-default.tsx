@@ -15,6 +15,7 @@ import { formatProductCount } from "./directory/product-count";
 import { vendorTrustForCard, type VendorLadderLabels } from "./directory/vendor-ladder-labels";
 import { VendorCoverImage } from "./directory/vendor-media";
 import { HomeHeroCarousel } from "./home-hero-carousel-lazy";
+import { CardLinkPending } from "./plp/card-link-pending";
 import { ListingGrid, type CatalogListing } from "./plp/listing-grid";
 
 import type { AdCreative } from "./home-feed/feed-types";
@@ -631,6 +632,7 @@ export function HomeVendorsRail({
               href={`/${locale}/v/${vendor.slug}`}
               className="min-w-0 no-underline"
             >
+              <CardLinkPending />
               <VendorCard
                 compact
                 name={vendor.displayName}

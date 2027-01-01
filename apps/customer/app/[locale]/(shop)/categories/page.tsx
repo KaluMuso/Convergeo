@@ -9,6 +9,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { BackToTop } from "../_components/back-to-top";
 import { fetchCategoriesResult } from "../_components/merch-data";
+import { CardLinkPending } from "../_components/plp/card-link-pending";
 
 import { resolveCategoriesBrowseView } from "./categories-view";
 
@@ -89,6 +90,7 @@ export default async function CategoriesPage({ params }: PageProps) {
                   href={`/${locale}/c/${category.slug}`}
                   className="inline-flex min-h-11 items-center py-1 font-display text-h3 text-display-ink transition-colors hover:text-primary focus-visible:shadow-focusRing focus-visible:outline-none"
                 >
+                  <CardLinkPending />
                   {category.name}
                 </Link>
                 {category.children.length > 0 ? (
@@ -99,6 +101,7 @@ export default async function CategoriesPage({ params }: PageProps) {
                           href={`/${locale}/c/${category.slug}/${child.slug}`}
                           className="block min-h-11 py-1 text-sm text-text-2 transition-colors hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
                         >
+                          <CardLinkPending />
                           {child.name}
                         </Link>
                       </li>
