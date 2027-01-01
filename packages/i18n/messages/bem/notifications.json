@@ -234,6 +234,7 @@
       "order_rejected": "Uushitisha akaana order {ref}. Indalama mwalipile shikabwela.",
       "order_packed": "Order {ref} ileteyanishiwa.",
       "order_shipped": "Order {ref} ili mu nshila.",
+      "order_ready_delivery": "⚠ Order {ref} is packed and waiting for a rider to collect it.",
       "order_ready_pickup": "Order {ref} naipwa ukuteyanishiwa, isenda. Kufyeni mumone code.",
       "order_delivered": "Order {ref} yafika. Cali shani?",
       "quote_received": "Mwapokelela quote iipya. Linganyeni no kusuminisha mu app.",

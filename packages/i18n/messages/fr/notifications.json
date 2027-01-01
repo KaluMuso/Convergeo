@@ -254,6 +254,7 @@
       "order_rejected": "La commande {ref} a été refusée par le vendeur. Tout paiement vous sera rendu.",
       "order_packed": "La commande {ref} est en cours d'emballage.",
       "order_shipped": "La commande {ref} est en route.",
+      "order_ready_delivery": "La commande {ref} est emballée et attend qu'un livreur vienne la chercher.",
       "order_ready_pickup": "La commande {ref} est prête à être retirée. Ouvrez-la pour voir votre code de retrait.",
       "order_delivered": "La commande {ref} a été livrée. Comment cela s'est-il passé ?",
       "quote_received": "Vous avez reçu un nouveau devis. Comparez-le et acceptez-le dans l'application.",

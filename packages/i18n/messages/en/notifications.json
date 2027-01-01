@@ -254,6 +254,7 @@
       "order_rejected": "Order {ref} was declined by the seller. Any payment will be returned.",
       "order_packed": "Order {ref} is being packed.",
       "order_shipped": "Order {ref} is on its way.",
+      "order_ready_delivery": "Order {ref} is packed and waiting for a rider to collect it.",
       "order_ready_pickup": "Order {ref} is ready for pickup. Open it to see your pickup code.",
       "order_delivered": "Order {ref} was delivered. How did it go?",
       "quote_received": "You received a new quote. Compare and accept it in the app.",

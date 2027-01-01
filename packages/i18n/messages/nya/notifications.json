@@ -234,6 +234,7 @@
       "order_rejected": "Wogulitsa wakana order {ref}. Ndalama zanu zidzabwezedwa.",
       "order_packed": "Order {ref} ikukonzedwa.",
       "order_shipped": "Order {ref} ili pa njira.",
+      "order_ready_delivery": "⚠ Order {ref} is packed and waiting for a rider to collect it.",
       "order_ready_pickup": "Order {ref} yakonzeka kutengedwa. Tsegulani kuti muone code.",
       "order_delivered": "Order {ref} yafika. Zinayenda bwanji?",
       "quote_received": "Mwalandira quote yatsopano. Yerekezerani ndi kuvomereza mu app.",

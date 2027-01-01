@@ -125,7 +125,6 @@ def test_vendor_status_change_notifies_customer_in_app(db: PgConn) -> None:
         ("confirmed", "order_confirmed"),
         ("cancelled", "order_rejected"),
         ("processing", "order_packed"),
-        ("ready", "order_ready_pickup"),
     ],
 )
 def test_each_vendor_transition_maps_to_customer_type(
@@ -142,6 +141,55 @@ def test_each_vendor_transition_maps_to_customer_type(
         f"WHERE dedupe_key LIKE '%:{ORDER_PAID}';",
     )
     assert rows == [f"{expected_type}/customer"]
+
+
+def _ready(order_id: str) -> str:
+    return _outbox(
+        f"order-status-changed:{order_id}:ready:whatsapp",
+        "order_status_changed",
+        f'{{"order_id":"{order_id}","to_status":"ready"}}',
+    )
+
+
+def _fulfil(order_id: str, fulfilment: str) -> str:
+    # Wrapped so psql prints no "UPDATE 1" line among the rows the test reads.
+    return (
+        f"WITH changed AS (UPDATE public.orders SET fulfilment = '{fulfilment}' "
+        f"WHERE id = '{order_id}' RETURNING 1) SELECT 1 FROM changed WHERE false;"
+    )
+
+
+@pytest.mark.parametrize(
+    ("fulfilment", "expected_type"),
+    [("pickup", "order_ready_pickup"), ("delivery", "order_ready_delivery")],
+)
+def test_ready_wording_follows_how_the_order_reaches_the_buyer(
+    db: PgConn, fulfilment: str, expected_type: str
+) -> None:
+    rows = _tx(
+        db,
+        _fulfil(ORDER_PAID, fulfilment)
+        + _ready(ORDER_PAID)
+        + "SELECT string_agg(type || '|' || i18n_key || '|' || audience || '|' || link_path, ',') "
+        f"FROM public.in_app_notifications WHERE dedupe_key LIKE '%:{ORDER_PAID}';",
+    )
+    assert rows == [
+        f"{expected_type}|notifications.inApp.customer.{expected_type}"
+        f"|customer|/account/orders/{ORDER_PAID}"
+    ]
+
+
+def test_mixed_pickup_and_delivery_orders_each_get_their_own_wording(db: PgConn) -> None:
+    rows = _tx(
+        db,
+        _fulfil(ORDER_PAID, "delivery")
+        + _fulfil(ORDER_PENDING, "pickup")
+        + _ready(ORDER_PAID)
+        + _ready(ORDER_PENDING)
+        + "SELECT string_agg(dedupe_key, ',' ORDER BY dedupe_key) "
+        "FROM public.in_app_notifications WHERE dedupe_key LIKE 'order_ready%';",
+    )
+    assert rows == [f"order_ready_delivery:{ORDER_PAID},order_ready_pickup:{ORDER_PENDING}"]
 
 
 def test_order_placed_notifies_vendor_and_customer(db: PgConn) -> None:
@@ -167,11 +215,8 @@ def test_order_placed_notifies_vendor_and_customer(db: PgConn) -> None:
 def test_twin_lifecycle_rows_dedupe_and_pickup_secrets_are_not_copied(db: PgConn) -> None:
     rows = _tx(
         db,
-        _outbox(
-            f"order-status-changed:{ORDER_PAID}:ready:whatsapp",
-            "order_status_changed",
-            f'{{"order_id":"{ORDER_PAID}","to_status":"ready"}}',
-        )
+        _fulfil(ORDER_PAID, "pickup")
+        + _ready(ORDER_PAID)
         + _outbox(
             f"order_ready_pickup:{ORDER_PAID}:whatsapp",
             "order_ready_pickup",
