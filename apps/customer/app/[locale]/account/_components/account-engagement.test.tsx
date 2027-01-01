@@ -14,6 +14,10 @@ import accountMessages from "../../../../../../packages/i18n/messages/en/account
 import { AccountNav } from "./account-nav";
 import { AccountOverview } from "./account-overview";
 
+vi.mock("../../../../lib/pilot-hide-context", () => ({
+  usePilotHideConfig: () => ({ wishlist: true }),
+}));
+
 vi.mock("next/navigation", () => ({
   usePathname: () => "/en/account",
   useSearchParams: () => new URLSearchParams(),

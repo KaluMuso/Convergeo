@@ -754,3 +754,19 @@ it("stops old-account wishlist side effects when notice revalidation observes a 
   expect(upsertWishlistLocal).not.toHaveBeenCalled();
   expect(syncWishlistWithServer).not.toHaveBeenCalled();
 });
+
+it("saves the returned product identity from the cart and schedules sync", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json({
+        cart,
+        product_id: "product-a",
+        product_slug: "phone",
+      }),
+    ),
+  );
+  await saveCartItemForLater("listing-1");
+  expect(upsertWishlistLocal).toHaveBeenCalledWith({ productId: "product-a", slug: "phone" });
+  expect(syncWishlistWithServer).toHaveBeenCalled();
+});

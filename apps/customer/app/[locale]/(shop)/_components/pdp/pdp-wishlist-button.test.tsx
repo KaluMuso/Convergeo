@@ -40,11 +40,54 @@ describe("PdpWishlistButton", () => {
     await user.click(button);
     expect(button).toHaveAttribute("aria-pressed", "true");
     expect(button).toHaveAccessibleName("Remove from wishlist");
-    expect(window.localStorage.getItem(WISHLIST_STORAGE_KEY)).toContain(
-      "tecno-spark",
-    );
-    expect(window.localStorage.getItem(WISHLIST_STORAGE_KEY)).toContain(
-      "prod-1",
-    );
+    expect(window.localStorage.getItem(WISHLIST_STORAGE_KEY)).toContain("tecno-spark");
+    expect(window.localStorage.getItem(WISHLIST_STORAGE_KEY)).toContain("prod-1");
   });
+});
+
+it("updates another mounted heart for the same product", async () => {
+  const heart = (
+    <PdpWishlistButton
+      productId="a"
+      productSlug="a"
+      addLabel="Save"
+      removeLabel="Remove"
+      savedAnnounceLabel="Saved"
+    />
+  );
+  render(
+    <>
+      {heart}
+      {heart}
+    </>,
+  );
+  await userEvent.click(screen.getAllByRole("button")[0]!);
+  expect(screen.getAllByRole("button")[1]).toHaveAttribute("aria-pressed", "true");
+});
+
+vi.mock("../../../../../lib/pilot-hide-context", () => ({
+  usePilotHideConfig: () => ({ wishlist: enabled }),
+}));
+
+let enabled = true;
+it("hides the product heart when disabled even for a saved item", () => {
+  enabled = false;
+  try {
+    window.localStorage.setItem(
+      WISHLIST_STORAGE_KEY,
+      JSON.stringify([{ slug: "a", productId: "a" }]),
+    );
+    render(
+      <PdpWishlistButton
+        productId="a"
+        productSlug="a"
+        addLabel="Save"
+        removeLabel="Remove"
+        savedAnnounceLabel="Saved"
+      />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+  } finally {
+    enabled = true;
+  }
 });

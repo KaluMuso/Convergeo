@@ -63,8 +63,16 @@ describe("fetchPilotHideConfig failure handling (#1791)", () => {
   it("shows Ask when the endpoint says it is on", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ask_vergeo: true }) }),
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ ask_vergeo: true }),
+      }),
     );
     expect((await (await load())()).askVergeo).toBe(true);
   });
+});
+
+it("requires an explicit wishlist opt-in even on a failed config read", async () => {
+  expect(parsePilotHideConfig({}).wishlist).toBe(false);
+  expect((await import("./pilot-hide-config")).FAILED_FETCH_PILOT_HIDE_CONFIG.wishlist).toBe(false);
 });

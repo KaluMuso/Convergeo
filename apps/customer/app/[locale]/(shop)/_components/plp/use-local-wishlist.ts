@@ -38,12 +38,15 @@ export function removeWishlistSlug(productSlug: string): void {
  * Browser-local wishlist by product slug, with optional server sync when signed in.
  * Saving an item does not reserve stock or price.
  */
-export function useLocalWishlist(productSlug: string | null): {
+export function useLocalWishlist(
+  productSlug: string | null,
+  productId?: string,
+): {
   isWishlisted: boolean;
   toggleWishlist: () => void;
   enabled: boolean;
 } {
-  const pilotHide = usePilotHideConfig();
+  const { wishlist } = usePilotHideConfig();
   const snapshot = useSyncExternalStore(
     subscribeWishlist,
     getWishlistSnapshot,
@@ -63,17 +66,17 @@ export function useLocalWishlist(productSlug: string | null): {
     if (!productSlug) {
       return;
     }
-    const saved = toggleWishlistLocal({ slug: productSlug });
+    const saved = toggleWishlistLocal({ slug: productSlug, productId });
     emitToastKey(saved ? "wishlistAdded" : "wishlistRemoved", {
       type: saved ? "success" : "info",
     });
     void syncWishlistWithServer();
-  }, [productSlug]);
+  }, [productSlug, productId]);
 
   return {
     isWishlisted,
     toggleWishlist,
-    enabled: mounted && Boolean(productSlug) && pilotHide.wishlist,
+    enabled: mounted && Boolean(productSlug) && wishlist,
   };
 }
 
@@ -84,6 +87,7 @@ export function useLocalWishlistSlugs(): {
   remove: (slug: string) => void;
   clear: () => void;
 } {
+  const { wishlist } = usePilotHideConfig();
   const snapshot = useSyncExternalStore(
     subscribeWishlist,
     getWishlistSnapshot,
@@ -93,18 +97,21 @@ export function useLocalWishlistSlugs(): {
 
   useEffect(() => {
     setMounted(true);
-    void syncWishlistWithServer();
-  }, []);
+    if (wishlist) void syncWishlistWithServer();
+  }, [wishlist]);
 
   const clear = useCallback(() => {
     clearWishlistLocal();
-    void syncWishlistWithServer();
-  }, []);
+    if (wishlist) void syncWishlistWithServer();
+  }, [wishlist]);
 
-  const remove = useCallback((slug: string) => {
-    removeWishlistLocal({ slug });
-    void syncWishlistWithServer();
-  }, []);
+  const remove = useCallback(
+    (slug: string) => {
+      removeWishlistLocal({ slug });
+      if (wishlist) void syncWishlistWithServer();
+    },
+    [wishlist],
+  );
 
   // Stable identity per snapshot: consumers use `slugs` as an effect dependency,
   // and a fresh array each render caused an endless render loop on Saved items

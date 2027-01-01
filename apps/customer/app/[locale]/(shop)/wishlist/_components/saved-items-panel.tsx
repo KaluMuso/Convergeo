@@ -7,6 +7,7 @@ import { LinkButton } from "@vergeo/ui/src/link-button";
 import { Skeleton } from "@vergeo/ui/src/skeleton";
 import { emitToastKey } from "@vergeo/ui/src/toast";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../lib/api-base-url";
@@ -50,13 +51,11 @@ type RowState =
 async function loadProduct(slug: string): Promise<RowState> {
   try {
     const base = getApiBaseUrl();
-    const response = await fetch(
-      `${base}/products/${encodeURIComponent(slug)}`,
-      {
-        credentials: "omit",
-      },
-    );
-    if (response.status === 404) {
+    const response = await fetch(`${base}/products/${encodeURIComponent(slug)}`, {
+      credentials: "omit",
+      cache: "no-store",
+    });
+    if (response.status === 404 || response.status === 410) {
       return { kind: "unavailable", slug };
     }
     if (!response.ok) {
@@ -75,12 +74,20 @@ function lowestInStockListing(product: ProductDetail) {
   if (pool.length === 0) {
     return null;
   }
-  return pool.reduce((best, listing) =>
-    listing.price_ngwee < best.price_ngwee ? listing : best,
+  return pool.reduce((best, listing) => (listing.price_ngwee < best.price_ngwee ? listing : best));
+}
+
+function requiresSelection(listing: ProductDetail["listings"][number]) {
+  return Boolean(
+    listing.variants?.length ||
+    listing.option_groups?.length ||
+    listing.moq > 1 ||
+    (listing.min_steps ?? 1) > 1,
   );
 }
 
 export function SavedItemsPanel({ locale, labels, signedIn }: Props) {
+  const router = useRouter();
   const { slugs, hydrated, remove } = useLocalWishlistSlugs();
   const [rows, setRows] = useState<RowState[]>([]);
   const [cartBusy, setCartBusy] = useState<string | null>(null);
@@ -106,23 +113,44 @@ export function SavedItemsPanel({ locale, labels, signedIn }: Props) {
     };
   }, [hydrated, slugs]);
 
+  async function move(slug: string, listing: ProductDetail["listings"][number]) {
+    setActionError(null);
+    setCartBusy(slug);
+    try {
+      const row = await loadProduct(slug);
+      const live = row.kind === "product" ? lowestInStockListing(row.product) : null;
+      if (
+        !live?.in_stock ||
+        live.id !== listing.id ||
+        live.price_ngwee !== listing.price_ngwee ||
+        requiresSelection(live)
+      ) {
+        setRows((previous) => previous.map((item) => (item.slug === slug ? row : item)));
+        return;
+      }
+      await addCartItem(live.id, 1);
+      remove(slug);
+      router.push("/" + locale + "/cart");
+    } catch {
+      setActionError(labels.loadError);
+      emitToastKey("addToCartFailed", { type: "error" });
+    } finally {
+      setCartBusy(null);
+    }
+  }
+
   const amountLocale = `${locale}-ZM`;
 
   return (
     <section className="space-y-4">
       <header className="space-y-1">
-        <h1 className="font-display text-h1 text-display-ink">
-          {labels.title}
-        </h1>
+        <h1 className="font-display text-h1 text-display-ink">{labels.title}</h1>
         <p className="text-sm text-text-2">{labels.description}</p>
         <p className="text-xs text-text-3" data-testid="saved-items-disclaimer">
           {labels.disclaimer}
         </p>
         {!signedIn ? (
-          <p
-            className="text-xs text-text-2"
-            data-testid="saved-items-signed-out-note"
-          >
+          <p className="text-xs text-text-2" data-testid="saved-items-signed-out-note">
             {labels.signedOutNote}
           </p>
         ) : null}
@@ -135,11 +163,7 @@ export function SavedItemsPanel({ locale, labels, signedIn }: Props) {
       ) : null}
 
       {!hydrated ? (
-        <div
-          className="space-y-3"
-          data-testid="saved-items-loading"
-          aria-busy="true"
-        >
+        <div className="space-y-3" data-testid="saved-items-loading" aria-busy="true">
           <p className="sr-only">{labels.loading}</p>
           <Skeleton height="4rem" />
           <Skeleton height="4rem" />
@@ -185,9 +209,7 @@ export function SavedItemsPanel({ locale, labels, signedIn }: Props) {
                   <div className="min-w-0">
                     <p className="font-mono text-sm text-text-2">{row.slug}</p>
                     <p className="text-sm text-text-2" role="status">
-                      {row.kind === "unavailable"
-                        ? labels.unavailable
-                        : labels.loadError}
+                      {row.kind === "unavailable" ? labels.unavailable : labels.loadError}
                     </p>
                   </div>
                   <button
@@ -244,29 +266,15 @@ export function SavedItemsPanel({ locale, labels, signedIn }: Props) {
                   >
                     {labels.viewProduct}
                   </LinkButton>
-                  {listing && inStock ? (
+                  {listing && inStock && !requiresSelection(listing) ? (
                     <Button
                       type="button"
                       variant="primary"
                       size="md"
                       loading={busy}
                       loadingLabel={labels.movingToCart}
-                      disabled={busy}
-                      onClick={() => {
-                        setActionError(null);
-                        setCartBusy(row.slug);
-                        void addCartItem(listing.id, 1)
-                          .then(() => {
-                            window.location.href = `/${locale}/cart`;
-                          })
-                          .catch(() => {
-                            setActionError(labels.loadError);
-                            emitToastKey("addToCartFailed", { type: "error" });
-                          })
-                          .finally(() => {
-                            setCartBusy(null);
-                          });
-                      }}
+                      disabled={cartBusy !== null}
+                      onClick={() => void move(row.slug, listing)}
                     >
                       {labels.moveToCart}
                     </Button>
@@ -275,10 +283,7 @@ export function SavedItemsPanel({ locale, labels, signedIn }: Props) {
                     type="button"
                     className="inline-flex min-h-11 items-center rounded border border-border px-3 text-sm font-medium text-text"
                     onClick={() => remove(row.slug)}
-                    aria-label={labels.removeLabel.replace(
-                      "{name}",
-                      row.product.name,
-                    )}
+                    aria-label={labels.removeLabel.replace("{name}", row.product.name)}
                   >
                     {labels.remove}
                   </button>

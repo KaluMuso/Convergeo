@@ -299,7 +299,10 @@ export function SearchProductCard({
   const distance = distanceLabel(hit, labels);
   const openStatus = openNowLabel(hit, labels);
   const slug = typeof hit.slug === "string" && hit.slug.trim() ? hit.slug : null;
-  const { isWishlisted, toggleWishlist, enabled } = useLocalWishlist(slug);
+  const { isWishlisted, toggleWishlist, enabled } = useLocalWishlist(
+    slug,
+    hit.entity_kind === "product" ? hit.entity_id : undefined,
+  );
   const wishlistLabel = isWishlisted ? labels.wishlistRemove : labels.wishlist;
   const offerLabel =
     hit.offer_badge && labels.offerBadge
