@@ -245,6 +245,8 @@ EXPECTATIONS: TableExpectations = {
     # (`areas_public_select` USING active, plus admin select). Writes are
     # service_role only. `updated_at` makes the update probe a privilege check.
     "areas": {persona: select_only() for persona in Persona},
+    # Private supplier invoice photos: service role only, no browser role can touch it.
+    "vendor_supplier_invoices": {persona: deny_all() for persona in Persona},
     # Directed road-km pairs: authenticated SELECT + admin-only policy
     # (non-admins see zero rows → permit). No client write grant. No generic
     # update-probe column, so `UPDATE … SET id = id WHERE false` errors on the

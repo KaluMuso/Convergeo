@@ -34,3 +34,6 @@ async function readFeatureFlag(
 }
 
 export { readFeatureFlag };
+
+/** Private supplier invoice photo upload — missing `feature_flags` row is OFF. */
+export const SUPPLIER_INVOICE_UPLOAD_FLAG = "supplier_invoice_upload";
