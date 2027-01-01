@@ -7,21 +7,24 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Literal, Protocol, cast
+from typing import Any, Literal, NoReturn, Protocol, cast
 
 from app.errors import AppError
 from app.services.commissions.engine import commission_for_refunded_item
 from app.services.coupons.rules import refund_discount_share_ngwee
 from app.services.escrow.order_money_gate import (
+    REFUND_GATE_LOST,
     OrderMoneyGateError,
     decide_refund_phase_under_gate,
+    refund_posting_guard_sql,
+    release_unused_refund_gate,
 )
 from app.services.escrow.release_accounting import (
     ReleaseAccountingError,
     delivery_revenue_held_ngwee,
     summarize_order_release_ledger,
 )
-from app.services.ledger.engine import post_transaction
+from app.services.ledger.engine import LedgerError, post_transaction
 from app.services.ledger.templates import LedgerTemplate
 from app.services.offers.returns_guard import assert_service_booking_not_consumed
 from app.services.payouts.gate import (
@@ -348,6 +351,9 @@ def _post_pre_release_ledger(
             refund_id=refund_id,
             refund_ngwee=lane1.refund_ngwee,
             promo_return_ngwee=promo_return_ngwee,
+            precondition_sql=refund_posting_guard_sql(
+                order_id, replay_key=f"{ledger_key_base}-ledger"
+            ),
         )
         txn_ids.append(posted.id)
     else:
@@ -363,6 +369,9 @@ def _post_pre_release_ledger(
             restocking_fee_ngwee=lane2.restocking_fee_ngwee,
             vendor_id=vendor_id,
             promo_return_ngwee=promo_return_ngwee,
+            precondition_sql=refund_posting_guard_sql(
+                order_id, replay_key=f"{ledger_key_base}-ledger"
+            ),
         )
         txn_ids.append(posted.id)
     return tuple(txn_ids)
@@ -653,18 +662,26 @@ def _complete_refund_money_path(
         )
         ledger_ids.append(posted.id)
     elif phase == RefundPhase.PRE_RELEASE:
-        ledger_ids.extend(
-            _post_pre_release_ledger(
-                lane=lane,
-                refund_id=refund_id,
-                ledger_key_base=ledger_key_base,
-                order_id=order_id,
-                vendor_id=vendor_id,
-                lane1=lane1,
-                lane2=lane2,
-                promo_return_ngwee=promo_return,
+        try:
+            ledger_ids.extend(
+                _post_pre_release_ledger(
+                    lane=lane,
+                    refund_id=refund_id,
+                    ledger_key_base=ledger_key_base,
+                    order_id=order_id,
+                    vendor_id=vendor_id,
+                    lane1=lane1,
+                    lane2=lane2,
+                    promo_return_ngwee=promo_return,
+                )
             )
-        )
+        except LedgerError as exc:
+            # Any other failure leaves the row processing, so the same key can retry.
+            if REFUND_GATE_LOST not in str(exc):
+                raise
+            _refuse_refund_after_lost_claim(
+                service_client, order_id=order_id, refund_id=refund_id, breakdown=breakdown
+            )
     else:
         ledger_ids.append(
             _post_post_release_clawback(
@@ -717,22 +734,56 @@ def _complete_refund_money_path(
 
 
 def _mark_refund_failed_for_cap(
-    service_client: ServiceRoleClient, *, refund_id: str, breakdown: dict[str, Any]
+    service_client: ServiceRoleClient,
+    *,
+    refund_id: str,
+    breakdown: dict[str, Any],
+    reason: str = "refund_exceeds_paid",
 ) -> None:
-    """Best-effort ``failed`` marking for a refund the cap rejected.
+    """Best-effort ``failed`` marking for a refund the cap (or the escrow gate) rejected.
 
     If this write errors the row stays ``processing``; that is safe because a
     same-key retry resumes through ``_resume_processing_refund``, which re-checks the
     cap before doing anything. The caller still raises the original cap error.
     """
     failed_breakdown = dict(breakdown)
-    failed_breakdown["rejected_reason"] = "refund_exceeds_paid"
+    failed_breakdown["rejected_reason"] = reason
     try:
         service_client.client.table("refunds").update(
             {"status": "failed", "breakdown": failed_breakdown}
-        ).eq("id", refund_id).execute()
+        ).eq("id", refund_id).eq("status", "processing").execute()
     except Exception:
         logger.exception("could not mark capped refund %s failed", refund_id)
+
+
+def _give_back_refund_gate(order_id: str) -> None:
+    """A refused refund must not keep the escrow claimed. Never masks the refusal itself."""
+    try:
+        release_unused_refund_gate(order_id)
+    except OrderMoneyGateError:
+        logger.exception(
+            "refused refund kept its escrow claim",
+            extra={"alert": "refund_gate_not_released", "order_id": order_id},
+        )
+
+
+def _refuse_refund_after_lost_claim(
+    service_client: ServiceRoleClient,
+    *,
+    order_id: str,
+    refund_id: str,
+    breakdown: dict[str, Any],
+) -> NoReturn:
+    """The shop's release took the escrow first: stop before any posting or payout."""
+    _mark_refund_failed_for_cap(
+        service_client, refund_id=refund_id, breakdown=breakdown, reason=REFUND_GATE_LOST
+    )
+    raise AppError(
+        "release_in_progress",
+        "The shop's payment went first, so this refund was not made. Start a new refund",
+        409,
+        {"order_id": order_id, "refund_id": refund_id},
+    )
 
 
 def _resume_processing_refund(
@@ -1150,6 +1201,7 @@ def execute_refund(
                 + summary.advance_recovered_ngwee
             )
             if refund_amount + coupon_share.promo_return_ngwee > remaining_escrow_ngwee:
+                _give_back_refund_gate(order_id)
                 raise AppError(
                     "refund_exceeds_escrow",
                     "Refund amount exceeds remaining escrow for this order",
@@ -1178,9 +1230,11 @@ def execute_refund(
         # would make us reject our own refund. Return/resume the winner instead.
         # Any other (genuine) overrun, or no same-key row, still fails closed.
         if getattr(exc, "code", None) != "refund_exceeds_paid":
+            _give_back_refund_gate(order_id)
             raise
         winner = _find_existing_refund(service_client, source_key=source_key)
         if winner is None:
+            _give_back_refund_gate(order_id)
             raise
         return _return_or_resume_same_key(
             service_client,
@@ -1259,9 +1313,11 @@ def execute_refund(
         # Source-key unique index rejected a concurrent/retried second insert for
         # this caller. Resume the winner if mid-flight; return completed as-is.
         if getattr(exc, "code", None) != _UNIQUE_VIOLATION:
+            _give_back_refund_gate(order_id)
             raise
         raced = _find_existing_refund(service_client, source_key=source_key)
         if raced is None:
+            _give_back_refund_gate(order_id)
             raise
         return _return_or_resume_same_key(
             service_client,
@@ -1288,6 +1344,7 @@ def execute_refund(
         )
     except AppError:
         _mark_refund_failed_for_cap(service_client, refund_id=refund_id, breakdown=breakdown)
+        _give_back_refund_gate(order_id)
         raise
 
     return _complete_refund_money_path(

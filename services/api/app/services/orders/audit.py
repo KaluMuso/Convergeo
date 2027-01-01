@@ -16,6 +16,19 @@ ORDER_ACTOR_GUC = "app.order_actor"
 ORDER_NOTE_GUC = "app.order_note"
 
 
+def order_row_share_lock_sql(order_sql: str) -> str:
+    """Take the orders row ``FOR KEY SHARE`` (no rows returned).
+
+    Every money path that takes the ``order_escrow`` advisory lock must take the order row
+    first: ``transition_order`` locks the row ``FOR UPDATE`` and then the advisory lock, so
+    the reverse order deadlocks. ``order_sql`` is an already-validated uuid literal.
+    """
+    return (
+        "DO $ks_order$ BEGIN PERFORM 1 FROM public.orders "
+        f"WHERE id = {order_sql} FOR KEY SHARE; END $ks_order$;"
+    )
+
+
 def sql_literal(value: str) -> str:
     escaped = value.replace("'", "''")
     return f"'{escaped}'"

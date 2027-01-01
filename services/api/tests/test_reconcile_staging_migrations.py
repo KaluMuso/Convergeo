@@ -239,6 +239,8 @@ PENDING_REPAIR_VERSIONS = {
     "20261223220000",
     # One flag per person per Q&A item (additive, documented down).
     "20261223221000",
+    # Disputes order money lock (additive, documented down).
+    "20261224090000",
 }
 
 

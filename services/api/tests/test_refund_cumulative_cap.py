@@ -66,6 +66,7 @@ def _env(fake: FakeSupabaseClient, summary: OrderReleaseLedgerSummary) -> Iterat
         ),
         patch("app.services.refunds.execute.summarize_order_release_ledger", return_value=summary),
         patch("app.services.refunds.execute.delivery_revenue_held_ngwee", return_value=5_000),
+        patch("app.services.refunds.execute.release_unused_refund_gate"),
     ):
         yield post
 

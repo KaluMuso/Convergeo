@@ -33,7 +33,9 @@ import json
 import os
 import re
 import threading
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 
@@ -219,14 +221,97 @@ def _format_error(exc: Exception) -> str:
     return message or exc.__class__.__name__
 
 
+# --------------------------------------------------------------------------- #
+# Several scripts, one transaction.
+# --------------------------------------------------------------------------- #
+
+# A script's own ``BEGIN;`` / ``COMMIT;`` control line. PL/pgSQL blocks open with a bare
+# ``BEGIN`` (no semicolon) and close with ``END``, so they never match.
+_TXN_CONTROL_RE = re.compile(r"^[ \t]*(?:BEGIN|COMMIT);", re.IGNORECASE | re.MULTILINE)
+_ABORTED = "current transaction is aborted: an earlier statement in it failed"
+
+
+class SqlTransactionError(RuntimeError):
+    """The shared transaction could not be opened or committed; nothing was written."""
+
+
+@dataclass(slots=True)
+class _OpenTransaction:
+    connection: Connection[Any]
+    failed: bool = False
+
+
+_open_transaction: ContextVar[_OpenTransaction | None] = ContextVar(
+    "vergeo5_open_sql_transaction", default=None
+)
+
+
+@contextmanager
+def sql_transaction() -> Iterator[None]:
+    """Run every ``run_sql_script`` in the block in ONE transaction: all or nothing.
+
+    Scripts keep their contract (rows, ``ok``/``error``), but their own ``BEGIN;`` and
+    ``COMMIT;`` lines are dropped, so locks taken by the first script are held to the end
+    of the block. An exception leaving the block, or any failed script even if its caller
+    ignored the failure, rolls everything back. Not nestable: a second transaction inside
+    the first would silently change what "committed" means, so it is refused.
+
+    Keep network calls out of the block: it holds a pooled connection and row locks.
+    """
+    if _open_transaction.get() is not None:
+        raise SqlTransactionError("sql_transaction cannot be nested")
+    try:
+        pool = _get_pool(resolve_db_url())
+        connection_scope = pool.connection()
+        conn = connection_scope.__enter__()
+    except Exception as exc:
+        raise SqlTransactionError(_format_error(exc)) from exc
+    state = _OpenTransaction(conn)
+    token = _open_transaction.set(state)
+    try:
+        conn.execute("BEGIN")
+        yield
+        if state.failed:
+            raise SqlTransactionError(_ABORTED)
+        conn.execute("COMMIT")
+    except BaseException as exc:
+        try:
+            conn.rollback()
+        except psycopg.Error:  # connection already lost: the server rolled back
+            pass
+        if isinstance(exc, psycopg.Error):
+            raise SqlTransactionError(_format_error(exc)) from exc
+        raise
+    finally:
+        _open_transaction.reset(token)
+        connection_scope.__exit__(None, None, None)
+
+
+def _run_in_open_transaction(state: _OpenTransaction, script: str) -> SqlResult:
+    if state.failed:
+        return SqlResult(ok=False, rows=[], error=_ABORTED)
+    try:
+        with state.connection.cursor() as cursor:
+            cursor.execute(_TXN_CONTROL_RE.sub("", script))
+            return SqlResult(ok=True, rows=_gather_rows(cursor))
+    except psycopg.Error as exc:
+        state.failed = True
+        return SqlResult(ok=False, rows=[], error=_format_error(exc))
+
+
 def run_sql_script(script: str) -> SqlResult:
     """Execute ``script`` as one transaction on one pooled connection.
+
+    Inside ``sql_transaction()`` it joins that transaction instead of opening its own.
 
     Mirrors the historical psql ``-At`` / ``ON_ERROR_STOP=1`` contract: on success,
     the concatenated projected rows are returned; on any failure the whole
     transaction is rolled back and ``ok=False`` is returned with the Postgres error
     text (so callers' substring checks on ``.error`` keep working).
     """
+    open_transaction = _open_transaction.get()
+    if open_transaction is not None:
+        return _run_in_open_transaction(open_transaction, script)
     dsn = resolve_db_url()
     try:
         pool = _get_pool(dsn)

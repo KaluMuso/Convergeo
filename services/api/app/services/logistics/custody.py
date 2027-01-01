@@ -189,7 +189,7 @@ COMMIT;
 
 def book_remitted_orders(*, remittance_id: str, actor_id: str) -> dict[str, str]:
     """Book each remitted order's COD collection in the ledger (idempotent, retryable)."""
-    from app.services.payments.cod import CodError, confirm_cod_collection
+    from app.services.payments.cod import confirm_cod_collection
 
     remittance_sql = sql_uuid(remittance_id, "remittance_id")
     rows = json_rows(
@@ -210,7 +210,9 @@ ORDER BY d.order_id;
                 note=f"[cod] courier remittance {remittance_id}",
             )
             bookings[order_id] = "booked" if result.created else "already_booked"
-        except CodError as exc:
+        except AppError as exc:
+            # CodError and the cash-booking guards (door payment, release) are AppErrors:
+            # report their own code, not a generic failure.
             bookings[order_id] = exc.code
         except Exception:
             logger.exception("COD booking after remittance failed", extra={"order_id": order_id})
