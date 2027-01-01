@@ -19,6 +19,7 @@ import {
   requiresListingEvidence,
   type ListingFieldValues,
 } from "./listing-fields";
+import { useDraftField } from "./product-draft";
 
 import type { createListingClient } from "../_lib/listing-client";
 import type { CategoryOption, ListingCreateResponse } from "../_lib/types";
@@ -97,14 +98,15 @@ export function QuickListForm({
   onRequestCatalog,
   labels,
 }: QuickListFormProps) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [categoryId, setCategoryId] = useState("");
+  const [title, setTitle] = useDraftField("title", "");
+  const [description, setDescription] = useDraftField("quickDescription", "");
+  const [categoryId, setCategoryId] = useDraftField("quickCategoryId", "");
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [categoryStatus, setCategoryStatus] = useState<"loading" | "ready" | "error">("loading");
   // Normal vendors can only create standalone (One-off) drafts here, so they
   // start on Class D; admins keep the full picker and its Class C default.
-  const [fields, setFields] = useState<ListingFieldValues>(
+  const [fields, setFields] = useDraftField(
+    "quickFields",
     showProductClassSelect ? DEFAULT_FIELDS : { ...DEFAULT_FIELDS, productClass: "D" },
   );
   const [submitting, setSubmitting] = useState(false);
@@ -117,7 +119,6 @@ export function QuickListForm({
     let cancelled = false;
     setCategoryStatus("loading");
     setCategories([]);
-    setCategoryId("");
     void client.listCategories().then(
       (items) => {
         if (!cancelled) {

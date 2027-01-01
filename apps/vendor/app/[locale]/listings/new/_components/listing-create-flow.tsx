@@ -5,7 +5,7 @@ import { notify } from "@vergeo/ui/src/toast";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { VendorErrorState } from "../../../_components/async-state";
 import { canUseWholesaleCapabilities, isAuditableApproved } from "../../../_lib/kyc-integrity";
@@ -26,10 +26,17 @@ import { Spinner, Switch, Tabs } from "../_lib/ui";
 import { AttachForm } from "./attach-form";
 import { CanonicalSearch } from "./canonical-search";
 import { NewCanonicalForm } from "./new-canonical-form";
+import {
+  clearDraft,
+  draftKey,
+  ProductDraftProvider,
+  useDraftField,
+  useProductDraft,
+} from "./product-draft";
 import { QuickListForm } from "./quick-list-form";
 
 import type { KycApplication } from "../../../onboarding/_lib/types";
-import type { ListingCreateResponse, SuggestItem } from "../_lib/types";
+import type { ListingCreateResponse } from "../_lib/types";
 
 type ListingCreateFlowProps = {
   locale: string;
@@ -38,26 +45,151 @@ type ListingCreateFlowProps = {
 type FlowTab = "attach" | "new_canonical" | "quick_list";
 
 export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
+  const { session, loading: sessionLoading } = useSession();
+  const lastKey = useRef<string | null>(null);
+  useEffect(() => {
+    if (!sessionLoading && !session) {
+      clearDraft(lastKey.current);
+      lastKey.current = null;
+    }
+  }, [sessionLoading, session]);
+  return (
+    <AccountFlow
+      key={session?.user?.id}
+      locale={locale}
+      session={session}
+      sessionLoading={sessionLoading}
+      lastKey={lastKey}
+    />
+  );
+}
+
+function AccountFlow({
+  locale,
+  session,
+  sessionLoading,
+  lastKey,
+}: ListingCreateFlowProps & {
+  session: ReturnType<typeof useSession>["session"];
+  sessionLoading: boolean;
+  lastKey: { current: string | null };
+}) {
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
   const router = useRouter();
-  const { session, loading: sessionLoading } = useSession();
-  const [activeTab, setActiveTab] = useState<FlowTab>("attach");
-  const [selectedProduct, setSelectedProduct] = useState<SuggestItem | null>(null);
   const [kycApp, setKycApp] = useState<KycApplication | null>(null);
   const [loadingTier, setLoadingTier] = useState(true);
   const [kycErrorKey, setKycErrorKey] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
+  const kycClient = useMemo(() => createKycClient(getToken), [getToken]);
+
+  const storageKey = draftKey(session?.user?.id, kycApp?.vendor_id);
+  useEffect(() => {
+    if (storageKey) lastKey.current = storageKey;
+  }, [lastKey, storageKey]);
+
+  const signedIn = Boolean(session);
+  useEffect(() => {
+    if (sessionLoading) {
+      return;
+    }
+    if (!signedIn) {
+      setLoadingTier(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingTier(true);
+    setKycErrorKey(null);
+    void kycClient
+      .getApplication()
+      .then((app: KycApplication) => {
+        if (!cancelled) {
+          setKycApp(app);
+        }
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setKycApp(null);
+          setKycErrorKey(vendorErrorMessageKey(caught, "listings"));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadingTier(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kycClient, reloadKey, signedIn, sessionLoading]);
+
+  if (sessionLoading || loadingTier) {
+    return (
+      <div className="flex min-h-[50dvh] items-center justify-center">
+        <Spinner label={t("listings.loading")} />
+      </div>
+    );
+  }
+
+  if (!session) {
+    router.replace(`/${locale}/login`);
+    return (
+      <div
+        className="flex min-h-[50dvh] flex-col items-center justify-center gap-3 px-4 text-center"
+        role="status"
+        data-testid="listing-create-sign-in-redirect"
+      >
+        <p className="text-sm text-text-2">{t("listings.new.signInRedirect")}</p>
+        <Spinner label={t("listings.new.signInRedirect")} />
+      </div>
+    );
+  }
+
+  if (kycErrorKey) {
+    return (
+      <VendorErrorState
+        title={t(kycErrorKey as "listings.errors.permissionDenied")}
+        body={t("listings.errors.retryHint")}
+        retryLabel={tCommon("common.retry")}
+        onRetry={() => setReloadKey((value) => value + 1)}
+      />
+    );
+  }
+
+  return (
+    <ProductDraftProvider key={storageKey} storageKey={storageKey}>
+      <ProductForms locale={locale} session={session} kycApp={kycApp} />
+    </ProductDraftProvider>
+  );
+}
+
+function ProductForms({
+  locale,
+  session,
+  kycApp,
+}: ListingCreateFlowProps & {
+  session: NonNullable<ReturnType<typeof useSession>["session"]>;
+  kycApp: KycApplication | null;
+}) {
+  const { draft, update, clear } = useProductDraft();
+  const showProductClassSelect = useCanPickListingProductClass(session);
+  const activeTab = draft.tab === "quick_list" && !showProductClassSelect ? "attach" : draft.tab;
+  const setActiveTab = (tab: FlowTab) => update((prev) => ({ ...prev, tab }));
+  const [productId, setProductId] = useDraftField("productId", "");
+  const changeProduct = () => update(({ attachFields: _fields, productId: _id, ...rest }) => rest);
+  const t = useTranslations("vendor");
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   // Colour/size options are set on the edit screen (variant photos need the
   // listing's uploaded images), so opting in routes there after creation.
-  const [wantsOptions, setWantsOptions] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [wantsOptions, setWantsOptions] = useDraftField("wantsOptions", false);
 
   const getToken = useCallback(() => session?.access_token ?? null, [session?.access_token]);
   const listingClient = useMemo(() => createListingClient(getToken), [getToken]);
   const aiMediaClient = useMemo(() => createAiMediaClient(getToken), [getToken]);
-  const kycClient = useMemo(() => createKycClient(getToken), [getToken]);
 
   const wholesaleEnabled = kycApp
     ? canUseWholesaleCapabilities({
@@ -94,8 +226,6 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
     [t],
   );
 
-  const showProductClassSelect = useCanPickListingProductClass(session);
-
   // Real reasons for refusals that used to read "check your internet".
   const errorsByCode = useMemo(
     () => ({
@@ -117,45 +247,12 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
     [t],
   );
 
-  useEffect(() => {
-    if (sessionLoading) {
-      return;
-    }
-    if (!session) {
-      setLoadingTier(false);
-      return;
-    }
-    let cancelled = false;
-    setLoadingTier(true);
-    setKycErrorKey(null);
-    void kycClient
-      .getApplication()
-      .then((app: KycApplication) => {
-        if (!cancelled) {
-          setKycApp(app);
-        }
-      })
-      .catch((caught: unknown) => {
-        if (!cancelled) {
-          setKycApp(null);
-          setKycErrorKey(vendorErrorMessageKey(caught, "listings"));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoadingTier(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [kycClient, reloadKey, session, sessionLoading]);
-
   const handleSuccess = (
     response: ListingCreateResponse,
     mode: FlowTab,
     requiresEvidence: boolean,
   ) => {
+    clear();
     const message = requiresEvidence
       ? t("listings.success.evidence")
       : mode === "new_canonical"
@@ -172,50 +269,17 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
     }, 1200);
   };
 
-  if (sessionLoading || loadingTier) {
-    return (
-      <div className="flex min-h-[50dvh] items-center justify-center">
-        <Spinner label={t("listings.loading")} />
-      </div>
-    );
-  }
-
-  if (!session) {
-    router.replace(`/${locale}/login`);
-    return (
-      <div
-        className="flex min-h-[50dvh] flex-col items-center justify-center gap-3 px-4 text-center"
-        role="status"
-        data-testid="listing-create-sign-in-redirect"
-      >
-        <p className="text-sm text-text-2">{t("listings.new.signInRedirect")}</p>
-        <Spinner label={t("listings.new.signInRedirect")} />
-      </div>
-    );
-  }
-
-  if (kycErrorKey) {
-    return (
-      <VendorErrorState
-        title={t(kycErrorKey as "listings.errors.permissionDenied")}
-        body={t("listings.errors.retryHint")}
-        retryLabel={tCommon("common.retry")}
-        onRetry={() => setReloadKey((value) => value + 1)}
-      />
-    );
-  }
-
   const allTabs = [
     {
       key: "attach",
       label: t("listings.tabs.attach"),
       panel: (
         <div className="flex flex-col gap-4">
-          {!selectedProduct ? (
+          {!productId ? (
             <CanonicalSearch
               client={listingClient}
               selectedId={null}
-              onSelect={setSelectedProduct}
+              onSelect={(item) => setProductId(item.entity_id)}
               labels={{
                 placeholder: t("listings.attach.searchPlaceholder"),
                 searching: t("listings.attach.searching"),
@@ -229,13 +293,13 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
               <button
                 type="button"
                 className="min-h-11 self-start text-sm text-primary"
-                onClick={() => setSelectedProduct(null)}
+                onClick={() => changeProduct()}
               >
                 {t("listings.attach.changeProduct")}
               </button>
               <AttachForm
                 client={listingClient}
-                productId={selectedProduct.entity_id}
+                productId={productId}
                 wholesaleEnabled={wholesaleEnabled}
                 showProductClassSelect={showProductClassSelect}
                 onSuccess={(response, requiresEvidence) =>
@@ -354,7 +418,7 @@ export function ListingCreateFlow({ locale }: ListingCreateFlowProps) {
           onError={setError}
           onRequestCatalog={() => {
             setActiveTab("attach");
-            setSelectedProduct(null);
+            changeProduct();
             setError(null);
           }}
           labels={{

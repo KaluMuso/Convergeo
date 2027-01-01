@@ -6,7 +6,6 @@ import {
   isElectronicsCategory,
   isReservedElectronicsSpecKey,
   mergeElectronicsAndFreeformSpec,
-  type ElectronicsSpecFormValues,
 } from "@vergeo/config";
 import { CategorySelection, categoryPath } from "@vergeo/ui/src/category-selection";
 import { useTranslations } from "next-intl";
@@ -20,7 +19,7 @@ import {
 } from "../_lib/listing-form-focus";
 import { Button, FormField, Input, Spinner } from "../_lib/ui";
 
-import { buildCanonicalSpec, type DetailEntry } from "./canonical-details";
+import { buildCanonicalSpec } from "./canonical-details";
 import { CanonicalDetailsFields, type CanonicalDetailsLabels } from "./canonical-details-fields";
 import { CommissionBanner } from "./commission-banner";
 import { ElectronicsSpecFields, type ElectronicsSpecLabels } from "./electronics-spec-fields";
@@ -30,9 +29,9 @@ import {
   listingFieldErrors,
   parseListingFieldValues,
   requiresListingEvidence,
-  type ListingFieldValues,
 } from "./listing-fields";
 import { PhotoDraftPanel, type PhotoDraftClient, type PhotoDraftLabels } from "./photo-draft-panel";
+import { useDraftField } from "./product-draft";
 
 import type { createListingClient } from "../_lib/listing-client";
 import type { CategoryOption, ListingCreateResponse } from "../_lib/types";
@@ -91,14 +90,16 @@ export function NewCanonicalForm({
   const taxonomyText = useTranslations("common.categorySelection");
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
-  const [productName, setProductName] = useState("");
-  const [description, setDescription] = useState("");
-  const [details, setDetails] = useState<DetailEntry[]>([]);
-  const [electronicsSpec, setElectronicsSpec] =
-    useState<ElectronicsSpecFormValues>(EMPTY_ELECTRONICS_SPEC);
-  const [brand, setBrand] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [fields, setFields] = useState<ListingFieldValues>(DEFAULT_LISTING_FIELDS);
+  const [productName, setProductName] = useDraftField("productName", "");
+  const [description, setDescription] = useDraftField("description", "");
+  const [details, setDetails] = useDraftField("details", []);
+  const [electronicsSpec, setElectronicsSpec] = useDraftField(
+    "electronicsSpec",
+    EMPTY_ELECTRONICS_SPEC,
+  );
+  const [brand, setBrand] = useDraftField("brand", "");
+  const [categoryId, setCategoryId] = useDraftField("categoryId", "");
+  const [fields, setFields] = useDraftField("fields", DEFAULT_LISTING_FIELDS);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
