@@ -53,7 +53,12 @@ describe("PDP gallery under the CI perf image fixture", () => {
     expect(main?.getAttribute("src")).toBe("/api/ci-perf-media?width=720");
     expect(main?.getAttribute("loading")).toBe("eager");
     expect(main?.style.opacity).toBe("1");
-    expect((await screen.findAllByTestId("gallery-thumb-0")).length).toBeGreaterThan(0);
+    expect(main?.srcset.match(/\d+w/g)).toEqual(["360w", "720w", "1080w"]);
+    for (const button of await screen.findAllByTestId("gallery-thumb-0")) {
+      const thumb = button.querySelector("img");
+      expect(thumb?.sizes).toMatch(/^(60|100)px$/);
+      expect(thumb?.srcset.match(/\d+w/g)).toEqual(["96w", "160w", "240w", "360w"]);
+    }
     fireEvent.pointerEnter(root.querySelector(".group")!);
   });
 

@@ -46,6 +46,7 @@ export function ciPerfMediaUrl(publicId: string, width: number): string | null {
   // The home hero and lightbox request 1440px and 2160px respectively. Map
   // only those known requests to the largest genuine owned fixture variant.
   if (width === 1440 || width === 2160) return `${CI_PERF_MEDIA_PATH}?width=1200`;
-  if (![24, 360, 720, 1080, 1200].includes(width)) throw new Error("Unsupported CI fixture width");
+  if (![24, 96, 160, 240, 360, 720, 1080, 1200].includes(width))
+    throw new Error("Unsupported CI fixture width");
   return `${CI_PERF_MEDIA_PATH}?width=${width}`;
 }

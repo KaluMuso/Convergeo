@@ -2,7 +2,7 @@
 
 import { useCallback, useState, type CSSProperties } from "react";
 
-import { cldLqipUrl, cldSrcSet, cldUrl } from "./cloudinary-url";
+import { cldLqipUrl, cldSrcSet, cldUrl, THUMBNAIL_WIDTHS } from "./cloudinary-url";
 
 const DEFAULT_SIZES = "(max-width: 360px) 100vw, (max-width: 720px) 50vw, 33vw";
 
@@ -10,6 +10,7 @@ export type CloudinaryImageProps = {
   publicId: string;
   alt: string;
   width?: number;
+  thumbnail?: boolean;
   sizes?: string;
   ratio?: number | `${number}/${number}`;
   priority?: boolean;
@@ -64,7 +65,8 @@ const shimmerStyle: CSSProperties = {
 export function CloudinaryImage({
   publicId,
   alt,
-  width = 720,
+  thumbnail = false,
+  width = thumbnail ? 160 : 720,
   sizes = DEFAULT_SIZES,
   ratio,
   priority = false,
@@ -152,7 +154,14 @@ export function CloudinaryImage({
       <img
         ref={imgRef}
         src={src}
-        srcSet={src ? cldSrcSet(publicId, { cloudName }) : undefined}
+        srcSet={
+          src
+            ? cldSrcSet(publicId, {
+                cloudName,
+                widths: thumbnail ? THUMBNAIL_WIDTHS : undefined,
+              })
+            : undefined
+        }
         sizes={sizes}
         width={width}
         height={intrinsicHeight}

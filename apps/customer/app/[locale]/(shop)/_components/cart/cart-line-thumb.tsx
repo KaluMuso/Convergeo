@@ -23,7 +23,7 @@ export function CartLineThumb({
         <CloudinaryImageStatic
           publicId={id}
           alt=""
-          width={size * 2}
+          thumbnail
           ratio="1/1"
           sizes={`${size}px`}
           className="h-full w-full object-cover"

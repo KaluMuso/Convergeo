@@ -16,7 +16,10 @@ describe("CartLineThumb", () => {
   it("shows the product picture when there is one", () => {
     const { container } = render(<CartLineThumb publicId="shop/tote" />);
     expect(screen.getByTestId("cart-thumb")).toHaveAttribute("data-has-image", "true");
-    expect(container.querySelector("img")).not.toBeNull();
+    const image = container.querySelector("img");
+    expect(image).toHaveAttribute("sizes", "56px");
+    expect(image).toHaveAttribute("src", expect.stringContaining("w_160/"));
+    expect(image?.srcset.match(/\d+w/g)).toEqual(["96w", "160w", "240w", "360w"]);
   });
 
   it("shows a placeholder, not a broken image, when there is none", () => {

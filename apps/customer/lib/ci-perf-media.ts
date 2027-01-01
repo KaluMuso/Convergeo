@@ -22,7 +22,7 @@ export async function handleCiPerfMedia(
   const width = url.searchParams.get("width");
   if (
     url.searchParams.getAll("width").length !== 1 ||
-    !/^(24|360|720|1080|1200)$/.test(width ?? "")
+    !/^(24|96|160|240|360|720|1080|1200)$/.test(width ?? "")
   )
     return unavailable();
   try {

@@ -28,6 +28,34 @@ describe("CloudinaryImageStatic", () => {
     expect(img).toHaveAttribute("decoding", "async");
   });
 
+  it.each([
+    [48, [96, 96, 160]],
+    [56, [96, 160, 240]],
+    [60, [96, 160, 240]],
+    [80, [96, 160, 240]],
+    [86, [96, 240, 360]],
+    [100, [160, 240, 360]],
+  ] as const)("offers sharp 1x, 2x and 3x candidates for a %ipx thumbnail", (size, expected) => {
+    render(
+      <CloudinaryImageStatic
+        publicId="phone"
+        alt="Phone"
+        cloudName="demo"
+        thumbnail
+        sizes={`${size}px`}
+      />,
+    );
+    const image = screen.getByRole<HTMLImageElement>("img");
+    const widths = image.srcset.split(", ").map((entry) => {
+      const [url, descriptor] = entry.split(" ");
+      const width = Number.parseInt(descriptor ?? "", 10);
+      expect(url).toContain(`w_${width}/`);
+      return width;
+    });
+    const slot = Number.parseInt(image.sizes, 10);
+    expect([1, 2, 3].map((dpr) => widths.find((width) => width >= slot * dpr))).toEqual(expected);
+  });
+
   it("disables lazy loading when priority is set", () => {
     render(
       <CloudinaryImageStatic
