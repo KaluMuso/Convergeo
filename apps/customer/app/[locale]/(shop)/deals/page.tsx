@@ -8,6 +8,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
+import { Suspense } from "react";
 
 import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 import { BackToTop } from "../_components/back-to-top";
@@ -16,6 +17,7 @@ import { catalogMadeToOrderLabels } from "../_components/plp/delivery-labels";
 import { ListingGrid, type CatalogListing } from "../_components/plp/listing-grid";
 
 import { DealCountdown } from "./_components/deal-countdown";
+import Loading from "./skeleton";
 
 import type { Metadata } from "next";
 
@@ -65,6 +67,14 @@ export default async function DealsPage({ params }: PageProps) {
   if (!pilotHide.adsFlashDeals) {
     notFound();
   }
+  return (
+    <Suspense fallback={<Loading />}>
+      <DealsContent locale={locale} />
+    </Suspense>
+  );
+}
+
+async function DealsContent({ locale }: { locale: string }) {
   const [t, data] = await Promise.all([getTranslator(locale), fetchDeals(48)]);
   const items = data?.items ?? [];
 

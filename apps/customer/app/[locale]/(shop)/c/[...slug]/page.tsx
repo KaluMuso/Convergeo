@@ -14,6 +14,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
+import { Suspense } from "react";
 
 import { getApiBaseUrl, resolveApiBaseUrl } from "../../../../../lib/api-base-url";
 import { fetchJson } from "../../../../../lib/fetch-json";
@@ -44,6 +45,7 @@ import { type CatalogSort, SortBar } from "../../_components/plp/sort-bar";
 
 import { CategoryCatalogUnavailable } from "./_components/category-catalog-unavailable";
 import { childCategoryRedirectPath, isUnknownCategoryPath } from "./category-redirect";
+import Loading from "./skeleton";
 
 import type { Metadata } from "next";
 
@@ -232,14 +234,8 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
   const resolvedSearch = await searchParams;
   setRequestLocale(locale);
 
-  const t = await getCatalogTranslator(locale);
-  const tNav = await getNavTranslator(locale);
-  const tSearch = await getSearchTranslator(locale);
-  const categoryPath = slugToCategoryPath(slug);
-  const [categoriesResult, presentations] = await Promise.all([
-    fetchCategoriesResult(),
-    fetchCategoryPresentations(),
-  ]);
+  const presentationRequest = fetchCategoryPresentations();
+  const categoriesResult = await fetchCategoriesResult();
   const childRedirect = childCategoryRedirectPath(
     locale,
     slug,
@@ -252,6 +248,33 @@ export default async function CategoryPlpPage({ params, searchParams }: PageProp
   if (categoriesResult.ok && isUnknownCategoryPath(slug, categoriesResult.categories)) {
     notFound();
   }
+  return (
+    <Suspense fallback={<Loading />}>
+      <CategoryContent
+        {...{ locale, slug, resolvedSearch, categoriesResult, presentationRequest }}
+      />
+    </Suspense>
+  );
+}
+
+async function CategoryContent({
+  locale,
+  slug,
+  resolvedSearch,
+  categoriesResult,
+  presentationRequest,
+}: Awaited<PageProps["params"]> & {
+  resolvedSearch: Awaited<PageProps["searchParams"]>;
+  presentationRequest: ReturnType<typeof fetchCategoryPresentations>;
+  categoriesResult: Awaited<ReturnType<typeof fetchCategoriesResult>>;
+}) {
+  const [t, tNav, tSearch, presentations] = await Promise.all([
+    getCatalogTranslator(locale),
+    getNavTranslator(locale),
+    getSearchTranslator(locale),
+    presentationRequest,
+  ]);
+  const categoryPath = slugToCategoryPath(slug);
   const categoryName =
     categoryDisplayName(
       categoriesResult.ok ? categoriesResult.categories : [],

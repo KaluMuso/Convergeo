@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { getStorefrontAvailability } from "./storefront-availability";
 import {
   EMPTY_STOREFRONT_CONFIG,
   fetchStorefrontConfig,
@@ -83,6 +84,28 @@ describe("storefront config fetch", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+  });
+
+  it.each([true, false])("preserves explicit page flags (%s) for route checks", async (live) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ services_live: live, events_live: live })),
+    );
+    expect(await getStorefrontAvailability({ throwOnFailure: true })).toEqual({
+      services: live,
+      events: live,
+    });
+  });
+
+  it("keeps a temporary config error distinct from disabled page flags", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 503 })),
+    );
+    await expect(getStorefrontAvailability({ throwOnFailure: true })).rejects.toThrow(
+      "Storefront configuration unavailable",
+    );
+    expect(await getStorefrontAvailability()).toEqual({ services: false, events: false });
   });
 
   it("returns empty config when the API fails (server)", async () => {
