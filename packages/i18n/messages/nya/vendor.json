@@ -1791,6 +1791,22 @@
         "eventDrafts": {
           "title": "⚠ Finish event drafts",
           "body": "⚠ Review your saved events before publishing."
+        },
+        "firstProduct": {
+          "title": "⚠ Add your first product",
+          "body": "⚠ Add a photo, a price and the quantity you have."
+        },
+        "firstService": {
+          "title": "⚠ Add your first service",
+          "body": "⚠ Describe what you offer and how much it costs."
+        },
+        "firstEvent": {
+          "title": "⚠ Add your first event",
+          "body": "⚠ Set the date, venue and ticket options."
+        },
+        "completeProfile": {
+          "title": "⚠ Complete your profile",
+          "body": "⚠ Check your contact details so customers can reach you."
         }
       },
       "progress": "{count, plural, one {# step left} other {# steps left}}",

@@ -22,8 +22,8 @@ import { VendorQuickActionGrid } from "../../_components/vendor-quick-action-gri
 import { VendorRouteHeader } from "../../_components/vendor-route-header";
 import { VendorShopStatusCard } from "../../_components/vendor-shop-status";
 import { DashboardSkeleton } from "../../_components/vendor-skeletons";
-import { BUSINESS_TYPE_EMPTY_VARIANT } from "../../_lib/business-type";
-import { buildHomeTasks } from "../../_lib/home-tasks";
+import { BUSINESS_TYPE_EMPTY_VARIANT, businessTypeFromArchetype } from "../../_lib/business-type";
+import { buildHomeTasks, catalogueStarter } from "../../_lib/home-tasks";
 import { listingWork, loadHomeWork } from "../../_lib/home-work";
 import { isAuditableApproved } from "../../_lib/kyc-integrity";
 import { vendorErrorMessageKey } from "../../_lib/vendor-errors";
@@ -432,7 +432,22 @@ export function VendorHomeView({
     }
   }
 
+  const sellerType =
+    businessTypeVariant ??
+    businessTypeFromArchetype(businessArchetype) ??
+    (category === "services" ? "service_provider" : dashboard ? "shop" : null);
   const tasks = buildHomeTasks({
+    starter: sellerType
+      ? catalogueStarter(
+          sellerType,
+          {
+            products: productCount === null ? null : productCount + (products?.drafts ?? 0),
+            services: serviceCount === null ? null : serviceCount + serviceDrafts,
+            events: eventCount,
+          },
+          gates,
+        )
+      : undefined,
     kycOverall,
     needsActionCount: gates.orders ? (needsCount ?? 0) : 0,
     hasDeliveryWaiting,
@@ -493,7 +508,7 @@ export function VendorHomeView({
       />
 
       {businessTypeVariant ? (
-        <FirstWeekChecklist locale={locale} type={businessTypeVariant} />
+        <FirstWeekChecklist today={tasks} locale={locale} type={businessTypeVariant} />
       ) : null}
 
       <VendorGrid cols="stats">

@@ -1,5 +1,6 @@
 import { shouldPromptVendorPayoutMethodOnHome } from "../../../lib/payouts-availability";
 
+import type { BusinessType } from "./business-type";
 import type { DispatchCutoffState } from "./dispatch-cutoff";
 
 type CountedTask =
@@ -13,6 +14,10 @@ type CountedTask =
   | "eventDrafts";
 
 export type HomeTaskKey =
+  | "firstProduct"
+  | "firstService"
+  | "firstEvent"
+  | "completeProfile"
   | "kycFix"
   | "kycFinish"
   | "kycPending"
@@ -44,11 +49,42 @@ export type HomeTaskInput = {
   cutoff: DispatchCutoffState;
   work?: Partial<Record<CountedTask, number>>;
   profile?: boolean;
+  starter?: HomeTask;
   /** true = no payout number on file; false = set; null/omitted = unknown (hide task). */
   payoutMissing?: boolean | null;
   /** Live listings whose canonical product is still pending_moderation. */
   productsInReviewCount?: number;
 };
+
+/** Counts include drafts. A failed read is unknown, never an empty catalogue. */
+export function catalogueStarter(
+  type: BusinessType,
+  counts: { products: number | null; services: number | null; events: number | null },
+  enabled: { listings: boolean; services: boolean; events: boolean },
+): HomeTask | undefined {
+  const profile: HomeTask = { key: "completeProfile", href: "/profile", tone: "neutral" };
+  switch (type) {
+    case "transporter":
+      return undefined;
+    case "service_provider":
+      if (!enabled.services) return profile;
+      return counts.services === 0
+        ? { key: "firstService", href: "/services/new", tone: "neutral" }
+        : undefined;
+    case "event_organiser":
+      if (!enabled.events) return profile;
+      return counts.events === 0
+        ? { key: "firstEvent", href: "/events/new", tone: "neutral" }
+        : undefined;
+    case "shop":
+    case "institution":
+    case "wholesaler":
+      if (!enabled.listings) return profile;
+      return counts.products === 0
+        ? { key: "firstProduct", href: "/listings/new", tone: "neutral" }
+        : undefined;
+  }
+}
 
 export const MAX_HOME_TASKS = 5;
 
@@ -94,11 +130,13 @@ export function buildHomeTasks(input: HomeTaskInput): HomeTask[] {
       tone: "warning",
     });
   }
+  if (input.starter) tasks.push(input.starter);
   add("photos", "/listings");
   add("drafts", "/listings");
   add("serviceDrafts", "/services");
   add("eventDrafts", "/events");
-  if (input.profile) tasks.push({ key: "profile", href: "/profile", tone: "neutral" });
+  if (input.profile && input.starter?.href !== "/profile")
+    tasks.push({ key: "profile", href: "/profile", tone: "neutral" });
 
   if ((input.productsInReviewCount ?? 0) > 0) {
     tasks.push({
