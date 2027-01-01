@@ -41,7 +41,8 @@
       "release/**": false,
       "claude/**": false,
       "duet/**": false,
-      "codex/**": false
+      "codex/**": false,
+      "master": false
     }
   }
 }

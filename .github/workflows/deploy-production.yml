@@ -1,17 +1,15 @@
 name: Deploy production
 
-# Founder/ops workflow: pin-redeploy API on Hetzner + promote Vercel frontends.
+# Founder/ops workflow: pin-redeploy API on Hetzner, then verify identity + live checks.
+# Websites are NOT promoted here any more: production website builds come from
+# release/pilot-N and are promoted by hand by id (see the go-live page), so the
+# old website promote step and its skip input were retired.
 # Never auto-runs on push — explicit workflow_dispatch only.
 #
 # Required GitHub Environment: `production` with secrets:
 #   PRODUCTION_API_SSH_HOST   (e.g. 91.107.236.37)
 #   PRODUCTION_API_SSH_USER   (e.g. root)
 #   PRODUCTION_API_SSH_KEY    (PEM private key)
-#   VERCEL_TOKEN
-#   VERCEL_TEAM_ID            (team_I2OEqmMjTwN2k5g7ACbQW705)
-# Optional:
-#   VERCEL_PROJECT_ID_VENDOR  (default in vercel_promote.sh)
-#   VERCEL_PROJECT_ID_ADMIN
 
 on:
   workflow_dispatch:
@@ -22,11 +20,6 @@ on:
         type: string
       skip_api:
         description: "Skip Hetzner API redeploy"
-        required: false
-        type: boolean
-        default: false
-      skip_vercel:
-        description: "Skip Vercel vendor/admin promote"
         required: false
         type: boolean
         default: false
@@ -149,43 +142,15 @@ jobs:
           path: ${{ runner.temp }}/fingerprint.json
           if-no-files-found: ignore
 
-  promote-vercel:
-    name: Promote vendor + admin
-    needs: [guard, verify-api-identity]
-    if: >-
-      !cancelled() &&
-      needs.guard.result == 'success' &&
-      needs.verify-api-identity.result == 'success' &&
-      inputs.skip_vercel == false
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Promote frontends to master tip
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
-          MASTER_GIT_SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${VERCEL_TOKEN:-}" ]]; then
-            echo "::error::VERCEL_TOKEN required in production environment"
-            exit 1
-          fi
-          bash scripts/ops/vercel_promote.sh --project vendor
-          bash scripts/ops/vercel_promote.sh --project admin
-
   verify:
     name: Post-deploy verify
-    needs: [guard, deploy-api, promote-vercel, verify-api-identity]
+    needs: [guard, deploy-api, verify-api-identity]
     if: >-
       always() &&
       needs.guard.result == 'success' &&
       needs.verify-api-identity.result == 'success' &&
       inputs.verify_live == true &&
-      (needs.deploy-api.result == 'success' || needs.deploy-api.result == 'skipped') &&
-      (needs.promote-vercel.result == 'success' || needs.promote-vercel.result == 'skipped')
+      (needs.deploy-api.result == 'success' || needs.deploy-api.result == 'skipped')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
