@@ -129,25 +129,15 @@ export type VendorKycDetail = {
   updated_at: string;
 };
 
-const vendorKycDetailCache = new Map<string, Promise<VendorKycDetail>>();
-const kycDetailCache = new Map<string, Promise<KycDetail>>();
-
-export function prefetchVendorKycDetail(vendorId: string): Promise<VendorKycDetail> {
-  const existing = vendorKycDetailCache.get(vendorId);
-  if (existing) {
-    return existing;
-  }
-  const request = kycApi.request<VendorKycDetail>(`/admin/vendors/${vendorId}/kyc`);
-  vendorKycDetailCache.set(vendorId, request);
-  return request;
+/** Each load is recorded as a view of the shop's ID photos, so load only when opened. */
+export function loadVendorKycDetail(vendorId: string): Promise<VendorKycDetail> {
+  return kycApi.request<VendorKycDetail>(`/admin/vendors/${vendorId}/kyc`, {
+    cache: "no-store",
+  });
 }
 
-export function prefetchKycDetail(kycId: string): Promise<KycDetail> {
-  const existing = kycDetailCache.get(kycId);
-  if (existing) {
-    return existing;
-  }
-  const request = kycApi.request<KycDetail>(`/admin/kyc/${kycId}`);
-  kycDetailCache.set(kycId, request);
-  return request;
+export function loadKycDetail(kycId: string): Promise<KycDetail> {
+  return kycApi.request<KycDetail>(`/admin/kyc/${kycId}`, {
+    cache: "no-store",
+  });
 }

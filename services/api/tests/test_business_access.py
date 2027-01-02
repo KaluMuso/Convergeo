@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from app.errors import AppError
 from app.routers.admin_business import _enqueue_business_notification
+from app.routers.business import _status_response
 from app.services.business.access import (
     resolve_business_eligibility,
 )
@@ -145,9 +146,7 @@ def _enrich_listing_row(
         for row in store.get("products", [])
         if row.get("id") == product_id and row.get("status") == "active"
     ]
-    images = [
-        row for row in store.get("listing_images", []) if row.get("listing_id") == listing_id
-    ]
+    images = [row for row in store.get("listing_images", []) if row.get("listing_id") == listing_id]
     return {
         **listing,
         "vendors": vendor,
@@ -225,11 +224,7 @@ class TestUpsertApplication:
         assert store["business_buyers"][0]["user_id"] == USER
 
     def test_rejected_can_reapply(self) -> None:
-        store = {
-            "business_buyers": [
-                {"user_id": USER, "status": "rejected", "legal_name": "Old"}
-            ]
-        }
+        store = {"business_buyers": [{"user_id": USER, "status": "rejected", "legal_name": "Old"}]}
         row = upsert_application(
             _service(store),
             user_id=USER,
@@ -252,6 +247,22 @@ class TestUpsertApplication:
             )
         assert exc.value.code == "business.already_decided"
         assert exc.value.http_status == 409
+
+
+class TestApplicantStatusResponse:
+    @pytest.mark.parametrize("status", ["pending", "verified", "rejected", "suspended"])
+    def test_notes_are_shown_only_as_a_rejection_reason(self, status: str) -> None:
+        row = {
+            "status": status,
+            "legal_name": "Acme Ltd",
+            "registration_no": "PACRA-123",
+            "reviewer_notes": "Name does not match",
+        }
+        store: dict[str, list[dict[str, Any]]] = {"business_buyers": [{**row, "user_id": USER}]}
+        access = resolve_business_eligibility(USER, _service(store))
+        response = _status_response(access, row)
+        assert response.status == status
+        assert response.reviewer_notes == ("Name does not match" if status == "rejected" else None)
 
 
 class TestAdminBusinessNotification:

@@ -196,6 +196,7 @@ class KycStatusResponse(BaseModel):
     tier: int | None
     doc_storage_paths: list[str]
     momo_name_match: MomoNameMatchResponse | None
+    # The rejection explanation. Null in every other state: other notes are for staff.
     reviewer_notes: str | None
     archetype: str | None = None
     business_archetype: str | None = None
@@ -484,7 +485,9 @@ def _build_status_response(
         tier=kyc_record.tier if kyc_record else None,
         doc_storage_paths=kyc_record.doc_storage_paths if kyc_record else [],
         momo_name_match=momo,
-        reviewer_notes=kyc_record.reviewer_notes if kyc_record else None,
+        reviewer_notes=(
+            kyc_record.reviewer_notes if kyc_record and kyc_record.status == "rejected" else None
+        ),
         archetype=str(archetype) if isinstance(archetype, str) and archetype else None,
         business_archetype=(
             str(business_archetype)

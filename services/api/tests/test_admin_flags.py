@@ -501,6 +501,47 @@ def test_list_flags_ignores_entity_types_the_queue_cannot_render(
     }
 
 
+@pytest.mark.parametrize("entity_type", ["listing", "review", "prohibited"])
+def test_a_flag_outlives_the_item_it_points_at(
+    admin_flags_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+    entity_type: str,
+) -> None:
+    """The queue still loads, and the flag can be dismissed, once its item is gone."""
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    audit_rows = _mock_audit_insert(monkeypatch)
+    _seed_base(fake_client)
+    now = datetime.now(UTC).isoformat()
+    open_id, actioned_id = (f"c0c0c0c0-0000-0000-0000-00000000000{n}" for n in (1, 2))
+    for flag_id, status in ((open_id, "open"), (actioned_id, "actioned")):
+        fake_client.tables["flags"].rows.append(
+            {
+                "id": flag_id,
+                "entity_type": entity_type,
+                "entity_id": "d0d0d0d0-0000-0000-0000-000000000001",
+                "reason": "spam",
+                "reporter_user_id": OTHER_USER_ID,
+                "status": status,
+                "created_at": now,
+                "updated_at": now,
+            }
+        )
+
+    listed = admin_flags_client.get("/admin/flags", headers=_auth_headers())
+    assert listed.status_code == 200, listed.text
+    item = next(row for row in listed.json() if row["id"] == open_id)
+    assert item["entity_label"] is None and item["vendor_id"] is None
+
+    dismissed = admin_flags_client.post(
+        f"/admin/flags/{open_id}/dismiss", headers=_auth_headers(), json={"note": None}
+    )
+    assert dismissed.status_code == 200, dismissed.text
+    assert _flag_row(fake_client, open_id)["status"] == "dismissed"
+    assert audit_rows[-1]["action"] == "admin.flags.dismiss"
+
+
 def test_non_admin_gets_403(
     admin_flags_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,

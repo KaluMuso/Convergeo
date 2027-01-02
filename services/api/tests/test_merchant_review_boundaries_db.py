@@ -119,7 +119,7 @@ def test_minimum_is_frozen_and_price_only_service_save_passes(
 
 def test_effective_client_acl_and_definer_catalog(db: PgConn) -> None:
     catalog = db.run("""SELECT
-      has_table_privilege('authenticated','public.vendor_listings','SELECT'),
+      has_any_column_privilege('authenticated','public.vendor_listings','SELECT'),
       has_table_privilege('authenticated','public.vendor_listings','INSERT'),
       has_table_privilege('authenticated','public.vendor_listings','UPDATE'),
       has_table_privilege('authenticated','public.vendor_listings','DELETE'),

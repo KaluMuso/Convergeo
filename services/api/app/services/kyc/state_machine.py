@@ -76,6 +76,7 @@ class VendorSnapshot:
     owner_user_id: str
     status: str
     kyc_tier: int | None
+    awaiting_branch_review: bool = False
 
 
 def _rows(response: Any) -> list[dict[str, Any]]:
@@ -144,7 +145,7 @@ def write_kyc_audit_log(
 def _load_vendor(service_client: ServiceRoleClient, vendor_id: str) -> VendorSnapshot:
     response = (
         service_client.client.table("vendors")
-        .select("id, owner_user_id, status, kyc_tier")
+        .select("id, owner_user_id, status, kyc_tier, is_primary_branch, branch_status")
         .eq("id", vendor_id)
         .maybe_single()
         .execute()
@@ -157,7 +158,23 @@ def _load_vendor(service_client: ServiceRoleClient, vendor_id: str) -> VendorSna
         owner_user_id=str(row["owner_user_id"]),
         status=str(row["status"]),
         kyc_tier=row.get("kyc_tier"),
+        awaiting_branch_review=(
+            row.get("is_primary_branch") is False and row.get("branch_status") != "approved"
+        ),
     )
+
+
+def _refuse_unreviewed_branch(vendor: VendorSnapshot) -> None:
+    """An added branch opens through its own branch review, never the owner's ID check.
+
+    Approving an ID check makes the shop live, which would skip that review.
+    """
+    if vendor.awaiting_branch_review:
+        raise AppError(
+            code="branch_review_required",
+            message="This branch is approved through the branch review, not the ID check",
+            http_status=409,
+        )
 
 
 def _snapshot_from_row(row: dict[str, Any]) -> KycRecordSnapshot:
@@ -449,6 +466,7 @@ def transition_submit(
 ) -> dict[str, Any]:
     client = service_client or get_supabase_service_client()
     vendor = _load_vendor(client, vendor_id)
+    _refuse_unreviewed_branch(vendor)
     kyc_record = _load_latest_kyc_record(client, vendor_id)
     current = derive_application_status(vendor, kyc_record)
     _guard_transition(
@@ -591,6 +609,7 @@ def transition_approve(
 ) -> dict[str, Any]:
     client = service_client or get_supabase_service_client()
     vendor = _load_vendor(client, vendor_id)
+    _refuse_unreviewed_branch(vendor)
     kyc_record = _load_kyc_record_by_id(client, kyc_record_id)
     if kyc_record is None or kyc_record.vendor_id != vendor_id:
         raise AppError(code="not_found", message="KYC record not found", http_status=404)

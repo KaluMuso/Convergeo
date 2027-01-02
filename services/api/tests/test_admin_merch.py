@@ -345,6 +345,109 @@ def test_draft_not_live_until_published(
     assert len(audit_rows) >= 2
 
 
+FOREIGN_LINKS = [
+    "https://example.com/offer",
+    "https://vergeo5.com.example.com/",
+    "https://vergeo5.com@example.com/",
+    "http://www.vergeo5.com/en",
+    "//example.com",
+    "/\\\\example.com",
+    "/\t/example.com",
+    "/.//example.com",
+    "//example.com?x=://ok",
+    "//example.com/#://a",
+    "//example.com/://a",
+    "/.//example.com?u=://a",
+    "https:///example.com",
+    "/en/..//example.com",
+    "/%2e//example.com",
+    "https://www.vergeo5.com//example.com",
+    "javascript:alert(1)",
+    "example.com",
+]
+
+
+@pytest.mark.parametrize("href", FOREIGN_LINKS)
+@pytest.mark.parametrize("shape", ["primary_cta_href", "promo_href", "items"])
+def test_homepage_links_stay_on_our_site(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    href: str,
+    shape: str,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _seed_slots(fake_client)
+    payload = {"items": [{"title": "x", "href": href}]} if shape == "items" else {shape: href}
+    headers = {"Authorization": f"Bearer {VALID_TOKEN}"}
+    before = [dict(row) for row in fake_client.tables["merch_slots"].rows]
+
+    for response in (
+        merch_client.post(
+            "/admin/merch/slots",
+            headers=headers,
+            json={"slot_key": "hero", "variant_key": "default", "payload": payload},
+        ),
+        merch_client.patch(
+            f"/admin/merch/slots/{HERO_ID}", headers=headers, json={"payload": payload}
+        ),
+        merch_client.post(
+            f"/admin/merch/slots/{HERO_ID}/draft", headers=headers, json={"payload": payload}
+        ),
+    ):
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "validation_error"
+    assert fake_client.tables["merch_slots"].rows == before
+
+
+def test_an_older_draft_with_a_foreign_link_cannot_be_published(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _seed_slots(fake_client)
+    hero = next(row for row in fake_client.tables["merch_slots"].rows if row["id"] == HERO_ID)
+    hero["payload"]["_merch_draft"] = {"payload": {"promo_href": "https://example.com"}}
+    response = merch_client.post(
+        f"/admin/merch/slots/{HERO_ID}/publish",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+    )
+    assert response.status_code == 422
+    assert "promo_href" not in hero["payload"]
+
+
+@pytest.mark.parametrize(
+    "href",
+    [
+        "/search?q=a",
+        "/en/search?q=a//b",
+        "/en/x?u=https://a.example//b",
+        "#deals",
+        "",
+        "https://www.vergeo5.com/en/events",
+    ],
+)
+def test_homepage_links_to_our_own_pages_are_saved(
+    merch_client: TestClient,
+    fake_client: FakeSupabaseClient,
+    monkeypatch: pytest.MonkeyPatch,
+    href: str,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch, fake_client)
+    _seed_slots(fake_client)
+    response = merch_client.patch(
+        f"/admin/merch/slots/{HERO_ID}",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"payload": {"items": [{"title": "x", "href": href}], "secondary_cta_href": None}},
+    )
+    assert response.status_code == 200
+
+
 PREVIEW_TOKEN = "test-preview-token-3f9a"
 
 

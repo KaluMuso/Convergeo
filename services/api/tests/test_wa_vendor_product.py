@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from app.services.whatsapp.vendor_product import handle_add_product
+from tests.confirmed_phone_fixtures import ConfirmedPhones
 
 VENDOR_ID = "11111111-1111-4111-8111-111111111111"
 OWNER_ID = "22222222-2222-4222-8222-222222222222"
@@ -67,6 +68,7 @@ class _Query:
 class _Client:
     def __init__(self, world: dict[str, list[dict[str, Any]]]) -> None:
         self.world = world
+        self.auth = ConfirmedPhones(world)
         self.inserts: list[dict[str, Any]] = []
 
     def table(self, name: str) -> Any:

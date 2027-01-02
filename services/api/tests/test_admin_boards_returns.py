@@ -85,10 +85,12 @@ def http(
 def _restrict(monkeypatch: pytest.MonkeyPatch, *permissions: str) -> None:
     _mock_verify(monkeypatch, READER_ID)
     _mock_roles(monkeypatch, {READER_ID: frozenset({"rbac_returns"})})
-    for module in ("auth", "admin_pii"):
-        monkeypatch.setattr(
-            f"app.core.{module}.load_admin_permissions", lambda _u, _s: frozenset(permissions)
-        )
+    for loader in (
+        "auth.load_admin_permissions",
+        "auth.load_custom_role_permissions",
+        "admin_pii.load_admin_permissions",
+    ):
+        monkeypatch.setattr(f"app.core.{loader}", lambda _u, _s: frozenset(permissions))
 
 
 def test_board_shows_who_what_and_how_long_oldest_first(http: TestClient) -> None:

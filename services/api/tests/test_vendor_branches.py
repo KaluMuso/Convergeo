@@ -611,6 +611,30 @@ def test_registered_business_needs_pacra_and_certificate(h: Harness) -> None:
     assert bad_path.status_code == 422
 
 
+@pytest.mark.parametrize(
+    "tail",
+    [
+        f"../{BIZ_B}/pacra-1.jpg",
+        "nested/pacra-1.jpg",
+        "pacra-1.jpg/../x",
+        "other-1.jpg",
+        "%2e%2e/x",
+    ],
+)
+def test_certificate_path_must_be_the_one_we_signed(h: Harness, tail: str) -> None:
+    path = f"businesses/{BIZ_A}/{tail}"
+    response = h.client.patch(
+        f"/vendor/businesses/{BIZ_A}", json={"pacra_cert_path": path}, headers=AUTH
+    )
+    assert response.status_code == 422
+    # A path stored before this check is not opened for staff either.
+    h.db.tables["vendor_businesses"][0]["pacra_cert_path"] = path
+    h.as_user(ADMIN_ID, "admin")
+    detail = h.client.get(f"/admin/branches/{BRANCH_A2}", headers=AUTH)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["business"]["pacra_cert_url"] is None
+
+
 def test_unregistered_with_pacra_number_is_invalid(h: Harness) -> None:
     response = h.client.patch(
         f"/vendor/businesses/{BIZ_A}",
@@ -709,6 +733,32 @@ def test_admin_approve_blocked_by_open_flags(h: Harness) -> None:
     assert h.db.rows("audit_log") == []
 
 
+def test_custom_role_cannot_approve_a_branch(h: Harness, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "app.core.auth.load_custom_role_permissions", lambda *_: frozenset({"vendors.manage"})
+    )
+    _pending(h)
+    h.as_user(ADMIN_ID, "rbac_vendor_ops")
+    response = h.client.post(f"/admin/branches/{BRANCH_A2}/approve", json={}, headers=AUTH)
+    assert response.status_code == 403
+    assert h.db.rpc_calls == []
+
+
+def test_confirmed_duplicate_cannot_be_approved(h: Harness) -> None:
+    _pending(h)
+    h.as_user(ADMIN_ID, "admin")
+    h.db.tables["vendor_branch_flags"] = [
+        {"id": FLAG_ID, "vendor_id": BRANCH_A2, "kind": "same_name", "status": "confirmed"}
+    ]
+    response = h.client.post(f"/admin/branches/{BRANCH_A2}/approve", json={}, headers=AUTH)
+    assert response.status_code == 409
+    assert (
+        response.json()["error"]["details"]["message_key"]
+        == "admin.branches.errors.confirmedDuplicate"
+    )
+    assert h.db.rpc_calls == []
+
+
 @pytest.mark.parametrize("path", ["request-info", "reject"])
 def test_admin_info_and_reject_need_a_note(h: Harness, path: str) -> None:
     h.as_user(ADMIN_ID, "admin")
@@ -765,6 +815,32 @@ def test_resolving_twice_conflicts(h: Harness) -> None:
         headers=AUTH,
     )
     assert response.status_code == 409
+
+
+@pytest.mark.parametrize(
+    ("role", "kind", "expected"),
+    [
+        ("admin", "name_similar", 200),
+        ("superadmin", "name_similar", 200),
+        ("moderator", "name_similar", 403),
+        ("admin", "payout_shared_same_owner", 409),
+    ],
+)
+def test_only_a_full_admin_takes_back_a_confirmed_duplicate(
+    h: Harness, role: str, kind: str, expected: int
+) -> None:
+    h.as_user(ADMIN_ID, role)
+    h.db.tables["vendor_branch_flags"] = [_flag(kind) | {"status": "confirmed"}]
+    response = h.client.post(
+        f"/admin/branches/flags/{FLAG_ID}/resolve",
+        json={"resolution": "cleared", "note": "checked again, different owner"},
+        headers=AUTH,
+    )
+    assert response.status_code == expected, response.text
+    status = h.db.rows("vendor_branch_flags")[0]["status"]
+    assert status == ("cleared" if expected == 200 else "confirmed")
+    if expected == 200:
+        assert h.db.rows("audit_log")[0]["before"]["status"] == "confirmed"
 
 
 # ---------------------------------------------------------------------------
