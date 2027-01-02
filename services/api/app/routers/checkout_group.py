@@ -16,7 +16,7 @@ from app.core.ratelimit import bump_rate_counter, raise_rate_limited
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import NgweeInt, StrictModel
-from app.services.payments.gate import payments_enabled
+from app.services.payments.gate import card_payments_enabled, payments_enabled
 from fastapi import APIRouter, Depends, Path
 
 router = APIRouter(prefix="/checkout", tags=["checkout"])
@@ -84,6 +84,13 @@ def _rows(response: Any) -> list[dict[str, Any]]:
     if isinstance(data, dict):
         return [data]
     return []
+
+
+def online_methods(*, online_open: bool) -> list[OnlineMethod]:
+    """Prepaid methods offered on the group page: card drops out when it is switched off."""
+    if not online_open:
+        return []
+    return ["momo", "card"] if card_payments_enabled() else ["momo"]
 
 
 def _int(value: object) -> int:
@@ -300,5 +307,5 @@ async def get_checkout_group(
         lines=lines,
         event=event,
         service=service_info,
-        available_methods=["momo", "card"] if online_open else [],
+        available_methods=online_methods(online_open=online_open),
     )

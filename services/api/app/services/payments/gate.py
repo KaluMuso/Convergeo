@@ -32,6 +32,12 @@ from app.errors import AppError
 
 PAYMENTS_ENABLED_ENV = "PAYMENTS_ENABLED"
 PAYMENTS_ALLOW_PRODUCTION_ENV = "PAYMENTS_ALLOW_PRODUCTION"
+#: Card-only switch. Not set or empty leaves card offered exactly as the main gate allows;
+#: true/1/yes/on (spaces and quotes ignored: ``docker run --env-file`` keeps them) is on too;
+#: every other value, including ``false``, ``"false"`` or ``false # note``, hides card and
+#: refuses NEW card sessions. It never opens anything the main gate keeps closed, and never
+#: touches Mobile Money or COD.
+CARD_PAYMENTS_ENABLED_ENV = "CARD_PAYMENTS_ENABLED"
 
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 
@@ -70,6 +76,36 @@ def payments_enabled() -> bool:
     return enabled
 
 
+def _card_switch_on() -> bool:
+    """The card switch alone: unset/empty or a clearly true value is on; anything else is off.
+
+    A value that is only quote marks (``"``, ``""``) is not empty, so it fails closed.
+    """
+    raw = os.environ.get(CARD_PAYMENTS_ENABLED_ENV, "").strip()
+    if raw == "":
+        return True
+    return raw.strip("\"'").strip().lower() in _TRUTHY
+
+
+def card_payments_enabled() -> bool:
+    """True when card may be offered: the main gate is open and card is not switched off."""
+    return _card_switch_on() and payments_enabled()
+
+
+_card_state_logged = False
+
+
+def log_card_switch_state_once() -> None:
+    """One line at start: is card on or off (never the raw value)."""
+    global _card_state_logged
+    if _card_state_logged:
+        return
+    _card_state_logged = True
+    state = "on" if _card_switch_on() else "off"
+    # The state goes in the message text: the JSON log formatter drops ``extra`` fields.
+    logger.info("card_payments_switch %s", state)
+
+
 class PaymentsDisabledError(AppError):
     """Raised when a Lenco payment initiation is attempted while payments are off.
 
@@ -84,6 +120,20 @@ class PaymentsDisabledError(AppError):
             message=(
                 "Online payment is temporarily unavailable. Please use Cash on "
                 "Delivery where available, or try again shortly."
+            ),
+            http_status=503,
+        )
+
+
+class CardPaymentsDisabledError(AppError):
+    """A NEW card payment was attempted while card is switched off (Mobile Money still works)."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="card_payments_disabled",
+            message=(
+                "Card payment is temporarily unavailable. Please use Mobile Money or "
+                "Cash on Delivery where available, or try again shortly."
             ),
             http_status=503,
         )

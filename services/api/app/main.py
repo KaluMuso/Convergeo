@@ -29,6 +29,7 @@ from app.middleware.security_headers import (
     SecureHeadersMiddleware,
 )
 from app.services.branches.context import ActingBranchMiddleware
+from app.services.payments.gate import log_card_switch_state_once
 from app.settings import get_settings
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,7 @@ def discover_routers() -> list[APIRouter]:
 def create_app() -> FastAPI:
     settings = get_settings()
     configure_logging()
+    log_card_switch_state_once()
 
     app = FastAPI(title="Vergeo5 API", version="0.1.0")
 
