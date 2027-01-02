@@ -1,6 +1,8 @@
 import { ciPerfMediaUrl } from "./ci-perf-fixture";
 
 const CLOUDINARY_HOST = "res.cloudinary.com";
+// Keep 360w for the 100px gallery strip at 3x.
+export const THUMBNAIL_WIDTHS = [96, 160, 240, 360] as const;
 const DEFAULT_WIDTHS = [360, 720, 1080] as const;
 
 export type CldUrlOptions = {

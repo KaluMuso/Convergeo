@@ -21,6 +21,15 @@ const env: CiPerfServerEnv = {
 };
 
 describe("closed CI media endpoint", () => {
+  it.each([96, 160, 240])("serves the %i px thumbnail fixture", async (width) => {
+    const response = await handleCiPerfMedia(
+      new Request(`http://localhost:3000/api/ci-perf-media?width=${width}`),
+      env,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/webp");
+  });
+
   it("serves only the exact owned fixture variant with image type and no cache", async () => {
     const read = vi
       .fn()

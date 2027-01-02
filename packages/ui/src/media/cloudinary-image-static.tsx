@@ -1,4 +1,4 @@
-import { cldLqipUrl, cldSrcSet, cldUrl } from "./cloudinary-url";
+import { cldLqipUrl, cldSrcSet, cldUrl, THUMBNAIL_WIDTHS } from "./cloudinary-url";
 
 import type { CSSProperties } from "react";
 
@@ -8,6 +8,7 @@ export type CloudinaryImageStaticProps = {
   publicId: string;
   alt: string;
   width?: number;
+  thumbnail?: boolean;
   sizes?: string;
   ratio?: number | `${number}/${number}`;
   priority?: boolean;
@@ -56,7 +57,8 @@ function resolveIntrinsicHeight(
 export function CloudinaryImageStatic({
   publicId,
   alt,
-  width = 720,
+  thumbnail = false,
+  width = thumbnail ? 160 : 720,
   sizes = DEFAULT_SIZES,
   ratio,
   priority = false,
@@ -106,10 +108,18 @@ export function CloudinaryImageStatic({
   return (
     // `data-image-stage` paints a neutral stage + glyph behind the image and
     // hides alt text if the request fails (see base.css), without client JS.
-    <div className={className} style={containerStyle} data-testid="cloudinary-image-box" data-image-stage>
+    <div
+      className={className}
+      style={containerStyle}
+      data-testid="cloudinary-image-box"
+      data-image-stage
+    >
       <img
         src={src}
-        srcSet={cldSrcSet(publicId, { cloudName })}
+        srcSet={cldSrcSet(publicId, {
+          cloudName,
+          widths: thumbnail ? THUMBNAIL_WIDTHS : undefined,
+        })}
         sizes={sizes}
         width={width}
         height={intrinsicHeight}

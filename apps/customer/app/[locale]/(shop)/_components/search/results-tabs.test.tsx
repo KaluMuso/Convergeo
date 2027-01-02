@@ -102,7 +102,7 @@ describe("SearchProductCard price mapping", () => {
       />,
     );
     const img = container.querySelector("img");
-    expect(img).not.toBeNull();
+    expect(img?.srcset.match(/\d+w/g)).toEqual(["360w", "720w", "1080w"]);
     expect(img?.getAttribute("src") ?? "").toContain("abc123");
     expect(screen.queryByText(LABELS.mediaEmpty)).not.toBeInTheDocument();
   });

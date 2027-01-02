@@ -8,6 +8,24 @@
       "sha256": "b14801e6ede4b4456c97c7ec3499fc3aad7017ff3ab86b837e8121d2e0e1d2f9",
       "bytes": 312
     },
+    "smartphone-x1-96.webp": {
+      "width": 96,
+      "height": 128,
+      "sha256": "c0e994f62ec263adb2a82ccd28f5447d5e6ac9da0c790d1b54f6e50505b51424",
+      "bytes": 648
+    },
+    "smartphone-x1-160.webp": {
+      "width": 160,
+      "height": 213,
+      "sha256": "c81140c04e20ec3bd489963160395d694da9bd71af0670669398f8dd96a213aa",
+      "bytes": 1076
+    },
+    "smartphone-x1-240.webp": {
+      "width": 240,
+      "height": 320,
+      "sha256": "dc732377688901d3ef57ef8db5f543c4f7476076accb5c8602de449acceca922",
+      "bytes": 1470
+    },
     "smartphone-x1-360.webp": {
       "width": 360,
       "height": 480,

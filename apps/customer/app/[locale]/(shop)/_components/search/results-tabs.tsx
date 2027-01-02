@@ -237,7 +237,7 @@ function SearchResultRow({
           <CloudinaryImageStatic
             publicId={imagePublicId}
             alt=""
-            width={720}
+            thumbnail
             sizes="80px"
             className="h-full w-full object-cover"
           />

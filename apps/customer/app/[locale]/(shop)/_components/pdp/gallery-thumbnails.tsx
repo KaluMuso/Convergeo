@@ -99,7 +99,8 @@ export function GalleryThumbnails({
             <CloudinaryImage
               publicId={image.publicId}
               alt=""
-              width={360}
+              thumbnail
+              sizes={layout === "vertical" ? "60px" : "100px"}
               ratio="1/1"
               cloudName={cloudName}
               className="h-full w-full object-contain"

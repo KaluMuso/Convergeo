@@ -58,7 +58,8 @@ export function VariantSwatches({
               <CloudinaryImage
                 publicId={imageId}
                 alt={value.label}
-                width={360}
+                thumbnail
+                sizes="86px"
                 ratio="1/1"
                 cloudName={cloudName}
                 className="h-20 w-full object-contain"
