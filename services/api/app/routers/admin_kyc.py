@@ -434,6 +434,46 @@ async def sign_kyc_documents_async(
     return await asyncio.to_thread(sign_kyc_documents, service_client, paths, now=now)
 
 
+def ensure_can_approve_shop(user: CurrentUser) -> None:
+    """Only a full admin may approve a shop's ID check; every approval path calls this.
+
+    Moderators and custom roles with ``vendors.manage`` can still review, reject and
+    ask for new documents.
+    """
+    if not user.roles.intersection({"admin", "superadmin"}):
+        raise AppError(
+            code="forbidden",
+            message="Only an admin can approve a vendor",
+            http_status=403,
+        )
+
+
+def record_kyc_documents_viewed(
+    recorder: AdminAuditRecorder,
+    *,
+    kyc_record_id: str,
+    vendor_id: str,
+    paths: list[str],
+) -> None:
+    """Note who opened a shop's ID photos, before any link to them exists.
+
+    Raises when the note cannot be saved, so photos are never shown unrecorded.
+    Only the kinds of document are kept, never paths or links.
+    """
+    if not paths:
+        return
+    recorder.record(
+        action="admin.kyc.view_documents",
+        entity_type="kyc_record",
+        entity_id=kyc_record_id,
+        before=None,
+        after={
+            "vendor_id": vendor_id,
+            "document_types": sorted(classify_doc_type(path) for path in paths),
+        },
+    )
+
+
 def _serialize_momo_match(payload: dict[str, Any] | None) -> MomoNameMatchOut | None:
     if payload is None:
         return None
@@ -739,6 +779,7 @@ def list_kyc_queue(
 def get_kyc_detail(
     kyc_record_id: UUID,
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
+    recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> JSONResponse:
     row = _load_kyc_record_row(service_client, str(kyc_record_id))
     vendor = _load_vendor_row(service_client, str(row["vendor_id"]))
@@ -749,6 +790,12 @@ def get_kyc_detail(
         tier=int(row["tier"]),
         paths=paths,
         require_complete=False,
+    )
+    record_kyc_documents_viewed(
+        recorder,
+        kyc_record_id=str(row["id"]),
+        vendor_id=str(row["vendor_id"]),
+        paths=paths,
     )
     documents, docs_available = sign_kyc_documents(service_client, paths)
     momo_raw = row.get("momo_name_match")
@@ -783,7 +830,7 @@ def get_kyc_detail(
     )
     return JSONResponse(
         content=payload.model_dump(mode="json"),
-        headers={"Cache-Control": "private, max-age=240"},
+        headers={"Cache-Control": "no-store"},
     )
 
 
@@ -832,6 +879,7 @@ def approve_kyc(
     service_client: Annotated[ServiceRoleClient, Depends(get_supabase_client)],
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
 ) -> KycDecisionResponse:
+    ensure_can_approve_shop(current_user)
     record_id = str(kyc_record_id)
     row = _load_kyc_record_row(service_client, record_id)
     vendor_id = str(row["vendor_id"])

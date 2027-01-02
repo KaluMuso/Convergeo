@@ -6,12 +6,13 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { useAdminPermissions } from "../../../../lib/roles-api";
 import { adminPrimaryButtonClass } from "../../_components/admin-primary-button";
 import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../_components/queue-load-failure";
 import { LoadingBlock } from "../../_components/StateBlocks";
 
-import { type KycDetail, prefetchKycDetail } from "./api";
+import { type KycDetail, loadKycDetail } from "./api";
 import { DecisionPanel } from "./DecisionPanel";
 import { DocViewer } from "./DocViewer";
 import { EMPTY_CHECKS, isChecklistComplete, KycChecklist, type KycChecks } from "./KycChecklist";
@@ -24,6 +25,7 @@ type KycReviewDetailProps = {
 
 export function KycReviewDetail({ locale, kycId }: KycReviewDetailProps) {
   const t = useTranslations("admin.kyc.detail");
+  const mayApprove = useAdminPermissions()?.unrestricted === true;
   const [detail, setDetail] = useState<KycDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +40,7 @@ export function KycReviewDetail({ locale, kycId }: KycReviewDetailProps) {
     setPermissionDenied(false);
     setNotFound(false);
     try {
-      const data = await prefetchKycDetail(kycId);
+      const data = await loadKycDetail(kycId);
       setDetail(data);
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
@@ -107,14 +109,16 @@ export function KycReviewDetail({ locale, kycId }: KycReviewDetailProps) {
           className={`sticky top-0 z-20 -mx-3 mb-4 flex flex-wrap items-center justify-end gap-2 px-3 py-3 ${chromeClass("top")}`}
           data-testid="kyc-sticky-actions"
         >
-          <button
-            type="button"
-            disabled={!isChecklistComplete(checks)}
-            className={adminPrimaryButtonClass}
-            onClick={() => setRequestedDecision("approve")}
-          >
-            {t("approve")}
-          </button>
+          {mayApprove ? (
+            <button
+              type="button"
+              disabled={!isChecklistComplete(checks)}
+              className={adminPrimaryButtonClass}
+              onClick={() => setRequestedDecision("approve")}
+            >
+              {t("approve")}
+            </button>
+          ) : null}
           <button
             type="button"
             className="inline-flex min-h-11 items-center rounded-md border border-warning px-4 text-sm font-medium text-warning"
@@ -207,6 +211,7 @@ export function KycReviewDetail({ locale, kycId }: KycReviewDetailProps) {
           </div>
           <DecisionPanel
             detail={detail}
+            mayApprove={mayApprove}
             checklistComplete={isChecklistComplete(checks)}
             requestedMode={requestedDecision}
             onRequestedModeHandled={() => setRequestedDecision(null)}

@@ -15,6 +15,7 @@ import pytest
 from tests.rls.conftest import (
     PgConn,
     apply_migrations,
+    browser_privilege,
     resolve_db_url,
     schema_ready,
     seed_matrix_fixtures,
@@ -47,6 +48,11 @@ def db() -> Generator[PgConn, None, None]:
 
 
 class TestEventLifecycleClientGuards:
+    @pytest.fixture(autouse=True)
+    def _writable(self, db: PgConn) -> Generator[None, None, None]:
+        with browser_privilege(db, "INSERT, UPDATE", "events"):
+            yield
+
     def test_owner_cannot_insert_published_event(self, db: PgConn) -> None:
         event_id = str(uuid.uuid4())
         slug = f"evil-{event_id[:8]}"
@@ -152,6 +158,11 @@ class TestEventLifecycleClientGuards:
 
 
 class TestServiceLifecycleClientGuards:
+    @pytest.fixture(autouse=True)
+    def _writable(self, db: PgConn) -> Generator[None, None, None]:
+        with browser_privilege(db, "INSERT, UPDATE", "services"):
+            yield
+
     def test_owner_cannot_insert_active_service(self, db: PgConn) -> None:
         service_id = str(uuid.uuid4())
         result = db.run_as("authenticated",

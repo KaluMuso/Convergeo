@@ -7,6 +7,7 @@ import re
 from app.errors import AppError
 
 _PATH_CHARS = re.compile(r"^[A-Za-z0-9._/-]+$")
+_PACRA_FILENAME = re.compile(r"^pacra-[0-9]+\.[a-z0-9]+$")
 _FILENAME_TAIL = re.compile(r"^[0-9]+\.[a-z0-9]+$")
 
 
@@ -41,3 +42,13 @@ def assert_branch_evidence_storage_path(
             http_status=422,
             details={"message_key": "vendor.branches.errors.evidencePath"},
         )
+
+
+def is_business_certificate_path(*, business_id: str, storage_path: str) -> bool:
+    """Only the exact key our signer issues: this business folder, no nested parts."""
+    prefix = f"businesses/{business_id}/"
+    return (
+        len(storage_path) <= 300
+        and storage_path.startswith(prefix)
+        and _PACRA_FILENAME.fullmatch(storage_path[len(prefix) :]) is not None
+    )
