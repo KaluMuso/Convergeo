@@ -27,6 +27,7 @@ import {
 import { createStorageClient, isPrivateKycPath } from "../_lib/storage";
 import { Spinner } from "../_lib/ui";
 
+import { BookingNotice } from "./booking-notice";
 import { BusinessBasicsStep } from "./business-basics-step";
 import { KycDocsStep } from "./kyc-docs-step";
 import { ReviewStep } from "./review-step";
@@ -42,10 +43,15 @@ import type {
 
 type OnboardingFlowProps = {
   locale: string;
+  initialArchetype?: BusinessArchetype | "";
   showExtendedArchetypes?: boolean;
 };
 
-export function OnboardingFlow({ locale, showExtendedArchetypes = false }: OnboardingFlowProps) {
+export function OnboardingFlow({
+  locale,
+  initialArchetype,
+  showExtendedArchetypes = false,
+}: OnboardingFlowProps) {
   const { session, loading } = useSession();
   const t = useTranslations("vendor");
   const tCommon = useTranslations("common");
@@ -72,6 +78,7 @@ export function OnboardingFlow({ locale, showExtendedArchetypes = false }: Onboa
       key={session.user.id}
       locale={locale}
       session={session}
+      initialArchetype={initialArchetype}
       showExtendedArchetypes={showExtendedArchetypes}
     />
   );
@@ -80,6 +87,7 @@ export function OnboardingFlow({ locale, showExtendedArchetypes = false }: Onboa
 function AccountOnboardingFlow({
   locale,
   session,
+  initialArchetype = "",
   showExtendedArchetypes = false,
 }: OnboardingFlowProps & {
   session: NonNullable<ReturnType<typeof useSession>["session"]>;
@@ -203,6 +211,8 @@ function AccountOnboardingFlow({
           rejectedDocs: app.rejected_docs,
         });
 
+        // A suggestion must never skip the editable business step.
+        merged.businessArchetype ||= initialArchetype;
         merged.step = step;
         setDraft(merged);
         setCurrentStep(step);
@@ -225,14 +235,18 @@ function AccountOnboardingFlow({
             resubmitMode: false,
             rejectedDocs: null,
           });
-          setDraft({ ...local, step });
+          setDraft({
+            ...local,
+            step,
+            businessArchetype: local.businessArchetype || initialArchetype,
+          });
           setCurrentStep(step);
         } else {
           setDraft({
             step: 0,
             businessName: "",
             businessCategory: "",
-            businessArchetype: "",
+            businessArchetype: initialArchetype,
             legalName: "",
             momoPhone: "",
             nrcPath: null,
@@ -251,7 +265,7 @@ function AccountOnboardingFlow({
     return () => {
       activeSession.current = { active: false, generation: generation + 1 };
     };
-  }, [isCurrentSession, kycClient, locale, reloadKey, router, t, userId]);
+  }, [initialArchetype, isCurrentSession, kycClient, locale, reloadKey, router, t, userId]);
 
   const updateDraft = useCallback(
     (patch: Partial<OnboardingDraft>) => {
@@ -575,6 +589,10 @@ function AccountOnboardingFlow({
         </div>
       ) : null}
 
+      {stepKey !== "review" ? <BookingNotice archetype={draft.businessArchetype} /> : null}
+      {stepKey === "kyc" || resubmitMode ? (
+        <p className="text-sm font-medium">{t("onboarding.idSafety")}</p>
+      ) : null}
       {stepKey === "business" && !resubmitMode ? (
         <BusinessBasicsStep
           stepEnterKey={stepEnterKey}

@@ -6,18 +6,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({
   token: "",
+  router: { replace: vi.fn(), push: vi.fn() },
+  session: {
+    get access_token(): string {
+      return mock.token;
+    },
+    user: { id: "seller-1" },
+  },
+  flags: { services: false, events: false },
   bootstrap: vi.fn(),
   refresh: vi.fn(),
 }));
 
+vi.mock("../../_components/vendor-nav-capabilities-context", () => ({
+  useVendorNavCapabilities: () => mock.flags,
+}));
 vi.mock("@vergeo/auth/use-session", () => ({
   useSession: () => ({
-    session: { access_token: mock.token, user: { id: "seller-1" } },
+    session: mock.session,
     loading: false,
   }),
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => mock.router,
 }));
 vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }));
 vi.mock("../_lib/kyc-client", async (importOriginal) => ({
@@ -80,4 +91,22 @@ describe("StatusPageClient session refresh wiring", () => {
     await waitFor(() => expect(mock.bootstrap).toHaveBeenCalled());
     expect(mock.refresh).not.toHaveBeenCalled();
   });
+});
+
+it.each([
+  ["services", "service_professional"],
+  ["events", "event_organiser"],
+] as const)("removes the %s status notice when bookings open", async (feature, archetype) => {
+  mock.token = jwt(["customer"]);
+  mock.flags = { services: true, events: true, [feature]: false };
+  mock.bootstrap.mockResolvedValue({
+    ...approvedApp,
+    kyc_status: "submitted",
+    business_archetype: archetype,
+  });
+  const view = render(<StatusPageClient locale="en" />);
+  await view.findByText("onboarding.bookingsClosed");
+  mock.flags[feature] = true;
+  view.rerender(<StatusPageClient locale="en" />);
+  expect(view.queryByText("onboarding.bookingsClosed")).toBeNull();
 });

@@ -65,11 +65,13 @@ export function BusinessBasicsStep({
 }: BusinessBasicsStepProps) {
   const headingRef = useStepHeadingFocus(stepEnterKey);
   const continueGateId = useId();
-  const archetypeOptions: readonly BusinessArchetype[] =
-    showExtendedArchetypes ||
-    (EXTENDED_BUSINESS_ARCHETYPES as readonly string[]).includes(businessArchetype)
-      ? [...BASE_BUSINESS_ARCHETYPES, ...EXTENDED_BUSINESS_ARCHETYPES]
-      : BASE_BUSINESS_ARCHETYPES;
+  // A delivery link may select transporter without opening unrelated options.
+  const archetypeOptions: readonly BusinessArchetype[] = [
+    ...BASE_BUSINESS_ARCHETYPES,
+    ...EXTENDED_BUSINESS_ARCHETYPES.filter(
+      (option) => showExtendedArchetypes || option === businessArchetype,
+    ),
+  ];
   // Only show "required" once the seller has touched a field, so a fresh form is not red.
   const [touched, setTouched] = useState({
     name: false,
