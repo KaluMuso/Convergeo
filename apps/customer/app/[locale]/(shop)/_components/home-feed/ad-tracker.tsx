@@ -1,17 +1,34 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { recordAdEvent } from "./ad-events";
+
+import type { AdCreative } from "./feed-types";
+
+const OutsideAdSheet = lazy(() => import("./outside-ad-sheet"));
 
 /** Counts one impression when ≥50% visible and a click on activation. */
 export function AdTracker({
   placementId,
+  outsideAd,
   children,
 }: {
   placementId: string;
+  outsideAd?: AdCreative | undefined;
   children: ReactNode;
 }) {
+  const [trigger, setTrigger] = useState<HTMLAnchorElement | null>(null);
+  useEffect(() => {
+    if (!trigger) return;
+    const dismiss = () => setTrigger(null);
+    window.addEventListener("popstate", dismiss);
+    return () => {
+      window.removeEventListener("popstate", dismiss);
+      trigger.focus({ preventScroll: true });
+    };
+  }, [trigger]);
+
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -31,8 +48,28 @@ export function AdTracker({
   }, [placementId]);
 
   return (
-    <div ref={ref} onClickCapture={() => recordAdEvent(placementId, "click")}>
-      {children}
-    </div>
+    <>
+      <div
+        ref={ref}
+        onClickCapture={(event) => {
+          recordAdEvent(placementId, "click");
+          if (!outsideAd || !(event.target instanceof Element)) return;
+          const link = event.target.closest("a");
+          if (!link) return;
+          event.preventDefault();
+          if (trigger) return;
+          link.focus({ preventScroll: true });
+          window.history.pushState({ outsideAd: placementId }, "");
+          setTrigger(link);
+        }}
+      >
+        {children}
+      </div>
+      {trigger && outsideAd && (
+        <Suspense fallback={null}>
+          <OutsideAdSheet ad={outsideAd} />
+        </Suspense>
+      )}
+    </>
   );
 }

@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { createTranslator } from "next-intl";
+import { createTranslator, NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import catalogMessages from "../../../../../../../packages/i18n/messages/en/catalog.json";
@@ -208,6 +208,57 @@ describe("FeedSectionView", () => {
     const bodies = sendBeacon.mock.calls.map((call) => (call as unknown[])[0]);
     expect(bodies.every((url) => url === "https://api.test/home/ads/events")).toBe(true);
     expect(sendBeacon).toHaveBeenCalled();
+  });
+
+  it("previews an external advert and restores focus on Back or Stay", async () => {
+    const url = "https://example.org/sale";
+    const outside = { ...ad, external: true, cta_href: url };
+    const proto = HTMLDialogElement.prototype;
+    Object.defineProperties(proto, {
+      showModal: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        configurable: true,
+        value(this: HTMLDialogElement) {
+          this.open = false;
+        },
+      },
+    });
+    try {
+      render(
+        <NextIntlClientProvider locale="en" messages={{ catalog: catalogMessages }}>
+          <FeedSectionView
+            section={section({ section_type: "ad_slot", layout: "ad", ad: outside })}
+            locale="en"
+            labels={labels}
+          />
+        </NextIntlClientProvider>,
+      );
+      const trigger = screen.getByRole("link", { name: /Sponsored: Acme sale/ });
+      for (const action of ["back", "stay"]) {
+        expect(fireEvent.click(trigger)).toBe(false);
+        const sheet = await screen.findByRole("dialog", { name: ad.headline });
+        expect(sheet).toHaveTextContent(url);
+        expect(sheet).toHaveTextContent(ad.advertiser_name);
+        expect(sheet.querySelector("iframe")).toBeNull();
+        const visit = screen.getByRole("link", { name: "Visit website" });
+        expect(visit).toHaveAttribute("href", url);
+        expect(visit).toHaveAttribute("target", "_blank");
+        expect(visit).toHaveAttribute("rel", "sponsored noopener noreferrer");
+        visit.focus();
+        if (action === "back") window.history.back();
+        else fireEvent.click(screen.getByRole("button", { name: "Stay on Convergeo" }));
+        await waitFor(() => expect(sheet).not.toBeInTheDocument());
+        expect(trigger).toHaveFocus();
+      }
+    } finally {
+      Reflect.deleteProperty(proto, "showModal");
+      Reflect.deleteProperty(proto, "close");
+    }
   });
 
   it("dedupes impressions per placement", () => {
