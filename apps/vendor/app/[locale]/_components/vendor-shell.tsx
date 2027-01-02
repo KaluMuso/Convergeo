@@ -72,7 +72,11 @@ export function VendorShell({
             />
           </span>
         </header>
-        <div className="flex-1">{children}</div>
+        <div className="flex-1">
+          <VendorNavCapabilitiesProvider capabilities={capabilities}>
+            {children}
+          </VendorNavCapabilitiesProvider>
+        </div>
       </div>
     );
   }

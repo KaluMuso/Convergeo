@@ -1,24 +1,30 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+const { signUp, exchange, push } = vi.hoisted(() => ({
+  signUp: vi.fn(),
+  exchange: vi.fn(),
+  push: vi.fn(),
+}));
 
 vi.mock("@vergeo/auth/browser-client-lazy", () => ({
   getBrowserClient: async () => ({
     auth: {
       signInWithOtp: vi.fn(),
       verifyOtp: vi.fn(),
-      exchangeCodeForSession: vi.fn(),
+      exchangeCodeForSession: exchange,
       getSession: vi.fn(),
       signInWithPassword: vi.fn(),
-      signUp: vi.fn(),
+      signUp,
     },
   }),
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, refresh: vi.fn() }),
 }));
 
 vi.mock("next-intl/server", () => ({
@@ -33,8 +39,12 @@ vi.mock("next-intl/server", () => ({
 afterEach(() => {
   vi.unstubAllEnvs();
   cleanup();
+  vi.restoreAllMocks();
+  window.history.replaceState({}, "", "/");
   vi.clearAllMocks();
 });
+
+import VendorLoginPage from "../login/page";
 
 import VendorSignupPage from "./page";
 
@@ -83,4 +93,49 @@ describe("vendor signup page", () => {
     });
     expect(out).toBeNull();
   });
+});
+
+it.each(["WhatsApp/2.0", "[FBAN/FBIOS;FBAV/1]"])("keeps email inputs in %s", async (ua) => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(ua);
+  const params = Promise.resolve({ locale: "en" });
+  const page = await VendorSignupPage({ params, searchParams: Promise.resolve({}) });
+  const { rerender } = render(page);
+  expect(screen.getByText("Open in your browser")).toBeVisible();
+  const email = screen.getByLabelText(/email address/i);
+  fireEvent.change(email, { target: { value: "seller@example.org" } });
+  rerender(await VendorSignupPage({ params, searchParams: Promise.resolve({}) }));
+  expect(screen.getByLabelText(/email address/i)).toHaveValue("seller@example.org");
+});
+
+it("exchanges the confirmation code and forwards only the campaign destination", async () => {
+  const params = Promise.resolve({ locale: "en" });
+  signUp.mockResolvedValue({ data: { session: null }, error: null });
+  const { container, unmount } = render(
+    await VendorSignupPage({
+      params,
+      searchParams: Promise.resolve({ type: "events", src: "wa", next: "/en/orders" }),
+    }),
+  );
+  fireEvent.change(screen.getByLabelText(/email address/i), {
+    target: { value: "seller@example.org" },
+  });
+  fireEvent.change(container.querySelector("input[type=password]")!, {
+    target: { value: "Fixture-3456!" },
+  });
+  fireEvent.submit(container.querySelector("form")!);
+  await waitFor(() => expect(signUp).toHaveBeenCalledOnce());
+  const callback = new URL(signUp.mock.calls[0]![0].options.emailRedirectTo);
+  expect(callback.pathname).toBe("/en/login");
+  unmount();
+  callback.searchParams.set("code", "fixture");
+  window.history.replaceState({}, "", callback);
+  exchange.mockResolvedValue({ error: null });
+  render(
+    await VendorLoginPage({
+      params,
+      searchParams: Promise.resolve({ next: callback.searchParams.get("next")! }),
+    }),
+  );
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/en/onboarding?type=events&src=wa"));
+  expect(exchange).toHaveBeenCalledWith("fixture");
 });

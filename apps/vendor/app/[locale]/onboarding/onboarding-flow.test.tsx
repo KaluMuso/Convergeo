@@ -5,6 +5,8 @@ import { ApiError } from "@vergeo/config";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { joinArchetype, joinPath } from "../_lib/vendor-join";
+
 import { OnboardingFlow } from "./_components/onboarding-flow";
 import { DEFAULT_DRAFT, readLocalDraft, writeLocalDraft } from "./_lib/persistence";
 
@@ -893,4 +895,31 @@ describe("repeat actions, retry and navigation", () => {
     expect(mock.router.replace).not.toHaveBeenCalled();
     expect(readLocalDraft("A")?.businessName).toBe("A Shop");
   });
+});
+
+vi.mock("../_components/vendor-nav-capabilities-context", () => ({
+  useVendorNavCapabilities: () => ({ services: false, events: true }),
+}));
+
+it.each([
+  ["shop", "registered_retailer"],
+  ["services", "service_professional"],
+  ["events", "event_organiser"],
+  ["wholesale", "importer_wholesaler"],
+  ["delivery", "transporter"],
+  ["constructor", ""],
+])("offers an editable %s default", async (type, expected) => {
+  mock.bootstrap.mockResolvedValue({ ...application("A"), business_archetype: null });
+  const url = new URL(joinPath("en", type, "bad&src"), "https://example.org");
+  expect(url.searchParams.has("src")).toBe(false);
+  render(
+    <OnboardingFlow locale="en" initialArchetype={joinArchetype(url.searchParams.get("type"))} />,
+  );
+  const select = await screen.findByLabelText(/^onboarding.business.archetypeLabel/);
+  expect(select).toHaveValue(expected);
+  expect(screen.queryByText("onboarding.business.archetypes.institution")).toBeNull();
+  expect(Boolean(screen.queryByText("onboarding.bookingsClosed"))).toBe(type === "services");
+  fireEvent.change(select, { target: { value: "market_trader" } });
+  expect(select).toHaveValue("market_trader");
+  expect(screen.queryByText("onboarding.bookingsClosed")).toBeNull();
 });

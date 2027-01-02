@@ -3,11 +3,18 @@ import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
 import { AuthSignupShell } from "../../../../../customer/app/[locale]/(auth)/_components/login-shell";
+import { joinPath } from "../../_lib/vendor-join";
 import { VendorAuthChrome } from "../_components/vendor-auth-chrome";
+
+import { BrowserTip } from "./browser-tip";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{
+    next?: string;
+    type?: string | string[];
+    src?: string | string[];
+  }>;
 };
 
 export function generateStaticParams() {
@@ -21,7 +28,9 @@ export function generateStaticParams() {
  */
 export default async function VendorSignupPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
-  const { next } = await searchParams;
+  const { next, type, src } = await searchParams;
+  const destination = joinPath(locale, type, src);
+  const campaign = destination.includes("?");
 
   if (!LOCALES.includes(locale as Locale)) {
     return null;
@@ -87,12 +96,16 @@ export default async function VendorSignupPage({ params, searchParams }: PagePro
 
   return (
     <VendorAuthChrome appName={tCommon("app.name")}>
+      <BrowserTip title={t("signup.browserTip")} help={t("signup.browserHelp")} />
       <AuthSignupShell
         locale={locale}
         portal="vendor"
         labels={labels}
-        defaultNextPath={`/${locale}/onboarding`}
-        nextParam={next}
+        // The public login shell exchanges the email code before protected onboarding.
+        defaultNextPath={
+          campaign ? `/${locale}/login?next=${encodeURIComponent(destination)}` : destination
+        }
+        nextParam={campaign ? destination : next}
         // Seller sign-up is by email only: WhatsApp is for signing in to an existing account.
         phoneOtpEnabled={false}
       />

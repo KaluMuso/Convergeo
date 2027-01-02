@@ -85,6 +85,10 @@ export default async function middleware(request: NextRequest) {
 
   const reportOnlyCsp = await getReportOnlyCsp();
 
+  // Let next-intl localize the public campaign URL before the vendor gate.
+  if (/^\/signup\/?$/.test(request.nextUrl.pathname)) {
+    return applyReportOnlyCspNonce(request, intlMiddleware(request), reportOnlyCsp);
+  }
   const session = await updateSession(request);
   const locale = getLocaleFromPath(request.nextUrl.pathname, LOCALES, DEFAULT_LOCALE);
   // /health carries only non-secret status/config facts (see route.ts) — it

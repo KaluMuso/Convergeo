@@ -4,12 +4,14 @@ import { setRequestLocale } from "next-intl/server";
 import { vendorTabTitle } from "../../../lib/page-title";
 import { isBusinessTypesEnabled } from "../../../lib/route-capabilities";
 import { VendorPage } from "../_components/vendor-page";
+import { joinArchetype } from "../_lib/vendor-join";
 
 import { OnboardingFlow } from "./_components/onboarding-flow";
 
 import type { Metadata } from "next";
 
 type PageProps = {
+  searchParams: Promise<{ type?: string | string[] }>;
   params: Promise<{ locale: string }>;
 };
 
@@ -30,14 +32,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function OnboardingPage({ params }: PageProps) {
+export default async function OnboardingPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
   const showExtendedArchetypes = await isBusinessTypesEnabled();
 
   return (
     <VendorPage width="form">
-      <OnboardingFlow locale={locale} showExtendedArchetypes={showExtendedArchetypes} />
+      <OnboardingFlow
+        initialArchetype={joinArchetype((await searchParams).type)}
+        locale={locale}
+        showExtendedArchetypes={showExtendedArchetypes}
+      />
     </VendorPage>
   );
 }

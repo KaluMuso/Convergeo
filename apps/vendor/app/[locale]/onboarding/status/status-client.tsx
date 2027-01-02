@@ -9,6 +9,7 @@ import { VendorErrorState } from "../../_components/async-state";
 import { VendorPage } from "../../_components/vendor-page";
 import { ListSkeleton } from "../../_components/vendor-skeletons";
 import { vendorErrorMessageKey } from "../../_lib/vendor-errors";
+import { BookingNotice } from "../_components/booking-notice";
 import { KycChecklistCard } from "../_components/kyc-checklist";
 import { resolveHonestStatusVariant, StatusScreen } from "../_components/status-screen";
 import { createKycClient } from "../_lib/kyc-client";
@@ -130,7 +131,10 @@ export function StatusPageClient({ locale }: StatusPageClientProps) {
       listingsHref={`/${locale}/listings/new`}
       resubmitHref={`/${locale}/onboarding`}
       checklist={
-        <KycChecklistCard application={application} locale={locale} showCta={false} embedded />
+        <>
+          <BookingNotice archetype={application.business_archetype} />
+          <KycChecklistCard application={application} locale={locale} showCta={false} embedded />
+        </>
       }
       labels={{
         heading: t("onboarding.status.heading"),
