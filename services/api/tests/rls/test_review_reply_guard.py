@@ -1,8 +1,7 @@
-"""RLS/trigger test for the review vendor-reply column guard (migration 0060).
+"""Reviews are written only through the API, for shops and admins alike.
 
-A vendor owns the row-level UPDATE policy on reviews of their own listings, but must
-only be able to write vendor_reply / vendor_reply_at — never rating / body / status.
-Admins and the service role keep full moderation control.
+The API owns replies and moderation (service_role). The 0060 column guard stays in the
+database as a second lock behind the missing privilege.
 
 DB-backed (mirrors the RLS matrix harness); skips when Postgres is unavailable.
 """
@@ -11,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tests.rls.conftest import PgConn, RoleSession
+from tests.rls.conftest import PgConn, RoleSession, browser_privilege
 
 REVIEW_ID = "ba5eba11-0000-0000-0000-000000000001"
 
@@ -43,7 +42,7 @@ def _rating(db: PgConn) -> str | None:
     return result.rows[0] if result.ok and result.rows else None
 
 
-def test_vendor_cannot_rewrite_review_rating_or_status_but_may_reply(
+def test_reviews_cannot_be_written_directly(
     db: PgConn,
     as_vendor: RoleSession,
     as_admin: RoleSession,
@@ -52,33 +51,23 @@ def test_vendor_cannot_rewrite_review_rating_or_status_but_may_reply(
     order_item_id = fixture_ids["order_items"]["paid"]  # phone_a -> vendor_a (VENDOR persona)
     _seed_review(db, order_item_id=order_item_id)
     try:
-        # Vendor rewriting the star rating is rejected by the 0060 column guard,
-        # even though the row-level vendor-reply policy permits the row.
-        rating_attempt = as_vendor.execute(
-            f"UPDATE public.reviews SET rating = 5 WHERE id = '{REVIEW_ID}'"
-        )
-        assert not rating_attempt.ok
-        assert "vendor_reply" in (rating_attempt.error or "")
+        for session in (as_vendor, as_admin):
+            for change in ("rating = 5", "status = 'removed'", "vendor_reply = 'Thanks'"):
+                attempt = session.execute(
+                    f"UPDATE public.reviews SET {change} WHERE id = '{REVIEW_ID}'"
+                )
+                assert not attempt.ok
+                assert "permission denied" in (attempt.error or ""), attempt.error
         assert _rating(db) == "1"
 
-        # Flipping status to hide the review is likewise rejected.
-        status_attempt = as_vendor.execute(
-            f"UPDATE public.reviews SET status = 'removed' WHERE id = '{REVIEW_ID}'"
-        )
-        assert not status_attempt.ok
-
-        # The legitimate vendor reply succeeds.
-        reply = as_vendor.execute(
-            f"UPDATE public.reviews SET vendor_reply = 'Thanks for the feedback' "
-            f"WHERE id = '{REVIEW_ID}'"
-        )
-        assert reply.ok, f"vendor reply should succeed: {reply.error}"
+        # The guard behind the missing privilege refuses a rewrite by itself.
+        with browser_privilege(db, "UPDATE", "reviews"):
+            for change in ("rating = 5", "status = 'removed'"):
+                guarded = as_vendor.execute(
+                    f"UPDATE public.reviews SET {change} WHERE id = '{REVIEW_ID}'"
+                )
+                assert not guarded.ok
+                assert "vendor_reply" in (guarded.error or ""), guarded.error
         assert _rating(db) == "1"
-
-        # Admins retain full moderation control (guard bypasses has_role('admin')).
-        moderate = as_admin.execute(
-            f"UPDATE public.reviews SET status = 'removed' WHERE id = '{REVIEW_ID}'"
-        )
-        assert moderate.ok, f"admin moderation should succeed: {moderate.error}"
     finally:
         _cleanup(db)

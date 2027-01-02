@@ -5,7 +5,9 @@ import { Button } from "@vergeo/ui/src/button";
 import { Input } from "@vergeo/ui/src/input";
 import { Select } from "@vergeo/ui/src/select";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+
+import { focusFirstInvalid } from "../../../_lib/focus-first-invalid";
 
 import type { createManageClient, StockAdjustment, StockContext } from "../_lib/manage-client";
 
@@ -24,6 +26,34 @@ type Props = {
 const STOCK_FIELD =
   "box-border h-11 min-h-11 w-full min-w-0 max-w-full rounded border border-border-input bg-surface px-4 text-body text-text placeholder:text-text-3";
 
+type InvalidAdjustField = "branch" | "delta" | "reason";
+
+function resolveAdjustInvalid(
+  stock: StockContext,
+  delta: string,
+  reason: string,
+  location: string,
+): InvalidAdjustField | null {
+  if (
+    stock.branch_tracked &&
+    !stock.branches.some((branch) => branch.location_id === location && branch.active)
+  ) {
+    return "branch";
+  }
+  const quantity = Number(delta);
+  if (
+    !/^-?[1-9]\d*$/.test(delta) ||
+    !Number.isSafeInteger(quantity) ||
+    Math.abs(quantity) > 999_999
+  ) {
+    return "delta";
+  }
+  if (!reason.trim()) {
+    return "reason";
+  }
+  return null;
+}
+
 export function StockEditor({ listingId, ownerId, client }: Props) {
   const t = useTranslations("vendor.listings.manage.stock");
   const [stock, setStock] = useState<StockContext | null>(null);
@@ -34,7 +64,28 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [invalidField, setInvalidField] = useState<InvalidAdjustField | null>(null);
+  const [invalidFocusGeneration, setInvalidFocusGeneration] = useState(0);
+  const sectionRef = useRef<HTMLElement>(null);
+  const applyInFlight = useRef(false);
+  const branchFieldId = useId();
+  const branchErrorId = `${branchFieldId}-error`;
+  const deltaFieldId = useId();
+  const deltaErrorId = `${deltaFieldId}-error`;
+  const reasonFieldId = useId();
+  const reasonErrorId = `${reasonFieldId}-error`;
+  const adjustInvalidMessage = t("invalid");
   const storageKey = `stock-adjustment:${ownerId}:${listingId}`;
+
+  useEffect(() => {
+    if (invalidFocusGeneration === 0) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      focusFirstInvalid(sectionRef.current ?? document);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [invalidFocusGeneration, invalidField]);
 
   const refresh = useCallback(async () => {
     try {
@@ -64,22 +115,19 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
   }, [refresh, storageKey, t]);
 
   async function submit() {
-    if (!stock || busy) return;
+    if (!stock || busy || applyInFlight.current) return;
     setError(null);
     setMessage(null);
     const quantity = Number(delta);
-    if (
-      !pending &&
-      (!/^-?[1-9]\d*$/.test(delta) ||
-        !Number.isSafeInteger(quantity) ||
-        Math.abs(quantity) > 999999 ||
-        !reason.trim() ||
-        (stock.branch_tracked &&
-          !stock.branches.some((b) => b.location_id === location && b.active)))
-    ) {
-      setError(t("invalid"));
-      return;
+    if (!pending) {
+      const nextInvalid = resolveAdjustInvalid(stock, delta, reason, location);
+      if (nextInvalid) {
+        setInvalidField(nextInvalid);
+        setInvalidFocusGeneration((value) => value + 1);
+        return;
+      }
     }
+    setInvalidField(null);
     const operation = pending ?? {
       operation_id: crypto.randomUUID(),
       location_id: stock.branch_tracked ? location : null,
@@ -97,6 +145,7 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
       return;
     }
     setPending(operation);
+    applyInFlight.current = true;
     setBusy(true);
     try {
       const outcome = await client.adjustStock(listingId, operation);
@@ -129,12 +178,14 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
         setError(t("retrySame"));
       }
     } finally {
+      applyInFlight.current = false;
       setBusy(false);
     }
   }
 
   return (
     <section
+      ref={sectionRef}
       id="stock"
       className="min-w-0 max-w-full space-y-3 rounded-lg border border-border bg-surface p-3 text-text"
       aria-label={t("heading")}
@@ -162,12 +213,24 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
             className="m-0 flex w-full min-w-0 max-w-full flex-col gap-2 border-0 p-0"
           >
             {stock.branch_tracked ? (
-              <label className="flex w-full min-w-0 flex-col gap-1 text-sm text-text">
+              <label
+                className="flex w-full min-w-0 flex-col gap-1 text-sm text-text"
+                htmlFor={branchFieldId}
+              >
                 {t("branch")}
                 <Select
+                  id={branchFieldId}
                   className={STOCK_FIELD}
                   value={location}
-                  onChange={(event) => setLocation(event.target.value)}
+                  error={invalidField === "branch"}
+                  aria-invalid={invalidField === "branch" || undefined}
+                  aria-describedby={invalidField === "branch" ? branchErrorId : undefined}
+                  onChange={(event) => {
+                    setLocation(event.target.value);
+                    if (invalidField === "branch") {
+                      setInvalidField(null);
+                    }
+                  }}
                 >
                   <option value="">{t("choose")}</option>
                   {stock.branches.map((branch) => (
@@ -182,36 +245,78 @@ export function StockEditor({ listingId, ownerId, client }: Props) {
                   ))}
                 </Select>
               </label>
-            ) : (
+            ) : null}
+            {stock.branch_tracked && invalidField === "branch" ? (
+              <p id={branchErrorId} role="alert" className="text-sm text-danger">
+                {adjustInvalidMessage}
+              </p>
+            ) : null}
+            {stock.branch_tracked ? null : (
               <>
                 <p>{t("pooled", { qty: stock.stock_qty ?? 0 })}</p>
                 {stock.has_active_location === false ? <p>{t("noLocation")}</p> : null}
               </>
             )}
-            <label className="flex w-full min-w-0 flex-col gap-1 text-sm text-text">
+            <label
+              className="flex w-full min-w-0 flex-col gap-1 text-sm text-text"
+              htmlFor={deltaFieldId}
+            >
               {t("delta")}
               <Input
+                id={deltaFieldId}
                 className={STOCK_FIELD}
                 value={delta}
                 inputMode="numeric"
-                onChange={(event) => setDelta(event.target.value)}
+                data-testid="stock-delta-input"
+                aria-invalid={invalidField === "delta" || undefined}
+                aria-describedby={invalidField === "delta" ? deltaErrorId : undefined}
+                error={invalidField === "delta"}
+                onChange={(event) => {
+                  setDelta(event.target.value);
+                  if (invalidField === "delta") {
+                    setInvalidField(null);
+                  }
+                }}
               />
             </label>
-            <label className="flex w-full min-w-0 flex-col gap-1 text-sm text-text">
+            {invalidField === "delta" ? (
+              <p id={deltaErrorId} role="alert" className="text-sm text-danger">
+                {adjustInvalidMessage}
+              </p>
+            ) : null}
+            <label
+              className="flex w-full min-w-0 flex-col gap-1 text-sm text-text"
+              htmlFor={reasonFieldId}
+            >
               {t("reason")}
               <Input
+                id={reasonFieldId}
                 className={STOCK_FIELD}
                 value={reason}
                 maxLength={240}
-                onChange={(event) => setReason(event.target.value)}
+                aria-invalid={invalidField === "reason" || undefined}
+                aria-describedby={invalidField === "reason" ? reasonErrorId : undefined}
+                error={invalidField === "reason"}
+                onChange={(event) => {
+                  setReason(event.target.value);
+                  if (invalidField === "reason") {
+                    setInvalidField(null);
+                  }
+                }}
               />
             </label>
+            {invalidField === "reason" ? (
+              <p id={reasonErrorId} role="alert" className="text-sm text-danger">
+                {adjustInvalidMessage}
+              </p>
+            ) : null}
           </fieldset>
           <Button
             type="button"
             className="w-full min-w-0 sm:w-auto"
+            loading={busy}
             loadingLabel={t("apply")}
-            disabled={busy}
+            data-testid="stock-apply"
             onClick={() => void submit()}
           >
             {pending ? t("retry") : t("apply")}

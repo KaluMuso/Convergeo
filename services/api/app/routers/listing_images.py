@@ -8,10 +8,12 @@ from app.core.ratelimit_policies import enforce_registered_policy
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.services.ai_media.marker import is_illustration
+from app.services.ai_media.photo_listing import own_upload_public_id
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.kyc.state_machine import ServiceRoleClient
 from app.services.vendor_plans.canonical_photos import find_duplicate, normalize_sha256
 from app.services.vendor_plans.resolver import resolve_effective_plan, shared_photos_enabled
+from app.settings import get_settings
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field, field_validator
 
@@ -252,6 +254,31 @@ def _public_id(row: dict[str, Any]) -> str:
     return str(row.get("cloudinary_public_id", ""))
 
 
+def _require_own_photo(client: Any, *, public_id: str, vendor_id: str) -> None:
+    """A shop attaches files from its own upload folder, or photos it already uses."""
+    try:
+        own_upload_public_id(public_id, vendor_id, get_settings().cloudinary_folder_prefix)
+        return
+    except AppError:
+        pass  # Not a new upload: allowed only when one of the shop's listings has it.
+    response = (
+        client.table("listing_images")
+        .select("cloudinary_public_id, vendor_listings!inner(vendor_id)")
+        .eq("cloudinary_public_id", public_id)
+        .eq("vendor_listings.vendor_id", vendor_id)
+        .limit(1)
+        .execute()
+    )
+    if getattr(response, "data", None):
+        return
+    raise AppError(
+        code="image_not_yours",
+        message="Upload the photo again, then add it",
+        http_status=403,
+        details={"message_key": "vendor.listings.images.uploadFailed"},
+    )
+
+
 def _serialize_image(row: dict[str, Any]) -> ListingImageResponse:
     return ListingImageResponse(
         id=str(row["id"]),
@@ -298,6 +325,11 @@ def attach_listing_image(
     if is_illustration(body.cloudinary_public_id):
         # Illustrations only enter a listing through the audited accept route (slot 2+).
         raise _refuse_illustration_as_photo(listing_id=parsed_listing_id, reason="attach")
+    _require_own_photo(
+        service_client.client,
+        public_id=body.cloudinary_public_id,
+        vendor_id=str(vendor["id"]),
+    )
 
     existing = _list_images(service_client, parsed_listing_id)
     # Plan photo cap (flag `vendor_plans`): own uploads only, never above the

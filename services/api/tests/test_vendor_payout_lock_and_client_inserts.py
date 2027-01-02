@@ -13,6 +13,7 @@ import pytest
 from tests.rls.conftest import (
     PgConn,
     apply_migrations,
+    browser_privilege,
     resolve_db_url,
     schema_ready,
     seed_matrix_fixtures,
@@ -82,11 +83,12 @@ def test_owner_cannot_patch_locked_vendor_column(db: PgConn, column: str, value:
     )
     if not row.ok or not row.rows:
         pytest.skip("seed has no vendor-owned storefront")
-    result = db.run_as(
-        "authenticated",
-        f"UPDATE public.vendors SET {column} = {value} WHERE id = '{row.rows[0]}';",
-        user_id=VENDOR_OWNER_ID,
-    )
+    with browser_privilege(db, "UPDATE", "vendors"):
+        result = db.run_as(
+            "authenticated",
+            f"UPDATE public.vendors SET {column} = {value} WHERE id = '{row.rows[0]}';",
+            user_id=VENDOR_OWNER_ID,
+        )
     assert not result.ok
     assert "server-controlled" in (result.error or "")
 
@@ -119,11 +121,13 @@ def test_dispute_and_return_insert_policies_and_grants_are_gone(db: PgConn) -> N
 )
 def test_owner_cannot_insert_vendor_with_locked_column(db: PgConn, column: str, value: str) -> None:
     # A user with no storefront yet, so the first-shop branch trigger does not fire.
-    result = db.run_as(
-        "authenticated",
-        f"INSERT INTO public.vendors (owner_user_id, slug, display_name, status, {column}) "
-        f"VALUES ('{NEW_OWNER_ID}', 'insert-guard-test', 'Insert guard test', 'draft', {value});",
-        user_id=NEW_OWNER_ID,
-    )
+    with browser_privilege(db, "INSERT", "vendors"):
+        result = db.run_as(
+            "authenticated",
+            f"INSERT INTO public.vendors (owner_user_id, slug, display_name, status, {column}) "
+            f"VALUES ('{NEW_OWNER_ID}', 'insert-guard-test', 'Insert guard test', 'draft', "
+            f"{value});",
+            user_id=NEW_OWNER_ID,
+        )
     assert not result.ok
     assert "server-controlled" in (result.error or "")

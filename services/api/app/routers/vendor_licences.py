@@ -346,6 +346,20 @@ def _licence_out(row: dict[str, Any]) -> LicenceOut:
     )
 
 
+def _own_licence_out(row: dict[str, Any]) -> LicenceOut:
+    """The vendor's view of their licence.
+
+    Staff notes appear only as the reason for a rejection, and the reviewer is not named.
+    """
+    licence = _licence_out(row)
+    return licence.model_copy(
+        update={
+            "reviewer_notes": licence.reviewer_notes if licence.status == "rejected" else None,
+            "verified_by": None,
+        }
+    )
+
+
 def _rate_limit_apply(service_client: _ServiceRoleClient, vendor_id: str) -> None:
     allowed, retry_after = bump_rate_counter(
         scope=VENDOR_LICENCE_APPLY_POLICY.scope,
@@ -428,7 +442,7 @@ def apply_for_licence(
             message="Failed to store licence application",
             http_status=500,
         )
-    return _licence_out(row)
+    return _own_licence_out(row)
 
 
 @router.get("/vendor/licences", response_model=LicenceListResponse)
@@ -448,7 +462,7 @@ def list_own_licences(
         .order("created_at", desc=True)
         .execute()
     )
-    return LicenceListResponse(items=[_licence_out(row) for row in _rows(response)])
+    return LicenceListResponse(items=[_own_licence_out(row) for row in _rows(response)])
 
 
 # ---------------------------------------------------------------------------
