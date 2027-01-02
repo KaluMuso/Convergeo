@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import time
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -357,3 +359,131 @@ def test_next_message_in_batch_survives_database_failure(
         ],
     )
     assert [msg["interactive"]["type"] for msg in store.sent] == ["cta_url"]
+
+
+@pytest.fixture
+def answers(store: Store, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    monkeypatch.setenv("WHATSAPP_JOIN_FLOW_ID", "12345")
+    store.world["feature_flags"].append({"flag": "wa_join_form", "enabled": True})
+    store.receive("JOIN", "launch")
+    store.receive("JOIN", "launch")
+    assert len(store.sent) == 1
+    flow = store.sent[0]["interactive"]
+    params = flow["action"]["parameters"]
+    assert flow["type"] == "flow" and params["flow_id"] == "12345"
+    assert params["flow_action_payload"] == {"screen": "START"}
+    return dict(flow_token=params["flow_token"], kind="shop", town="Kitwe", offer="Repairs")
+
+
+def _finish(store: Store, raw: str, mid: str = "finish") -> None:
+    _process_messages(
+        store,
+        [
+            {
+                "from": PHONE,
+                "id": mid,
+                "timestamp": str(int(time.time())),
+                "type": "interactive",
+                "interactive": {"type": "nfm_reply", "nfm_reply": {"response_json": raw}},
+            }
+        ],
+    )
+
+
+@pytest.mark.parametrize("kind", list(join._OPTIONS))
+def test_finish_once(store: Store, answers: dict[str, Any], kind: str) -> None:
+    answers["kind"] = kind
+    _finish(store, json.dumps(answers))
+    _finish(store, json.dumps(answers))
+    _finish(store, json.dumps({**answers, "kind": "events"}), "again")
+    assert len(store.sent) == 2
+    reply = store.sent[1]["interactive"]
+    assert reply["type"] == "cta_url"
+    assert reply["action"]["parameters"] == {
+        "display_text": "Register",
+        "url": f"https://vendor.vergeo5.com/en/signup?type={kind}&src=whatsapp-form",
+    }
+    assert not store.consent.inbound and not store.consent.outbox
+    for value in ("Kitwe", "Repairs", answers["flow_token"]):
+        assert value not in str(store.world["rate_counters"]) + str(reply)
+
+
+def test_bad_completion(store: Store, answers: dict[str, Any]) -> None:
+    raw = json.dumps(answers)
+    for bad in (
+        "{",
+        "[]",
+        "{}",
+        '{"town":"Other",' + raw[1:],
+        raw.replace("Kitwe", "Unknown"),
+        raw.replace("Repairs", "repairs"),
+        raw.replace("shop", "shop&x=y"),
+        raw.replace("join:form:", "join:form:x"),
+        json.dumps({**answers, "url": "unexpected"}),
+        json.dumps({**answers, "town": []}),
+    ):
+        _finish(store, bad)
+    assert len(store.sent) == 1 and not store.consent.inbound
+    _finish(store, raw)
+    assert len(store.sent) == 2
+
+
+@pytest.mark.parametrize("guard", ["stop", "disabled", "missing", "allowlist", "limit"])
+def test_completion_guard(
+    store: Store, answers: dict[str, Any], monkeypatch: pytest.MonkeyPatch, guard: str
+) -> None:
+    if guard == "stop":
+        store.receive("stop", "stop")
+    elif guard == "disabled":
+        store.world["feature_flags"].pop()
+    elif guard == "missing":
+        monkeypatch.delenv("WHATSAPP_JOIN_FLOW_ID")
+    elif guard == "allowlist":
+        monkeypatch.setenv("WHATSAPP_PROD_ALLOWLIST", "+260971000098")
+    else:
+        monkeypatch.setattr(join, "bump_rate_counter", lambda **kwargs: (False, 0))
+    _finish(store, json.dumps(answers))
+    assert len(store.sent) == 1
+
+
+def test_form_config(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WHATSAPP_JOIN_FLOW_ID", "123")
+    store.receive("join", "missing")
+    store.world["feature_flags"].append({"flag": "wa_join_form", "enabled": False})
+    store.receive("join", "off")
+    store.world["feature_flags"][-1]["enabled"] = True
+    monkeypatch.delenv("WHATSAPP_JOIN_FLOW_ID")
+    store.receive("join", "no-id")
+    assert [m["interactive"]["type"] for m in store.sent] == ["list"] * 3
+
+
+@pytest.mark.parametrize("status", [400, 500])
+def test_launch_failure(store: Store, answers: dict[str, Any], status: int) -> None:
+    store.status = status
+    store.receive("join", "new")
+    assert [m["interactive"]["type"] for m in store.sent[1:]] == (
+        ["flow", "list"] if status == 400 else ["flow"]
+    )
+    _finish(store, json.dumps(answers))
+    _finish(store, json.dumps(answers))
+    assert sum(m["interactive"]["type"] == "cta_url" for m in store.sent) == 1
+
+
+def test_form_contract() -> None:
+    form = json.loads((Path(__file__).parents[1] / "app/data/whatsapp_join_form.json").read_text())
+    assert form["version"] == "7.3" and "data_api_version" not in form
+    start, details, summary = [s["layout"]["children"] for s in form["screens"]]
+    for field, options in (
+        (start[0], set(join._OPTIONS)),
+        (details[1], join._OFFERS),
+        (details[2], join._TOWNS),
+    ):
+        assert field["required"] and {v["id"] for v in field["data-source"]} == options
+    assert summary[-1]["on-click-action"]["name"] == "complete"
+    for kind in join._OPTIONS:
+        case = summary[-2]["cases"][kind]
+        assert (
+            f"[Register](https://vendor.vergeo5.com/en/signup?type={kind}&src=whatsapp-form)"
+            == case[-1]["text"]
+        )
+        assert ("Bookings are not open yet" in str(case)) == (kind in join._LIVE)

@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import hmac
+import json
 import logging
+import os
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from app.core.ratelimit import bump_rate_counter
 from app.services.notifications.whatsapp_guard import whatsapp_recipient_allowed
-from app.services.whatsapp.flags import WA_JOIN_INFO, flag_enabled
+from app.services.whatsapp.flags import WA_JOIN_FORM, WA_JOIN_INFO, flag_enabled
 from app.services.whatsapp.guard import RATE_SCOPE, STALE_AFTER, is_stale
 from app.services.whatsapp.phones import e164, rows
 from app.services.whatsapp.vendor_menu import clean_command
@@ -30,6 +33,76 @@ _OPTIONS = {
     "delivery": ("Delivery", "Register for delivery work."),
 }
 _LIVE = {"services": "services_live", "events": "events_live"}
+
+
+_OFFERS = {
+    "Food",
+    "Clothing",
+    "Home goods",
+    "Repairs",
+    "Beauty",
+    "Entertainment",
+    "Transport",
+    "Other",
+}
+_TOWNS = {"Lusaka", "Kitwe", "Ndola", "Livingstone", "Kabwe", "Chipata", "Other"}
+
+
+def _form_id(client: Any) -> str:
+    value = os.getenv("WHATSAPP_JOIN_FLOW_ID", "").strip()
+    return (
+        value if value.isascii() and value.isdigit() and flag_enabled(client, WA_JOIN_FORM) else ""
+    )
+
+
+def _launch(flow_id: str, token: str) -> dict[str, Any]:
+    return {
+        "type": "flow",
+        "body": {"text": "Welcome to Convergeo. Choose your business type, main offer and town."},
+        "action": {
+            "name": "flow",
+            "parameters": {
+                "flow_message_version": "3",
+                "flow_id": flow_id,
+                "flow_token": token,
+                "flow_cta": "Join Convergeo",
+                "flow_action": "navigate",
+                "flow_action_payload": {"screen": "START"},
+            },
+        },
+    }
+
+
+def _unique_fields(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ValueError("Duplicate field")
+    return fields
+
+
+def _completion(reply: Any, secret: str, number: str, flow_id: str) -> tuple[str, str] | None:
+    raw = reply.get("response_json") if isinstance(reply, dict) else None
+    if not isinstance(raw, str) or len(raw) > 1024:
+        return None
+    fields = json.loads(raw, object_pairs_hook=_unique_fields)
+    if not isinstance(fields, dict) or fields.keys() != {"kind", "offer", "town", "flow_token"}:
+        return None
+    if not all(isinstance(v, str) for v in fields.values()):
+        return None
+    if (
+        fields["kind"] not in _OPTIONS
+        or fields["offer"] not in _OFFERS
+        or fields["town"] not in _TOWNS
+    ):
+        return None
+    token = fields["flow_token"]
+    issued, nonce, signature = token.split(".")
+    if not 0 <= time.time() - int(issued) <= 86400:
+        return None
+    expected = _key(secret, "form", f"{number}:{flow_id}:{issued}:{nonce}")
+    if not hmac.compare_digest(signature, expected):
+        return None
+    return fields["kind"], token
 
 
 def _choice(message: dict[str, Any]) -> str | None:
@@ -57,7 +130,7 @@ def _choice(message: dict[str, Any]) -> str | None:
     return None
 
 
-def _reply(client: Any, choice: str) -> dict[str, Any]:
+def _reply(client: Any, choice: str, source: str = "whatsapp") -> dict[str, Any]:
     if choice == "list":
         options = [{"id": f"join:{kind}", "title": title} for kind, (title, _) in _OPTIONS.items()]
         return {
@@ -78,7 +151,7 @@ def _reply(client: Any, choice: str) -> dict[str, Any]:
             "name": "cta_url",
             "parameters": {
                 "display_text": "Register",
-                "url": f"https://vendor.vergeo5.com/en/signup?type={choice}&src=whatsapp",
+                "url": f"https://vendor.vergeo5.com/en/signup?type={choice}&src={source}",
             },
         },
     }
@@ -160,6 +233,19 @@ def _blocked(client: Any, number: str, secret: str) -> bool:
 
 def handle_join(client: Any, *, phone: str, message: dict[str, Any], secret: str) -> bool:
     try:
+        interactive = message.get("interactive")
+        if isinstance(interactive, dict) and (
+            "nfm_reply" in interactive or interactive.get("type") == "nfm_reply"
+        ):
+            if interactive.get("type") != "nfm_reply" or not flag_enabled(client, WA_JOIN_INFO):
+                return True
+            flow_id = _form_id(client)
+            number = e164(phone)
+            if flow_id and number and secret:
+                result = _completion(interactive.get("nfm_reply"), secret, number, flow_id)
+                if result:
+                    _handle_choice(client, phone, message, secret, *result)
+            return True
         choice = _choice(message)
         if choice is None:
             return False
@@ -171,7 +257,7 @@ def handle_join(client: Any, *, phone: str, message: dict[str, Any], secret: str
 
 
 def _handle_choice(
-    client: Any, phone: str, message: dict[str, Any], secret: str, choice: str
+    client: Any, phone: str, message: dict[str, Any], secret: str, choice: str, token: str = ""
 ) -> bool:
     if not flag_enabled(client, WA_JOIN_INFO):
         return False
@@ -199,7 +285,17 @@ def _handle_choice(
     sent = datetime.fromtimestamp(int(message["timestamp"]), UTC)
     if not _claim(client, _key(secret, "message", message_id), (sent + STALE_AFTER).isoformat()):
         return True
-    reply = _reply(client, choice)
+    # A second webhook ID for the same submission must not trigger another CTA.
+    if token and not _claim(
+        client, _key(secret, "completed", token), (sent + timedelta(days=2)).isoformat()
+    ):
+        return True
+    reply = _reply(client, choice, "whatsapp-form" if token else "whatsapp")
+    if choice == "list" and (flow_id := _form_id(client)):
+        issued = int(time.time())
+        nonce = _key(secret, "launch", message_id).split(":")[-1]
+        signature = _key(secret, "form", f"{number}:{flow_id}:{issued}:{nonce}")
+        reply = _launch(flow_id, f"{issued}.{nonce}.{signature}")
     if _blocked(client, number, secret):
         return True
     allowed, _ = bump_rate_counter(
@@ -211,6 +307,8 @@ def _handle_choice(
     )
     if allowed:
         accepted = send_session_message(number, "interactive", reply)
-        if choice == "list" and accepted is False and not _blocked(client, number, secret):
+        if reply["type"] == "flow" and accepted is False and not _blocked(client, number, secret):
+            send_session_message(number, "interactive", _reply(client, "list"))
+        elif reply["type"] == "list" and accepted is False and not _blocked(client, number, secret):
             send_text_reply(number, _WELCOME)
     return True
