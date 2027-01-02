@@ -14,6 +14,7 @@
     "variantOption": "{group}: {value}",
     "variantSeparator": " · ",
     "discount": "Ukucefyako kwa kuponi",
+    "actionsTitleInTransit": "⚠ When it arrives",
     "youSaved": "⚠ You saved {amount}",
     "untitledItem": "Icintu citapewa ishina"
   },
@@ -120,6 +121,7 @@
   "help": {
     "title": "Mulefwaya ubwafwilisho pali iyi order?",
     "beforeDispatch": "Mulefwaya ukwaluka nangu ukufumyapo? Tumineni support na namba ya order ilyo tailatumwa.",
+    "beforePickupCollect": "⚠ Want to change or cancel? Contact us with your order number before you collect it from the shop.",
     "afterDispatch": "Kwaliba ubwafya na order yenu? Tumineni support na namba ya order.",
     "contactCta": "Tumineni support"
   },

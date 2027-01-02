@@ -6,7 +6,9 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
-import { type VendorKycDetail, type VendorQueueItem, kycApi, prefetchVendorKycDetail } from "./api";
+import { useAdminPermissions } from "../../../../lib/roles-api";
+
+import { type VendorKycDetail, type VendorQueueItem, kycApi, loadVendorKycDetail } from "./api";
 import { DocViewer } from "./DocViewer";
 import { EMPTY_CHECKS, isChecklistComplete, KycChecklist, type KycChecks } from "./KycChecklist";
 
@@ -31,11 +33,13 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
     setLoadingDocs(true);
     setError(null);
     try {
-      const data = await prefetchVendorKycDetail(item.vendor_id);
+      const data = await loadVendorKycDetail(item.vendor_id);
       setDetail(data);
+      return true;
     } catch {
       setError(t("failure"));
       setDetail(null);
+      return false;
     } finally {
       setLoadingDocs(false);
     }
@@ -48,10 +52,11 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
   // Licence-requiring (tier 2/3) shops are approved only in the full review, which
   // captures the regulator licence details; this quick path never carries them.
   const needsLicence = (item.tier ?? 1) >= 2;
-  const canApprove = isChecklistComplete(checks) && !needsLicence;
+  const mayApprove = useAdminPermissions()?.unrestricted === true;
+  const canApprove = mayApprove && isChecklistComplete(checks) && !needsLicence;
 
   const submit = async (action: "approve" | "reject") => {
-    if (action === "approve" && !canApprove) {
+    if (!detail || (action === "approve" && !canApprove)) {
       return;
     }
     if (action === "reject" && reason.trim().length < 3) {
@@ -66,6 +71,7 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
           action === "approve"
             ? {
                 action: "approve",
+                kyc_record_id: detail.kyc_record_id,
                 checklist: {
                   nrc_legible: checks.nrcLegible,
                   name_matches: checks.nameMatches,
@@ -75,6 +81,7 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
               }
             : {
                 action: "reject",
+                kyc_record_id: detail.kyc_record_id,
                 reason: reason.trim(),
                 reason_template: "other",
               },
@@ -82,14 +89,23 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
       });
       onComplete();
     } catch (err) {
+      if (err instanceof ApiError && err.code === "kyc_record_changed") {
+        // The shop sent new photos: show them and start the checks again.
+        setChecks(EMPTY_CHECKS);
+        setMode("view");
+        if (await load()) setError(t("recordChanged"));
+        return;
+      }
       setError(
         err instanceof ApiError && err.code === "kyc_checklist_incomplete"
           ? t("checklistHint")
           : err instanceof ApiError && err.code === "kyc_licence_required"
             ? t("licenceNeedsFullReview")
-            : err instanceof ApiError && err.status === 403
-              ? t("adminOnly")
-              : t("failure"),
+            : err instanceof ApiError && err.code === "branch_review_required"
+              ? t("branchReviewRequired")
+              : err instanceof ApiError && err.status === 403
+                ? t("adminOnly")
+                : t("failure"),
       );
     } finally {
       setSubmitting(false);
@@ -183,7 +199,11 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
 
             {mode === "view" && !canApprove ? (
               <p className="text-xs text-muted" data-testid="approve-blocked-hint">
-                {needsLicence ? t("licenceNeedsFullReview") : t("checklistHint")}
+                {!mayApprove
+                  ? t("adminOnly")
+                  : needsLicence
+                    ? t("licenceNeedsFullReview")
+                    : t("checklistHint")}
               </p>
             ) : null}
 
@@ -211,14 +231,16 @@ export function KycReviewDialog({ item, onClose, onComplete }: KycReviewDialogPr
                   >
                     {t("reject")}
                   </button>
-                  <button
-                    type="button"
-                    className="inline-flex min-h-11 items-center rounded-md bg-success px-4 text-sm font-medium text-on-danger disabled:opacity-50"
-                    disabled={!canApprove}
-                    onClick={() => setMode("confirmApprove")}
-                  >
-                    {t("approve")}
-                  </button>
+                  {mayApprove ? (
+                    <button
+                      type="button"
+                      className="inline-flex min-h-11 items-center rounded-md bg-success px-4 text-sm font-medium text-on-danger disabled:opacity-50"
+                      disabled={!canApprove}
+                      onClick={() => setMode("confirmApprove")}
+                    >
+                      {t("approve")}
+                    </button>
+                  ) : null}
                 </>
               ) : mode === "confirmApprove" ? (
                 <button

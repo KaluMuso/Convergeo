@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from app.errors import AppError
 from app.logging import JsonFormatter
 from app.main import create_app
 from app.routers import vendor_orders
@@ -16,6 +17,7 @@ from app.services.whatsapp import bindings, confirm, guard, inbound
 from app.services.whatsapp.dedupe_key import dedupe_log_fields, session_reply_entity_id
 from app.services.whatsapp.phones import e164
 from fastapi.testclient import TestClient
+from tests.confirmed_phone_fixtures import ConfirmedPhones
 from tests.test_csv_import import (
     _apply_supabase_overrides,
     _auth_headers,
@@ -99,6 +101,7 @@ class FakeDb:
             "whatsapp_pending_actions": [],
             "audit_log": [],
         }
+        self.auth = ConfirmedPhones(self.tables)
 
     def table(self, name: str) -> _Query:
         return _Query(self, name)
@@ -139,6 +142,27 @@ def test_changed_phone_is_refused_even_if_the_binding_is_still_live() -> None:
     db = _bound()
     db.tables["profiles"][0]["phone"] = "+260761359005"
     assert _admit(db, _message()) is None
+
+
+@pytest.mark.parametrize(
+    "auth_user",
+    [
+        {"id": OWNER, "phone": PHONE, "phone_confirmed_at": None},
+        {"id": OWNER, "phone": "+260761359005"},
+    ],
+)
+def test_number_typed_on_the_profile_but_not_confirmed_is_refused(
+    auth_user: dict[str, Any],
+) -> None:
+    db = _bound()
+    assert _admit(db, _message()) is not None
+    db.tables["auth_users"] = [auth_user]
+    assert _admit(db, _message()) is None
+
+    fresh = FakeDb()
+    fresh.tables["auth_users"] = [auth_user]
+    with pytest.raises(AppError):
+        bindings.bind_number(fresh, vendor_id=VENDOR, phone=PHONE, admin_id="admin")
 
 
 def test_suspended_or_unverified_shop_is_refused() -> None:

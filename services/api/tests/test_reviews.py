@@ -19,6 +19,7 @@ from tests.rls.conftest import (
     PgConn,
     RoleSession,
     apply_migrations,
+    browser_privilege,
     resolve_db_url,
     schema_ready,
     seed_matrix_fixtures,
@@ -728,20 +729,21 @@ class TestReviewsRls:
         customer = role_factory(Persona.CUSTOMER)
         other = role_factory(Persona.OTHER_CUSTOMER)
 
-        ok = customer.execute(
-            f"""
-            INSERT INTO public.reviews (order_item_id, rating, body)
-            VALUES ('{order_item_id}', 5, 'Verified purchase');
-            """
-        )
-        assert ok.ok, ok.error
+        with browser_privilege(db, "INSERT", "reviews"):
+            ok = customer.execute(
+                f"""
+                INSERT INTO public.reviews (order_item_id, rating, body)
+                VALUES ('{order_item_id}', 5, 'Verified purchase');
+                """
+            )
+            assert ok.ok, ok.error
 
-        denied = other.execute(
-            f"""
-            INSERT INTO public.reviews (order_item_id, rating, body)
-            VALUES ('{order_item_id}', 1, 'Fake review');
-            """
-        )
+            denied = other.execute(
+                f"""
+                INSERT INTO public.reviews (order_item_id, rating, body)
+                VALUES ('{order_item_id}', 1, 'Fake review');
+                """
+            )
         assert not denied.ok
         assert denied.sqlstate in {"42501", "P0001"}
 
@@ -760,12 +762,13 @@ class TestReviewsRls:
         )
 
         customer = role_factory(Persona.CUSTOMER)
-        denied = customer.execute(
-            f"""
-            INSERT INTO public.reviews (order_item_id, rating, body)
-            VALUES ('{order_item_id}', 5, 'Too early');
-            """
-        )
+        with browser_privilege(db, "INSERT", "reviews"):
+            denied = customer.execute(
+                f"""
+                INSERT INTO public.reviews (order_item_id, rating, body)
+                VALUES ('{order_item_id}', 5, 'Too early');
+                """
+            )
         assert not denied.ok
         assert "delivered" in (denied.error or "").lower()
 

@@ -17,6 +17,7 @@ type ListingWeightFieldProps = {
   helpText: string;
   warningTooLight: (values: { weight: string }) => string;
   warningTooHeavy: (values: { weight: string }) => string;
+  errorMessage?: string;
 };
 
 export function ListingWeightField({
@@ -27,10 +28,12 @@ export function ListingWeightField({
   helpText,
   warningTooLight,
   warningTooHeavy,
+  errorMessage,
 }: ListingWeightFieldProps) {
   const baseId = useId();
   const fieldId = `${baseId}-weight`;
   const helpId = `${fieldId}-help`;
+  const errorId = `${fieldId}-error`;
   const warnId = `${fieldId}-warn`;
 
   const warnKind = listingWeightWarningKind(categorySlug, value);
@@ -43,7 +46,9 @@ export function ListingWeightField({
         ? warningTooHeavy({ weight: weightLabel })
         : null;
 
-  const describedBy = [helpId, warnMessage ? warnId : undefined].filter(Boolean).join(" ");
+  const describedBy = [helpId, errorMessage ? errorId : undefined, warnMessage ? warnId : undefined]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-2">
@@ -55,9 +60,16 @@ export function ListingWeightField({
         inputMode="numeric"
         value={value}
         data-testid="listing-weight-grams"
+        error={Boolean(errorMessage)}
+        aria-invalid={errorMessage ? true : undefined}
         aria-describedby={describedBy || undefined}
         onChange={(event) => onChange(event.target.value)}
       />
+      {errorMessage ? (
+        <p id={errorId} role="alert" className="font-body text-sm text-danger">
+          {errorMessage}
+        </p>
+      ) : null}
       <p id={helpId} className="font-body text-sm text-text-2">
         {helpText}
       </p>

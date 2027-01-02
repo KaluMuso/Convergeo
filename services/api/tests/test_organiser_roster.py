@@ -7,6 +7,8 @@ Postgres is needed — this runs under the plain ``python`` CI job.
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from collections.abc import Callable, Generator
 from typing import Any
@@ -201,6 +203,21 @@ def test_roster_csv_download(api_client: TestClient) -> None:
     assert "Not checked in" in body
     # 18:00 UTC renders as 20:00 Africa/Lusaka (+02:00).
     assert "2026-08-01 20:00" in body
+
+
+@pytest.mark.parametrize("name", ["=1+1", "+260", "-1", "@SUM(A1)", "\t=1"])
+def test_roster_csv_names_never_run_as_formulas(api_client: TestClient, name: str) -> None:
+    with patch(
+        "app.routers.organiser_stats.run_sql_script",
+        side_effect=_dispatch(event_owner=VENDOR_A_ID, attendee_rows=[_attendee(holder_name=name)]),
+    ):
+        response = api_client.get(
+            f"/organiser/events/{EVENT_ID}/roster.csv",
+            headers={"Authorization": f"Bearer {TOKEN_A}"},
+        )
+    assert response.status_code == 200
+    row = list(csv.reader(io.StringIO(response.text)))[1]
+    assert row[1] == f"'{name}"
 
 
 def test_roster_csv_cross_vendor_forbidden(api_client: TestClient) -> None:

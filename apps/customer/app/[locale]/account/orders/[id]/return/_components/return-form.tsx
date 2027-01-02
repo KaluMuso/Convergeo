@@ -357,6 +357,7 @@ export function ReturnForm({ orderId, orderItemId, accessToken, labels }: Return
               type="file"
               accept="image/jpeg,image/png,image/webp"
               className="sr-only"
+              aria-label={labels.addEvidence}
               disabled={uploading || submitting || !preview?.within_window}
               onChange={(event) => {
                 const file = event.target.files?.[0];

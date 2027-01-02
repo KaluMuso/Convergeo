@@ -73,7 +73,8 @@ export function ReportReview({ reviewId, labels }: ReportReviewProps) {
         reason,
         reporter_user_id: user.id,
       });
-      if (error) {
+      // 23505: this customer already has an open report on this review, which is what they want.
+      if (error && error.code !== "23505") {
         setStatus("error");
         setMessage(labels.error);
         return;

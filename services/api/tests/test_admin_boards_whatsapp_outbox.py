@@ -65,6 +65,7 @@ def _as(monkeypatch: pytest.MonkeyPatch, roles: set[str], permissions: set[str])
     )
     granted = lambda user, client: frozenset(permissions)  # noqa: E731
     monkeypatch.setattr("app.core.auth.load_admin_permissions", granted)
+    monkeypatch.setattr("app.core.auth.load_custom_role_permissions", granted)
 
 
 def test_mask_destination_reads_canonical_to_key() -> None:
