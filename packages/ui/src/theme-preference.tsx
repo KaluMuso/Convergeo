@@ -133,7 +133,7 @@ export function ThemePreference({
                 key={choice}
                 htmlFor={id}
                 className={cx(
-                  "flex cursor-pointer flex-col items-center gap-1 rounded-lg border px-3 py-2",
+                  "flex min-h-11 min-w-11 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-3 py-2",
                   "transition-colors duration-fast ease-std motion-reduce:transition-none",
                   checked ? "border-primary bg-primary-tint" : "border-border hover:bg-bg-2",
                 )}
