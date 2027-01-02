@@ -126,6 +126,9 @@ class CartItemUpdate(BaseModel):
 
 class AcceptRfqCartRequest(BaseModel):
     qty: int = Field(default=1, ge=1)
+    #: The price on the customer's screen. Optional only so that a website from before this
+    #: field keeps working while a release rolls out.
+    expected_price_ngwee: int | None = Field(default=None, gt=0, strict=True)
     pickup_location_id: str | None = None
     fulfilment: Literal["pickup", "delivery"] | None = None
     delivery_lat: float | None = None
@@ -2007,6 +2010,13 @@ def accept_rfq_into_cart(
     )
     listing_id = str(rfq_row["listing_id"])
     quote_price = int(rfq_row["quote_price_ngwee"])
+    if body.expected_price_ngwee is not None and body.expected_price_ngwee != quote_price:
+        raise AppError(
+            code="rfq.price_changed",
+            message="The quoted price has changed. Check the new price before accepting.",
+            http_status=409,
+            details={},
+        )
 
     business_eligible = _business_eligible_for_user(owner.user_id)
     listing = fetch_listing(listing_id, business_eligible=business_eligible)
