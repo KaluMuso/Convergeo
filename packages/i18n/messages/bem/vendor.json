@@ -438,6 +438,11 @@
     }
   },
   "listings": {
+    "localDraft": {
+      "prompt": "⚠ Continue adding the product you started on this device?",
+      "continue": "⚠ Continue",
+      "restart": "⚠ Start again"
+    },
     "formAside": {
       "previewHeading": "Buyer preview",
       "previewPhotoAlt": "Main listing photo",
@@ -515,7 +520,7 @@
     "loading": "Ilelodisha…",
     "tabs": {
       "ariaLabel": "How to add your product",
-      "attach": "Find it (catalog)",
+      "attach": "Search products already here",
       "newCanonical": "New product",
       "quickList": "One-off item (quick list)"
     },
@@ -627,7 +632,8 @@
       "unitStepLabel": "⚠ Smallest sale increment",
       "unitStepHelp": "⚠ Use up to 3 decimal places, e.g. 0.5 for half a unit.",
       "unitStepInvalid": "⚠ Enter an increment greater than zero with up to 3 decimal places.",
-      "minStepsLabel": "⚠ Minimum increments per order",
+      "minStepsLabel": "⚠ Minimum order: how many of the smallest amount?",
+      "minStepsHelp": "⚠ Example: if the smallest amount is 0.5 m, 2 means 1 m.",
       "conditionLabel": "Condition",
       "conditionNew": "New",
       "conditionRefurbished": "Refurbished",

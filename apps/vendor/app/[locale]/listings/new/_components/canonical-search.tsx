@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import { Input, Spinner } from "../_lib/ui";
 
+import { useDraftField } from "./product-draft";
+
 import type { createListingClient } from "../_lib/listing-client";
 import type { SuggestItem } from "../_lib/types";
 
@@ -24,7 +26,7 @@ type CanonicalSearchProps = {
 };
 
 export function CanonicalSearch({ client, onSelect, selectedId, labels }: CanonicalSearchProps) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useDraftField("query", "");
   const [results, setResults] = useState<SuggestItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);

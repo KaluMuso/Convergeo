@@ -18,8 +18,8 @@ import {
   listingFieldErrors,
   parseListingFieldValues,
   requiresListingEvidence,
-  type ListingFieldValues,
 } from "./listing-fields";
+import { useDraftField } from "./product-draft";
 
 import type { createListingClient } from "../_lib/listing-client";
 import type { CanonicalPreview, ListingCreateResponse } from "../_lib/types";
@@ -65,7 +65,7 @@ export function AttachForm({
 }: AttachFormProps) {
   const [preview, setPreview] = useState<CanonicalPreview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(true);
-  const [fields, setFields] = useState<ListingFieldValues>(DEFAULT_LISTING_FIELDS);
+  const [fields, setFields] = useDraftField("attachFields", DEFAULT_LISTING_FIELDS);
   const [submitting, setSubmitting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const submissionInFlight = useRef(false);
@@ -83,7 +83,9 @@ export function AttachForm({
           const canonicalClass = data.product_class;
           if (canonicalClass === "A" || canonicalClass === "B" || canonicalClass === "C") {
             setFields((current) =>
-              applyListingFieldPatch(current, { productClass: canonicalClass }),
+              current.productClass === canonicalClass
+                ? current
+                : applyListingFieldPatch(current, { productClass: canonicalClass }),
             );
           }
         }

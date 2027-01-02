@@ -591,6 +591,14 @@ describe("QuickList draft request contract", () => {
     saveDraft();
     expect(view.client.createListing).not.toHaveBeenCalled();
   });
+  it("explains the minimum order in steps with an example", async () => {
+    mountQuick();
+    fireEvent.change(input(vendorMessages.listings.fields.saleUnitLabel), {
+      target: { value: "kg" },
+    });
+    expect(input(vendorMessages.listings.fields.minStepsLabel)).toBeTruthy();
+    expect(screen.getByText(vendorMessages.listings.fields.minStepsHelp)).toBeTruthy();
+  });
   it("requires E capacity to cover minimum increments", async () => {
     const view = mountQuick();
     await fillDraft("E");

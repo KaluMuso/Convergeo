@@ -438,6 +438,11 @@
     }
   },
   "listings": {
+    "localDraft": {
+      "prompt": "Continue adding the product you started on this device?",
+      "continue": "Continue",
+      "restart": "Start again"
+    },
     "formAside": {
       "previewHeading": "Buyer preview",
       "previewPhotoAlt": "Main listing photo",
@@ -515,7 +520,7 @@
     "loading": "Loading…",
     "tabs": {
       "ariaLabel": "How to add your product",
-      "attach": "Find it (catalog)",
+      "attach": "Search products already here",
       "newCanonical": "New product",
       "quickList": "One-off item (quick list)"
     },
@@ -627,7 +632,8 @@
       "unitStepLabel": "Smallest amount you sell (sale increment)",
       "unitStepHelp": "Up to 3 numbers after the dot, e.g. 0.5 for half a metre.",
       "unitStepInvalid": "Type a number above 0 with up to 3 numbers after the dot, like 1 or 0.5.",
-      "minStepsLabel": "Smallest order, in increments",
+      "minStepsLabel": "Minimum order: how many of the smallest amount?",
+      "minStepsHelp": "Example: if the smallest amount is 0.5 m, 2 means 1 m.",
       "conditionLabel": "Condition",
       "conditionNew": "New",
       "conditionRefurbished": "Refurbished",
@@ -636,7 +642,7 @@
       "defectNotesPlaceholder": "Say what is worn, broken, missing or fixed…",
       "defectNotesHelp": "Write at least 10 letters. Tell buyers about every mark.",
       "defectNotesInvalid": "Write a bit more about any marks or damage — at least 10 letters.",
-      "fulfilmentLabel": "Fulfilment — do you have it now?",
+      "fulfilmentLabel": "Is this ready to sell today?",
       "fulfilmentStocked": "Yes, I have it",
       "fulfilmentMadeToOrder": "No, I make it when ordered",
       "leadTimeLabel": "Lead time — days to make it",
