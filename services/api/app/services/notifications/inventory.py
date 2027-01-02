@@ -56,6 +56,7 @@ INVENTORY: tuple[Entry, ...] = (
     # --- Customer: orders and payments ------------------------------------------------
     _e("payment_received", "customer", "Payment confirmed", "python", "/account/orders"),
     _e("payment_failed", "customer", "Payment attempt failed", "db_trigger"),
+    _e("order_placed", "customer", "Cash order placed", "db_trigger"),
     _e("order_confirmed", "customer", "Order confirmed", "db_trigger"),
     _e("order_status_changed", "customer", "Vendor moves the order status", "db_trigger"),
     _e("order_shipped", "customer", "Order shipped", "db_trigger"),

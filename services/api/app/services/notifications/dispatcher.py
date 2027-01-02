@@ -37,6 +37,7 @@ from app.services.notifications.dedupe import (
     is_pending_dispatch,
     split_dedupe_key,
 )
+from app.services.notifications.duplicates import covered_by_order_confirmed
 from app.services.notifications.fallback import (
     LEGACY_CHANNEL_ORDER,
     SMS_FALLBACK_ENABLED,
@@ -233,6 +234,7 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
         "kyc_nudge",
         "vendor_onboarding_nudge",
         "stale_listing_alert",
+        "order_placed",
         DELIVERED_REPORT_TEMPLATE,
     }
 )
@@ -246,7 +248,12 @@ EMAIL_WHEN_WHATSAPP_UNAVAILABLE: frozenset[str] = frozenset(
 TOPIC_OPT_OUT_TEMPLATES: frozenset[str] = frozenset({"review_request"})
 
 EMAIL_ONLY_TEMPLATES: frozenset[str] = frozenset(
-    {"vendor_onboarding_nudge", "stale_listing_alert", DELIVERED_REPORT_TEMPLATE}
+    {
+        "vendor_onboarding_nudge",
+        "stale_listing_alert",
+        "order_placed",
+        DELIVERED_REPORT_TEMPLATE,
+    }
 )
 
 
@@ -918,6 +925,12 @@ class NotificationDispatcher:
                 dedupe_key=str(fresh.get("dedupe_key", "")),
                 payload={**original_payload, "recipient_id": str(recipient_id)},
             )
+
+        if covered_by_order_confirmed(self.client, template_name, original_payload):
+            self.mark_suppressed(
+                row_id, reason="covered_by_order_confirmed", payload=original_payload
+            )
+            return "skipped"
 
         requested_channel = str(fresh.get("channel", "whatsapp"))
         alert_email = is_alert_email(template_name)
