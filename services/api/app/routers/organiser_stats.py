@@ -37,6 +37,9 @@ LUSAKA_TZ = ZoneInfo("Africa/Lusaka")
 # count exceeds it so the UI can say so.
 ROSTER_CAP = 2000
 
+# A spreadsheet runs a cell that starts with one of these as a formula.
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
 
 class ServiceRoleClient(Protocol):
     @property
@@ -600,6 +603,11 @@ def _format_lusaka(iso: str) -> str:
         return iso
 
 
+def _csv_text(value: str) -> str:
+    """Names are typed by buyers and organisers: a spreadsheet must show them, not run them."""
+    return f"'{value}" if value.startswith(_FORMULA_PREFIXES) else value
+
+
 def _roster_csv(attendees: list[RosterAttendee]) -> str:
     """Roster as CSV for offline / printed door check-in. csv.writer quotes any
     name containing a comma or quote, so free-text names stay intact."""
@@ -610,8 +618,8 @@ def _roster_csv(attendees: list[RosterAttendee]) -> str:
         writer.writerow(
             [
                 _format_lusaka(attendee.starts_at),
-                attendee.holder_name or "",
-                attendee.ticket_type_name,
+                _csv_text(attendee.holder_name or ""),
+                _csv_text(attendee.ticket_type_name),
                 "Checked in" if attendee.status == "checked_in" else "Not checked in",
             ]
         )

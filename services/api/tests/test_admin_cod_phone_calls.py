@@ -210,9 +210,10 @@ def test_customers_and_staff_without_the_right_are_refused(
 ) -> None:
     for role in ("customer", "rbac_reader"):
         _mock_roles(monkeypatch, {ADMIN_ID: frozenset({role})})
-        monkeypatch.setattr(
-            "app.core.auth.load_admin_permissions", lambda _u, _s: frozenset({"products.manage"})
-        )
+        for loader in ("load_admin_permissions", "load_custom_role_permissions"):
+            monkeypatch.setattr(
+                f"app.core.auth.{loader}", lambda _u, _s: frozenset({"products.manage"})
+            )
         assert http.request(method, f"{BASE}/{path}", headers=HEADERS).status_code == 403
     assert audit == []
 

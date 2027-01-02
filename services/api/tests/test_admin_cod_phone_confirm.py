@@ -119,6 +119,7 @@ def test_logistics_role_can_confirm_phone(
         return frozenset({"logistics.manage"}) if RBAC_LOGISTICS in user.roles else frozenset()
 
     monkeypatch.setattr("app.core.auth.load_admin_permissions", load_perms)
+    monkeypatch.setattr("app.core.auth.load_custom_role_permissions", load_perms)
     fake_client.tables["orders"].rows.append({"id": ORDER_ID, "cod": True})
 
     response = cod_phone_client.post(
@@ -142,6 +143,10 @@ def test_finance_read_cannot_confirm_phone(
     _mock_roles(monkeypatch, {finance_read_id: frozenset({"rbac_finance_read"})})
     monkeypatch.setattr(
         "app.core.auth.load_admin_permissions",
+        lambda _user, _svc: frozenset({"finance.read"}),
+    )
+    monkeypatch.setattr(
+        "app.core.auth.load_custom_role_permissions",
         lambda _user, _svc: frozenset({"finance.read"}),
     )
     fake_client.tables["orders"].rows.append({"id": ORDER_ID, "cod": True})
