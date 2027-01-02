@@ -66,6 +66,8 @@ def persist_expired_submitted_quotes(
             .update({"status": "expired"})
             .eq("id", str(row["id"]))
             .eq("status", "submitted")
+            # The row is reused when the provider sends a new price: never end that one.
+            .lte("expires_at", instant.isoformat())
             .execute()
         )
         data = getattr(response, "data", None)

@@ -100,7 +100,7 @@ function ActiveAcceptFlow({
       const client = createApiClient({ baseUrl: getApiBaseUrl(), getToken });
       const result = await client.request<AcceptResponse>(
         `/jobs/${jobId}/quotes/${quoteId}/accept`,
-        { method: "POST", body: JSON.stringify({}) },
+        { method: "POST", body: JSON.stringify({ amount_ngwee: totalNgwee }) },
       );
       // The server may have accepted the quote even if this view has gone away.
       if (!isCurrent()) return;
@@ -113,6 +113,8 @@ function ActiveAcceptFlow({
       if (!isCurrent()) return;
       if (err instanceof ApiError && err.status === 403) {
         setError(t("errors.notOwner"));
+      } else if (err instanceof ApiError && err.code === "service.price_changed") {
+        setError(t("errors.priceChanged"));
       } else if (err instanceof ApiError && (err.status === 409 || err.status === 422)) {
         setError(t("errors.invalidStatus"));
       } else if (err instanceof ApiError && err.status === 429) {
@@ -124,7 +126,7 @@ function ActiveAcceptFlow({
       acceptInFlight.current = false;
       onPendingChange?.(false);
     }
-  }, [getToken, isCurrent, jobId, quoteId, locale, onPendingChange, router, t]);
+  }, [getToken, isCurrent, jobId, quoteId, locale, onPendingChange, router, t, totalNgwee]);
 
   return (
     <section className="space-y-4 rounded border border-border bg-surface p-4">

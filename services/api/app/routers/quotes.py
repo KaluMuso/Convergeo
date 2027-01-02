@@ -9,13 +9,20 @@ from app.core.auth import CurrentUser, get_current_user
 from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limited
 from app.deps import get_supabase_client
 from app.errors import AppError
-from app.routers.products import _aggregate_vendor_ratings
 from app.routers.services_listings import ResponseTimeTier, _fetch_response_tiers
 from app.routers.vendor_orders import _load_vendor_for_owner
 from app.schemas.base import NgweeInt, StrictModel
 from app.services.moderation.contact_strip import strip_contacts
 from app.services.notifications.dedupe import build_dedupe_key
-from app.services.rfq.broadcast import RFQ_MATCH_EVENT, match_providers
+from app.services.reviews.service_ratings import fetch_service_ratings
+from app.services.rfq.broadcast import RFQ_MATCH_EVENT
+from app.services.rfq.matching import (
+    category_query_values,
+    load_category_tree,
+    load_job_areas,
+    load_vendor_services,
+    services_cover_job,
+)
 from app.services.rfq.quote_expiry import quote_effective_status
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
@@ -25,6 +32,7 @@ router = APIRouter(tags=["quotes"])
 QUOTE_STATUSES = frozenset({"submitted", "accepted", "declined", "expired"})
 COMPARE_VISIBLE_STATUSES = frozenset({"submitted", "accepted"})
 JOB_QUOTABLE_STATUSES = frozenset({"open", "quoted"})
+MATCHED_JOBS_LIMIT = 100
 
 # Contact-stripping moderation (M11-P06). Applied ONLY on the pre-acceptance
 # quote-submit message path (job status in JOB_QUOTABLE_STATUSES); once a quote
@@ -90,6 +98,8 @@ class QuoteActionResponse(StrictModel):
 class MatchedJobItem(StrictModel):
     id: str
     category: str
+    category_label: str
+    service_area: str | None
     description: str
     preferred_date: str | None
     budget_band_min_ngwee: int | None
@@ -167,27 +177,6 @@ def _load_job(client: Any, job_id: str) -> dict[str, Any]:
     return row
 
 
-def _load_job_service_area(client: Any, job_id: str) -> str:
-    response = (
-        client.table("audit_log")
-        .select("after")
-        .eq("entity_type", "job")
-        .eq("entity_id", job_id)
-        .eq("action", "job.created")
-        .order("at", desc=False)
-        .limit(1)
-        .execute()
-    )
-    rows = _rows(response)
-    for row in rows:
-        after = row.get("after")
-        if isinstance(after, dict):
-            area = after.get("service_area")
-            if isinstance(area, str) and area.strip():
-                return area.strip()
-    return ""
-
-
 def _provider_notified_for_job(client: Any, *, job_id: str, vendor_id: str) -> bool:
     # notification_outbox has no event_type/entity_id columns — enqueue_outbox_row
     # folds them into dedupe_key ({event}:{entity}:{channel}). RFQ broadcasts always
@@ -204,40 +193,21 @@ def _provider_notified_for_job(client: Any, *, job_id: str, vendor_id: str) -> b
     return bool(_rows(response))
 
 
-def _is_provider_matched_to_job(
-    service_client: _ServiceRoleClient,
-    *,
-    job_id: str,
-    vendor_id: str,
-    category: str,
-    service_area: str,
-) -> bool:
-    client = service_client.client
-    if _provider_notified_for_job(client, job_id=job_id, vendor_id=vendor_id):
-        return True
-    matches = match_providers(
-        service_client,
-        category=category,
-        service_area=service_area,
-        cap=None,
-    )
-    return any(match.vendor_id == vendor_id for match in matches)
-
-
 def _assert_provider_matched(
     service_client: _ServiceRoleClient,
     *,
     job: dict[str, Any],
     vendor_id: str,
 ) -> None:
+    client = service_client.client
     job_id = str(job["id"])
-    service_area = _load_job_service_area(service_client.client, job_id)
-    if not _is_provider_matched_to_job(
-        service_client,
-        job_id=job_id,
-        vendor_id=vendor_id,
+    if _provider_notified_for_job(client, job_id=job_id, vendor_id=vendor_id):
+        return
+    if not services_cover_job(
+        load_vendor_services(client, vendor_id),
+        load_category_tree(client),
         category=str(job.get("category", "")),
-        service_area=service_area,
+        service_area=load_job_areas(client, [job_id]).get(job_id, ""),
     ):
         raise AppError(
             code="forbidden",
@@ -301,7 +271,7 @@ def _enrich_quotes_for_compare(
         .execute()
     )
     vendors_by_id = {str(row["id"]): row for row in _rows(vendors_response)}
-    ratings = _aggregate_vendor_ratings(client, vendor_ids)
+    ratings = fetch_service_ratings(client, vendor_ids)
     response_tiers = _fetch_response_tiers(client, vendor_ids)
 
     items: list[QuoteItem] = []
@@ -450,37 +420,66 @@ def list_matched_jobs(
     vendor_id = str(vendor["id"])
     client = service_client.client
 
-    jobs_response = (
-        client.table("jobs")
-        .select("*")
-        .in_("status", sorted(JOB_QUOTABLE_STATUSES))
-        .order("created_at", desc=True)
-        .execute()
-    )
-
     quotes_response = (
-        client.table("job_quotes").select("*").eq("provider_vendor_id", vendor_id).execute()
+        client.table("job_quotes")
+        .select("*")
+        .eq("provider_vendor_id", vendor_id)
+        .order("created_at", desc=True)
+        .limit(MATCHED_JOBS_LIMIT)
+        .execute()
     )
     own_quotes_by_job = {
         str(row["job_id"]): _serialize_quote_row(row) for row in _rows(quotes_response)
     }
 
+    tree = load_category_tree(client)
+    # A suspended shop can follow its own quotes but is not offered new jobs.
+    is_active = str(vendor.get("status", "")) == "active"
+    services = load_vendor_services(client, vendor_id) if is_active else []
+    jobs_by_id: dict[str, dict[str, Any]] = {}
+    if own_quotes_by_job:
+        for job in _rows(
+            client.table("jobs")
+            .select("*")
+            .in_("id", sorted(own_quotes_by_job))
+            .in_("status", sorted(JOB_QUOTABLE_STATUSES))
+            .execute()
+        ):
+            jobs_by_id[str(job["id"])] = job
+    if services:
+        categories = {
+            slug for service in services for slug in tree.related(str(service.get("category")))
+        }
+        for job in _rows(
+            client.table("jobs")
+            .select("*")
+            .in_("status", sorted(JOB_QUOTABLE_STATUSES))
+            .in_("category", category_query_values(categories))
+            .order("created_at", desc=True)
+            .limit(MATCHED_JOBS_LIMIT)
+            .execute()
+        ):
+            if str(job.get("customer_id")) != current_user.id:
+                jobs_by_id.setdefault(str(job["id"]), job)
+
+    areas = load_job_areas(client, sorted(jobs_by_id))
     items: list[MatchedJobItem] = []
-    for job in _rows(jobs_response):
+    for job in sorted(
+        jobs_by_id.values(), key=lambda row: str(row.get("created_at", "")), reverse=True
+    ):
         job_id = str(job["id"])
-        service_area = _load_job_service_area(client, job_id)
-        if not _is_provider_matched_to_job(
-            service_client,
-            job_id=job_id,
-            vendor_id=vendor_id,
-            category=str(job.get("category", "")),
-            service_area=service_area,
+        category = str(job.get("category", ""))
+        area = areas.get(job_id, "")
+        if job_id not in own_quotes_by_job and not services_cover_job(
+            services, tree, category=category, service_area=area
         ):
             continue
         items.append(
             MatchedJobItem(
                 id=job_id,
-                category=str(job.get("category", "")),
+                category=category,
+                category_label=tree.label(category),
+                service_area=area or None,
                 description=str(job.get("description", "")),
                 preferred_date=str(job["preferred_date"]) if job.get("preferred_date") else None,
                 budget_band_min_ngwee=job.get("budget_band_min_ngwee"),
@@ -520,19 +519,29 @@ def submit_quote(
             details={"status": status},
         )
 
+    if str(job.get("customer_id")) == current_user.id:
+        raise AppError(
+            code="forbidden",
+            message="You can't quote on your own job",
+            http_status=403,
+        )
+
     vendor_id = str(vendor["id"])
     _assert_provider_matched(service_client, job=job, vendor_id=vendor_id)
 
     existing = (
         service_client.client.table("job_quotes")
-        .select("id, status")
+        .select("id, status, amount_ngwee, expires_at")
         .eq("job_id", job_id)
         .eq("provider_vendor_id", vendor_id)
         .maybe_single()
         .execute()
     )
     existing_row = _single_row(existing)
-    if existing_row is not None and str(existing_row.get("status")) in {"submitted", "accepted"}:
+    if existing_row is not None and quote_effective_status(existing_row) in {
+        "submitted",
+        "accepted",
+    }:
         raise AppError(
             code="conflict",
             message="You already have an active quote on this job",
@@ -550,23 +559,62 @@ def submit_quote(
         reporter_user_id=str(job["customer_id"]),
     )
 
+    replaced = {
+        key: (existing_row or {}).get(key) for key in ("status", "amount_ngwee", "expires_at")
+    }
     expires_at = datetime.now(tz=UTC) + timedelta(days=body.validity_days)
-    insert_row = {
-        "job_id": job_id,
-        "provider_vendor_id": vendor_id,
+    values = {
         "amount_ngwee": body.amount_ngwee,
         "message": clean_message,
         "status": "submitted",
         "expires_at": expires_at.isoformat(),
     }
-    response = service_client.client.table("job_quotes").insert(insert_row).execute()
+    table = service_client.client.table("job_quotes")
+    if existing_row is None:
+        response = table.insert(
+            {"job_id": job_id, "provider_vendor_id": vendor_id, **values}
+        ).execute()
+    else:
+        # One quote per provider and job (unique in the database), so a new price after a
+        # declined, withdrawn or expired one replaces it.
+        replace = (
+            table.update(values)
+            .eq("id", str(existing_row["id"]))
+            .eq("status", str(existing_row["status"]))
+        )
+        if existing_row.get("expires_at"):
+            replace = replace.eq("expires_at", existing_row["expires_at"])
+        response = replace.execute()
     row = _single_row(response)
+    if row is None and existing_row is not None:
+        raise AppError(
+            code="conflict",
+            message="This quote just changed. Reload and try again",
+            http_status=409,
+        )
     if row is None:
         raise AppError(
             code="internal_error",
             message="Failed to create quote",
             http_status=500,
         )
+
+    if existing_row is not None:
+        # The row is reused, so the price it replaces is kept here.
+        service_client.client.table("audit_log").insert(
+            {
+                "actor": current_user.id,
+                "action": "quote.replaced",
+                "entity_type": "job_quote",
+                "entity_id": str(existing_row["id"]),
+                "before": replaced,
+                "after": {
+                    "status": "submitted",
+                    "amount_ngwee": body.amount_ngwee,
+                    "expires_at": expires_at.isoformat(),
+                },
+            }
+        ).execute()
 
     _maybe_mark_job_quoted(service_client.client, job_id)
     return SubmitQuoteResponse(quote=_serialize_quote_row(row))
@@ -606,8 +654,9 @@ def list_job_quotes(
 
     assert vendor is not None
     vendor_id = str(vendor["id"])
-    _assert_provider_matched(service_client, job=job, vendor_id=vendor_id)
     own_rows = _filter_provider_own_quotes(quote_rows, vendor_id=vendor_id)
+    if not own_rows:
+        _assert_provider_matched(service_client, job=job, vendor_id=vendor_id)
     items = [_serialize_quote_row(row, now=read_now) for row in own_rows]
     return JobQuotesResponse(job_id=job_id, view="provider_own", items=items)
 
@@ -689,7 +738,7 @@ def decline_quote(
     if body.reason:
         prefix = "[declined] "
         existing = quote.get("message")
-        note = f"{prefix}{body.reason.strip()}"
+        note = f"{prefix}{strip_contacts(body.reason).clean_text.strip()}"
         if isinstance(existing, str) and existing.strip():
             update_payload["message"] = f"{existing}\n\n{note}"
         else:

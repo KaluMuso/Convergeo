@@ -10,29 +10,26 @@ from app.core.ratelimit import bump_rate_counter, get_client_ip, raise_rate_limi
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
+from app.services.categories.taxonomy import FALLBACK_SERVICE_SLUGS, allowed_slugs
+from app.services.moderation.contact_strip import strip_contacts
 from app.services.pilot_gate import require_services_live
 from app.services.rfq.broadcast import broadcast_job
 from app.services.rfq.engagement import compute_deposit_ngwee, read_service_deposit_pct
+from app.services.rfq.matching import (
+    JOB_CREATED_ACTION,
+    CategoryTree,
+    canonical_category,
+    load_category_tree,
+)
 from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 JOB_STATUSES = frozenset({"open", "quoted", "accepted", "completed", "cancelled"})
-SERVICE_CATEGORIES = frozenset(
-    {
-        "beauty",
-        "food_catering",
-        "auto",
-        "printing_creative",
-        "home_services",
-        "tech_services",
-        "cleaning",
-        "tailoring",
-        "logistics",
-        "packaging",
-    }
-)
+# Used only when the category tables can't be read.
+_FALLBACK_CATEGORIES = (*FALLBACK_SERVICE_SLUGS, "logistics-delivery", "packaging-supplies")
+MIN_DESCRIPTION_LENGTH = 10
 CANCELABLE_STATUSES = frozenset({"open", "quoted"})
 BUDGET_BANDS: dict[str, tuple[int | None, int | None]] = {
     "under_500": (None, 50_000),
@@ -50,7 +47,7 @@ class _ServiceRoleClient(Protocol):
 
 class CreateJobRequest(StrictModel):
     category: str = Field(min_length=1, max_length=64)
-    description: str = Field(min_length=10, max_length=4000)
+    description: str = Field(min_length=MIN_DESCRIPTION_LENGTH, max_length=4000)
     service_area: str = Field(min_length=1, max_length=120)
     preferred_date: date | None = None
     budget_band: Literal["under_500", "500_2000", "2000_5000", "over_5000", "flexible"]
@@ -70,6 +67,7 @@ class JobResponse(StrictModel):
     id: str
     customer_id: str
     category: str
+    category_label: str
     description: str
     preferred_date: str | None
     budget_band_min_ngwee: int | None
@@ -145,14 +143,45 @@ def _budget_bounds(band: str) -> tuple[int | None, int | None]:
     return BUDGET_BANDS[band]
 
 
-def _validate_category(category: str) -> None:
-    if category not in SERVICE_CATEGORIES:
+def _validated_category(client: Any, category: str) -> str:
+    """The taxonomy slug for a posted category (the old underscore names still work)."""
+    slug = canonical_category(category)
+    allowed = allowed_slugs(client, "service", "customer", _FALLBACK_CATEGORIES)
+    if slug not in allowed:
         raise AppError(
             code="validation_error",
             message="Unsupported service category",
             http_status=400,
-            details={"category": category, "allowed": sorted(SERVICE_CATEGORIES)},
+            details={"category": category, "allowed": sorted(allowed)},
         )
+    return slug
+
+
+def _strip_all(text: str) -> tuple[str, int]:
+    """Strip until nothing is left: removing one contact can join the halves of another."""
+    hits = 0
+    while (result := strip_contacts(text.strip(), notice="")).hit_count:
+        text, hits = result.clean_text, hits + result.hit_count
+    return text.strip(), hits
+
+
+def _without_contacts(description: str, service_area: str) -> tuple[str, str, int]:
+    """Job text as providers will see it, without phone numbers, emails or links.
+
+    Quotes get the same treatment, so neither side can take the job off the platform before
+    a price is accepted.
+    """
+    text, text_hits = _strip_all(description)
+    area, area_hits = _strip_all(service_area)
+    area = area.strip(" ,.-")
+    if len(text) < MIN_DESCRIPTION_LENGTH or not area:
+        raise AppError(
+            code="validation_error",
+            message="Describe the job and the area without contact details",
+            http_status=400,
+            details={"message_key": "services.postJob.errors.required"},
+        )
+    return text, area, text_hits + area_hits
 
 
 def _validate_preferred_date(preferred_date: date | None) -> None:
@@ -190,12 +219,14 @@ def _write_job_audit(
 def _serialize_job(
     row: dict[str, Any],
     *,
+    tree: CategoryTree,
     broadcast: JobBroadcastSummary | None = None,
 ) -> JobResponse:
     return JobResponse(
         id=str(row["id"]),
         customer_id=str(row["customer_id"]),
         category=str(row["category"]),
+        category_label=tree.label(str(row["category"])),
         description=str(row["description"]),
         preferred_date=str(row["preferred_date"]) if row.get("preferred_date") else None,
         budget_band_min_ngwee=row.get("budget_band_min_ngwee"),
@@ -245,14 +276,18 @@ async def create_job(
 ) -> CreateJobResponse:
     require_services_live(service_client)
     _rate_limit_jobs(request, current_user.id, service_client)
-    _validate_category(body.category)
+    client = service_client.client
+    category = _validated_category(client, body.category)
     _validate_preferred_date(body.preferred_date)
+    description, service_area, contacts_removed = _without_contacts(
+        body.description, body.service_area
+    )
     min_ngwee, max_ngwee = _budget_bounds(body.budget_band)
 
     insert_row = {
         "customer_id": current_user.id,
-        "category": body.category,
-        "description": body.description.strip(),
+        "category": category,
+        "description": description,
         "preferred_date": body.preferred_date.isoformat() if body.preferred_date else None,
         "budget_band_min_ngwee": min_ngwee,
         "budget_band_max_ngwee": max_ngwee,
@@ -271,15 +306,16 @@ async def create_job(
     _write_job_audit(
         service_client.client,
         actor_id=current_user.id,
-        action="job.created",
+        action=JOB_CREATED_ACTION,
         job_id=job_id,
         before=None,
         after={
             "status": "open",
-            "category": body.category,
-            "service_area": body.service_area,
+            "category": category,
+            "service_area": service_area,
             "budget_band": body.budget_band,
             "photo_paths": body.photo_paths,
+            "contacts_removed": contacts_removed,
         },
     )
 
@@ -287,12 +323,14 @@ async def create_job(
         service_client,
         job_id=job_id,
         customer_id=current_user.id,
-        category=body.category,
-        service_area=body.service_area,
-        description=body.description.strip(),
+        category=category,
+        service_area=service_area,
+        description=description,
     )
     summary = _broadcast_summary(broadcast_result)
-    return CreateJobResponse(job=_serialize_job(row, broadcast=summary))
+    return CreateJobResponse(
+        job=_serialize_job(row, tree=load_category_tree(client), broadcast=summary)
+    )
 
 
 @router.get("", response_model=JobListResponse)
@@ -307,7 +345,8 @@ async def list_jobs(
         .order("created_at", desc=True)
         .execute()
     )
-    items = [_serialize_job(row) for row in _rows(response)]
+    tree = load_category_tree(service_client.client)
+    items = [_serialize_job(row, tree=tree) for row in _rows(response)]
     return JobListResponse(items=items)
 
 
@@ -319,7 +358,7 @@ async def get_job(
 ) -> JobResponse:
     job = _load_job(service_client.client, job_id)
     _assert_owner(job, current_user.id)
-    response = _serialize_job(job)
+    response = _serialize_job(job, tree=load_category_tree(service_client.client))
     quote = _single_row(
         service_client.client.table("job_quotes")
         .select("amount_ngwee")
@@ -372,6 +411,7 @@ async def cancel_job(
             details={"status": status},
         )
 
+    tree = load_category_tree(service_client.client)
     before = {"status": status}
     update_response = (
         service_client.client.table("jobs")
@@ -384,7 +424,7 @@ async def cancel_job(
     if updated is None:
         job = _load_job(service_client.client, job_id)
         if str(job.get("status")) == "cancelled":
-            return CancelJobResponse(job=_serialize_job(job))
+            return CancelJobResponse(job=_serialize_job(job, tree=tree))
         raise AppError(
             code="conflict",
             message="Job status changed before cancellation",
@@ -399,4 +439,4 @@ async def cancel_job(
         before=before,
         after={"status": "cancelled", "resolve_snapshot": {"cancelled_by": "customer"}},
     )
-    return CancelJobResponse(job=_serialize_job(updated))
+    return CancelJobResponse(job=_serialize_job(updated, tree=tree))

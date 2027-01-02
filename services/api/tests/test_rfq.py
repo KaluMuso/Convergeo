@@ -270,7 +270,6 @@ def _allow_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
 class TestMatchProviders:
     def test_category_and_area_intersection_ranked_and_capped(self) -> None:
         fake = FakeSupabaseClient()
-        fake.tables["platform_config"].rows.append({"key": "rfq_broadcast_cap", "value": 2})
         for index in range(5):
             vendor_id = f"vendor-{index:02d}"
             _seed_vendor(
@@ -292,6 +291,7 @@ class TestMatchProviders:
             fake,
             category="home_services",
             service_area="Lusaka, Woodlands",
+            cap=2,
         )
         assert len(matches) == 2
         assert matches[0].preferred_badge is True

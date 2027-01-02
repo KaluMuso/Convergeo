@@ -394,7 +394,8 @@
       "mismatch": "Ce devis n'appartient pas à cette mission.",
       "invalidStatus": "Cette mission ou ce devis ne peut plus être accepté.",
       "generic": "Impossible de démarrer l'acompte. Veuillez réessayer.",
-      "rateLimited": "Trop de demandes. Veuillez patienter un instant."
+      "rateLimited": "Trop de demandes. Veuillez patienter un instant.",
+      "priceChanged": "Le prestataire a modifié ce prix. Vérifiez le nouveau prix avant d’accepter."
     },
     "payIntro": "Acceptez le tarif de {vendor} et payez en toute sécurité. L'écran suivant affiche le montant à régler maintenant.",
     "payCta": "Accepter et payer"

@@ -27,6 +27,8 @@ type QuoteItem = {
 type MatchedJob = {
   id: string;
   category: string;
+  category_label: string;
+  service_area: string | null;
   description: string;
   preferred_date: string | null;
   budget_band_min_ngwee: number | null;
@@ -52,7 +54,11 @@ function createJobsClient(getToken: () => string | null | Promise<string | null>
     },
     submitQuote(
       jobId: string,
-      payload: { amount_ngwee: number; message?: string; validity_days: number },
+      payload: {
+        amount_ngwee: number;
+        message?: string;
+        validity_days: number;
+      },
     ): Promise<{ quote: QuoteItem }> {
       return client.request<{ quote: QuoteItem }>(`/jobs/${jobId}/quotes`, {
         method: "POST",
@@ -94,6 +100,15 @@ function formatBudgetLine(
     return t("budgetUpTo", { max: formatK(max) });
   }
   return t("budgetOpen");
+}
+
+/** Translated name where we have one; otherwise the name set in the category admin. */
+function jobCategoryLabel(
+  job: MatchedJob,
+  t: ReturnType<typeof useTranslations<"vendor.jobs">>,
+): string {
+  const key = `categories.${job.category.replaceAll("-", "_")}`;
+  return t.has(key as never) ? t(key as never) : job.category_label;
 }
 
 type PageProps = {
@@ -309,10 +324,7 @@ export default function VendorJobsPage({ params }: PageProps) {
               <li key={job.id} className="space-y-3 rounded border border-border bg-surface p-4">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant="new"
-                      label={t(`categories.${job.category}`, { default: job.category })}
-                    />
+                    <Badge variant="new" label={jobCategoryLabel(job, t)} />
                     {quoteStatus ? (
                       <Badge variant="free" label={quoteStatusLabel(quoteStatus)} />
                     ) : (
@@ -335,14 +347,18 @@ export default function VendorJobsPage({ params }: PageProps) {
                     </p>
                   ) : null}
                   <p className="text-sm text-text-2">
-                    {t("posted", { date: formatLusakaDate(new Date(job.created_at), locale) })}
+                    {t("posted", {
+                      date: formatLusakaDate(new Date(job.created_at), locale),
+                    })}
                   </p>
                 </div>
 
                 {showSummary && job.own_quote ? (
                   <div className="space-y-2 rounded bg-bg-2 p-3">
                     <p className="font-mono text-sm text-display-ink">
-                      {t("yourQuote", { amount: formatK(job.own_quote.amount_ngwee) })}
+                      {t("yourQuote", {
+                        amount: formatK(job.own_quote.amount_ngwee),
+                      })}
                     </p>
                     {job.own_quote.message ? (
                       <p className="text-sm text-text-2">{job.own_quote.message}</p>
@@ -384,7 +400,9 @@ export default function VendorJobsPage({ params }: PageProps) {
                         inputMode="numeric"
                         value={draft.validityDays}
                         onChange={(event) =>
-                          patchDraft(job.id, { validityDays: event.target.value })
+                          patchDraft(job.id, {
+                            validityDays: event.target.value,
+                          })
                         }
                       />
                     </FormField>
