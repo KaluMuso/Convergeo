@@ -28,7 +28,16 @@ const IMAGES = ["listings.images", "plans"] as const;
 
 export const ROUTE_SPEC = {
   home: {
-    vendor: ["home", "requests", "queue", "orders", "taxIds", "submitErrors", "errors"],
+    vendor: [
+      "home",
+      "onboarding.bookingsClosed",
+      "requests",
+      "queue",
+      "orders",
+      "taxIds",
+      "submitErrors",
+      "errors",
+    ],
   },
   analytics: { vendor: ["analytics"] },
   businesses: { vendor: ["branches", "profile"] },

@@ -61,18 +61,21 @@ export function catalogueStarter(
   type: BusinessType,
   counts: { products: number | null; services: number | null; events: number | null },
   enabled: { listings: boolean; services: boolean; events: boolean },
-): HomeTask | undefined {
+  profileComplete: boolean | undefined,
+): HomeTask | "bookingsClosed" | undefined {
   const profile: HomeTask = { key: "completeProfile", href: "/profile", tone: "neutral" };
+  const closed =
+    profileComplete === undefined ? undefined : profileComplete ? "bookingsClosed" : profile;
   switch (type) {
     case "transporter":
       return undefined;
     case "service_provider":
-      if (!enabled.services) return profile;
+      if (!enabled.services) return closed;
       return counts.services === 0
         ? { key: "firstService", href: "/services/new", tone: "neutral" }
         : undefined;
     case "event_organiser":
-      if (!enabled.events) return profile;
+      if (!enabled.events) return closed;
       return counts.events === 0
         ? { key: "firstEvent", href: "/events/new", tone: "neutral" }
         : undefined;

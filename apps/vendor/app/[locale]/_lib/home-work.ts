@@ -55,14 +55,19 @@ export async function loadHomeWork(
     gates.profile
       ? createProfileClient(getToken)
           .getProfile()
-          .then((row) => !row.completeness.hours || !row.landmark?.trim())
-      : false,
+          .then((row) => ({
+            missingDetails: !row.completeness.hours || !row.landmark?.trim(),
+            complete: row.completeness_score >= 100,
+          }))
+      : null,
   ]);
+  const shop = profile.status === "fulfilled" ? profile.value : null;
   return {
     returns: returns.status === "fulfilled" ? returns.value : 0,
     questions: questions.status === "fulfilled" ? questions.value : 0,
     licences: licences.status === "fulfilled" ? licences.value : 0,
-    profile: profile.status === "fulfilled" && profile.value,
+    profile: shop?.missingDetails ?? false,
+    profileComplete: shop?.complete,
     incomplete: [returns, questions, licences, profile].some(
       (result) => result.status === "rejected",
     ),

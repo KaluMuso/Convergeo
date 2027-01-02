@@ -16,13 +16,19 @@ type HomeTaskListProps = {
   locale: string;
   tasks: HomeTask[];
   incomplete?: boolean;
+  bookingsClosed?: boolean;
 };
 
 /** Numbered "do this next" list — most urgent first, each one a single tap. */
-export function HomeTaskList({ locale, tasks, incomplete }: HomeTaskListProps) {
+export function HomeTaskList({ locale, tasks, incomplete, bookingsClosed }: HomeTaskListProps) {
   const t = useTranslations("vendor");
 
+  const notice = bookingsClosed ? (
+    <p className="rounded-xl bg-bg-2 p-3 text-sm text-text-2">{t("onboarding.bookingsClosed")}</p>
+  ) : null;
+
   if (tasks.length === 0) {
+    if (notice) return notice;
     return (
       <section
         className="card-lift rounded-xl border border-border bg-surface p-4 text-center shadow-1"
@@ -46,6 +52,7 @@ export function HomeTaskList({ locale, tasks, incomplete }: HomeTaskListProps) {
         </h2>
         <p className="text-sm text-text-2">{t("home.tasks.intro")}</p>
       </div>
+      {notice}
       <ol className="flex flex-col gap-2">
         {tasks.map((task, index) => {
           const title = t(`home.tasks.items.${task.key}.title`, {

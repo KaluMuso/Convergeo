@@ -53,16 +53,19 @@ export function FirstWeekChecklist({
   locale,
   type,
   today = [],
+  hideProfile,
 }: {
   locale: string;
   type: BusinessType;
   today?: readonly HomeTask[];
+  hideProfile?: boolean;
 }) {
   const t = useTranslations("vendor.home.firstWeek");
   const capabilities = useVendorNavCapabilities();
   const steps = FIRST_WEEK_STEPS[type].filter(
     (step) =>
       capabilities[step.needs] &&
+      !(hideProfile && step.needs === "profile") &&
       !today.some(
         (task) =>
           (task.href === step.href && (step.href.endsWith("/new") || step.href === "/profile")) ||

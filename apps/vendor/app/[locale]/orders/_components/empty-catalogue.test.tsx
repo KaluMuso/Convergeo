@@ -16,29 +16,30 @@ import type { BusinessType } from "../../_lib/business-type";
 afterEach(cleanup);
 const empty = { products: 0, services: 0, events: 0 };
 const enabled = { listings: true, services: true, events: true };
-function show(type: BusinessType, live = true) {
+function show(type: BusinessType, live = true, complete = live, orders = 0) {
   const gates = {
     ...enabled,
-    services: live,
-    events: live,
+    services: type === "service_provider" ? live : !live,
+    events: type === "event_organiser" ? live : !live,
     profile: true,
     jobs: true,
     source: true,
     scan: true,
   } as VendorNavCapabilities;
+  const starter = catalogueStarter(type, empty, gates, complete);
   const tasks = buildHomeTasks({
     kycOverall: "approved",
-    needsActionCount: 0,
+    needsActionCount: orders,
     hasDeliveryWaiting: false,
     cutoff: dispatchCutoffState(new Date()),
-    starter: catalogueStarter(type, empty, gates),
-    profile: !live,
+    starter: starter === "bookingsClosed" ? undefined : starter,
+    profile: !complete,
   });
   render(
     <NextIntlClientProvider locale="en" messages={{ vendor: en }} timeZone="Africa/Lusaka">
       <VendorNavCapabilitiesProvider capabilities={gates}>
-        <FirstWeekChecklist locale="en" type={type} today={tasks} />
-        <HomeTaskList locale="en" tasks={tasks} />
+        <FirstWeekChecklist hideProfile={complete} locale="en" type={type} today={tasks} />
+        <HomeTaskList bookingsClosed={starter === "bookingsClosed"} locale="en" tasks={tasks} />
       </VendorNavCapabilitiesProvider>
     </NextIntlClientProvider>,
   );
@@ -61,6 +62,7 @@ it.each(["service_provider", "event_organiser"] as const)(
   "falls back to profile once when %s is disabled",
   (type) => {
     show(type, false);
+    expect(screen.queryByText(en.onboarding.bookingsClosed)).toBeNull();
     expect(screen.getByTestId("vendor-home-task").getAttribute("data-task")).toBe(
       "completeProfile",
     );
@@ -76,5 +78,37 @@ it("keeps jobs guidance for an empty transporter without suggesting a catalogue"
 it.each([null, 1])("does not treat a count of %s as empty", (count) => {
   const counts = { products: count, services: count, events: count };
   for (const type of ["shop", "service_provider", "event_organiser"] as const)
-    expect(catalogueStarter(type, counts, enabled)).toBeUndefined();
+    expect(catalogueStarter(type, counts, enabled, true)).toBeUndefined();
 });
+
+for (const type of ["service_provider", "event_organiser"] as const) {
+  it("shows only a non-interactive notice for a complete closed " + type, () => {
+    show(type, false, true);
+    const notice = screen.getByText(en.onboarding.bookingsClosed);
+    expect(notice.closest("a,button,li")).toBeNull();
+    expect(screen.queryByTestId("vendor-home-task")).toBeNull();
+    expect(screen.queryByText(en.home.tasks.progressComplete)).toBeNull();
+    expect(document.querySelector('a[href="/en/profile"]')).toBeNull();
+  });
+  it.each([true, false])(
+    "hides the notice for an open " + type + " with profile complete=%s",
+    (complete) => {
+      show(type, true, complete);
+      expect(screen.queryByText(en.onboarding.bookingsClosed)).toBeNull();
+      expect(screen.getAllByTestId("vendor-home-task").map((el) => el.dataset.task)).toEqual([
+        type === "service_provider" ? "firstService" : "firstEvent",
+        ...(complete ? [] : ["profile"]),
+      ]);
+    },
+  );
+  it("keeps the notice outside the numbered tasks for " + type, () => {
+    show(type, false, true, 2);
+    expect(screen.getByText(en.onboarding.bookingsClosed).closest("ol")).toBeNull();
+    expect(screen.getByTestId("vendor-home-task").dataset.task).toBe("ordersWaiting");
+  });
+  it("waits for profile data for " + type, () => {
+    expect(
+      catalogueStarter(type, empty, { ...enabled, services: false, events: false }, undefined),
+    ).toBeUndefined();
+  });
+}

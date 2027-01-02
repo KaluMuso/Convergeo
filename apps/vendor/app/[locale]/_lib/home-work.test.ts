@@ -46,4 +46,18 @@ describe("Today sources", () => {
     ).toMatchObject({ returns: 1, profile: true, licences: 0, incomplete: true });
     expect(request).not.toHaveBeenCalledWith("/vendor/product-questions");
   });
+
+  it.each([80, 100])(
+    "uses the profile score even when hours and landmark are set (%i)",
+    async (score) => {
+      request.mockImplementation(async (path: string) =>
+        path === "/vendor/profile"
+          ? { completeness_score: score, completeness: { hours: true }, landmark: "Market" }
+          : { items: [] },
+      );
+      expect(
+        await loadHomeWork(() => "token", { questions: false, returns: false, profile: true }),
+      ).toMatchObject({ profile: false, profileComplete: score === 100 });
+    },
+  );
 });

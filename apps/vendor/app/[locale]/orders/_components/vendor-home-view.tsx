@@ -436,18 +436,20 @@ export function VendorHomeView({
     businessTypeVariant ??
     businessTypeFromArchetype(businessArchetype) ??
     (category === "services" ? "service_provider" : dashboard ? "shop" : null);
+  const starter = sellerType
+    ? catalogueStarter(
+        sellerType,
+        {
+          products: productCount === null ? null : productCount + (products?.drafts ?? 0),
+          services: serviceCount === null ? null : serviceCount + serviceDrafts,
+          events: eventCount,
+        },
+        gates,
+        work?.profileComplete,
+      )
+    : undefined;
   const tasks = buildHomeTasks({
-    starter: sellerType
-      ? catalogueStarter(
-          sellerType,
-          {
-            products: productCount === null ? null : productCount + (products?.drafts ?? 0),
-            services: serviceCount === null ? null : serviceCount + serviceDrafts,
-            events: eventCount,
-          },
-          gates,
-        )
-      : undefined,
+    starter: starter === "bookingsClosed" ? undefined : starter,
     kycOverall,
     needsActionCount: gates.orders ? (needsCount ?? 0) : 0,
     hasDeliveryWaiting,
@@ -465,6 +467,7 @@ export function VendorHomeView({
 
   const taskList = (
     <HomeTaskList
+      bookingsClosed={starter === "bookingsClosed"}
       locale={locale}
       tasks={tasks}
       incomplete={
@@ -508,7 +511,12 @@ export function VendorHomeView({
       />
 
       {businessTypeVariant ? (
-        <FirstWeekChecklist today={tasks} locale={locale} type={businessTypeVariant} />
+        <FirstWeekChecklist
+          hideProfile={work?.profileComplete !== false}
+          today={tasks}
+          locale={locale}
+          type={businessTypeVariant}
+        />
       ) : null}
 
       <VendorGrid cols="stats">
