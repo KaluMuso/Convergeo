@@ -1,6 +1,7 @@
 import { CornerRibbon } from "@vergeo/ui/src/corner-ribbon";
 import Link from "next/link";
 
+import { CardLinkPending } from "../plp/card-link-pending";
 import { SellerNameLink } from "../seller-name-link";
 
 export type VendorBlockData = {
@@ -88,6 +89,7 @@ export function VendorBlock({
           href={`/${locale}/v/${vendor.slug}`}
           className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
         >
+          <CardLinkPending />
           {viewStoreLabel}
         </Link>
       </div>

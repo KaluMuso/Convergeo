@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { dayLabel, formatDayHours, sortHoursEntries } from "../../../../../lib/pickup-hours";
+import { CardLinkPending } from "../plp/card-link-pending";
 
 import { BranchDistance } from "./branch-distance";
 
@@ -122,6 +123,7 @@ export function OtherBranches({
                   href={`/${locale}/v/${encodeURIComponent(branch.slug)}`}
                   className="inline-flex min-h-11 items-center rounded bg-primary px-3 text-sm font-semibold text-[var(--primary-btn-fg)] no-underline hover:bg-[var(--primary-btn-hover)]"
                 >
+                  <CardLinkPending />
                   {labels.visit(branch.display_name)}
                 </Link>
                 {branch.map_url ? (

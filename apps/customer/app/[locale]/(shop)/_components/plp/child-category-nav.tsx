@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { CardLinkPending } from "./card-link-pending";
+
 export type ChildCategoryLink = {
   slug: string;
   name: string;
@@ -27,11 +29,7 @@ export function ChildCategoryNav({
   }
 
   return (
-    <nav
-      aria-label={heading}
-      data-testid="plp-child-categories"
-      className="flex flex-col gap-2"
-    >
+    <nav aria-label={heading} data-testid="plp-child-categories" className="flex flex-col gap-2">
       <p className="text-sm font-medium text-text">{heading}</p>
       <ul className="flex list-none flex-wrap gap-2 p-0">
         {categories.map((category) => {
@@ -42,6 +40,7 @@ export function ChildCategoryNav({
                 href={href}
                 className="inline-flex min-h-11 items-center rounded-pill border border-border bg-surface px-3 text-sm text-text transition-colors hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:shadow-focusRing"
               >
+                <CardLinkPending />
                 {category.name}
               </Link>
             </li>

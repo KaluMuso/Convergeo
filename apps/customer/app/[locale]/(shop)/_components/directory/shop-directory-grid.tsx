@@ -3,6 +3,8 @@ import { VendorCard } from "@vergeo/ui/src/vendor-card";
 import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
 
+import { CardLinkPending } from "../plp/card-link-pending";
+
 import { VendorCoverImage } from "./vendor-media";
 
 export type ShopDirectoryVendor = {
@@ -55,6 +57,7 @@ export function ShopDirectoryGrid({ locale, vendors, labels }: ShopDirectoryGrid
             className="group min-w-0 rounded-xl no-underline focus-visible:outline-none focus-visible:shadow-focusRing"
             aria-label={cardLabel}
           >
+            <CardLinkPending />
             <VendorCard
               compact
               className="h-full"

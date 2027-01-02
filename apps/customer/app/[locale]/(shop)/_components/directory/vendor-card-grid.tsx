@@ -4,6 +4,7 @@ import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
 
 import { categoryDisplayName } from "../category-display-name";
+import { CardLinkPending } from "../plp/card-link-pending";
 
 import { vendorTrustForCard, type VendorLadderLabels } from "./vendor-ladder-labels";
 
@@ -93,6 +94,7 @@ export function VendorCardGrid({ locale, vendors, labels }: VendorCardGridProps)
             href={`/${locale}/v/${vendor.slug}`}
             className="min-w-0 no-underline"
           >
+            <CardLinkPending />
             <VendorCard
               className="card-lift h-full"
               name={vendor.displayName}

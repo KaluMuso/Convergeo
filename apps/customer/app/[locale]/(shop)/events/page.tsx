@@ -26,6 +26,8 @@ import {
 } from "../_components/events/event-taxonomy";
 import { LazyBackToTop } from "../_components/lazy-back-to-top";
 
+import Loading from "./skeleton";
+
 import type { Metadata } from "next";
 
 export const revalidate = 60;
@@ -211,10 +213,24 @@ export default async function EventsPage({ params, searchParams }: PageProps) {
   setRequestLocale(locale);
 
   // Pilot gate: the events area is not offered while its flag is off.
-  if (!(await getStorefrontAvailability()).events) {
+  if (!(await getStorefrontAvailability({ throwOnFailure: true })).events) {
     notFound();
   }
 
+  return (
+    <Suspense fallback={<Loading />}>
+      <EventsContent locale={locale} query={query} />
+    </Suspense>
+  );
+}
+
+async function EventsContent({
+  locale,
+  query,
+}: {
+  locale: string;
+  query: Awaited<PageProps["searchParams"]>;
+}) {
   const t = await getEventsTranslator(locale);
   const catalogMessages = await loadNamespace(locale as Locale, "catalog");
   const tCatalog = createTranslator({

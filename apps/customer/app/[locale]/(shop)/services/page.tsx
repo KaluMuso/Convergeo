@@ -19,6 +19,7 @@ import { LazyBackToTop } from "../_components/lazy-back-to-top";
 import { ServiceGrid, type ServiceBrowseItem } from "./_components/service-grid";
 import { SERVICE_VERTICALS } from "./_components/service-verticals";
 import { VerticalFilterChips } from "./_components/vertical-filter-chips";
+import Loading from "./skeleton";
 
 import type { Metadata } from "next";
 
@@ -134,10 +135,24 @@ export default async function ServicesPage({ params, searchParams }: PageProps) 
   setRequestLocale(locale);
 
   // Pilot gate: the services area is not offered while its flag is off.
-  if (!(await getStorefrontAvailability()).services) {
+  if (!(await getStorefrontAvailability({ throwOnFailure: true })).services) {
     notFound();
   }
 
+  return (
+    <Suspense fallback={<Loading />}>
+      <ServicesContent locale={locale} query={query} />
+    </Suspense>
+  );
+}
+
+async function ServicesContent({
+  locale,
+  query,
+}: {
+  locale: string;
+  query: Awaited<PageProps["searchParams"]>;
+}) {
   const t = await getServicesTranslator(locale);
   const catalogMessages = await loadNamespace(locale as Locale, "catalog");
   const tCatalog = createTranslator({

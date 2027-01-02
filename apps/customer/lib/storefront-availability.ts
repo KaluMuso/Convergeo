@@ -1,4 +1,4 @@
-import { fetchStorefrontConfig } from "./storefront-config";
+import { EMPTY_STOREFRONT_CONFIG, fetchStorefrontConfig } from "./storefront-config";
 
 import type { StorefrontConfig } from "./storefront-config";
 
@@ -22,12 +22,18 @@ export function availabilityFromConfig(
   return { services: config.servicesLive === true, events: config.eventsLive === true };
 }
 
-/** Server-side resolver. Never throws; the isolated CI perf harness gets "unavailable". */
-export async function getStorefrontAvailability(): Promise<StorefrontAvailability> {
+/** Page gates opt into errors so a failed config read cannot become a 404. */
+export async function getStorefrontAvailability(options?: {
+  throwOnFailure?: boolean;
+}): Promise<StorefrontAvailability> {
   if (process.env.CI_PERF_HARNESS === "1") {
     return UNAVAILABLE;
   }
-  return availabilityFromConfig(await fetchStorefrontConfig());
+  const config = await fetchStorefrontConfig();
+  if (options?.throwOnFailure && config === EMPTY_STOREFRONT_CONFIG) {
+    throw new Error("Storefront configuration unavailable");
+  }
+  return availabilityFromConfig(config);
 }
 
 export function isVerticalAvailable(

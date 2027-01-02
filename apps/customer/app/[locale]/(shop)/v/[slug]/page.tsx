@@ -1,8 +1,6 @@
 import { formatK, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { brandThemeStyle } from "@vergeo/ui/src/brand-theme";
 import { CornerRibbon } from "@vergeo/ui/src/corner-ribbon";
-import { EmptyState } from "@vergeo/ui/src/empty-state";
-import { LinkButton } from "@vergeo/ui/src/link-button";
 import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
 import { cldUrl } from "@vergeo/ui/src/media/cloudinary-url";
 import {
@@ -15,7 +13,7 @@ import { buildOgImageUrl } from "@vergeo/ui/src/seo/metadata";
 import { Tabs, type TabItem } from "@vergeo/ui/src/tabs";
 import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
@@ -410,24 +408,7 @@ export default async function VendorProfilePage({ params }: PageProps) {
     redirect(`/${locale}/v/${encodeURIComponent(profileResult.slug)}`);
   }
   if (profileResult.kind === "not_found") {
-    return (
-      <div className="mx-auto w-full max-w-3xl py-10" data-testid="vendor-not-found">
-        <EmptyState
-          title={t("profile.shopNotFoundTitle")}
-          body={t("profile.shopNotFoundBody")}
-          action={
-            <LinkButton
-              href={`/${locale}/vendors`}
-              variant="primary"
-              className="rounded-lg text-sm"
-              LinkComponent={Link}
-            >
-              {t("profile.shopNotFoundBrowse")}
-            </LinkButton>
-          }
-        />
-      </div>
-    );
+    notFound();
   }
   if (profileResult.kind === "unavailable") {
     return (

@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ShopDirectoryGrid } from "./shop-directory-grid";
 
@@ -16,6 +16,11 @@ const labels = {
   preferred: "Preferred shop",
   categoryLabels: { electronics: "Electronics" },
 };
+
+vi.mock("next/link", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/link")>()),
+  useLinkStatus: () => ({ pending: true }),
+}));
 
 describe("ShopDirectoryGrid", () => {
   it("renders a compact card: badge, area and product count, one button", () => {
@@ -44,6 +49,9 @@ describe("ShopDirectoryGrid", () => {
     expect(screen.getByRole("link", { name: "Demo Shop. View shop" }).getAttribute("href")).toBe(
       "/en/v/demo-shop",
     );
+    const link = screen.getByRole("link", { name: "Demo Shop. View shop" });
+    expect(link.querySelector("[data-link-pending]")).not.toBeNull();
+    expect(screen.getByTestId("card-link-pending")).toBeVisible();
     expect(screen.getByTestId("vendor-card-trust")).toHaveTextContent("Verified");
     expect(screen.getByTestId("vendor-card-meta")).toHaveTextContent(
       "Lusaka · near Arcades·1 product",

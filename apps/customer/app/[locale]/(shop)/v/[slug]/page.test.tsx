@@ -7,6 +7,7 @@ import commonEn from "../../../../../../../packages/i18n/messages/en/common.json
 import { customerSeoDocumentTitle } from "../../../../../lib/page-title";
 
 vi.mock("next-intl/server", () => ({
+  getLocale: async () => "en",
   getMessages: vi.fn(async () => ({ common: commonEn })),
   getRequestConfig: (config: unknown) => config,
   setRequestLocale: vi.fn(),
@@ -49,6 +50,7 @@ vi.mock("../../_components/directory/storefront-products", () => ({
   ),
 }));
 
+import ShopNotFound from "./not-found";
 import VendorProfilePage, { generateMetadata, revalidate } from "./page";
 
 const PROFILE = {
@@ -203,7 +205,10 @@ describe("Business Home SEO metadata", () => {
 
 describe("Business Home missing shop", () => {
   it("shows shop not found with a link to all shops when the API answers 404", async () => {
-    render(await VendorProfilePage({ params: params("nope") }));
+    await expect(VendorProfilePage({ params: params("nope") })).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404",
+    );
+    render(await ShopNotFound());
     expect(screen.getByTestId("vendor-not-found")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Shop not found" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Browse all shops" })).toHaveAttribute(
