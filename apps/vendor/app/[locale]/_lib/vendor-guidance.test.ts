@@ -266,16 +266,40 @@ describe("buildHomeTasks", () => {
   const urgent = dispatchCutoffState(at("11:30"));
   const after = dispatchCutoffState(at("13:00"));
 
-  it("puts a verification fix first, then waiting orders, capped at three", () => {
+  it("limits competing tasks to five in urgency order", () => {
+    const tasks = buildHomeTasks({
+      kycOverall: "approved",
+      needsActionCount: 1,
+      hasDeliveryWaiting: true,
+      cutoff: urgent,
+      profile: true,
+      work: {
+        returns: 2,
+        licences: 1,
+        questions: 1,
+        lowStock: 5,
+        photos: 3,
+        drafts: 2,
+      },
+    });
+    expect(tasks).toHaveLength(MAX_HOME_TASKS);
+    expect(tasks.map((task) => task.key)).toEqual([
+      "ordersWaitingUrgent",
+      "returns",
+      "licences",
+      "questions",
+      "lowStock",
+    ]);
+  });
+  it("puts a verification fix first, then waiting orders, without filler", () => {
     const tasks = buildHomeTasks({
       kycOverall: "needs_fix",
       needsActionCount: 2,
       hasDeliveryWaiting: true,
       cutoff: before,
-      sellerKind: "products",
     });
-    expect(tasks.map((t) => t.key)).toEqual(["kycFix", "ordersWaiting", "catalogueProducts"]);
-    expect(tasks).toHaveLength(MAX_HOME_TASKS);
+    expect(tasks.map((t) => t.key)).toEqual(["kycFix", "ordersWaiting"]);
+
     expect(tasks[1]?.count).toBe(2);
   });
 
@@ -285,9 +309,8 @@ describe("buildHomeTasks", () => {
       needsActionCount: 3,
       hasDeliveryWaiting: true,
       cutoff: before,
-      sellerKind: "products",
     });
-    expect(tasks.map((t) => t.key)).toEqual(["ordersWaiting", "kycPending", "catalogueProducts"]);
+    expect(tasks.map((t) => t.key)).toEqual(["ordersWaiting", "kycPending"]);
   });
 
   it("does not nag about the cut-off on a day nothing is dispatched", () => {
@@ -296,7 +319,6 @@ describe("buildHomeTasks", () => {
       needsActionCount: 1,
       hasDeliveryWaiting: true,
       cutoff: { phase: "closed" },
-      sellerKind: "products",
     });
     expect(tasks[0]).toMatchObject({ key: "ordersWaitingClosed" });
     const body = vendorMessages.home.tasks.items.ordersWaitingClosed.body;
@@ -309,9 +331,11 @@ describe("buildHomeTasks", () => {
       needsActionCount: 1,
       hasDeliveryWaiting: true,
       cutoff: urgent,
-      sellerKind: "products",
     });
-    expect(tasks[0]).toMatchObject({ key: "ordersWaitingUrgent", tone: "danger" });
+    expect(tasks[0]).toMatchObject({
+      key: "ordersWaitingUrgent",
+      tone: "danger",
+    });
   });
 
   it("explains the missed cut-off but not for pickup-only queues", () => {
@@ -321,7 +345,6 @@ describe("buildHomeTasks", () => {
         needsActionCount: 1,
         hasDeliveryWaiting: true,
         cutoff: after,
-        sellerKind: "products",
       })[0]?.key,
     ).toBe("ordersWaitingAfterCutoff");
     expect(
@@ -330,20 +353,18 @@ describe("buildHomeTasks", () => {
         needsActionCount: 1,
         hasDeliveryWaiting: false,
         cutoff: after,
-        sellerKind: "products",
       })[0]?.key,
     ).toBe("ordersWaiting");
   });
 
-  it("falls back to catalogue + profile upkeep for an approved, idle vendor", () => {
+  it("shows no tasks for an approved, idle vendor", () => {
     const tasks = buildHomeTasks({
       kycOverall: "approved",
       needsActionCount: 0,
       hasDeliveryWaiting: false,
       cutoff: before,
-      sellerKind: "services",
     });
-    expect(tasks.map((t) => t.key)).toEqual(["catalogueServices", "profile"]);
+    expect(tasks.map((t) => t.key)).toEqual([]);
   });
 
   it("does not block home on an unknown KYC state", () => {
@@ -352,12 +373,11 @@ describe("buildHomeTasks", () => {
       needsActionCount: 0,
       hasDeliveryWaiting: false,
       cutoff: before,
-      sellerKind: "events",
     });
-    expect(tasks[0]?.key).toBe("catalogueEvents");
+    expect(tasks).toEqual([]);
   });
 
-  it("prompts for a payout number after KYC blockers and before waiting orders", () => {
+  it("prompts for a payout number after waiting orders", () => {
     vi.spyOn(payoutsAvailability, "shouldPromptVendorPayoutMethodOnHome").mockReturnValue(true);
     const tasks = buildHomeTasks({
       kycOverall: "approved",
@@ -365,13 +385,15 @@ describe("buildHomeTasks", () => {
       needsActionCount: 2,
       hasDeliveryWaiting: false,
       cutoff: before,
-      sellerKind: "products",
     });
-    expect(tasks.map((t) => t.key)).toEqual(["payoutMethod", "ordersWaiting", "catalogueProducts"]);
-    expect(tasks[0]).toMatchObject({ href: "/payouts/method", tone: "warning" });
+    expect(tasks.map((t) => t.key)).toEqual(["ordersWaiting", "payoutMethod"]);
+    expect(tasks[1]).toMatchObject({
+      href: "/payouts/method",
+      tone: "warning",
+    });
   });
 
-  it("shows payouts pilot info instead of method setup while payouts are off", () => {
+  it("hides payout tasks while payouts are off", () => {
     vi.spyOn(payoutsAvailability, "shouldPromptVendorPayoutMethodOnHome").mockReturnValue(false);
     const tasks = buildHomeTasks({
       kycOverall: "approved",
@@ -379,10 +401,8 @@ describe("buildHomeTasks", () => {
       needsActionCount: 0,
       hasDeliveryWaiting: false,
       cutoff: before,
-      sellerKind: "products",
     });
-    expect(tasks[0]?.key).toBe("payoutsPilot");
-    expect(tasks[0]?.href).toBe("/payouts");
+    expect(tasks).toEqual([]);
   });
 
   it("hides the payout prompt when a number is set or payout state is unknown", () => {
@@ -393,7 +413,6 @@ describe("buildHomeTasks", () => {
         needsActionCount: 0,
         hasDeliveryWaiting: false,
         cutoff: before,
-        sellerKind: "products",
       }).map((t) => t.key),
     ).not.toContain("payoutMethod");
     expect(
@@ -403,7 +422,6 @@ describe("buildHomeTasks", () => {
         needsActionCount: 0,
         hasDeliveryWaiting: false,
         cutoff: before,
-        sellerKind: "products",
       }).map((t) => t.key),
     ).not.toContain("payoutMethod");
   });
@@ -415,9 +433,8 @@ describe("buildHomeTasks", () => {
       needsActionCount: 1,
       hasDeliveryWaiting: false,
       cutoff: before,
-      sellerKind: "products",
     });
-    expect(tasks.map((t) => t.key)).toEqual(["kycFix", "ordersWaiting", "catalogueProducts"]);
+    expect(tasks.map((t) => t.key)).toEqual(["kycFix", "ordersWaiting"]);
   });
 });
 

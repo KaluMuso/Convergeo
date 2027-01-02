@@ -46,11 +46,11 @@ vi.mock("../../payouts/_lib/payouts-client", () => ({
 vi.mock("../../listings/[id]/edit/_lib/manage-client", () => ({
   createManageClient: () => ({
     countInReview: vi.fn(async () => 0),
-    listListings: vi.fn(async () => []),
+    listListings: vi.fn(async () => [{ status: "draft" }]),
   }),
 }));
 vi.mock("../../_components/vendor-nav-capabilities-context", () => ({
-  useVendorNavCapabilities: () => ({}),
+  useVendorNavCapabilities: () => ({ listings: true }),
 }));
 vi.mock("./orders-queue-client", () => ({
   createOrdersQueueClient: () => ({ getDashboard }),
@@ -92,11 +92,12 @@ afterEach(() => {
 });
 
 describe("VendorHomeView (P7 / V119)", () => {
-  it("shows error state with retry when the dashboard fails to load", async () => {
+  it("keeps draft tasks beside retry when the dashboard fails to load", async () => {
     getDashboard.mockRejectedValue(new ApiError("network_error", "network_error", { status: 0 }));
     render(<VendorHomeView locale="en" />);
     expect(await screen.findByTestId("vendor-error-state")).toBeTruthy();
     expect(screen.getByText("vendor.home.errors.loadFailed")).toBeTruthy();
+    expect(await screen.findByText("vendor.home.tasks.items.drafts.title")).toBeTruthy();
   });
 
   it("renders the dashboard shell without horizontal overflow classes missing", async () => {

@@ -7,6 +7,7 @@ import { useVendorNavCapabilities } from "../../_components/vendor-nav-capabilit
 
 import type { VendorNavItemKey } from "../../_components/vendor-nav-config";
 import type { BusinessType } from "../../_lib/business-type";
+import type { HomeTask } from "../../_lib/home-tasks";
 
 type Step = {
   key: "one" | "two" | "three";
@@ -48,10 +49,29 @@ export const FIRST_WEEK_STEPS: Record<BusinessType, readonly Step[]> = {
   ],
 };
 
-export function FirstWeekChecklist({ locale, type }: { locale: string; type: BusinessType }) {
+export function FirstWeekChecklist({
+  locale,
+  type,
+  today = [],
+  hideProfile,
+}: {
+  locale: string;
+  type: BusinessType;
+  today?: readonly HomeTask[];
+  hideProfile?: boolean;
+}) {
   const t = useTranslations("vendor.home.firstWeek");
   const capabilities = useVendorNavCapabilities();
-  const steps = FIRST_WEEK_STEPS[type].filter((step) => capabilities[step.needs]);
+  const steps = FIRST_WEEK_STEPS[type].filter(
+    (step) =>
+      capabilities[step.needs] &&
+      !(hideProfile && step.needs === "profile") &&
+      !today.some(
+        (task) =>
+          (task.href === step.href && (step.href.endsWith("/new") || step.href === "/profile")) ||
+          (task.key === "payoutMethod" && step.needs === "payouts"),
+      ),
+  );
 
   if (steps.length === 0) {
     return null;

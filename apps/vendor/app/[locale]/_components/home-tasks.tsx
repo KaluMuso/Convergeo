@@ -15,26 +15,34 @@ const TONE_CLASSES: Record<HomeTaskTone, string> = {
 type HomeTaskListProps = {
   locale: string;
   tasks: HomeTask[];
+  incomplete?: boolean;
+  bookingsClosed?: boolean;
 };
 
 /** Numbered "do this next" list — most urgent first, each one a single tap. */
-export function HomeTaskList({ locale, tasks }: HomeTaskListProps) {
+export function HomeTaskList({ locale, tasks, incomplete, bookingsClosed }: HomeTaskListProps) {
   const t = useTranslations("vendor");
-  const tRequests = useTranslations("vendor.requests.home");
+
+  const notice = bookingsClosed ? (
+    <p className="rounded-xl bg-bg-2 p-3 text-sm text-text-2">{t("onboarding.bookingsClosed")}</p>
+  ) : null;
+
   if (tasks.length === 0) {
+    if (notice) return notice;
     return (
       <section
         className="card-lift rounded-xl border border-border bg-surface p-4 text-center shadow-1"
         data-testid="vendor-home-tasks-complete"
       >
-        <p className="text-sm font-medium text-text">{t("home.tasks.progressComplete")}</p>
+        <p className="text-sm font-medium text-text">
+          {t(incomplete ? "home.tasks.incomplete" : "home.tasks.progressComplete")}
+        </p>
       </section>
     );
   }
-  const progressPct = Math.max(8, Math.min(100, Math.round((1 / (tasks.length + 1)) * 100)));
   return (
     <section
-      className="flex flex-col gap-3"
+      className="flex min-w-0 flex-col gap-3 break-words"
       aria-labelledby="vendor-home-tasks-heading"
       data-testid="vendor-home-tasks"
     >
@@ -44,32 +52,15 @@ export function HomeTaskList({ locale, tasks }: HomeTaskListProps) {
         </h2>
         <p className="text-sm text-text-2">{t("home.tasks.intro")}</p>
       </div>
-      <p className="text-micro font-medium tabular-nums text-text-3">
-        {t("home.tasks.progress", { count: tasks.length })}
-      </p>
-      <div
-        className="h-1.5 w-full overflow-hidden rounded-pill bg-bg-2"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={100 - progressPct}
-        aria-label={t("home.tasks.progressAria")}
-      >
-        <div
-          className="h-full rounded-pill bg-primary transition-[width] duration-slow ease-std motion-reduce:transition-none"
-          style={{ width: `${100 - progressPct}%` }}
-        />
-      </div>
+      {notice}
       <ol className="flex flex-col gap-2">
         {tasks.map((task, index) => {
-          const title =
-            task.key === "payoutsPilot"
-              ? tRequests("payoutsPilot.title")
-              : t(`home.tasks.items.${task.key}.title`, { count: task.count ?? 0 });
-          const body =
-            task.key === "payoutsPilot"
-              ? tRequests("payoutsPilot.body")
-              : t(`home.tasks.items.${task.key}.body`, { count: task.count ?? 0 });
+          const title = t(`home.tasks.items.${task.key}.title`, {
+            count: task.count ?? 0,
+          });
+          const body = t(`home.tasks.items.${task.key}.body`, {
+            count: task.count ?? 0,
+          });
           return (
             <li key={task.key}>
               <Link
