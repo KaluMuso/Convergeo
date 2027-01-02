@@ -8,6 +8,16 @@ import type { AdCreative } from "./feed-types";
 
 const OutsideAdSheet = lazy(() => import("./outside-ad-sheet"));
 
+/** Same feature check as the shared Modal: Safari 14 to 15.3 has no showModal(). */
+function supportsDialogModal(): boolean {
+  if (typeof HTMLDialogElement === "undefined") return false;
+  try {
+    return typeof document.createElement("dialog").showModal === "function";
+  } catch {
+    return false;
+  }
+}
+
 /** Counts one impression when ≥50% visible and a click on activation. */
 export function AdTracker({
   placementId,
@@ -56,6 +66,8 @@ export function AdTracker({
           if (!outsideAd || !(event.target instanceof Element)) return;
           const link = event.target.closest("a");
           if (!link) return;
+          // No native dialog: keep the normal link so the advert's page still opens.
+          if (!supportsDialogModal()) return;
           event.preventDefault();
           if (trigger) return;
           link.focus({ preventScroll: true });
