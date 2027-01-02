@@ -15,11 +15,10 @@ export function PartnerReportView() {
   const { reportProblem } = usePartnerADemo();
   const [number, setNumber] = useState("");
   const [kind, setKind] = useState<PartnerProblemKind>("damaged");
-  const [saved, setSaved] = useState(false);
+  const [result, setResult] = useState<"saved" | "notFound" | null>(null);
 
   const submit = () => {
-    reportProblem(number, kind);
-    setSaved(true);
+    setResult(reportProblem(number, kind) ? "saved" : "notFound");
   };
 
   return (
@@ -36,7 +35,7 @@ export function PartnerReportView() {
           value={number}
           onChange={(e) => {
             setNumber(e.target.value);
-            setSaved(false);
+            setResult(null);
           }}
         />
       </label>
@@ -55,7 +54,7 @@ export function PartnerReportView() {
               checked={kind === value}
               onChange={() => {
                 setKind(value);
-                setSaved(false);
+                setResult(null);
               }}
             />
             <span>{t(`kinds.${value}`)}</span>
@@ -73,9 +72,9 @@ export function PartnerReportView() {
         {t("submitButton")}
       </Button>
 
-      {saved ? (
-        <p role="status" className="m-0 text-sm text-text">
-          {t("saved")}
+      {result ? (
+        <p role={result === "saved" ? "status" : "alert"} className="m-0 text-sm text-text">
+          {t(result)}
         </p>
       ) : null}
     </section>

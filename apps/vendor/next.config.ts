@@ -8,6 +8,8 @@ import {
   PERMISSIONS_POLICY_DEFAULT,
 } from "@vergeo/config/security-headers";
 
+import { isPartnerADemoEnabled } from "./lib/partner-a-demo";
+
 import type { NextConfig } from "next";
 
 // Fail Vercel Preview/Production builds closed on missing/invalid public
@@ -25,7 +27,7 @@ const withNextIntl = createNextIntlPlugin("../../packages/i18n/src/request.ts");
  * `Content-Security-Policy-Report-Only` while the framing/hardening directives are
  * enforced now. `{{CSP_NONCE}}` = per-request substitution point.
  * No Lenco widget allowance here (payouts use the API, not the hosted widget).
- * The QR ticket scanner, KYC document capture (onboarding) and the clip studio need
+ * The QR ticket scanner, KYC document capture (onboarding), clip studio and Partner A Receive need
  * the camera, so `camera=(self)` is scoped to those routes only; every other route
  * denies camera.
  * Report-only → enforce runbook: docs/ops/security-headers.md.
@@ -146,6 +148,15 @@ const nextConfig: NextConfig = {
         source: "/((?!.*(?:scan|onboarding|clips|profile|businesses)).*)",
         headers: COMMON_HEADERS,
       },
+      // Next applies the last matching header. Only the enabled demo's Receive page scans.
+      ...(isPartnerADemoEnabled()
+        ? [
+            {
+              source: "/:locale(en|bem|nya|fr|zh|sw)/partner/receive",
+              headers: cameraAllowedHeaders,
+            },
+          ]
+        : []),
     ];
   },
 };
