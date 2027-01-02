@@ -80,6 +80,7 @@ from app.services.pickup.notify import (
     PinResolveTransientError,
     resolve_pickup_secrets,
 )
+from app.services.whatsapp.reply import SESSION_TEMPLATE, session_allowed
 from app.services.whatsapp_consent import stop_state
 
 logger = logging.getLogger(__name__)
@@ -1283,6 +1284,9 @@ class NotificationDispatcher:
 
         # Last look before the provider call, on every try including retries: the person may
         # have sent STOP while the row waited, and the order may have moved on.
+        if template_name == SESSION_TEMPLATE and not session_allowed(self.client, original_payload):
+            self.mark_suppressed(row_id, reason="vendor_session_blocked", payload=original_payload)
+            return "skipped"
         stop = (
             stop_state(self.client, profile_id=str(recipient_id))
             if (

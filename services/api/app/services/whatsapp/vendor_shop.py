@@ -87,6 +87,7 @@ def handle_vendor_shop(
     if lowered == "logo":
         queue_session_reply(
             client,
+            vendor_id=vendor["vendor_id"],
             to_phone=phone,
             body="Set the shop logo in the app. A chat photo is not a public logo.",
             inbound_message_id=inbound_message_id,
@@ -100,6 +101,7 @@ def handle_vendor_shop(
         logo_url = logo if isinstance(logo, str) else None
         queue_session_reply(
             client,
+            vendor_id=vendor["vendor_id"],
             to_phone=phone,
             body=_summary(location, logo_url),
             inbound_message_id=inbound_message_id,
@@ -109,6 +111,7 @@ def handle_vendor_shop(
     if location is None or not location.get("id"):
         queue_session_reply(
             client,
+            vendor_id=vendor["vendor_id"],
             to_phone=phone,
             body="Set the map pin in the app first, then send the landmark here.",
             inbound_message_id=inbound_message_id,
@@ -120,6 +123,7 @@ def handle_vendor_shop(
         if len(landmark) < 2 or len(landmark) > 500:
             queue_session_reply(
                 client,
+                vendor_id=vendor["vendor_id"],
                 to_phone=phone,
                 body="Send a landmark, for example: landmark Ibex Hill",
                 inbound_message_id=inbound_message_id,
@@ -140,6 +144,7 @@ def handle_vendor_shop(
     if match is None:
         queue_session_reply(
             client,
+            vendor_id=vendor["vendor_id"],
             to_phone=phone,
             body="Send: hours mon 08:00-17:00",
             inbound_message_id=inbound_message_id,
@@ -158,6 +163,7 @@ def handle_vendor_shop(
     except AppError:
         queue_session_reply(
             client,
+            vendor_id=vendor["vendor_id"],
             to_phone=phone,
             body="Those hours are not valid. Send: hours mon 08:00-17:00",
             inbound_message_id=inbound_message_id,
@@ -197,9 +203,7 @@ def run_shop_action(
     raw_existing = location.get("hours")
     existing: dict[str, Any] = raw_existing if isinstance(raw_existing, dict) else {}
     try:
-        cleaned = validate_vendor_hours(
-            {**existing, day: {"open": open_time, "close": close_time}}
-        )
+        cleaned = validate_vendor_hours({**existing, day: {"open": open_time, "close": close_time}})
     except AppError:
         return "Those hours are not valid. Send: hours mon 08:00-17:00"
     client.table("vendor_locations").update({"hours": cleaned}).eq(

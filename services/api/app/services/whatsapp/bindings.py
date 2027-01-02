@@ -9,6 +9,7 @@ from typing import Any
 from app.errors import AppError
 from app.services.identity import lookup_confirmed_phone
 from app.services.whatsapp.phones import e164, rows
+from app.services.whatsapp_consent import profile_stop_state
 
 _TABLE = "whatsapp_vendor_numbers"
 
@@ -35,7 +36,9 @@ def live_binding(client: Any, vendor_id: str) -> dict[str, Any] | None:
     return found[0] if found else None
 
 
-def resolve_bound_vendor(client: Any, phone: str) -> dict[str, str] | None:
+def resolve_bound_vendor(
+    client: Any, phone: str, *, require_opt_in: bool = False
+) -> dict[str, str] | None:
     """Return ``{vendor_id, owner_user_id}`` for a bound sender, else None.
 
     All of these must hold: one live binding for the number, the shop is active
@@ -63,7 +66,26 @@ def resolve_bound_vendor(client: Any, phone: str) -> dict[str, str] | None:
     except (TypeError, ValueError):
         return None
     owner_id = str(vendor.get("owner_user_id") or "")
-    if tier < 1 or not owner_id or _owner_phone(client, owner_id) != number:
+    if tier < 1 or not owner_id:
+        return None
+    profile = _one(
+        client, "profiles", "phone, notif_prefs, whatsapp_stop_at, whatsapp_opt_in_at", owner_id
+    )
+    # The profile is read for STOP and opt-in only; the number itself must be the one confirmed
+    # by SMS code, not the one typed on the profile.
+    if not profile or number != _owner_phone(client, owner_id):
+        return None
+    # The webhook can still save an opt-out when the marker write fails.
+    prefs = profile.get("notif_prefs")
+    if isinstance(prefs, dict) and prefs.get("whatsapp") is False:
+        return None
+    if require_opt_in and (
+        not profile.get("whatsapp_opt_in_at")
+        or not isinstance(prefs, dict)
+        or prefs.get("whatsapp") is not True
+    ):
+        return None
+    if profile_stop_state(profile) != "clear":
         return None
     return {"vendor_id": vendor_id, "owner_user_id": owner_id}
 

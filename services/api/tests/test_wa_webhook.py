@@ -67,6 +67,10 @@ class _FakeQuery:
         self._filters.append(("eq", column, value))
         return self
 
+    def in_(self, column: str, values: list[str]) -> _FakeQuery:
+        self._filters.append(("in", column, values))
+        return self
+
     def gte(self, column: str, value: Any) -> _FakeQuery:
         self._filters.append(("gte", column, value))
         return self
@@ -328,6 +332,8 @@ class InMemoryStore:
         for op, column, value in filters:
             if op == "eq":
                 rows = [row for row in rows if row.get(column) == value]
+            elif op == "in":
+                rows = [row for row in rows if row.get(column) in value]
         if single:
             return rows[:1]
         return rows
