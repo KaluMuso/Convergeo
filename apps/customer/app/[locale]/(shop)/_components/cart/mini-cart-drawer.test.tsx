@@ -118,6 +118,12 @@ afterEach(() => {
 });
 
 describe("MiniCartDrawer a11y", () => {
+  it("flags the root while the drawer is open so cart toasts clear the checkout button", () => {
+    openMiniCart();
+    renderInIntl(<MiniCartDrawer locale="en" labels={labels} />);
+    expect(document.documentElement.dataset.miniCartOpen).toBe("on");
+  });
+
   it("exposes dialog semantics, close control, and live region for ATC", async () => {
     const user = userEvent.setup();
     setLastAddedMessage("Added to cart");

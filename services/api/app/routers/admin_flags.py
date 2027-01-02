@@ -214,6 +214,26 @@ def _resolve_vendor_for_flag(
     return None, None, None
 
 
+def _resolve_vendor_if_present(
+    service_client: ServiceRoleClient,
+    *,
+    entity_type: str,
+    entity_id: str,
+) -> tuple[str | None, str | None, str | None]:
+    """The shop behind a flag, or nothing when the flagged item no longer exists.
+
+    The flag itself must stay listed and dismissable after its listing, review or shop is gone.
+    """
+    try:
+        return _resolve_vendor_for_flag(
+            service_client, entity_type=entity_type, entity_id=entity_id
+        )
+    except AppError as exc:
+        if exc.code != "not_found":
+            raise
+        return None, None, None
+
+
 def _compute_repeat_offender_counts(
     service_client: ServiceRoleClient,
 ) -> dict[str, int]:
@@ -225,7 +245,7 @@ def _compute_repeat_offender_counts(
     )
     counts: dict[str, int] = {}
     for row in actioned_rows:
-        vendor_id, _, _ = _resolve_vendor_for_flag(
+        vendor_id, _, _ = _resolve_vendor_if_present(
             service_client,
             entity_type=str(row["entity_type"]),
             entity_id=str(row["entity_id"]),
@@ -543,7 +563,7 @@ def list_flags(
     for row in rows:
         entity_type_value = str(row["entity_type"])
         entity_id_value = str(row["entity_id"])
-        vendor_id, vendor_name, vendor_slug = _resolve_vendor_for_flag(
+        vendor_id, vendor_name, vendor_slug = _resolve_vendor_if_present(
             service_client,
             entity_type=entity_type_value,
             entity_id=entity_id_value,
@@ -607,7 +627,7 @@ def dismiss_flag(
     _assert_flag_open(flag)
     before = {"flag": _snapshot_flag(flag)}
     updated_flag = transition_flag_status(service_client, flag_id=flag_key, to_status="dismissed")
-    vendor_id, _, _ = _resolve_vendor_for_flag(
+    vendor_id, _, _ = _resolve_vendor_if_present(
         service_client,
         entity_type=str(flag["entity_type"]),
         entity_id=str(flag["entity_id"]),

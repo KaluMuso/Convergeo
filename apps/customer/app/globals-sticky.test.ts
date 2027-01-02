@@ -31,4 +31,13 @@ describe("cart total bar", () => {
     expect(groups).toContain("data-cart-sticky");
     expect(css).toMatch(/html:has\(\[data-cart-sticky\]\)\s*\{\s*scroll-padding-bottom/);
   });
+
+  it("lifts cart toasts while the mini-cart drawer is open", () => {
+    const drawer = readFileSync(
+      resolve(import.meta.dirname, "[locale]/(shop)/_components/cart/mini-cart-drawer-view.tsx"),
+      "utf8",
+    );
+    expect(drawer).toContain("miniCartOpen");
+    expect(css).toMatch(/:root\[data-mini-cart-open="on"\]\s+\.v-toaster\s*\{[\s\S]*70vh/);
+  });
 });

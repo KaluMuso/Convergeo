@@ -31,6 +31,7 @@ from app.schemas.base import StrictModel
 from app.services.dispatch import couriers as courier_service
 from app.services.dispatch import service as dispatch_service
 from app.services.dispatch.message import order_reference
+from app.services.dispatch.notify import HANDOVER_REF_KEY, build_handover_ref
 from app.services.dispatch.state import (
     DispatchRow,
     DispatchStatus,
@@ -481,6 +482,26 @@ def list_couriers(
     return [_courier_out(row) for row in courier_service.list_couriers()]
 
 
+def _courier_audit(row: dict[str, Any]) -> dict[str, Any]:
+    """Handover codes go to these contacts, so a change must show, without the full contact."""
+    phone = str(row.get("contact_whatsapp_e164") or "")
+    email = str(row.get("contact_email") or "")
+    return {
+        "name": row["name"],
+        "active": row["active"],
+        "zones": row["zones"],
+        "contact_phone": f"***{phone[-3:]}" if phone else None,
+        "contact_email": f"{email[:1]}***@{email.rpartition('@')[2]}" if email else None,
+    }
+
+
+def _contact_changed(before: dict[str, Any], after: dict[str, Any]) -> bool:
+    return any(
+        (before.get(key) or None) != (after.get(key) or None)
+        for key in ("contact_whatsapp_e164", "contact_email")
+    )
+
+
 @dispatch_router.post("/couriers", response_model=CourierOut, status_code=201)
 def create_courier(
     body: CourierIn,
@@ -493,7 +514,7 @@ def create_courier(
         entity_type="courier_partner",
         entity_id=str(created["id"]),
         before=None,
-        after={"name": created["name"], "active": created["active"], "zones": created["zones"]},
+        after=_courier_audit(created),
     )
     return _courier_out(created)
 
@@ -511,8 +532,11 @@ def update_courier(
         action="admin.dispatch.courier.update",
         entity_type="courier_partner",
         entity_id=str(courier_id),
-        before={"name": before["name"], "active": before["active"], "zones": before["zones"]},
-        after={"name": updated["name"], "active": updated["active"], "zones": updated["zones"]},
+        before=_courier_audit(before),
+        after={
+            **_courier_audit(updated),
+            "contact_changed": _contact_changed(before, updated),
+        },
     )
     return _courier_out(updated)
 
@@ -630,10 +654,11 @@ def _emit_shipped_best_effort(service_client: Any, dispatch_id: str) -> None:
         owners = dispatch_service.order_owner_and_vendor(dispatch.order_id)
         if view is None or owners is None:
             return
-        code = view.get("handover_code")
         tracking = f"Courier: {view.get('courier_name') or 'our rider'}."
-        if code:
-            tracking += f" Give the rider your handover code {code} on delivery."
+        extra: dict[str, Any] = {"tracking_info": tracking}
+        if view.get("handover_code"):
+            # Only a reference is stored; the dispatcher fills the code in at send time.
+            extra[HANDOVER_REF_KEY] = build_handover_ref(order_id=str(dispatch.order_id))
         emit_order_lifecycle(
             service_client.client,
             event="order_shipped",
@@ -642,7 +667,7 @@ def _emit_shipped_best_effort(service_client: Any, dispatch_id: str) -> None:
                 "customer_id": owners[0],
                 "vendor_id": owners[1],
             },
-            extra={"tracking_info": tracking},
+            extra=extra,
         )
     except Exception:
         logger.warning(

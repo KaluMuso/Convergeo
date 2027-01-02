@@ -14,6 +14,7 @@
     "variantOption": "{group}: {value}",
     "variantSeparator": " · ",
     "discount": "Kuchotsera kwa kuponi",
+    "actionsTitleInTransit": "⚠ When it arrives",
     "youSaved": "⚠ You saved {amount}",
     "untitledItem": "Chinthu chopanda dzina"
   },
@@ -120,6 +121,7 @@
   "help": {
     "title": "Mukufuna thandizo pa order iyi?",
     "beforeDispatch": "Mukufuna kusintha kapena kuletsa? Lankhulani ndi support ndi nambala ya order isanatumizidwe.",
+    "beforePickupCollect": "⚠ Want to change or cancel? Contact us with your order number before you collect it from the shop.",
     "afterDispatch": "Pali vuto ndi order yanu? Lankhulani ndi support ndi nambala ya order.",
     "contactCta": "Lankhulani ndi support"
   },

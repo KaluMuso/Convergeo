@@ -309,6 +309,10 @@ function quickLabels() {
       required: vendorMessages.listings.errors.required,
     },
     submitError: vendorMessages.listings.errors.submitFailed,
+    errorsByCode: {
+      prohibited_listing: vendorMessages.listings.errors.prohibitedListing,
+      category_unavailable: vendorMessages.listings.errors.categoryUnavailable,
+    },
     standaloneRequired: vendorMessages.listings.errors.standalone_required,
     required: vendorMessages.listings.errors.required,
     moreDetails: vendorMessages.listings.quickList.moreDetails,
@@ -630,7 +634,7 @@ describe("QuickList draft request contract", () => {
     );
     saveDraft();
     await waitFor(() =>
-      expect(view.onError).toHaveBeenCalledWith(vendorMessages.listings.errors.submitFailed),
+      expect(view.onError).toHaveBeenCalledWith(vendorMessages.listings.errors.prohibitedListing),
     );
     expect(view.onSuccess).not.toHaveBeenCalled();
     expect((input(vendorMessages.listings.quickList.titleLabel) as HTMLInputElement).value).toBe(

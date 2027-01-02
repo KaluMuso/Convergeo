@@ -54,7 +54,7 @@
     "unavailableConflictLine": "⚠ Unavailable item ({id}…)",
     "unavailableInactiveLine": "⚠ No longer available",
     "summaryHeading": "Chidule cha order",
-    "pilotOrderLimit": "⚠ A single order can be at most {limit} during our pilot. This check uses items and platform fee only; we check again with delivery at checkout. Please reduce your cart.",
+    "pilotOrderLimit": "⚠ During our pilot, your whole checkout (all shops together) can be at most {limit}. This check uses items and platform fee only; we check again with delivery at checkout. Please reduce your cart.",
     "sellerIndex": "Wogulitsa {index} wa {total}",
     "mergeRecoveryTitle": "Onani cart yanu musanapitirire",
     "mergeRecoveryBody": "Guest cart ndi account cart sizikugwirizana. Palibe chinthu chomwe chachotsedwa. Sankhani momwe mungathetsere zinthu izi.",
@@ -312,7 +312,7 @@
       },
       "codNotForTickets": "⚠ Cash on delivery is not available when your order includes event tickets.",
       "codNeedsVerifiedPhone": "Cash on delivery imafuna nambala ya foni yotsimikizika. Lipirani ndi Mobile Money kapena card, kapena mukatenge ku shopu.",
-      "pilotOrderLimit": "⚠ A single order can be at most {limit} during our pilot. Please reduce your cart.",
+      "pilotOrderLimit": "⚠ During our pilot, your whole checkout (all shops together) can be at most {limit}. Please reduce your cart.",
       "pilotDailyLimit": "⚠ You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
       "pilotPlatformLimit": "⚠ We have reached our pilot's daily ordering limit. Please try again tomorrow.",
       "codOpenOrderLimit": "⚠ You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."

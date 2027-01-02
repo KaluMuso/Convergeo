@@ -319,3 +319,9 @@ export type StreamLabels = {
   loadError: string;
   retry: string;
 };
+
+export type HomeStreamUnavailableLabels = {
+  unavailableTitle: string;
+  unavailableBody: string;
+  unavailableRetry: string;
+};

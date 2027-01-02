@@ -14,6 +14,8 @@ vi.mock("next-intl", () => {
   return { useTranslations: () => t };
 });
 
+const loadVendorKycDetail = vi.fn(async (..._args: unknown[]) => ({}));
+
 vi.mock("./api", () => ({
   kycApi: {
     request: vi.fn(async () => [
@@ -28,7 +30,7 @@ vi.mock("./api", () => ({
       },
     ]),
   },
-  prefetchVendorKycDetail: vi.fn(async () => Promise.resolve({})),
+  loadVendorKycDetail: (...args: unknown[]) => loadVendorKycDetail(...args),
 }));
 
 vi.mock("./KycReviewDialog", () => ({ KycReviewDialog: () => null }));
@@ -44,6 +46,17 @@ afterEach(async () => {
 });
 
 describe("KycQueue", () => {
+  it("does not load a shop's ID photos until someone opens the review", async () => {
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(<KycQueue locale="en" />);
+    });
+    expect(container.textContent).toContain("Kabulonga Tech Hub");
+    expect(loadVendorKycDetail).not.toHaveBeenCalled();
+  });
+
   it("renders phone cards alongside the wide-screen table for each pending vendor", async () => {
     container = document.createElement("div");
     document.body.append(container);

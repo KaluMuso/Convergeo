@@ -27,7 +27,10 @@ from app.core.ratelimit_policies import SENSITIVE_WRITE, STANDARD_WRITE, RateLim
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.schemas.base import StrictModel
-from app.services.branches.evidence_paths import assert_branch_evidence_storage_path
+from app.services.branches.evidence_paths import (
+    assert_branch_evidence_storage_path,
+    is_business_certificate_path,
+)
 from app.services.branches.rules import (
     EVIDENCE_BUCKET,
     REGISTERED_TYPES,
@@ -413,7 +416,9 @@ def update_business(
     if body.pacra_number is not None:
         patch["pacra_number"] = body.pacra_number
     if body.pacra_cert_path is not None:
-        if not body.pacra_cert_path.startswith(f"businesses/{business['id']}/"):
+        if not is_business_certificate_path(
+            business_id=str(business["id"]), storage_path=body.pacra_cert_path
+        ):
             raise AppError(
                 code="validation_error",
                 message="certificate path is not in this business folder",

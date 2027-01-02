@@ -10,6 +10,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { MARKETING_MAIN_SHELL_CLASS } from "../../../../../lib/marketing-main-shell";
 import { readPublicFeatureFlag } from "../../../../../lib/shops-pilot-display";
 import { getStorefrontAvailability } from "../../../../../lib/storefront-availability";
+import { getSupportEmail } from "../../contact/_components/config";
 import {
   getArticleBySlug,
   getArticleSlugs,
@@ -130,8 +131,13 @@ export default async function HelpArticlePage({ params }: PageProps) {
           </p>
         ) : null}
 
-        <article className="mb-6">
+        <article className="mb-6 space-y-4">
           <Markdown content={article.body} />
+          {article.orderMessages ? (
+            <p className="text-sm text-muted" data-testid="help-order-message-support">
+              {t("article.orderMessageSupport", { email: getSupportEmail() })}
+            </p>
+          ) : null}
         </article>
 
         {related.length > 0 ? (
@@ -141,7 +147,7 @@ export default async function HelpArticlePage({ params }: PageProps) {
               {related.map((item) => (
                 <li key={item.slug}>
                   <Link
-                    className="inline-flex min-h-11 items-center text-primary underline-offset-2 hover:underline focus-visible:shadow-focusRing focus-visible:outline-none"
+                    className="flex min-h-11 w-full items-center rounded px-1 text-primary underline-offset-2 hover:underline focus-visible:shadow-focusRing focus-visible:outline-none"
                     href={`/${locale}/help/${item.slug}`}
                   >
                     {item.title}

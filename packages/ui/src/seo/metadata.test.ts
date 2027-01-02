@@ -3,9 +3,15 @@ import { describe, expect, it } from "vitest";
 import { buildOgImageUrl, buildSocialMetadata } from "./metadata";
 
 describe("buildOgImageUrl", () => {
-  it("builds an absolute OG image URL with name and price params", () => {
-    expect(buildOgImageUrl("en", { name: "Itel A70", price: "K1,234.56" })).toBe(
-      "https://vergeo5.com/en/opengraph-image?name=Itel+A70&price=K1%2C234.56",
+  it("builds an absolute OG image URL with type and slug", () => {
+    expect(buildOgImageUrl("en", { type: "product", slug: "itel-a70" })).toBe(
+      "https://vergeo5.com/en/opengraph-image?type=product&slug=itel-a70",
+    );
+  });
+
+  it("supports home type only", () => {
+    expect(buildOgImageUrl("fr", { type: "home" })).toBe(
+      "https://vergeo5.com/fr/opengraph-image?type=home",
     );
   });
 
@@ -21,7 +27,7 @@ describe("buildSocialMetadata", () => {
       description: "Shop Itel A70 on Convergeo",
       locale: "en",
       url: "/en/p/itel-a70",
-      imageUrl: "/en/opengraph-image?name=Itel+A70",
+      imageUrl: "/en/opengraph-image?type=product&slug=itel-a70",
     });
 
     expect(social.openGraph?.siteName).toBe("Convergeo");
@@ -33,7 +39,7 @@ describe("buildSocialMetadata", () => {
       }),
     );
     expect(social.openGraph?.images).toEqual([
-      { url: "https://vergeo5.com/en/opengraph-image?name=Itel+A70" },
+      { url: "https://vergeo5.com/en/opengraph-image?type=product&slug=itel-a70" },
     ]);
   });
 });

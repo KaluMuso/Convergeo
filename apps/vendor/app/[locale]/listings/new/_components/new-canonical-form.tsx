@@ -13,6 +13,11 @@ import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
 import { describeListingError } from "../_lib/listing-errors";
+import {
+  NEW_CANONICAL_FIELD_FOCUS_ORDER,
+  listingFieldDomId,
+  scheduleFocusFirstListingFieldError,
+} from "../_lib/listing-form-focus";
 import { Button, FormField, Input, Spinner } from "../_lib/ui";
 
 import { buildCanonicalSpec, type DetailEntry } from "./canonical-details";
@@ -58,6 +63,8 @@ type NewCanonicalFormProps = {
     fields: Parameters<typeof ListingFields>[0]["labels"];
     commission: Parameters<typeof CommissionBanner>[0]["labels"];
     submitError: string;
+    network?: string;
+    serverFallback?: string;
     standaloneRequired: string;
     draftInvalid?: string;
     fieldErrors?: Record<string, string>;
@@ -65,6 +72,7 @@ type NewCanonicalFormProps = {
     listingLimit?: string;
     /** Server reasons with their own wording (banned item, closed category, …). */
     errorsByCode?: Record<string, string>;
+    translateVendorKey?: (keyWithoutPrefix: string) => string | undefined;
     required: string;
     photoDraft?: PhotoDraftLabels;
     electronicsSpec?: ElectronicsSpecLabels;
@@ -147,6 +155,7 @@ export function NewCanonicalForm({
     }
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
+      scheduleFocusFirstListingFieldError(nextErrors, NEW_CANONICAL_FIELD_FOCUS_ORDER);
       onError(
         nextErrors.product_name || nextErrors.category_id
           ? labels.required
@@ -204,16 +213,21 @@ export function NewCanonicalForm({
           fieldErrors: labels.fieldErrors,
           listingLimit: labels.listingLimit,
           byCode: labels.errorsByCode,
-          fallback: labels.submitError,
+          network: labels.network ?? labels.submitError,
+          serverFallback: labels.serverFallback ?? labels.submitError,
+          translateVendorKey: labels.translateVendorKey,
         },
         "draft",
       );
       setFieldErrors(result.fields);
+      scheduleFocusFirstListingFieldError(result.fields, NEW_CANONICAL_FIELD_FOCUS_ORDER);
       onError([result.message, ...result.unplaced].join(" "));
     } finally {
       setSubmitting(false);
     }
   };
+
+  const categoryErrorId = `${listingFieldDomId("category_id")}-error`;
 
   if (loadingCategories) {
     return <Spinner label={labels.submitting} />;
@@ -241,6 +255,7 @@ export function NewCanonicalForm({
       ) : null}
 
       <FormField
+        id={listingFieldDomId("product_name")}
         label={labels.nameLabel}
         required
         requiredMarker="*"
@@ -261,29 +276,35 @@ export function NewCanonicalForm({
         />
       </FormField>
 
-      <CategorySelection
-        nodes={categories.map((item) => ({
-          id: item.id,
-          parentId: item.parent_id ?? null,
-          label: item.name,
-        }))}
-        value={categoryId}
-        onChange={setCategoryId}
-        disabled={loadingCategories || submitting}
-        labels={{
-          category: labels.categoryLabel,
-          subcategory: taxonomyText("subcategory"),
-          placeholder: labels.categoryPlaceholder,
-          empty: taxonomyText("empty"),
-          unavailable: taxonomyText("unavailable"),
-        }}
-      />
+      <div
+        id={listingFieldDomId("category_id")}
+        aria-invalid={fieldErrors.category_id ? true : undefined}
+        aria-describedby={fieldErrors.category_id ? categoryErrorId : undefined}
+      >
+        <CategorySelection
+          nodes={categories.map((item) => ({
+            id: item.id,
+            parentId: item.parent_id ?? null,
+            label: item.name,
+          }))}
+          value={categoryId}
+          onChange={setCategoryId}
+          disabled={loadingCategories || submitting}
+          labels={{
+            category: labels.categoryLabel,
+            subcategory: taxonomyText("subcategory"),
+            placeholder: labels.categoryPlaceholder,
+            empty: taxonomyText("empty"),
+            unavailable: taxonomyText("unavailable"),
+          }}
+        />
 
-      {fieldErrors.category_id ? (
-        <p role="alert" className="text-sm text-danger">
-          {fieldErrors.category_id}
-        </p>
-      ) : null}
+        {fieldErrors.category_id ? (
+          <p id={categoryErrorId} role="alert" className="mt-2 text-sm text-danger">
+            {fieldErrors.category_id}
+          </p>
+        ) : null}
+      </div>
 
       {selectedCategory ? (
         <CommissionBanner

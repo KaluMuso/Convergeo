@@ -2,6 +2,7 @@ import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 
+import { vendorTabTitle } from "../../../../lib/page-title";
 import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 import { VendorPage } from "../../_components/vendor-page";
 
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     import: { meta: { title: string; description: string } };
   };
   return {
-    title: listings.import.meta.title,
+    title: vendorTabTitle(listings.import.meta.title),
     description: listings.import.meta.description,
     robots: { index: false, follow: false },
   };

@@ -1,7 +1,8 @@
 "use client";
 
 import { ApiError } from "@vergeo/config";
-import { useTranslations } from "next-intl";
+import { formatLusakaDateTimeWithYear } from "@vergeo/i18n";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { adminErrorMessage } from "../../../../lib/admin-error";
@@ -11,6 +12,8 @@ import { type KycDetail, type RejectReasonTemplate, kycApi } from "./api";
 
 type DecisionPanelProps = {
   detail: KycDetail;
+  /** Full admins only; the API refuses everyone else. */
+  mayApprove?: boolean;
   /** Review checklist complete; approving is blocked until it is. */
   checklistComplete?: boolean;
   requestedMode?: DecisionMode | null;
@@ -51,14 +54,17 @@ const REGULATED_CLASSES = [
 
 export function DecisionPanel({
   detail,
+  mayApprove = false,
   checklistComplete = false,
   requestedMode = null,
   onRequestedModeHandled,
   onDecided,
 }: DecisionPanelProps) {
+  const locale = useLocale();
   const td = useTranslations("admin.kyc.detail");
   const tr = useTranslations("admin.kyc.reasons");
   const te = useTranslations("admin.requestErrors");
+  const tq = useTranslations("admin.kyc.queue.dialog");
   const [mode, setMode] = useState<DecisionMode | null>(null);
   const [reasonTemplate, setReasonTemplate] = useState<RejectReasonTemplate | "">("");
   const [freeText, setFreeText] = useState("");
@@ -163,7 +169,11 @@ export function DecisionPanel({
       setError(
         err instanceof ApiError && err.code === "kyc_checklist_incomplete"
           ? td("checklistHint")
-          : adminErrorMessage(err, te, td("failure")),
+          : err instanceof ApiError && err.code === "branch_review_required"
+            ? tq("branchReviewRequired")
+            : err instanceof ApiError && err.status === 403
+              ? td("notAllowed")
+              : adminErrorMessage(err, te, td("failure")),
       );
       return false;
     } finally {
@@ -207,7 +217,10 @@ export function DecisionPanel({
             {td("reviewedBy")}: {detail.reviewed_by ?? "—"}
           </dd>
           <dd className="text-muted">
-            {td("reviewedAt")}: {detail.reviewed_at}
+            {td("reviewedAt")}:{" "}
+            <span className="break-words [overflow-wrap:anywhere]">
+              {formatLusakaDateTimeWithYear(new Date(detail.reviewed_at), locale)}
+            </span>
           </dd>
           <dd className="text-muted">
             {td("decisionReason")}: {detail.decision_reason ?? "—"}
@@ -227,14 +240,16 @@ export function DecisionPanel({
         ) : null}
         {reviewable ? (
           <>
-            <button
-              type="button"
-              disabled={!checklistComplete}
-              className="inline-flex min-h-11 items-center rounded-md bg-success px-4 text-sm font-medium text-on-danger disabled:opacity-50"
-              onClick={() => setMode("approve")}
-            >
-              {td("approve")}
-            </button>
+            {mayApprove ? (
+              <button
+                type="button"
+                disabled={!checklistComplete}
+                className="inline-flex min-h-11 items-center rounded-md bg-success px-4 text-sm font-medium text-on-danger disabled:opacity-50"
+                onClick={() => setMode("approve")}
+              >
+                {td("approve")}
+              </button>
+            ) : null}
             <button
               type="button"
               className="inline-flex min-h-11 items-center rounded-md border border-danger px-4 text-sm font-medium text-danger"
@@ -271,9 +286,9 @@ export function DecisionPanel({
         ) : null}
       </div>
 
-      {!checklistComplete && reviewable ? (
+      {reviewable && (!mayApprove || !checklistComplete) ? (
         <p className="text-xs text-muted" data-testid="checklist-hint">
-          {td("checklistHint")}
+          {mayApprove ? td("checklistHint") : tq("adminOnly")}
         </p>
       ) : null}
 

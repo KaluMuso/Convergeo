@@ -76,6 +76,21 @@ describe("a11y contrast (WCAG 1.4.11 / 1.4.3)", () => {
     }
   });
 
+  it("hero subtitle uses full panel-text on a bright slide with its text scrim (AA 4.5:1)", () => {
+    const css = readFileSync(join(__dirname, "styles/base.css"), "utf8");
+    const subtitle = css.match(/\.v-hero__subtitle \{([\s\S]*?)\n\}/)?.[1] ?? "";
+    expect(subtitle).toContain("color: var(--panel-text)");
+    expect(subtitle).not.toMatch(/panel-text\) 82%/);
+    const panel = "#18181b";
+    const panelText = "#fafafa";
+    const scrimMatch = subtitle.match(/var\(--panel\) (\d+)%/);
+    expect(scrimMatch).not.toBeNull();
+    const scrimAlpha = Number(scrimMatch![1]) / 100;
+    const slideGround = "#ffffff";
+    const subtitleGround = mix(panel, slideGround, scrimAlpha);
+    expect(ratio(panelText, subtitleGround)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it("solid chrome re-points --price, --discount and --success so they read on black (AA 4.5:1)", () => {
     const css = readFileSync(join(__dirname, "styles/base.css"), "utf8");
     const block = css.match(/\n\.v-chrome \{([\s\S]*?)\n\}/)?.[1] ?? "";

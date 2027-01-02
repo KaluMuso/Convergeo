@@ -8,6 +8,7 @@ import pytest
 from app.errors import AppError
 from app.services.whatsapp.confirmations import handle_confirmation
 from app.services.whatsapp.vendor_stock import handle_vendor_stock
+from tests.confirmed_phone_fixtures import ConfirmedPhones
 from tests.test_wa_safeguards import FakeDb
 
 VENDOR_ID = "11111111-1111-4111-8111-111111111111"
@@ -54,6 +55,7 @@ class _Query:
 class _Client:
     def __init__(self, world: dict[str, list[dict[str, Any]]]) -> None:
         self.world = world
+        self.auth = ConfirmedPhones(world)
         self.inserts: list[dict[str, Any]] = []
         self.pending = FakeDb()
 

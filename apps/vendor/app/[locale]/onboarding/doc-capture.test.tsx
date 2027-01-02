@@ -432,6 +432,14 @@ describe("photo upload fallback", () => {
     expect(onCapture).toHaveBeenCalledWith(prepared);
   });
 
+  it("shows a message when an uploaded paper image cannot be read", async () => {
+    vi.spyOn(kycImage, "prepareKycImageFile").mockRejectedValue(new Error("blurry_document"));
+    render(<DocCapture {...props} />);
+    await pickFile(new File(["raw"], "id.png", { type: "image/png" }));
+    expect(screen.getByText(props.imageBlurryLabel)).toBeInTheDocument();
+    expect(onCapture).not.toHaveBeenCalled();
+  });
+
   it("rejects unsupported file types before prepare", async () => {
     const prepare = vi.spyOn(kycImage, "prepareKycImageFile");
     render(<DocCapture {...props} />);

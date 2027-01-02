@@ -8,6 +8,8 @@ import { useCallback, useRef, useState } from "react";
 
 import { getApiBaseUrl } from "../../../../../../lib/api-base-url";
 
+import { REPORT_PROBLEM_HEADING_ID, shouldShowReportProblem } from "./report-problem-shared";
+
 export type ReportProblemLabels = {
   title: string;
   body: string;
@@ -124,8 +126,7 @@ export function ReportProblemBlock({
   const [descriptionError, setDescriptionError] = useState<string | undefined>();
   const [formError, setFormError] = useState<string | undefined>();
 
-  const reportableStatuses = new Set(["shipped", "delivered", "completed"]);
-  const canReport = reportableStatuses.has(status) && !submitted;
+  const canReport = shouldShowReportProblem(status) && !submitted;
 
   const uploadEvidence = useCallback(
     async (file: File) => {
@@ -240,17 +241,22 @@ export function ReportProblemBlock({
     submitting,
   ]);
 
-  if (!reportableStatuses.has(status)) {
+  if (!shouldShowReportProblem(status)) {
     return null;
   }
 
   return (
     <section
-      aria-labelledby="report-problem-heading"
+      aria-labelledby={REPORT_PROBLEM_HEADING_ID}
       className="space-y-4 rounded border border-border bg-surface p-4"
+      data-testid="report-problem-block"
     >
       <div className="space-y-1">
-        <h3 id="report-problem-heading" className="font-display text-h3 text-display-ink">
+        <h3
+          id={REPORT_PROBLEM_HEADING_ID}
+          tabIndex={-1}
+          className="scroll-mt-24 font-display text-h3 text-display-ink focus:outline-none"
+        >
           {labels.title}
         </h3>
         <p className="text-sm text-text-2">{labels.body}</p>
@@ -339,6 +345,7 @@ export function ReportProblemBlock({
               type="file"
               accept="image/jpeg,image/png,image/webp,application/pdf"
               className="sr-only"
+              aria-label={labels.addEvidence}
               disabled={!canReport || uploading || submitting}
               onChange={(event) => {
                 const file = event.target.files?.[0];

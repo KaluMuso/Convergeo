@@ -80,6 +80,11 @@ afterEach(() => {
 });
 
 describe("PayoutMethodForm", () => {
+  it("hides the emailed-code hint until Send succeeds", () => {
+    render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
+    expect(screen.queryByTestId("payout-otp-emailed-help")).not.toBeInTheDocument();
+  });
+
   it("sends an email OTP when Send code is clicked", async () => {
     const user = userEvent.setup();
     render(<PayoutMethodForm locale="en" payoutZamtelEnabled={false} />);
@@ -93,6 +98,7 @@ describe("PayoutMethodForm", () => {
       });
     });
     expect(screen.getByRole("button", { name: /payouts.method.resendIn/ })).toBeDisabled();
+    expect(screen.getByTestId("payout-otp-emailed-help")).toBeInTheDocument();
   });
 
   it("accepts an 8-digit email code without truncating and submits it whole", async () => {

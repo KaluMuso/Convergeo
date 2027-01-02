@@ -79,7 +79,6 @@
     "unavailableConflictLine": "Article indisponible ({id}…)",
     "unavailableInactiveLine": "Plus disponible",
     "summaryHeading": "Récapitulatif",
-    "pilotOrderLimit": "Une seule commande ne peut pas dépasser {limit} pendant notre pilote. Ce contrôle ne tient compte que des articles et des frais de plateforme ; nous vérifions à nouveau avec la livraison au paiement. Veuillez réduire votre panier.",
     "sellerIndex": "Vendeur {index} sur {total}",
     "mergeRecoveryTitle": "Vérifiez votre panier",
     "mergeRecoveryBody": "Vous avez ajouté des articles avant de vous connecter. Rien n'a été retiré. Choisissez ce que vous gardez.",
@@ -298,7 +297,6 @@
       },
       "codNotForTickets": "Le paiement à la livraison n'est pas disponible quand la commande contient des billets.",
       "codNeedsVerifiedPhone": "Le paiement à la livraison nécessite un numéro de téléphone vérifié. Payez par Mobile Money ou par carte, ou retirez en magasin.",
-      "pilotOrderLimit": "Une seule commande ne peut pas dépasser {limit} pendant notre pilote. Veuillez réduire votre panier.",
       "pilotDailyLimit": "Vous pouvez passer jusqu'à {limit} de commandes par jour pendant notre pilote. Il vous reste {remaining} aujourd'hui.",
       "pilotPlatformLimit": "Nous avons atteint la limite quotidienne de commandes de notre pilote. Veuillez réessayer demain.",
       "codOpenOrderLimit": "Vous ne pouvez avoir qu'une seule commande en paiement à la livraison en cours pendant notre pilote. Attendez qu'elle soit livrée ou payez par Mobile Money ou carte."

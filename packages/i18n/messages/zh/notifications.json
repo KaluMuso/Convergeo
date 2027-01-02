@@ -135,7 +135,7 @@
       "body": "Convergeo 放款失败：{vendor_name} {amount} 参考号 {lenco_reference}。请检查管理后台。"
     },
     "order_cancelled": {
-      "body": "Convergeo：订单 {order_reference} 已取消。如已付款，我们会处理退款。"
+      "body": "Convergeo：订单 {order_reference} 已取消。请打开「我的订单」查看付款后续进展。"
     },
     "payment_failed": {
       "body": "Convergeo：您的 K{amount} 付款未成功。请打开应用重试。"
@@ -260,7 +260,7 @@
       "ticket_issued": "您的门票已就绪。入场时请出示二维码。",
       "birthday_greeting": "生日快乐！在接下来的 {valid_days} 天内使用优惠码 {code} 领取惊喜。",
       "points_earned": "您获得了 {points} 积分，现在共有 {balance} 积分。",
-      "order_cancelled": "订单 {ref} 已取消。已付款项将被退还。",
+      "order_cancelled": "订单 {ref} 已取消。请打开「我的订单」查看付款后续进展。",
       "order_completed": "订单 {ref} 已完成。感谢您在 Convergeo 购物！",
       "payment_failed": "您的付款未成功。请打开订单重试。",
       "dispute_resolved": "订单 {ref} 的纠纷已解决。打开查看结果。",

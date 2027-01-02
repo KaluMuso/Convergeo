@@ -73,6 +73,12 @@
     "body": "Try clearing filters or searching for another business."
   },
   "profile": {
+    "shopNotFoundTitle": "Shop not found",
+    "shopNotFoundBody": "This shop is not on Convergeo, or it is no longer active. Browse other shops to keep shopping.",
+    "shopNotFoundBrowse": "Browse all shops",
+    "unavailableTitle": "Shop unavailable",
+    "unavailableBody": "We could not load this shop right now. Check your connection and try again.",
+    "unavailableRetry": "Try again",
     "metaDescription": "Shop from {name} on Convergeo",
     "about": "About",
     "hours": "Opening hours",

@@ -44,6 +44,8 @@
   --success-ink: #176a41;
   --danger-ink: #a8231b;
   --info: #1d5e8c;
+  /* Text-safe info (>=4.5:1 on every ground and on its own 10% tint). --info is for fills/borders. */
+  --info-ink: #0f4d73;
   --on-danger: #ffffff;
   --price: #18181b;
   --discount: #b3261e;
@@ -154,6 +156,7 @@
   --warning-ink: #f2c066;
   --success-ink: #4cc38a;
   --danger-ink: #f28b82;
+  --info-ink: #8ec8f0;
   --text: #fafafa;
   --text-2: #a1a1aa;
   --text-3: #a1a1aa;
@@ -1292,25 +1295,52 @@
 
 .v-hero__dots-pill {
   gap: var(--sp-1);
-}
-
-/* Many slides: narrower (24px, the AA minimum) dots keep the pill on one row
-   beside the pause button, clear of the slide button. */
-@media (max-width: 47.99rem) {
-  .v-hero__dot {
-    min-width: 24px;
-  }
-
-  .v-hero__dots-pill {
-    gap: 0;
-  }
-}
-
-.v-hero__dots-pill {
   border-radius: var(--r-pill);
   padding: var(--sp-1);
   /* Glass card is surface-coloured (pale in light mode), so ink must be --text, not --panel-text. */
   color: var(--text);
+}
+
+.v-hero__pagination {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--sp-3) + var(--hero-overlap, 0px));
+  align-items: center;
+  pointer-events: none;
+}
+
+/* Phones: pagination spans the slide so pause can sit top-right; dot pill fits 8 slides. */
+@media (max-width: 47.99rem) {
+  .v-hero__pagination {
+    top: 0;
+    bottom: 0;
+    align-items: flex-end;
+    padding-bottom: calc(var(--sp-3) + var(--hero-overlap, 0px));
+  }
+
+  .v-hero__pagination .v-hero__pause {
+    position: absolute;
+    top: var(--sp-3);
+    inset-inline-end: var(--sp-3);
+    bottom: auto;
+    z-index: 4;
+  }
+
+  .v-hero__dots-pill {
+    gap: 0;
+    padding: 0;
+  }
+
+  .v-hero__dot {
+    flex: 0 1 44px;
+    min-width: 24px;
+  }
+}
+
+@media (min-width: 48rem) {
+  .v-hero__pagination {
+    padding-inline: var(--sp-3);
+  }
 }
 
 .v-hero__pause {
@@ -1440,9 +1470,18 @@
 .v-hero__subtitle {
   margin: 0;
   max-width: 34rem;
-  color: color-mix(in srgb, var(--panel-text) 82%, transparent);
+  display: inline;
+  padding: 0 var(--sp-1);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--panel) 82%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  color: var(--panel-text);
   font-size: 1rem;
-  line-height: 1.55;
+  line-height: 1.65;
+  text-shadow:
+    0 0 1px var(--panel),
+    0 1px 2px color-mix(in srgb, var(--panel) 85%, transparent);
 }
 
 /* ── Product card refinements (product-card.tsx) ────────────────────────────
@@ -1652,6 +1691,7 @@
   --warning-ink: #f2c066;
   --success-ink: #4cc38a;
   --danger-ink: #f28b82;
+  --info-ink: #8ec8f0;
   --text: var(--chrome-ink);
   --text-2: #d4d4d8;
   --text-3: #a1a1aa;
@@ -1711,6 +1751,7 @@
     --warning-ink: inherit;
     --success-ink: inherit;
     --danger-ink: inherit;
+    --info-ink: inherit;
     --text: inherit;
     --text-2: inherit;
     --text-3: inherit;
@@ -1873,4 +1914,14 @@ button[aria-busy="true"] {
   opacity: 0.7;
   cursor: progress;
   transform: none;
+}
+
+/* Vendor shop profile location map — Leaflet zoom controls meet 44px tap target (TASK 46). */
+.v-location-picker-map .leaflet-control-zoom a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--sp-11);
+  min-height: var(--sp-11);
+  line-height: var(--sp-11);
 }

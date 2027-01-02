@@ -78,6 +78,7 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
           {t("return.back")}
         </Link>
         <h1 className="text-xl font-semibold">{t("return.chooseItem")}</h1>
+        <p className="text-sm text-text-2">{t("return.chooseItemHint")}</p>
         <ul className="space-y-2" data-testid="return-item-picker">
           {order.items.map((item: OrderItem) => (
             <li key={item.id}>
@@ -148,6 +149,8 @@ export default async function OrderReturnPage({ params, searchParams }: PageProp
           submitting: t("return.submitting"),
           success: t("return.success"),
           error: t("return.error"),
+          previewError: t("return.previewError"),
+          previewRetry: t("return.previewRetry"),
           evidenceRequired: t("return.evidence.required"),
           openReturn: t("return.openReturn"),
           loadingPreview: t("return.loading"),

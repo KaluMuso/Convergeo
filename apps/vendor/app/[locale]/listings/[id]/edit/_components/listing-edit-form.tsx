@@ -16,7 +16,9 @@ import { ImageManager, type ListingImageRecord } from "../../../_components/imag
 import { ListingFormAside } from "../../../_components/listing-form-aside";
 import { ListingVisibilityHint } from "../../../_components/listing-guide";
 import { ListingProductStatusChip } from "../../../_components/listing-product-status";
+import { ListingWeightField } from "../../../_components/listing-weight-field";
 import { VariantsEditor } from "../../../_components/variants-editor";
+import { focusFirstInvalid } from "../../../_lib/focus-first-invalid";
 import { useCanPickListingProductClass } from "../../../_lib/listing-class-admin";
 import {
   ListingFields,
@@ -31,6 +33,7 @@ import {
   FIELD_ERRORS_KEY,
   readFieldErrorMessages,
 } from "../../../new/_lib/field-labels";
+import { createListingClient } from "../../../new/_lib/listing-client";
 import { describeListingError } from "../../../new/_lib/listing-errors";
 import { milliToUnitInput } from "../../../new/_lib/measure";
 import { USED_GRADES } from "../../../new/_lib/types";
@@ -76,6 +79,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   const [returnWindowHours, setReturnWindowHours] = useState("");
   const [freeDelivery, setFreeDelivery] = useState(false);
   const [weightGrams, setWeightGrams] = useState("");
+  const [listingCategorySlug, setListingCategorySlug] = useState<string | null>(null);
   const [compareAtZmw, setCompareAtZmw] = useState("");
   const [tiers, setTiers] = useState<TierDraft[]>([]);
   const [loading, setLoading] = useState(true);
@@ -87,8 +91,24 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   const [loadErrorKey, setLoadErrorKey] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [weightError, setWeightError] = useState<string | null>(null);
+  const [compareAtError, setCompareAtError] = useState<string | null>(null);
+  const [returnWindowError, setReturnWindowError] = useState<string | null>(null);
+  const [invalidFocusGeneration, setInvalidFocusGeneration] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const formRootRef = useRef<HTMLDivElement>(null);
+  const saveInFlight = useRef(false);
+
+  useEffect(() => {
+    if (invalidFocusGeneration === 0) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      focusFirstInvalid(formRootRef.current ?? document, { excludeWithin: "#stock" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [invalidFocusGeneration, fieldErrors, weightError, compareAtError, returnWindowError]);
 
   // What the shop last loaded or saved. Publish, Pause and Resume send only the status, so
   // they must not run while the form holds edits that were never saved.
@@ -175,6 +195,22 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
         );
         setFreeDelivery(row.free_delivery === true);
         setWeightGrams(row.weight_grams == null ? "" : String(row.weight_grams));
+        setListingCategorySlug(null);
+        if (row.product_id) {
+          const listingClient = createListingClient(getToken);
+          void listingClient
+            .getCanonicalPreview(row.product_id)
+            .then((preview) => {
+              if (!cancelled) {
+                setListingCategorySlug(preview.category_slug);
+              }
+            })
+            .catch(() => {
+              if (!cancelled) {
+                setListingCategorySlug(null);
+              }
+            });
+        }
         setReturnWindowHours(
           row.return_window_hours === null ? "" : String(row.return_window_hours),
         );
@@ -199,7 +235,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
     return () => {
       cancelled = true;
     };
-  }, [listingId, manageClient, reloadKey, session, sessionLoading]);
+  }, [getToken, listingId, manageClient, reloadKey, session, sessionLoading]);
 
   const buildPriceTiers = (): PriceTier[] | null => {
     if (!fieldValues?.wholesale) {
@@ -237,16 +273,23 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
   };
 
   const handleSave = async () => {
-    if (!fieldValues) {
+    if (!fieldValues || saving || saveInFlight.current) {
       return;
     }
     const clientErrors = listingFieldErrors(fieldValues, fieldLabels);
     if (Object.keys(clientErrors).length > 0) {
+      setWeightError(null);
+      setCompareAtError(null);
+      setReturnWindowError(null);
       setFieldErrors(clientErrors);
       setError(t("listings.errors.draftInvalid"));
+      setInvalidFocusGeneration((value) => value + 1);
       return;
     }
     setFieldErrors({});
+    setWeightError(null);
+    setCompareAtError(null);
+    setReturnWindowError(null);
     const priceTiers = buildPriceTiers();
     if (fieldValues.wholesale && priceTiers === null) {
       setError(t("listings.errors.invalid_tiers"));
@@ -261,7 +304,10 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
       return;
     }
     if (returnable && !returnWindowHours) {
-      setError(t("listings.manage.errors.returnWindowRequired"));
+      const message = t("listings.manage.errors.returnWindowRequired");
+      setReturnWindowError(message);
+      setError(message);
+      setInvalidFocusGeneration((value) => value + 1);
       return;
     }
     const trimmedWeight = weightGrams.trim();
@@ -273,25 +319,35 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
         Number(trimmedWeight) <= 10_000_000
       )
     ) {
-      setError(t("listings.manage.edit.weightInvalid"));
+      const message = t("listings.manage.edit.weightInvalid");
+      setWeightError(message);
+      setError(message);
+      setInvalidFocusGeneration((value) => value + 1);
       return;
     }
     const trimmedCompareAt = compareAtZmw.trim();
     if (trimmedCompareAt !== "" && !isValidZmwDecimal(trimmedCompareAt)) {
-      setError(t("listings.manage.edit.compareAtInvalid"));
+      const message = t("listings.manage.edit.compareAtInvalid");
+      setCompareAtError(message);
+      setError(message);
+      setInvalidFocusGeneration((value) => value + 1);
+      return;
+    }
+    const parsed = parseListingFieldValues(fieldValues);
+    const compareAtNgwee = trimmedCompareAt === "" ? null : zmwDecimalToNgwee(trimmedCompareAt);
+    if (compareAtNgwee !== null && compareAtNgwee <= parsed.priceNgwee) {
+      const message = t("listings.manage.edit.compareAtTooLow");
+      setCompareAtError(message);
+      setError(message);
+      setInvalidFocusGeneration((value) => value + 1);
       return;
     }
 
+    saveInFlight.current = true;
     setSaving(true);
     setError(null);
     setNotice(null);
     try {
-      const parsed = parseListingFieldValues(fieldValues);
-      const compareAtNgwee = trimmedCompareAt === "" ? null : zmwDecimalToNgwee(trimmedCompareAt);
-      if (compareAtNgwee !== null && compareAtNgwee <= parsed.priceNgwee) {
-        setError(t("listings.manage.edit.compareAtTooLow"));
-        return;
-      }
       const response = await manageClient.updateListing(listingId, {
         price_ngwee: parsed.priceNgwee,
         compare_at_ngwee: compareAtNgwee,
@@ -354,7 +410,11 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
       const summary = [result.message, ...result.unplaced].join(" ");
       setError(summary);
       notify.error(summary);
+      if (Object.keys(result.fields).length > 0) {
+        setInvalidFocusGeneration((value) => value + 1);
+      }
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
   };
@@ -529,7 +589,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
           />
         }
         main={
-          <>
+          <div ref={formRootRef} className="flex flex-col gap-4">
             {error ? (
               <p className="text-sm text-danger" role="alert">
                 {error}
@@ -563,12 +623,16 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
             <FormField
               label={t("listings.manage.edit.compareAtLabel")}
               helpText={t("listings.manage.edit.compareAtHelp")}
+              errorMessage={compareAtError ?? undefined}
             >
               <Input
                 inputMode="decimal"
                 placeholder={fieldLabels.pricePlaceholder}
                 value={compareAtZmw}
-                onChange={(event) => setCompareAtZmw(event.target.value)}
+                onChange={(event) => {
+                  setCompareAtZmw(event.target.value);
+                  setCompareAtError(null);
+                }}
               />
             </FormField>
 
@@ -583,15 +647,24 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
                 <Switch
                   label={t("listings.manage.edit.returnableLabel")}
                   checked={returnable}
-                  onChange={(event) => setReturnable(event.target.checked)}
+                  onChange={(event) => {
+                    setReturnable(event.target.checked);
+                    setReturnWindowError(null);
+                  }}
                 />
               </div>
               {returnable ? (
-                <FormField label={t("listings.manage.edit.returnWindowLabel")}>
+                <FormField
+                  label={t("listings.manage.edit.returnWindowLabel")}
+                  errorMessage={returnWindowError ?? undefined}
+                >
                   <Input
                     inputMode="numeric"
                     value={returnWindowHours}
-                    onChange={(event) => setReturnWindowHours(event.target.value)}
+                    onChange={(event) => {
+                      setReturnWindowHours(event.target.value);
+                      setReturnWindowError(null);
+                    }}
                   />
                 </FormField>
               ) : null}
@@ -614,17 +687,19 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
                   onChange={(event) => setFreeDelivery(event.target.checked)}
                 />
               </div>
-              <FormField
+              <ListingWeightField
+                categorySlug={listingCategorySlug}
+                value={weightGrams}
+                onChange={(value) => {
+                  setWeightGrams(value);
+                  setWeightError(null);
+                }}
                 label={t("listings.manage.edit.weightLabel")}
                 helpText={t("listings.manage.edit.weightHelp")}
-              >
-                <Input
-                  inputMode="numeric"
-                  value={weightGrams}
-                  data-testid="listing-weight-grams"
-                  onChange={(event) => setWeightGrams(event.target.value)}
-                />
-              </FormField>
+                warningTooLight={(values) => t("listings.manage.edit.weightLooksLight", values)}
+                warningTooHeavy={(values) => t("listings.manage.edit.weightLooksHeavy", values)}
+                errorMessage={weightError ?? undefined}
+              />
             </div>
 
             <ImageManager
@@ -737,9 +812,9 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
             <Button
               type="button"
               className="min-h-11 w-full"
-              disabled={saving}
               loading={saving}
               loadingLabel={t("listings.manage.edit.saving")}
+              data-testid="listing-edit-save"
               onClick={() => void handleSave()}
             >
               {saving ? t("listings.manage.edit.saving") : t("listings.manage.edit.save")}
@@ -790,7 +865,7 @@ export function ListingEditForm({ locale, listingId }: ListingEditFormProps) {
                 ? t("listings.manage.edit.deleting")
                 : t("listings.manage.edit.delete")}
             </Button>
-          </>
+          </div>
         }
       />
       <ConfirmDialog

@@ -19,19 +19,21 @@ export function VendorNotificationPreferences({ accessToken }: Props) {
   const [email, setEmail] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const getToken = useCallback(() => accessToken, [accessToken]);
 
   useEffect(() => {
     if (!accessToken) return;
     let cancelled = false;
+    setLoadFailed(false);
     createAccountPreferencesClient(getToken)
       .getPreferences()
       .then((response) => {
         if (!cancelled) setEmail(response.notif_prefs.email);
       })
       .catch(() => {
-        // Leave the switch disabled; the WhatsApp field loads on its own.
+        if (!cancelled) setLoadFailed(true);
       });
     return () => {
       cancelled = true;
@@ -58,6 +60,11 @@ export function VendorNotificationPreferences({ accessToken }: Props) {
   return (
     <div className="space-y-4">
       <VendorWhatsappOptIn accessToken={accessToken} />
+      {loadFailed ? (
+        <p role="alert" className="text-sm text-danger">
+          {t("settings.notifications.emailLoadFailed")}
+        </p>
+      ) : null}
       <Switch
         id="vendor-pref-email"
         label={

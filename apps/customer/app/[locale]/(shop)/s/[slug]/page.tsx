@@ -4,7 +4,7 @@ import { LinkButton } from "@vergeo/ui/src/link-button";
 import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
 import { cldUrl } from "@vergeo/ui/src/media/cloudinary-url";
 import { buildCanonicalAlternates, buildLocaleCanonical } from "@vergeo/ui/src/seo/json-ld";
-import { buildSocialMetadata } from "@vergeo/ui/src/seo/metadata";
+import { buildOgImageUrl, buildSocialMetadata } from "@vergeo/ui/src/seo/metadata";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -186,12 +186,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         ...(service.portfolio_images[0]
           ? [cldUrl(service.portfolio_images[0], { width: 1200 })]
           : []),
-        `${buildLocaleCanonical(locale)}/opengraph-image?${new URLSearchParams({
-          name: service.title,
-          ...(service.from_price_ngwee !== null
-            ? { price: formatK(service.from_price_ngwee) }
-            : {}),
-        }).toString()}`,
+        buildOgImageUrl(locale, { type: "service", slug: service.slug }),
       ].filter((url) => url.length > 0),
     }),
     robots: { index: true, follow: true },

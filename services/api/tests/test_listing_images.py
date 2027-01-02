@@ -46,6 +46,9 @@ class FakeQuery:
         self._order = (column, desc)
         return self
 
+    def limit(self, _count: int) -> FakeQuery:
+        return self
+
     def maybe_single(self) -> FakeQuery:
         self._maybe_single = True
         return self
@@ -243,13 +246,69 @@ def test_attach_and_list_image(listing_images_client: TestClient) -> None:
     response = listing_images_client.post(
         f"/vendor/listings/{LISTING_A_ID}/images",
         headers=_auth_headers(),
-        json={"cloudinary_public_id": "listings/vendor-a/photo-1"},
+        json={"cloudinary_public_id": f"listings/{VENDOR_A_ID}/photo-1"},
     )
     assert response.status_code == 200
     body = response.json()
     assert body["listing_id"] == LISTING_A_ID
-    assert body["cloudinary_public_id"] == "listings/vendor-a/photo-1"
+    assert body["cloudinary_public_id"] == f"listings/{VENDOR_A_ID}/photo-1"
     assert body["position"] == 1
+
+
+@pytest.mark.parametrize(
+    "public_id",
+    [
+        f"listings/{VENDOR_B_ID}/photo-1",
+        f"listings/{VENDOR_A_ID}/./photo-1",
+        f"listings/{VENDOR_A_ID}/photo-1?x=1",
+        f"elsewhere/listings/{VENDOR_A_ID}/photo-1",
+        f"listings/{VENDOR_A_ID}",
+        "logo",
+    ],
+)
+def test_photo_outside_the_shops_folder_is_refused(
+    listing_images_client: TestClient, public_id: str
+) -> None:
+    fake: FakeSupabaseClient = listing_images_client.fake
+    # The other shop shows this photo: that does not make it ours.
+    fake.tables["listing_images"].rows.append(
+        {
+            "id": str(uuid4()),
+            "listing_id": LISTING_B_ID,
+            "cloudinary_public_id": public_id,
+            "position": 1,
+            "vendor_listings.vendor_id": VENDOR_B_ID,
+        }
+    )
+    response = listing_images_client.post(
+        f"/vendor/listings/{LISTING_A_ID}/images",
+        headers=_auth_headers(),
+        json={"cloudinary_public_id": public_id},
+    )
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "image_not_yours"
+    assert len(fake.tables["listing_images"].rows) == 1
+
+
+def test_photo_already_on_the_shops_own_listing_can_be_used_again(
+    listing_images_client: TestClient,
+) -> None:
+    fake: FakeSupabaseClient = listing_images_client.fake
+    fake.tables["listing_images"].rows.append(
+        {
+            "id": str(uuid4()),
+            "listing_id": str(uuid4()),
+            "cloudinary_public_id": "imported/photo-1",
+            "position": 1,
+            "vendor_listings.vendor_id": VENDOR_A_ID,
+        }
+    )
+    response = listing_images_client.post(
+        f"/vendor/listings/{LISTING_A_ID}/images",
+        headers=_auth_headers(),
+        json={"cloudinary_public_id": "imported/photo-1"},
+    )
+    assert response.status_code == 200
 
 
 def test_ninth_image_blocked_server(listing_images_client: TestClient) -> None:
@@ -259,7 +318,7 @@ def test_ninth_image_blocked_server(listing_images_client: TestClient) -> None:
     response = listing_images_client.post(
         f"/vendor/listings/{LISTING_A_ID}/images",
         headers=_auth_headers(),
-        json={"cloudinary_public_id": "listings/vendor-a/photo-9"},
+        json={"cloudinary_public_id": f"listings/{VENDOR_A_ID}/photo-9"},
     )
     assert response.status_code == 400
     body = response.json()

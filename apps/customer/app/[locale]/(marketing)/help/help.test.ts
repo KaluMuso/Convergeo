@@ -11,7 +11,7 @@ import {
   resolveArticle,
   toArticle,
 } from "./_lib/content";
-import { parseBlocks, renderInline } from "./_lib/markdown";
+import { HELP_MARKDOWN_LINK_CLASS, parseBlocks, renderInline } from "./_lib/markdown";
 import { HELP_CATEGORIES, searchArticles } from "./_lib/search";
 
 function inlineHtml(text: string): string {
@@ -67,6 +67,12 @@ describe("help content collection", () => {
 });
 
 describe("help markdown renderer", () => {
+  it("gives inline article links a 44px-tall tap target class", () => {
+    const html = inlineHtml("See [How escrow works](how-escrow-works).");
+    expect(html).toContain("min-h-11");
+    expect(HELP_MARKDOWN_LINK_CLASS).toContain("min-h-11");
+  });
+
   it("parses headings, lists and paragraphs into blocks", () => {
     const blocks = parseBlocks("## Title\n\nA paragraph.\n\n- one\n- two");
     expect(blocks[0]).toMatchObject({ kind: "heading", level: 2 });
@@ -127,6 +133,34 @@ describe("payment help copy (live MoMo + escrow)", () => {
     expect(JSON.stringify(marketing)).not.toMatch(/761\s?359\s?005/);
     expect(cta.body).toMatch(/whatsapp/i);
     expect(cta.body).not.toMatch(/reply by email/i);
+  });
+
+  it("offers contact-form copy when no support phone is configured", async () => {
+    const { default: marketing } =
+      await import("../../../../../../packages/i18n/messages/en/marketing.json");
+    const help = (
+      marketing as {
+        help: {
+          hero: Record<string, string>;
+          cta: Record<string, string>;
+          search: Record<string, string>;
+        };
+      }
+    ).help;
+    const subheadNoPhone = help.hero.subheadNoPhone;
+    const bodyNoPhone = help.cta.bodyNoPhone;
+    const noResultsHintNoPhone = help.search.noResultsHintNoPhone;
+    const placeholder = help.search.placeholder;
+    expect(subheadNoPhone).toBeDefined();
+    expect(bodyNoPhone).toBeDefined();
+    expect(noResultsHintNoPhone).toBeDefined();
+    expect(placeholder).toBeDefined();
+    expect(subheadNoPhone!.toLowerCase()).toContain("send us a message");
+    expect(subheadNoPhone).not.toMatch(/whatsapp/i);
+    expect(bodyNoPhone!.toLowerCase()).toContain("send us a message");
+    expect(bodyNoPhone).not.toMatch(/whatsapp/i);
+    expect(noResultsHintNoPhone!.toLowerCase()).toContain("send us a message");
+    expect(placeholder!.length).toBeLessThanOrEqual(24);
   });
 });
 

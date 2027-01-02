@@ -12,15 +12,19 @@ import { OrderDetailView } from "./action-bar";
 const ORDER_UUID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
 const SHORT_CODE = "AAAAAAAA";
 
-const { request } = vi.hoisted(() => ({
+const { request, sessionState } = vi.hoisted(() => ({
   request: vi.fn(),
+  sessionState: {
+    session: { access_token: "test-token", user: { id: "vendor-1" } } as {
+      access_token: string;
+      user: { id: string };
+    } | null,
+    loading: false,
+  },
 }));
 
 vi.mock("@vergeo/auth/use-session", () => ({
-  useSession: () => ({
-    session: { access_token: "test-token", user: { id: "vendor-1" } },
-    loading: false,
-  }),
+  useSession: () => sessionState,
 }));
 
 vi.mock("@vergeo/config", async (importOriginal) => {
@@ -34,6 +38,8 @@ vi.mock("@vergeo/config", async (importOriginal) => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  sessionState.session = { access_token: "test-token", user: { id: "vendor-1" } };
+  sessionState.loading = false;
 });
 
 function wrap(node: React.ReactNode) {
@@ -49,6 +55,17 @@ function wrap(node: React.ReactNode) {
 }
 
 describe("OrderDetailView heading", () => {
+  it("prompts signed-out vendors to sign in", async () => {
+    sessionState.session = null;
+    wrap(<OrderDetailView orderId={ORDER_UUID} locale="bem" />);
+    expect(await screen.findByTestId("order-detail-auth-required")).toBeVisible();
+    expect(screen.getByText(vendorMessages.orders.errors.authRequired)).toBeVisible();
+    const signIn = screen.getByTestId("order-detail-sign-in");
+    expect(signIn).toHaveAttribute("href", "/bem/login");
+    expect(signIn).toHaveTextContent(vendorMessages.orders.signIn);
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("shows the short order code in the page heading, not the full UUID", async () => {
     request.mockImplementation(async (path: string) => {
       if (path === `/vendor/orders/${ORDER_UUID}`) {

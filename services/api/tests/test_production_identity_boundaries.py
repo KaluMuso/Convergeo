@@ -265,77 +265,20 @@ Path(args[-1]).write_text(os.environ['TEST_FINGERPRINT'])
                     guard == "success" and (deploy == "success" or (deploy == "skipped" and skip)),
                 )
 
-    def test_promotion_requires_successful_guard_and_identity_and_no_skip(self) -> None:
-        jobs = workflow("deploy-production.yml")["jobs"]
-        promote = jobs["promote-vercel"]
-        self.assertEqual(promote["needs"], ["guard", "verify-api-identity"])
-        # Explicit status evaluation allows the legitimate skipped API ancestor.
-        self.assertIn("!cancelled()", promote["if"])
-        self.assertIn("promote-vercel", jobs["verify"]["needs"])
-        for guard, identity_result, skip, cancelled in itertools.product(
-            ("success", "failure", "cancelled", "skipped"),
-            ("success", "failure", "cancelled", "skipped"),
-            (False, True),
-            (False, True),
-        ):
-            with self.subTest(
-                guard=guard, identity_result=identity_result, skip_vercel=skip, cancelled=cancelled
-            ):
-                self.assertEqual(
-                    condition(
-                        promote["if"],
-                        {
-                            "needs.guard.result": guard,
-                            "needs.verify-api-identity.result": identity_result,
-                            "inputs.skip_vercel": skip,
-                            "cancelled()": cancelled,
-                        },
-                    ),
-                    guard == "success"
-                    and identity_result == "success"
-                    and not skip
-                    and not cancelled,
-                )
-
-    def test_deploy_then_actual_identity_proof_controls_promotion_eligibility(self) -> None:
-        jobs = workflow("deploy-production.yml")["jobs"]
-        strict = jobs["verify-api-identity"]
-        step = next(s for s in strict["steps"] if s.get("name") == "Fingerprint probe")
-        cases = (
-            ("deploy candidate", "success", False, SHA, False, True),
-            ("already exact API", "skipped", True, SHA, False, True),
-            ("stale deployed API", "success", False, OTHER, False, False),
-            ("stale skipped API", "skipped", True, OTHER, False, False),
-            ("failed API deployment", "failure", False, SHA, False, False),
-            ("cancelled API deployment", "cancelled", False, SHA, False, False),
-            ("unintentional API skip", "skipped", False, SHA, False, False),
-            ("intentional promotion skip", "success", False, SHA, True, False),
-            ("both deployments skipped", "skipped", True, SHA, True, False),
+    def test_website_promotion_is_retired_from_the_deploy_workflow(self) -> None:
+        # Websites are promoted by id from release/pilot-N builds, not by this workflow.
+        deploy = workflow("deploy-production.yml")
+        jobs = deploy["jobs"]
+        self.assertNotIn("promote-vercel", jobs)
+        self.assertNotIn("skip_vercel", deploy["on"]["workflow_dispatch"]["inputs"])
+        self.assertNotIn("promote-vercel", jobs["verify"]["needs"])
+        self.assertNotIn("promote-vercel", jobs["verify"]["if"])
+        self.assertEqual(
+            set(jobs["verify"]["needs"]), {"guard", "deploy-api", "verify-api-identity"}
         )
-        for label, deploy, skip_api, api_sha, skip_vercel, expected in cases:
-            with self.subTest(case=label):
-                identity_result = "skipped"
-                if condition(
-                    strict["if"],
-                    {
-                        "needs.guard.result": "success",
-                        "needs.deploy-api.result": deploy,
-                        "inputs.skip_api": skip_api,
-                    },
-                ):
-                    proof = self.probe(step, {**fingerprint(), "git_sha": api_sha})
-                    identity_result = "success" if proof.returncode == 0 else "failure"
-                self.assertEqual(
-                    condition(
-                        jobs["promote-vercel"]["if"],
-                        {
-                            "needs.guard.result": "success",
-                            "needs.verify-api-identity.result": identity_result,
-                            "inputs.skip_vercel": skip_vercel,
-                        },
-                    ),
-                    expected,
-                )
+        for job in jobs.values():
+            for step in job.get("steps", []):
+                self.assertNotIn("vercel_promote.sh", step.get("run", ""))
 
     def test_both_workflows_use_same_strict_probe_before_success_evidence(self) -> None:
         deploy = workflow("deploy-production.yml")

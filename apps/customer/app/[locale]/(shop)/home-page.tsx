@@ -14,6 +14,7 @@ import { getMessages, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
 
 import { fetchPilotHideConfig } from "../../../lib/pilot-hide-config";
+import { defaultSocialImages } from "../../../lib/seo/social-image";
 import { getStorefrontAvailability } from "../../../lib/storefront-availability";
 
 import { BannerRow } from "./_components/banner-row";
@@ -126,6 +127,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       type: "website",
       locale,
       url: buildLocaleCanonical(locale),
+      images: defaultSocialImages(locale),
     },
     robots: merchPreview
       ? { index: false, follow: false }
@@ -289,6 +291,9 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
     endOfResults: t("home.feed.end"),
     loadError: t("home.feed.loadError"),
     retry: t("home.feed.retry"),
+    unavailableTitle: t("home.feed.stream.unavailableTitle"),
+    unavailableBody: t("home.feed.stream.unavailableBody"),
+    unavailableRetry: t("home.feed.stream.unavailableRetry"),
     empty: {
       title: t("home.feed.stream.emptyTitle"),
       body: t("home.feed.stream.emptyBody"),

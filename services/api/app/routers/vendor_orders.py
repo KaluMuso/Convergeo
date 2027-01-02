@@ -11,13 +11,16 @@ from app.schemas.base import StrictModel
 from app.services.branches.context import scope_owner_vendor_query
 from app.services.listings.variants import snapshot_options
 from app.services.notifications.dedupe import enqueue_outbox_row
+from app.services.notifications.whatsapp_guard import whatsapp_send_enabled
 from app.services.order_item_titles import display_title, resolve_missing_titles
 from app.services.orders.audit import run_sql_script, sql_literal
 from app.services.orders.delivered_email import STATUS_CHANGE_EVENT
 from app.services.orders.events import emit_order_lifecycle
 from app.services.orders.refund_owed_alert import alert_refund_owed
 from app.services.orders.state import (
+    AUTO_CONFIRM_NOTE,
     PREPAID_PAYMENT_REQUIRED_EVENTS,
+    SYSTEM_ACTOR_ID,
     ActorRole,
     OrderEvent,
     OrderStatus,
@@ -53,6 +56,8 @@ ACTION_EVENT_MAP: dict[VendorActionName, OrderEvent] = {
 }
 
 STATUS_NOTIFICATION_TEMPLATE = "order_status_changed"
+# Written by the admin dispatch action (admin_orders._build_dispatch_note).
+DISPATCH_NOTE_PREFIX = "[dispatch] "
 REFUND_NOTIFICATION_TEMPLATE = "order_refund_required"
 
 
@@ -386,10 +391,32 @@ def _load_order_items(service_client: _ServiceRoleClient, order_id: str) -> list
     return items
 
 
+def _visible_note(
+    *, actor: str | None, to_status: str, note: str | None, participants: set[str]
+) -> str | None:
+    """The part of an event note the shop may read; anything unrecognised is hidden."""
+    if note is None or actor in participants or note.startswith(DISPATCH_NOTE_PREFIX):
+        return note
+    if actor != SYSTEM_ACTOR_ID:
+        return None
+    # On completion the shop only needs the automatic note.
+    if to_status == "completed" and note != AUTO_CONFIRM_NOTE:
+        return None
+    return note
+
+
 def _load_order_timeline(
     service_client: _ServiceRoleClient,
     order_id: str,
+    *,
+    viewer_id: str,
+    customer_id: str,
 ) -> list[OrderEventSummary]:
+    """The shop's order history.
+
+    The shop sees its own notes, the customer's and automatic ones, plus the courier and
+    tracking note. Other people's notes are for staff, and other people are not identified.
+    """
     response = (
         service_client.client.table("order_events")
         .select("id, from_status, to_status, note, created_at, actor")
@@ -397,16 +424,24 @@ def _load_order_timeline(
         .order("created_at", desc=False)
         .execute()
     )
+    rows = _rows(response)
+    participants = {viewer_id, customer_id}
     timeline: list[OrderEventSummary] = []
-    for row in _rows(response):
+    for row in rows:
+        actor = str(row["actor"]) if row.get("actor") else None
         timeline.append(
             OrderEventSummary(
                 id=str(row["id"]),
                 from_status=str(row["from_status"]) if row.get("from_status") else None,
                 to_status=str(row["to_status"]),
-                note=str(row["note"]) if row.get("note") else None,
+                note=_visible_note(
+                    actor=actor,
+                    to_status=str(row["to_status"]),
+                    note=str(row["note"]) if row.get("note") else None,
+                    participants=participants,
+                ),
                 created_at=str(row["created_at"]),
-                actor=str(row["actor"]) if row.get("actor") else None,
+                actor=actor if actor in participants | {SYSTEM_ACTOR_ID} else None,
             )
         )
     return timeline
@@ -421,6 +456,7 @@ def _enqueue_status_notification(
     to_status: str,
     note: str,
     fulfilment: str,
+    channel: str = "whatsapp",
 ) -> None:
     enqueue_outbox_row(
         service_client.client,
@@ -430,7 +466,7 @@ def _enqueue_status_notification(
         # customer — every later transition (confirmed/shipped/delivered) collided
         # on the same dedupe_key and was dropped.
         entity_id=f"{order_id}:{to_status}",
-        channel="whatsapp",
+        channel=channel,
         template=STATUS_NOTIFICATION_TEMPLATE,
         payload={
             "order_id": order_id,
@@ -554,6 +590,8 @@ def _load_cod_customer_phone(
 def _build_order_detail(
     service_client: _ServiceRoleClient,
     order_row: dict[str, Any],
+    *,
+    viewer_id: str,
 ) -> OrderDetailResponse:
     order_id = str(order_row["id"])
     status = str(order_row["status"])
@@ -572,7 +610,12 @@ def _build_order_detail(
         customer_phone=_load_cod_customer_phone(service_client, order_row),
         cash_phone_confirm_pending=cod and not order_row.get("cod_phone_confirmed_at"),
         items=_load_order_items(service_client, order_id),
-        timeline=_load_order_timeline(service_client, order_id),
+        timeline=_load_order_timeline(
+            service_client,
+            order_id,
+            viewer_id=viewer_id,
+            customer_id=str(order_row["customer_id"]),
+        ),
         available_actions=_available_vendor_actions(
             status=status,
             fulfilment=fulfilment,
@@ -588,6 +631,7 @@ def _queue_action_notices(
     *,
     order_id: str,
     customer_id: str,
+    vendor_id: str | None,
     from_status: str,
     to_status: str,
     note: str,
@@ -600,6 +644,70 @@ def _queue_action_notices(
     """
 
     def _status_notice() -> None:
+        if to_status in {"confirmed", "cancelled"}:
+            # These two have their own customer message (order_confirmed, order_cancelled),
+            # queued when the change is saved. A second "status changed" row would reach the
+            # buyer by email as a repeat of the same change.
+            return
+        if to_status == "ready" and fulfilment == "pickup":
+            # Pickup "ready" has its own message (order_ready_pickup, with the pickup code),
+            # queued when the change is saved: a second row would tell the buyer twice.
+            return
+        shop_delivers = (
+            to_status == "shipped"
+            and fulfilment == "delivery"
+            and not courier_dispatch_owns_shipping(order_id)
+        )
+        if shop_delivers and whatsapp_send_enabled():
+            # Email first. If that insert fails, the WhatsApp row is still queued WITHOUT
+            # "whatsapp_only", so its own email fallback can carry the message: both are
+            # never lost together.
+            email_queued = True
+            try:
+                _enqueue_status_notification(
+                    service_client,
+                    order_id=order_id,
+                    customer_id=customer_id,
+                    from_status=from_status,
+                    to_status=to_status,
+                    note=note,
+                    fulfilment=fulfilment,
+                    channel="email",
+                )
+            except Exception as exc:
+                email_queued = False
+                logger.error(
+                    "shop ship email not queued",
+                    extra={
+                        "alert": "vendor_order_shop_ship_email_not_queued",
+                        "order_id": order_id,
+                        "error_type": type(exc).__name__,
+                    },
+                )
+            order_row: dict[str, Any] = {"id": order_id, "customer_id": customer_id}
+            if vendor_id:
+                order_row["vendor_id"] = vendor_id
+            extra: dict[str, Any] = {"tracking_info": "The shop is bringing your order"}
+            if email_queued:
+                extra["whatsapp_only"] = True
+            try:
+                emit_order_lifecycle(
+                    service_client.client,
+                    event="order_shipped",
+                    order_row=order_row,
+                    extra=extra,
+                )
+            except Exception as exc:
+                # Type only: lifecycle enqueue can quote the refused row.
+                logger.error(
+                    "shop ship whatsapp lifecycle row not queued",
+                    extra={
+                        "alert": "vendor_order_shop_ship_whatsapp_not_queued",
+                        "order_id": order_id,
+                        "error_type": type(exc).__name__,
+                    },
+                )
+            return
         _enqueue_status_notification(
             service_client,
             order_id=order_id,
@@ -680,6 +788,7 @@ def _execute_vendor_action(
         service_client,
         order_id=order_id,
         customer_id=customer_id,
+        vendor_id=str(order_row["vendor_id"]) if order_row.get("vendor_id") else None,
         from_status=from_status,
         to_status=outcome.to_status.value,
         note=note,
@@ -751,6 +860,28 @@ def _announce_ready_for_pickup(
                 "Pickup token issuance / notification failed after ready transition",
                 extra={"order_id": order_id, "error_type": type(exc).__name__},
             )
+            # The pickup message could not be queued, and the generic "ready" row is skipped
+            # for pickup orders: send the plain ready email so the buyer still hears (no code).
+            try:
+                _enqueue_status_notification(
+                    service_client,
+                    order_id=order_id,
+                    customer_id=str(order_row["customer_id"]),
+                    from_status="processing",
+                    to_status="ready",
+                    note="",
+                    fulfilment="pickup",
+                    channel="email",
+                )
+            except Exception as inner:
+                logger.error(
+                    "pickup ready email not queued",
+                    extra={
+                        "alert": "vendor_order_pickup_ready_not_queued",
+                        "order_id": order_id,
+                        "error_type": type(inner).__name__,
+                    },
+                )
 
 
 @router.get("/{order_id}", response_model=OrderDetailResponse)
@@ -764,7 +895,7 @@ def get_vendor_order(
         service_client, current_user.id, order_vendor_id=str(order_row.get("vendor_id"))
     )
     _assert_vendor_owns_order(vendor_id=str(vendor["id"]), order_row=order_row)
-    return _build_order_detail(service_client, order_row)
+    return _build_order_detail(service_client, order_row, viewer_id=current_user.id)
 
 
 @router.post("/{order_id}/confirm", response_model=OrderActionResponse)

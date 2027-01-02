@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ListingPhotoGuidance } from "./listing-photo-guidance";
 
@@ -15,8 +15,17 @@ vi.mock("../../../../../../packages/ui/src/media/cloudinary-image", () => ({
 }));
 
 describe("ListingPhotoGuidance", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
   beforeEach(() => {
     window.localStorage.clear();
+  });
+
+  it("renders Cloudinary examples when public IDs are configured", () => {
+    render(<ListingPhotoGuidance />);
+    expect(screen.getAllByTestId("example-image")).toHaveLength(2);
   });
 
   it("renders tips and dismisses to localStorage", () => {

@@ -82,7 +82,7 @@
     "unavailableConflictLine": "Unavailable item ({id}…)",
     "unavailableInactiveLine": "No longer available",
     "summaryHeading": "Order summary",
-    "pilotOrderLimit": "A single order can be at most {limit} during our pilot. This check uses items and platform fee only; we check again with delivery at checkout. Please reduce your cart.",
+    "pilotOrderLimit": "During our pilot, your whole checkout (all shops together) can be at most {limit}. This check uses items and platform fee only; we check again with delivery at checkout. Please reduce your cart.",
     "sellerIndex": "Seller {index} of {total}",
     "mergeRecoveryTitle": "Check your cart",
     "mergeRecoveryBody": "You added items before you signed in. Nothing was removed. Choose what to keep below.",
@@ -302,7 +302,7 @@
       },
       "codNotForTickets": "Cash on delivery is not available when your order includes event tickets.",
       "codNeedsVerifiedPhone": "Cash on delivery needs a verified phone number. Pay with Mobile Money or card, or collect in store.",
-      "pilotOrderLimit": "A single order can be at most {limit} during our pilot. Please reduce your cart.",
+      "pilotOrderLimit": "During our pilot, your whole checkout (all shops together) can be at most {limit}. Please reduce your cart.",
       "pilotDailyLimit": "You can place up to {limit} of orders per day during our pilot. You can order {remaining} more today.",
       "pilotPlatformLimit": "We have reached our pilot's daily ordering limit. Please try again tomorrow.",
       "codOpenOrderLimit": "You can have one cash on delivery order open at a time during our pilot. Please wait until it is delivered, or pay with Mobile Money or card."
