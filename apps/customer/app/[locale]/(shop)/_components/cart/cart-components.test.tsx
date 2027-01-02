@@ -106,7 +106,7 @@ describe("checkout.cart i18n", () => {
     expect(checkoutMessages.cart.noticePriceChanged).toContain("{oldPrice}");
     expect(checkoutMessages.cart.freeDeliveryProgress).toContain("{threshold}");
     // Cash at the door is OFF on prod: the empty-cart trust line must not promise it.
-    expect(checkoutMessages.cart.emptyTrustEscrow).toMatch(/mobile money/i);
+    expect(checkoutMessages.cart.emptyTrustEscrow).toMatch(/payment options/i);
     expect(checkoutMessages.cart.emptyTrustEscrow).not.toMatch(/cash/i);
     expect(checkoutMessages.cart.emptyTrustDelivery.toLowerCase()).toContain("lusaka");
     expect(checkoutMessages.cart.emptyTrustPickup.toLowerCase()).toContain("pickup");

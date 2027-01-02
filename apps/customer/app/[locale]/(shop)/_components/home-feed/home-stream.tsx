@@ -4,9 +4,11 @@ import Link from "next/link";
 
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
 import { fetchJson } from "../../../../../lib/fetch-json";
+import { isDemoListingPublicId } from "../demo-listing";
 import { ListingGrid } from "../plp/listing-grid";
 
 import {
+  enoughProducts,
   HOME_STREAM_PAGE_SIZE,
   mapFeedListing,
   type FeedLabels,
@@ -58,6 +60,7 @@ export function listingIdsOf(sections: FeedSection[]): string[] {
 export type HomeStreamSectionLabels = StreamLabels &
   HomeStreamUnavailableLabels & {
     empty: HomeStreamEmptyLabels;
+    fallbackTitle: string;
   };
 
 export function HomeListingStream({
@@ -74,6 +77,7 @@ export function HomeListingStream({
   labels: HomeStreamSectionLabels;
 }) {
   if (stream.status === "error") {
+    if (sectionListingIds.length > 0) return null;
     return (
       <section
         aria-labelledby="home-stream-title"
@@ -81,7 +85,7 @@ export function HomeListingStream({
         data-testid="home-stream-unavailable"
       >
         <h2 id="home-stream-title" className="font-display text-h2 text-display-ink">
-          {labels.title}
+          {labels.fallbackTitle}
         </h2>
         <EmptyState
           title={labels.unavailableTitle}
@@ -104,8 +108,10 @@ export function HomeListingStream({
 
   const page = stream.page;
   const shown = new Set(sectionListingIds);
-  const first: FeedListingWire[] = page.items.filter((item) => !shown.has(item.id));
-  const { title, empty: _empty, ...controlLabels } = labels;
+  const first: FeedListingWire[] = page.items.filter(
+    (item) => !shown.has(item.id) && !isDemoListingPublicId(item.image_public_id),
+  );
+  const { title, fallbackTitle, empty: _empty, ...controlLabels } = labels;
 
   if (first.length === 0 && !page.next_cursor) {
     // Nothing to show (already above, or nothing at all): hide the whole section
@@ -121,7 +127,7 @@ export function HomeListingStream({
       data-testid="home-stream"
     >
       <h2 id="home-stream-title" className="font-display text-h2 text-display-ink">
-        {title}
+        {enoughProducts(first) ? title : fallbackTitle}
       </h2>
       <HomeStreamClient
         initialCursor={page.next_cursor}

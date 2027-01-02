@@ -6,6 +6,7 @@ import { CornerRibbon } from "@vergeo/ui/src/corner-ribbon";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { useOnlinePaymentsOpen } from "../cart/cart-store";
 import { catalogDeliveryLabels } from "../plp/delivery-labels";
 import { FulfillmentLogisticsPills, type LogisticsPillLabels } from "../plp/logistics-pills";
 
@@ -165,6 +166,8 @@ function ComparisonValueExtras({
   labels: ComparisonLabels;
 }) {
   const deliveryFee = formatDeliveryFeeLabel(listing, labels);
+  const online = useOnlinePaymentsOpen();
+  const chips = listing.valueChips?.filter((chip) => online || chip !== "escrow");
   const chipLabel = (chip: ComparisonValueChip) =>
     chip === "cod" ? labels.chipCod : labels.chipEscrow;
   return (
@@ -174,9 +177,9 @@ function ComparisonValueExtras({
       ) : null}
       {listing.valueEtaLabel ? <p className="m-0">{listing.valueEtaLabel}</p> : null}
       {deliveryFee ? <p className="m-0">{deliveryFee}</p> : null}
-      {listing.valueChips && listing.valueChips.length > 0 ? (
+      {chips && chips.length > 0 ? (
         <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-          {listing.valueChips.map((chip) => (
+          {chips.map((chip) => (
             <li
               key={chip}
               className="rounded-full border border-border bg-bg px-2 py-0.5 text-[11px] font-medium text-text"

@@ -5,6 +5,7 @@ import { lazy, Suspense, useCallback, useMemo, type ReactNode } from "react";
 
 import { absoluteApiUrl } from "../../../../../lib/api-base-url";
 import { fetchJson } from "../../../../../lib/fetch-json";
+import { isDemoListingPublicId } from "../demo-listing";
 import { ProgressiveLoadControls } from "../progressive-load/progressive-load-controls";
 import { useProgressiveLoad, type ProgressivePage } from "../progressive-load/use-progressive-load";
 
@@ -53,7 +54,9 @@ export async function loadStreamPage(
   let next: string | null = cursor;
   for (let hop = 0; next && hop <= MAX_SKIPPED_PAGES; hop += 1) {
     const page: HomeStreamPage = await fetcher(next, signal);
-    const items = page.items.filter((item) => !seen.has(item.id));
+    const items = page.items.filter(
+      (item) => !seen.has(item.id) && !isDemoListingPublicId(item.image_public_id),
+    );
     next = page.next_cursor;
     if (items.length > 0 || !next) return { items, nextCursor: next };
   }

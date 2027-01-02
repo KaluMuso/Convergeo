@@ -6,7 +6,7 @@
   "meta": {
     "defaultDescription": "⚠ Gulani zinthu, bookani ma-service, ndipo pezani ma-event mu Zambia pa Convergeo.",
     "defaultTitle": "⚠ Convergeo — Zambia marketplace",
-    "defaultDescriptionProducts": "⚠ Shop products from trusted Lusaka sellers on Convergeo.",
+    "defaultDescriptionProducts": "⚠ Shop products from Lusaka sellers on Convergeo, a marketplace in Zambia.",
     "defaultTitleProducts": "⚠ Convergeo — Shop products in Zambia"
   },
   "common": {
@@ -113,7 +113,8 @@
   },
   "paymentTrust": {
     "footerSeal": "⚠ You pay → Held by Convergeo → Released",
-    "footerPaymentNote": "⚠ Mobile Money & cards with escrow"
+    "footerPaymentNote": "⚠ Mobile Money & cards with escrow",
+    "atCheckout": "⚠ See available payment methods at checkout."
   },
   "codTrust": {
     "line": "⚠ You pay on delivery → We deliver → You confirm"

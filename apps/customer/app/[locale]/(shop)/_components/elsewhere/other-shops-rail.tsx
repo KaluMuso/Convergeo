@@ -203,7 +203,7 @@ export function OtherShopsRailView({
                     sizes="192px"
                     ratio="4/3"
                     cloudName={cloudName}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full product-photo"
                   />
                 ) : null}
               </div>

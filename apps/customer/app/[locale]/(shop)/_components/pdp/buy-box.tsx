@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
+import { useOnlinePaymentsOpen } from "../cart/cart-store";
 import {
   catalogSaleUnitLabels,
   formatListingQuantity,
@@ -364,6 +365,7 @@ export function BuyBox({
   const itemSubtotalNgwee = unitPriceNgwee * activeQty;
   const deliveryLineNgwee = typeof deliveryFeeNgwee === "number" ? deliveryFeeNgwee : null;
   const totalPayNgwee = deliveryLineNgwee === null ? null : itemSubtotalNgwee + deliveryLineNgwee;
+  const online = useOnlinePaymentsOpen();
   const codEligible =
     showCashOnDelivery && listing.inStock && (totalPayNgwee ?? itemSubtotalNgwee) <= codCapNgwee;
 
@@ -461,8 +463,8 @@ export function BuyBox({
         ) : null}
         {listing.inStock ? (
           <p className="m-0 text-xs text-text-2" data-testid="pdp-payment-methods">
-            {t("pdp.value.totalPay.momo")}
-            {codEligible ? ` ${t("pdp.value.totalPay.codSuffix")}` : null}
+            {online ? t("pdp.value.totalPay.online") : t("pdp.value.totalPay.atCheckout")}
+            {codEligible ? ` ${t("pdp.value.totalPay.cashEligible")}` : null}
           </p>
         ) : null}
       </div>

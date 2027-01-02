@@ -266,7 +266,7 @@ export function PdpInteractiveGallery({
               sizes="(max-width: 1024px) 100vw, 480px"
               priority={currentIndex === 0}
               ratio="1/1"
-              className="h-full w-full object-contain"
+              className="h-full w-full product-photo"
               fallbackLabel={emptyLabel}
             />
           </button>

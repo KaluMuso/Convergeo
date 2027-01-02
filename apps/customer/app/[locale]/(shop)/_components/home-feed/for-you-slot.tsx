@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 
-import type { FeedLabels, FeedSection } from "./feed-types";
+import { enoughProducts, type FeedLabels, type FeedSection } from "./feed-types";
 
 /**
  * Personalisation hook (foundation): the SSR `for_you` section is the shared,
@@ -37,8 +37,7 @@ export function ForYouSlot({
     let cancelled = false;
     const run = async () => {
       try {
-        const { getReadyCustomerSession } =
-          await import("../../../../../lib/customer-session");
+        const { getReadyCustomerSession } = await import("../../../../../lib/customer-session");
         const session = await getReadyCustomerSession();
         if (!session?.access_token || cancelled) return;
         const [{ fetchFeedPage }, { FeedSectionView }] = await Promise.all([
@@ -48,10 +47,9 @@ export function ForYouSlot({
         const page = await fetchFeedPage("v1.0", locale, session.access_token);
         const section = page.sections.find(
           (candidate) =>
-            candidate.section_type === "for_you" &&
-            candidate.explanation?.basis === "personal",
+            candidate.section_type === "for_you" && candidate.explanation?.basis === "personal",
         );
-        if (section && !cancelled)
+        if (section && enoughProducts(section.listings) && !cancelled)
           setPersonal({ section, View: FeedSectionView });
       } catch {
         // Keep the guest rail.

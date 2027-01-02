@@ -3,7 +3,7 @@ import Link from "next/link";
 import { vendorShopHref } from "./search/search-result-href";
 
 const SELLER_LINK_CLASS =
-  "relative z-[2] inline-flex min-h-6 max-w-full items-center truncate underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing";
+  "relative z-[2] inline-flex min-h-11 min-w-11 max-w-full items-center break-words [overflow-wrap:anywhere] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:shadow-focusRing";
 
 /**
  * Inline variant for tight cards: the name flows as plain text, so a long name is cut by the
@@ -32,7 +32,7 @@ type SoldByVendorLabelProps = {
   vendorId?: string;
   className?: string;
   stopPropagation?: boolean;
-  /** `flow` lets the name wrap and clip like text; the default keeps a 24px tall link. */
+  /** `flow` lets the name wrap and clip like text; the default keeps a 44px tall link. */
   variant?: "default" | "flow";
   "data-testid"?: string;
 };

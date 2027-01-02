@@ -8,6 +8,25 @@
 @source not "../../../packages/ui/src/**/*.{test,stories,spec}.{ts,tsx}";
 @source not "../../../packages/ui/src/**/__snapshots__";
 
+/* Cloudinary wraps the image and sets inline cover. Keep the entire item in
+   the frame, including on cards that zoom their media on hover. */
+.product-photo {
+  background-image: none !important;
+}
+
+.product-photo img {
+  object-fit: contain !important;
+  transform: none !important;
+}
+
+@media (max-width: 30rem) {
+  .v-card--product :is(.v-card__title, .v-card__vendor) {
+    display: block;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset;
+  }
+}
+
 /* Clip sideways overflow without making html/body a scroll container. `overflow-x: hidden` on
    both turned body into a scroll container that never scrolls, so `position: sticky` bars
    (shop header, PDP nav, cart/checkout bars) never stuck (#1934). `clip` keeps the 360px
@@ -39,10 +58,10 @@ html:has([data-checkout-sticky]) {
   scroll-padding-bottom: 7rem;
 }
 
-/* Phones: keep a focused cart control clear of the total bar and the tab bar. */
+/* Phones: keep a focused cart control clear of the total bar. Cart has no bottom tab bar. */
 @media (max-width: 63.99rem) {
   html:has([data-cart-sticky]) {
-    scroll-padding-bottom: calc(var(--cart-summary-h, 5rem) + 3.5rem);
+    scroll-padding-bottom: calc(var(--cart-summary-h, 5rem) + var(--sp-3));
   }
 }
 
@@ -302,10 +321,10 @@ body:has([data-testid="fab-footer-toggle"]) .v-back-to-top {
 }
 
 /* Cart (phones): the sticky total + Checkout bar is published as
-   --cart-summary-h (and data-cart-summary) by the cart page; ride above it (3.5rem = its bottom offset). */
+   --cart-summary-h (and data-cart-summary) by the cart page; ride above it. */
 @media (max-width: 63.99rem) {
   :root[data-cart-summary="on"] .v-fab-stack.v-fab-stack--cart {
-    bottom: calc(3.5rem + var(--cart-summary-h) + var(--sp-3) + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--cart-summary-h) + var(--sp-3));
   }
 
   /* The full order summary is on screen: its right-aligned amounts sit under the round

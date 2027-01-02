@@ -26,7 +26,7 @@ export function CartLineThumb({
           width={size * 2}
           ratio="1/1"
           sizes={`${size}px`}
-          className="h-full w-full object-cover"
+          className="h-full w-full product-photo"
         />
       ) : (
         <svg

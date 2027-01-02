@@ -341,7 +341,7 @@ export function SearchProductCard({
             width={360}
             ratio="1/1"
             sizes="(max-width: 360px) 50vw, 25vw"
-            className="h-full w-full object-cover"
+            className="h-full w-full product-photo"
           />
         ) : undefined
       }

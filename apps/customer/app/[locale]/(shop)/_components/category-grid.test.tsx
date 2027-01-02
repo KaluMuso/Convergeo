@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createTranslator } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -57,6 +57,8 @@ describe("CategoryGrid (CUST-HOME-01)", () => {
     );
     expect(screen.getByTestId("category-image")).toBeInTheDocument();
     expect(screen.queryByTestId("category-fallback-icon")).not.toBeInTheDocument();
+    fireEvent.error(screen.getByTestId("cloudinary-image"));
+    expect(screen.getByTestId("category-fallback-icon")).toBeInTheDocument();
   });
 
   it("hides categories marked empty (has_listings false)", () => {
@@ -139,7 +141,7 @@ describe("CategoryGrid (CUST-HOME-01)", () => {
       />,
     );
     const label = screen.getByText("Personal Care & Beauty");
-    expect(label).toHaveClass("line-clamp-2", "leading-snug", "min-h-10");
+    expect(label).toHaveClass("break-words", "leading-snug", "min-h-10");
   });
 
   it("uses a denser marketplace category grid on desktop", () => {

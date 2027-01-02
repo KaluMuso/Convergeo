@@ -8,6 +8,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import catalogMessages from "../../../../../../../packages/i18n/messages/en/catalog.json";
 import frCatalog from "../../../../../../../packages/i18n/messages/fr/catalog.json";
 import zhCatalog from "../../../../../../../packages/i18n/messages/zh/catalog.json";
+import { setStoreStateForTests } from "../cart/cart-store";
 import { addCartItem } from "../cart/mini-cart-drawer";
 
 import { type ContactVendorLabels } from "./contact-vendor-button";
@@ -335,10 +336,19 @@ describe("PdpInteractiveBody gallery (digest 1378788464 regression)", () => {
   });
 
   it("keeps honest escrow trust copy on the buy box panel", async () => {
+    setStoreStateForTests({ cart: null });
+    renderBody();
+    expect(screen.queryByText("Held in escrow until you confirm")).not.toBeInTheDocument();
+    cleanup();
+    setStoreStateForTests({
+      cart: { online_payments_open: true } as import("../cart/mini-cart-drawer").CartResponse,
+    });
     renderBody();
     await waitFor(() => {
       expect(screen.getByText("Held in escrow until you confirm")).toBeInTheDocument();
     });
+    cleanup();
+    setStoreStateForTests({ cart: null });
   });
 
   it("loads comparison and carries a selected seller's image and minimum quantity into purchase", async () => {

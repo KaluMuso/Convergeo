@@ -293,7 +293,8 @@ describe("BuyBox", () => {
     const { unmount } = render(
       <BuyBox listing={affordable} labels={labels} pickupLabels={pickupLabels} singleVendor />,
     );
-    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("codSuffix");
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("atCheckout");
+    expect(screen.getByTestId("pdp-payment-methods")).not.toHaveTextContent("cashEligible");
     unmount();
     render(
       <BuyBox
@@ -304,7 +305,7 @@ describe("BuyBox", () => {
         showCashOnDelivery
       />,
     );
-    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("codSuffix");
+    expect(screen.getByTestId("pdp-payment-methods")).toHaveTextContent("cashEligible");
   });
 
   it("replaces the stepper and Add to cart with Notify me when out of stock", async () => {

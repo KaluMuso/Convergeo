@@ -43,7 +43,7 @@ describe("HomeTrustStrip", () => {
     const items = within(strip).getAllByRole("listitem");
     expect(items.map((item) => item.textContent)).toEqual([
       catalogMessages.home.trustStrip.cod,
-      "Verified sellers",
+      "Seller profiles",
       "Lusaka delivery",
       catalogMessages.home.trustStrip.returns,
     ]);

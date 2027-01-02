@@ -26,6 +26,7 @@ import {
 } from "../../../(marketing)/contact/_components/config";
 import { absoluteApiUrl, getApiBaseUrl } from "../../../../../lib/api-base-url";
 import { contactVendorCapabilityAvailable } from "../../../../../lib/enquiries-capability";
+import { fetchJson } from "../../../../../lib/fetch-json";
 import {
   PRODUCT_REVIEWS_LIST_CACHE_TAG,
   PRODUCT_REVIEWS_REVALIDATE_SECONDS,
@@ -34,6 +35,7 @@ import {
 import { readPublicFeatureFlag } from "../../../../../lib/shops-pilot-display";
 import { fetchStorefrontConfig } from "../../../../../lib/storefront-config";
 import { buildCategoryBreadcrumbCrumbs } from "../../_components/category-tree";
+import { isDemoListingPublicId } from "../../_components/demo-listing";
 import { OtherShopsRail } from "../../_components/elsewhere/other-shops-rail";
 import { fetchCategoriesResult } from "../../_components/merch-data";
 import { PdpOfferBox } from "../../_components/offers/pdp-offer-box";
@@ -57,6 +59,10 @@ import {
   type ProductListing,
 } from "../../_components/pdp/pdp-interactive-body";
 import { PdpRatingChip } from "../../_components/pdp/pdp-rating-chip";
+import {
+  RelatedProducts,
+  type RelatedProductsLabels,
+} from "../../_components/pdp/related-products";
 import { ReviewsSkeleton } from "../../_components/pdp/reviews-skeleton";
 import { groupSpecRows } from "../../_components/pdp/spec-groups";
 import { specRowsFromJson } from "../../_components/pdp/specs-table";
@@ -68,6 +74,7 @@ import {
 } from "./_components/product-review-aggregate";
 
 import type { ReviewRow, ReviewsSectionLabels } from "./_components/reviews-section";
+import type { FeedListingWire } from "../../_components/home-feed/feed-types";
 import type { ComparisonListing } from "../../_components/pdp/comparison";
 import type { ListingCondition } from "../../_components/pdp/condition-badge";
 import type { Metadata } from "next";
@@ -587,6 +594,53 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
+// A product without an active offer has no seller to seed the usual shop rails.
+async function AvailableAlternatives({
+  category,
+  slug,
+  locale,
+  labels,
+}: {
+  category: string;
+  slug: string;
+  locale: string;
+  labels: RelatedProductsLabels;
+}) {
+  const query = new URLSearchParams({
+    category_path: category,
+    availability: "in_stock",
+    limit: "12",
+  });
+  const url = absoluteApiUrl(`/catalog/listings?${query}`);
+  if (!url) return null;
+  const data = await fetchJson<{ items: FeedListingWire[] }>(url, {
+    next: { revalidate: 60 },
+  }).catch(() => null);
+  if (!Array.isArray(data?.items)) return null;
+  const seen = new Set([slug]);
+  const items = data.items.flatMap((item) => {
+    if (
+      !item.in_stock ||
+      !item.product_slug ||
+      seen.has(item.product_slug) ||
+      isDemoListingPublicId(item.image_public_id)
+    )
+      return [];
+    seen.add(item.product_slug);
+    return [
+      {
+        slug: item.product_slug,
+        listing_id: item.id,
+        vendor_name: item.vendor_name,
+        name: item.title,
+        image_public_id: item.image_public_id,
+        from_price_ngwee: item.price_ngwee,
+      },
+    ];
+  });
+  return <RelatedProducts items={items.slice(0, 4)} locale={locale} labels={labels} />;
+}
+
 export default async function ProductPage({ params, searchParams }: PageProps) {
   const { locale, slug } = await params;
   const { listing: listingId } = await searchParams;
@@ -778,9 +832,11 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
   return (
     // Shop layout already provides the page <main> landmark — avoid nesting.
     <div id="pdp-top" className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-2 md:py-4">
-      <Suspense fallback={null}>
-        <PdpProductJsonLd product={product} locale={locale} productId={product.id} />
-      </Suspense>
+      {hasOffers ? (
+        <Suspense fallback={null}>
+          <PdpProductJsonLd product={product} locale={locale} productId={product.id} />
+        </Suspense>
+      ) : null}
       <JsonLdScript data={breadcrumbJsonLd} />
       <LazyProductViewTracker
         productId={product.id}
@@ -1029,6 +1085,16 @@ export default async function ProductPage({ params, searchParams }: PageProps) {
             browseLabel={t("pdp.noSellers.browseCta")}
             browseHref={`/${locale}/c/all`}
           />
+          {productCategory ? (
+            <Suspense fallback={null}>
+              <AvailableAlternatives
+                category={productCategory.path}
+                slug={product.slug}
+                locale={locale}
+                labels={{ ...relatedCardLabels, heading: relatedCardLabels.similarHeading }}
+              />
+            </Suspense>
+          ) : null}
         </>
       )}
 

@@ -102,7 +102,7 @@ export function GalleryThumbnails({
               width={360}
               ratio="1/1"
               cloudName={cloudName}
-              className="h-full w-full object-contain"
+              className="h-full w-full product-photo"
             />
             {illustrationLabel && isIllustrationImage(image.publicId) ? (
               <span

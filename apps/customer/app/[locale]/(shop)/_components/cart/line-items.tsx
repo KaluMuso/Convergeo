@@ -132,7 +132,7 @@ export function CartLineItem({
         <CartLineThumb publicId={item.image_public_id} testId={`cart-thumb-${item.listing_id}`} />
         <div className="min-w-0">
           <h3
-            className="line-clamp-2 break-words text-sm font-medium text-text outline-none focus-visible:shadow-focusRing"
+            className="break-words text-sm font-medium text-text outline-none focus-visible:shadow-focusRing"
             data-cart-line-focus
             tabIndex={-1}
           >

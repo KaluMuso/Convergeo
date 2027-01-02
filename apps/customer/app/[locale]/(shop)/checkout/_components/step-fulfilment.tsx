@@ -960,7 +960,9 @@ function IdentityCheckoutShell({
           >
             {labels.retry}
           </Button>
-          <Link href={cartPath}>{labels.backToCart}</Link>
+          <Link className="inline-flex min-h-11 items-center px-2" href={cartPath}>
+            {labels.backToCart}
+          </Link>
         </div>
       ) : null}
 
@@ -982,7 +984,10 @@ function IdentityCheckoutShell({
       {step === 1 && overCodCap && labels.overCodCap ? (
         <div role="status" className="space-y-2" data-testid="checkout-over-cod-cap">
           <p className="font-body text-sm text-danger">{labels.overCodCap(overCodCap)}</p>
-          <Link href={cartPath} className="font-body text-sm underline">
+          <Link
+            href={cartPath}
+            className="inline-flex min-h-11 items-center font-body text-sm underline"
+          >
             {labels.backToCart}
           </Link>
         </div>

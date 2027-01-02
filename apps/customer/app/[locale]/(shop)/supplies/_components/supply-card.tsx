@@ -36,7 +36,7 @@ export function SupplyCard({ locale, item, cloudName, labels }: SupplyCardProps)
               ratio={1}
               cloudName={cloudName}
               sizes="(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 25vw"
-              className="h-full w-full rounded-none object-cover"
+              className="h-full w-full rounded-none product-photo"
             />
           ) : null}
         </div>

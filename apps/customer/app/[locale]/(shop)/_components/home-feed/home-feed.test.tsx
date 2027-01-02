@@ -222,6 +222,12 @@ describe("FeedSectionView", () => {
   });
 });
 
+const fourProducts = Array.from({ length: 4 }, (_, i) => ({
+  ...listing,
+  id: String(i),
+  product_slug: "phone-" + i,
+}));
+
 describe("HomeFeed infinite loading", () => {
   it("loads the next page when the sentinel intersects and shows an end state", async () => {
     fetchFeedPage.mockResolvedValueOnce({
@@ -230,7 +236,7 @@ describe("HomeFeed infinite loading", () => {
           id: "s2",
           key: "trending_now",
           title: "Trending",
-          listings: [listing],
+          listings: fourProducts,
         }),
       ],
       carousel: [],
@@ -253,12 +259,12 @@ describe("HomeFeed infinite loading", () => {
       expect(screen.getByRole("heading", { name: "Trending" })).toBeInTheDocument(),
     );
     expect(fetchFeedPage).toHaveBeenCalledWith("v1.4", "en", null);
-    // Two products in total: too few for an "all caught up" claim.
+    // Four products in total: too few for an "all caught up" claim.
     expect(screen.queryByTestId("home-feed-end")).not.toBeInTheDocument();
   });
 
   it("shows the end state once at least 8 products were shown", async () => {
-    const many = Array.from({ length: 4 }, (_, i) => ({ ...listing, id: `l-${i}` }));
+    const many = fourProducts;
     fetchFeedPage.mockResolvedValueOnce({
       sections: [
         section({
@@ -346,9 +352,34 @@ describe("shouldUseAdminFeed", () => {
     );
   });
 
+  it("counts distinct real products and shops before replacing the new arrivals", () => {
+    const use = (row: FeedSection) =>
+      shouldUseAdminFeed({ sections: [row], carousel: [], next_cursor: null }, closed);
+    expect(
+      use(
+        section({
+          listings: [...fourProducts.slice(1), listing, listing].map((item) => ({
+            ...item,
+            product_slug: "same",
+          })),
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      use(
+        section({
+          listings: [...fourProducts.slice(1), { ...listing, image_public_id: "demo/phone" }],
+        }),
+      ),
+    ).toBe(false);
+    const vendors = ["a", "b", "c"].map((id) => ({ id })) as FeedSection["vendors"];
+    expect(use(section({ vendors: vendors.slice(1) }))).toBe(false);
+    expect(use(section({ vendors }))).toBe(true);
+  });
+
   it("uses the feed when a visible section exists", () => {
     const visible = [section({ id: "p", section_type: "rule" })];
-    const withListing = [{ ...visible[0]!, listings: [{ id: "l1" } as never] }];
+    const withListing = [{ ...visible[0]!, listings: fourProducts }];
     expect(
       shouldUseAdminFeed({ sections: withListing, carousel: [], next_cursor: null }, closed),
     ).toBe(true);

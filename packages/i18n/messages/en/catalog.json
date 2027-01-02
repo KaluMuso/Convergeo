@@ -13,7 +13,7 @@
     "resultsUnknown": "Listing count unavailable",
     "childCategories": "Shop by subcategory",
     "emptyTitle": "Nothing here yet",
-    "emptyBodyNoFilters": "Sellers are joining every week. Browse categories or check back soon.",
+    "emptyBodyNoFilters": "Try another category or check back later.",
     "emptyBodyFiltered": "Clear your filters, or look in another category.",
     "emptyBody": "Clear your filters, or look in another category.",
     "unavailableTitle": "We couldn't load this page",
@@ -101,18 +101,18 @@
     "meta": {
       "title": "Shop products, services & events in Zambia",
       "titleProducts": "Shop products in Zambia",
-      "description": "Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery."
+      "description": "Compare products, prices and sellers on Convergeo. Find delivery and pickup options in Lusaka."
     },
     "serviceBar": {
       "ariaLabel": "Delivery and pickup information",
-      "message": "Online payments are held by Convergeo until you confirm delivery · Lusaka delivery"
+      "message": "Lusaka delivery · Pickup where available"
     },
     "merchPreview": {
       "banner": "Draft preview — merchandising changes are not live until you publish in admin."
     },
     "hero": {
       "eyebrow": "Zambia's marketplace",
-      "fallbackTitle": "Shop products from trusted Lusaka sellers",
+      "fallbackTitle": "Shop products from Lusaka sellers",
       "fallbackSubtitle": "Find sellers near you. Lusaka delivery; pickup where the shop offers it.",
       "primaryCta": "Start browsing",
       "secondaryCta": "Sell on Convergeo",
@@ -283,18 +283,18 @@
         "title": "Popular now",
         "loadMore": "Load more",
         "moreLoaded": "{count} more items loaded.",
-        "unavailableTitle": "Popular picks unavailable",
+        "unavailableTitle": "Products unavailable",
         "unavailableBody": "We could not load these products right now. Try again shortly.",
         "unavailableRetry": "Try again",
-        "emptyTitle": "New products are on the way",
-        "emptyBody": "Sellers are listing more every week. Meanwhile, browse categories or start selling.",
+        "emptyTitle": "No products listed yet",
+        "emptyBody": "Browse categories or check back later.",
         "emptyCta": "Sell on Convergeo"
       }
     },
     "trustStrip": {
       "ariaLabel": "Why shop on Convergeo",
-      "cod": "Mobile Money escrow · Pay safely online",
-      "verified": "Verified sellers",
+      "cod": "Payment options at checkout",
+      "verified": "Seller profiles",
       "lusaka": "Lusaka delivery",
       "returns": "Returns policy"
     },
@@ -598,7 +598,10 @@
         "total": "Total you pay",
         "totalUnknown": "—",
         "momo": "Pay with Mobile Money (MTN or Airtel)",
-        "codSuffix": "or cash on delivery"
+        "codSuffix": "or cash on delivery",
+        "online": "Pay with Mobile Money or card.",
+        "atCheckout": "Check available payment methods at checkout.",
+        "cashEligible": "Cash on delivery may be available for eligible orders."
       },
       "priceDrop": {
         "heading": "Tell me if the price drops",

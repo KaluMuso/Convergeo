@@ -230,7 +230,7 @@ export function VendorGroups({
                       data-testid={`cart-offer-gift-${gift.listing_id}`}
                     >
                       <div className="min-w-0">
-                        <p className="m-0 truncate text-sm font-medium text-text">
+                        <p className="m-0 break-words text-sm font-medium text-text">
                           {(labels.offerGift ?? "")
                             .replace("{title}", gift.title ?? "")
                             .replace("{qty}", String(gift.qty))}
@@ -517,7 +517,7 @@ function CartPageBody({
   const [checkoutCtaFullyVisible, setCheckoutCtaFullyVisible] = useState(false);
   const [deliveryNoticeClear, setDeliveryNoticeClear] = useState(false);
   const stickyBarSuppressed = checkoutCtaFullyVisible || !deliveryNoticeClear;
-  /** Phones: tab bar (56px) + sticky total/checkout bar (~80px). IO margins must stay px-only. */
+  /** Leave one control row (56px) above the checkout bar (~80px) before showing it. */
   const cartStickyBottomInsetPx = 136;
 
   // Ask FAB: hide while the full order-summary panel overlaps the floating buttons.
@@ -542,7 +542,7 @@ function CartPageBody({
   }, [hasSummary]);
 
   // Phone bar: tuck away (invisible, still reserving height) once the summary
-  // checkout button is fully clear of the bottom tab bar.
+  // checkout button is clear of the bottom edge.
   useEffect(() => {
     if (!hasSummary || typeof IntersectionObserver === "undefined") {
       return;
@@ -899,7 +899,7 @@ function CartPageBody({
           // full breakdown follows in the page.
           <div
             ref={summaryRef}
-            className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px))] z-20 flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-2 shadow-2 lg:hidden${
+            className={`sticky bottom-0 z-20 -mx-3 sm:-mx-4 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2 lg:hidden${
               stickyBarSuppressed ? " invisible pointer-events-none" : ""
             }`}
             data-testid="cart-sticky-bar"
@@ -978,7 +978,7 @@ function CartPageBody({
                 {formatK(cart.subtotal_ngwee + (cart.platform_fee_ngwee ?? 0))}
               </span>
             </div>
-            {cart.online_payments_open === false ? null : (
+            {cart.online_payments_open !== true ? null : (
               <ol
                 aria-label={labels.escrowTeaser}
                 data-testid="cart-escrow-ladder"
