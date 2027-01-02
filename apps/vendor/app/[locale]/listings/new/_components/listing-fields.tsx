@@ -92,6 +92,7 @@ export type ListingFieldLabels = {
   unitStepHelp: string;
   unitStepInvalid: string;
   minStepsLabel: string;
+  minStepsHelp: string;
   conditionLabel: string;
   conditionNew: string;
   conditionRefurbished: string;
@@ -445,6 +446,7 @@ export function ListingFields({
           <FormField
             id={listingFieldDomId("min_steps")}
             label={labels.minStepsLabel}
+            helpText={labels.minStepsHelp}
             errorMessage={errors.min_steps}
           >
             <Input

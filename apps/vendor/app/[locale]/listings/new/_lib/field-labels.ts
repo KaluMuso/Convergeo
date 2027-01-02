@@ -28,6 +28,7 @@ export function buildListingFieldLabels(t: Translate): ListingFieldLabels {
     unitStepHelp: t("listings.fields.unitStepHelp"),
     unitStepInvalid: t("listings.fields.unitStepInvalid"),
     minStepsLabel: t("listings.fields.minStepsLabel"),
+    minStepsHelp: t("listings.fields.minStepsHelp"),
     conditionLabel: t("listings.fields.conditionLabel"),
     conditionNew: t("listings.fields.conditionNew"),
     conditionRefurbished: t("listings.fields.conditionRefurbished"),
