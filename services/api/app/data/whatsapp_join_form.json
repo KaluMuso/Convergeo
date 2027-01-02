@@ -1,0 +1,280 @@
+{
+  "version": "7.3",
+  "screens": [
+    {
+      "id": "START",
+      "title": "Join Convergeo",
+      "data": {},
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "RadioButtonsGroup",
+            "name": "kind",
+            "label": "What do you do?",
+            "required": true,
+            "data-source": [
+              {
+                "id": "shop",
+                "title": "Shop or market"
+              },
+              {
+                "id": "services",
+                "title": "Services"
+              },
+              {
+                "id": "events",
+                "title": "Events"
+              },
+              {
+                "id": "wholesale",
+                "title": "Wholesale or maker"
+              },
+              {
+                "id": "delivery",
+                "title": "Delivery"
+              }
+            ]
+          },
+          {
+            "type": "Footer",
+            "label": "Next",
+            "on-click-action": {
+              "name": "navigate",
+              "payload": {
+                "kind": "${form.kind}"
+              },
+              "next": {
+                "type": "screen",
+                "name": "DETAILS"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "DETAILS",
+      "title": "Your business",
+      "data": {
+        "kind": {
+          "type": "string",
+          "__example__": "shop"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextSubheading",
+            "text": "What do you mainly offer?"
+          },
+          {
+            "type": "Dropdown",
+            "name": "offer",
+            "label": "Main offer",
+            "required": true,
+            "data-source": [
+              {
+                "id": "Food",
+                "title": "Food"
+              },
+              {
+                "id": "Clothing",
+                "title": "Clothing"
+              },
+              {
+                "id": "Home goods",
+                "title": "Home goods"
+              },
+              {
+                "id": "Repairs",
+                "title": "Repairs"
+              },
+              {
+                "id": "Beauty",
+                "title": "Beauty"
+              },
+              {
+                "id": "Entertainment",
+                "title": "Entertainment"
+              },
+              {
+                "id": "Transport",
+                "title": "Transport"
+              },
+              {
+                "id": "Other",
+                "title": "Other"
+              }
+            ]
+          },
+          {
+            "type": "Dropdown",
+            "name": "town",
+            "label": "Which town?",
+            "required": true,
+            "data-source": [
+              {
+                "id": "Lusaka",
+                "title": "Lusaka"
+              },
+              {
+                "id": "Kitwe",
+                "title": "Kitwe"
+              },
+              {
+                "id": "Ndola",
+                "title": "Ndola"
+              },
+              {
+                "id": "Livingstone",
+                "title": "Livingstone"
+              },
+              {
+                "id": "Kabwe",
+                "title": "Kabwe"
+              },
+              {
+                "id": "Chipata",
+                "title": "Chipata"
+              },
+              {
+                "id": "Other",
+                "title": "Other"
+              }
+            ]
+          },
+          {
+            "type": "Footer",
+            "label": "Next",
+            "on-click-action": {
+              "name": "navigate",
+              "payload": {
+                "kind": "${data.kind}",
+                "offer": "${form.offer}",
+                "town": "${form.town}"
+              },
+              "next": {
+                "type": "screen",
+                "name": "SUMMARY"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "SUMMARY",
+      "title": "Your choices",
+      "terminal": true,
+      "data": {
+        "kind": {
+          "type": "string",
+          "__example__": "shop"
+        },
+        "offer": {
+          "type": "string",
+          "__example__": "Food"
+        },
+        "town": {
+          "type": "string",
+          "__example__": "Lusaka"
+        }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          {
+            "type": "TextBody",
+            "text": "${data.offer}"
+          },
+          {
+            "type": "TextBody",
+            "text": "${data.town}"
+          },
+          {
+            "type": "TextBody",
+            "text": "Send ID photos only on the website, never on WhatsApp."
+          },
+          {
+            "type": "Switch",
+            "value": "${data.kind}",
+            "cases": {
+              "shop": [
+                {
+                  "type": "TextSubheading",
+                  "text": "Shop or market"
+                },
+                {
+                  "type": "RichText",
+                  "text": "[Register](https://vendor.vergeo5.com/en/signup?type=shop&src=whatsapp-form)"
+                }
+              ],
+              "services": [
+                {
+                  "type": "TextSubheading",
+                  "text": "Services"
+                },
+                {
+                  "type": "TextBody",
+                  "text": "Bookings are not open yet."
+                },
+                {
+                  "type": "RichText",
+                  "text": "[Register](https://vendor.vergeo5.com/en/signup?type=services&src=whatsapp-form)"
+                }
+              ],
+              "events": [
+                {
+                  "type": "TextSubheading",
+                  "text": "Events"
+                },
+                {
+                  "type": "TextBody",
+                  "text": "Bookings are not open yet."
+                },
+                {
+                  "type": "RichText",
+                  "text": "[Register](https://vendor.vergeo5.com/en/signup?type=events&src=whatsapp-form)"
+                }
+              ],
+              "wholesale": [
+                {
+                  "type": "TextSubheading",
+                  "text": "Wholesale or maker"
+                },
+                {
+                  "type": "RichText",
+                  "text": "[Register](https://vendor.vergeo5.com/en/signup?type=wholesale&src=whatsapp-form)"
+                }
+              ],
+              "delivery": [
+                {
+                  "type": "TextSubheading",
+                  "text": "Delivery"
+                },
+                {
+                  "type": "RichText",
+                  "text": "[Register](https://vendor.vergeo5.com/en/signup?type=delivery&src=whatsapp-form)"
+                }
+              ]
+            }
+          },
+          {
+            "type": "Footer",
+            "label": "Finish",
+            "on-click-action": {
+              "name": "complete",
+              "payload": {
+                "kind": "${data.kind}",
+                "offer": "${data.offer}",
+                "town": "${data.town}"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
