@@ -46,18 +46,19 @@ const cardLabels = {
 
 const labels = {
   title: "Popular now",
+  fallbackTitle: "New on Convergeo",
   loadMore: "Load more",
   loading: "Loading…",
   moreLoaded: "{count} more items loaded.",
   endOfResults: "You're all caught up",
   loadError: "Couldn't load more right now.",
   retry: "Try again",
-  unavailableTitle: "Popular picks unavailable",
+  unavailableTitle: "Products unavailable",
   unavailableBody: "We could not load these products right now.",
   unavailableRetry: "Try again",
   empty: {
-    title: "New products are on the way",
-    body: "Sellers are listing more every week.",
+    title: "No products listed yet",
+    body: "Browse categories or check back later.",
     cta: "Sell on Convergeo",
   },
 };
@@ -91,8 +92,8 @@ describe("HomeListingStream", () => {
       />,
     );
     expect(screen.getByTestId("home-stream-unavailable")).toBeInTheDocument();
-    expect(screen.getByText("Popular now")).toBeInTheDocument();
-    expect(screen.getByText("Popular picks unavailable")).toBeInTheDocument();
+    expect(screen.getByText("New on Convergeo")).toBeInTheDocument();
+    expect(screen.getByText("Products unavailable")).toBeInTheDocument();
     expect(screen.getByTestId("home-stream-unavailable-retry")).toHaveAttribute("href", "/en");
   });
 
@@ -126,6 +127,34 @@ describe("HomeListingStream", () => {
     );
     expect(container).toBeEmptyDOMElement();
     expect(screen.queryByTestId("home-stream-empty")).not.toBeInTheDocument();
+  });
+
+  it.each([3, 4])("only calls four distinct available products popular (%i shown)", (count) => {
+    const items = Array.from({ length: count }, (_, i) => ({
+      id: String(i),
+      product_slug: String(i),
+      in_stock: true,
+      image_public_id: null,
+      title: "Phone",
+      vendor_name: "Shop",
+      price_ngwee: 100,
+      condition: "new",
+      rating: 0,
+      review_count: 0,
+      distance_m: null,
+    }));
+    render(
+      <HomeListingStream
+        stream={{ status: "ok", page: { items, next_cursor: null } }}
+        sectionListingIds={[]}
+        locale="en"
+        cardLabels={cardLabels}
+        labels={labels}
+      />,
+    );
+    expect(screen.getByRole("heading")).toHaveTextContent(
+      count === 4 ? "Popular now" : "New on Convergeo",
+    );
   });
 
   it("keeps the client stream when a next cursor remains", () => {

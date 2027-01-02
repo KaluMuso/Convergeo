@@ -24,7 +24,7 @@
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
       "fallbackSubtitle": "⚠ Fikulanisheni abacushi no mitengo. Delivery ya Lusaka; pickup ilyo shop ipeela.",
-      "fallbackTitle": "Shiteni ifintu ku bashitisha ba mu Lusaka abacetekelwa",
+      "fallbackTitle": "⚠ Shop products from Lusaka sellers",
       "placeholder": {
         "subtitle": "Storefront yenu ya config ileisa apa ilyo merchandising slots fyaya live.",
         "title": "⚠ Mwaiseni pa Convergeo"
@@ -74,17 +74,17 @@
       }
     },
     "meta": {
-      "description": "⚠ Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery.",
+      "description": "⚠ Compare products, prices and sellers on Convergeo. Find delivery and pickup options in Lusaka.",
       "title": "Sanga Zambia",
       "titleProducts": "Shiteni ifintu mu Zambia"
     },
     "serviceBar": {
       "ariaLabel": "Amashiwi ya delivery no pickup",
-      "message": "⚠ Online payments are held by Convergeo until you confirm delivery · Lusaka delivery"
+      "message": "⚠ Lusaka delivery · Pickup where available"
     },
     "rails": {
       "departmentTitle": "Ifyapya mu {category}",
-      "newTitle": "⚠ Ifyapya pa Convergeo",
+      "newTitle": "⚠ New on Convergeo",
       "services": {
         "fromPrice": "Ukufuma",
         "noReviews": "Provider umupya",
@@ -157,15 +157,16 @@
         "title": "Popular now",
         "loadMore": "Load more",
         "moreLoaded": "{count} more items loaded.",
-        "emptyTitle": "New products are on the way",
-        "emptyBody": "Sellers are listing more every week. Meanwhile, browse categories or start selling.",
-        "emptyCta": "Shitisheni pa Convergeo"
+        "emptyTitle": "⚠ No products listed yet",
+        "emptyBody": "⚠ Browse categories or check back later.",
+        "emptyCta": "Shitisheni pa Convergeo",
+        "unavailableTitle": "⚠ Products unavailable"
       }
     },
     "trustStrip": {
       "ariaLabel": "⚠ Why shop on Convergeo",
-      "cod": "⚠ Mobile Money escrow · Pay safely online",
-      "verified": "⚠ Verified sellers",
+      "cod": "⚠ Payment options at checkout",
+      "verified": "⚠ Seller profiles",
       "lusaka": "⚠ Lusaka delivery",
       "returns": "⚠ Returns policy"
     },
@@ -458,7 +459,10 @@
         "total": "Umuyanda wanu wonse",
         "totalUnknown": "Takwaisa",
         "momo": "Lipileni na Mobile Money (MTN nangu Airtel)",
-        "codSuffix": "nangu cash pa delivery"
+        "codSuffix": "nangu cash pa delivery",
+        "online": "⚠ Pay with Mobile Money or card.",
+        "atCheckout": "⚠ Check available payment methods at checkout.",
+        "cashEligible": "⚠ Cash on delivery may be available for eligible orders."
       },
       "priceDrop": {
         "heading": "⚠ Tell me if the price drops",
@@ -512,7 +516,7 @@
       }
     },
     "defaultCategory": "Ifintu fyonse",
-    "emptyBodyNoFilters": "Abacushi bakwisa bululu umuli umo. Langeni categories nangu bweleni limbi.",
+    "emptyBodyNoFilters": "⚠ Try another category or check back later.",
     "emptyBodyFiltered": "Wesheni ukufuta filters nangu loleni category yambi.",
     "emptyBody": "Wesheni ukufuta filters nangu loleni category yambi.",
     "emptyTitle": "Takwaba listings",

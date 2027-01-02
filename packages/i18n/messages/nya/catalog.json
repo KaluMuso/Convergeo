@@ -24,7 +24,7 @@
       "escrowStep3": "⚠ You pay on arrival",
       "eyebrow": "Marketplace ya Zambia",
       "fallbackSubtitle": "⚠ Fananizani ogulitsa ndi mitengo. Delivery ku Lusaka; pickup pomwe shop imapereka.",
-      "fallbackTitle": "Gulani zinthu kwa ogulitsa odalirika a mu Lusaka",
+      "fallbackTitle": "⚠ Shop products from Lusaka sellers",
       "placeholder": {
         "subtitle": "Storefront yanu ya config idzaonekera apa pamene merchandising slots ziyamba.",
         "title": "⚠ Takulandirani ku Convergeo"
@@ -74,17 +74,17 @@
       }
     },
     "meta": {
-      "description": "⚠ Compare sellers and prices across Zambia on Convergeo — Mobile Money, card and escrow, Lusaka delivery.",
+      "description": "⚠ Compare products, prices and sellers on Convergeo. Find delivery and pickup options in Lusaka.",
       "title": "Pezani Zambia",
       "titleProducts": "Gulani zinthu mu Zambia"
     },
     "serviceBar": {
       "ariaLabel": "Zambiri za delivery ndi pickup",
-      "message": "⚠ Online payments are held by Convergeo until you confirm delivery · Lusaka delivery"
+      "message": "⚠ Lusaka delivery · Pickup where available"
     },
     "rails": {
       "departmentTitle": "Zatsopano mu {category}",
-      "newTitle": "⚠ Zatsopano pa Convergeo",
+      "newTitle": "⚠ New on Convergeo",
       "services": {
         "fromPrice": "Kuyambira",
         "noReviews": "Provider watsopano",
@@ -157,15 +157,16 @@
         "title": "Popular now",
         "loadMore": "Load more",
         "moreLoaded": "{count} more items loaded.",
-        "emptyTitle": "New products are on the way",
-        "emptyBody": "Sellers are listing more every week. Meanwhile, browse categories or start selling.",
-        "emptyCta": "Gulitsani pa Convergeo"
+        "emptyTitle": "⚠ No products listed yet",
+        "emptyBody": "⚠ Browse categories or check back later.",
+        "emptyCta": "Gulitsani pa Convergeo",
+        "unavailableTitle": "⚠ Products unavailable"
       }
     },
     "trustStrip": {
       "ariaLabel": "⚠ Why shop on Convergeo",
-      "cod": "⚠ Mobile Money escrow · Pay safely online",
-      "verified": "⚠ Verified sellers",
+      "cod": "⚠ Payment options at checkout",
+      "verified": "⚠ Seller profiles",
       "lusaka": "⚠ Lusaka delivery",
       "returns": "⚠ Returns policy"
     },
@@ -458,7 +459,10 @@
         "total": "Ndalama zonse zomwe mulipira",
         "totalUnknown": "Sikudziwika",
         "momo": "Lipirani ndi Mobile Money (MTN kapena Airtel)",
-        "codSuffix": "kapena ndalama pa delivery"
+        "codSuffix": "kapena ndalama pa delivery",
+        "online": "⚠ Pay with Mobile Money or card.",
+        "atCheckout": "⚠ Check available payment methods at checkout.",
+        "cashEligible": "⚠ Cash on delivery may be available for eligible orders."
       },
       "priceDrop": {
         "heading": "⚠ Tell me if the price drops",
@@ -512,7 +516,7 @@
       }
     },
     "defaultCategory": "Zinthu zonse",
-    "emptyBodyNoFilters": "Amalonda akubwera tsiku ndi tsiku. Yang'anani ma-category kapena bwerani posachedwa.",
+    "emptyBodyNoFilters": "⚠ Try another category or check back later.",
     "emptyBodyFiltered": "Yesani kuchotsa ma-filters kapena yang'anani category ina.",
     "emptyBody": "Yesani kuchotsa ma-filters kapena yang'anani category ina.",
     "emptyTitle": "Palibe ma-listings",

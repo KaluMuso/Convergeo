@@ -115,7 +115,7 @@ describe("HomeHero fallback", () => {
     );
 
     expect(screen.getByTestId("hero-default")).toBeInTheDocument();
-    expect(screen.getByText("Shop products from trusted Lusaka sellers")).toBeInTheDocument();
+    expect(screen.getByText("Shop products from Lusaka sellers")).toBeInTheDocument();
   });
 
   it("shows the default hero for a slot saved as a carousel", () => {
@@ -141,7 +141,7 @@ describe("HomeHero fallback", () => {
     );
 
     expect(screen.getByTestId("hero-editorial-light")).toBeInTheDocument();
-    expect(screen.getByText("Shop products from trusted Lusaka sellers")).toBeInTheDocument();
+    expect(screen.getByText("Shop products from Lusaka sellers")).toBeInTheDocument();
     expect(screen.queryByText("Welcome to Convergeo")).not.toBeInTheDocument();
     expect(
       screen.queryByText(
@@ -164,7 +164,7 @@ describe("HomeHero fallback", () => {
       />,
     );
 
-    expect(screen.getByText("Shop products from trusted Lusaka sellers")).toBeInTheDocument();
+    expect(screen.getByText("Shop products from Lusaka sellers")).toBeInTheDocument();
     expect(screen.queryByText("Welcome to Convergeo")).not.toBeInTheDocument();
   });
 });

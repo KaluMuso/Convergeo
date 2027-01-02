@@ -19,6 +19,7 @@ import { getStorefrontAvailability } from "../../../lib/storefront-availability"
 
 import { BannerRow } from "./_components/banner-row";
 import { CategoryGrid } from "./_components/category-grid";
+import { isDemoListingPublicId } from "./_components/demo-listing";
 import { productCountTemplates } from "./_components/directory/product-count";
 import { buildVendorLadderLabels } from "./_components/directory/vendor-ladder-labels";
 import { EventsRow } from "./_components/events-row";
@@ -36,7 +37,13 @@ import {
   type HomeDefaultData,
 } from "./_components/home-default";
 import { HomeEmptyRails } from "./_components/home-empty-rails";
-import { shouldUseAdminFeed } from "./_components/home-feed/feed-types";
+import {
+  MIN_SHOPS,
+  enoughProducts,
+  mapFeedListing,
+  restrictFeedSections,
+  shouldUseAdminFeed,
+} from "./_components/home-feed/feed-types";
 import {
   buildFeedLabels,
   HomeFeed,
@@ -285,6 +292,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
 
   const streamLabels = {
     title: t("home.feed.stream.title"),
+    fallbackTitle: t("home.rails.newTitle"),
     loadMore: t("home.feed.stream.loadMore"),
     loading: t("home.feed.loadingMore"),
     moreLoaded: raw("home.feed.stream.moreLoaded"),
@@ -318,7 +326,7 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
 
   async function HomeDealsSection() {
     const defaultData = eagerDefault ?? (await defaultPromise);
-    // Existing GET /deals only; hides itself when there are no live deals.
+    if (!enoughProducts(defaultData.deals)) return null;
     return (
       <HomeProductRail
         id="home-rail-deals"
@@ -340,40 +348,60 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
       fetchPilotHideConfig(),
     ]);
     const fullPlan = planHomeLayout(merch.slots, merch.categories, defaultData);
+    const visibleSections = restrictFeedSections(feedPage.sections, availability);
+    const showNew = !visibleSections.some((section) => section.listings.length > 0);
+    const arrivals = defaultData.newest.filter(
+      (item) => !isDemoListingPublicId(item.imagePublicId),
+    );
+    // If the catalogue request failed, keep the small feed useful without a ranking claim.
+    const newest = arrivals.length
+      ? arrivals
+      : feedPage.sections
+          .flatMap((section) => section.listings)
+          .filter((item) => item.in_stock && !isDemoListingPublicId(item.image_public_id))
+          .map(mapFeedListing)
+          .filter((item, index, all) => all.findIndex((other) => other.id === item.id) === index)
+          .slice(0, 8);
     const homeIsEmpty =
       !useAdminFeed &&
-      !fullPlan.showDefaultRails &&
-      defaultData.deals.length === 0 &&
-      !(streamLoad.status === "ok" && streamLoad.page.items.length > 0);
+      newest.length === 0 &&
+      !enoughProducts(defaultData.deals) &&
+      defaultData.topVendors.length < MIN_SHOPS &&
+      !(
+        streamLoad.status === "ok" &&
+        streamLoad.page.items.some((item) => !isDemoListingPublicId(item.image_public_id))
+      );
 
     return (
       <>
-        {fullPlan.showDefaultRails && !useAdminFeed ? (
+        {showNew ? (
           <>
             <HomeProductRail
               id="home-rail-new"
               title={t("home.rails.newTitle")}
               viewAllHref={`/${locale}/c/all`}
               viewAllLabel={t("home.rails.viewAll")}
-              listings={defaultData.newest}
+              listings={newest}
               locale={locale}
               labels={railLabels}
               priorityCount={0}
             />
-            {defaultData.departmentRails.map((rail) => (
-              <HomeProductRail
-                key={rail.category.id}
-                id={`home-rail-${rail.category.slug}`}
-                title={t("home.rails.departmentTitle", {
-                  category: rail.category.name,
-                })}
-                viewAllHref={`/${locale}/c/${rail.category.slug}`}
-                viewAllLabel={t("home.rails.viewAll")}
-                listings={rail.listings}
-                locale={locale}
-                labels={railLabels}
-              />
-            ))}
+            {defaultData.departmentRails
+              .filter((rail) => enoughProducts(rail.listings))
+              .map((rail) => (
+                <HomeProductRail
+                  key={rail.category.id}
+                  id={`home-rail-${rail.category.slug}`}
+                  title={t("home.rails.departmentTitle", {
+                    category: rail.category.name,
+                  })}
+                  viewAllHref={`/${locale}/c/${rail.category.slug}`}
+                  viewAllLabel={t("home.rails.viewAll")}
+                  listings={rail.listings}
+                  locale={locale}
+                  labels={railLabels}
+                />
+              ))}
           </>
         ) : null}
 
@@ -443,7 +471,10 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
             availability={availability}
             locale={locale}
             labels={feedLabels}
-            streamFollows={streamLoad.status === "ok" && streamLoad.page.items.length > 0}
+            streamFollows={
+              streamLoad.status === "ok" &&
+              streamLoad.page.items.some((item) => !isDemoListingPublicId(item.image_public_id))
+            }
           />
         ) : null}
 
@@ -461,7 +492,9 @@ export default async function ShopHomePage({ params, searchParams }: PageProps) 
           /* "Popular now": first batch is SSR; only later pages load on the client. */
           <HomeListingStream
             stream={streamLoad}
-            sectionListingIds={listingIdsOf(feedPage.sections)}
+            sectionListingIds={
+              showNew ? newest.map((item) => item.id) : listingIdsOf(visibleSections)
+            }
             locale={locale}
             cardLabels={railLabels}
             labels={streamLabels}

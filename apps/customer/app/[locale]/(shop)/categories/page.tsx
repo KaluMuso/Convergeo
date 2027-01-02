@@ -1,4 +1,5 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
+import { CategoryIcon } from "@vergeo/ui/src/category-icon-map";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { PageHeader } from "@vergeo/ui/src/page-header";
 import { buildCanonicalAlternates, buildLocaleCanonical } from "@vergeo/ui/src/seo/json-ld";
@@ -87,8 +88,9 @@ export default async function CategoriesPage({ params }: PageProps) {
               <li key={category.id} className="min-w-0 space-y-2">
                 <Link
                   href={`/${locale}/c/${category.slug}`}
-                  className="inline-flex min-h-11 items-center py-1 font-display text-h3 text-display-ink transition-colors hover:text-primary focus-visible:shadow-focusRing focus-visible:outline-none"
+                  className="inline-flex min-h-11 items-center gap-2 py-1 font-display text-h3 text-display-ink transition-colors hover:text-primary focus-visible:shadow-focusRing focus-visible:outline-none"
                 >
+                  <CategoryIcon categorySlug={category.slug} size={32} />
                   {category.name}
                 </Link>
                 {category.children.length > 0 ? (

@@ -49,6 +49,20 @@ describe("Sell page names only what is switched on (#1735)", () => {
     expect(pageText(NOTHING_LIVE).match(CLOSED)).toBeNull();
   });
 
+  it("uses the live supplies rate for retail stationery even when wholesale is off", () => {
+    const { container } = render(
+      <CommissionTable
+        locale="en"
+        rates={[{ categoryKey: "supplies", ratePct: 7 }]}
+        t={(key, values) => (values ? String(values.rate) : t(key))}
+        live={NOTHING_LIVE}
+      />,
+    );
+    expect(container.querySelector('[data-category-key="stationery"]')?.textContent).toBe(
+      "Office & stationery7",
+    );
+  });
+
   it("treats a missing reading as off", () => {
     expect(pageText(undefined).match(CLOSED)).toBeNull();
   });

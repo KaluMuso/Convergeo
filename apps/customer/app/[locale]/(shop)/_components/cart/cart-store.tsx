@@ -78,6 +78,22 @@ export function useCartStore() {
   return state;
 }
 
+/** The cart reports the same online switch used by checkout for both card and MoMo. */
+export function useOnlinePaymentsOpen() {
+  const { cart, loadError } = useCartStore();
+  return !loadError && cart?.online_payments_open === true;
+}
+
+export function OnlinePaymentCopy({
+  children,
+  fallback = null,
+}: {
+  children: ReactNode;
+  fallback?: ReactNode;
+}) {
+  return useOnlinePaymentsOpen() ? children : fallback;
+}
+
 export type CartNavTriggerProps = {
   labels: Pick<MiniCartLabels, "openCart">;
   cartIcon: ReactNode;

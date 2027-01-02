@@ -249,7 +249,7 @@ describe("HomeHeroBand", () => {
     expect(screen.getByTestId("hero-carousel")).toHaveAttribute("aria-roledescription", "carousel");
     expect(screen.getByTestId("home-hero-brand")).toHaveTextContent("Convergeo");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /Shop products from trusted Lusaka sellers/i,
+      /Shop products from Lusaka sellers/i,
     );
     expect(screen.getByTestId("hero-carousel-slide-0").querySelector("img")).not.toBeNull();
     expect(screen.queryByText("You pay")).not.toBeInTheDocument();
@@ -438,35 +438,35 @@ describe("HomeVendorsRail", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders a vendor card when populated", () => {
+  it.each([2, 3])("only ranks shops once there are three (%i shops)", (count) => {
     render(
       <HomeVendorsRail
         id="home-rail-vendors"
         title="Top vendors"
         viewAllHref="/en/directory"
         viewAllLabel="View all"
-        vendors={[
-          {
-            id: "v1",
-            slug: "kabwata",
-            displayName: "Kabwata Electronics",
-            logoUrl: null,
-            preferredBadge: true,
-            kycTier: 2,
-            commercialTier: "gold",
-            verified: true,
-            landmark: "Lusaka",
-            categories: ["electronics"],
-            ratingAvg: 4.6,
-            ratingCount: 12,
-            listingCount: 30,
-          },
-        ]}
+        vendors={Array.from({ length: count }, (_, index) => ({
+          id: String(index),
+          slug: `kabwata-${index}`,
+          displayName: "Kabwata Electronics",
+          logoUrl: null,
+          preferredBadge: true,
+          kycTier: 2,
+          commercialTier: "gold",
+          verified: true,
+          landmark: "Lusaka",
+          categories: ["electronics"],
+          ratingAvg: 4.6,
+          ratingCount: 12,
+          listingCount: 30,
+        }))}
         locale="en"
         labels={vendorsRailLabels}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Top vendors" })).toBeInTheDocument();
-    expect(screen.getByTestId("vendor-card")).toBeInTheDocument();
+    expect(screen.queryAllByRole("heading", { name: "Top vendors" })).toHaveLength(
+      count === 3 ? 1 : 0,
+    );
+    expect(screen.queryAllByTestId("vendor-card")).toHaveLength(count === 3 ? 3 : 0);
   });
 });

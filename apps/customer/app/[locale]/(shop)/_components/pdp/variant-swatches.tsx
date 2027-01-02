@@ -61,7 +61,7 @@ export function VariantSwatches({
                 width={360}
                 ratio="1/1"
                 cloudName={cloudName}
-                className="h-20 w-full object-contain"
+                className="h-20 w-full product-photo"
               />
             ) : (
               <span

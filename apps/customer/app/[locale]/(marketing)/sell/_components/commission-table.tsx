@@ -10,7 +10,6 @@ const ROW_NEEDS: Partial<Record<string, keyof SellLive>> = {
   services: "services",
   event_tickets: "events",
   free_events: "events",
-  supplies: "supplies",
 };
 
 type PitchTranslator = {
@@ -26,9 +25,14 @@ type CommissionTableProps = {
 
 export function CommissionTable({ locale, t, rates, live = NOTHING_LIVE }: CommissionTableProps) {
   const rows = buildCommissionTableRows(
-    rates.filter((rate) => {
+    // Retail stationery shares the supplies commission key even when wholesale is off.
+    rates.flatMap((rate) => {
+      if (rate.categoryKey === "supplies") {
+        const stationery = { ...rate, categoryKey: "stationery" };
+        return live.supplies ? [stationery, rate] : [stationery];
+      }
       const needs = ROW_NEEDS[rate.categoryKey];
-      return !needs || live[needs];
+      return !needs || live[needs] ? [rate] : [];
     }),
     locale,
     (categoryKey) => t(`commission.categories.${categoryKey}`),

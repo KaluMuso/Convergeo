@@ -27,6 +27,7 @@ import { SentryInit } from "../sentry-init";
 
 import { buildWhatsappLink } from "./(marketing)/contact/_components/config";
 import { type LegalTranslator } from "./(marketing)/legal/_components/legal-shell";
+import { OnlinePaymentCopy } from "./(shop)/_components/cart/cart-store";
 import { ChunkErrorRecovery } from "./_components/chunk-error-recovery";
 import { FooterDisplayPreferences } from "./_components/footer-display-preferences";
 import { LazyFloatingActions } from "./_components/lazy-floating-actions";
@@ -342,14 +343,16 @@ export default async function LocaleLayout({ children, params }: LayoutProps) {
                       appName={appName}
                       copyright={tLegal("footer.copyright", { year, appName })}
                       columns={footerColumns}
-                      paymentNote={tCommon("paymentTrust.footerPaymentNote")}
+                      paymentNote={
+                        <OnlinePaymentCopy fallback={tCommon("paymentTrust.atCheckout")}>
+                          {tCommon("paymentTrust.footerPaymentNote")}
+                        </OnlinePaymentCopy>
+                      }
                       tagline={
                         productsOnlyPilot
                           ? tCommon("meta.defaultDescriptionProducts")
                           : tCommon("meta.defaultDescription")
                       }
-                      // Pilot is cash on delivery only: no escrow claim site-wide.
-                      sealLabel={tCommon("paymentTrust.footerSeal")}
                       LinkComponent={SecondaryLink}
                       trailing={
                         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">

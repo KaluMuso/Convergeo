@@ -48,7 +48,7 @@ describe("SoldByVendorLabel", () => {
     expect(link.className).toMatch(/\bpb-2\.5\b/);
   });
 
-  it("default variant keeps the 24px tall link", () => {
+  it("default variant keeps the 44px tall link", () => {
     render(
       <SoldByVendorLabel
         template="Sold by {vendor}"
@@ -59,7 +59,7 @@ describe("SoldByVendorLabel", () => {
       />,
     );
 
-    expect(screen.getByTestId("vendor-link").className).toContain("min-h-6");
+    expect(screen.getByTestId("vendor-link").className).toContain("min-h-11");
   });
 
   it("renders plain text when no slug is present", () => {

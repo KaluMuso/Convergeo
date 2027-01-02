@@ -6,7 +6,7 @@
   "meta": {
     "defaultDescription": "Shop products, book services, and find events across Zambia on Convergeo — Zambia's multivendor marketplace.",
     "defaultTitle": "Convergeo — Shop, services & events in Zambia",
-    "defaultDescriptionProducts": "Shop products from trusted Lusaka sellers on Convergeo — Zambia's multivendor marketplace.",
+    "defaultDescriptionProducts": "Shop products from Lusaka sellers on Convergeo, a marketplace in Zambia.",
     "defaultTitleProducts": "Convergeo — Shop products in Zambia"
   },
   "common": {
@@ -126,7 +126,8 @@
   },
   "paymentTrust": {
     "footerSeal": "You pay → Held by Convergeo → Released",
-    "footerPaymentNote": "Mobile Money & cards with escrow"
+    "footerPaymentNote": "Mobile Money & cards with escrow",
+    "atCheckout": "See available payment methods at checkout."
   },
   "codTrust": {
     "line": "You pay on delivery → We deliver → You confirm"

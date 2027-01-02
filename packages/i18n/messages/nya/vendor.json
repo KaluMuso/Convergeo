@@ -107,14 +107,15 @@
       "footnote": "Rates may be reviewed quarterly. Free events stay at 0% forever.",
       "categories": {
         "electronics": "Electronics",
-        "home": "Home & living",
+        "home": "⚠ Home, living & light hardware",
         "fashion_beauty": "Fashion & beauty",
         "services": "Ntchito",
         "event_tickets": "Event tickets",
         "supplies": "Za business & wholesale",
         "groceries": "Groceries & staples",
         "default": "All other categories",
-        "free_events": "Free RSVP events"
+        "free_events": "Free RSVP events",
+        "stationery": "⚠ Office & stationery"
       },
       "rate": "{rate}%",
       "footnoteNow": "⚠ Rates may be reviewed quarterly."

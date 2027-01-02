@@ -472,7 +472,7 @@ export function StepFulfilment({
             >
               <div className="flex items-start justify-between gap-2">
                 <h3 className="min-w-0 flex-1 font-body text-base font-semibold text-text">
-                  <span className="line-clamp-2 break-words">{group.vendor_name}</span>
+                  <span className="break-words">{group.vendor_name}</span>
                 </h3>
                 <span className="shrink-0 font-mono text-sm text-text-2">
                   {formatK(group.subtotal_ngwee, { locale: `${locale}-ZM` })}

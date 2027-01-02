@@ -4,6 +4,7 @@
  * No server-only imports — this module is bundled into the client chunk.
  */
 import { repairServiceVerticalHref } from "../../../../../lib/shop-internal-href";
+import { isDemoListingPublicId } from "../demo-listing";
 
 import type { OfferBadge, OfferBadgeLabels } from "../offers/offer-badge";
 import type { CatalogListing } from "../plp/listing-grid";
@@ -219,6 +220,18 @@ export function localizeHref(href: string, locale: string): string {
 
 /** A "Trending now" rail needs at least this many products to look like a rail. */
 export const MIN_TRENDING_LISTINGS = 4;
+export const MIN_SHOPS = 3;
+
+// Count distinct products, not offers from different sellers of the same item.
+export function enoughProducts(items: readonly (FeedListingWire | CatalogListing)[]): boolean {
+  const products = new Set<string>();
+  for (const item of items) {
+    const { inStock, imagePublicId, productSlug, id } =
+      "in_stock" in item ? mapFeedListing(item) : item;
+    if (inStock && !isDemoListingPublicId(imagePublicId)) products.add(productSlug || id);
+  }
+  return products.size >= MIN_TRENDING_LISTINGS;
+}
 
 function isTrendingSection(section: FeedSection): boolean {
   return (
@@ -268,6 +281,9 @@ export function restrictFeedSections(
     )
     .map((section) => ({
       ...section,
+      listings: enoughProducts(section.listings) ? section.listings : [],
+      vendors:
+        new Set(section.vendors.map((shop) => shop.id)).size >= MIN_SHOPS ? section.vendors : [],
       services: availability.services ? section.services : [],
       events: availability.events ? section.events : [],
     }));

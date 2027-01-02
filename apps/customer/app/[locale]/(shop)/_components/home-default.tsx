@@ -14,6 +14,7 @@ import { dealToListing, fetchDeals } from "./deals-data";
 import { formatProductCount } from "./directory/product-count";
 import { vendorTrustForCard, type VendorLadderLabels } from "./directory/vendor-ladder-labels";
 import { VendorCoverImage } from "./directory/vendor-media";
+import { MIN_SHOPS } from "./home-feed/feed-types";
 import { HomeHeroCarousel } from "./home-hero-carousel-lazy";
 import { ListingGrid, type CatalogListing } from "./plp/listing-grid";
 
@@ -593,7 +594,7 @@ export function HomeVendorsRail({
   locale,
   labels,
 }: HomeVendorsRailProps) {
-  if (vendors.length === 0) {
+  if (new Set(vendors.map((vendor) => vendor.id)).size < MIN_SHOPS) {
     return null;
   }
 

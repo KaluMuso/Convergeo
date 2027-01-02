@@ -58,25 +58,26 @@ export function BuyerTrustPanel({
         <TrustGlyph path="M12 3 4.5 6v5.5c0 4.4 3.1 8.2 7.5 9.5 4.4-1.3 7.5-5.1 7.5-9.5V6L12 3Zm-3 9 2 2 4-4.5" />
         {sellerStatusLabel}
       </p>
-      {/* Escrow is the signature promise — the copper-ringed seal marks it everywhere. */}
-      <div className="flex items-start gap-3 rounded bg-primary-tint p-3 text-primary-deep">
-        <span aria-hidden className="ds-seal">
-          <svg
-            viewBox="0 0 24 24"
-            className="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M6 10V8a6 6 0 1 1 12 0v2M5 10h14v10H5zM12 14v2.5" />
-          </svg>
-        </span>
-        <p data-testid="pdp-trust-escrow" className="m-0 font-medium leading-snug">
-          {escrowLabel}
-        </p>
-      </div>
+      {escrowLabel ? (
+        <div className="flex items-start gap-3 rounded bg-primary-tint p-3 text-primary-deep">
+          <span aria-hidden className="ds-seal">
+            <svg
+              viewBox="0 0 24 24"
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M6 10V8a6 6 0 1 1 12 0v2M5 10h14v10H5zM12 14v2.5" />
+            </svg>
+          </span>
+          <p data-testid="pdp-trust-escrow" className="m-0 font-medium leading-snug">
+            {escrowLabel}
+          </p>
+        </div>
+      ) : null}
       {deliveryEstimate ? (
         <p
           className="m-0 flex items-center gap-2 font-semibold text-text"

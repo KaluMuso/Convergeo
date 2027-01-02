@@ -131,7 +131,7 @@ export function ListingGrid({
         ratio="4/3"
         priority={priority}
         sizes={LISTING_MEDIA_SIZES}
-        className="h-full w-full object-cover"
+        className="h-full w-full product-photo"
       />
     ) : undefined;
 

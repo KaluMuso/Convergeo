@@ -1,8 +1,7 @@
-import { CategoryIcon } from "@vergeo/ui/src/category-icon-map";
-import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
 import { Rail } from "@vergeo/ui/src/rail";
 import Link from "next/link";
 
+import { CategoryArt } from "./category-art";
 import { defaultCategoryImage } from "./category-imagery";
 import { filterHomeCategoryTiles } from "./home-category-stock";
 
@@ -126,27 +125,13 @@ export function CategoryGrid({ slot, categories, locale, t }: CategoryGridProps)
                   className="relative block aspect-square w-full overflow-hidden rounded-full border border-border"
                   style={{ backgroundColor: fill }}
                 >
-                  {imagePublicId ? (
-                    <span className="absolute inset-0" data-testid="category-image">
-                      <CloudinaryImageStatic
-                        publicId={imagePublicId}
-                        alt=""
-                        width={192}
-                        ratio="1/1"
-                        sizes="(max-width: 768px) 76px, 96px"
-                        className="h-full w-full object-cover transition-transform duration-slow ease-std group-hover:scale-105 motion-reduce:transition-none"
-                      />
-                    </span>
-                  ) : (
-                    <span
-                      className="absolute inset-0 flex items-center justify-center"
-                      data-testid="category-fallback-icon"
-                    >
-                      <CategoryIcon categorySlug={category.slug} size={48} />
-                    </span>
-                  )}
+                  <CategoryArt
+                    key={imagePublicId}
+                    slug={category.slug}
+                    imagePublicId={imagePublicId}
+                  />
                 </span>
-                <span className="line-clamp-2 min-h-10 w-full text-xs font-medium leading-snug text-text group-hover:text-primary md:min-h-11">
+                <span className="break-words min-h-10 w-full text-xs font-medium leading-snug text-text group-hover:text-primary md:min-h-11">
                   {category.name}
                 </span>
               </Link>

@@ -432,6 +432,7 @@ export function Lightbox({
                 ratio="4/3"
                 cloudName={cloudName}
                 width={1600}
+                className="product-photo"
                 sizes="100vw"
                 priority
               />
@@ -561,7 +562,7 @@ function MotionGrid({
             width={360}
             ratio="1/1"
             cloudName={cloudName}
-            className="h-full w-full object-contain"
+            className="h-full w-full product-photo"
           />
           {illustrationLabel && isIllustrationImage(thumb.publicId) ? (
             <span

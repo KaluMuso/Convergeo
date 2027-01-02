@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { usePilotHideConfig } from "../../../../../lib/pilot-hide-context";
+import { useOnlinePaymentsOpen } from "../cart/cart-store";
 import { catalogDeliveryLabels } from "../plp/delivery-labels";
 import { catalogLogisticsLabels } from "../plp/logistics-pills";
 
@@ -238,6 +239,7 @@ export function PdpInteractiveBody({
   const { askVergeo } = usePilotHideConfig();
   const logisticsPillLabels = useMemo(() => catalogLogisticsLabels(t), [t]);
   const buyBoxRef = useRef<HTMLElement | null>(null);
+  const online = useOnlinePaymentsOpen();
   const [selectedListingId, setSelectedListingId] = useState<string | null>(
     () => selectListingById(listings, initialListingId)?.id ?? null,
   );
@@ -495,7 +497,7 @@ export function PdpInteractiveBody({
               returnsLabel={trustLabels.returns}
               returnEligibilityLabel={trustLabels.returnEligibility}
               returnsHref={`/${locale}/legal/returns`}
-              escrowLabel={trustLabels.escrow}
+              escrowLabel={online ? trustLabels.escrow : ""}
               delivery={{
                 input: {
                   deliveryAvailable: selectedComparison?.deliveryAvailable ?? false,
