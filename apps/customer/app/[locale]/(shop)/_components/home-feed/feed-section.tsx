@@ -83,7 +83,7 @@ export function FeedAdCard({
   const href = localizeHref(ad.cta_href, locale);
   const sponsoredBy = labels.sponsoredBy.replace("{advertiser}", ad.advertiser_name);
   return (
-    <AdTracker placementId={ad.placement_id}>
+    <AdTracker placementId={ad.placement_id} outsideAd={ad.external ? ad : undefined}>
       <a
         href={href}
         data-ad-click={ad.placement_id}

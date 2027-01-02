@@ -190,7 +190,10 @@ export function HomeHeroCarousel({
         />
       ),
       cta: (
-        <AdTracker placementId={ad.placement_id}>
+        <AdTracker
+          placementId={ad.placement_id}
+          outsideAd={ad.external && !ad.target_href && !ad.vendor_href ? ad : undefined}
+        >
           <SponsoredCtas ad={ad} locale={locale} sponsoredLabel={sponsoredLabel} />
         </AdTracker>
       ),
