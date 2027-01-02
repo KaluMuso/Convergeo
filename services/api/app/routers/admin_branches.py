@@ -3,7 +3,8 @@
 Mounted on the shared ``/admin`` router, so ``require_admin_scope`` and the
 audited route class apply: every decision writes exactly one ``audit_log`` row
 (the DB transition also appends ``vendor_branch_events`` history). RBAC: mapped
-to ``vendors.manage`` (same as KYC review). Every mutation: admin authz +
+to ``vendors.manage`` (same as KYC review), except approval: it makes a shop live, so it is
+for full admins only. Every mutation: admin authz +
 Pydantic validation + in-router ``ADMIN_WRITE`` rate limit keyed by the admin.
 
 Status changes go through ``transition_vendor_branch`` (guarded state machine):
@@ -24,8 +25,12 @@ from app.core.ratelimit_policies import ADMIN_WRITE
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.routers.admin_base import router as admin_router
+from app.routers.admin_kyc import ensure_can_approve_shop
 from app.schemas.base import StrictModel
-from app.services.branches.evidence_paths import assert_branch_evidence_storage_path
+from app.services.branches.evidence_paths import (
+    assert_branch_evidence_storage_path,
+    is_business_certificate_path,
+)
 from app.services.branches.rules import EVIDENCE_BUCKET, raise_mapped
 from app.services.kyc.state_machine import ServiceRoleClient
 from fastapi import APIRouter, Depends, Query
@@ -172,6 +177,17 @@ class BranchDetail(BaseModel):
     history: list[EventOut]
 
 
+#: Another owner's payout number or phone. Reviewers compare them, so the end is enough.
+_MASKED_DETAILS = frozenset({"payout_msisdn", "phone"})
+
+
+def _masked_details(details: dict[str, Any]) -> dict[str, Any]:
+    return {
+        key: f"***{str(value)[-3:]}" if key in _MASKED_DETAILS and value else value
+        for key, value in details.items()
+    }
+
+
 def _flag_out(row: dict[str, Any], names: dict[str, str]) -> FlagOut:
     matched = row.get("matched_vendor_id")
     vendor_id = str(row.get("vendor_id"))
@@ -185,7 +201,7 @@ def _flag_out(row: dict[str, Any], names: dict[str, str]) -> FlagOut:
         matched_vendor_id=str(matched) if matched else None,
         matched_vendor_name=names.get(str(matched)) if matched else None,
         score=float(row.get("score") or 0),
-        details=details,
+        details=_masked_details(details),
         status=str(row.get("status") or "open"),
         resolution_note=row.get("resolution_note"),
         created_at=str(row["created_at"]) if row.get("created_at") else None,
@@ -338,9 +354,12 @@ def get_branch_detail(
     )
     business = business_rows[0] if business_rows else None
     if business and business.get("pacra_cert_path"):
+        cert_path = str(business["pacra_cert_path"])
         business = {
             **business,
-            "pacra_cert_url": _signed_download(client, str(business["pacra_cert_path"])),
+            "pacra_cert_url": _signed_download(client, cert_path)
+            if is_business_certificate_path(business_id=str(business["id"]), storage_path=cert_path)
+            else None,
         }
         business.pop("pacra_cert_path", None)
     siblings = _rows(
@@ -524,6 +543,25 @@ def _decide(
     )
 
 
+def _refuse_confirmed_duplicate(client: Any, branch_id: UUID) -> None:
+    """A confirmed duplicate stays closed; resolving the flag must not open the shop."""
+    confirmed = _rows(
+        client.table("vendor_branch_flags")
+        .select("id")
+        .eq("vendor_id", str(branch_id))
+        .eq("status", "confirmed")
+        .limit(1)
+        .execute()
+    )
+    if confirmed:
+        raise AppError(
+            code="conflict",
+            message="a confirmed duplicate can't be approved",
+            http_status=409,
+            details={"message_key": "admin.branches.errors.confirmedDuplicate"},
+        )
+
+
 @branches_router.post("/{branch_id}/approve", response_model=DecisionOut)
 def approve_branch(
     branch_id: UUID,
@@ -532,6 +570,8 @@ def approve_branch(
     recorder: Annotated[AdminAuditRecorder, Depends(get_admin_audit_recorder)],
     user: Annotated[CurrentUser, Depends(get_current_user)],
 ) -> DecisionOut:
+    ensure_can_approve_shop(user)
+    _refuse_confirmed_duplicate(service_client.client, branch_id)
     note = body.note.strip() if body.note else None
     return _decide(service_client.client, recorder, user.id, branch_id, "approved", note)
 
@@ -584,7 +624,16 @@ def resolve_duplicate_flag(
     if not rows:
         raise _not_found("Flag")
     before = rows[0]
-    if before.get("status") != "open":
+    # A wrong "confirmed" keeps a shop closed for good, so a full admin may take it back.
+    # Payout-number flags carry a payout hold and stay as they were decided.
+    undoing = (
+        before.get("status") == "confirmed"
+        and body.resolution == "cleared"
+        and not str(before.get("kind") or "").startswith("payout_")
+    )
+    if undoing:
+        ensure_can_approve_shop(user)
+    elif before.get("status") != "open":
         raise AppError(
             code="conflict",
             message="flag already resolved",
@@ -609,7 +658,7 @@ def resolve_duplicate_flag(
             }
         )
         .eq("id", str(flag_id))
-        .eq("status", "open")
+        .eq("status", str(before["status"]))
         .execute()
     )
     if not updated:
@@ -640,7 +689,7 @@ def resolve_duplicate_flag(
         entity_type="vendor_branch_flag",
         entity_id=str(flag_id),
         before={
-            "status": "open",
+            "status": before["status"],
             "kind": before.get("kind"),
             "vendor_id": str(before["vendor_id"]),
         },

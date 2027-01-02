@@ -36,6 +36,10 @@ import {
   type DispatchOrderEvent,
 } from "./_components/dispatch-timeline";
 import { DoorPaymentBlock } from "./_components/door-payment";
+import {
+  orderHelpBodyKey,
+  postDeliveryActionsTitleKey,
+} from "./_components/order-buyer-screen-copy";
 import { OrderPostDeliveryActions } from "./_components/order-post-delivery-actions";
 import { ReportProblemBlock } from "./_components/report-problem";
 import { ReviewPromptBlock } from "./_components/review-prompt";
@@ -158,7 +162,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
     },
     now: t("timeline.now"),
   };
-  const beforeDispatch = ["placed", "confirmed", "processing", "ready"].includes(order.status);
+  const helpBodyKey = orderHelpBodyKey(order.status, order.fulfilment);
 
   // Courier dispatch v1 — owner-only endpoint; a failure here must never break
   // the order page, so it degrades to the legacy dispatch timeline.
@@ -496,7 +500,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
             orderId={order.id}
             status={order.status}
             labels={{
-              actionsTitle: t("detail.actionsTitle"),
+              actionsTitle: t(postDeliveryActionsTitleKey(order.status)),
               requestReturn: t("detail.requestReturn"),
               openDispute: t("detail.openDispute"),
               disputePage: t("detail.disputePage"),
@@ -514,9 +518,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <h3 id="order-help-heading" className="text-sm font-semibold text-display-ink">
             {t("help.title")}
           </h3>
-          <p className="text-sm text-text-2">
-            {beforeDispatch ? t("help.beforeDispatch") : t("help.afterDispatch")}
-          </p>
+          <p className="text-sm text-text-2">{t(helpBodyKey)}</p>
           <Link
             href={`/${locale}/contact`}
             className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline"

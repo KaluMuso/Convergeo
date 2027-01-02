@@ -20,7 +20,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from tests.rls.conftest import Persona, PgConn, RoleSession
+from tests.rls.conftest import Persona, PgConn, RoleSession, browser_privilege
 
 CLIP_TABLES: tuple[str, ...] = (
     "video_clips",
@@ -365,39 +365,40 @@ def test_a_clip_cannot_link_another_vendors_listing(db: PgConn) -> None:
         _cleanup_clip(db, clip_id)
 
 
-def test_clip_product_link_writes_are_vendor_owned(
+def test_clip_product_links_are_written_only_by_the_api(
     db: PgConn,
     as_customer: RoleSession,
     as_other_vendor: RoleSession,
     as_vendor: RoleSession,
 ) -> None:
-    """A well-formed link proves the policy, not merely a malformed-row error."""
+    """A well-formed link proves the privilege, not merely a malformed-row error."""
     clip_id = _seed_clip(db, vendor_id=VENDOR_A, status="draft")
-    listings = [_seed_listing(db, vendor_id=VENDOR_A) for _ in range(3)]
+    listing_id = _seed_listing(db, vendor_id=VENDOR_A)
     try:
-        owner = as_vendor.execute(
-            f"INSERT INTO public.clip_products (clip_id, listing_id, sort_order) "
-            f"VALUES ('{clip_id}', '{listings[0]}', 0)"
-        )
-        assert owner.ok, owner.error
-
-        for label, session, listing_id in (
-            ("customer", as_customer, listings[1]),
-            ("other_vendor", as_other_vendor, listings[2]),
+        for label, session in (
+            ("owner", as_vendor),
+            ("customer", as_customer),
+            ("other_vendor", as_other_vendor),
         ):
             denied = session.execute(
                 f"INSERT INTO public.clip_products (clip_id, listing_id, sort_order) "
                 f"VALUES ('{clip_id}', '{listing_id}', 0)"
             )
-            assert not denied.ok, f"{label} linked a vendor-owned clip"
-            assert "row-level security" in (denied.error or "").lower(), denied.error
+            assert not denied.ok, f"{label} linked a clip directly"
+            assert "permission denied" in (denied.error or "").lower(), denied.error
+
+        # The ownership rule behind the missing privilege still holds by itself.
+        with browser_privilege(db, "INSERT", "clip_products"):
+            for session in (as_customer, as_other_vendor):
+                denied = session.execute(
+                    f"INSERT INTO public.clip_products (clip_id, listing_id, sort_order) "
+                    f"VALUES ('{clip_id}', '{listing_id}', 0)"
+                )
+                assert not denied.ok
+                assert "row-level security" in (denied.error or "").lower(), denied.error
     finally:
         _cleanup_clip(db, clip_id)
-        for listing_id in listings:
-            db.run(
-                f"BEGIN; DELETE FROM public.vendor_listings "
-                f"WHERE id = '{listing_id}'; COMMIT;"
-            )
+        db.run(f"BEGIN; DELETE FROM public.vendor_listings WHERE id = '{listing_id}'; COMMIT;")
 
 
 def test_the_same_listing_cannot_be_linked_twice(db: PgConn) -> None:

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from tests.rls.conftest import PgConn, RoleSession
+from tests.rls.conftest import PgConn, RoleSession, browser_privilege
 from tests.rls.test_matrix import _is_permission_denied
 
 SERVICE_REVIEW_ID = "c0ffee00-0000-4000-8000-0000000000a1"
@@ -96,13 +96,13 @@ COMMIT;
         )
 
 
-def test_cross_organiser_cannot_mutate_ticket_type_instance(
+def test_organisers_cannot_write_ticket_type_instances_directly(
     db: PgConn,
     as_vendor: RoleSession,
     as_other_vendor: RoleSession,
     fixture_ids: dict[str, Any],
 ) -> None:
-    """Demo festival is owned by shop_b (OTHER_VENDOR); shop_a must not update it."""
+    """Demo festival is owned by shop_b (OTHER_VENDOR). Its owner writes through the API too."""
     tt_id = fixture_ids["ticket_types"]["ga"]
     instance_id = fixture_ids["event_instances"]["festival_night"]
 
@@ -123,20 +123,26 @@ COMMIT;
             f"UPDATE public.ticket_type_instances SET allocation = {TTI_ALLOC + 1} "
             f"WHERE ticket_type_id = '{tt_id}' AND instance_id = '{instance_id}'"
         )
-        assert own.ok, own.error
+        assert not own.ok and "permission denied" in (own.error or ""), own.error
 
         rival = as_vendor.execute(
             f"UPDATE public.ticket_type_instances SET allocation = 99 "
             f"WHERE ticket_type_id = '{tt_id}' AND instance_id = '{instance_id}'"
         )
-        assert rival.ok, rival.error
+        assert not rival.ok and "permission denied" in (rival.error or ""), rival.error
+        # With the privilege back, another shop still matches no row.
+        with browser_privilege(db, "UPDATE", "ticket_type_instances"):
+            filtered = as_vendor.execute(
+                f"UPDATE public.ticket_type_instances SET allocation = 99 "
+                f"WHERE ticket_type_id = '{tt_id}' AND instance_id = '{instance_id}'"
+            )
+            assert filtered.ok, filtered.error
 
         check = db.run(
             f"SELECT allocation::int FROM public.ticket_type_instances "
             f"WHERE ticket_type_id = '{tt_id}' AND instance_id = '{instance_id}'"
         )
-        # Rival UPDATE is RLS-filtered (0 rows); owner value unchanged.
-        assert check.ok and check.rows[0] == str(TTI_ALLOC + 1)
+        assert check.ok and check.rows[0] == str(TTI_ALLOC)
     finally:
         db.run(
             f"BEGIN; DELETE FROM public.ticket_type_instances "
@@ -145,7 +151,7 @@ COMMIT;
         )
 
 
-def test_cross_organiser_cannot_mutate_ticket_price_tier(
+def test_organisers_cannot_write_ticket_price_tiers_directly(
     db: PgConn,
     as_vendor: RoleSession,
     as_other_vendor: RoleSession,
@@ -168,19 +174,26 @@ COMMIT;
             f"UPDATE public.ticket_type_price_tiers SET price_ngwee = 6000 "
             f"WHERE ticket_type_id = '{tt_id}' AND min_qty = 2"
         )
-        assert own.ok, own.error
+        assert not own.ok and "permission denied" in (own.error or ""), own.error
 
         rival = as_vendor.execute(
             f"UPDATE public.ticket_type_price_tiers SET price_ngwee = 1 "
             f"WHERE ticket_type_id = '{tt_id}' AND min_qty = 2"
         )
-        assert rival.ok, rival.error
+        assert not rival.ok and "permission denied" in (rival.error or ""), rival.error
+        # With the privilege back, another shop still matches no row.
+        with browser_privilege(db, "UPDATE", "ticket_type_price_tiers"):
+            filtered = as_vendor.execute(
+                f"UPDATE public.ticket_type_price_tiers SET price_ngwee = 1 "
+                f"WHERE ticket_type_id = '{tt_id}' AND min_qty = 2"
+            )
+            assert filtered.ok, filtered.error
 
         check = db.run(
             f"SELECT price_ngwee::int FROM public.ticket_type_price_tiers "
             f"WHERE ticket_type_id = '{tt_id}' AND min_qty = 2"
         )
-        assert check.ok and check.rows[0] == "6000"
+        assert check.ok and check.rows[0] == "5000"
     finally:
         db.run(
             f"BEGIN; DELETE FROM public.ticket_type_price_tiers "

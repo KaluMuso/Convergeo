@@ -345,6 +345,7 @@ export function ReportProblemBlock({
               type="file"
               accept="image/jpeg,image/png,image/webp,application/pdf"
               className="sr-only"
+              aria-label={labels.addEvidence}
               disabled={!canReport || uploading || submitting}
               onChange={(event) => {
                 const file = event.target.files?.[0];

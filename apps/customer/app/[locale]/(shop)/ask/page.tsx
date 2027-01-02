@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { createTranslator, NextIntlClientProvider, type AbstractIntlMessages } from "next-intl";
 import { setRequestLocale } from "next-intl/server";
 
+import { customerSeoDocumentTitle } from "../../../../lib/page-title";
 import { fetchPilotHideConfig } from "../../../../lib/pilot-hide-config";
 import { AskThread } from "../_components/ask/ask-thread";
 
@@ -56,8 +57,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     namespace: "ai",
   });
 
+  const title = t("ask.title");
   return {
-    title: t("ask.title"),
+    title: customerSeoDocumentTitle(title),
     description: t("ask.subtitle"),
     // User-specific, dynamic answers — keep out of the index.
     robots: { index: false, follow: false },
