@@ -36,6 +36,9 @@ class FakeQuery:
     def eq(self, col: str, value: Any) -> FakeQuery:
         return FakeQuery([r for r in self.rows if r.get(col) == value])
 
+    def order(self, _col: str) -> FakeQuery:
+        return self
+
     def limit(self, _n: int) -> FakeQuery:
         return self
 

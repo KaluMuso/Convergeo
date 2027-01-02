@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Sequence
+from functools import partial
 from typing import Any
 
 DEFAULT_IN_CHUNK_SIZE = 100
 POSTGREST_PAGE_SIZE = 1000
+# Half of PostgREST's 1,000-row cap, so a full page is never one the server cut short.
+FETCH_ALL_PAGE_SIZE = 500
+FETCH_ALL_MAX_ROWS = 100_000
 
 
 def unique_preserve_order(ids: Iterable[str]) -> list[str]:
@@ -43,25 +47,42 @@ def chunked_in_query(
 
 
 def fetch_all_rows(
-    build_query: Callable[[], Any],
+    build: Callable[[], Any],
     *,
     key: str = "id",
-    max_pages: int = 100,
+    page_size: int = FETCH_ALL_PAGE_SIZE,
 ) -> list[dict[str, Any]]:
-    """Read every row of a query, past PostgREST's silent ``max_rows`` cap.
+    """Read every row of a query, however many there are.
 
-    ``build_query`` returns a fresh select with its filters but no order or range.
-    ``key`` must be unique and selected. Each page starts after the last key read,
-    so rows that leave the filter while reading never push another row out.
-    Raises rather than return a partial list.
+    PostgREST silently stops at 1,000 rows, so a plain ``.execute()`` can return a
+    short list that looks complete. ``build`` returns a fresh filtered query for each
+    page. ``key`` is a unique, selected column; pages follow it, so rows added or
+    removed while reading can't shift another row out of the result. Raises at
+    ``FETCH_ALL_MAX_ROWS`` rather than return a partial list or read without end.
     """
-    merged: list[dict[str, Any]] = []
-    for _ in range(max_pages):
-        query = build_query()
-        if merged:
-            query = query.gt(key, merged[-1][key])
-        batch = _rows_from_response(query.order(key).limit(POSTGREST_PAGE_SIZE).execute())
-        merged.extend(batch)
-        if len(batch) < POSTGREST_PAGE_SIZE:
-            return merged
-    raise RuntimeError(f"query returned more than {max_pages * POSTGREST_PAGE_SIZE} rows")
+    rows: list[dict[str, Any]] = []
+    last: Any = None
+    while True:
+        query = build()
+        if last is not None:
+            query = query.gt(key, last)
+        page = _rows_from_response(query.order(key).limit(page_size).execute())
+        rows.extend(page)
+        if len(page) < page_size:
+            return rows
+        if len(rows) >= FETCH_ALL_MAX_ROWS:
+            raise RuntimeError(f"query returned {FETCH_ALL_MAX_ROWS} rows or more")
+        last = page[-1][key]
+
+
+def fetch_all_in(
+    ids: Sequence[str],
+    build: Callable[[list[str]], Any],
+    *,
+    key: str = "id",
+) -> list[dict[str, Any]]:
+    """``fetch_all_rows`` for each chunk of a long ``.in_()`` id list."""
+    rows: list[dict[str, Any]] = []
+    for chunk in chunk_ids(ids):
+        rows.extend(fetch_all_rows(partial(build, chunk), key=key))
+    return rows
