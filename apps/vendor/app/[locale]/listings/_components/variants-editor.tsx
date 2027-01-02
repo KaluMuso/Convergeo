@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ngweeToZmwInput } from "../[id]/edit/_lib/money";
+import { focusFirstInvalid } from "../_lib/focus-first-invalid";
 import {
   MAX_GROUPS,
   MAX_VALUE_LABEL_LENGTH,
@@ -92,6 +93,9 @@ export function VariantsEditor({
   const [rows, setRows] = useState<VariantRowDraft[]>([]);
   const [errors, setErrors] = useState<VariantErrors>({});
   const [saving, setSaving] = useState(false);
+  const [invalidFocusGeneration, setInvalidFocusGeneration] = useState(0);
+  const sectionRef = useRef<HTMLElement>(null);
+  const saveInFlight = useRef(false);
   const [status, setStatus] = useState<{
     kind: "saved" | "error";
     message: string;
@@ -99,6 +103,16 @@ export function VariantsEditor({
   const [loadFailed, setLoadFailed] = useState(false);
   const clientRef = useRef(client);
   clientRef.current = client;
+
+  useEffect(() => {
+    if (invalidFocusGeneration === 0) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      focusFirstInvalid(sectionRef.current ?? document);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [invalidFocusGeneration, errors]);
 
   const [loadAttempt, setLoadAttempt] = useState(0);
 
@@ -157,12 +171,17 @@ export function VariantsEditor({
   const listingPriceInput = useMemo(() => ngweeToZmwInput(listingPriceNgwee), [listingPriceNgwee]);
 
   const save = useCallback(async () => {
+    if (saving || saveInFlight.current) {
+      return;
+    }
     const found = validateDraft(groups, rows, { stockTracked });
     setErrors(found);
     if (Object.keys(found).length > 0) {
       setStatus({ kind: "error", message: t("listings.variants.fixErrors") });
+      setInvalidFocusGeneration((value) => value + 1);
       return;
     }
+    saveInFlight.current = true;
     setSaving(true);
     setStatus(null);
     try {
@@ -175,6 +194,7 @@ export function VariantsEditor({
       const parsed = parseVariantSaveError(error);
       if (Object.keys(parsed.errors).length > 0) {
         setErrors(parsed.errors);
+        setInvalidFocusGeneration((value) => value + 1);
       }
       let message = t("listings.variants.saveFailed");
       if (parsed.summary.kind === "validationMessage") {
@@ -188,9 +208,10 @@ export function VariantsEditor({
       }
       setStatus({ kind: "error", message });
     } finally {
+      saveInFlight.current = false;
       setSaving(false);
     }
-  }, [client, groups, listingId, rows, stockTracked, t]);
+  }, [client, groups, listingId, rows, saving, stockTracked, t]);
 
   if (unsupportedReason) {
     return (
@@ -234,6 +255,7 @@ export function VariantsEditor({
 
   return (
     <section
+      ref={sectionRef}
       id="options"
       className="flex flex-col gap-4 rounded-lg border border-border p-3"
       data-testid="variants-editor"
@@ -554,7 +576,6 @@ export function VariantsEditor({
         type="button"
         variant="primary"
         loading={saving}
-        disabled={saving}
         data-testid="variants-save"
         onClick={() => void save()}
       >
