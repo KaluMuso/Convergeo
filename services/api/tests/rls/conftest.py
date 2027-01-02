@@ -7,7 +7,8 @@ import os
 import re
 import subprocess
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -845,6 +846,22 @@ class RoleSession:
     def execute(self, sql: str) -> SqlResult:
         script = f"BEGIN; {self._role_preamble().replace(chr(10), ' ')} {sql}; COMMIT;"
         return self.conn.as_rls_tester().run(script)
+
+
+@contextmanager
+def browser_privilege(db: PgConn, privileges: str, table: str) -> Iterator[None]:
+    """Give signed-in users a write privilege for one check, then take it back.
+
+    Writes go through the API, so the privilege is normally missing. The guard triggers
+    behind it are the second lock and must still refuse the write by themselves.
+    """
+    granted = db.run(f"GRANT {privileges} ON public.{table} TO authenticated")
+    assert granted.ok, granted.error
+    try:
+        yield
+    finally:
+        revoked = db.run(f"REVOKE {privileges} ON public.{table} FROM authenticated")
+        assert revoked.ok, revoked.error
 
 
 @pytest.fixture(scope="session")

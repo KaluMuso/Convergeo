@@ -134,6 +134,10 @@ def api_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
         lambda user, client: frozenset({"finance.read"}),
     )
     monkeypatch.setattr(
+        "app.core.auth.load_custom_role_permissions",
+        lambda user, client: frozenset({"finance.read"}),
+    )
+    monkeypatch.setattr(
         "app.routers.admin_boards_orders_today._orders_today_by_status",
         lambda: OrdersByStatusOut(
             placed=1,

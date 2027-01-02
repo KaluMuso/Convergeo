@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 from app.errors import AppError
+from app.services.identity import lookup_confirmed_phone
 from app.services.whatsapp.phones import e164, rows
 from app.services.whatsapp_consent import profile_stop_state
 
@@ -18,8 +20,8 @@ def _one(client: Any, table: str, columns: str, row_id: str) -> dict[str, Any] |
 
 
 def _owner_phone(client: Any, owner_user_id: str) -> str | None:
-    profile = _one(client, "profiles", "id, phone", owner_user_id)
-    return e164(str(profile.get("phone") or "")) if profile else None
+    """The owner's number as confirmed by SMS code, never the one typed on the profile."""
+    return e164(lookup_confirmed_phone(SimpleNamespace(client=client), user_id=owner_user_id))
 
 
 def live_binding(client: Any, vendor_id: str) -> dict[str, Any] | None:
@@ -69,7 +71,9 @@ def resolve_bound_vendor(
     profile = _one(
         client, "profiles", "phone, notif_prefs, whatsapp_stop_at, whatsapp_opt_in_at", owner_id
     )
-    if not profile or e164(str(profile.get("phone") or "")) != number:
+    # The profile is read for STOP and opt-in only; the number itself must be the one confirmed
+    # by SMS code, not the one typed on the profile.
+    if not profile or number != _owner_phone(client, owner_id):
         return None
     # The webhook can still save an opt-out when the marker write fails.
     prefs = profile.get("notif_prefs")

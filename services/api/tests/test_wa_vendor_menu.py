@@ -16,6 +16,7 @@ from app.services.whatsapp.inbound import handle_vendor_whatsapp
 from app.services.whatsapp.reply import session_allowed
 from app.services.whatsapp.vendor_menu import handle_vendor_menu
 from postgrest.exceptions import APIError
+from tests.confirmed_phone_fixtures import ConfirmedPhones
 from tests.test_wa_safeguards import FakeDb
 
 VENDOR_ID = "11111111-1111-4111-8111-111111111111"
@@ -100,6 +101,7 @@ class _Query:
 class _Client:
     def __init__(self, world: dict[str, list[dict[str, Any]]]) -> None:
         self.world = world
+        self.auth = ConfirmedPhones(world)
         self.inserts: list[dict[str, Any]] = []
         self.pending = FakeDb()
 

@@ -30,7 +30,12 @@ from app.services.orders.state import ActorRole, OrderEvent, transition_order
 from app.services.rfq.engagement import AcceptResult
 from app.services.stock.claim import claim_reservation
 from app.supabase_client import SupabaseServiceClient
-from tests.rls.conftest import PgConn, apply_migrations, seed_matrix_fixtures
+from tests.rls.conftest import (
+    PgConn,
+    apply_migrations,
+    browser_privilege,
+    seed_matrix_fixtures,
+)
 from tests.test_order_creation import _insert_checkout_group, _load_ids, _PgClient
 
 CUSTOMER_ID = "11111111-1111-1111-1111-111111111111"
@@ -554,34 +559,38 @@ class TestOfferGuardsAndRls:
             items=[("trigger", mine), ("reward", gift)],
             extra={"gift_stock_total": 5, "status": "draft"},
         )
-        # Vendor B: zero rows visible / updated (RLS), so the title is unchanged.
-        res = self._as(
-            db, VENDOR_B_OWNER, f"UPDATE public.offers SET title='hijack' WHERE id='{offer_id}'"
-        )
-        assert getattr(res, "ok", False)
-        assert _scalar(db, f"SELECT title FROM public.offers WHERE id='{offer_id}'") != "hijack"
-        res = self._as(db, VENDOR_B_OWNER, f"DELETE FROM public.offers WHERE id='{offer_id}'")
-        assert _scalar(db, f"SELECT count(*)::text FROM public.offers WHERE id='{offer_id}'") == "1"
-        # Owner may edit their offer but never the server-managed gift counter.
-        res = self._as(
-            db,
-            VENDOR_A_OWNER,
-            f"UPDATE public.offers SET gift_stock_reserved=0, title='ok' WHERE id='{offer_id}'",
-        )
-        assert getattr(res, "ok", False)  # value unchanged -> allowed
-        res = self._as(
-            db,
-            VENDOR_A_OWNER,
-            f"UPDATE public.offers SET gift_stock_reserved=3 WHERE id='{offer_id}'",
-        )
-        assert not getattr(res, "ok", True)
-        res = self._as(
-            db,
-            VENDOR_A_OWNER,
-            f"UPDATE public.offers SET paused_by_admin=false, vendor_id='{VENDOR_B}' "
-            f"WHERE id='{offer_id}'",
-        )
-        assert not getattr(res, "ok", True)
+        # Offers are written through the API. With the privilege given back for this check,
+        # the row rules and the write guard still hold by themselves.
+        with browser_privilege(db, "UPDATE, DELETE", "offers"):
+            # Vendor B: zero rows visible / updated (RLS), so the title is unchanged.
+            res = self._as(
+                db, VENDOR_B_OWNER, f"UPDATE public.offers SET title='hijack' WHERE id='{offer_id}'"
+            )
+            assert getattr(res, "ok", False)
+            assert _scalar(db, f"SELECT title FROM public.offers WHERE id='{offer_id}'") != "hijack"
+            res = self._as(db, VENDOR_B_OWNER, f"DELETE FROM public.offers WHERE id='{offer_id}'")
+            left = _scalar(db, f"SELECT count(*)::text FROM public.offers WHERE id='{offer_id}'")
+            assert left == "1"
+            # Owner may edit their offer but never the server-managed gift counter.
+            res = self._as(
+                db,
+                VENDOR_A_OWNER,
+                f"UPDATE public.offers SET gift_stock_reserved=0, title='ok' WHERE id='{offer_id}'",
+            )
+            assert getattr(res, "ok", False)  # value unchanged -> allowed
+            res = self._as(
+                db,
+                VENDOR_A_OWNER,
+                f"UPDATE public.offers SET gift_stock_reserved=3 WHERE id='{offer_id}'",
+            )
+            assert not getattr(res, "ok", True)
+            res = self._as(
+                db,
+                VENDOR_A_OWNER,
+                f"UPDATE public.offers SET paused_by_admin=false, vendor_id='{VENDOR_B}' "
+                f"WHERE id='{offer_id}'",
+            )
+            assert not getattr(res, "ok", True)
 
     def test_public_reads_only_live_offers(self, db: PgConn) -> None:
         mine = _listing(db, price=1_000)

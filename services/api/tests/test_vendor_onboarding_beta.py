@@ -83,9 +83,7 @@ class FakeQuery:
             updated: list[dict[str, Any]] = []
             for row in self._parent.rows:
                 if all(
-                    row.get(column) == value
-                    for op, column, value in self._filters
-                    if op == "eq"
+                    row.get(column) == value for op, column, value in self._filters if op == "eq"
                 ):
                     row.update(self._payload)
                     updated.append(dict(row))
@@ -355,6 +353,59 @@ def test_draft_customer_cannot_create_listings(
     )
     assert listing.status_code == 403
     assert fake_client.tables["vendor_listings"].rows == []
+
+
+@pytest.mark.parametrize(
+    ("record_status", "vendor_status"),
+    [
+        ("submitted", "pending_kyc"),
+        ("under_review", "pending_kyc"),
+        ("approved", "active"),
+        ("rejected", "pending_kyc"),
+        ("suspended", "suspended"),
+        ("revoked", "draft"),
+    ],
+)
+def test_status_shows_notes_only_as_a_rejection_reason(
+    api_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+    record_status: str,
+    vendor_status: str,
+) -> None:
+    _mock_verify(monkeypatch, VENDOR_ROLE_ID)
+    _mock_roles(monkeypatch, {VENDOR_ROLE_ID: frozenset({"vendor"})})
+    fake_client.tables["vendors"].rows.append(
+        {
+            "id": VENDOR_ID,
+            "owner_user_id": VENDOR_ROLE_ID,
+            "slug": "a-shop",
+            "display_name": "A Shop",
+            "status": vendor_status,
+            "kyc_tier": None,
+            "preferred_badge": False,
+            "archetype": "electronics",
+        }
+    )
+    now = datetime.now(UTC).isoformat()
+    fake_client.tables["kyc_records"].rows.append(
+        {
+            "id": "cccccccc-cccc-cccc-cccc-cccccccccccc",
+            "vendor_id": VENDOR_ID,
+            "tier": 1,
+            "status": record_status,
+            "doc_storage_paths": [],
+            "momo_name_match": None,
+            "reviewer_notes": "Photo is blurry",
+            "created_at": now,
+            "updated_at": now,
+        }
+    )
+    response = api_client.get("/kyc/status", headers={"Authorization": f"Bearer {VALID_TOKEN}"})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["kyc_record_status"] == record_status
+    assert body["reviewer_notes"] == ("Photo is blurry" if record_status == "rejected" else None)
 
 
 def test_approved_active_vendor_status_unchanged(

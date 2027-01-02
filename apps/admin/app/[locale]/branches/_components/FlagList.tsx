@@ -3,6 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 
+import { useAdminPermissions } from "../../../../lib/roles-api";
+
 import { branchesApi, decisionErrorKey, type BranchFlag } from "./api";
 
 type FlagListProps = {
@@ -15,6 +17,10 @@ const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
 /** Duplicate-signal flags with clear / confirm actions (each audited by the API). */
 export function FlagList({ flags, onResolved }: FlagListProps) {
   const t = useTranslations("admin");
+  const fullAdmin = useAdminPermissions()?.unrestricted === true;
+  // A full admin may take back a wrong "confirmed", which otherwise closes a shop for good.
+  const canUndo = (flag: BranchFlag) =>
+    fullAdmin && flag.status === "confirmed" && !flag.kind.startsWith("payout_");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +70,13 @@ export function FlagList({ flags, onResolved }: FlagListProps) {
                 matched: flag.matched_vendor_name ?? flag.matched_vendor_id ?? "—",
               })}
             </p>
-            {flag.status === "open" ? (
+            {flag.status !== "open" ? (
+              <p className="m-0 text-xs text-muted">
+                {t(`branches.flagStatus.${flag.status}`)}
+                {flag.resolution_note ? ` · ${flag.resolution_note}` : ""}
+              </p>
+            ) : null}
+            {flag.status === "open" || canUndo(flag) ? (
               <div className="flex flex-wrap items-center gap-2">
                 <input
                   aria-label={t("branches.flags.noteLabel")}
@@ -86,21 +98,18 @@ export function FlagList({ flags, onResolved }: FlagListProps) {
                     {t("branches.flags.clear")}
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  disabled={busy === flag.id}
-                  className={`inline-flex min-h-11 items-center rounded-md bg-danger px-3 text-sm font-medium text-on-danger ${FOCUS_RING}`}
-                  onClick={() => void resolve(flag, "confirmed")}
-                >
-                  {t("branches.flags.confirm")}
-                </button>
+                {flag.status === "open" ? (
+                  <button
+                    type="button"
+                    disabled={busy === flag.id}
+                    className={`inline-flex min-h-11 items-center rounded-md bg-danger px-3 text-sm font-medium text-on-danger ${FOCUS_RING}`}
+                    onClick={() => void resolve(flag, "confirmed")}
+                  >
+                    {t("branches.flags.confirm")}
+                  </button>
+                ) : null}
               </div>
-            ) : (
-              <p className="m-0 text-xs text-muted">
-                {t(`branches.flagStatus.${flag.status}`)}
-                {flag.resolution_note ? ` · ${flag.resolution_note}` : ""}
-              </p>
-            )}
+            ) : null}
           </li>
         ))}
       </ul>
