@@ -6,6 +6,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from app.errors import AppError
 from app.main import create_app
 from app.routers.admin_kyc import (
     SIGNED_URL_TTL_SECONDS,
@@ -13,6 +14,7 @@ from app.routers.admin_kyc import (
     sign_kyc_documents,
 )
 from app.services.kyc.document_evidence import KYC_DOCS_BUCKET
+from app.services.kyc.state_machine import transition_submit
 from fastapi.testclient import TestClient
 
 USER_ID = "11111111-1111-1111-1111-111111111111"
@@ -644,6 +646,7 @@ def test_kyc_detail_returns_signed_documents(
 ) -> None:
     _mock_verify(monkeypatch)
     _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
     _seed_pending_queue(fake_client)
 
     response = admin_kyc_client.get(
@@ -769,3 +772,165 @@ def test_approve_refused_when_any_checklist_item_unticked(
         assert response.json()["error"]["code"] == "kyc_checklist_incomplete"
     kyc_row = next(row for row in fake_client.tables["kyc_records"].rows if row["id"] == KYC_NEW_ID)
     assert kyc_row["status"] != "approved"
+
+
+@pytest.mark.parametrize("role", ["moderator", "rbac_vendor_ops"])
+def test_only_full_admin_can_approve(
+    role: str,
+    admin_kyc_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    """A role that may work the review queue still cannot approve a shop."""
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({role})})
+    monkeypatch.setattr(
+        "app.core.auth.load_admin_permissions",
+        lambda user, service_client: frozenset({"vendors.manage"}),
+    )
+    monkeypatch.setattr(
+        "app.core.auth.load_custom_role_permissions",
+        lambda user, service_client: frozenset({"vendors.manage"}),
+    )
+    _mock_audit_insert(monkeypatch)
+    _seed_single_pending(fake_client)
+
+    response = admin_kyc_client.post(
+        f"/admin/kyc/{KYC_NEW_ID}/approve",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"reviewer_notes": "Looks good", "checklist": ALL_CHECKS},
+    )
+
+    assert response.status_code == 403, response.text
+    kyc_row = next(row for row in fake_client.tables["kyc_records"].rows if row["id"] == KYC_NEW_ID)
+    assert kyc_row["status"] != "approved"
+    vendor = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_B_ID)
+    assert vendor["status"] != "active"
+    assert fake_client.tables["notification_outbox"].rows == []
+
+
+def test_superadmin_can_approve(
+    admin_kyc_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"superadmin"})})
+    _mock_audit_insert(monkeypatch)
+    _seed_single_pending(fake_client)
+
+    response = admin_kyc_client.post(
+        f"/admin/kyc/{KYC_NEW_ID}/approve",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"reviewer_notes": "Looks good", "checklist": ALL_CHECKS},
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_opening_id_photos_is_recorded(
+    admin_kyc_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    audit_inserts = _mock_audit_insert(monkeypatch)
+    _seed_single_pending(fake_client)
+
+    response = admin_kyc_client.get(
+        f"/admin/kyc/{KYC_NEW_ID}",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert len(audit_inserts) == 1
+    row = audit_inserts[0]
+    assert (row["action"], row["actor"], row["entity_id"]) == (
+        "admin.kyc.view_documents",
+        USER_ID,
+        KYC_NEW_ID,
+    )
+    assert row["after"] == {"vendor_id": VENDOR_B_ID, "document_types": ["nrc", "selfie"]}
+
+
+def test_id_photos_are_not_signed_when_the_record_cannot_be_saved(
+    admin_kyc_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _seed_single_pending(fake_client)
+    broken = MagicMock()
+    broken.client.table.return_value.insert.return_value.execute.return_value = MagicMock(data=[])
+    monkeypatch.setattr("app.core.admin_audit.get_supabase_service_client", lambda: broken)
+
+    response = admin_kyc_client.get(
+        f"/admin/kyc/{KYC_NEW_ID}",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+    )
+
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "audit_write_failed"
+    assert fake_client.storage.bucket.calls == []
+
+
+@pytest.mark.parametrize("branch_status", ["draft", "pending_review", "rejected"])
+def test_added_branch_cannot_go_live_through_the_id_check(
+    branch_status: str,
+    admin_kyc_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    """An owner's extra branch has its own review; the ID check must not skip it."""
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
+    _seed_single_pending(fake_client)
+    vendor = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_B_ID)
+    vendor.update(is_primary_branch=False, branch_status=branch_status)
+
+    response = admin_kyc_client.post(
+        f"/admin/kyc/{KYC_NEW_ID}/approve",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"reviewer_notes": "Looks good", "checklist": ALL_CHECKS},
+    )
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["code"] == "branch_review_required"
+    assert vendor["status"] != "active"
+
+    fake_client.tables["kyc_records"].rows.clear()
+    wrapper = MagicMock()
+    wrapper.client = fake_client
+    with pytest.raises(AppError) as refused:
+        transition_submit(
+            actor_id=USER_ID,
+            vendor_id=VENDOR_B_ID,
+            tier=1,
+            doc_storage_paths=[],
+            momo_name_match=None,
+            service_client=wrapper,
+        )
+    assert refused.value.code == "branch_review_required"
+    assert fake_client.tables["kyc_records"].rows == []
+
+
+def test_reviewed_branch_can_still_have_its_id_check_approved(
+    admin_kyc_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+    fake_client: FakeSupabaseClient,
+) -> None:
+    _mock_verify(monkeypatch)
+    _mock_roles(monkeypatch, {USER_ID: frozenset({"admin"})})
+    _mock_audit_insert(monkeypatch)
+    _seed_single_pending(fake_client)
+    vendor = next(row for row in fake_client.tables["vendors"].rows if row["id"] == VENDOR_B_ID)
+    vendor.update(is_primary_branch=False, branch_status="approved")
+
+    response = admin_kyc_client.post(
+        f"/admin/kyc/{KYC_NEW_ID}/approve",
+        headers={"Authorization": f"Bearer {VALID_TOKEN}"},
+        json={"reviewer_notes": "Looks good", "checklist": ALL_CHECKS},
+    )
+    assert response.status_code == 200, response.text

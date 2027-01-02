@@ -116,6 +116,38 @@ describe("ReviewsSection report control", () => {
     });
     expect(screen.getByRole("status")).toHaveTextContent("moderation team");
   });
+
+  it("thanks the customer when the same report is already open", async () => {
+    const user = userEvent.setup();
+    getUserMock.mockResolvedValue({ data: { user: { id: "user-1" } } });
+    insertMock.mockResolvedValue({ error: { code: "23505" } });
+
+    render(
+      <ReviewsSection
+        locale="en"
+        labels={labels}
+        reviews={[
+          {
+            id: "review-1",
+            order_item_id: "item-1",
+            verified_purchase: true,
+            rating: 4,
+            body: "Helpful seller.",
+            photos: [],
+            vendor_reply: null,
+            vendor_reply_at: null,
+            created_at: "2026-07-20T00:00:00Z",
+          },
+        ]}
+      />,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Report" }, { timeout: 5000 }));
+    await user.click(screen.getByLabelText("Abusive or hateful content"));
+    await user.click(screen.getByRole("button", { name: "Submit report" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("moderation team");
+  });
 });
 
 describe("ReviewsSection verified purchase", () => {
