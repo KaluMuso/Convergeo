@@ -13,6 +13,7 @@ import { Suspense } from "react";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
 import { fetchRead } from "../../../../lib/fetch-read";
+import { defaultSocialImages } from "../../../../lib/seo/social-image";
 import { getStorefrontAvailability } from "../../../../lib/storefront-availability";
 import { ApiUnavailablePanel } from "../_components/api-unavailable";
 import { BrowsePager, parseBrowsePage, sliceBrowsePage } from "../_components/browse-pager";
@@ -198,6 +199,7 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       type: "website",
       locale,
       url: buildLocaleCanonical(locale, "events"),
+      images: defaultSocialImages(locale),
     },
     robots: { index: !hasFilters, follow: true },
   };

@@ -6,6 +6,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { absoluteApiUrl } from "../../../../lib/api-base-url";
 import { fetchJson } from "../../../../lib/fetch-json";
+import { customerSeoDocumentTitle } from "../../../../lib/page-title";
 
 import type { Clip } from "../_components/types";
 import type { Metadata } from "next";
@@ -81,7 +82,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const description = clip.caption ?? messages.share.description;
 
   return {
-    title,
+    title: customerSeoDocumentTitle(title),
     description,
     openGraph: {
       title,

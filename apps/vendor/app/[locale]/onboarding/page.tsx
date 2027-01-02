@@ -1,6 +1,7 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { vendorTabTitle } from "../../../lib/page-title";
 import { isBusinessTypesEnabled } from "../../../lib/route-capabilities";
 import { VendorPage } from "../_components/vendor-page";
 
@@ -23,7 +24,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     meta: { title: string; description: string };
   };
   return {
-    title: onboarding.meta.title,
+    title: vendorTabTitle(onboarding.meta.title),
     description: onboarding.meta.description,
     robots: { index: false, follow: false },
   };

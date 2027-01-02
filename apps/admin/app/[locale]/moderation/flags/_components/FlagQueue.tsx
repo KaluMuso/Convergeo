@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLusakaDateTime } from "@vergeo/i18n";
 import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -8,6 +9,7 @@ import { AdminLoadFailure } from "../../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../../_components/queue-load-failure";
 
 import { type EntityType, type FlagAction, type FlagQueueItem, flagsApi } from "./api";
+import { flagEntityHeading } from "./flag-entity-heading";
 import { FlagActionDialog } from "./FlagActionDialog";
 import { RepeatOffenderBadge } from "./RepeatOffenderBadge";
 
@@ -149,7 +151,9 @@ export function FlagQueue({ locale }: FlagQueueProps) {
                     </span>
                     <RepeatOffenderBadge count={item.repeat_offender_count} />
                   </div>
-                  <h2 className="font-medium text-text">{item.entity_label ?? item.entity_id}</h2>
+                  <h2 className="font-medium text-text">
+                    {flagEntityHeading(item.entity_label, item.entity_id, item.entity_type, t)}
+                  </h2>
                   {item.vendor_display_name ? (
                     <p className="text-sm text-muted">
                       {t("vendor", { name: item.vendor_display_name })}
@@ -157,7 +161,9 @@ export function FlagQueue({ locale }: FlagQueueProps) {
                   ) : null}
                   <p className="text-sm text-muted">{item.reason}</p>
                   <p className="text-xs text-muted">
-                    {t("reported", { at: new Date(item.created_at).toLocaleString(locale) })}
+                    {t("reported", {
+                      at: formatLusakaDateTime(new Date(item.created_at), locale),
+                    })}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">

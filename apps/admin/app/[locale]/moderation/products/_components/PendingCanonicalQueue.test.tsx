@@ -13,7 +13,7 @@ const patch = vi.fn();
 
 const translate = (key: string, values?: Record<string, unknown>) =>
   values ? `${key}:${JSON.stringify(values)}` : key;
-vi.mock("next-intl", () => ({ useTranslations: () => translate }));
+vi.mock("next-intl", () => ({ useTranslations: () => translate as typeof translate }));
 vi.mock("@vergeo/auth/browser-client-lazy", () => ({ getBrowserClient: vi.fn() }));
 vi.mock("@vergeo/ui/src/toast", () => ({ notify: { success: vi.fn() } }));
 vi.mock("./api", () => ({
@@ -37,13 +37,28 @@ const ITEM = {
   updated_at: "2026-12-24T09:00:00.000Z",
 };
 
-async function mount() {
+async function mount(queue: (typeof ITEM)[] = [ITEM]) {
+  list.mockResolvedValue(queue);
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = createRoot(host);
   await act(async () => {
     root.render(<PendingCanonicalQueue locale="en" />);
   });
+  await act(async () => {
+    await Promise.resolve();
+  });
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    if (
+      host.querySelector('[data-testid="canonical-queue-cards"]') ||
+      host.querySelector('[data-testid="canonical-queue-table-shell"] table')
+    ) {
+      break;
+    }
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+  }
   return host;
 }
 
@@ -53,8 +68,12 @@ function click(el: Element | null) {
   });
 }
 
-function byText(host: HTMLElement, text: string): HTMLButtonElement | null {
-  return Array.from(host.querySelectorAll("button")).find((b) => b.textContent === text) ?? null;
+function byText(scope: ParentNode, text: string): HTMLButtonElement | null {
+  return Array.from(scope.querySelectorAll("button")).find((b) => b.textContent === text) ?? null;
+}
+
+function dialogScope(): ParentNode {
+  return document.body.querySelector('[data-testid="canonical-review-dialog"]') ?? document.body;
 }
 
 beforeEach(() => {
@@ -65,49 +84,53 @@ beforeEach(() => {
 
 describe("PendingCanonicalQueue approval", () => {
   it("has no one-tap approve in the list", async () => {
-    list.mockResolvedValue([ITEM]);
     const host = await mount();
     expect(byText(host, "approve")).toBeNull();
     expect(patch).not.toHaveBeenCalled();
   });
 
   it("shows photo, shop, price and category before approving", async () => {
-    list.mockResolvedValue([ITEM]);
     const host = await mount();
-    await click(byText(host, "review"));
-    const summary = host.querySelector('[data-testid="approval-summary"]');
+    const openReview =
+      host.querySelector('[data-testid="canonical-queue-cards"] button') ?? byText(host, "review");
+    await click(openReview);
+    const modal = dialogScope();
+    const summary = modal.querySelector('[data-testid="approval-summary"]');
     expect(summary?.textContent).toContain("Acme Shop");
     expect(summary?.textContent).toContain("Phones");
     expect(summary?.textContent).toContain("1,500");
-    expect(host.querySelector('[role="dialog"] img')).not.toBeNull();
+    expect(modal.querySelector("img")).not.toBeNull();
     patch.mockResolvedValue({ status: "active" });
-    await click(byText(host, "dialog.approve"));
+    await click(byText(modal, "dialog.approve"));
     expect(patch).toHaveBeenCalledWith(ITEM.id, { status: "active", reason: null });
   });
 
   it("will not approve a product with no photo until the reviewer confirms", async () => {
-    list.mockResolvedValue([{ ...ITEM, image_urls: [] }]);
-    const host = await mount();
-    await click(byText(host, "review"));
-    const approve = byText(host, "dialog.approve");
+    const host = await mount([{ ...ITEM, image_urls: [] }]);
+    const openReview =
+      host.querySelector('[data-testid="canonical-queue-cards"] button') ?? byText(host, "review");
+    await click(openReview);
+    const modal = dialogScope();
+    const approve = byText(modal, "dialog.approve");
     expect(approve?.disabled).toBe(true);
     await click(approve);
     expect(patch).not.toHaveBeenCalled();
-    await click(host.querySelector('[data-testid="approve-without-photo"]'));
-    expect(byText(host, "dialog.approve")?.disabled).toBe(false);
+    await click(modal.querySelector('[data-testid="approve-without-photo"]'));
+    expect(byText(modal, "dialog.approve")?.disabled).toBe(false);
   });
 
   it("sends a save once and keeps the dialog open when the connection drops", async () => {
-    list.mockResolvedValue([ITEM]);
     const host = await mount();
-    await click(byText(host, "review"));
+    const openReview =
+      host.querySelector('[data-testid="canonical-queue-cards"] button') ?? byText(host, "review");
+    await click(openReview);
     patch.mockRejectedValue(new ApiError("network_error", "down", { status: 0 }));
-    await click(byText(host, "dialog.approve"));
+    await click(byText(dialogScope(), "dialog.approve"));
     // Longer than the old automatic retry waited (400 ms), so a repeat would show here.
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 700));
     });
     expect(patch).toHaveBeenCalledTimes(1);
-    expect(host.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(document.body.querySelector('[data-testid="canonical-review-dialog"]')).not.toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import pytest
 from tests.rls.conftest import (
     PgConn,
     apply_migrations,
+    browser_privilege,
     resolve_db_url,
     schema_ready,
     seed_matrix_fixtures,
@@ -42,6 +43,11 @@ def db() -> Generator[PgConn, None, None]:
 
 
 class TestVendorLifecycleClientGuards:
+    @pytest.fixture(autouse=True)
+    def _writable(self, db: PgConn) -> Generator[None, None, None]:
+        with browser_privilege(db, "INSERT, UPDATE", "vendors"):
+            yield
+
     def test_owner_cannot_insert_active_vendor(self, db: PgConn) -> None:
         vendor_id = str(uuid.uuid4())
         slug = f"evil-{vendor_id[:8]}"

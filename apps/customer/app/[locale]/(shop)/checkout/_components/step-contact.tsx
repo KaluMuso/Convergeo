@@ -26,10 +26,7 @@ import {
   type CustomerSession,
   useSession,
 } from "../../../../../lib/customer-session";
-import {
-  checkoutStepHeadingProps,
-  focusCheckoutStep,
-} from "../../../../../lib/focus-checkout-step";
+import { checkoutStepHeadingProps } from "../../../../../lib/focus-checkout-step";
 import { CodeNotArriving } from "../../../_components/code-not-arriving";
 import {
   createAccountApiClient,
@@ -270,7 +267,6 @@ export function StepContact({
       body: JSON.stringify(contactPhone ? { phone: contactPhone } : {}),
     });
     await recordWhatsappOptInIfTicked(accessToken);
-    requestAnimationFrame(() => focusCheckoutStep(document.body));
     onComplete(contactPhone);
   };
 

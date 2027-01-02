@@ -9,6 +9,48 @@ import checkoutMessages from "../../../../../../../packages/i18n/messages/en/che
 
 import type { CartLine, CartResponse, VendorGroup } from "./mini-cart-drawer";
 
+const PX_OR_PERCENT_ROOT_MARGIN = /^(?:-?\d+(?:\.\d+)?)(?:px|%)$/;
+
+function assertRootMarginPxOrPercent(rootMargin?: string) {
+  if (!rootMargin?.trim()) {
+    return;
+  }
+  for (const token of rootMargin.trim().split(/\s+/)) {
+    if (!PX_OR_PERCENT_ROOT_MARGIN.test(token)) {
+      throw new TypeError(
+        `IntersectionObserver rootMargin must use px or % tokens only (got "${token}")`,
+      );
+    }
+  }
+}
+
+type FakeIntersectionEntry = {
+  isIntersecting: boolean;
+  intersectionRatio?: number;
+  boundingClientRect?: { bottom: number };
+  rootBounds?: { bottom: number } | null;
+};
+
+type IntersectionObserverCallback = (entries: FakeIntersectionEntry[]) => void;
+
+type ObservedIntersection = {
+  callback: IntersectionObserverCallback;
+  options?: IntersectionObserverInit;
+};
+
+function installStrictIntersectionObserverStub(store: ObservedIntersection[]) {
+  class FakeIntersectionObserver {
+    constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+      assertRootMarginPxOrPercent(options?.rootMargin);
+      store.push({ callback, options });
+    }
+    observe() {}
+    disconnect() {}
+  }
+  vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+  return FakeIntersectionObserver;
+}
+
 /**
  * Cart page surface contract (Run #68 regression).
  *
@@ -334,19 +376,11 @@ describe("cart page surface contract", () => {
 });
 
 describe("cart order summary vs the floating Ask button", () => {
-  type ObserverCallback = (entries: Array<{ isIntersecting: boolean }>) => void;
-  let callbacks: ObserverCallback[] = [];
+  let observers: ObservedIntersection[] = [];
 
   beforeEach(() => {
-    callbacks = [];
-    class FakeIntersectionObserver {
-      constructor(callback: ObserverCallback) {
-        callbacks.push(callback);
-      }
-      observe() {}
-      disconnect() {}
-    }
-    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+    observers = [];
+    installStrictIntersectionObserverStub(observers);
   });
 
   afterEach(() => {
@@ -359,13 +393,14 @@ describe("cart order summary vs the floating Ask button", () => {
     storeState.cart = populatedCart;
 
     renderInIntl(<CartPageView locale="en" labels={labels} />);
-    expect(callbacks).toHaveLength(1);
+    const askObserver = observers.find((o) => o.options === undefined)?.callback;
+    expect(askObserver).toBeDefined();
     expect(document.documentElement.dataset.cartSummaryView).toBeUndefined();
 
-    act(() => callbacks[0]?.([{ isIntersecting: true }]));
+    act(() => askObserver?.([{ isIntersecting: true }]));
     expect(document.documentElement.dataset.cartSummaryView).toBe("on");
 
-    act(() => callbacks[0]?.([{ isIntersecting: false }]));
+    act(() => askObserver?.([{ isIntersecting: false }]));
     expect(document.documentElement.dataset.cartSummaryView).toBeUndefined();
   });
 
@@ -374,10 +409,118 @@ describe("cart order summary vs the floating Ask button", () => {
     storeState.cart = populatedCart;
 
     const view = renderInIntl(<CartPageView locale="en" labels={labels} />);
-    act(() => callbacks[0]?.([{ isIntersecting: true }]));
+    const askObserver = observers.find((o) => o.options === undefined)?.callback;
+    act(() => askObserver?.([{ isIntersecting: true }]));
     expect(document.documentElement.dataset.cartSummaryView).toBe("on");
 
     view.unmount();
     expect(document.documentElement.dataset.cartSummaryView).toBeUndefined();
+  });
+});
+
+describe("cart sticky bar visibility (360×640 / 360×740)", () => {
+  let observers: ObservedIntersection[] = [];
+
+  beforeEach(() => {
+    observers = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          free_delivery_threshold_ngwee: 50_000,
+          pilot_max_order_ngwee: null,
+        }),
+      ),
+    );
+    installStrictIntersectionObserverStub(observers);
+    storeState.loading = false;
+    storeState.cart = populatedCart;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function checkoutObserver() {
+    return observers.find((o) => o.options?.rootMargin === "0px 0px -56px 0px")?.callback;
+  }
+
+  function deliveryObserver() {
+    return observers.find((o) => o.options?.rootMargin === "0px 0px -136px 0px")?.callback;
+  }
+
+  it("rejects calc()/var() rootMargin like a real browser", () => {
+    expect(() => assertRootMarginPxOrPercent("0px 0px calc(-3.5rem - var(--x)) 0px")).toThrow(
+      /px or %/,
+    );
+    expect(
+      () => new IntersectionObserver(() => {}, { rootMargin: "0px 0px -136px 0px" }),
+    ).not.toThrow();
+  });
+
+  it("renders a populated cart without throwing on observer setup", () => {
+    expect(() => renderInIntl(<CartPageView locale="en" labels={labels} />)).not.toThrow();
+  });
+
+  it("registers 0.99 on the checkout CTA observer for almost-full visibility (#2232)", () => {
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    const checkout = observers.find((o) => o.options?.rootMargin === "0px 0px -56px 0px");
+    expect(checkout?.options?.threshold).toEqual(expect.arrayContaining([0.99]));
+  });
+
+  it("leaves cart-subtotal visible on phones without max-lg:hidden (shop-checkout-momo)", () => {
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    expect(screen.getByTestId("cart-mobile-summary-checkout").className).not.toContain(
+      "max-lg:hidden",
+    );
+    expect(screen.getByTestId("cart-subtotal")).toBeVisible();
+  });
+
+  it("at 360×640 uses invisible on the sticky bar while the summary CTA is pinned", () => {
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 640 });
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    act(() =>
+      deliveryObserver()?.([
+        {
+          isIntersecting: true,
+          intersectionRatio: 1,
+          boundingClientRect: { bottom: 500 },
+          rootBounds: { bottom: 504 },
+        },
+      ]),
+    );
+    const sticky = screen.getByTestId("cart-sticky-bar");
+    act(() => checkoutObserver()?.([{ isIntersecting: true, intersectionRatio: 0.99 }]));
+    expect(sticky.className).toContain("invisible");
+    expect(sticky.className).not.toContain(" hidden");
+    expect(screen.getByTestId("cart-checkout-cta")).toBeInTheDocument();
+  });
+
+  it("at 360×740 keeps the sticky bar active until the delivery notice clears", () => {
+    Object.defineProperty(window, "innerHeight", { configurable: true, value: 740 });
+    renderInIntl(<CartPageView locale="en" labels={labels} />);
+    const sticky = screen.getByTestId("cart-sticky-bar");
+    act(() =>
+      deliveryObserver()?.([
+        {
+          isIntersecting: true,
+          intersectionRatio: 0.5,
+          boundingClientRect: { bottom: 620 },
+          rootBounds: { bottom: 604 },
+        },
+      ]),
+    );
+    expect(sticky.className).toContain("invisible");
+    act(() =>
+      deliveryObserver()?.([
+        {
+          isIntersecting: true,
+          intersectionRatio: 1,
+          boundingClientRect: { bottom: 580 },
+          rootBounds: { bottom: 604 },
+        },
+      ]),
+    );
+    expect(sticky).toHaveAttribute("data-cart-sticky-active", "true");
   });
 });

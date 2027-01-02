@@ -1,6 +1,8 @@
 import { formatK, loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { brandThemeStyle } from "@vergeo/ui/src/brand-theme";
 import { CornerRibbon } from "@vergeo/ui/src/corner-ribbon";
+import { EmptyState } from "@vergeo/ui/src/empty-state";
+import { LinkButton } from "@vergeo/ui/src/link-button";
 import { CloudinaryImageStatic } from "@vergeo/ui/src/media/cloudinary-image-static";
 import { cldUrl } from "@vergeo/ui/src/media/cloudinary-url";
 import {
@@ -9,13 +11,15 @@ import {
   buildLocalBusinessJsonLd,
   JsonLdScript,
 } from "@vergeo/ui/src/seo/json-ld";
+import { buildOgImageUrl } from "@vergeo/ui/src/seo/metadata";
 import { Tabs, type TabItem } from "@vergeo/ui/src/tabs";
 import { VendorLogo } from "@vergeo/ui/src/vendor-logo";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { createTranslator, type AbstractIntlMessages } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 
+import { customerSeoDocumentTitle } from "../../../../../lib/page-title";
 import { waMeLinkFromRaw } from "../../../../../lib/social/phone";
 import { ShareLinkButton } from "../../../_components/share-link-button";
 import { ApiUnavailablePanel } from "../../_components/api-unavailable";
@@ -255,9 +259,17 @@ function buildVendorJsonLd(
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale, slug } = await params;
   const profileResult = await fetchVendorProfile(slug);
-  if (profileResult.kind !== "vendor") {
+  if (profileResult.kind === "not_found") {
+    const t = await getDirectoryTranslator(locale);
     return {
-      title: "Vendor not found",
+      title: t("profile.shopNotFoundTitle"),
+      robots: { index: false, follow: false },
+    };
+  }
+  if (profileResult.kind !== "vendor") {
+    const t = await getDirectoryTranslator(locale);
+    return {
+      title: t("profile.unavailableTitle"),
       robots: { index: false, follow: false },
     };
   }
@@ -268,13 +280,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     name: profile.vendor.display_name,
   });
   const canonicalPath = buildLocaleCanonical(locale, "v", profile.vendor.slug);
-  const ogParams = new URLSearchParams({ name: profile.vendor.display_name });
+  const ogCardUrl = buildOgImageUrl(locale, { type: "shop", slug: profile.vendor.slug });
   const signImage =
     (profile.vendor.logo_url ? vendorOgImageUrl(profile.vendor.logo_url) : "") ||
     (profile.vendor.cover_url ? vendorOgImageUrl(profile.vendor.cover_url) : "");
 
+  const pageTitle = t("profile.shareTitle", { name: profile.vendor.display_name });
   return {
-    title: t("profile.shareTitle", { name: profile.vendor.display_name }),
+    title: customerSeoDocumentTitle(pageTitle),
     description,
     alternates: buildCanonicalAlternates(locale, "v", profile.vendor.slug),
     openGraph: {
@@ -284,13 +297,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       locale,
       url: canonicalPath,
       // The business's own sign comes first on a shared link (§8.5).
-      images: signImage
-        ? [signImage]
-        : [
-            {
-              url: `${buildLocaleCanonical(locale)}/opengraph-image?${ogParams.toString()}`,
-            },
-          ],
+      images: signImage ? [signImage] : [{ url: ogCardUrl }],
     },
     twitter: {
       card: "summary_large_image",
@@ -403,16 +410,33 @@ export default async function VendorProfilePage({ params }: PageProps) {
     redirect(`/${locale}/v/${encodeURIComponent(profileResult.slug)}`);
   }
   if (profileResult.kind === "not_found") {
-    notFound();
+    return (
+      <div className="mx-auto w-full max-w-3xl py-10" data-testid="vendor-not-found">
+        <EmptyState
+          title={t("profile.shopNotFoundTitle")}
+          body={t("profile.shopNotFoundBody")}
+          action={
+            <LinkButton
+              href={`/${locale}/vendors`}
+              variant="primary"
+              className="rounded-lg text-sm"
+              LinkComponent={Link}
+            >
+              {t("profile.shopNotFoundBrowse")}
+            </LinkButton>
+          }
+        />
+      </div>
+    );
   }
   if (profileResult.kind === "unavailable") {
     return (
       <ApiUnavailablePanel
         retryHref={`/${locale}/v/${encodeURIComponent(slug)}`}
         labels={{
-          title: tCatalog("pdp.unavailableTitle"),
-          body: tCatalog("pdp.unavailableBody"),
-          retry: tCatalog("pdp.unavailableRetry"),
+          title: t("profile.unavailableTitle"),
+          body: t("profile.unavailableBody"),
+          retry: t("profile.unavailableRetry"),
         }}
         testId="vendor-unavailable"
       />

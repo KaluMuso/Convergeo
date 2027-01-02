@@ -189,7 +189,7 @@ class FakeQuery:
         self._maybe_single = True
         return self
 
-    def execute(self) -> FakeResponse:
+    def execute(self) -> FakeResponse | None:
         rows = self.store.query(self.table, self._filters)
         for column, desc in self._orders:
             rows = sorted(
@@ -198,7 +198,9 @@ class FakeQuery:
                 reverse=desc,
             )
         if self._maybe_single:
-            return FakeResponse(rows[0] if rows else None)
+            if not rows:
+                return None
+            return FakeResponse(rows[0])
         return FakeResponse(rows)
 
 
@@ -399,6 +401,20 @@ class TestComparisonEndpoint:
     def test_product_not_found(self, client: TestClient) -> None:
         response = client.get("/products/missing-product/comparison")
         assert response.status_code == 404
+
+    def test_unknown_product_comparison_404_when_maybe_single_returns_none(
+        self, client: TestClient, store: FakeSupabaseStore
+    ) -> None:
+        store.products = [_product_row(slug="real-product")]
+        from app.errors import AppError
+
+        with pytest.raises(AppError) as raised:
+            build_comparison(store, "nope")
+        assert raised.value.http_status == 404
+        assert raised.value.code == "product.not_found"
+        response = client.get("/products/nope/comparison")
+        assert response.status_code == 404
+        assert response.json()["error"]["code"] == "product.not_found"
 
     def test_build_comparison_direct(self, store: FakeSupabaseStore) -> None:
         store.products = [_product_row()]

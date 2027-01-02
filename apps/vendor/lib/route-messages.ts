@@ -27,7 +27,9 @@ export const BASE_SPEC = {
 const IMAGES = ["listings.images", "plans"] as const;
 
 export const ROUTE_SPEC = {
-  home: { vendor: ["home", "requests", "queue", "orders", "taxIds"] },
+  home: {
+    vendor: ["home", "requests", "queue", "orders", "taxIds", "submitErrors", "errors"],
+  },
   analytics: { vendor: ["analytics"] },
   businesses: { vendor: ["branches", "profile"] },
   clips: { vendor: ["clips"] },
@@ -40,11 +42,14 @@ export const ROUTE_SPEC = {
   extras: { vendor: ["extras"] },
   intake: { vendor: ["intake", "listings"] },
   jobs: { vendor: ["jobs", "requests", "boards", "profile.actions"], services: true },
-  listings: { vendor: ["listings", "plans"] },
+  listings: { vendor: ["listings", "plans", "submitErrors", "errors"] },
   offers: { vendor: ["offers", "boards", "profile.actions"] },
-  onboarding: { vendor: ["onboarding"] },
-  orders: { vendor: ["home", "orders", "queue", "requests", "taxIds"] },
+  onboarding: { vendor: ["onboarding", "submitErrors"] },
+  orders: {
+    vendor: ["home", "orders", "queue", "requests", "taxIds", "submitErrors", "errors"],
+  },
   payouts: { vendor: ["payouts"] },
+  partner: { vendor: ["partnerA", "scan"] },
   plan: { vendor: ["plans"] },
   profile: { vendor: ["profile", "taxIds", ...IMAGES] },
   returns: { vendor: ["returns", "boards"] },

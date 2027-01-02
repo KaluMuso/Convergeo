@@ -67,12 +67,17 @@ function roleOf(request) {
 
 let routes = [];
 let requests = [];
+/** Optional scenario snapshot for journey assertions (stock, payment attempts, …). */
+let readJourneyState = () => ({});
 
 /** Each journey file registers its own routes; see the files in ./data. */
 const scenarios = {
   vendor: () => import("./data/vendor.mjs"),
   admin: () => import("./data/admin.mjs"),
   customer: () => import("./data/customer.mjs"),
+  customer_two_shop: () => import("./data/customer-two-shop.mjs"),
+  customer_momo_retry: () => import("./data/customer-momo-retry.mjs"),
+  vendor_first_listing: () => import("./data/vendor-first-listing.mjs"),
 };
 
 const server = createServer(async (request, response) => {
@@ -100,12 +105,33 @@ const server = createServer(async (request, response) => {
 
   if (url.pathname === "/__test/ready") return send(200, { ok: true });
   if (url.pathname === "/__test/reset") {
-    const scenario = await scenarios[body.scenario]();
-    routes = scenario.createRoutes();
+    const scenarioKey = body?.scenario;
+    const loader = scenarios[scenarioKey];
+    if (!loader) {
+      return send(400, { error: { code: "unknown_scenario", message: scenarioKey } });
+    }
+    const module = await loader();
+    const created = module.createRoutes();
+    if (Array.isArray(created)) {
+      routes = created;
+      readJourneyState = () => ({});
+    } else {
+      routes = created.routes;
+      readJourneyState =
+        typeof created.state === "function" ? created.state : () => created.state ?? {};
+    }
     requests = [];
-    return send(200, session(body.scenario));
+    const authRole =
+      body?.role ??
+      (scenarioKey.startsWith("customer")
+        ? "customer"
+        : scenarioKey.startsWith("vendor")
+          ? "vendor"
+          : scenarioKey);
+    return send(200, session(authRole));
   }
   if (url.pathname === "/__test/requests") return send(200, requests);
+  if (url.pathname === "/__test/state") return send(200, readJourneyState());
 
   if (url.pathname === "/auth/v1/.well-known/jwks.json") {
     return send(200, {

@@ -6,7 +6,7 @@ import { getAdminTranslator } from "../../../lib/admin-translator";
 import { AdminBoardLinks } from "../_components/admin-board-links";
 import { AdminPage } from "../_components/admin-page";
 
-import { SupportInbox } from "./_components/SupportInbox";
+import { SupportWorkspace } from "./_components/SupportWorkspace";
 
 import type { Metadata } from "next";
 
@@ -48,7 +48,7 @@ export default async function SupportPage({ params }: PageProps) {
           { href: `/${locale}/support/whatsapp-shops`, label: t("whatsappShops.title"), anyOf: [] },
         ]}
       />
-      <SupportInbox locale={locale} />
+      <SupportWorkspace locale={locale} />
     </AdminPage>
   );
 }

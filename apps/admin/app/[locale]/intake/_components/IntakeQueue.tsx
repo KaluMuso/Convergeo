@@ -1,6 +1,6 @@
 "use client";
 
-import { formatK } from "@vergeo/i18n";
+import { formatK, formatLusakaDateTime } from "@vergeo/i18n";
 import { DataTableView } from "@vergeo/ui/src/data-table";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -95,7 +95,8 @@ export function IntakeQueue({ locale }: IntakeQueueProps) {
         sortLabel: t("submitted"),
         sortable: true,
         getSortValue: (row: IntakeQueueItem) => row.submitted_at ?? "",
-        cell: (row: IntakeQueueItem) => row.submitted_at ?? "—",
+        cell: (row: IntakeQueueItem) =>
+          row.submitted_at ? formatLusakaDateTime(new Date(row.submitted_at), locale) : "—",
       },
       {
         id: "actions",

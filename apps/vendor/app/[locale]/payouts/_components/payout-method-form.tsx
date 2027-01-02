@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { VENDOR_TEXT_LINK_CLASS } from "../../../../lib/vendor-text-link";
 import { Button, FormField, Input, Select, Spinner } from "../../listings/new/_lib/ui";
 import { payoutHoldNoticeBody } from "../_lib/payout-hold-notice";
 import { createPayoutsClient, type PayoutBalances } from "../_lib/payouts-client";
@@ -32,6 +33,7 @@ export function PayoutMethodForm({ locale, payoutZamtelEnabled }: PayoutMethodFo
   const [submitting, setSubmitting] = useState(false);
   const [sendingCode, setSendingCode] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [codeEmailed, setCodeEmailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [current, setCurrent] = useState<PayoutBalances | null>(null);
@@ -87,11 +89,14 @@ export function PayoutMethodForm({ locale, payoutZamtelEnabled }: PayoutMethodFo
         options: { shouldCreateUser: false },
       });
       if (otpError) {
+        setCodeEmailed(false);
         setError(t("payouts.errors.otpSendFailed"));
         return;
       }
+      setCodeEmailed(true);
       setResendCooldown(RESEND_COOLDOWN_SECONDS);
     } catch {
+      setCodeEmailed(false);
       setError(t("payouts.errors.otpSendFailed"));
     } finally {
       setSendingCode(false);
@@ -154,10 +159,7 @@ export function PayoutMethodForm({ locale, payoutZamtelEnabled }: PayoutMethodFo
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <Link
-          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-          href={`/${locale}/payouts`}
-        >
+        <Link className={VENDOR_TEXT_LINK_CLASS} href={`/${locale}/payouts`}>
           {t("payouts.method.back")}
         </Link>
         <h1 className="font-display text-2xl font-semibold">{t("payouts.method.title")}</h1>
@@ -259,7 +261,11 @@ export function PayoutMethodForm({ locale, payoutZamtelEnabled }: PayoutMethodFo
             required
           />
         </FormField>
-        <p className="text-xs text-text-3">{t("payouts.method.otpHelp")}</p>
+        {codeEmailed ? (
+          <p className="text-xs text-text-3" data-testid="payout-otp-emailed-help">
+            {t("payouts.method.otpHelp")}
+          </p>
+        ) : null}
         <Button
           type="button"
           variant="secondary"

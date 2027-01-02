@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLusakaDateTimeWithYear } from "@vergeo/i18n";
 import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -31,17 +32,7 @@ function formatSchedule(
     return openLabel;
   }
   const fmt = (iso: string | null) =>
-    iso
-      ? new Date(iso).toLocaleString(locale, {
-          timeZone: "Africa/Lusaka",
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          hour: "numeric",
-          minute: "2-digit",
-          hour12: false,
-        })
-      : "—";
+    iso ? formatLusakaDateTimeWithYear(new Date(iso), locale) : "—";
   return rangeLabel({ from: fmt(from), to: fmt(to) });
 }
 
@@ -181,7 +172,7 @@ export function MerchBoard({ locale }: MerchBoardProps) {
                 </td>
                 <td className="px-2 py-3 text-muted">{slot.variant_key}</td>
                 <td className="px-2 py-3 text-muted">{slot.position}</td>
-                <td className="px-2 py-3 text-muted">
+                <td className="max-w-[14rem] px-2 py-3 text-muted break-words [overflow-wrap:anywhere] sm:max-w-none">
                   {formatSchedule(
                     slot.schedule_from,
                     slot.schedule_to,

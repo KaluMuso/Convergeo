@@ -36,6 +36,7 @@ function allVisible(): VendorNavCapabilities {
     offers: true,
     coupons: true,
     extras: true,
+    partner: true,
   };
 }
 
@@ -111,6 +112,7 @@ describe("mobile More menu", () => {
       coupons: false,
       source: false,
       extras: false,
+      partner: false,
     };
     const groups = filterVendorNavGroups(caps);
     expect(buildVendorMobilePrimary(groups)).toEqual(["home", "orders", "listings"]);

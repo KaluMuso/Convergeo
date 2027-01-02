@@ -1,6 +1,7 @@
 import { loadNamespace, LOCALES, type Locale } from "@vergeo/i18n";
 import { setRequestLocale } from "next-intl/server";
 
+import { vendorTabTitle } from "../../../lib/page-title";
 import { VendorPage } from "../_components/vendor-page";
 
 import { EventsManageList } from "./_components/events-manage-list";
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     list: { meta: { title: string; description: string } };
   };
   return {
-    title: events.list.meta.title,
+    title: vendorTabTitle(events.list.meta.title),
     description: events.list.meta.description,
     robots: { index: false, follow: false },
   };

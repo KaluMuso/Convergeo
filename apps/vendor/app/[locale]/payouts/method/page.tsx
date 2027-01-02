@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { setRequestLocale } from "next-intl/server";
 
 import { PAYOUT_ZAMTEL_ENABLED_FLAG, readFeatureFlag } from "../../../../lib/feature-flags";
+import { vendorTabTitle } from "../../../../lib/page-title";
 import { VendorPage } from "../../_components/vendor-page";
 import { PayoutMethodForm } from "../_components/payout-method-form";
 
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     method: { meta: { title: string; description: string } };
   };
   return {
-    title: payouts.method.meta.title,
+    title: vendorTabTitle(payouts.method.meta.title),
     description: payouts.method.meta.description,
     robots: { index: false, follow: false },
   };

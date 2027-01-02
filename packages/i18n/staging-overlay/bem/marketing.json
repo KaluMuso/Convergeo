@@ -126,6 +126,9 @@
   "help.search.label": "⚠ Fweni ifishinka fya bwafwilisho",
   "help.search.noResults": "⚠ Takwaba ifishinka ifyalingana no kufwaya kwenu.",
   "help.search.noResultsHint": "⚠ Wesheni ishiwi ilimbi, nangu tumeni imelo ku support@vergeo5.com.",
-  "help.search.placeholder": "⚠ Fweni — nga ukulipila, ukutwala, ukubwesha indalama",
+  "help.search.placeholder": "⚠ Fweni ifya mafuniko",
+  "help.search.noResultsHintNoPhone": "⚠ Wesheni ishiwi ilimbi, nangu tutumineniko ubukombe.",
+  "help.hero.subheadNoPhone": "⚠ Fweni icasuko, nangu loleni ukulingana no mutwe. Mucili mulefwaya ubwafwilisho? Tutumineniko ubukombe.",
+  "help.cta.bodyNoPhone": "⚠ Tutumineniko ubukombe. Twasuka Pa Cimo ukufika Pa Cibelushi, 08:00 ukufika 18:00.",
   "help.search.resultsCount": "⚠ {count, plural, =0 {Takwaba ifishinka ifyasangwa} one {Icishinka #} other {Ifishinka #}}"
 }

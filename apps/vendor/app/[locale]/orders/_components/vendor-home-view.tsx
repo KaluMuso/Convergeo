@@ -545,6 +545,7 @@ export function VendorHomeView({
                   order={order}
                   onError={setError}
                   onUpdated={() => void load()}
+                  onRefresh={() => void load()}
                 />
               ))}
             </ul>
@@ -564,7 +565,7 @@ export function VendorHomeView({
       />
 
       <section
-        className={`sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid min-w-0 max-w-full grid-cols-1 gap-2 py-3 ${chromeClass("bottom", { mobileOnly: true })} lg:static lg:py-0`}
+        className={`sticky bottom-[calc(4rem+env(safe-area-inset-bottom,0px)+0.5rem)] z-10 grid min-w-0 max-w-full grid-cols-1 gap-2 py-3 ${chromeClass("bottom", { mobileOnly: true })} lg:static lg:py-0`}
       >
         <Link
           className="press-scale inline-flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-base font-semibold text-[var(--primary-btn-fg)] shadow-1"

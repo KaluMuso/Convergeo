@@ -25,8 +25,8 @@ describe("event instance times", () => {
         starts_at: "2026-09-12T18:00:00+02:00",
         ends_at: null,
         capacity: 50,
-      }).endsAt,
-    ).toBe("2026-09-12T20:00");
+      }),
+    ).toMatchObject({ startsAt: "2026-09-12T18:00", endsAt: "2026-09-12T20:00" });
   });
 
   it("moves an automatically derived end when the start changes", () => {
@@ -52,8 +52,8 @@ describe("event instance times", () => {
   it("always serializes an explicit end timestamp", () => {
     expect(draftToPayload([BASE_DRAFT])).toEqual([
       {
-        starts_at: new Date(BASE_DRAFT.startsAt).toISOString(),
-        ends_at: new Date(BASE_DRAFT.endsAt).toISOString(),
+        starts_at: "2026-09-12T16:00:00.000Z",
+        ends_at: "2026-09-12T18:00:00.000Z",
         capacity: 50,
       },
     ]);

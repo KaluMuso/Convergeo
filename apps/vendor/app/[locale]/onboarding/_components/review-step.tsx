@@ -1,6 +1,8 @@
 "use client";
 
+import { VENDOR_TEXT_LINK_CLASS } from "../../../../lib/vendor-text-link";
 import { Button } from "../_lib/ui";
+import { useStepHeadingFocus } from "../_lib/use-step-heading-focus";
 
 type ReviewStepProps = {
   businessName: string;
@@ -33,6 +35,7 @@ type ReviewStepProps = {
     gateNotice: string;
   };
   submitting?: boolean;
+  stepEnterKey: string | number;
 };
 
 export function ReviewStep({
@@ -49,22 +52,27 @@ export function ReviewStep({
   onSubmit,
   labels,
   submitting = false,
+  stepEnterKey,
 }: ReviewStepProps) {
+  const headingRef = useStepHeadingFocus(stepEnterKey);
+
   return (
     <div className="flex flex-col gap-4">
       <header className="space-y-1">
-        <h1 className="font-display text-h3 text-display-ink">{labels.heading}</h1>
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="font-display text-h3 text-display-ink outline-none focus-visible:shadow-focusRing"
+        >
+          {labels.heading}
+        </h1>
         <p className="text-sm text-text-2">{labels.intro}</p>
       </header>
 
       <section className="rounded border border-border p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-text">{labels.businessSection}</h2>
-          <button
-            type="button"
-            className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-            onClick={onEditBusiness}
-          >
+          <button type="button" className={VENDOR_TEXT_LINK_CLASS} onClick={onEditBusiness}>
             {labels.editBusiness}
           </button>
         </div>
@@ -87,11 +95,7 @@ export function ReviewStep({
       <section className="rounded border border-border p-4">
         <div className="mb-2 flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-text">{labels.docsSection}</h2>
-          <button
-            type="button"
-            className="text-sm font-medium text-primary underline-offset-2 hover:underline"
-            onClick={onEditDocs}
-          >
+          <button type="button" className={VENDOR_TEXT_LINK_CLASS} onClick={onEditDocs}>
             {labels.editDocs}
           </button>
         </div>

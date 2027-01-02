@@ -29,11 +29,16 @@ const labels = {
   continue: "Continue",
   saving: "Saving",
   required: "Required",
+  continueGateLead: "Complete these to continue:",
+  continueGateBusinessName: "Add name",
+  continueGateArchetype: "Add archetype",
+  continueGateCategory: "Add category",
 };
 
 function renderStep(props: { archetype?: string; extended?: boolean }) {
   render(
     <BusinessBasicsStep
+      stepEnterKey={0}
       businessName=""
       businessCategory=""
       businessArchetype={props.archetype ?? ""}

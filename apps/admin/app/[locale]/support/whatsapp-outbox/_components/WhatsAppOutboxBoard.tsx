@@ -1,6 +1,6 @@
 "use client";
 
-import { formatLusakaDateTime } from "@vergeo/i18n";
+import { formatLusakaDateTimeWithYear } from "@vergeo/i18n";
 import { EmptyState } from "@vergeo/ui/src/empty-state";
 import { Skeleton } from "@vergeo/ui/src/skeleton";
 import { useTranslations } from "next-intl";
@@ -77,11 +77,15 @@ export function WhatsAppOutboxBoard({ locale }: { locale: string }) {
             ) : null}
           </div>
           <div className="text-right text-xs text-muted">
-            <p>{formatLusakaDateTime(new Date(row.created_at), locale)}</p>
+            <p className="break-words [overflow-wrap:anywhere]">
+              {formatLusakaDateTimeWithYear(new Date(row.created_at), locale)}
+            </p>
             <p>{t("attempts", { count: row.attempts })}</p>
             {row.next_retry_at ? (
               <p>
-                {t("nextRetry", { at: formatLusakaDateTime(new Date(row.next_retry_at), locale) })}
+                {t("nextRetry", {
+                  at: formatLusakaDateTimeWithYear(new Date(row.next_retry_at), locale),
+                })}
               </p>
             ) : null}
           </div>

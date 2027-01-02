@@ -149,6 +149,39 @@ def _rows_of(response: Any) -> list[dict[str, Any]]:
     return []
 
 
+def _queue_confirmed_without_total(order_id: str, *, client: Any | None = None) -> None:
+    """Email "confirmed by the seller" with no amount; a row that cannot be queued is logged."""
+    try:
+        from app.services.notifications.dedupe import enqueue_outbox_row
+
+        service = _service_client(client)
+        order = _order_row(service, order_id)
+        if order is None or not order.get("customer_id"):
+            return
+        enqueue_outbox_row(
+            service,
+            event_type="order_status_changed",
+            entity_id=f"{order_id}:confirmed",
+            channel="email",
+            template="order_status_changed",
+            payload={
+                "order_id": order_id,
+                "customer_id": str(order["customer_id"]),
+                "to_status": "confirmed",
+                **order_links(order_id),
+            },
+        )
+    except Exception as exc:
+        logger.error(
+            "confirmed email without total not queued",
+            extra={
+                "alert": "order_confirmed_not_queued",
+                "order_id": order_id,
+                "error_type": type(exc).__name__,
+            },
+        )
+
+
 def notify_order_transition(order_id: str, to_status: str, *, client: Any | None = None) -> None:
     """Customer order_confirmed / delivered / cancelled / completed, after the commit."""
     if to_status == "confirmed":
@@ -164,20 +197,37 @@ def notify_order_transition(order_id: str, to_status: str, *, client: Any | None
                 str(order["vendor_id"]) if order and order.get("vendor_id") else None,
             )
         except Exception:
+            # The total could not be read. Never guess one: send the true, simpler "confirmed"
+            # status email (no amount) so the buyer still hears the order was accepted.
             logger.warning(
                 "order_confirmed context failed for order %s", order_id, extra=error_fields()
             )
+            _queue_confirmed_without_total(order_id, client=client)
             return
         _emit_order_event("order_confirmed", order_id, client=client, extra=extras)
     elif to_status == "delivered":
-        # Email only, behind ORDER_DELIVERED_EMAIL_ENABLED (default off). The WhatsApp message
-        # and the bell for this event stay with the SLA watch (logistics/alerts.py).
-        if not order_delivered_email_enabled():
-            return
+        # Email first (behind its flag), then WhatsApp once per delivery (deduped): a dispatch
+        # run between the two must not find the WhatsApp row alone and send the buyer a second
+        # delivered email. The SLA watch in logistics/alerts.py is a backstop.
+        if order_delivered_email_enabled():
+            try:
+                enqueue_delivered_email(_service_client(client), order_id)
+            except Exception:
+                logger.warning(
+                    "delivered email failed for order %s", order_id, extra=error_fields()
+                )
         try:
-            enqueue_delivered_email(_service_client(client), order_id)
+            site = _site()
+            _emit_order_event(
+                "order_delivered",
+                order_id,
+                client=client,
+                extra={"review_url": f"{site}/account/orders/{order_id}"},
+            )
         except Exception:
-            logger.warning("delivered email failed for order %s", order_id, extra=error_fields())
+            logger.warning(
+                "order_delivered notification failed for order %s", order_id, extra=error_fields()
+            )
     elif to_status == "cancelled":
         _emit_order_event("order_cancelled", order_id, client=client)
     elif to_status == "completed":

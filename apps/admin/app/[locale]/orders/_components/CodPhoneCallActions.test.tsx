@@ -8,7 +8,7 @@ import { CodPhoneCallActions } from "./CodPhoneCallActions";
 
 const request = vi.hoisted(() => vi.fn());
 vi.mock("next-intl", () => ({
-  useFormatter: () => ({ dateTime: () => "15 Jun 2026, 16:30" }),
+  useLocale: () => "en",
   useTranslations: () => (key: string, values?: { count?: number }) =>
     values?.count ? `${key}:${values.count}` : key,
 }));

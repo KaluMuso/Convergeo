@@ -1,7 +1,10 @@
 "use client";
 
+import { notify } from "@vergeo/ui/src/toast";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
+
+import { ConfirmModal } from "../../_components/ConfirmModal";
 
 import { configApi, type CategoryNode } from "./api";
 import { categoryTreeInsetStyle, categoryTreeRowShellClass } from "./category-tree-depth";
@@ -13,16 +16,30 @@ function sortSiblings(nodes: CategoryNode[]): CategoryNode[] {
   return [...nodes].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
 }
 
+type PendingConfirm =
+  | { kind: "prohibited"; node: CategoryNode; next: boolean }
+  | { kind: "parent"; node: CategoryNode; newParentId: string | null };
+
+type SaveNotice = { kind: "success" | "error"; message: string; retry?: () => void };
+
 export function CategoryTreeEditor() {
   const t = useTranslations("admin.config");
   const [rows, setRows] = useState<CategoryNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [moveChildrenId, setMoveChildrenId] = useState<string | null>(null);
+  const [moveChildrenPrompt, setMoveChildrenPrompt] = useState<{
+    node: CategoryNode;
+    newParentId: string | null;
+  } | null>(null);
   const [presentations, setPresentations] = useState<Map<string, CategoryPresentation>>(
     () => new Map(),
   );
   const [editingLookId, setEditingLookId] = useState<string | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [saveNotice, setSaveNotice] = useState<SaveNotice | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const prohibitedFieldId = useId();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -30,7 +47,6 @@ export function CategoryTreeEditor() {
     try {
       const [data, looks] = await Promise.all([
         configApi.request<CategoryNode[]>("/admin/config/categories"),
-        // Icons/banners are optional: a failure here must not hide the tree.
         configApi
           .request<CategoryPresentation[]>("/admin/config/categories/presentations")
           .catch(() => [] as CategoryPresentation[]),
@@ -62,6 +78,23 @@ export function CategoryTreeEditor() {
     return map;
   }, [rows]);
 
+  const parentName = (parentId: string | null) => {
+    if (!parentId) {
+      return t("categories.rootOption");
+    }
+    return rows.find((row) => row.id === parentId)?.name ?? t("categories.parentUnknown");
+  };
+
+  const recordSaveSuccess = () => {
+    const message = t("categories.saveSuccess");
+    setSaveNotice({ kind: "success", message });
+    notify.success(message);
+  };
+
+  const recordSaveFailure = () => {
+    setSaveNotice({ kind: "error", message: t("categories.saveFailed") });
+  };
+
   const reorderSibling = async (node: CategoryNode, direction: -1 | 1) => {
     const siblings = childrenByParent.get(node.parent_id) ?? [];
     const index = siblings.findIndex((item) => item.id === node.id);
@@ -73,46 +106,101 @@ export function CategoryTreeEditor() {
     if (!other) {
       return;
     }
-    await configApi.request("/admin/config/categories/reorder", {
-      method: "POST",
-      body: JSON.stringify({
-        moves: [
-          { id: node.id, parent_id: node.parent_id, position: other.position },
-          { id: other.id, parent_id: other.parent_id, position: node.position },
-        ],
-      }),
-    });
-    await load();
-  };
-
-  const toggleProhibited = async (node: CategoryNode) => {
-    await configApi.request(`/admin/config/categories/${node.id}`, {
-      method: "PATCH",
-      body: JSON.stringify({ prohibited: !node.prohibited }),
-    });
-    await load();
-  };
-
-  const moveUnderParent = async (node: CategoryNode, newParentId: string | null) => {
-    const childCount = childrenByParent.get(node.id)?.length ?? 0;
-    if (childCount > 0 && moveChildrenId !== node.id) {
-      setMoveChildrenId(node.id);
-      return;
+    setActionBusy(true);
+    setSaveNotice(null);
+    try {
+      await configApi.request("/admin/config/categories/reorder", {
+        method: "POST",
+        body: JSON.stringify({
+          moves: [
+            { id: node.id, parent_id: node.parent_id, position: other.position },
+            { id: other.id, parent_id: other.parent_id, position: node.position },
+          ],
+        }),
+      });
+      recordSaveSuccess();
+      await load();
+    } catch {
+      recordSaveFailure();
+    } finally {
+      setActionBusy(false);
     }
+  };
 
+  const applyProhibited = async (node: CategoryNode, next: boolean) => {
+    setActionBusy(true);
+    setConfirmError(null);
+    try {
+      await configApi.request(`/admin/config/categories/${node.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ prohibited: next }),
+      });
+      recordSaveSuccess();
+      setPendingConfirm(null);
+      await load();
+      return true;
+    } catch {
+      setConfirmError(t("categories.saveFailed"));
+      return false;
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const moveUnderParent = async (
+    node: CategoryNode,
+    newParentId: string | null,
+    includeChildren: boolean,
+  ) => {
+    setActionBusy(true);
+    setConfirmError(null);
     try {
       await configApi.request(`/admin/config/categories/${node.id}`, {
         method: "PATCH",
         body: JSON.stringify({
           parent_id: newParentId,
-          move_children: moveChildrenId === node.id,
+          move_children: includeChildren,
         }),
       });
-      setMoveChildrenId(null);
+      setMoveChildrenPrompt(null);
+      recordSaveSuccess();
+      setPendingConfirm(null);
       await load();
+      return true;
     } catch {
-      setError(t("categories.orphanWarning"));
+      if (includeChildren) {
+        setSaveNotice({
+          kind: "error",
+          message: t("categories.saveFailed"),
+          retry: () => void moveUnderParent(node, newParentId, true),
+        });
+      } else {
+        setConfirmError(t("categories.saveFailed"));
+      }
+      return false;
+    } finally {
+      setActionBusy(false);
     }
+  };
+
+  const confirmPending = async () => {
+    if (!pendingConfirm) {
+      return false;
+    }
+    if (pendingConfirm.kind === "prohibited") {
+      return applyProhibited(pendingConfirm.node, pendingConfirm.next);
+    }
+    const childCount = childrenByParent.get(pendingConfirm.node.id)?.length ?? 0;
+    if (childCount > 0) {
+      setMoveChildrenPrompt({
+        node: pendingConfirm.node,
+        newParentId: pendingConfirm.newParentId,
+      });
+      setPendingConfirm(null);
+      return true;
+    }
+    setMoveChildrenPrompt(null);
+    return moveUnderParent(pendingConfirm.node, pendingConfirm.newParentId, false);
   };
 
   const handleLookSaved = (categoryId: string, saved: CategoryPresentation | null) => {
@@ -133,6 +221,7 @@ export function CategoryTreeEditor() {
     const siblings = childrenByParent.get(node.parent_id) ?? [];
     const index = siblings.findIndex((item) => item.id === node.id);
     const rootCandidates = childrenByParent.get(null) ?? [];
+    const parentSelectId = `${prohibitedFieldId}-parent-${node.id}`;
 
     return (
       <li key={node.id} className="relative space-y-2">
@@ -163,7 +252,7 @@ export function CategoryTreeEditor() {
             <button
               type="button"
               className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm"
-              disabled={index <= 0}
+              disabled={index <= 0 || actionBusy}
               onClick={() => void reorderSibling(node, -1)}
             >
               {t("categories.moveUp")}
@@ -171,40 +260,65 @@ export function CategoryTreeEditor() {
             <button
               type="button"
               className="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm"
-              disabled={index < 0 || index >= siblings.length - 1}
+              disabled={index < 0 || index >= siblings.length - 1 || actionBusy}
               onClick={() => void reorderSibling(node, 1)}
             >
               {t("categories.moveDown")}
             </button>
             <label
-              className="inline-flex min-h-11 items-center gap-2 text-sm"
+              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2 px-1 text-sm"
               title={t("categories.prohibitedHint")}
             >
               <input
                 type="checkbox"
+                className="size-5 shrink-0"
                 checked={node.prohibited}
-                onChange={() => void toggleProhibited(node)}
+                disabled={actionBusy}
+                onChange={() => {
+                  setConfirmError(null);
+                  setPendingConfirm({
+                    kind: "prohibited",
+                    node,
+                    next: !node.prohibited,
+                  });
+                }}
                 aria-describedby="category-prohibited-help"
               />
               {t("categories.prohibitedLabel")}
             </label>
-            <select
-              className="min-h-11 rounded-md border border-border px-2 text-sm"
-              value={node.parent_id ?? ""}
-              onChange={(event) => {
-                const value = event.target.value;
-                void moveUnderParent(node, value ? value : null);
-              }}
-            >
-              <option value="">{t("categories.rootOption")}</option>
-              {rootCandidates
-                .filter((candidate) => candidate.id !== node.id)
-                .map((candidate) => (
-                  <option key={candidate.id} value={candidate.id}>
-                    {candidate.name}
-                  </option>
-                ))}
-            </select>
+            <div className="flex min-h-11 flex-col justify-center gap-0.5">
+              <label htmlFor={parentSelectId} className="text-xs font-medium text-muted">
+                {t("categories.parentLabel")}
+              </label>
+              <select
+                id={parentSelectId}
+                className="min-h-11 rounded-md border border-border px-2 text-sm"
+                value={node.parent_id ?? ""}
+                disabled={actionBusy}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  const newParentId = value ? value : null;
+                  if (newParentId === node.parent_id) {
+                    return;
+                  }
+                  setConfirmError(null);
+                  setPendingConfirm({
+                    kind: "parent",
+                    node,
+                    newParentId,
+                  });
+                }}
+              >
+                <option value="">{t("categories.rootOption")}</option>
+                {rootCandidates
+                  .filter((candidate) => candidate.id !== node.id)
+                  .map((candidate) => (
+                    <option key={candidate.id} value={candidate.id}>
+                      {candidate.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -224,16 +338,18 @@ export function CategoryTreeEditor() {
           </div>
         ) : null}
 
-        {moveChildrenId === node.id ? (
+        {moveChildrenPrompt?.node.id === node.id ? (
           <div
             className="rounded-md border border-warning/50 bg-warning/10 p-3 text-sm"
             style={categoryTreeInsetStyle(depth)}
+            data-testid="category-move-children-prompt"
           >
             <p>{t("categories.moveChildrenPrompt")}</p>
             <button
               type="button"
               className="mt-2 inline-flex min-h-11 items-center rounded-md bg-primary px-3 text-sm font-medium text-[var(--primary-btn-fg)]"
-              onClick={() => void moveUnderParent(node, node.parent_id)}
+              disabled={actionBusy}
+              onClick={() => void moveUnderParent(node, moveChildrenPrompt.newParentId, true)}
             >
               {t("categories.moveChildrenConfirm")}
             </button>
@@ -282,12 +398,88 @@ export function CategoryTreeEditor() {
     );
   }
 
+  const confirmTitle =
+    pendingConfirm?.kind === "prohibited"
+      ? pendingConfirm.next
+        ? t("categories.confirmProhibitedOnTitle")
+        : t("categories.confirmProhibitedOffTitle")
+      : pendingConfirm?.kind === "parent"
+        ? t("categories.confirmParentTitle")
+        : "";
+
+  const confirmSummary =
+    pendingConfirm?.kind === "prohibited" ? (
+      <p>
+        {pendingConfirm.next
+          ? t("categories.confirmProhibitedOnBody", { name: pendingConfirm.node.name })
+          : t("categories.confirmProhibitedOffBody", { name: pendingConfirm.node.name })}
+      </p>
+    ) : pendingConfirm?.kind === "parent" ? (
+      <p>
+        {t("categories.confirmParentBody", {
+          name: pendingConfirm.node.name,
+          parent: parentName(pendingConfirm.newParentId),
+        })}
+      </p>
+    ) : null;
+
   return (
     <div className="min-w-0 max-w-full space-y-3">
+      {saveNotice ? (
+        <p
+          role={saveNotice.kind === "error" ? "alert" : "status"}
+          className={`text-sm ${saveNotice.kind === "error" ? "text-danger" : "text-success"}`}
+          data-testid="category-tree-save-notice"
+        >
+          {saveNotice.message}
+          {saveNotice.kind === "error" ? (
+            saveNotice.retry ? (
+              <button
+                type="button"
+                className="ml-2 inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm"
+                onClick={() => {
+                  const retry = saveNotice.retry;
+                  setSaveNotice(null);
+                  retry?.();
+                }}
+              >
+                {t("common.retry")}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="ml-2 inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm"
+                onClick={() => setSaveNotice(null)}
+              >
+                {t("categories.dismissNotice")}
+              </button>
+            )
+          ) : null}
+        </p>
+      ) : null}
       <p id="category-prohibited-help" className="text-sm text-muted">
         {t("categories.prohibitedHint")}
       </p>
       <ul className="space-y-3">{roots.map((node) => renderNode(node, 0))}</ul>
+
+      <ConfirmModal
+        open={pendingConfirm !== null}
+        title={confirmTitle}
+        summary={confirmSummary}
+        confirmLabel={t("categories.confirmApply")}
+        destructive={pendingConfirm?.kind === "prohibited" && pendingConfirm.next}
+        canConfirm={!actionBusy}
+        error={confirmError}
+        onClose={() => {
+          if (actionBusy) {
+            return;
+          }
+          setPendingConfirm(null);
+          setConfirmError(null);
+        }}
+        onConfirm={confirmPending}
+        data-testid="category-tree-confirm"
+      />
     </div>
   );
 }

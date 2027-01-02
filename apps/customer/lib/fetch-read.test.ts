@@ -120,6 +120,33 @@ describe("fetchRead retries a loading page once", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("logs a recovered retry on success", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(connectError("ECONNRESET"))
+      .mockResolvedValueOnce(ok());
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchRead("https://api.example.test/catalog/listings", undefined, 0);
+    expect(logSpy).toHaveBeenCalledWith(
+      "[customer page-read] route=/catalog/listings firstError=ECONNRESET recovered=true",
+    );
+    logSpy.mockRestore();
+  });
+
+  it("logs a failed retry when both connection attempts fail", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const fetchMock = vi.fn().mockRejectedValue(connectError("ECONNRESET"));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      fetchRead("https://api.example.test/discovery/home", undefined, 0),
+    ).rejects.toThrow("fetch failed");
+    expect(logSpy).toHaveBeenCalledWith(
+      "[customer page-read] route=/discovery/home firstError=ECONNRESET recovered=false",
+    );
+    logSpy.mockRestore();
+  });
+
   it("works under a Next-style per-render dedupe and keeps cache options", async () => {
     // Mirrors next/dist/server/lib/dedupe-fetch.js: an identical GET with no signal
     // and no keepalive returns the stored promise (even a rejected one), and Next

@@ -4,6 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import commonEn from "../../../../../../../packages/i18n/messages/en/common.json";
+import { customerSeoDocumentTitle } from "../../../../../lib/page-title";
 
 vi.mock("next-intl/server", () => ({
   getMessages: vi.fn(async () => ({ common: commonEn })),
@@ -164,7 +165,7 @@ describe("Business Home SEO metadata", () => {
   it("is ISR-cached and indexable with the shop's own name, canonical and sign", async () => {
     expect(revalidate).toBe(3600);
     const metadata = await generateMetadata({ params: params() });
-    expect(metadata.title).toBe("Mama Chanda's Kitchen on Convergeo");
+    expect(metadata.title).toEqual(customerSeoDocumentTitle("Mama Chanda's Kitchen on Convergeo"));
     expect(metadata.robots).toEqual({ index: true, follow: true });
     expect(String(metadata.alternates?.canonical)).toContain("/en/v/mama-chanda");
     expect(metadata.openGraph?.images).toEqual(["https://res.cloudinary.com/demo/logo.png"]);
@@ -195,7 +196,30 @@ describe("Business Home SEO metadata", () => {
 
   it("noindexes a missing business", async () => {
     const metadata = await generateMetadata({ params: params("nope") });
+    expect(metadata.title).toBe("Shop not found");
     expect(metadata.robots).toEqual({ index: false, follow: false });
+  });
+});
+
+describe("Business Home missing shop", () => {
+  it("shows shop not found with a link to all shops when the API answers 404", async () => {
+    render(await VendorProfilePage({ params: params("nope") }));
+    expect(screen.getByTestId("vendor-not-found")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Shop not found" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Browse all shops" })).toHaveAttribute(
+      "href",
+      "/en/vendors",
+    );
+  });
+
+  it("still shows connection error copy when the API cannot be reached", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 503 })),
+    );
+    render(await VendorProfilePage({ params: params("mama-chanda") }));
+    expect(screen.getByTestId("vendor-unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Shop unavailable")).toBeInTheDocument();
   });
 });
 

@@ -245,6 +245,29 @@ describe("BuyBox", () => {
     expect(screen.getByTestId("pdp-qty-value")).toHaveTextContent("2");
   });
 
+  it("shows the adding label as soon as add to cart is pressed", async () => {
+    let resolveAdd!: (value: { items: Array<{ qty: number }> }) => void;
+    cartMocks.addCartItem.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveAdd = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    render(
+      <BuyBox
+        listing={inStockListing}
+        labels={labels}
+        pickupLabels={pickupLabels}
+        singleVendor={false}
+      />,
+    );
+    const button = screen.getByTestId("pdp-add-to-cart");
+    await user.click(button);
+    expect(button).toHaveTextContent("Adding…");
+    resolveAdd({ items: [{ qty: 1 }] });
+    await waitFor(() => expect(button).toHaveTextContent("Add to cart"));
+  });
+
   it("adds to cart from the buy box (not branch-tracked — no location needed)", async () => {
     const user = userEvent.setup();
     render(

@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { formatSpecValue } from "../../../../lib/spec-value";
+import { VENDOR_TEXT_LINK_UNDERLINE_CLASS } from "../../../../lib/vendor-text-link";
 import { VendorErrorState } from "../../_components/async-state";
 import { CanonicalSearch } from "../../listings/new/_components/canonical-search";
 import { createListingClient } from "../../listings/new/_lib/listing-client";
@@ -198,7 +199,7 @@ export function IntakeReview({ locale, sessionId }: IntakeReviewProps) {
   return (
     <section className="flex min-w-0 flex-col gap-5 break-words p-4" data-testid="intake-review">
       <header className="flex flex-col gap-1">
-        <Link href={`/${locale}/intake`} className="text-sm underline">
+        <Link href={`/${locale}/intake`} className={VENDOR_TEXT_LINK_UNDERLINE_CLASS}>
           {t("intake.detail.back")}
         </Link>
         <h1 className="text-xl font-semibold">{t("intake.detail.title")}</h1>

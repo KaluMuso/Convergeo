@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 
+import { useAdminPermissions } from "../../../../lib/roles-api";
 import { AdminLoadFailure } from "../../_components/AdminLoadFailure";
 import { resolveQueueLoadFailure } from "../../_components/queue-load-failure";
 import { LoadingBlock } from "../../_components/StateBlocks";
@@ -25,6 +26,7 @@ const FOCUS_RING = "focus-visible:outline-none focus-visible:shadow-focusRing";
 
 export function BranchReview({ locale, branchId }: Props) {
   const t = useTranslations("admin");
+  const mayApprove = useAdminPermissions()?.unrestricted === true;
   const [detail, setDetail] = useState<BranchDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +88,7 @@ export function BranchReview({ locale, branchId }: Props) {
   }
 
   const openFlags = detail.flags.filter((flag) => flag.status === "open");
+  const confirmedDuplicate = detail.flags.some((flag) => flag.status === "confirmed");
   const reviewable = detail.branch_status === "pending_review";
   const row = (label: string, value: React.ReactNode) => (
     <div className="grid grid-cols-1 pt-2 text-sm sm:grid-cols-[minmax(0,9rem)_1fr] sm:gap-2 sm:pt-0">
@@ -246,20 +249,30 @@ export function BranchReview({ locale, branchId }: Props) {
           {openFlags.length > 0 ? (
             <p className="m-0 text-sm text-accent-deep">{t("branches.detail.flagsBlock")}</p>
           ) : null}
+          {confirmedDuplicate ? (
+            <p className="m-0 text-sm text-accent-deep">
+              {t("branches.errors.confirmedDuplicate")}
+            </p>
+          ) : null}
+          {!mayApprove ? (
+            <p className="m-0 text-sm text-muted">{t("branches.detail.adminOnly")}</p>
+          ) : null}
           {actionError ? (
             <p role="alert" className="m-0 text-sm text-danger">
               {t(actionError)}
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy || openFlags.length > 0}
-              className={`inline-flex min-h-11 items-center rounded-md bg-primary px-3 text-sm font-medium text-surface disabled:opacity-60 ${FOCUS_RING}`}
-              onClick={() => void decide("approve")}
-            >
-              {t("branches.actions.approve")}
-            </button>
+            {mayApprove ? (
+              <button
+                type="button"
+                disabled={busy || openFlags.length > 0 || confirmedDuplicate}
+                className={`inline-flex min-h-11 items-center rounded-md bg-primary px-3 text-sm font-medium text-surface disabled:opacity-60 ${FOCUS_RING}`}
+                onClick={() => void decide("approve")}
+              >
+                {t("branches.actions.approve")}
+              </button>
+            ) : null}
             <button
               type="button"
               disabled={busy}

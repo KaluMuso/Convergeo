@@ -33,6 +33,7 @@
     "actionsTitle": "收到后",
     "requestReturn": "申请退货",
     "openDispute": "报告问题",
+    "disputePage": "发起或查看争议",
     "variantOption": "{group}：{value}",
     "variantSeparator": " · ",
     "discount": "优惠券折扣",

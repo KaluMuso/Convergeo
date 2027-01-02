@@ -1,0 +1,40 @@
+{
+  "fr": [
+    "auth.errors.codeLimit",
+    "auth.login.phoneHelp",
+    "auth.login.phoneLabel",
+    "auth.login.phoneToggle",
+    "auth.login.submit",
+    "auth.otp.sent",
+    "auth.otp.sentIfAccount",
+    "auth.signup.phoneHelp",
+    "auth.signup.phoneLabel",
+    "auth.signup.phoneToggle",
+    "auth.signup.submit"
+  ],
+  "zh": [
+    "auth.errors.codeLimit",
+    "auth.login.phoneHelp",
+    "auth.login.phoneLabel",
+    "auth.login.phoneToggle",
+    "auth.login.submit",
+    "auth.otp.sent",
+    "auth.otp.sentIfAccount",
+    "auth.signup.phoneHelp",
+    "auth.signup.phoneLabel",
+    "auth.signup.phoneToggle",
+    "auth.signup.submit",
+    "vendor.listings.fields.fulfilmentLusakaOnly",
+    "vendor.listings.manage.delete.confirmAction",
+    "vendor.listings.manage.delete.confirmBody",
+    "vendor.listings.manage.delete.confirmCancel",
+    "vendor.listings.manage.delete.confirmTitle",
+    "vendor.queue.sheet.titles.confirm",
+    "vendor.queue.sheet.titles.pack",
+    "vendor.queue.sheet.titles.ready_for_collection",
+    "vendor.queue.sheet.titles.ready_for_pickup",
+    "vendor.queue.sheet.titles.reject",
+    "vendor.queue.sheet.titles.ship"
+  ],
+  "description": "fr/zh shop-app namespaces (vendor, auth): keys whose copy is not fluent-reviewed yet. The on-disk ⚠ draft prefix was removed so the vendor app UI does not show it; runtime does not strip fr/zh like bem/nya."
+}

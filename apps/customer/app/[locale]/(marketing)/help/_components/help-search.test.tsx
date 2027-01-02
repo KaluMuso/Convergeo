@@ -28,4 +28,17 @@ describe("HelpSearch", () => {
     expect(screen.getByText(marketing.help.search.noResults)).toBeInTheDocument();
     expect(screen.getByText(marketing.help.search.noResultsHint)).toBeInTheDocument();
   });
+
+  it("points no-results copy at the contact form when call/WhatsApp are unavailable", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <HelpSearch index={index} locale="en" supportChannels={false} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "zzzqqxnotarealterm" },
+    });
+    expect(screen.getByText(marketing.help.search.noResultsHintNoPhone)).toBeInTheDocument();
+    expect(screen.queryByText(marketing.help.search.noResultsHint)).not.toBeInTheDocument();
+  });
 });

@@ -59,35 +59,54 @@ type ReviewResponse = {
   rating: number;
 };
 
+function starsAriaLabel(template: string, rating: number): string {
+  return template.replace("{rating}", String(rating));
+}
+
 function StarPicker({
   value,
   onChange,
-  ariaLabel,
+  ratingLabel,
+  starsAriaTemplate,
   starFilled,
   starEmpty,
 }: {
   value: number;
   onChange: (rating: number) => void;
-  ariaLabel: string;
+  ratingLabel: string;
+  starsAriaTemplate: string;
   starFilled: string;
   starEmpty: string;
 }) {
   return (
-    <div className="flex gap-1" role="radiogroup" aria-label={ariaLabel}>
+    <div
+      className="inline-flex gap-1 rounded focus-within:shadow-focusRing focus-within:outline-none"
+      role="radiogroup"
+      aria-label={ratingLabel}
+      data-testid="review-star-picker"
+    >
       {Array.from({ length: 5 }, (_, index) => {
         const rating = index + 1;
-        const selected = rating <= value;
+        const filled = rating <= value;
+        const checked = value === rating;
         return (
-          <button
+          <label
             key={rating}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            className={`min-h-11 min-w-11 text-xl ${selected ? "text-warning" : "text-text-3"}`}
-            onClick={() => onChange(rating)}
+            className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-xl"
           >
-            {selected ? starFilled : starEmpty}
-          </button>
+            <input
+              type="radio"
+              name="review-star-rating"
+              value={rating}
+              checked={checked}
+              onChange={() => onChange(rating)}
+              aria-label={starsAriaLabel(starsAriaTemplate, rating)}
+              className="sr-only"
+            />
+            <span aria-hidden className={filled ? "text-warning" : "text-text-3"}>
+              {filled ? starFilled : starEmpty}
+            </span>
+          </label>
         );
       })}
     </div>
@@ -237,7 +256,8 @@ export function ReviewPromptBlock({
               <StarPicker
                 value={rating}
                 onChange={setRating}
-                ariaLabel={labels.starsAria.replace("{rating}", String(rating))}
+                ratingLabel={labels.ratingLabel}
+                starsAriaTemplate={labels.starsAria}
                 starFilled={labels.starFilled}
                 starEmpty={labels.starEmpty}
               />

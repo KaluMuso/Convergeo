@@ -9,6 +9,7 @@ import pytest
 from app.deps import get_supabase_client
 from app.errors import AppError
 from app.main import create_app
+from app.routers.admin_orders import DispatchRequest, _build_dispatch_note
 from app.routers.vendor_orders import (
     ACTION_EVENT_MAP,
     _assert_vendor_owns_order,
@@ -16,7 +17,14 @@ from app.routers.vendor_orders import (
     _load_vendor_for_owner,
 )
 from app.services.branches.context import reset_acting_branch_id, set_acting_branch_id
-from app.services.orders.state import ActorRole, OrderEvent, OrderStatus, TransitionOutcome
+from app.services.orders.state import (
+    AUTO_CONFIRM_NOTE,
+    SYSTEM_ACTOR_ID,
+    ActorRole,
+    OrderEvent,
+    OrderStatus,
+    TransitionOutcome,
+)
 from fastapi.testclient import TestClient
 from postgrest.exceptions import APIError
 
@@ -50,6 +58,10 @@ class FakeQuery:
 
     def eq(self, column: str, value: Any) -> FakeQuery:
         self._filters.append(("eq", column, value))
+        return self
+
+    def in_(self, column: str, values: list[Any]) -> FakeQuery:
+        self._filters.append(("in", column, list(values)))
         return self
 
     def order(self, column: str, *, desc: bool = False) -> FakeQuery:
@@ -96,6 +108,8 @@ class FakeQuery:
         for op, column, value in self._filters:
             if op == "eq":
                 rows = [row for row in rows if row.get(column) == value]
+            elif op == "in":
+                rows = [row for row in rows if row.get(column) in value]
         return rows
 
 
@@ -291,6 +305,79 @@ def test_get_order_returns_available_actions(orders_client: TestClient) -> None:
     assert payload["paid"] is True
     assert "confirm" in payload["available_actions"]
     assert "reject" in payload["available_actions"]
+
+
+STAFF_ID = "99999999-9999-9999-9999-999999999999"
+
+
+def _seed_event(
+    fake: FakeSupabaseClient, *, actor: str | None, to_status: str, note: str, minute: int
+) -> None:
+    fake.tables["order_events"].rows.append(
+        {
+            "id": str(uuid4()),
+            "order_id": ORDER_A_ID,
+            "actor": actor,
+            "from_status": "placed",
+            "to_status": to_status,
+            "note": note,
+            "created_at": f"2026-12-01T10:{minute:02d}:00+00:00",
+        }
+    )
+
+
+def _timeline(client: TestClient) -> list[dict[str, Any]]:
+    response = client.get(f"/vendor/orders/{ORDER_A_ID}", headers=_auth_headers())
+    assert response.status_code == 200, response.text
+    return list(response.json()["timeline"])
+
+
+@pytest.mark.parametrize("actor", [STAFF_ID, None])
+def test_timeline_hides_notes_and_ids_of_anyone_not_on_the_order(
+    orders_client: TestClient, fake_client: FakeSupabaseClient, actor: str | None
+) -> None:
+    _seed_event(fake_client, actor=actor, to_status="cancelled", note="Staff-only remark", minute=1)
+    event = _timeline(orders_client)[0]
+    assert event["to_status"] == "cancelled"
+    assert event["note"] is None
+    assert event["actor"] is None
+
+
+def test_timeline_keeps_the_courier_note_written_by_staff(
+    orders_client: TestClient, fake_client: FakeSupabaseClient
+) -> None:
+    note = _build_dispatch_note(
+        DispatchRequest(courier="yango", tracking_note="Bay 4", event=OrderEvent.SHIP)
+    )
+    _seed_event(fake_client, actor=STAFF_ID, to_status="shipped", note=note, minute=1)
+    event = _timeline(orders_client)[0]
+    assert event["note"] == note
+    assert event["actor"] is None
+
+
+def test_timeline_shows_participant_and_automatic_notes(
+    orders_client: TestClient, fake_client: FakeSupabaseClient
+) -> None:
+    actors = [USER_A_ID, CUSTOMER_ID, SYSTEM_ACTOR_ID]
+    for minute, actor in enumerate(actors):
+        _seed_event(
+            fake_client, actor=actor, to_status="confirmed", note=f"n{minute}", minute=minute
+        )
+    timeline = _timeline(orders_client)
+    assert [event["note"] for event in timeline] == ["n0", "n1", "n2"]
+    assert [event["actor"] for event in timeline] == actors
+
+
+@pytest.mark.parametrize(
+    ("note", "shown"), [(AUTO_CONFIRM_NOTE, AUTO_CONFIRM_NOTE), ("Typed by a person", None)]
+)
+def test_timeline_shows_only_the_automatic_completion_note(
+    orders_client: TestClient, fake_client: FakeSupabaseClient, note: str, shown: str | None
+) -> None:
+    _seed_event(fake_client, actor=SYSTEM_ACTOR_ID, to_status="completed", note=note, minute=1)
+    event = _timeline(orders_client)[0]
+    assert event["note"] == shown
+    assert event["actor"] == SYSTEM_ACTOR_ID
 
 
 def test_unpaid_prepaid_order_hides_fulfilment_actions(
@@ -599,12 +686,9 @@ def test_confirm_emits_outbox(
     assert call_kwargs["actor_role"] == ActorRole.VENDOR
     assert call_kwargs["actor_id"] == USER_A_ID
 
-    outbox = fake_client.tables["notification_outbox"].rows
-    assert len(outbox) == 1
-    # Dedupe key is qualified by the destination status so every transition of an
-    # order enqueues its own notification (not just the first).
-    assert outbox[0]["dedupe_key"] == f"order-status-changed:{ORDER_A_ID}:confirmed:whatsapp"
-    assert outbox[0]["template"] == "order_status_changed"
+    # The buyer's "accepted" message is queued with the saved change itself (order_confirmed),
+    # so no second status row is queued here: it would repeat the same change by email.
+    assert fake_client.tables["notification_outbox"].rows == []
 
 
 @patch("app.routers.vendor_orders.transition_order")
@@ -687,9 +771,9 @@ def test_reject_on_paid_order_enqueues_refund_event(
     assert mock_transition.call_args.kwargs["refund_path"] is True
 
     outbox = fake_client.tables["notification_outbox"].rows
-    assert len(outbox) == 2
+    # No status row for "cancelled": order_cancelled comes with the saved change itself.
+    assert len(outbox) == 1
     dedupe_keys = {row["dedupe_key"] for row in outbox}
-    assert f"order-status-changed:{ORDER_A_ID}:cancelled:whatsapp" in dedupe_keys
     assert f"order-refund-required:{ORDER_A_ID}:whatsapp" in dedupe_keys
     refund_rows = [row for row in outbox if row["template"] == "order_refund_required"]
     assert refund_rows[0]["payload"]["reason"] == "Out of stock"
@@ -732,7 +816,7 @@ def test_reject_paid_order_creates_refund_to_paying_number_only(
     assert kwargs["idempotency_key"] == f"vendor-reject-{ORDER_A_ID}"
 
 
-@pytest.mark.parametrize("broken", ["_enqueue_status_notification", "_enqueue_refund_notification"])
+@pytest.mark.parametrize("broken", ["_enqueue_refund_notification"])
 @patch("app.routers.vendor_orders.resolve_operator_refund_destination")
 @patch("app.routers.vendor_orders.execute_refund")
 @patch("app.routers.vendor_orders.transition_order")
@@ -765,9 +849,8 @@ def test_reject_paid_order_starts_the_refund_when_a_notice_cannot_be_queued(
     alerts = [r for r in caplog.records if getattr(r, "alert", None)]
     assert [r.alert for r in alerts] == ["vendor_order_notice_not_queued"]  # type: ignore[attr-defined]
     assert "buyer row" not in caplog.text
-    # The other message still goes out.
-    templates = [row["template"] for row in fake_client.tables["notification_outbox"].rows]
-    assert len(templates) == 1
+    # No "cancelled" status row is queued here any more (order_cancelled covers it).
+    assert fake_client.tables["notification_outbox"].rows == []
 
 
 @patch("app.routers.vendor_orders.alert_refund_owed")

@@ -95,12 +95,14 @@
   "contact": {
     "meta": {
       "title": "Contact Convergeo",
-      "description": "Call or WhatsApp the Convergeo team, or send us a message and we'll get back to you."
+      "description": "Call or WhatsApp the Convergeo team, or send us a message and we'll get back to you.",
+      "descriptionNoPhone": "Send the Convergeo team a message and we'll get back to you."
     },
     "hero": {
       "eyebrow": "Contact",
       "headline": "Talk to a human",
-      "subhead": "Call or WhatsApp us, or send a message below and we'll get back to you."
+      "subhead": "Call or WhatsApp us, or send a message below and we'll get back to you.",
+      "subheadNoPhone": "Send a message below or read our support hours — we'll get back to you."
     },
     "call": {
       "heading": "Call or WhatsApp us",
@@ -148,15 +150,17 @@
     "hero": {
       "eyebrow": "Help Centre",
       "headline": "How can we help?",
-      "subhead": "Search for an answer, or look by topic. Still stuck? Call or WhatsApp our support team."
+      "subhead": "Search for an answer, or look by topic. Still stuck? Call or WhatsApp our support team.",
+      "subheadNoPhone": "Search for an answer, or look by topic. Still stuck? Send us a message."
     },
     "search": {
       "label": "Search help articles",
-      "placeholder": "Search — e.g. payment, delivery, refund",
+      "placeholder": "Search help topics",
       "clear": "Clear search",
       "resultsCount": "{count, plural, =0 {No articles found} one {# article} other {# articles}}",
       "noResults": "No articles matched your search.",
-      "noResultsHint": "Try a different word, or call or WhatsApp our support team."
+      "noResultsHint": "Try a different word, or call or WhatsApp our support team.",
+      "noResultsHintNoPhone": "Try a different word, or send us a message."
     },
     "categories": {
       "buying": "Buying & payments",
@@ -171,6 +175,7 @@
       "backToHelp": "Back to Help Centre",
       "inCategory": "In {category}",
       "relatedHeading": "Related articles",
+      "orderMessageSupport": "If an order update email or text does not make sense, email {email} with your order number.",
       "notHelpful": "Still need help?",
       "contactCta": "Contact support",
       "comingSoon": "Pay with MTN or Airtel Mobile Money or card — we hold the money until you confirm delivery."
@@ -178,6 +183,7 @@
     "cta": {
       "heading": "Didn't find your answer?",
       "body": "Call or WhatsApp our support team. We answer Monday to Saturday, 08:00 to 18:00.",
+      "bodyNoPhone": "Send us a message. We answer Monday to Saturday, 08:00 to 18:00.",
       "contact": "Send us a message",
       "phone": "Call {phone}",
       "whatsapp": "WhatsApp us"

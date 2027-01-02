@@ -1,4 +1,12 @@
 {
+  "submitErrors": {
+    "network": "Nous n'avons pas pu joindre Convergeo. Vérifiez vos données mobiles ou le Wi‑Fi, puis réessayez.",
+    "serverFallback": "Un problème est survenu de notre côté. Veuillez réessayer."
+  },
+  "errors": {
+    "branch_required": "Indiquez pour quelle boutique vous agissez.",
+    "not_found": "Profil vendeur introuvable. Reconnectez-vous ou contactez-nous."
+  },
   "analytics": {
     "meta": {
       "title": "Statistiques — Vendeur Convergeo",
@@ -215,6 +223,16 @@
     },
     "stepAnnouncement": "Étape {current} sur {total}",
     "doneIndicator": "✓",
+    "continueGate": {
+      "lead": "Pour continuer, complétez :",
+      "businessName": "Ajoutez le nom de votre entreprise ou boutique",
+      "archetype": "Choisissez le type d'entreprise",
+      "category": "Choisissez ce que vous vendez surtout",
+      "nrcPhoto": "Ajoutez une photo de votre carte d'identité (NRC)",
+      "selfiePhoto": "Ajoutez une photo de votre visage",
+      "legalName": "Saisissez votre nom complet comme sur la NRC",
+      "momoPhone": "Saisissez votre numéro Mobile Money"
+    },
     "business": {
       "heading": "Votre boutique",
       "intro": "Dites-nous ce que vous vendez et comment vous travaillez, pour préparer votre boutique.",
@@ -818,7 +836,9 @@
         "freeDeliveryHelp": "Lorsque tous les articles d'une commande bénéficient de la livraison gratuite, le client ne paie rien pour la livraison et vous prenez les frais en charge. Consultez les Paramètres pour le mode de livraison.",
         "weightLabel": "Poids d'un article (grammes)",
         "weightHelp": "Facultatif. Laissez vide en cas de doute.",
-        "weightInvalid": "Saisissez un nombre entier de grammes entre 1 et 10 000 000."
+        "weightInvalid": "Saisissez un nombre entier de grammes entre 1 et 10 000 000.",
+        "weightLooksLight": "{weight} semble léger pour ce type de produit. Vérifiez la valeur.",
+        "weightLooksHeavy": "{weight} semble lourd pour ce type de produit. Vérifiez la valeur."
       },
       "delete": {
         "paused_instead": "Cette annonce a des commandes en cours et a été mise en pause au lieu d'être supprimée.",
@@ -1323,13 +1343,16 @@
     },
     "errors": {
       "loadFailed": "Impossible d'ouvrir cette commande. Tirez vers le bas pour réessayer.",
-      "actionFailed": "Cela n'a pas marché. Vérifiez votre connexion et réessayez.",
+      "actionFailed": "Un problème est survenu de notre côté. Veuillez réessayer.",
       "forbidden": "Cette commande appartient à une autre boutique.",
-      "invalidTransition": "Impossible pour le moment. Tirez vers le bas pour voir le dernier statut.",
+      "invalidTransition": "Cette commande a changé. Actualisez pour voir son état actuel.",
+      "refresh": "Actualiser",
       "reasonRequired": "Écrivez d'abord une raison.",
       "trackingRequired": "Écrivez d'abord qui livre.",
+      "paymentRequired": "Le client n'a pas encore payé. N'emballez ni n'expédiez tant que le paiement n'apparaît pas comme reçu.",
       "retryHint": "Vérifiez votre connexion, puis réessayez."
     },
+    "courierDispatchShips": "Le coursier Convergeo expédiera cette commande. Remettez le colis au coursier à son arrivée.",
     "courier": {
       "heading": "Coursier",
       "courier": "Coursier",
@@ -2606,6 +2629,7 @@
       "yourResponse": "Votre réponse",
       "responseLabel": "Expliquez votre version",
       "responsePlaceholder": "Que s'est-il passé de votre point de vue ?",
+      "responseRequired": "Écrivez votre réponse avant d'envoyer.",
       "evidenceLabel": "Ajouter des preuves",
       "evidenceHelp": "Photos ou PDF, 10 Mo maximum chacun.",
       "addEvidence": "Ajouter une photo ou un PDF",

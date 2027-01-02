@@ -60,7 +60,7 @@ function SectionHeader({
       {viewAllHref ? (
         <SecondaryLink
           href={localizeHref(viewAllHref, locale)}
-          className="-my-3 shrink-0 py-3 text-sm font-medium text-primary"
+          className="-my-2 inline-flex min-h-11 shrink-0 items-center px-1 py-2 text-sm font-medium text-primary"
         >
           {viewAllLabel}
         </SecondaryLink>

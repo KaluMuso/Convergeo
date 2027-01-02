@@ -36,6 +36,10 @@ import {
   type DispatchOrderEvent,
 } from "./_components/dispatch-timeline";
 import { DoorPaymentBlock } from "./_components/door-payment";
+import {
+  orderHelpBodyKey,
+  postDeliveryActionsTitleKey,
+} from "./_components/order-buyer-screen-copy";
 import { OrderPostDeliveryActions } from "./_components/order-post-delivery-actions";
 import { ReportProblemBlock } from "./_components/report-problem";
 import { ReviewPromptBlock } from "./_components/review-prompt";
@@ -158,7 +162,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
     },
     now: t("timeline.now"),
   };
-  const beforeDispatch = ["placed", "confirmed", "processing", "ready"].includes(order.status);
+  const helpBodyKey = orderHelpBodyKey(order.status, order.fulfilment);
 
   // Courier dispatch v1 — owner-only endpoint; a failure here must never break
   // the order page, so it degrades to the legacy dispatch timeline.
@@ -496,9 +500,10 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
             orderId={order.id}
             status={order.status}
             labels={{
-              actionsTitle: t("detail.actionsTitle"),
+              actionsTitle: t(postDeliveryActionsTitleKey(order.status)),
               requestReturn: t("detail.requestReturn"),
               openDispute: t("detail.openDispute"),
+              disputePage: t("detail.disputePage"),
             }}
           />
         </div>
@@ -513,9 +518,7 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <h3 id="order-help-heading" className="text-sm font-semibold text-display-ink">
             {t("help.title")}
           </h3>
-          <p className="text-sm text-text-2">
-            {beforeDispatch ? t("help.beforeDispatch") : t("help.afterDispatch")}
-          </p>
+          <p className="text-sm text-text-2">{t(helpBodyKey)}</p>
           <Link
             href={`/${locale}/contact`}
             className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline"
@@ -528,12 +531,17 @@ export default async function AccountOrderDetailPage({ params }: PageProps) {
           <h3 className="font-display text-h3 text-display-ink">{t("detail.title")}</h3>
           <ul className="divide-y divide-border">
             {order.items.map((item: OrderItem) => (
-              <li key={item.id} className="flex items-center justify-between gap-3 py-3 text-sm">
-                <span className="text-display-ink">
-                  {t("detail.lineQty", {
-                    title: item.title ?? t("detail.untitledItem"),
-                    qty: item.qty,
-                  })}
+              <li
+                key={item.id}
+                className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+              >
+                <span className="min-w-0 flex-1 text-display-ink">
+                  <span className="break-words">
+                    {item.title ?? t("detail.untitledItem")}{" "}
+                    <span className="whitespace-nowrap">
+                      {t("detail.qtySuffix", { qty: item.qty })}
+                    </span>
+                  </span>
                   {item.variant_options && item.variant_options.length > 0 ? (
                     <span
                       className="block text-xs text-text-2"

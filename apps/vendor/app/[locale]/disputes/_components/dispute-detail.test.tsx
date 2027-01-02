@@ -25,6 +25,22 @@ afterEach(() => {
 });
 
 describe("VendorDisputeDetailView (P7 / V089)", () => {
+  it("asks for a written response before sending an empty answer", async () => {
+    request.mockResolvedValue({
+      id: "dsp-1",
+      order_id: "ord-1",
+      status: "open",
+      evidence_paths: [],
+      vendor_response: null,
+    });
+    const user = userEvent.setup();
+    render(<VendorDisputeDetailView disputeId="dsp-1" />);
+    await screen.findByLabelText("vendor.disputes.detail.responseLabel");
+    await user.click(screen.getByRole("button", { name: "vendor.disputes.detail.submit" }));
+    expect(screen.getByText("vendor.disputes.detail.responseRequired")).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it("shows loading then detail for an open dispute", async () => {
     request.mockResolvedValue({
       id: "dsp-1",
